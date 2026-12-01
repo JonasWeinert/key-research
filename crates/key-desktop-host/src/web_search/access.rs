@@ -52,7 +52,9 @@ fn pair(pace: (f64, f64)) -> Json {
     json!([pace.0, pace.1])
 }
 
-/// The `web_access_*` commands.
+/// The `web_access_*` commands' answers. org.key.access answers the commands (its crate,
+/// `plugins/org.key.access`); it asks for these through the host's `metadata.scholarAccess`
+/// seam (seams.rs), so the publishers' knowledge and the web client stay here.
 pub fn dispatch(web: &WebSearch, command: &str, args: &Json) -> Option<Result<Output, String>> {
     let transport = |request: &Request| send(web, request);
     let result = match command {
@@ -98,26 +100,10 @@ pub fn dispatch(web: &WebSearch, command: &str, args: &Json) -> Option<Result<Ou
 mod tests {
     use super::*;
     use crate::backend::web_search::tests::Recorded;
-    use crate::backend::web_search::{Library, dispatch as web_dispatch};
-
-    struct NoLibrary;
-    impl Library for NoLibrary {
-        fn find(&self, _: &str) -> Vec<crate::backend::web_search::library::Stored> {
-            Vec::new()
-        }
-        fn source(&self, _: &str) -> Result<Json, String> {
-            Err("no library".into())
-        }
-        fn create(&self, input: Json) -> Result<Json, String> {
-            Ok(input)
-        }
-        fn attach(&self, _: &str, _: &std::path::Path) -> Result<Json, String> {
-            Err("no library".into())
-        }
-    }
 
     fn call(web: &WebSearch, command: &str, args: Json) -> Result<Json, String> {
-        match web_dispatch(web, &NoLibrary, command, &args).expect("a web_access command") {
+        // The seam `metadata.scholarAccess` answers these (org.key.access runs them; seams.rs).
+        match super::dispatch(web, command, &args).expect("a web_access command") {
             Ok(Output::Json(value)) => Ok(value),
             Ok(Output::Binary(_)) => panic!("binary"),
             Err(e) => Err(e),

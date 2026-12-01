@@ -12,16 +12,251 @@
   "layer": "app",
   "keyApi": "^0.1",
   "runtime": {
-    "kind": "declarative"
+    "kind": "rust",
+    "crate": "key-access"
+  },
+  "contributes": {
+    "actions": [
+      {
+        "name": "access.institution.list",
+        "title": "Find institutions",
+        "description": "Find institutions by name for their sign-in (SeamlessAccess); fewer than three letters find none.",
+        "mutates": false,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": { "type": "string" },
+            "query": { "type": ["string", "null"] },
+            "locale": { "type": ["string", "null"] }
+          },
+          "required": ["workspaceId"],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "institutions": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "entityId": { "type": "string" },
+                  "name": { "type": "string" },
+                  "domain": { "type": ["string", "null"] },
+                  "logo": { "type": ["string", "null"] }
+                },
+                "required": ["entityId", "name"]
+              }
+            }
+          },
+          "required": ["institutions"]
+        }
+      },
+      {
+        "name": "access.route.list",
+        "title": "Route an article through the institution",
+        "description": "The ordered ways to an article's address through the institution: its library proxy, the publisher's institutional sign-in, then the page as it is; with the publisher and the pause to keep between two fetches from it.",
+        "mutates": false,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": { "type": "string" },
+            "url": { "type": "string" },
+            "institution": {
+              "type": ["object", "null"],
+              "properties": {
+                "entityId": { "type": "string" },
+                "name": { "type": "string" },
+                "domain": { "type": ["string", "null"] }
+              },
+              "required": ["entityId", "name"]
+            },
+            "proxy": { "type": ["object", "null"] },
+            "pace": { "type": ["object", "null"] }
+          },
+          "required": ["workspaceId", "url"],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "target": { "type": ["string", "null"] },
+            "platform": { "type": ["object", "null"] },
+            "pdf": { "type": ["string", "null"] },
+            "routes": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "kind": { "type": "string", "enum": ["proxy", "saml", "direct"] },
+                  "url": { "type": "string" },
+                  "label": { "type": "string" }
+                },
+                "required": ["kind", "url", "label"]
+              }
+            },
+            "pace": {
+              "type": "object",
+              "properties": { "min": { "type": "number" }, "max": { "type": "number" } },
+              "required": ["min", "max"]
+            }
+          },
+          "required": ["routes", "pace"]
+        }
+      },
+      {
+        "name": "access.platform.list",
+        "title": "List publisher platforms",
+        "description": "The publisher platforms Key knows, the default pauses between fetches and per publisher, and the institutional sign-in hosts a library proxy must never be applied to.",
+        "mutates": false,
+        "params": {
+          "type": "object",
+          "properties": { "workspaceId": { "type": "string" } },
+          "required": ["workspaceId"],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "platforms": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": { "id": { "type": "string" }, "name": { "type": "string" } },
+                "required": ["id", "name"]
+              }
+            },
+            "pace": { "type": "object" },
+            "signInHosts": { "type": "array", "items": { "type": "string" } },
+            "signInEndpoints": { "type": "array" }
+          },
+          "required": ["platforms", "pace"]
+        }
+      },
+      {
+        "name": "access.status.get",
+        "title": "Read institutional access status",
+        "description": "Whether Find PDF can fetch through a browser now, the browsers paired with the Key extension (connected or not, and whether one saves PDFs to Downloads), the supported browsers installed, and the saved access settings.",
+        "mutates": false,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "properties": { "workspaceId": { "type": "string" } },
+          "required": ["workspaceId"],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "listening": { "type": "boolean" },
+            "available": { "type": "boolean" },
+            "browsers": { "type": "array", "items": { "type": "object" } },
+            "installed": { "type": "array", "items": { "type": "object" } },
+            "settings": { "type": "object" }
+          },
+          "required": ["listening", "available", "browsers", "installed"]
+        }
+      },
+      {
+        "name": "access.browser.connect",
+        "title": "Connect a browser",
+        "description": "Open Key's pairing page in an installed browser: it walks the person through installing the Key extension and connects it.",
+        "mutates": true,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "properties": { "workspaceId": { "type": "string" }, "browser": { "type": "string" } },
+          "required": ["workspaceId", "browser"],
+          "additionalProperties": false
+        },
+        "result": { "type": "object" }
+      },
+      {
+        "name": "access.browser.disconnect",
+        "title": "Disconnect a browser",
+        "description": "Forget a browser paired with the Key extension; Find PDF no longer fetches through it.",
+        "mutates": true,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "properties": { "workspaceId": { "type": "string" }, "browser": { "type": "string" } },
+          "required": ["workspaceId", "browser"],
+          "additionalProperties": false
+        },
+        "result": {}
+      },
+      {
+        "name": "access.browser.show",
+        "title": "Show the waiting tab",
+        "description": "Bring forward, in its browser, the tab where a fetch waits for the person (a sign-in, a check, a click through to the PDF).",
+        "mutates": false,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "properties": { "workspaceId": { "type": "string" }, "jobId": { "type": "string" } },
+          "required": ["workspaceId", "jobId"],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object",
+          "properties": { "shown": { "type": "boolean" } },
+          "required": ["shown"]
+        }
+      },
+      {
+        "name": "access.publisher.retry",
+        "title": "Ask publishers again",
+        "description": "Forget which publishers are left alone after a refusal or an unanswered sign-in, so the next Find PDF asks them again.",
+        "mutates": true,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "properties": { "workspaceId": { "type": "string" } },
+          "required": ["workspaceId"],
+          "additionalProperties": false
+        },
+        "result": { "type": "null" }
+      },
+      {
+        "name": "access.proxy.list",
+        "title": "List library proxies",
+        "description": "The person's own library proxies (found in Zotero and its browser connector), used first for the sites they cover.",
+        "mutates": false,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "properties": { "workspaceId": { "type": "string" } },
+          "required": ["workspaceId"],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object",
+          "properties": { "proxies": { "type": "array", "items": { "type": "object" } } },
+          "required": ["proxies"]
+        }
+      },
+      {
+        "name": "access.proxy.import",
+        "title": "Import library proxies from Zotero",
+        "description": "Look in Zotero and its browser connector for library proxies again and keep what is new (read only on Zotero's side).",
+        "mutates": true,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "properties": { "workspaceId": { "type": "string" }, "follow": { "type": ["boolean", "null"] } },
+          "required": ["workspaceId"],
+          "additionalProperties": false
+        },
+        "result": { "type": "object" }
+      }
+    ]
   },
   "owns": {
-    "paths": [
-      "apps/key-office/apps/key/src/main/access-route.ts",
-      "apps/key-office/apps/key/src/renderer/InstitutionalAccess.tsx",
-      "apps/key-office/apps/key/src/renderer/SignInCard.tsx",
-      "apps/key-office/apps/key/src/renderer/plugins/access.tsx",
-      "apps/key-office/apps/key/src/renderer/source-full-texts.tsx",
-      "apps/key-office/apps/key/src/shared/access.ts"
+    "actions": [
+      "access.*"
+    ],
+    "crates": [
+      "key-access"
     ]
   }
 }

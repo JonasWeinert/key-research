@@ -8,6 +8,7 @@ description = "Key research PDF reader desktop application"
 [workspace]
 [dependencies]
 # BEGIN plugin packages (apps/key-office/tools/plugin-packages.mjs writes this block)
+key-access = { path = "../../plugins/org.key.access/crates/key-access" }
 key-bibsync = { path = "../../plugins/org.key.bibtex/crates/key-bibsync" }
 key-canvas = { path = "../../plugins/org.key.canvas/crates/key-canvas" }
 key-endnote = { path = "../../plugins/org.key.endnote/crates/key-endnote" }

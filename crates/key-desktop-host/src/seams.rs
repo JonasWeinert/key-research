@@ -50,6 +50,12 @@
 // `scheduler.usage`: the kernel's ledger, booking what a plugin's work used
 // (record {plugin, tokens} → null).
 //
+// `metadata.scholarAccess`: what Key knows of publishers and institutions (key-scholar-access,
+// through web search's bounded client and its memory cache; org.key.access asks it):
+//   institutions {query, locale?} → {institutions: [{entityId, name, domain, logo}]}
+//   routes {url, institution?, proxy?, pace?} → {target, platform?, pdf?, routes, pace: {min, max}}
+//   platforms → {platforms, pace: {default, publishers}, signInHosts, signInEndpoints}
+//
 // `bibtex.records`: records files read by key-biblio:
 //   read {content, fileName?} → {format (null when unknown), medline, records: [source input], warnings}
 use super::library_store::Library;
@@ -137,6 +143,20 @@ pub fn metadata_openalex(library: Arc<Library>) -> Service {
             Ok(serde_json::to_value(notice).unwrap_or(Json::Null))
         }
         other => Err(missing("metadata.openalex", other)),
+    })
+}
+
+pub fn scholar_access(web: Arc<WebSearch>) -> Service {
+    Arc::new(move |method: &str, args: &Json| {
+        if !matches!(method, "institutions" | "routes" | "platforms") {
+            return Err(missing("metadata.scholarAccess", method));
+        }
+        match web_search::access::dispatch(&web, &format!("web_access_{method}"), args) {
+            Some(Ok(Output::Json(value))) => Ok(value),
+            Some(Ok(Output::Binary(_))) => Err(ServiceError::from("metadata.scholarAccess answered bytes".to_string())),
+            Some(Err(message)) => Err(ServiceError::from(message)),
+            None => Err(missing("metadata.scholarAccess", method)),
+        }
     })
 }
 
