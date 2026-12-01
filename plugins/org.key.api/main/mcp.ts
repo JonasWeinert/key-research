@@ -6,19 +6,21 @@ import type { ExternalActions } from "./dispatch";
 import { catalogueTools, invokeTool } from "./tools";
 import { readJson } from "./request";
 import { json } from "./http";
-export function keyMcpServer(actions: Pick<ExternalActions, "list" | "run">, clientId: string, workspaceId: string, signal?: AbortSignal): Server {
+export function keyMcpServer(actions: Pick<ExternalActions, "list" | "run"> & Partial<Pick<ExternalActions, "listCached">>, clientId: string, workspaceId: string, signal?: AbortSignal): Server {
   // Calls through MCP are marked as such in the kernel's audit trail.
   const run = actions.run.bind(actions);
-  actions = { list: actions.list.bind(actions), run: (id, w, name, input, s) => run(id, w, name, input, s, "mcp") };
+  const list = actions.list.bind(actions);
+  // A tool call only asks whether its action takes a workspaceId: the kept listing answers that.
+  const listed = actions.listCached?.bind(actions) ?? list;
   const server = new Server({ name: "key", version: "1.0.0" }, { capabilities: { tools: {} } });
-  server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: catalogueTools(await actions.list(clientId, workspaceId)) }));
-  server.setRequestHandler(CallToolRequestSchema, async (request, extra) => invokeTool(actions, clientId, workspaceId, request.params.name, request.params.arguments ?? {}, signal ? AbortSignal.any([signal, extra.signal]) : extra.signal));
+  server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: catalogueTools(await list(clientId, workspaceId)) }));
+  server.setRequestHandler(CallToolRequestSchema, async (request, extra) => invokeTool({ list: listed, run: (id, w, name, input, s) => run(id, w, name, input, s, "mcp") }, clientId, workspaceId, request.params.name, request.params.arguments ?? {}, signal ? AbortSignal.any([signal, extra.signal]) : extra.signal));
   return server;
 }
 /** Auth is checked by ApiHttpHandler on every stateless request, with no reusable session. */
 export class ApiMcp {
   private active = new Set<{ clientId: string; controller: AbortController; server: Server }>();
-  constructor(private readonly actions: Pick<ExternalActions, "list" | "run">) {}
+  constructor(private readonly actions: Pick<ExternalActions, "list" | "run"> & Partial<Pick<ExternalActions, "listCached">>) {}
   async handle(clientId: string, workspaceId: string, request: IncomingMessage, response: ServerResponse): Promise<void> {
     if (request.method !== "POST") { response.setHeader("Allow", "POST"); return json(response, 405, { error: { code: "method_not_allowed", message: "Use POST for stateless MCP" } }); }
     const body = await readJson(request);

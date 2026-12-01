@@ -65,6 +65,26 @@ export class ExternalActions {
     const visible = new Map((await this.kernel().visible(this.caller(client), catalogue.actions.map(specFacts), this.grant(client))).map(entry => [entry.name, entry.mutates]));
     return { ...catalogue, actions: catalogue.actions.filter(spec => visible.has(spec.name)).map(spec => visible.get(spec.name) === spec.mutates ? spec : { ...spec, mutates: !!visible.get(spec.name) }) };
   }
+  /** What `list` answered each client in each workspace, for MCP tool calls: a `tools/call`
+   *  without a `workspaceId` asks whether its action takes one, and listing the whole catalogue
+   *  for every call was most of its cost. An entry holds while the client's grant is the same;
+   *  `invalidate` drops them all when the catalogue changes (a plugin turned on or off, the
+   *  Office host restarted). */
+  private listed = new Map<string, { grant: string; catalogue: Promise<ActionCatalogue> }>();
+  async listCached(clientId: string, workspaceId: string): Promise<ActionCatalogue> {
+    const client = await this.client(clientId, workspaceId);
+    const key = `${clientId}\0${workspaceId}`, grant = JSON.stringify([client.kind ?? null, client.grant ?? null]);
+    let entry = this.listed.get(key);
+    if (!entry || entry.grant !== grant) {
+      const fresh = { grant, catalogue: this.list(clientId, workspaceId) };
+      this.listed.set(key, entry = fresh);
+      // A failed listing is not kept: the next call asks again.
+      fresh.catalogue.catch(() => { if (this.listed.get(key) === fresh) this.listed.delete(key); });
+    }
+    return entry.catalogue;
+  }
+  /** The catalogue changed: every client's next tool call lists it again. */
+  invalidate(): void { this.listed.clear(); }
   /** The window a ui./os. call names, as the shell reports it now. */
   private async window(name: string, params: Record<string, unknown>): Promise<UiWindow | undefined> {
     if (!(name.startsWith("ui.") || name.startsWith("os.")) || params.windowId === undefined) return undefined;
