@@ -1,6 +1,8 @@
 import { Button, Input, Select } from "@key/design-system";
 import { useState } from "react";
 import { GlobalDrawer } from "./GlobalDrawer";
+import { SheetFooter, SheetHeader } from "./sheet";
+import "./database-sheets.css";
 import { toast } from "./item-actions";
 import type { DatabaseColumn } from "./database-client";
 
@@ -20,12 +22,13 @@ export function DatabaseLayoutSheet({ view, columns, titleColumn, onSave, onClos
   const properties = Array.isArray(current.properties) ? current.properties.filter((id): id is string => typeof id === "string") : [];
   const update = (patch: Record<string, unknown>) => setOptions(previous => ({ ...previous, [layout]: { ...(layout === "gallery" ? { properties: [], size: "medium" } : layout === "board" ? { groupColumn: "", hiddenGroups: [], collapsedGroups: [], properties: [] } : layout === "calendar" ? { dateColumn: "", mode: "month" } : layout === "timeline" ? { startColumn: "", zoom: "week", properties: [] } : { properties: [] }), ...current, ...patch } }));
   return <GlobalDrawer presentation="sheet" label="View layout" onClose={onClose}>
-    <form className="key-db-column-sheet" onSubmit={event => {
+    <form className="key-property-editor key-db-sheet" onSubmit={event => {
       event.preventDefault();
       onClose();
       void onSave({ ...view, layout, options }).catch(() => toast("Could not save the view. Try again."));
     }}>
-      <h2>View layout</h2>
+      <SheetHeader title="View layout" onClose={onClose} />
+      <div className="key-property-body">
       <label>Layout<Select aria-label="Layout" value={layout} onChange={event => setLayout(event.target.value as Layout)}>
         <option value="table">Table</option><option value="board">Board</option><option value="list">List</option><option value="gallery">Gallery</option><option value="calendar">Calendar</option><option value="timeline">Timeline</option>
       </Select></label>
@@ -38,7 +41,8 @@ export function DatabaseLayoutSheet({ view, columns, titleColumn, onSave, onClos
       {layout === "gallery" && <label>Card size<Select aria-label="Card size" value={current.size === "small" || current.size === "large" ? current.size : "medium"} onChange={event => update({ size: event.target.value })}>
         <option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option>
       </Select></label>}
-      <footer><Button type="button" onClick={onClose}>Cancel</Button><Button type="submit">Save</Button></footer>
+      </div>
+      <SheetFooter><Button type="button" onClick={onClose}>Cancel</Button><Button type="submit" variant="primary">Save</Button></SheetFooter>
     </form>
   </GlobalDrawer>;
 }
