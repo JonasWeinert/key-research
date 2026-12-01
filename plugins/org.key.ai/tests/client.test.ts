@@ -3,9 +3,9 @@ import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { AiError, Throttle, complete, listModels } from "./client";
-import { AiService, migrateSettings, secretFor } from "./service";
-import { checkBaseUrl, estimateCost } from "./providers";
+import { AiError, Throttle, complete, listModels } from "../main/client";
+import { AiService, migrateSettings, secretFor } from "../main/service";
+import { checkBaseUrl, estimateCost } from "../main/providers";
 
 type Handler = (request: IncomingMessage, body: any) => { status?: number; json?: unknown; headers?: Record<string, string> };
 

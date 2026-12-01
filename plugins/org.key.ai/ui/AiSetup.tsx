@@ -1,12 +1,12 @@
 // Key Settings › AI assistant: three steps. Choose a provider, connect it (paste a key, or
 // for a model on this Mac check that it runs), and pick the default model. Keys live in the
-// secret store in the main process (main/ai/service.ts); this page only sees whether one is
+// secret store in the main process (the package's main/service.ts); this page only sees whether one is
 // set and its last four characters.
 import { useCallback, useEffect, useState } from "react";
-import { Icon } from "./icons";
-import type { Invoke } from "./library-api";
-import { Group, Row } from "./Settings";
-import { Explain, Hint } from "./explain";
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
+import { aiAction, type AiActionContract } from "./actions";
+import { Group, Row } from "../../../apps/key-office/apps/key/src/renderer/Settings";
+import { Explain, Hint } from "../../../apps/key-office/apps/key/src/renderer/explain";
 import "./ai-setup.css";
 
 interface ModelInfo {
@@ -49,9 +49,13 @@ const cost = (price?: [number, number]) => {
   return per < 0.001 ? "Under $0.10 per 100 sources" : `About $${(per * 100).toFixed(per * 100 < 1 ? 2 : 1)} per 100 sources`;
 };
 
-export default function AiSetup({ invoke }: { invoke: Invoke }) {
+/** One of the plugin's actions in the Settings window's workspace. */
+type Run = <T = unknown>(name: keyof AiActionContract, params: Record<string, unknown>) => Promise<T>;
+
+export default function AiSetup({ workspaceId }: { workspaceId?: string }) {
+  const run: Run = useCallback(<T,>(name: keyof AiActionContract, params: Record<string, unknown>) => aiAction<T>(name, workspaceId, params as never), [workspaceId]);
   const [listing, setListing] = useState<AiListing>();
-  const load = useCallback(() => void invoke<AiListing>("ai_providers", {}).then(setListing).catch(() => undefined), [invoke]);
+  const load = useCallback(() => void run<AiListing>("ai.providers", {}).then(setListing).catch(() => undefined), [run]);
   useEffect(load, [load]);
   if (!listing) return <p className="kx-settings-loading">Loading…</p>;
   const provider = listing.providers.find((p) => p.id === listing.current);
@@ -72,7 +76,7 @@ export default function AiSetup({ invoke }: { invoke: Invoke }) {
               aria-checked={p.id === listing.current}
               className="kx-ai-provider"
               data-provider={p.id}
-              onClick={() => void invoke<AiListing>("ai_choose", { provider: p.id }).then(setListing)}
+              onClick={() => void run<AiListing>("ai.choose", { provider: p.id }).then(setListing)}
             >
               <span className="kx-ai-provider-icon" data-local={p.local || undefined}>
                 <Icon name={p.local ? "chip" : p.id === "custom" ? "link" : "sparkle"} size={14} />
@@ -86,8 +90,8 @@ export default function AiSetup({ invoke }: { invoke: Invoke }) {
           ))}
         </div>
       </Group>
-      {provider && <Connect key={provider.id} provider={provider} invoke={invoke} onChange={setListing} />}
-      {provider && connected && <Models key={`m-${provider.id}`} provider={provider} invoke={invoke} onChange={setListing} />}
+      {provider && <Connect key={provider.id} provider={provider} run={run} onChange={setListing} />}
+      {provider && connected && <Models key={`m-${provider.id}`} provider={provider} run={run} onChange={setListing} />}
       <Group title="Status">
         <Row
           label={listing.status.configured ? `${listing.status.providerName} · ${listing.status.model}` : "Not set up yet"}
@@ -109,7 +113,7 @@ export default function AiSetup({ invoke }: { invoke: Invoke }) {
   );
 }
 
-function Connect({ provider, invoke, onChange }: { provider: AiProvider; invoke: Invoke; onChange: (l: AiListing) => void }) {
+function Connect({ provider, run, onChange }: { provider: AiProvider; run: Run; onChange: (l: AiListing) => void }) {
   const [draft, setDraft] = useState("");
   const [url, setUrl] = useState(provider.baseUrl);
   const [busy, setBusy] = useState<"test" | "save">();
@@ -118,7 +122,7 @@ function Connect({ provider, invoke, onChange }: { provider: AiProvider; invoke:
     setBusy("test");
     setResult(undefined);
     try {
-      setResult(await invoke<{ ok: boolean; message: string }>("ai_test", { provider: provider.id, key }));
+      setResult(await run<{ ok: boolean; message: string }>("ai.test", { provider: provider.id, key }));
     } catch (error) {
       setResult({ ok: false, message: errorText(error) });
     } finally {
@@ -129,7 +133,7 @@ function Connect({ provider, invoke, onChange }: { provider: AiProvider; invoke:
     if (!draft.trim()) return;
     setBusy("save");
     try {
-      onChange(await invoke<AiListing>("ai_set_key", { provider: provider.id, key: draft }));
+      onChange(await run<AiListing>("ai.setKey", { provider: provider.id, key: draft }));
       setDraft("");
       await test();
     } catch (error) {
@@ -139,7 +143,7 @@ function Connect({ provider, invoke, onChange }: { provider: AiProvider; invoke:
   };
   const saveUrl = async () => {
     try {
-      onChange(await invoke<AiListing>("ai_set_base_url", { provider: provider.id, baseUrl: url }));
+      onChange(await run<AiListing>("ai.setBaseUrl", { provider: provider.id, baseUrl: url }));
       await test();
     } catch (error) {
       setResult({ ok: false, message: errorText(error) });
@@ -188,7 +192,7 @@ function Connect({ provider, invoke, onChange }: { provider: AiProvider; invoke:
               <button className="kx-settings-button" disabled={!!busy} onClick={() => void test()}>
                 {busy === "test" ? "Testing…" : "Test"}
               </button>
-              <button className="kx-settings-button" onClick={() => void invoke<AiListing>("ai_remove_key", { provider: provider.id }).then(onChange)}>
+              <button className="kx-settings-button" onClick={() => void run<AiListing>("ai.removeKey", { provider: provider.id }).then(onChange)}>
                 Remove
               </button>
             </div>
@@ -218,7 +222,7 @@ function Connect({ provider, invoke, onChange }: { provider: AiProvider; invoke:
             Save
           </button>
           {provider.keyUrl && (
-            <button className="kx-service-link" onClick={() => void invoke("ai_open_key_page", { provider: provider.id })}>
+            <button className="kx-service-link" onClick={() => void run("ai.openKeyPage", { provider: provider.id })}>
               Get a key
               <Icon name="external" size={10} />
             </button>
@@ -231,7 +235,7 @@ function Connect({ provider, invoke, onChange }: { provider: AiProvider; invoke:
             {busy === "test" ? "Checking…" : "Test"}
           </button>
           {provider.keyUrl && (
-            <button className="kx-service-link" onClick={() => void invoke("ai_open_key_page", { provider: provider.id })}>
+            <button className="kx-service-link" onClick={() => void run("ai.openKeyPage", { provider: provider.id })}>
               Get {provider.name.split(" ")[0]}
               <Icon name="external" size={10} />
             </button>
@@ -248,19 +252,19 @@ function Connect({ provider, invoke, onChange }: { provider: AiProvider; invoke:
   );
 }
 
-function Models({ provider, invoke, onChange }: { provider: AiProvider; invoke: Invoke; onChange: (l: AiListing) => void }) {
+function Models({ provider, run, onChange }: { provider: AiProvider; run: Run; onChange: (l: AiListing) => void }) {
   const [live, setLive] = useState<string[]>([]);
   const [error, setError] = useState("");
   const [other, setOther] = useState("");
   useEffect(() => {
-    void invoke<{ live: string[]; error?: string }>("ai_models", { provider: provider.id })
+    void run<{ live: string[]; error?: string }>("ai.models", { provider: provider.id })
       .then((r) => {
         setLive(r.live ?? []);
         setError(r.error ?? "");
       })
       .catch((e) => setError(errorText(e)));
-  }, [invoke, provider.id]);
-  const choose = (model: string) => void invoke<AiListing>("ai_set_model", { provider: provider.id, model }).then(onChange);
+  }, [run, provider.id]);
+  const choose = (model: string) => void run<AiListing>("ai.setModel", { provider: provider.id, model }).then(onChange);
   const suggested = provider.models.filter((m) => !live.length || live.includes(m.id) || !provider.local);
   const extra = live.filter((id) => !provider.models.some((m) => m.id === id));
   return (

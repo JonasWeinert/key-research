@@ -90,7 +90,6 @@ page("org.key.shell", "app", 1, { id: "spelling", label: "Spelling & AutoCorrect
 page("org.key.search", "app", 1, { id: "search", label: "Search & indexing", icon: "search", keywords: "model models embedding download hugging face layout analysis pdf model folder" });
 page("org.key.metadata", "app", 2, { id: "privacy", label: "Privacy & network", icon: "lock", keywords: "privacy network leaves mac openalex crossref automatic lookups metadata default contact email" });
 page("org.key.shell", "app", 2, { id: "services", label: "Services & API keys", icon: "key", keywords: "api key keychain serpapi openalex google scholar usage integrations" });
-page("org.key.ai", "app", 2, { id: "ai", label: "AI assistant", icon: "sparkle", keywords: "provider openai ollama lm studio endpoint model" });
 page("org.key.shell", "app", 3, { id: "plugins", label: "Plugins", icon: "puzzle", keywords: "plugins extensions add-ons switch off disable enable core app permissions activity monitor cpu memory network tokens wake-ups resident background scheduler pause limits idle battery energy" }, () => createElement(PluginsSettings));
 page("org.key.shell", "app", 3, { id: "about", label: "About Key", icon: "info", keywords: "version data folder electron licences licenses acknowledgements" });
 page("org.key.library", "workspace", 0, { id: "workspace", label: "General", icon: "folder", keywords: "name rename icon colour color location folder finder adding sources collections tags organise remove danger" });
@@ -101,7 +100,7 @@ page("org.key.citations", "workspace", 2, { id: "citations", label: "Citations &
 page("org.key.library", "workspace", 2, { id: "markdown", label: "Markdown export", icon: "fileMarkdown", keywords: "obsidian logseq vault highlights annotations notes template front matter yaml sync pandoc" });
 page("org.key.files", "workspace", 2, { id: "files", label: "Files", icon: "doc", keywords: "file names rename rules template mirror folder hard links finder devonthink ipad drag" });
 // Packages add their own pages (plugins/<id>/ui): org.key.feeds's "Feeds & alerts", org.key.web's
-// "Web & browser" (after Privacy & network).
+// "Web & browser" (after Privacy & network), org.key.ai's "AI assistant" (after Services & API keys).
 
 /** A settings window's sidebar, in groups, from its page contributions. */
 export function settingsGroups<Id extends string>(window: SettingsPageBinding["window"]): SectionInfo<Id>[][] {

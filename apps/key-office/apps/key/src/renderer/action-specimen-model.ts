@@ -189,6 +189,8 @@ export function createActionSpecimenHost(options: { sources?: Source[]; counts?:
         "literature.connector.status": "db_connectors_status",
         // Key Settings › Web & browser (org.key.web).
         "web.providers": "web_providers",
+        // Key Settings › AI assistant and the on-device models (org.key.ai).
+        "ai.providers": "ai_providers", "ai.models": "ai_models", "ai.localModels.list": "store_models",
       };
       // The shell's own window chrome: overlays draw no native frames here; titles change nothing.
       if (name === "ui.overlay.open") return { frames: [] } as T;

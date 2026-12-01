@@ -1,9 +1,9 @@
 // The on-device search model downloads once, when first needed. One poller feeds the
 // sidebar pill, the Home card and the Sources card with progress, speed and time left.
 import { useEffect, useRef, useState } from "react";
-import { Icon } from "./icons";
-import { subscribeStatus } from "./status-poll";
-import { plainError } from "../shared/plain-error";
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
+import { subscribeStatus } from "../../../apps/key-office/apps/key/src/renderer/status-poll";
+import { plainError } from "../../../apps/key-office/apps/key/src/shared/plain-error";
 
 export interface ModelStatus {
   state: string;
@@ -103,4 +103,9 @@ export function ModelProgressPill({ progress }: { progress?: ModelProgress }) {
       </div>
     </div>
   );
+}
+
+/** Home's and the library's card, with its own progress (drawn there through `org.key.ai.models`). */
+export function ModelDownloadCard({ invoke, workspaceId, active = true, compact }: { invoke: Invoke; workspaceId?: string; active?: boolean; compact?: boolean }) {
+  return <ModelProgressCard progress={useModelProgress(invoke, workspaceId, active)} compact={compact} />;
 }

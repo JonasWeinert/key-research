@@ -1,0 +1,542 @@
+{
+  "manifestVersion": 1,
+  "id": "org.key.ai",
+  "name": "AI providers",
+  "version": "0.1.0",
+  "publisher": {
+    "id": "org.key",
+    "name": "Key"
+  },
+  "description": "AI providers, their keys and the on-device models.",
+  "license": "LicenseRef-Key",
+  "layer": "core",
+  "keyApi": "^0.1",
+  "runtime": {
+    "kind": "declarative"
+  },
+  "provides": [
+    {
+      "seam": "org.key.ai.completion",
+      "version": "1.0.0"
+    }
+  ],
+  "permissions": [
+    {
+      "permission": {
+        "kind": "provide",
+        "seams": [
+          "org.key.ai.completion"
+        ]
+      },
+      "reason": "Other plugins ask the chosen AI provider through it (fill, review's screening and extraction); keys stay in Key's secret store."
+    }
+  ],
+  "owns": {
+    "actions": [
+      "ai.*"
+    ],
+    "crates": [
+      "key-models"
+    ]
+  },
+  "contributes": {
+    "actions": [
+      {
+        "name": "ai.status",
+        "title": "AI provider status",
+        "description": "Whether an AI provider is ready: which provider and model, whether it runs on this Mac, and why none is ready.",
+        "mutates": false,
+        "personOnly": true,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ]
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "ai.providers",
+        "title": "List AI providers",
+        "description": "Key Settings › AI assistant: every provider, the chosen one, its address and model, and whether a key is saved (its last four characters only).",
+        "mutates": false,
+        "personOnly": true,
+        "shellOnly": true,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ]
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "ai.choose",
+        "title": "Choose the AI provider",
+        "description": "Use this provider for AI tasks.",
+        "mutates": true,
+        "personOnly": true,
+        "shellOnly": true,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "provider": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "provider"
+          ]
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "ai.setKey",
+        "title": "Save a provider's key",
+        "description": "Save a provider's API key in Key's secret store on this Mac.",
+        "mutates": true,
+        "personOnly": true,
+        "shellOnly": true,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "provider": {
+              "type": "string"
+            },
+            "key": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "provider",
+            "key"
+          ]
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "ai.removeKey",
+        "title": "Remove a provider's key",
+        "description": "Remove a provider's API key from Key's secret store.",
+        "mutates": true,
+        "personOnly": true,
+        "shellOnly": true,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "provider": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "provider"
+          ]
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "ai.setBaseUrl",
+        "title": "Set a provider's address",
+        "description": "The address of a local server or gateway (providers with an editable address); empty restores the default.",
+        "mutates": true,
+        "personOnly": true,
+        "shellOnly": true,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "provider": {
+              "type": "string"
+            },
+            "baseUrl": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "provider"
+          ]
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "ai.setModel",
+        "title": "Choose the default model",
+        "description": "The model a provider answers with.",
+        "mutates": true,
+        "personOnly": true,
+        "shellOnly": true,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "provider": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "model": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "model"
+          ]
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "ai.test",
+        "title": "Test a provider",
+        "description": "Ask the provider for its models with the saved or a pasted key; nothing is saved.",
+        "mutates": false,
+        "personOnly": true,
+        "shellOnly": true,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "provider": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "key": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "workspaceId"
+          ]
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "ai.models",
+        "title": "List a provider's models",
+        "description": "The suggested models and those the provider offers now.",
+        "mutates": false,
+        "personOnly": true,
+        "shellOnly": true,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "provider": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "refresh": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "workspaceId"
+          ]
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "ai.openKeyPage",
+        "title": "Open a provider's key page",
+        "description": "Open the provider's page where keys are made, in the browser.",
+        "mutates": false,
+        "personOnly": true,
+        "shellOnly": true,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "provider": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "provider"
+          ]
+        },
+        "result": {
+          "type": "boolean"
+        }
+      },
+      {
+        "name": "ai.estimateCost",
+        "title": "Estimate an AI task's cost",
+        "description": "What tokens cost with the chosen provider's model, in dollars (0 on this Mac, none when unknown).",
+        "mutates": false,
+        "personOnly": true,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "inputTokens": {
+              "type": "number"
+            },
+            "outputTokens": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ]
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "ai.describeFormula",
+        "title": "Draft a formula",
+        "description": "Ask the AI provider for a database formula that does what the description says, with its explanation.",
+        "mutates": false,
+        "personOnly": true,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "description": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "description"
+          ]
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "ai.suggestTagMerges",
+        "title": "Suggest tag merges",
+        "description": "Ask the AI provider which tags are synonyms or spelling variants, with the name to merge each group into.",
+        "mutates": false,
+        "personOnly": true,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "tags": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "instruction": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "workspaceId",
+            "tags"
+          ]
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "ai.localModels.list",
+        "title": "List on-device models",
+        "description": "Key's on-device models (search, PDF layout): their state, source, licence and disk use.",
+        "mutates": false,
+        "personOnly": true,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ]
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "ai.localModels.download",
+        "title": "Download an on-device model",
+        "description": "Download an on-device model from Key's repository, checked against its published checksum.",
+        "mutates": true,
+        "personOnly": true,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id"
+          ]
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "ai.localModels.remove",
+        "title": "Remove an on-device model",
+        "description": "Delete an on-device model's files from this Mac; it can be downloaded again.",
+        "mutates": true,
+        "personOnly": true,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id"
+          ]
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "ai.localModels.import",
+        "title": "Add an on-device model from a file",
+        "description": "Add a model file or folder downloaded by hand, checked against the published checksums.",
+        "mutates": true,
+        "personOnly": true,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "path"
+          ]
+        },
+        "result": {
+          "type": "object"
+        }
+      }
+    ]
+  }
+}

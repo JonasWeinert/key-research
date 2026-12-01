@@ -6,9 +6,13 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { randomUUID } from "node:crypto";
-import type { Secrets as SecretStore } from "../secrets";
+import type { Secrets } from "../../../apps/key-office/apps/key/src/main/secrets";
 import { AiError, Throttle, complete, listModels, type Completion, type CompletionRequest, type Endpoint, type Fetch } from "./client";
 import { PROVIDERS, checkBaseUrl, estimateCost, providerInfo } from "./providers";
+
+/** The part of Key's sealed secret store the AI service may use: its own `ai:<provider>` names only
+ *  (main lends it scoped, `org.key.shell.ai`). */
+export type SecretStore = Pick<Secrets, "status" | "get" | "info" | "set" | "delete">;
 
 type Invoke = <T = any>(command: string, args: unknown, workspaceId: string) => Promise<T>;
 

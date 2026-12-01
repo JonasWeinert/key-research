@@ -4,7 +4,7 @@
 import { libraryAction } from "./actions-library";
 import { ActivityPanel, activityLabel, isActive, olderSources, referencesProgress, useLibraryStatus } from "./index-activity";
 import type { LibraryStatus } from "./library-api";
-import type { ModelsListing } from "./models-ui";
+import type { ModelsListing } from "../../../../../../plugins/org.key.ai/ui/api";
 import type { StatusItem } from "../shared/status-items";
 import type { ContributedStatus, StatusContext } from "./contributions/status";
 

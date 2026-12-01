@@ -10,12 +10,11 @@ import { Icon, type IconName } from "./icons";
 import { bridge, type AppInfo, type AppSettings, type Invoke, type Theme, type WorkspaceSummary } from "./library-api";
 import "./entity.css";
 import "./settings.css";
-import { ModelsGroup, type ModelsListing } from "./models-ui";
+import type { AiModels, ModelsListing } from "../../../../../../plugins/org.key.ai/ui/api";
 import { useLibraryStatus } from "./index-activity";
 import ServiceKeys from "./ServiceKeys";
 import { useSeam } from "./contributions/seams";
 import type { LiteratureSettings } from "../../../../../../plugins/org.key.literature/ui/api";
-import AiSetup from "./AiSetup";
 import CitationSettings from "./CitationSettings";
 import SpellingSettings from "./SpellingSettings";
 import { contributedSettingsPage, settingsGroups, settingsSections, matches, openWorkspaceSettings, type SectionInfo, type SettingsSection } from "./settings-catalog";
@@ -252,7 +251,6 @@ export default function Settings({
           {literature && <literature.ConnectorsGroup workspaceId={host} />}
         </>
       )}
-      {section === "ai" && <AiSetup invoke={invoke} />}
       {section === "about" && <About info={info} />}
     </SettingsFrame>
   );
@@ -507,30 +505,23 @@ function SearchSettings({
   onSettings: (patch: Partial<AppSettings>) => void;
 }) {
   const status = useLibraryStatus(invoke, workspaceId);
-  // Fresh on open and after each action; the status poll keeps progress moving.
-  const [fetched, setFetched] = useState<ModelsListing>();
-  const refreshModels = useCallback(() => {
-    void invoke<ModelsListing>("store_models", {}, workspaceId).then(setFetched).catch(() => {});
-  }, [invoke, workspaceId]);
-  useEffect(refreshModels, [refreshModels]);
+  // The on-device models are org.key.ai's: its group, while it is on.
+  const ai = useSeam<AiModels>("org.key.ai.models");
   const statusModels = (status as { models?: ModelsListing } | undefined)?.models;
-  useEffect(() => {
-    if (statusModels) setFetched(statusModels);
-  }, [statusModels]);
   const accelerator = (status?.model as { accelerator?: string } | undefined)?.accelerator;
   return (
     <>
-      <ModelsGroup
-        invoke={invoke}
-        workspaceId={workspaceId}
-        listing={fetched}
-        autoDownload={settings.modelsAutoDownload !== false}
-        onAutoDownload={(value) => onSettings({ modelsAutoDownload: value })}
-        ownSourcesOnly={settings.modelsOwnSourcesOnly === true}
-        onOwnSourcesOnly={(value) => onSettings({ modelsOwnSourcesOnly: value })}
-        accelerator={accelerator}
-        onChanged={refreshModels}
-      />
+      {ai && (
+        <ai.LocalModels
+          workspaceId={workspaceId}
+          statusModels={statusModels}
+          autoDownload={settings.modelsAutoDownload !== false}
+          onAutoDownload={(value) => onSettings({ modelsAutoDownload: value })}
+          ownSourcesOnly={settings.modelsOwnSourcesOnly === true}
+          onOwnSourcesOnly={(value) => onSettings({ modelsOwnSourcesOnly: value })}
+          accelerator={accelerator}
+        />
+      )}
       <Group title="PDF analysis">
         <Row label="Use the layout model" help="settings.search.layout" detail="Better reading order, tables and columns; about a second per page, on this Mac.">
           <input

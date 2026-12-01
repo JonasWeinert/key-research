@@ -7,8 +7,8 @@
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import type { MainPlugin, MainPluginContext } from "../../../apps/key-office/apps/key/src/main/app-plugins";
-import type { AiCompletionSeam } from "../../../apps/key-office/apps/key/src/main/ai/service";
-import type { CompletionRequest } from "../../../apps/key-office/apps/key/src/main/ai/client";
+import type { AiCompletionSeam } from "../../org.key.ai/main/service";
+import type { CompletionRequest } from "../../org.key.ai/main/client";
 
 const AI = "org.key.ai.completion";
 
@@ -16,7 +16,7 @@ const AI = "org.key.ai.completion";
  *  provider, the model asked for and the one that answered, tokens). */
 async function ask(context: MainPluginContext, request: CompletionRequest) {
   const ai = context.service<AiCompletionSeam>(AI);
-  if (!ai) throw Error("AI suggestions need the AI service, which is not running");
+  if (!ai) throw Error("AI providers is turned off in Key Settings › Plugins, so AI suggestions cannot run");
   const answer = await ai.ask(request);
   const status = ai.status();
   const call = { provider: status.provider ?? "", providerName: status.providerName ?? "", model: status.model ?? "", modelReported: answer.model ?? "", tokensIn: answer.tokensIn ?? 0, tokensOut: answer.tokensOut ?? 0 };

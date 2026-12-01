@@ -39,24 +39,3 @@
 .kx-models-progress .kx-meter {
   width: 96px;
 }
-.kx-onboarding-models {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 8px 12px;
-  border-radius: var(--kx-radius-md);
-  background: var(--kx-fill);
-}
-.kx-onboarding-models > div {
-  display: grid;
-  flex: 1;
-  gap: 2px;
-}
-.kx-onboarding-models strong {
-  font-size: var(--kx-font-size-small);
-  font-weight: 500;
-}
-.kx-onboarding-models small {
-  color: var(--kx-text-2);
-  font-size: var(--kx-font-size-caption);
-}
