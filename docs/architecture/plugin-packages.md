@@ -671,3 +671,46 @@ assistant (`AiSetup`, a contributed page after Services & API keys), the on-devi
   recipes run), its driver and the review's AI actions answer the same, and the review draws no AI
   buttons. Keys and `ai-settings.json` stay. On again, all of it returns. Tests:
   `tests/disable.test.tsx` (4) and `crates/key-kernel/tests/ai_package.rs` (2).
+
+## 24. org.key.citations
+
+A core package, switchable as §20 sets out. Moved: `key-cite` (the CSL engine, styles, public
+citation links, the reference check) and `key-biblio` (every bibliography format, import and
+export) into `crates/`, and a new `key-citations` crate answering the host's `store_cite_*`,
+`store_cited_in`, `store_biblio_*` and `store_citation_key*` commands (`register!`, same names),
+with its 26 typed actions (`library.cite.*`, `library.bibliography.*`, `library.citationKey.*`,
+now the manifest's; schemas and destructive facts unchanged; removed from key-actions) and their
+classes in `scheduling.commands`. The citation-key watcher is the instance's: main's half
+(`main/plugin.ts`) starts it with each host (a host prelude, like BibTeX files' auto-export), it
+first makes keys for sources added while the plugin was off, and stops with it. The renderer half
+(`ui/`): Key Settings › Citations (a contributed page after Workspaces), the workspace's style and
+the key pattern (sections of the library's Citations & export page, which BibTeX files' automatic
+exports share and which hides only while both are off), the import and export sheets, the
+citation-link host, the citation finder, a help topic (`ui/help.ts`) and ⌘⇧C, ⌘⇧A in the manifest.
+
+- **Seams it provides** (`ui/api.ts`): `org.key.citations.copy` (render citations, references and
+  in-text citations, the clipboard, public links, prepared references for drags, a cited work's
+  card), `.export` (the sheets, formats and which dropped files are bibliographies), `.works`,
+  `.finder` (the citation finder and the search picker's cite query) and `.keys`. The shell reads
+  them through `renderer/contributions/citations.ts`. It uses `org.key.search.picker` (new, the
+  search picker for the finder) and `org.key.files.sourceMove`.
+- **Host bridge.** The host's own areas ask the package by command (`crates/key-desktop-host/src/
+  citations.rs`): a source's reference and a public link's items for the files area's Markdown
+  export (which moved to the host's `file_export`, with file naming and the mirror folder), a
+  CSL-JSON record for the source move, a file's records for `bibtex.records`. The package reads the
+  workspace's style through the host seam `workspace.settings`. `register!`'s `workspace` list hands
+  the caller's workspace to the actions that make public links.
+- **Stayed.** Citation keys and the sources' rows are key-store's (lists, filters, formulas and the
+  .bib, Zotero and EndNote syncs read them). `key-bibsync` links key-biblio for its span-level .bib
+  editing, so BibTeX files keep working while Citations is off. The citation link site
+  (`sites/cite`) is outside the app.
+- **Turned off.** Its actions and commands are refused; Key Settings › Citations, the style and key
+  sections, the sheets, the item menu's Copy reference and Copy in-text citation, the palette's
+  and ⌘⇧C/⌘⇧A, Share's references and bibliography, the selection's and source page's Cite and
+  export buttons, Export… in the library and Insert citation in notes and documents leave; a copy
+  command already under way and the Add sheet's library-file import say Citations is off. Notes and
+  documents keep their citations' last text and links, links copy as Key's own addresses, the
+  Markdown export leaves out reference lines, a CSL record is added from its plain fields, and the
+  browser add-on is told it cannot cite. Keys and installed styles stay. On again, all of it
+  returns. Tests: `tests/disable.test.tsx` (4), `crates/key-citations/tests/lifecycle.rs` (3) and
+  `tests/host.rs` (3).
