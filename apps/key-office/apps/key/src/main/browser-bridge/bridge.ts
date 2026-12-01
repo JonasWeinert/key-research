@@ -83,7 +83,22 @@ export interface PersonNeeded {
   host: string;
   browser: { id: string; name: string };
 }
-type Job = { kind: "reload" } | { kind: "pdf"; id: string; url: string; stay?: boolean; pdf?: string; title?: string; doi?: string } | { kind: "show" | "cancel"; for: string };
+/** A review output waiting for the extension (its outbox): taken over `GET /outbox`,
+ *  inserted with the document API's `block` operation, acknowledged over `POST /outbox/<id>`. */
+export interface OutboxItem {
+  id: string;
+  block: Record<string, unknown>;
+  target?: Record<string, unknown>;
+  state: "pending" | "taken" | "inserted" | "failed" | "expired";
+  detail?: string;
+  /** The browser that took it. */
+  browser?: string;
+  at: number;
+}
+/** How long an output waits to be taken (and, taken, to be acknowledged). */
+export const OUTBOX_MS = 10 * 60_000;
+const MAX_BLOCK = 8 * 1024 * 1024;
+type Job = { kind: "reload" } | { kind: "outbox" } | { kind: "pdf"; id: string; url: string; stay?: boolean; pdf?: string; title?: string; doi?: string } | { kind: "show" | "cancel"; for: string };
 interface Line {
   queue: Job[];
   waiting?: (job?: Job) => void;
@@ -122,6 +137,7 @@ export class BrowserBridge {
   private readonly lines = new Map<string, Line>();
   private readonly running = new Map<string, Running>();
   private readonly listeners = new Set<() => void>();
+  private readonly outbox = new Map<string, OutboxItem>();
 
   constructor(
     private readonly options: {
@@ -277,6 +293,33 @@ export class BrowserBridge {
     job.resolve({ ok: false, reason: "closed", detail: "Given up", browser: job.browser });
   }
 
+  /** Puts an output in the outbox and tells waiting extensions there is something to take
+   *  (they ask for it; nothing is pushed into a page). */
+  outboxPut(item: { block: Record<string, unknown>; target?: Record<string, unknown> }): { id: string; queued: boolean; connected: boolean } {
+    if (!item.block || typeof item.block !== "object") throw Error("An output needs its block");
+    if (JSON.stringify(item.block).length > MAX_BLOCK) throw Error("This output is too large for the browser");
+    this.expireOutbox();
+    const id = randomUUID();
+    this.outbox.set(id, { id, block: item.block, ...(item.target ? { target: item.target } : {}), state: "pending", at: this.now() });
+    const live = this.paired.filter((b) => this.isConnected(b.id));
+    for (const b of live) if (!this.line(b.id).queue.some((j) => j.kind === "outbox")) this.send(b.id, { kind: "outbox" });
+    return { id, queued: true, connected: live.length > 0 };
+  }
+  /** Where an output is: waiting, taken, inserted, failed (with what the extension said) or expired. */
+  outboxStatus(id: string): { id: string; state: "pending" | "inserted" | "failed" | "expired"; detail?: string } | undefined {
+    this.expireOutbox();
+    const item = this.outbox.get(id);
+    if (!item) return undefined;
+    return { id, state: item.state === "taken" ? "pending" : item.state, ...(item.detail ? { detail: item.detail } : {}) };
+  }
+  private expireOutbox() {
+    for (const item of this.outbox.values()) {
+      const age = this.now() - item.at;
+      if ((item.state === "pending" || item.state === "taken") && age > OUTBOX_MS) { item.state = "expired"; item.detail = "No browser took it"; }
+      if (age > 6 * OUTBOX_MS) this.outbox.delete(item.id);
+    }
+  }
+
   private send(browser: string, job: Job) {
     const line = this.line(browser);
     if (line.waiting) line.waiting(job);
@@ -391,6 +434,31 @@ export class BrowserBridge {
         else { const p = citeInput(input); result = p.items || p.style || p.locale ? await api.cite(p.ids, p.workspaceId, { ...(p.items ? { items: p.items } : {}), ...(p.style ? { style: p.style } : {}), ...(p.locale ? { locale: p.locale } : {}) }) : await api.cite(p.ids, p.workspaceId); }
         return void send(200, result);
       } catch (error) { return void send(400, { error: error instanceof Error ? error.message : "Browser request failed" }); }
+    }
+
+    if (kind === "outbox") {
+      const send = (status: number, value?: unknown) => value === undefined ? response.writeHead(status).end() : response.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(value));
+      this.expireOutbox();
+      if (!id && request.method === "GET") {
+        // The waiting outputs, taken by this browser (another browser does not get them too).
+        const items = [...this.outbox.values()].filter((item) => item.state === "pending");
+        for (const item of items) { item.state = "taken"; item.browser = browser.id; item.at = this.now(); }
+        return void send(200, { items: items.map(({ id, block, target }) => ({ id, block, ...(target ? { target } : {}) })) });
+      }
+      if (id && request.method === "POST") {
+        const item = this.outbox.get(id);
+        if (!item || item.browser !== browser.id || item.state !== "taken") return void request.resume().on("end", () => send(410));
+        const body = await readBody(request, 64 * 1024);
+        if (!body) return void send(413);
+        let told: { ok?: unknown; detail?: unknown };
+        try { told = JSON.parse(body.toString("utf8")); } catch { return void send(400, { error: "Invalid acknowledgement" }); }
+        item.state = told.ok === true ? "inserted" : "failed";
+        const detail = typeof told.detail === "string" ? told.detail.slice(0, 300) : "";
+        if (detail) item.detail = detail;
+        this.changed();
+        return void send(204);
+      }
+      return void send(405);
     }
 
     if (kind === "next" && request.method === "GET") {

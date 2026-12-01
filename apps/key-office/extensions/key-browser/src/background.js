@@ -14,7 +14,7 @@
 // While a tab waits for the person, a small card on the page says what Key needs there
 // (`guide`): it covers nothing they have to reach and can be hidden.
 // State lives in session storage: Chromium stops the worker between events.
-if (typeof importScripts === "function") importScripts("registry.js", "model.js", "commands.js", "panel-routing.js", "panel-protocol.js", "save-model.js", "pdf-bytes.js", "docs-oauth.js", "capture-jobs.js", "pill-detect.js", "contributions.js");
+if (typeof importScripts === "function") importScripts("registry.js", "model.js", "commands.js", "panel-routing.js", "panel-protocol.js", "save-model.js", "pdf-bytes.js", "docs-oauth.js", "capture-jobs.js", "pill-detect.js", "contributions.js", "outbox.js");
 const api = globalThis.browser ?? globalThis.chrome;
 const FIREFOX = typeof api.webRequest.filterResponseData === "function";
 const NAME = FIREFOX ? "firefox" : "chrome";
@@ -386,6 +386,8 @@ async function keyGroup(windowId, tabId) {
 }
 
 async function begin(job) {
+  // Key has outputs waiting (a review's figure, table or TikZ for the open document).
+  if (job.kind === "outbox") return deliverOutbox();
   if (job.kind === "reload") {
     if (Object.keys(await jobs()).length) return api.storage.session.set({ reloadPending: true });
     return api.runtime.reload();
@@ -406,6 +408,23 @@ async function begin(job) {
   await save(all);
   await keyGroup(tab.windowId, tab.id).catch(() => undefined);
   await report(job.id, "opened");
+}
+
+/** Review outputs from Key's outbox, into the document they are meant for (outbox.js). */
+async function deliverOutbox() {
+  return KeyBrowser.deliverOutbox({
+    key,
+    tabs: () => api.tabs.query({}),
+    ask: async (tab, op, args) => {
+      const ask = (body, frameId) => api.tabs.sendMessage(tab.id, body, { frameId }).catch(() => undefined);
+      let context = await panel.state(tab.id);
+      if (!context.editor) {
+        await ask(KeyBrowser.panelProtocol.request("capture"), context.frameId ?? 0);
+        context = await panel.state(tab.id);
+      }
+      return KeyBrowser.panelProtocol.normalizeResponse(op, await ask(KeyBrowser.panelProtocol.request(op, args), context.editor?.frameId ?? context.frameId ?? 0));
+    },
+  });
 }
 
 // Jobs come over a standing request to Key (answered with one, or empty after 20 seconds), so

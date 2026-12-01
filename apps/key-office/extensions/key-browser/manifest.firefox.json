@@ -23,6 +23,7 @@
       "panel-routing.js",
       "save-model.js",
       "pdf-bytes.js",
+      "outbox.js",
       "background.js"
     ],
     "persistent": true

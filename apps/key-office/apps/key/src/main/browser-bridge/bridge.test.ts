@@ -259,3 +259,46 @@ describe("BrowserBridge", () => {
     expect("page" in result).toBe(false);
   });
 });
+
+describe("BrowserBridge outbox", () => {
+  const block = { latex: "% key-review:rv_1/prisma\n\\begin{figure}…\\end{figure}", html: "<figure>…</figure>", marker: "key-review:rv_1/prisma", link: "key://review/rv_1/output/prisma" };
+  it("hands a review output to the extension that takes it, and hears whether it was inserted", async () => {
+    const { token } = await pair();
+    const other = (await pair("firefox", "Firefox")).token;
+    expect((await call("/outbox")).status).toBe(401);
+    // A waiting extension is told there is something to take; it then asks for it.
+    const waiting = call("/next?browser=chrome", { token });
+    await new Promise((r) => setTimeout(r, 50));
+    const put = bridge.outboxPut({ block, target: { editor: "overleaf" } });
+    expect(put).toMatchObject({ queued: true, connected: true });
+    expect(JSON.parse((await waiting).body.toString("utf8"))).toEqual({ kind: "outbox" });
+    expect(bridge.outboxStatus(put.id)).toEqual({ id: put.id, state: "pending" });
+    const taken = JSON.parse((await call("/outbox", { token })).body.toString("utf8"));
+    expect(taken.items).toEqual([{ id: put.id, block, target: { editor: "overleaf" } }]);
+    // Taken once: the other browser gets nothing and may not answer for it.
+    expect(JSON.parse((await call("/outbox", { token: other })).body.toString("utf8")).items).toEqual([]);
+    expect((await call(`/outbox/${put.id}`, { token: other, method: "POST", body: JSON.stringify({ ok: true }) })).status).toBe(410);
+    expect((await call(`/outbox/${put.id}`, { token, method: "POST", body: "not json" })).status).toBe(400);
+    expect((await call(`/outbox/${put.id}`, { token, method: "POST", body: JSON.stringify({ ok: true, detail: "Inserted at the cursor" }) })).status).toBe(204);
+    expect(bridge.outboxStatus(put.id)).toEqual({ id: put.id, state: "inserted", detail: "Inserted at the cursor" });
+    // Acknowledged once.
+    expect((await call(`/outbox/${put.id}`, { token, method: "POST", body: JSON.stringify({ ok: false }) })).status).toBe(410);
+  });
+  it("says a failure as the extension put it, and expires what no browser took", async () => {
+    let now = 1_000_000;
+    bridge.stop();
+    bridge = await new BrowserBridge({ file: join(dir, "bridge.json"), incoming: join(dir, "incoming"), port, now: () => now }).start();
+    const { token } = await pair();
+    const failed = bridge.outboxPut({ block });
+    expect(failed.connected).toBe(false);
+    await call("/outbox", { token });
+    await call(`/outbox/${failed.id}`, { token, method: "POST", body: JSON.stringify({ ok: false, detail: "Open the document in the browser, then send the output again" }) });
+    expect(bridge.outboxStatus(failed.id)).toMatchObject({ state: "failed", detail: "Open the document in the browser, then send the output again" });
+    const left = bridge.outboxPut({ block });
+    now += 11 * 60_000;
+    expect(bridge.outboxStatus(left.id)).toMatchObject({ state: "expired" });
+    expect(JSON.parse((await call("/outbox", { token })).body.toString("utf8")).items).toEqual([]);
+    expect(() => bridge.outboxPut({ block: null as never })).toThrow("needs its block");
+    expect(bridge.outboxStatus("missing")).toBeUndefined();
+  });
+});
