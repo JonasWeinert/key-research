@@ -509,11 +509,26 @@ Workspace Settings › Zotero) against the baseline at 06d2f357. Layer baseline 
 | `source-full-texts.tsx` was listed as access's but is the library's (a source's PDFs and saved pages, the kept publisher's page): now owned by `org.key.library` | done |
 | `shared/access.ts` (the `access` app setting and its sanitizer) is now the settings storage's (`org.key.kernel`), as app-settings validates every setting; it holds no secret | done |
 | `key:proxies` IPC is gone: `get`, `prefs`, `save`, `remove`, `network` and `import` are `access.proxy.list`, `.prefs.set`, `.save`, `.remove`, `.network` and `.import` (`target: main`, the last four person-only), run through `org.key.browser.access` (extended: `setProxyPrefs`, `saveProxy`, `removeProxy`, `proxyNetwork`); the preload's `proxies` bridge is removed and the smokes call the actions. The IPC's unused `import` options (`zotero`, `connector`, `dataDir`) were not carried: no caller passed them, and a path from an action caller is not wanted. Tests: `disable.test.tsx` +1 (all six run through the seam, closed params, refused while off, back on), `lifecycle.rs` (eight main actions refused while off; +1 person-only test) | done |
-| The BrowserBridge, pairing page and Key's own browser stay the shell's (`main/browser-bridge`, `main/browser`), lent through `org.key.browser.access`; the bridge's other uses (clips, cite, outbox) are not access's | done |
+| The BrowserBridge and pairing page are main's `org.key.browser-bridge` package now (merged from main), reached by name through `org.key.browser-bridge.connection` and its `browserBridge.*` actions; Key's own browser and the proxies stay the shell's (`main/browser`), lent through `org.key.browser.access` (`main/browser/access-seam.ts`); the bridge's other uses (clips, cite, outbox) are not access's | done |
 | With access off, Key's own off-screen browser no longer tries the publisher's page before Find PDF gives up (that try was part of the access route) | accept |
 | The action specimen's shell surfaces `shell-review*` time out on base 558e30d8 (review v2's `review.list` was unmocked; mocked now, the review screens still time out): not access's, left for the review owners | open |
 | `priority.rs`, `scheduler_host.rs` and main's `SLOW_FALLBACK` no longer name `web_access_`: the manifest's new `scheduling.commands` (key-plugin-api `CommandScheduling`, first party only) says the three commands are slow at foreground; the host's table, booking and the bridge's fallback read it (same classes, slow lane and owner as before; tests in `priority.rs`, `scheduler_host.rs`, `first_party.rs`, `actions-priority.test.ts`, the contract test). The host's dispatch no longer names them either (`Plugins::claims`) | done |
 | Merged main's browser bridge package: the route fetches through `org.key.browser-bridge.connection` by name; connect, disconnect and show are the bridge's person-only `browserBridge.pair`/`.unpair`/`.show` (access's own `access.browser.*` went, as duplicates); `access.status.get` carries main's `bridge` flag; `org.key.browser.access` moved to `main/browser/access-seam.ts` without the bridge's members (adds `routing`, false in test runs); main's `access-pace.ts` moved into the package (`main/access-pace.ts`, `tests/access-pace.test.ts`). Help topic `library-access` (`ui/help.ts`, `access.what`) | done |
+
+Round two (same branch, after merging main three times): the routing half of `key-scholar-access`
+moved into `crates/key-access`, the scheduling facts of both packages' commands moved into their
+manifests (`scheduling.commands`), the `key:proxies` IPC became `access.proxy.*` actions, and both
+packages have Help topics. Checks at 8c0ff781: key-access 2 unit, 3 lifecycle, 33 routing;
+key-reading 7; key-scholar-access 2; key-store `reading` 7; key-actions, key-kernel, key-plugin,
+key-scheduler, key-plugin-api all green; the host 260 (1 ignored); vitest 1647 passed, 1 failed
+(`plugins/org.key.agent/tests/main-host.test.ts`, the known agent-host binary test, was
+`src/main/agent/host.test.ts`), 36 skipped; the extension 176 passed, 27 skipped; typecheck,
+`check:ownership`, `check:theme-colors`, `plugins:packages`, the API reference (708 actions and
+tools) and `npm run build -w @key/electron`. Layer baseline 348 (main's merges brought it from 353;
+nothing added). Pixels: `settings-access`, `web-signin-card`, `shell-library-reading`,
+`source-inspector`, `library-list`, `shell-library-selected`, both themes: 0 changed pixels on 12
+shots, `target/access-base` (before task 4, UI identical to the post-merge commit 43b3e51c) vs
+`target/access-after`.
 
 ## Phase 2b: org.key.reading (wave/p-reading)
 

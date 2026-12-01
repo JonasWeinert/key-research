@@ -498,3 +498,9 @@ Reading list choice nor the pill's "Add to reading list", and a save that asks f
 saved to the library only. The PDF reader's "Mark as read" button (its own page, without the
 plugin index) hides because its reading actions are refused. The shell's `ContextMenu` moved
 out of `DatabaseView.tsx` into `context-menu.tsx` (re-exported there) so a package can use it.
+
+Both packages follow main's later conventions: a Help topic each (`library-access`, `reading-list`,
+with their explanations in `ui/help.ts`; the `reading.status` hint left the shell's registry) and
+their host commands' classes, slow lane, source-change refresh and booking in their manifests
+(`scheduling.commands`, §2). The extension's "Reading list" choice reaches `org.key.reading.list`
+from the browser bridge's `main/plugin.ts` (§17) by name.
