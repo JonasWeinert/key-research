@@ -97,14 +97,13 @@ const BACKGROUND_QUEUED = 64;
 const AGING_MS = 2000;
 /** Network commands, until the host's table says otherwise. */
 const SLOW_FALLBACK = /^(web_search|web_lookup|web_find_pdf|web_add_identifiers|scholarly_|global_search|store_zotero_|store_import_zotero|feeds_refresh|feeds_discover|feeds_subscribe|store_openalex_)/;
-/** Packages' own slow commands (manifest `scheduling.commands`), as the host's table has them. */
-const PACKAGE_SLOW = new Set(
-  Object.values(import.meta.glob<{ default: { scheduling?: { commands?: { command: string; slow?: boolean }[] } } }>("../../../../../../plugins/org.key.*/manifest.json", { eager: true }))
-    .flatMap(({ default: manifest }) => manifest.scheduling?.commands ?? [])
-    .filter((c) => c.slow)
-    .map((c) => c.command),
-);
-const slowFallback = (command: string) => SLOW_FALLBACK.test(command) || PACKAGE_SLOW.has(command);
+/** Packages' own slow commands (manifest `scheduling.commands`), as the host's table has them;
+ *  main sets them at start from the manifests (app-plugins.ts `PACKAGE_SLOW_COMMANDS`). */
+let packageSlow: ReadonlySet<string> = new Set();
+export function setPackageSlowCommands(commands: Iterable<string>) {
+  packageSlow = new Set(commands);
+}
+const slowFallback = (command: string) => SLOW_FALLBACK.test(command) || packageSlow.has(command);
 
 /** Host-supplied action routes preserve legacy scheduling without duplicating the map. */
 export function classifyHostRequest(command: string, args: Record<string, unknown>, options: InvokeOptions, table?: PriorityTable): { rank: number; slow: boolean } {
