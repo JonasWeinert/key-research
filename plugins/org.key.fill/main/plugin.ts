@@ -4,7 +4,7 @@
 // early, later under battery or load). The driver (driver.ts) asks main's AI service through its
 // seam. Started and stopped by the kernel with the plugin (main/app-plugins.ts).
 import type { MainPlugin } from "../../../apps/key-office/apps/key/src/main/app-plugins";
-import type { AiCompletionSeam } from "../../../apps/key-office/apps/key/src/main/ai/service";
+import type { AiCompletionSeam } from "../../org.key.ai/main/service";
 import { FillDriver } from "./driver";
 
 const AI = "org.key.ai.completion";

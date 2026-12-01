@@ -6,7 +6,7 @@ import type { Command } from "../Palette";
 import { manifestDefaults } from "../contributions/keybindings";
 const platformKeys = (...keys: string[]) => ({ mac: keys, windows: keys, linux: keys });
 /** The shell's own default keys; plugins declare theirs in their manifests
- *  (`contributes.keybindings`, contributions/keybindings.ts): canvas's New canvas is ⌘⌥C there. */
+ *  (`contributes.keybindings`, contributions/keybindings.ts): canvas's New canvas is ⌘⌥C there, notes' New note ⌘⌥N. */
 export const COMMAND_DEFAULTS: Record<string, Partial<CommandSpec>> = {
   "quick-open": { category: "Find", keys: platformKeys("Mod+p"), allowInInput: true },
   palette: { category: "Find", keys: platformKeys("Mod+k"), allowInInput: true },
@@ -18,7 +18,7 @@ export const COMMAND_DEFAULTS: Record<string, Partial<CommandSpec>> = {
   "selection.inspect": { category: "Selection" },
   "selection.open-beside": { category: "Selection", keys: platformKeys("Alt+Enter") },
   "selection.quick-look": { category: "Selection", keys: platformKeys("Space", "Mod+y") },
-  "new-note": { category: "Create", keys: platformKeys("Mod+Alt+n") },
+  "new-note": { category: "Create" },
   "new-canvas": { category: "Create" },
   library: { category: "Navigate", keys: platformKeys("Mod+Alt+l") },
   tags: { category: "Library" }, databases: { category: "Library" },

@@ -3,7 +3,7 @@
 // routes the renderer's `web_*` commands to the host of the right workspace, and tells every
 // host the user's keys and Settings over its IPC channel (`web_options`, see services/setup.ts).
 import type { AppSettings } from "../app-settings";
-import type { WebResult } from "../../shared/web-search";
+import type { WebResult } from "../../../../../../../plugins/org.key.web/ui/web-hits";
 import type { AccessRouteSeam, BrowserRouteResult } from "../../../../../../../plugins/org.key.access/main/api";
 
 type Invoke = (command: string, args: Record<string, unknown>, workspaceId: string, options?: { binary?: Uint8Array }) => Promise<any>;

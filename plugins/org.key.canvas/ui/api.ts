@@ -4,7 +4,7 @@
 // and a canvas linked from elsewhere is described as turned off.
 import type { DraggedItem } from "../../../apps/key-office/apps/key/src/renderer/item-links";
 import type { ItemInfo } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
-import type { ItemLink } from "../../../apps/key-office/apps/key/src/renderer/note-editor";
+import type { ItemLink } from "../../org.key.notes/ui/note-editor";
 
 export type { CanvasDoc, CanvasNode } from "./model";
 

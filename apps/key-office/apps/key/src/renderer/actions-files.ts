@@ -4,6 +4,7 @@
 import type { LinkedFile, LinkedFolder } from "../../../../../../plugins/org.key.files/ui/api";
 import type { ConflictProposal, MoveResult } from "./source-move";
 import type { SourceEntry } from "./EntryTools";
+import type { NoteCheckIssue } from "../../../../../../plugins/org.key.notes/ui/api";
 export type { LibraryActionContract } from "./actions-library";
 
 /** Zotero's import options (key-zotero ImportOptions). */
@@ -80,7 +81,7 @@ declare module "./actions-library" {
     "library.cite.styles": [Record<string, never>, import("./cite").StyleList];
     "library.cite.installStyle": [{ xml?: string | null; url?: string | null }, import("./cite").StyleSummary];
     "library.cite.removeStyle": [{ id: string }, { removed: boolean }];
-    "library.cite.check": [{ style?: string | null; locale?: string | null; citations?: unknown[] | null; bibliographyIds?: string[] | null }, { issues: import("./note-editor").NoteCheckIssue[] }];
+    "library.cite.check": [{ style?: string | null; locale?: string | null; citations?: unknown[] | null; bibliographyIds?: string[] | null }, { issues: NoteCheckIssue[] }];
     "library.cite.citedIn": [{ id: string }, { items: import("./LinkedFrom").CitedIn[] }];
     // 13g: reference managers and file imports (results cast by their views).
     "library.zotero.preview": [ZoteroOptions, unknown];

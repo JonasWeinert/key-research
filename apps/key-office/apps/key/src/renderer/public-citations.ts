@@ -1,6 +1,6 @@
 // Renderer plumbing only. The library host owns metadata and public URL construction.
 import {libraryAction} from './actions-library';
-import {itemHref, type ItemLink} from './note-editor/types';
+import {itemHref, type ItemLink} from './item-link';
 import type {CiteItem} from './cite';
 // Public links come from the typed catalogue (key-cite builds them).
 export const citationHrefs = (workspaceId:string,items:CiteItem[][],cslItems?:unknown[]) =>

@@ -5,7 +5,7 @@ import { shellUi } from "../../../apps/key-office/apps/key/src/renderer/actions-
 import { isDocumentFile, notesEditing, openDocumentFile } from "./others";
 import type { ItemInfo } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
 import { bridge, type Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
-import type { ItemLink } from "../../../apps/key-office/apps/key/src/renderer/note-editor";
+import type { ItemLink } from "../../../apps/key-office/apps/key/src/renderer/item-link";
 import "./actions";
 import { libraryAction } from "../../../apps/key-office/apps/key/src/renderer/actions-library";
 

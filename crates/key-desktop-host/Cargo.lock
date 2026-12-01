@@ -2546,6 +2546,7 @@ dependencies = [
  "key-linked-files",
  "key-media",
  "key-models",
+ "key-notes",
  "key-pdf-core",
  "key-pdf-runtime",
  "key-pdfium",
@@ -2702,6 +2703,16 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "url",
+]
+
+[[package]]
+name = "key-notes"
+version = "0.1.0"
+dependencies = [
+ "key-plugin",
+ "key-store",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

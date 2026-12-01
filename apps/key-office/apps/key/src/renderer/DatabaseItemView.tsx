@@ -11,7 +11,7 @@ import type { Invoke } from "./library-api";
 import { shellUi } from "./actions-shell";
 import { selectLibrary } from "./library-nav";
 import { ITEM_KINDS } from "./item-kinds";
-import type { ItemKind } from "./note-editor/types";
+import type { ItemKind } from "./item-link";
 import { databaseCommands, type DatabaseRef, type ItemView, type ItemViewLink, type ResolvedDatabaseRef } from "./database-client";
 import { kindLabel, LINK_KIND_ONE, refKey, sameRef } from "./link-picker/link-search";
 import "./db-item-view.css";

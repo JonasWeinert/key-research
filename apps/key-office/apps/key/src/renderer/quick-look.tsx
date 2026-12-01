@@ -13,7 +13,7 @@ import { useDismiss } from "@key-reader/ui/dismiss";
 import { ItemDetail, WorkDetail, previewPath } from "./item-detail";
 import { itemMenuEntries, showMenu, useItemInfo, useSelectedItems } from "./item-ui";
 import { copyCitation, describeItem, openItemAt, shellContext, type ItemInfo } from "./item-actions";
-import { itemFromHref } from "./note-editor";
+import { itemFromHref } from "./item-link";
 import { openShare, selectionTarget } from "./share/share";
 import { prefetchThumbnail } from "./thumbnails";
 import { Icon } from "./icons";

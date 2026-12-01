@@ -324,39 +324,12 @@ impl Library {
                         .affected,
                 )
             })(),
-            // Without a source: the workspace's standalone notes.
-            "store_notes" => arg::<Option<String>>(args, "sourceId").and_then(|id| match id {
-                Some(id) => json_output(self.store.notes(&id)?),
-                None => json_output(self.store.standalone_notes()?),
-            }),
-            "store_note" => arg::<String>(args, "id").and_then(|id| json_output(self.store.note(&id)?)),
+            // Notes' commands (store_notes, store_note, store_note_save, store_note_meta,
+            // store_note_delete) are org.key.notes's (plugins/org.key.notes/crates/key-notes).
             "store_page_chunk" => (|| {
                 let chunk = self.store.page_chunk(&arg::<String>(args, "sourceId")?, arg::<i64>(args, "page")?)?;
                 json_output(chunk.map(|id| id.to_string()))
             })(),
-            "store_note_save" => (|| {
-                let id: Option<String> = arg(args, "id")?;
-                let source: Option<String> = arg(args, "sourceId")?;
-                let title: Option<String> = arg(args, "title")?;
-                let body: String = arg(args, "body")?;
-                let note = self.store.save_note(id.as_deref(), source.as_deref(), &title.unwrap_or_default(), &body, None)?;
-                // Searchable as soon as it is saved; a failure leaves it for the indexer to retry.
-                if let Err(error) = self.indexer.index_note(&note) {
-                    eprintln!("Key note indexing for {}: {error}", note.id);
-                }
-                json_output(note)
-            })(),
-            // A note's page metadata: `patch` holds `fields`, `properties` and `appearance`
-            // objects, each merged (null removes a key). Never touches the text.
-            "store_note_meta" => (|| {
-                let id: String = arg(args, "id")?;
-                let patch: Map<String, Json> = arg(args, "patch")?;
-                json_output(self.store.update_note_meta(&id, &patch)?)
-            })(),
-            "store_note_delete" => arg::<String>(args, "id").and_then(|id| {
-                self.store.delete_note_undoable(&id)?;
-                json_output(())
-            }),
             // Cross-references: what an item links to and what links to it, and the items a
             // link can point at (notes, sources, highlights, canvases).
             "store_links" => (|| json_output(self.store.item_links(&arg::<String>(args, "kind")?, &arg::<String>(args, "id")?)?))(),

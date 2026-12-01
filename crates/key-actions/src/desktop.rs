@@ -102,7 +102,6 @@ pub(crate) fn spec(
 fn definitions() -> Vec<Definition> {
     let mut definitions = crate::library::definitions();
     definitions.extend(crate::mutations::definitions());
-    definitions.extend(crate::notes::definitions());
     definitions.extend(crate::queries::definitions());
     definitions.extend(crate::control::definitions());
     definitions.extend(crate::hygiene::definitions());

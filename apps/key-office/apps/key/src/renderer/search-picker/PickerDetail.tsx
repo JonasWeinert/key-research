@@ -11,9 +11,7 @@ import { Highlight, Snippet } from "../search-highlight";
 import { kindOf } from "../global-search";
 import { quickLook } from "../item-ui";
 import { ItemDetail, type DetailItem } from "../item-detail";
-import { openWebLink, type WebSearchState } from "../web-search";
-import { WebAddButton } from "../WebAddButton";
-import { snippetOf } from "../../shared/web-search";
+import type { WebSearchState } from "../../../../../../../plugins/org.key.web/ui/api";
 import type { Found } from "../unified-search";
 import { locatorText } from "../cite-finder/query";
 import { displayUrl, FLAG_HINT, FLAG_LABEL, foundByLabel, webLink, webTypeLabel, type Row, type RowContext, type RowHandlers } from "./picker-rows";
@@ -152,6 +150,8 @@ export function PickerDetail({ row, ctx, on, invoke, workspaceId }: { row: Row |
 function WebDetail({ row, ctx, on }: { row: Extract<Row, { type: "web" }>; ctx: RowContext; on: RowHandlers }) {
   const { hit } = row;
   const web: WebSearchState = ctx.web;
+  if (!ctx.webUi) return null;
+  const { WebAddButton, snippetOf, openWebLink } = ctx.webUi;
   const link = webLink(hit);
   const abstract = snippetOf(hit.abstract, 1600);
   const sourceId = web.inLibrary[hit.key];

@@ -3,7 +3,7 @@ import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import SourcePage from "./SourcePage";
-import { loadNoteEditor } from "./note-editor";
+import { loadNoteEditor } from "../../../../../../plugins/org.key.notes/ui/note-editor";
 import { createActionSpecimenHost, specimenSources, specimenWorkspace } from "./action-specimen-model";
 import type { Invoke } from "./library-api";
 

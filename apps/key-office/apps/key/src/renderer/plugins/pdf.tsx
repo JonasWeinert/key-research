@@ -5,10 +5,11 @@ import { ReaderPanel, type ReaderPanelTab } from "../ReaderPanel";
 import { FindPdfBanner } from "../FindPdfBanner";
 import { shellUi } from "../actions-shell";
 import { provideSeam } from "../contributions/seams";
-import { findPdfs, type PdfFinder } from "../find-pdf";
+import { findPdfAfterAdd, findPdfs, type PdfFinder } from "../find-pdf";
 import { WEB_BAR_HEIGHT } from "../../shared/browser-layout";
-import type { WebBarState } from "../BrowserBar";
-import ReadingMode, { useTypography } from "../ReadingMode";
+import type { WebBarState } from "../../../../../../../plugins/org.key.web/ui/BrowserBar";
+import ReadingMode, { ContentsPopover, TypographyPopover, useTypography } from "../ReadingMode";
+import { opensInReadingMode, rememberReadingMode } from "../reading-preference";
 
 const OWNER = "org.key.pdf";
 
@@ -27,13 +28,17 @@ contributeHost(OWNER, { id: "find-pdf-banner", slot: "web.chrome", order: 20 }, 
   },
 });
 // Finding PDFs for sources added from elsewhere (database search's results).
-provideSeam<PdfFinder>(OWNER, "org.key.pdf.find", { findPdfs });
+provideSeam<PdfFinder>(OWNER, "org.key.pdf.find", { findPdfs, findPdfAfterAdd });
 
 /** `org.key.pdf.reading`: the Find PDF banner and reading mode, for a full text shown inside
- *  another view (a review's full-text pane and reader). */
+ *  another view (a review's full-text pane and reader, a saved web page's reader). */
 export interface PdfReading {
   FindPdfBanner: typeof FindPdfBanner;
   ReadingMode: typeof ReadingMode;
   useTypography: typeof useTypography;
+  ContentsPopover: typeof ContentsPopover;
+  TypographyPopover: typeof TypographyPopover;
+  opensInReadingMode: typeof opensInReadingMode;
+  rememberReadingMode: typeof rememberReadingMode;
 }
-provideSeam<PdfReading>(OWNER, "org.key.pdf.reading", { FindPdfBanner, ReadingMode, useTypography });
+provideSeam<PdfReading>(OWNER, "org.key.pdf.reading", { FindPdfBanner, ReadingMode, useTypography, ContentsPopover, TypographyPopover, opensInReadingMode, rememberReadingMode });

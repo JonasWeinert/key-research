@@ -9,7 +9,7 @@ import { openFileRename } from "./export-events";
 import { shareItems } from "./share/share";
 import { isEntityKind, openOverview, searchEntity, type EntityRef } from "./entity-ui";
 import type { Invoke } from "./library-api";
-import type { ItemLink } from "./note-editor";
+import type { ItemLink } from "./item-link";
 import { contributedMenu, contributeMenu, joinSections, menuRows, type MenuQuery, type MenuRow } from "./contributions/menus";
 import type { WhenContext } from "./contributions/when";
 import { selectionActionsFor } from "./selection-actions";

@@ -26,7 +26,7 @@ import { join, resolve, basename, dirname, extname } from "node:path";
 import { randomUUID } from "node:crypto";
 import { access, copyFile, mkdtemp, readdir, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { AI_COMPLETION_SEAM, AiService, type AiCompletionSeam } from "./ai/service";
+import type { AiHostSeam } from "../../../../../../plugins/org.key.ai/main/plugin";
 import { secrets as secretStore } from "./services/setup";
 import { KernelClient, hasKernel, kernel, useKernel } from "./kernel/client";
 import { EventBus } from "./kernel/bus";
@@ -368,7 +368,6 @@ let slideShows: SlideShows;
 /** The workspaces window (main/launcher.ts); with it on, closing the last workspace window shows it. */
 let launcher: Launcher | undefined;
 const launcherMode = launcherEnabled();
-let ai: AiService;
 let appSettings: AppSettingsStore;
 /** Spelling & AutoCorrect for every editor (main/spelling.ts). */
 let spelling: SpellingService | undefined;
@@ -2469,6 +2468,8 @@ async function saveCapture(text: string) {
     );
   } else {
     const [first, ...rest] = value.split("\n");
+    // Text becomes a note (org.key.notes): while it is off the capture keeps the text and says so.
+    if (nativePlugins && !nativePlugins.isOn("org.key.notes")) throw Error("Notes is turned off in Settings › Plugins. Turn it on to keep this as a note.");
     await registry.invoke("store_note_save", { id: null, sourceId: null, title: first.slice(0, 200), body: rest.join("\n").trim() }, workspaceId);
   }
   emit("library-changed");
@@ -4335,17 +4336,6 @@ else
         },
       }));
       routeEmbeddedMedia();
-      ai = new AiService({
-        settingsPath: join(app.getPath("userData"), "ai-settings.json"),
-        secrets: secretStore,
-        invoke: (command, args, workspaceId) => registry.invoke(command, args as Record<string, unknown>, workspaceId),
-        emit: (event, value) => {
-          emit(event, value);
-          if (event === "fill-progress" && (value as { run?: { status?: string } })?.run?.status === "done") emit("library-changed");
-        },
-        openExternal: (url) => void systemShell.openExternal(url),
-        notify: (message) => notify("error", message),
-      });
       appSettings = new AppSettingsStore(join(app.getPath("userData"), "app-settings.json"));
       await appSettings.load();
       spelling = new SpellingService({
@@ -4434,8 +4424,28 @@ else
       }, (sender) => (shellBySender(sender) && !pageWindows.get(sender) ? "shell" : "view"));
       registerKernelIpc(ipcMain, kernel, (sender) => void shell(sender));
       registerThemeIpc(ipcMain, themes, (sender) => void shell(sender));
-      // The AI service as a seam (org.key.ai is not a package yet): plugins ask for it by name.
-      appPlugins.provideHost(AI_COMPLETION_SEAM, { ask: (request, signal) => ai.ask(request, signal), status: () => ai.status(), ready: () => ai.ready(), cost: (provider, model, tokensIn, tokensOut) => ai.cost(provider, model, tokensIn, tokensOut) } satisfies AiCompletionSeam);
+      // What the AI service (org.key.ai's main part) borrows from main: its settings file where it
+      // always was, Key's sealed secret store limited to its own `ai:` names, the browser and the
+      // status bar. Its keys never leave the store.
+      const aiSecret = (name: string) => {
+        if (!name.startsWith("ai:")) throw Error("The AI service keeps only its own keys");
+        return name;
+      };
+      appPlugins.provideHost("org.key.shell.ai", {
+        settingsPath: join(app.getPath("userData"), "ai-settings.json"),
+        secrets: () => {
+          const store = secretStore();
+          return store && {
+            status: () => store.status(),
+            get: (name: string) => store.get(aiSecret(name)),
+            info: (name: string) => store.info(aiSecret(name)),
+            set: (name: string, value: string) => store.set(aiSecret(name), value),
+            delete: (name: string) => store.delete(aiSecret(name)),
+          };
+        },
+        openExternal: (url) => void systemShell.openExternal(url),
+        notify: (message) => notify("error", message),
+      } satisfies AiHostSeam);
       // Key's PDF finder, for packages' main parts (the review's bulk full-text finding).
       appPlugins.provideHost("org.key.web.findPdf", { findPdfFor: (args: Record<string, unknown>, workspaceId: string) => { if (!webSearchService) throw Error("Web search is not running"); return webSearchService.handle("web_find_pdf_for", args, workspaceId) as Promise<{ status: string; path?: string; url?: string }>; } });
       await appPlugins.activate((id) => ({
@@ -4481,7 +4491,7 @@ else
           return window;
         },
         broadcast: async (command, args) => { await registry.broadcast(command, args); },
-        invoke: (workspaceId, command, args) => registry.invoke(command, args, workspaceId),
+        invoke: (workspaceId, command, args, options) => registry.invoke(command, args, workspaceId, options),
         shownWorkspaces: () => liveShells().map((shell) => shell.workspaceId),
       }));
       const stopActionReplies = registerRendererActionReplies(ipcMain, rendererActionRouter, sender => shellBySender(sender)?.window.id);
@@ -4504,7 +4514,6 @@ else
             shell(event.sender.id);
             return workspaceActions.rename(workspaceId, String(args?.name ?? ""));
           }
-          if (ai.handles(command)) return ai.handle(command, args, targetWorkspace);
           if (command === "library_download_pdf") {
             if (record) throw Error("Download requires the library view");
             const info = await downloadPdf(registry, targetWorkspace, args.url, args.sourceId).catch((error) => libraryDownloadWithBrowser(targetWorkspace, args.url, args.sourceId, error));

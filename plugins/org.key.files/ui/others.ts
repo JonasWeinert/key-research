@@ -3,7 +3,7 @@
 // source), Key's document editors (a linked folder's documents), and the library's item drags and
 // Finder drops (a linked folder's rows). Types only are imported.
 import { seam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
-import type { NotesEditing } from "../../../apps/key-office/apps/key/src/renderer/plugins/notes";
+import type { NotesEditing } from "../../../apps/key-office/apps/key/src/renderer/note-editing";
 import type { OfficeDocuments } from "../../../apps/key-office/apps/key/src/renderer/plugins/office";
 import type { LibraryFiles, LibraryItems } from "../../../apps/key-office/apps/key/src/renderer/plugins/library";
 export type { FileTarget } from "../../../apps/key-office/apps/key/src/renderer/workspace-files";

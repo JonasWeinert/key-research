@@ -9,6 +9,7 @@ import { shellUi } from "../actions-shell";
 import { contributeView, type ViewContext, type ViewOptions } from "../contributions/views";
 import { contributeSidebarItem, contributeSidebarSection } from "../contributions/sidebar";
 import { provideSeam } from "../contributions/seams";
+import { ItemProperties } from "../ItemPage";
 import { inboxSignals, useInboxCounts, type InboxSignals } from "../inbox-events";
 import type { ContentSpec } from "../WorkspaceContent";
 import HomeView from "../HomeView";
@@ -27,11 +28,18 @@ import { MarkdownExportHost, useMarkdownExportStatus } from "../markdown-export"
 import TrackedFileSheetHost from "../TrackedFileSheet";
 import { FileRenameHost } from "../file-names";
 import { dragDocumentKind, dragHasFiles, dropFiles, onDragEnded, windowDropKind } from "../workspace-files";
-import { moveSource, type SourceMover } from "../source-move";
+import { addWorkToLibrary, moveSource, type SourceMover } from "../source-move";
+import { webLookEntry } from "../source-move-look";
 import { AddFromSourceHost } from "../add-from-source";
 import { OFFER_TAG_CLEANUP, offerTagCleanup, openTagManager, TagManagerHost } from "../tag-manager-open";
 import type { Invoke } from "../library-api";
 import { SourceListItem, type LibraryWorks } from "../source-list";
+import { AddToInboxButton } from "../inbox-save";
+import { matchLibrary } from "../library-match";
+import { readerLibraryWorks } from "../reader-library-works";
+import { addFromSource } from "../add-from-source";
+import { AnnotationText } from "../annotation-text";
+import { highlightUsage } from "../highlight-usage";
 import { hasExternalDrop, hasItemDrag, importDrop, inboxCollection, itemLinks, readItemDrag, setItemDrag } from "../item-links";
 
 const OWNER = "org.key.library";
@@ -183,7 +191,15 @@ contributeMenu<PaletteContext>(OWNER, { menu: "palette", action: "highlights", t
   run: ({ workspaceId }) => open({ section: "highlights", workspaceId }),
 });
 // Works found elsewhere (database search) are shown and saved with the library's own parts.
-provideSeam<LibraryWorks>(OWNER, "org.key.library.works", { SourceListItem, inboxCollection });
+provideSeam<LibraryWorks>(OWNER, "org.key.library.works", { SourceListItem, inboxCollection, AddToInboxButton, matchLibrary, readerLibraryWorks, addFromSource });
+
+// `org.key.library.annotations`: a highlight's text and comment, and where it is used, for readers
+// other plugins draw (a saved web page's).
+export interface LibraryAnnotations {
+  AnnotationText: typeof AnnotationText;
+  highlightUsage: typeof highlightUsage;
+}
+provideSeam<LibraryAnnotations>(OWNER, "org.key.library.annotations", { AnnotationText, highlightUsage });
 
 // `org.key.library.items`: dragging items, importing what is dropped from outside, and an item's
 // links, for other plugins' UI (a canvas's cards and drops), through a renderer seam.
@@ -196,6 +212,13 @@ export interface LibraryItems {
   setItemDrag: typeof setItemDrag;
 }
 provideSeam<LibraryItems>(OWNER, "org.key.library.items", { hasExternalDrop, hasItemDrag, importDrop, itemLinks, readItemDrag, setItemDrag });
+
+/** `org.key.library.page`: an item page's properties (authors, the bibliographic fields and
+ *  user properties), for pages other plugins draw (a note's page). */
+export interface LibraryPage {
+  ItemProperties: typeof ItemProperties;
+}
+provideSeam<LibraryPage>(OWNER, "org.key.library.page", { ItemProperties });
 
 // The activity bar's Library and Inbox (Settings › Appearance › Layout).
 contributeActivityItem(OWNER, { id: "library", title: "Library", icon: "books", order: 100, when: "workspace.open" }, {
@@ -227,7 +250,7 @@ contributeWindowDrop(OWNER, { id: "files", order: 100 }, {
   drop: ({ invoke, workspaceId }, data, { alwaysAsk }) => void dropFiles(invoke, workspaceId, data, {}, { alwaysAsk }),
 });
 // The source move, for other plugins (a database search's records).
-provideSeam<SourceMover>(OWNER, "org.key.library.sourceMove", { moveSource });
+provideSeam<SourceMover>(OWNER, "org.key.library.sourceMove", { moveSource, addWorkToLibrary, webLookEntry });
 
 /** `org.key.library.files`: documents and files dragged in from Finder, dropped where they are
  *  filed (a linked folder's row, org.key.files), and the end of such a drag. */

@@ -17,6 +17,7 @@ key-linked-files = { path = "../../plugins/org.key.files/crates/key-linked-files
 key-fill = { path = "../../plugins/org.key.fill/crates/key-fill" }
 key-connectors = { path = "../../plugins/org.key.literature/crates/key-connectors" }
 key-media = { path = "../../plugins/org.key.media/crates/key-media" }
+key-notes = { path = "../../plugins/org.key.notes/crates/key-notes" }
 key-reading = { path = "../../plugins/org.key.reading/crates/key-reading" }
 key-review = { path = "../../plugins/org.key.review/crates/key-review" }
 key-zotero = { path = "../../plugins/org.key.zotero/crates/key-zotero" }

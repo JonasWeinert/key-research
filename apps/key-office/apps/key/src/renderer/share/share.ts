@@ -4,7 +4,7 @@
 // (`targetForView`), then completed with what only main or the library knows (`resolveTarget`):
 // a PDF's file and source, a document's export formats, a source's file.
 import { shellUi } from "../actions-shell";
-import type { ItemLink } from "../note-editor";
+import type { ItemLink } from "../item-link";
 import { bridge, type Invoke } from "../library-api";
 import { libraryAction } from "../actions-library";
 import { seam } from "../contributions/seams";

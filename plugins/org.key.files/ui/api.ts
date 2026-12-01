@@ -4,7 +4,7 @@
 import type { ComponentType } from "react";
 import type { ItemInfo } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
 import type { Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
-import type { ItemLink } from "../../../apps/key-office/apps/key/src/renderer/note-editor/types";
+import type { ItemLink } from "../../../apps/key-office/apps/key/src/renderer/item-link";
 import type { TreeHost } from "../../../apps/key-office/apps/key/src/renderer/tree-keys";
 
 export type { LinkedEntries, LinkedFile, LinkedFolder } from "./linked-files";

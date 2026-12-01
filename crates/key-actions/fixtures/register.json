@@ -215,7 +215,6 @@
     "library.person.merge",
     "library.property.delete",
     "library.source.delete",
-    "note.delete",
     "office.citation.remove",
     "office.document.close",
     "office.slide.delete",
