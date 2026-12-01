@@ -1,12 +1,17 @@
 // @vitest-environment jsdom
 // The citation finder's keyboard flow: the document's works first, ↩ adds a search result with
 // the page the query names, Space toggles, ⌥← reorders, ⌫ takes the last work out, ⌘↩ commits.
-import { actionHost, ITEM13_ROUTES } from "../test-action-host";
+import { actionHost, ITEM13_ROUTES } from "../../../apps/key-office/apps/key/src/renderer/test-action-host";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as React from "react";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { CiteFinderPanel } from "./CiteFinder";
+import { CiteFinderPanel } from "../ui/cite-finder/CiteFinder";
+import { provideSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
+import { SearchPicker } from "../../../apps/key-office/apps/key/src/renderer/search-picker/SearchPicker";
+// The finder's seams: the search picker (org.key.search's) and citations' own cite query and works.
+import "../ui/index";
+provideSeam("org.key.search", "org.key.search.picker", { SearchPicker });
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 (globalThis as { React?: typeof React }).React = React;

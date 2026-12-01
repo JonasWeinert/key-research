@@ -5,6 +5,8 @@ import SearchPage from "../SearchPage";
 import { contributeStatusItem } from "../contributions/status";
 import { useWorkStatus } from "../work-status";
 import { provideSeam } from "../contributions/seams";
+import { lazy, type ComponentType } from "react";
+import type { SearchPickerProps } from "../search-picker/SearchPicker";
 import { Highlight } from "../search-highlight";
 import { AnalysisStatus, working } from "../reader-analysis";
 import { KindChips } from "../SearchPage";
@@ -29,6 +31,12 @@ export interface SearchFind {
   Snippet: typeof Snippet;
   useCollapsedGroups: typeof useCollapsedGroups;
 }
+/** `org.key.search.picker`: the search picker, for the citation finder (org.key.citations), which
+ *  shows it in cite mode. Loaded the first time a finder opens. */
+export interface SearchPickerSeam {
+  SearchPicker: ComponentType<SearchPickerProps>;
+}
+provideSeam<SearchPickerSeam>("org.key.search", "org.key.search.picker", { SearchPicker: lazy(() => import("../search-picker/SearchPicker").then((m) => ({ default: m.SearchPicker }))) });
 provideSeam<SearchFind>("org.key.search", "org.key.search.find", { useFind, EMPTY_FIND, kindOf, filterTerms, queryPattern, byItem, KindChips, FoundHit, SectionHeader, Snippet, useCollapsedGroups });
 
 contributeView("org.key.search", { id: "search", title: "Search", icon: "search", opens: [], ui: { kind: "native", component: "search" } }, ({ invoke, workspaceId, viewId, active }) => (

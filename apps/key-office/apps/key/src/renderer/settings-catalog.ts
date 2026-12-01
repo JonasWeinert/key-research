@@ -85,7 +85,6 @@ const page = contributeSettingsPage;
 page("org.key.shell", "app", 0, { id: "general", label: "General", icon: "gear", keywords: "welcome tour keyboard shortcuts startup when key opens launch reopen windows" });
 page("org.key.shell", "app", 1, { id: "keyboard", label: "Keyboard shortcuts", icon: "key", keywords: "keyboard shortcuts keybindings remap reset vim commands keymap" });
 page("org.key.shell", "app", 1, { id: "workspaces", label: "Workspaces", icon: "books", keywords: "library libraries folder add workspace list open" });
-page("org.key.citations", "app", 1, { id: "citations", label: "Citations", icon: "quote", keywords: "default citation style csl apa chicago mla harvard ieee vancouver bibliography reference locale language install styles quick copy" });
 page("org.key.shell", "app", 1, { id: "spelling", label: "Spelling & AutoCorrect", icon: "typography", keywords: "spell checker spelling check as you type grammar proofing dictionary custom dictionary add to dictionary ignore all autocorrect auto correct text replacements language languages browser chromium macos system" });
 page("org.key.search", "app", 1, { id: "search", label: "Search & indexing", icon: "search", keywords: "model models embedding download hugging face layout analysis pdf model folder" });
 page("org.key.metadata", "app", 2, { id: "privacy", label: "Privacy & network", icon: "lock", keywords: "privacy network leaves mac openalex crossref automatic lookups metadata default contact email" });
@@ -96,10 +95,13 @@ page("org.key.library", "workspace", 0, { id: "workspace", label: "General", ico
 // Reference managers: the page is the library's, its sections the managers' plugins'.
 page("org.key.library", "workspace", 1, { id: "zotero", label: "Zotero", icon: "zotero", keywords: "import sync plugin conflicts" }, undefined, true);
 page("org.key.search", "workspace", 1, { id: "indexing", label: "Indexing & lookups", icon: "search", keywords: "index pause retry analyse again openalex metadata automatic lookups doi older sources retractions find pdfs automatically duplicates people" });
-page("org.key.citations", "workspace", 2, { id: "citations", label: "Citations & export", icon: "upload", keywords: "citation style override bibtex biblatex ris csl json csv citekey citation keys pattern auto-export overleaf latex pandoc" });
+// Citations & export: the library's page, its sections org.key.citations' (style, keys) and
+// org.key.bibtex's (automatic exports); it hides only while both are off.
+page("org.key.library", "workspace", 2, { id: "citations", label: "Citations & export", icon: "upload", keywords: "citation style override bibtex biblatex ris csl json csv citekey citation keys pattern auto-export overleaf latex pandoc" }, undefined, true);
 page("org.key.library", "workspace", 2, { id: "markdown", label: "Markdown export", icon: "fileMarkdown", keywords: "obsidian logseq vault highlights annotations notes template front matter yaml sync pandoc" });
 page("org.key.files", "workspace", 2, { id: "files", label: "Files", icon: "doc", keywords: "file names rename rules template mirror folder hard links finder devonthink ipad drag" });
-// Packages add their own pages (plugins/<id>/ui): org.key.feeds's "Feeds & alerts", org.key.web's
+// Packages add their own pages (plugins/<id>/ui): org.key.citations' "Citations" (after Workspaces),
+// org.key.feeds's "Feeds & alerts", org.key.web's
 // "Web & browser" (after Privacy & network), org.key.ai's "AI assistant" (after Services & API keys).
 
 /** A settings window's sidebar, in groups, from its page contributions. */

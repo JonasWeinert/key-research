@@ -7,7 +7,7 @@ import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const clipboard = vi.hoisted(() => [] as { text: string }[]);
-vi.mock("./cite", async (original) => ({ ...(await original<typeof import("./cite")>()), writeRichClipboard: async (value: { text: string }) => void clipboard.push(value) }));
+vi.mock("../../../../../../plugins/org.key.citations/ui/cite", async (original) => ({ ...(await original<typeof import("../../../../../../plugins/org.key.citations/ui/cite")>()), writeRichClipboard: async (value: { text: string }) => void clipboard.push(value) }));
 vi.mock("./add-from-source", async (original) => ({ ...(await original<typeof import("./add-from-source")>()), chooseCollections: async () => ({ collections: ["c1"], names: ["Reading"] }) }));
 import { InboxSelection, copyWorkBibtex } from "./selection-inbox";
 import { useInboxState } from "./inbox-save";
@@ -16,6 +16,8 @@ import { searchTitles } from "./unified-search";
 import { useFind } from "./global-search";
 import { EntriesList, EntryDetails } from "./EntryTools";
 import type { Invoke } from "./library-api";
+// Citing goes through org.key.citations' seams (its renderer half, as the shell loads it).
+import "../../../../../../plugins/org.key.citations/ui/index";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const strict = !process.env.B1_LEGACY;

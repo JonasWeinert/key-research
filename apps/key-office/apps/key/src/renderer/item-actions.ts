@@ -1,12 +1,11 @@
 import { shellUi } from "./actions-shell";
 import { libraryAction } from "./actions-library";
-import { itemHrefs } from "./public-citations";
 // What every item (source, highlight, note, canvas, page) can do wherever it is shown:
 // describe itself for previews, open in a tab, beside the current pane or in its place,
 // copy a link or citation, and be sent to a canvas or note. Views register here so a
 // send reaches an open editor rather than racing it through the store.
 import type { MediaSources } from "../../../../../../plugins/org.key.media/ui/api";
-import { bibliography, inTextCitation as engineInText, renderCitations, rtfDocument, rtfText, writeRichClipboard } from "./cite";
+import { CITATIONS_OFF, citationsCopy, requireCitations } from "./contributions/citations";
 import type { IconName } from "./icons";
 import { bridge, shortCreators, type Invoke, type Note, type PersonPageData, type Source, type TagPageData, type TopicPageData, type VenuePageData } from "./library-api";
 import { itemFromHref, itemHref, type DraggedItem, type ItemLink } from "./item-link";
@@ -297,7 +296,9 @@ export async function writeClipboard(plain: string, html?: string) {
 /** A link that pastes as a link in notes (and as its key:// address elsewhere). */
 export async function copyItemLink(items: { item: ItemLink; title: string }[]) {
   if (!items.length) return;
-  const hrefs = shell.invoke && shell.workspaceId ? await itemHrefs(shell.workspaceId, items.map(i => i.item)) : items.map(i => itemHref(i.item));
+  // Public citation links while org.key.citations is on; Key's own addresses while it is off.
+  const cite = citationsCopy();
+  const hrefs = cite && shell.invoke && shell.workspaceId ? await cite.itemHrefs(shell.workspaceId, items.map(i => i.item)) : items.map(i => itemHref(i.item));
   const plain = hrefs.join("\n");
   const html = items.map(({ title },i) => `<a href="${escapeHtml(hrefs[i])}">${escapeHtml(title)}</a>`).join(", ");
   await writeClipboard(plain, html);
@@ -306,7 +307,7 @@ export async function copyItemLink(items: { item: ItemLink; title: string }[]) {
 
 /** "(Palma et al., 2022, p. 4)" in the chosen style; `page` is 0-based. */
 export async function inTextCitation(invoke: Invoke, workspaceId: string, source: Source, page?: number) {
-  return (await engineInText(workspaceId, source.id, { page })).text;
+  return (await requireCitations().inTextCitation(workspaceId, source.id, { page })).text;
 }
 
 const quoted = (text?: string) => `“${(text ?? "").replace(/\s+/g, " ").trim()}”`;
@@ -314,6 +315,9 @@ const quoted = (text?: string) => `“${(text ?? "").replace(/\s+/g, " ").trim()
 /** ⌘⇧C: the reference list entries for sources (one bibliography, sorted by the style); a
  *  highlight copies as a quotation with its in-text citation. */
 export async function copyCitation(invoke: Invoke, workspaceId: string, items: ItemLink[]) {
+  const cite = citationsCopy();
+  if (!cite) return toast(CITATIONS_OFF);
+  const { bibliography, renderCitations, rtfDocument, rtfText, writeRichClipboard } = cite;
   const infos = await Promise.all(items.map((item) => describeItem(invoke, workspaceId, item)));
   const cited = infos.filter((info) => info.source);
   if (!cited.length) return toast("Only sources and highlights have citations");
@@ -348,6 +352,9 @@ export async function copyCitation(invoke: Invoke, workspaceId: string, items: I
 
 /** ⌘⇧A: one in-text citation for the selected sources (and highlighted pages). */
 export async function copyInTextCitation(invoke: Invoke, workspaceId: string, items: ItemLink[]) {
+  const cite = citationsCopy();
+  if (!cite) return toast(CITATIONS_OFF);
+  const { renderCitations, rtfDocument, writeRichClipboard } = cite;
   const infos = await Promise.all(items.map((item) => describeItem(invoke, workspaceId, item)));
   const cited = infos.filter((info) => info.source);
   if (!cited.length) return toast("Only sources and highlights have citations");
@@ -366,6 +373,9 @@ export async function copyInTextCitation(invoke: Invoke, workspaceId: string, it
 
 /** A collection's bibliography (its sources, sub-collections included as the library shows them). */
 export async function copyCollectionBibliography(invoke: Invoke, workspaceId: string, collectionId: string, name: string) {
+  const cite = citationsCopy();
+  if (!cite) return toast(CITATIONS_OFF);
+  const { bibliography, writeRichClipboard } = cite;
   try {
     const page = await libraryAction("library.source.list", { workspaceId, collectionId, limit: 5000, offset: 0, sort: "title" });
     if (!page.items.length) return toast(`“${name}” has no sources`);

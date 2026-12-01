@@ -1,6 +1,7 @@
 /** Item 13: typed contracts for files, terminals, media, import and citations. Each entry
  * mirrors a Rust spec in crates/key-actions; calls go through `libraryAction`. */
 import type { Revision, TextWindow, Encoding } from "./files/file-controller";
+import type { AutoExportTarget, CitationResolution, CiteItem, Formatted, RenderRequest, Rendered, StyleList, StyleSummary } from "../../../../../../plugins/org.key.citations/ui/api";
 import type { TerminalPoll } from "./files/terminal-controller";
 import type { RunResult } from "./files/run-controller";
 import type { RunPlanResult } from "./files/RunControl";
@@ -94,18 +95,18 @@ declare module "./actions-library" {
     "library.citationKey.pattern": [Record<string, never>, { pattern: string; default: string }];
     "library.citationKey.setPattern": [{ pattern: string; regenerate?: boolean | null }, { pattern: string; default: string; changed?: number }];
     "library.citationKey.preview": [{ pattern: string }, unknown];
-    "library.autoExport.targets": [Record<string, never>, import("./BiblioSheets").AutoExportTarget[]];
-    "library.autoExport.save": [{ target: object }, import("./BiblioSheets").AutoExportTarget];
+    "library.autoExport.targets": [Record<string, never>, AutoExportTarget[]];
+    "library.autoExport.save": [{ target: object }, AutoExportTarget];
     "library.autoExport.remove": [{ id: string }, boolean];
-    "library.autoExport.run": [{ id?: string | null }, import("./BiblioSheets").AutoExportTarget[]];
+    "library.autoExport.run": [{ id?: string | null }, AutoExportTarget[]];
     // 13f: citations.
-    "library.cite.render": [import("./cite").RenderRequest & { links?: boolean | null }, import("./cite").Rendered];
-    "library.cite.attribution": [{ id: string; page?: string | null; label?: string | null; style?: string | null; locale?: string | null }, import("./cite").Formatted];
-    "library.cite.resolve": [{ url: string }, import("./citation-offer").CitationResolution];
-    "library.cite.links": [{ citations: { items: import("./cite").CiteItem[] }[]; cslItems?: unknown[] | null }, string[]];
+    "library.cite.render": [RenderRequest & { links?: boolean | null }, Rendered];
+    "library.cite.attribution": [{ id: string; page?: string | null; label?: string | null; style?: string | null; locale?: string | null }, Formatted];
+    "library.cite.resolve": [{ url: string }, CitationResolution];
+    "library.cite.links": [{ citations: { items: CiteItem[] }[]; cslItems?: unknown[] | null }, string[]];
     "library.cite.items": [{ ids: string[] }, unknown[]];
-    "library.cite.styles": [Record<string, never>, import("./cite").StyleList];
-    "library.cite.installStyle": [{ xml?: string | null; url?: string | null }, import("./cite").StyleSummary];
+    "library.cite.styles": [Record<string, never>, StyleList];
+    "library.cite.installStyle": [{ xml?: string | null; url?: string | null }, StyleSummary];
     "library.cite.removeStyle": [{ id: string }, { removed: boolean }];
     "library.cite.check": [{ style?: string | null; locale?: string | null; citations?: unknown[] | null; bibliographyIds?: string[] | null }, { issues: NoteCheckIssue[] }];
     "library.cite.citedIn": [{ id: string }, { items: import("./LinkedFrom").CitedIn[] }];

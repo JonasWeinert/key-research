@@ -5,13 +5,13 @@
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-vi.mock("./item-actions", async original => ({ ...(await original<typeof import("./item-actions")>()), toast: vi.fn() }));
-import CitationSettings from "./CitationSettings";
-import LinkedFrom from "./LinkedFrom";
-import { noteSources } from "./note-sources";
-import { quoteAttribution } from "./cite";
-import { actionHost, ITEM13_ROUTES } from "./test-action-host";
-import type { Invoke } from "./library-api";
+vi.mock("../../../apps/key-office/apps/key/src/renderer/item-actions", async original => ({ ...(await original<typeof import("../../../apps/key-office/apps/key/src/renderer/item-actions")>()), toast: vi.fn() }));
+import CitationSettings from "../ui/CitationSettings";
+import LinkedFrom from "../../../apps/key-office/apps/key/src/renderer/LinkedFrom";
+import { noteSources } from "../../../apps/key-office/apps/key/src/renderer/note-sources";
+import { quoteAttribution } from "../ui/cite";
+import { actionHost, ITEM13_ROUTES } from "../../../apps/key-office/apps/key/src/renderer/test-action-host";
+import type { Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const ws = "cite-workspace";

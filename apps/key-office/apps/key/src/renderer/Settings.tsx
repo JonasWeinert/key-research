@@ -15,7 +15,6 @@ import { useLibraryStatus } from "./index-activity";
 import ServiceKeys from "./ServiceKeys";
 import { useSeam } from "./contributions/seams";
 import type { LiteratureSettings } from "../../../../../../plugins/org.key.literature/ui/api";
-import CitationSettings from "./CitationSettings";
 import SpellingSettings from "./SpellingSettings";
 import { contributedSettingsPage, settingsGroups, settingsSections, matches, openWorkspaceSettings, type SectionInfo, type SettingsSection } from "./settings-catalog";
 import { Explain, Glossary, Hint, resetTips, setTipsShown, useTips } from "./explain";
@@ -241,7 +240,6 @@ export default function Settings({
       {section === "keyboard" && <KeyboardSettings keyboard={settings.keyboard} onChange={(keyboard) => onSettings({ keyboard })} />}
       {section === "general" && <General settings={settings} onSettings={onSettings} onShowWelcome={onShowWelcome} onClose={onClose} />}
       {section === "workspaces" && <Workspaces invoke={invoke} workspaces={workspaces} onOpenLibrary={onOpenLibrary} onChanged={onWorkspacesChanged} />}
-      {section === "citations" && <CitationSettings invoke={invoke} workspaceId={host} style={settings.citationStyle || "apa"} locale={settings.citationLocale || "en-US"} onChange={(patch) => onSettings(patch)} />}
       {section === "spelling" && <SpellingSettings />}
       {section === "search" && <SearchSettings invoke={invoke} workspaceId={host} info={info} settings={settings} onSettings={onSettings} />}
       {section === "privacy" && <PrivacySettings settings={settings} onSettings={onSettings} />}

@@ -2,12 +2,16 @@
 // basket chips and the DOCX editor's citation panes) in one batch with their reference-check
 // state, the works open in tabs, the ones cited lately, and a citation's preview in a style.
 import { renderCitations, type CiteItem } from "../cite";
-import { libraryAction } from "../actions-library";
-import { retractionOf } from "../library-hygiene";
-import { bridge, shortCreators, type Invoke, type Source, type SourcePage } from "../library-api";
-import { onLibraryChanged } from "../library-nav";
+import { libraryAction } from "../../../../apps/key-office/apps/key/src/renderer/actions-library";
+import { bridge, shortCreators, type Invoke, type Source, type SourcePage } from "../../../../apps/key-office/apps/key/src/renderer/library-api";
+import { onLibraryChanged } from "../../../../apps/key-office/apps/key/src/renderer/library-nav";
 
 /** One cited work, as short as a chip shows it (same shape as @key/docx-ui's CitedWork). */
+/** Whether a source carries a standing retraction, withdrawal or expression of concern (as the
+ *  library's retraction notices read it, library-hygiene.ts). */
+const flagged = (source: Pick<Source, "retracted"> & { retractionKind?: string | null; retractionDismissed?: number | null }) =>
+  !source.retractionDismissed && (source.retracted === 1 || source.retractionKind === "withdrawal" || source.retractionKind === "expression_of_concern");
+
 export interface CitedWork {
   id: string;
   title: string;
@@ -19,7 +23,7 @@ export interface CitedWork {
   type?: string;
   flag?: "retracted" | "incomplete" | "preprint" | null;
   /** The source's site icon, shown instead of the type icon. */
-  icon?: import("../source-icon").IconRef;
+  icon?: import("../../../../apps/key-office/apps/key/src/renderer/source-icon").IconRef;
 }
 
 /** The reference checker's kinds the finder flags, most serious first. */
@@ -36,7 +40,7 @@ export function workOf(source: Source): CitedWork {
     ...(source.itemType ? { type: source.itemType } : {}),
     ...(source.doi ? { doi: source.doi } : {}),
     ...(source.siteIcon ? { icon: source.siteIcon } : {}),
-    flag: retractionOf(source) ? "retracted" : null,
+    flag: flagged(source) ? "retracted" : null,
   };
 }
 

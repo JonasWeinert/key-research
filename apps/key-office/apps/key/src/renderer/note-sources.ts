@@ -5,7 +5,7 @@ import { libraryAction } from "./actions-library";
 import type { MediaAnchor, MediaSources } from "../../../../../../plugins/org.key.media/ui/api";
 // How notes reach the library: find sources for @-links and embeds, describe them for
 // cards and quotes, and open them (at a page when a quote has one).
-import { noteCitationFinder } from "./cite-finder/lazy";
+import { citationsFinder, requireCitations } from "./contributions/citations";
 import { openFile } from "./office/open";
 import { retractionOf } from "./library-hygiene";
 import { bridge, shortCreators, type Invoke, type Source, type SourcePage } from "./library-api";
@@ -79,7 +79,8 @@ export function noteSources(invoke: Invoke, workspaceId: string) {
   return {
     media,
     // Citations are chosen in Key's citation finder (several works, locators, a preview).
-    citationFinder: noteCitationFinder(invoke, workspaceId),
+    // (org.key.citations': none while it is off, so the editor offers no Insert citation.)
+    citationFinder: citationsFinder()?.noteCitationFinder(invoke, workspaceId),
     // The pickers search everything: titles and details at once, the text and meaning after.
     searchItems: async (query: string): Promise<SourceRef[]> => {
       const { searchTitles } = await import("./unified-search");
@@ -100,7 +101,7 @@ export function noteSources(invoke: Invoke, workspaceId: string) {
     },
     // A note's citations in one call (numbering and disambiguation across the note).
     formatCitations: async (cites: { id: string; page?: number }[]) => {
-      const { renderCitations } = await import("./cite");
+      const { renderCitations } = requireCitations();
       const out = await renderCitations(workspaceId, {
         citations: cites.map((c) => ({ items: [{ id: c.id, locator: c.page === undefined || c.page < 0 ? undefined : String(c.page + 1) }] })),
         bibliography: false,
@@ -109,7 +110,7 @@ export function noteSources(invoke: Invoke, workspaceId: string) {
     },
     // The note's citations and its reference list together, in the note's style when it has one.
     renderCitations: async (request: NoteCiteRequest): Promise<NoteCiteResult> => {
-      const { renderCitations } = await import("./cite");
+      const { renderCitations } = requireCitations();
       const out = await renderCitations(workspaceId, {
         citations: request.citations,
         ids: request.ids,
@@ -122,7 +123,7 @@ export function noteSources(invoke: Invoke, workspaceId: string) {
     checkCitations: async (request: { citations: NoteCiteRequest["citations"]; bibliographyIds?: string[]; style?: string; locale?: string }) =>
       (await libraryAction("library.cite.check", { workspaceId, ...request })).issues,
     listCitationStyles: async () => {
-      const { listStyles } = await import("./cite");
+      const { listStyles } = requireCitations();
       return listStyles(workspaceId);
     },
     restoreSource: async (id: string) => {
@@ -130,7 +131,7 @@ export function noteSources(invoke: Invoke, workspaceId: string) {
       cache.delete(id);
     },
     formatBibliography: async (ids: string[]) => {
-      const { bibliography } = await import("./cite");
+      const { bibliography } = requireCitations();
       const bib = await bibliography(workspaceId, ids);
       return bib && { entries: bib.entries, hangingIndent: bib.hangingIndent };
     },

@@ -5,18 +5,18 @@
 // library to BibTeX, BibLaTeX, RIS, EndNote, CSL-JSON, CSV or TSV, copies it, or keeps it exported.
 // Opened anywhere with `openBibImport()` / `openBibExport()`.
 import { Button } from "@key/design-system";
-import { libraryAction } from "./actions-library";
+import { libraryAction } from "../../../apps/key-office/apps/key/src/renderer/actions-library";
 import { SegmentedTabs } from "@key-reader/ui/SegmentedTabs";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { GlobalDrawer } from "./GlobalDrawer";
-import { Icon } from "./icons";
-import { libraryChanged } from "./library-nav";
-import { bridge, type Collection, type Invoke } from "./library-api";
+import { GlobalDrawer } from "../../../apps/key-office/apps/key/src/renderer/GlobalDrawer";
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
+import { libraryChanged } from "../../../apps/key-office/apps/key/src/renderer/library-nav";
+import { bridge, type Collection, type Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 import "./biblio.css";
-import { Explain } from "./explain";
-import { shellUi } from "./actions-shell";
-import { useSeam } from "./contributions/seams";
-import type { AutoExportSeam } from "../../../../../../plugins/org.key.bibtex/ui/api";
+import { Explain } from "../../../apps/key-office/apps/key/src/renderer/explain";
+import { shellUi } from "../../../apps/key-office/apps/key/src/renderer/actions-shell";
+import { useSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
+import type { AutoExportSeam } from "../../org.key.bibtex/ui/api";
 
 // The formats key-biblio reads (`Format`); it writes all but PubMed (MEDLINE) and MODS.
 export type BibFormat = "bibtex" | "biblatex" | "ris" | "csl-json" | "csv" | "tsv" | "endnote-xml" | "endnote-tagged" | "medline" | "mods";

@@ -5,7 +5,7 @@ import { libraryAction } from "../actions-library";
 // BibTeX and the Export references / Export highlights sheets.
 import { bridge, type Invoke } from "../library-api";
 import { copyCitation, copyCollectionBibliography, copyInTextCitation, copyItemLink, shellContext, toast, writeClipboard } from "../item-actions";
-import { openBibExport } from "../BiblioSheets";
+import { citationsCopy, citationsExport } from "../contributions/citations";
 import { openHighlightExport } from "../export-events";
 import { couldNot } from "../../shared/plain-error";
 import { registerShareProvider, type ShareAction, type ShareContext, type ShareContribution, type ShareTarget } from "./registry";
@@ -43,13 +43,13 @@ function copyActions(t: ShareTarget): ShareAction[] {
   const ids = wholeSources(t).map(({ item }) => item.id);
   return [
     { id: "link", label: items.length > 1 ? `Copy ${items.length} links` : "Copy link", icon: "link", ...shortcut("copy-link"), detail: "Opens it in Key", run: () => copyItemLink(items) },
-    ...(cited.length && invoke && workspaceId
+    ...(cited.length && invoke && workspaceId && citationsCopy()
       ? [
           { id: "reference", label: cited.length > 1 ? "Copy references" : "Copy reference", icon: "quote" as const, ...shortcut("copy-citation"), detail: "In your citation style", run: () => copyCitation(invoke, workspaceId, cited.map((i) => i.item)) },
           { id: "in-text", label: "Copy in-text citation", icon: "quote" as const, ...shortcut("copy-in-text"), run: () => copyInTextCitation(invoke, workspaceId, cited.map((i) => i.item)) },
         ]
       : []),
-    ...(ids.length && invoke && workspaceId
+    ...(ids.length && invoke && workspaceId && citationsCopy()
       ? [
           {
             id: "bibtex",
@@ -71,8 +71,10 @@ function sourceExports(t: ShareTarget): ShareAction[] {
   const workspaceId = t.workspaceId ?? invoker().workspaceId;
   if (!ids.length && !t.collectionId) return [];
   const request = t.collectionId ? { workspaceId, collectionId: t.collectionId } : { workspaceId, ids };
+  // References are org.key.citations' export sheet (gone while it is off).
+  const sheets = citationsExport();
   return [
-    { id: "references", label: "References…", icon: "quote", detail: "BibTeX, RIS, CSL-JSON, EndNote, CSV", run: () => void openBibExport(request) },
+    ...(sheets ? [{ id: "references", label: "References…", icon: "quote" as const, detail: "BibTeX, RIS, CSL-JSON, EndNote, CSV", run: () => void sheets.open(request) }] : []),
     { id: "highlights", label: "Highlights…", icon: "fileMarkdown", detail: "Markdown, for Obsidian and others", run: () => void openHighlightExport({ ...request, title: ids.length === 1 ? t.title : t.collectionId ? `“${t.title}”` : undefined }) },
   ];
 }
@@ -245,14 +247,15 @@ function collectionProvider(t: ShareTarget): ShareContribution {
   const id = t.collectionId;
   return {
     export: sourceExports(t),
-    copy: id && invoke && workspaceId ? [{ id: "bibliography", label: "Copy bibliography", icon: "quote", detail: "In your citation style", run: () => copyCollectionBibliography(invoke, workspaceId, id, t.title) }] : [],
+    copy: id && invoke && workspaceId && citationsCopy() ? [{ id: "bibliography", label: "Copy bibliography", icon: "quote", detail: "In your citation style", run: () => copyCollectionBibliography(invoke, workspaceId, id, t.title) }] : [],
   };
 }
 
 /** The library as a whole (nothing selected): its references. */
 function libraryProvider(t: ShareTarget): ShareContribution {
   const workspaceId = t.workspaceId ?? invoker().workspaceId;
-  return { export: [{ id: "references", label: "References…", icon: "quote", detail: "The whole library: BibTeX, RIS, CSL-JSON…", run: () => void openBibExport({ workspaceId }) }] };
+  const sheets = citationsExport();
+  return { export: sheets ? [{ id: "references", label: "References…", icon: "quote", detail: "The whole library: BibTeX, RIS, CSL-JSON…", run: () => void sheets.open({ workspaceId }) }] : [] };
 }
 
 /** Canvases, people, venues, topics, tags: a link. */

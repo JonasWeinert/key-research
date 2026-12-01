@@ -1,4 +1,3 @@
-import { citationHrefs } from "../public-citations";
 import { libraryAction } from "../actions-library";
 // What Key gives the DOCX editor (@key/docx-ui's HostIntegration). Citations are the notes'
 // own pieces, so citing in a document is citing in a note: Key's citation finder and `@` search,
@@ -6,11 +5,11 @@ import { libraryAction } from "../actions-library";
 // in one batch, the notes' reference checker, and the library's hover-card details.
 import { CITATIONS_PANE, type CiteItemRef, type CitationFormatResult, type CitationPickOptions, type CitationProvider, type HostIntegration, type StatusBarHost } from "@key/docx-ui";
 import { openShare } from "../share/share";
-import { listStyles, renderCitations, writeRichClipboard, type StyleList } from "../cite";
+import type { StyleList } from "../../../../../../../plugins/org.key.citations/ui/api";
+import { citationsCopy, citationsFinder, CITATIONS_OFF, requireCitations } from "../contributions/citations";
 import { describeItem, openItemAt, toast } from "../item-actions";
 import { bridge, shortCreators, type Invoke } from "../library-api";
 import { onLibraryChanged } from "../library-nav";
-import { describeWorks } from "../cite-finder/library";
 import { addWorks, importEmbedded, isDocumentWork, matchWorks } from "./works";
 import { citeParamItems as citeItemsOf } from "@key/office-kit/citations/model";
 import { CITATION_STYLE_EVENT, itemFromHref } from "../item-link";
@@ -152,7 +151,7 @@ class StyleCache {
 const styleLists = new Map<string, StyleCache>();
 function styleCache(invoke: Invoke, workspaceId: string) {
   let entry = styleLists.get(workspaceId);
-  if (!entry) styleLists.set(workspaceId, (entry = new StyleCache(() => listStyles(workspaceId))));
+  if (!entry) styleLists.set(workspaceId, (entry = new StyleCache(() => requireCitations().listStyles(workspaceId))));
   return entry;
 }
 if (typeof window !== "undefined") window.addEventListener(CITATION_STYLE_EVENT, () => styleLists.forEach((entry) => entry.forget()));
@@ -164,18 +163,27 @@ export function citationProvider(context: Pick<IntegrationContext, "invoke" | "w
 
   return {
     // Key's citation finder: several works at once, each with its locator, prefix and suffix.
-    pick: (options) => new Promise((resolve) => context.showPicker({ options, resolve })),
+    // (org.key.citations' finder: while it is off nothing is inserted, and Key says why.)
+    pick: (options) =>
+      new Promise((resolve) => {
+        if (!citationsFinder()) {
+          toast(CITATIONS_OFF);
+          return resolve(null);
+        }
+        context.showPicker({ options, resolve });
+      }),
     // Short labels for chips and panes, in one batch with the reference checker's flags.
     // Document-only works ("doc:" ids) are not the library's: left out, as unknown ids are.
     describe: async (ids) => {
       const library = ids.filter((id) => !isDocumentWork(id));
-      return library.length ? describeWorks(invoke, workspaceId, library) : [];
+      const works = citationsFinder();
+      return library.length && works ? works.describeWorks(invoke, workspaceId, library) : [];
     },
     // The notes' `@` picker: titles and details first; whole sources only (a citation cites works).
     suggest: async (query) =>
       (await sources.searchItems(query)).filter((r) => (r.itemKind ?? "source") === "source" && !r.anchor).map((r) => ({ id: r.id, title: r.title, detail: r.detail ?? "" })),
     format: async (citations, options): Promise<CitationFormatResult> => {
-      const out = await renderCitations(workspaceId, {
+      const out = await requireCitations().renderCitations(workspaceId, {
         citations: citations.map((c) => ({ items: c.items, ...(c.noteIndex > 0 ? { noteNumber: c.noteIndex } : {}) })),
         bibliography: options.bibliography,
         style: options.style || undefined,
@@ -189,7 +197,7 @@ export function citationProvider(context: Pick<IntegrationContext, "invoke" | "w
         missing: out.missing,
       };
     },
-    href: async (items, cslItems) => (await citationHrefs(workspaceId, [items], cslItems))[0],
+    href: async (items, cslItems) => (await requireCitations().citationHrefs(workspaceId, [items], cslItems))[0],
     parse: citedItems,
     // The document keeps its own works' CSL-JSON already.
     cslJson: async (ids) => {
@@ -303,6 +311,6 @@ export function hostIntegration(context: IntegrationContext): HostIntegration {
         }
       : {}),
     // Electron's clipboard, so word processors get RTF.
-    clipboard: { write: (data) => void writeRichClipboard(data) },
+    clipboard: { write: (data) => void (citationsCopy()?.writeRichClipboard(data) ?? navigator.clipboard.writeText(data.text)) },
   };
 }

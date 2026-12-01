@@ -3,10 +3,16 @@
 // suffix), the citation as the document will show it, and Cancel · Insert.
 import { useId, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { Icon } from "../icons";
-import { LOCATOR_LABELS, locatorText } from "../cite-finder/query";
-import type { CitedWork } from "../cite-finder/library";
+import { citationsFinder } from "../contributions/citations";
+import type { CitationsFinder, LocatorLabel } from "../../../../../../../plugins/org.key.citations/ui/api";
+import type { CitedWork } from "../../../../../../../plugins/org.key.citations/ui/api";
 import type { CiteOptions, CiteState } from "./use-cite";
 import { typeIcon } from "./picker-rows";
+
+/** "p. 4": a locator as text (org.key.citations' cite query; nothing while it is off). */
+const locatorText = (locator: Parameters<CitationsFinder["locatorText"]>[0]) => citationsFinder()?.locatorText(locator) ?? "";
+/** The locator kinds (page, chapter …), org.key.citations'. */
+const locatorLabels = (): readonly LocatorLabel[] => citationsFinder()?.LOCATOR_LABELS ?? [];
 
 const chipName = (work: CitedWork | undefined, id: string) => (work ? [work.authors || work.title, work.year].filter(Boolean).join(" ") : id.startsWith("doc:") ? "Work in this document only" : "Loading…");
 const ellipsis = (text: string, max: number, end: boolean) => (text.length <= max ? text : end ? `…${text.slice(-max).replace(/^\S*\s/, "")}` : `${text.slice(0, max).replace(/\s\S*$/, "")}…`);
@@ -154,7 +160,7 @@ export function CiteTray({ cite, options, input, open, onOpen, onCancel, hints }
             </div>
             <div className="kx-cf-editor-fields">
               <select aria-label="Locator type" value={openItem.label || "page"} onChange={(e) => cite.update(openItem.id, { label: e.target.value })}>
-                {LOCATOR_LABELS.map((l) => (
+                {locatorLabels().map((l) => (
                   <option key={l} value={l}>
                     {l[0].toUpperCase() + l.slice(1)}
                   </option>

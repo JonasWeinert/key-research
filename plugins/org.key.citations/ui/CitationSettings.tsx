@@ -1,9 +1,9 @@
 // Settings › Citations: the style and language every citation, bibliography and quote uses,
 // a live preview, and installing or removing CSL styles. Formatting is the host's (cite.ts).
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Group, Row } from "./Settings";
-import { Icon } from "./icons";
-import type { AppSettings, Invoke } from "./library-api";
+import { Group, Row } from "../../../apps/key-office/apps/key/src/renderer/Settings";
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
+import type { AppSettings, Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 import { installStyle, listStyles, removeStyle, renderCitations, type StyleList, type StyleSummary } from "./cite";
 import "./cite-settings.css";
 

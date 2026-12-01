@@ -11,6 +11,8 @@ import { installShareProviders } from "../share/providers";
 import { openShare } from "../share/share";
 import { setShellContext } from "../item-actions";
 import type { ShareTarget } from "../share/registry";
+// Citing goes through org.key.citations' seams (its renderer half, as the shell loads it).
+import "../../../../../../../plugins/org.key.citations/ui/index";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 Object.defineProperty(navigator, "platform", { value: "MacIntel", configurable: true });

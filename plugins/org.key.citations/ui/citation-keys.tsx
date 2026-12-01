@@ -2,11 +2,11 @@
 // regenerate) and the Settings section for the key pattern. The store makes and keeps the keys
 // (key-store citation_keys.rs, key-biblio). Automatic exports are org.key.bibtex's.
 import { useEffect, useState, type ComponentType } from "react";
-import { libraryAction } from "./actions-library";
-import { Icon } from "./icons";
-import { libraryChanged } from "./library-nav";
-import { type Invoke, type Source } from "./library-api";
-import { Group, Row } from "./Settings";
+import { libraryAction } from "../../../apps/key-office/apps/key/src/renderer/actions-library";
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
+import { libraryChanged } from "../../../apps/key-office/apps/key/src/renderer/library-nav";
+import { type Invoke, type Source } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import { Group, Row } from "../../../apps/key-office/apps/key/src/renderer/Settings";
 import "./biblio.css";
 
 interface KeyInfo {

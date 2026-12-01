@@ -10,8 +10,8 @@ import { kernelPlugins } from "./contributions/lifecycle";
 import { openFile as openFileInKey } from "./office/open";
 import { AnnotationText } from "./annotation-text";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { bibliography, inTextCitation, rtfDocument, writeRichClipboard } from "./cite";
-import type { CitationKeysSeam } from "./citation-keys";
+import { useCitationsCopy } from "./contributions/citations";
+import type { CitationKeysSeam } from "../../../../../../plugins/org.key.citations/ui/citation-keys";
 import { Icon } from "./icons";
 import { ContainerIcon, SourceIcon, iconUrl, venueIcon } from "./source-icon";
 import { ProgressRing } from "./index-activity";
@@ -133,6 +133,8 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
   // Filled cells' marks, while org.key.fill is on.
   const FillCellsProvider = useSeam<FillUi>("org.key.fill.ui")?.CellsProvider ?? Passthrough;
   const CitationKeyRow = useSeam<CitationKeysSeam>("org.key.citations.keys")?.CitationKeyRow;
+  // Copying references and in-text citations is org.key.citations' (gone while it is off).
+  const cite = useCitationsCopy();
   // A saved web page's reader and keeping a reference's page (org.key.web): while web is off a
   // saved page is a plain source, opened as its file.
   const webReader = useSeam<WebReaderSeam>("org.key.web.reader");
@@ -467,6 +469,8 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
   // engine's BibTeX style.
   // BibTeX, RIS, pandoc and LaTeX copies come from the host's exporter (store_biblio_copy).
   const copyCitation = async (kind: "reference" | "in-text" | "bibtex") => {
+    if (!cite) return;
+    const { bibliography, inTextCitation, rtfDocument, writeRichClipboard } = cite;
     try {
       if (kind === "in-text") {
         const c = await inTextCitation(workspaceId, sourceId);
@@ -820,9 +824,9 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
               <Icon name="more" size={14} />
             </summary>
             <div className="kx-menu-popover" onClick={(e) => (e.currentTarget.parentElement as HTMLDetailsElement).removeAttribute("open")}>
-              <button onClick={() => void copyCitation("reference")}>Copy reference</button>
-              <button onClick={() => void copyCitation("in-text")}>Copy in-text citation</button>
-              {(
+              {cite && <button onClick={() => void copyCitation("reference")}>Copy reference</button>}
+              {cite && <button onClick={() => void copyCitation("in-text")}>Copy in-text citation</button>}
+              {cite && (
                 [
                   ["bibtex", "BibTeX"],
                   ["ris", "RIS"],

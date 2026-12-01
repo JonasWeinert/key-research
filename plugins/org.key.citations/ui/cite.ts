@@ -1,8 +1,8 @@
 // Display glue for the host's citation engine (key-cite): every citation, bibliography and
 // quote attribution in the UI comes from these calls, in the style and locale chosen in
 // Settings unless one is passed. The clipboard gets plain text, HTML and RTF.
-import { bridge } from "./library-api";
-import { libraryAction } from "./actions-library";
+import { bridge } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import { libraryAction } from "../../../apps/key-office/apps/key/src/renderer/actions-library";
 
 export interface Formatted {
   text: string;

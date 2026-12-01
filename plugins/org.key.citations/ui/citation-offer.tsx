@@ -1,5 +1,5 @@
 import {Button} from "@key/design-system";
-import type {SourceCandidate} from "./source-move";
+import type {SourceCandidate} from "../../../apps/key-office/apps/key/src/renderer/source-move";
 import "./citation-link.css";
 export interface CitationResolution {sourceId:string|null;anchor?:string;sourceWorkspaceId:string;publicId:string;title:string;candidate:SourceCandidate;canAdd:boolean}
 export function CitationOffer({resolution,busy,error,onAdd,onClose}:{resolution:CitationResolution;busy:boolean;error?:string;onAdd:()=>void;onClose:()=>void}) {

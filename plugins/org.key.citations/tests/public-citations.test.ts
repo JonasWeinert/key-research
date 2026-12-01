@@ -1,8 +1,8 @@
 import {test,expect} from 'vitest';
-import {itemHrefs} from './public-citations';
-import type {Invoke} from './library-api';
-import {renderCitations} from './cite';
-import {actionHost,CITE_ROUTES} from './test-action-host';
+import {itemHrefs} from '../ui/public-citations';
+import type {Invoke} from '../../../apps/key-office/apps/key/src/renderer/library-api';
+import {renderCitations} from '../ui/cite';
+import {actionHost,CITE_ROUTES} from '../../../apps/key-office/apps/key/src/renderer/test-action-host';
 test('copy links asks Rust for source links and preserves anchors and other item kinds',async()=> {
   const calls:unknown[]=[];
   const invoke:Invoke=async <T>(command:string,args?:Record<string,unknown>,workspaceId?:string)=> {calls.push({command,args,workspaceId});return ['https://cite.example/r/-?k=s&w=w&m=e30'] as T;};

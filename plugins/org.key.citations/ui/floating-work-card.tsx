@@ -6,8 +6,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { createPortal } from "react-dom";
 import { anchoredFloatingCardPosition, type FloatingCardAnchor } from "@key-reader/pdfjs/floating-card";
 import { useDismiss } from "@key-reader/ui/dismiss";
-import { bridge } from "./library-api";
-import "./web-reader-panel.css";
+import { bridge } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import "../../../apps/key-office/apps/key/src/renderer/web-reader-panel.css";
 
 export function FloatingWorkCard({
   anchor,

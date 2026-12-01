@@ -5,14 +5,14 @@
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-vi.mock("./GlobalDrawer", () => ({ GlobalDrawer: ({ children }: { children: React.ReactNode }) => children }));
-vi.mock("./item-actions", async original => ({ ...(await original<typeof import("./item-actions")>()), toast: vi.fn() }));
-import { BiblioSheets, openBibExport, openBibImport } from "./BiblioSheets";
-import { CitationKeyRow, CitationKeySettings, copyCitation } from "./citation-keys";
-import { provideSeam } from "./contributions/seams";
-import { AutoExportSettings, autoExportSeam } from "../../../../../../plugins/org.key.bibtex/ui/auto-export";
-import { actionHost, ITEM13_ROUTES } from "./test-action-host";
-import type { Invoke, Source } from "./library-api";
+vi.mock("../../../apps/key-office/apps/key/src/renderer/GlobalDrawer", () => ({ GlobalDrawer: ({ children }: { children: React.ReactNode }) => children }));
+vi.mock("../../../apps/key-office/apps/key/src/renderer/item-actions", async original => ({ ...(await original<typeof import("../../../apps/key-office/apps/key/src/renderer/item-actions")>()), toast: vi.fn() }));
+import { BiblioSheets, openBibExport, openBibImport } from "../ui/BiblioSheets";
+import { CitationKeyRow, CitationKeySettings, copyCitation } from "../ui/citation-keys";
+import { provideSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
+import { AutoExportSettings, autoExportSeam } from "../../org.key.bibtex/ui/auto-export";
+import { actionHost, ITEM13_ROUTES } from "../../../apps/key-office/apps/key/src/renderer/test-action-host";
+import type { Invoke, Source } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 (globalThis as { React?: typeof React }).React = React;

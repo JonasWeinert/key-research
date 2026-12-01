@@ -1,7 +1,7 @@
 // Static fixture: the production offer component, with a mocked source-move intent.
 import {useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {CitationOffer} from './citation-offer';
+import {CitationOffer} from '../../../../../../plugins/org.key.citations/ui/citation-offer';
 import './chrome-tokens.css';
 import '@key/design-system/styles.css';
 import './native.css';

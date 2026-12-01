@@ -10,9 +10,9 @@ import type { StatusItem } from "../../../apps/key-office/apps/key/src/shared/st
 import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import type { Collection } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 import { Group, Row } from "../../../apps/key-office/apps/key/src/renderer/Settings";
-import type { AutoExportTarget, BibExportSeam } from "../../../apps/key-office/apps/key/src/renderer/BiblioSheets";
+import type { AutoExportTarget, BibExportSeam } from "../../org.key.citations/ui/api";
 import type { AutoExportSeam } from "./api";
-import "../../../apps/key-office/apps/key/src/renderer/biblio.css";
+import "../../org.key.citations/ui/biblio.css";
 
 /** Tells the status item and Settings that the exports changed. */
 const changed = () => window.dispatchEvent(new CustomEvent("key:autoexport-changed"));

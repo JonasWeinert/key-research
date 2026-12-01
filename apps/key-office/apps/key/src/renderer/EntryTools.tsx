@@ -9,7 +9,7 @@ import {
 } from "@key/design-system";
 import { GlobalDrawer, GlobalDialog } from "./GlobalDrawer";
 import { useEffect, useState, useRef, type ComponentProps } from "react";
-import { openBibImport } from "./BiblioSheets";
+import { useCitationsExport } from "./contributions/citations";
 import type { LibraryHomeProps } from "./LibraryHome";
 import "./actions-files";
 import { libraryAction, type LibraryActionContract } from "./actions-library";
@@ -151,6 +151,8 @@ export function EntryDetails({
   embedded?: boolean;
   onState?: (dirty: boolean, title: string) => void;
 }) {
+  // Importing a bibliography is org.key.citations' (gone while it is off).
+  const sheets = useCitationsExport();
   const [extras, setExtras] = useState<Record<string, unknown>>({});
   const [propertyName, setPropertyName] = useState("");
   const [propertyValue, setPropertyValue] = useState("");
@@ -538,13 +540,13 @@ export function EntryDetails({
         <p>Changes are saved with the source.</p>
       </details>
       {notice && <p role="status">{notice}</p>}
-      {!entry && (
+      {!entry && sheets && (
         <Button
           type="button"
           disabled={!id}
           onClick={() => {
             onClose();
-            openBibImport({ workspaceId: id });
+            sheets.openImport({ workspaceId: id });
           }}
         >
           Import BibTeX, RIS or CSL-JSON…

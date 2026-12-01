@@ -1,9 +1,10 @@
 import {useEffect,useState,useRef} from 'react';
-import {GlobalDrawer} from './GlobalDrawer';
-import {bridge,type Invoke} from './library-api';
-import {libraryAction} from './actions-library';
-import {openItemAt,toast} from './item-actions';
-import {moveSource} from './source-move';
+import {GlobalDrawer} from '../../../apps/key-office/apps/key/src/renderer/GlobalDrawer';
+import {bridge,type Invoke} from '../../../apps/key-office/apps/key/src/renderer/library-api';
+import {libraryAction} from '../../../apps/key-office/apps/key/src/renderer/actions-library';
+import {openItemAt,toast} from '../../../apps/key-office/apps/key/src/renderer/item-actions';
+import {seam} from '../../../apps/key-office/apps/key/src/renderer/contributions/seams';
+import type {SourceMover} from '../../../apps/key-office/apps/key/src/renderer/source-move';
 import {CitationOffer,type CitationResolution} from './citation-offer';
 export {CitationOffer,type CitationResolution} from './citation-offer';
 import './citation-link.css';
@@ -30,7 +31,9 @@ export function CitationLinkHost({invoke,workspaceId}:{invoke:Invoke;workspaceId
     const current = generation.current;
     setBusy(true); setError(undefined);
     try {
-      const result = await moveSource(workspaceId,resolution.candidate,{kind:'citation-link',label:'A shared citation',url:resolution.publicId});
+      const mover = seam<SourceMover>('org.key.files.sourceMove');
+      if (!mover) throw new Error('Adding sources is not available');
+      const result = await mover.moveSource(workspaceId,resolution.candidate,{kind:'citation-link',label:'A shared citation',url:resolution.publicId});
       if (current !== generation.current) return;
       if (!result.sourceId) throw Error('The source could not be added.');
       setResolution(undefined); open(result.sourceId);

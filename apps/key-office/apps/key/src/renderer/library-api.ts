@@ -1,6 +1,6 @@
 // Types and helpers for the workspace library (`store_*` host commands).
 import type { ModelsListing } from "../../../../../../plugins/org.key.ai/ui/api";
-import type { CitableSource, Creator } from "./citation";
+import type { CitableSource, Creator } from "../../../../../../plugins/org.key.citations/ui/citation";
 import type { IconName } from "./icons";
 import type { ActionCatalogue } from "../shared/actions";
 import type { RendererActionBridge } from "../shared/actions-ui";

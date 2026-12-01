@@ -33,7 +33,8 @@ import { webLookEntry } from "../source-move-look";
 import type { WebReaderSeam, WebSearchSeam, WebSearchState } from "../../../../../../../plugins/org.key.web/ui/api";
 import { useSeam } from "../contributions/seams";
 import type { LiteratureEntry } from "../../../../../../../plugins/org.key.literature/ui/api";
-import { locatorText, parseCiteQuery, LOCATOR_LABELS, type LocatorLabel } from "../cite-finder/query";
+import { citationsFinder } from "../contributions/citations";
+import type { CitationsFinder, LocatorLabel } from "../../../../../../../plugins/org.key.citations/ui/api";
 import { useCite, useDescribedWorks, type CiteOptions, type Locator } from "./use-cite";
 import { CiteTray } from "./CiteTray";
 import { RowView, hasDetail, webLink, type Group, type Row, type RowContext, type RowHandlers } from "./picker-rows";
@@ -41,8 +42,13 @@ import { PickerDetail } from "./PickerDetail";
 import { KeyHints, pickerHints } from "./KeyHints";
 import "../palette.css";
 import "../search-popup.css";
-import "../cite-finder/cite-finder.css";
+import "../../../../../../../plugins/org.key.citations/ui/cite-finder/cite-finder.css";
 import "./search-picker.css";
+
+/** "p. 4": a locator as text (org.key.citations' cite query; nothing while it is off). */
+const locatorText = (locator: Parameters<CitationsFinder["locatorText"]>[0]) => citationsFinder()?.locatorText(locator) ?? "";
+/** The locator kinds (page, chapter …), org.key.citations'. */
+const locatorLabels = (): readonly LocatorLabel[] => citationsFinder()?.LOCATOR_LABELS ?? [];
 
 
 /** What Quick Look shows for a result: a library item or work (not a person, journal, topic
@@ -151,7 +157,7 @@ function placeLocator(where?: string): Locator {
   if (!m) return undefined;
   const short = m[1].toLowerCase();
   const label: LocatorLabel = short.startsWith("ch") ? "chapter" : short.startsWith("sec") ? "section" : "page";
-  return LOCATOR_LABELS.includes(label) ? { label, locator: m[2].replace(/\s+/g, "") } : undefined;
+  return locatorLabels().includes(label) ? { label, locator: m[2].replace(/\s+/g, "") } : undefined;
 }
 
 interface Pill {
@@ -232,7 +238,7 @@ function SearchPickerBody(props: SearchPickerProps & { webUi: WebSearchSeam | un
   const narrow = !wide;
 
   // What is searched: the words (and in cite mode the year and page they name), kinds, filters.
-  const parsed = useMemo(() => (citing ? parseCiteQuery(text) : { text, year: undefined, locator: undefined }), [citing, text]);
+  const parsed = useMemo(() => (citing ? (citationsFinder()?.parseCiteQuery(text) ?? { text, year: undefined, locator: undefined }) : { text, year: undefined, locator: undefined }), [citing, text]);
   const q = citing ? parsed.text.trim() : text.trim();
   const findState = useMemo<FindState>(
     () => ({ text: parsed.text, kinds: citing && !kinds.length ? ["source"] : kinds, filters: parsed.year ? [...filters, { field: "year", op: "is", value: parsed.year, label: parsed.year }] : filters }),

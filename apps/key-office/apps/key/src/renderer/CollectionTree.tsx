@@ -11,6 +11,7 @@ import { hasExternalDrop, hasItemDrag, importDrop, readItemDrag } from "./item-l
 import { copyCollectionBibliography, toast } from "./item-actions";
 import { sidebarClick } from "./sidebar-intent";
 import { useSeam } from "./contributions/seams";
+import { isPluginEnabled } from "./contributions/lifecycle";
 import type { FeedsFollow } from "../../../../../../plugins/org.key.feeds/ui/api";
 import { ZoteroMark, isZoteroCollection, useZoteroSync } from "./zotero-marks";
 import { SOURCE_DRAG_TYPE, currentSelection, libraryChanged, onLibraryChanged, onLibrarySelection, selectLibrary } from "./library-nav";
@@ -456,7 +457,7 @@ export default function CollectionTree({
               item("New sub-collection", "plus", () => startCreate(menuCollection.id)),
               item("Rename", "doc", () => setRenaming(menuCollection.id)),
               menuCollection.parentId && item("Move to top level", "arrowRight", () => place(menuCollection.id, null, "inside")),
-              workspaceId && item("Copy bibliography", "quote", () => void copyCollectionBibliography(invoke, workspaceId, menuCollection.id, menuCollection.name)),
+              workspaceId && isPluginEnabled("org.key.citations") && item("Copy bibliography", "quote", () => void copyCollectionBibliography(invoke, workspaceId, menuCollection.id, menuCollection.name)),
               // Its references, highlights and bibliography, in Key's one Share (renderer/share).
               workspaceId && item("Share…", "share", () => openShare({ target: { kind: "collection", title: menuCollection.name, workspaceId, collectionId: menuCollection.id }, at: lastPointer() })),
               workspaceId && feeds && item("Alert me to new citations", "bell", () => void feeds.follow(workspaceId, "citing", `Citing “${menuCollection.name}”`, { collectionId: menuCollection.id }).catch((e) => toast(String(e).replace(/^Error: /, "")))),

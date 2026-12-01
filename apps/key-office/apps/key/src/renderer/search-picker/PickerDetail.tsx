@@ -13,8 +13,12 @@ import { quickLook } from "../item-ui";
 import { ItemDetail, type DetailItem } from "../item-detail";
 import type { WebSearchState } from "../../../../../../../plugins/org.key.web/ui/api";
 import type { Found } from "../unified-search";
-import { locatorText } from "../cite-finder/query";
+import { citationsFinder } from "../contributions/citations";
+import type { CitationsFinder } from "../../../../../../../plugins/org.key.citations/ui/api";
 import { displayUrl, FLAG_HINT, FLAG_LABEL, foundByLabel, webLink, webTypeLabel, type Row, type RowContext, type RowHandlers } from "./picker-rows";
+
+/** "p. 4": a locator as text (org.key.citations' cite query; nothing while it is off). */
+const locatorText = (locator: Parameters<CitationsFinder["locatorText"]>[0]) => citationsFinder()?.locatorText(locator) ?? "";
 
 /** One library item as Quick Look shows it (item-detail.tsx, shared with Quick Look), with
  *  the picker's actions under its header. */

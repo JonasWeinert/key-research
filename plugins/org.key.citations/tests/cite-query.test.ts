@@ -1,6 +1,6 @@
 // What the citation finder reads from its field: the search, a year and a locator.
 import { describe, expect, it } from "vitest";
-import { cleanItem, locatorText, parseCiteQuery } from "./query";
+import { cleanItem, locatorText, parseCiteQuery } from "../ui/cite-finder/query";
 
 describe("citation finder query", () => {
   it("reads a year and a page from the end, as notes read “smith p. 12”", () => {

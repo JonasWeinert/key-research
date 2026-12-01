@@ -1,4 +1,3 @@
-import { CitationLinkHost } from "./citation-link";
 import { libraryAction } from "./actions-library";
 // Markdown export of highlights and notes (key-biblio md_export.rs in the host): Settings ›
 // Markdown export, the "Export highlights" sheet for a selection or collection, the status
@@ -481,7 +480,7 @@ export function MarkdownExportHost({ invoke, workspaceId }: { invoke: Invoke; wo
     };
   }, []);
   const target = request?.workspaceId ?? workspaceId;
-  return <><CitationLinkHost invoke={invoke} workspaceId={workspaceId} />{request && target ? <HighlightExportSheet invoke={invoke} workspaceId={target} request={request} onClose={() => setRequest(undefined)} /> : null}</>;
+  return <>{request && target ? <HighlightExportSheet invoke={invoke} workspaceId={target} request={request} onClose={() => setRequest(undefined)} /> : null}</>;
 }
 
 /** The status bar item: the last export, or what went wrong. */

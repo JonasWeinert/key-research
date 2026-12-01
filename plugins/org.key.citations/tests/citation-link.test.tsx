@@ -1,15 +1,19 @@
 // @vitest-environment jsdom
-import { actionHost, ITEM13_ROUTES } from "./test-action-host";
+import { actionHost, ITEM13_ROUTES } from "../../../apps/key-office/apps/key/src/renderer/test-action-host";
 import {test,expect,vi} from 'vitest';
 import {act} from 'react';
 import {createRoot} from 'react-dom/client';
-import {CitationOffer,CitationLinkHost,followCitation,type CitationResolution} from './citation-link';
-import type {Invoke} from './library-api';
+import {CitationOffer,CitationLinkHost,followCitation,type CitationResolution} from '../ui/citation-link';
+import type {Invoke} from '../../../apps/key-office/apps/key/src/renderer/library-api';
+import {provideSeam} from '../../../apps/key-office/apps/key/src/renderer/contributions/seams';
+import {moveSource} from '../../../apps/key-office/apps/key/src/renderer/source-move';
 const mock = vi.hoisted(()=>({listener:undefined as undefined | ((url:unknown)=>void),open:vi.fn(),toast:vi.fn()}));
-vi.mock('./library-api',()=>({bridge:()=>({action:(...a:unknown[])=>(window as unknown as {key:{action:(...a:unknown[])=>unknown}}).key.action(...a),on:(_name:string,fn:(url:unknown)=>void)=>{mock.listener=fn;return ()=>{mock.listener=undefined;};}})}));
-vi.mock('./item-actions',()=>({openItemAt:mock.open,toast:mock.toast}));
-vi.mock('./GlobalDrawer',()=>({GlobalDrawer:({children}:{children:unknown})=>children}));
+vi.mock('../../../apps/key-office/apps/key/src/renderer/library-api',()=>({bridge:()=>({action:(...a:unknown[])=>(window as unknown as {key:{action:(...a:unknown[])=>unknown}}).key.action(...a),on:(_name:string,fn:(url:unknown)=>void)=>{mock.listener=fn;return ()=>{mock.listener=undefined;};}})}));
+vi.mock('../../../apps/key-office/apps/key/src/renderer/item-actions',()=>({openItemAt:mock.open,toast:mock.toast}));
+vi.mock('../../../apps/key-office/apps/key/src/renderer/GlobalDrawer',()=>({GlobalDrawer:({children}:{children:unknown})=>children}));
 (globalThis as {IS_REACT_ACT_ENVIRONMENT?:boolean}).IS_REACT_ACT_ENVIRONMENT=true;
+// Adding the cited work is the source move's (org.key.files' seam).
+provideSeam('org.key.files','org.key.files.sourceMove',{moveSource});
 const resolution:CitationResolution={sourceId:null,sourceWorkspaceId:'other',publicId:'doi:10.1000/x',title:'A shared work',candidate:{csl:{title:'A shared work',DOI:'10.1000/x'}},canAdd:true};
 test('deep links open existing sources or offer a missing work without writing',async()=> {
   const commands:string[]=[],open=vi.fn(),offer=vi.fn();

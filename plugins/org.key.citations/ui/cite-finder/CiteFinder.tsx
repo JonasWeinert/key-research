@@ -7,11 +7,12 @@
 //
 // It is generic: give it the library (invoke, workspace) and `onCommit`; the DOCX and PPTX
 // editors' citation provider (office/DocumentPane.tsx) and notes (lazy.tsx) both show it.
-import { GlobalDialog } from "../GlobalDrawer";
-import type { Invoke } from "../library-api";
-import { SearchPicker } from "../search-picker/SearchPicker";
-import type { CiteOptions } from "../search-picker/use-cite";
-export { typeIcon } from "../search-picker/picker-rows";
+import { GlobalDialog } from "../../../../apps/key-office/apps/key/src/renderer/GlobalDrawer";
+import type { Invoke } from "../../../../apps/key-office/apps/key/src/renderer/library-api";
+import { Suspense } from "react";
+import { useSeam } from "../../../../apps/key-office/apps/key/src/renderer/contributions/seams";
+import type { CiteOptions } from "../../../../apps/key-office/apps/key/src/renderer/search-picker/use-cite";
+import type { SearchPickerSeam } from "../../../../apps/key-office/apps/key/src/renderer/plugins/search";
 
 export interface CiteFinderProps extends CiteOptions {
   invoke: Invoke;
@@ -28,7 +29,13 @@ export function CiteFinder(props: CiteFinderProps) {
   );
 }
 
-/** The finder without its window. */
+/** The finder without its window: the search picker (org.key.search's `org.key.search.picker`). */
 export function CiteFinderPanel({ invoke, workspaceId, onCancel, ...cite }: CiteFinderProps) {
-  return <SearchPicker mode="cite" invoke={invoke} workspaceId={workspaceId} cite={cite} onClose={onCancel} />;
+  const SearchPicker = useSeam<SearchPickerSeam>("org.key.search.picker")?.SearchPicker;
+  if (!SearchPicker) return null;
+  return (
+    <Suspense fallback={null}>
+      <SearchPicker mode="cite" invoke={invoke} workspaceId={workspaceId} cite={cite} onClose={onCancel} />
+    </Suspense>
+  );
 }
