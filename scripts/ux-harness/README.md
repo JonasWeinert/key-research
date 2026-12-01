@@ -64,20 +64,20 @@ With `--baseline=<findings.json>` the run fails when any (check, surface) count 
 
 | Check | Meaning |
 |---|---|
-| `horizontal-scroll` | The page or a non-table container scrolls sideways |
+| `horizontal-scroll` | The page or a non-table container scrolls sideways; the finding names what sticks out furthest (ignoring what a box inside already clips) |
 | `text-clipped-no-ellipsis` | Text cut by `overflow` with no ellipsis |
 | `text-spills` | `nowrap` text running out of its box |
 | `text-clipped-vertically` | A control's text taller than the control |
-| `overlap` | Two controls painted over each other (by `elementFromPoint`) |
-| `toolbar-wraps` | A toolbar or header laid out as a row (flex or grid) whose children sit on more than one line; a block header that stacks a title and subtitle is not a toolbar |
+| `overlap` | Two controls painted over each other (by `elementFromPoint`), each cut to what its clipping ancestors show (a card scrolled under a list's edge is not over the button below the list) |
+| `toolbar-wraps` | A toolbar or header laid out as a row (flex or grid) with a child wholly below the others; a block header that stacks a title and subtitle is not a toolbar, and a short action beside a two-line title block shares its line |
 | `pills-wrap` | A chip or pill row that wraps and pushes content down |
 | `squeezed-column`, `squeezed-text` | A column under 48px, words in a box under 28px |
 | `outside-pane` | A control reaching past its pane's edge, unclipped |
-| `overlay-far-from-anchor` | More than 12px between an overlay and its trigger |
+| `overlay-far-from-anchor` | More than 12px between an overlay and its trigger, measured where the trigger is after the click; a hover card (`role=tooltip`) is measured against the item the pointer rests on |
 | `overlay-outside-window` | An overlay not fully inside the window |
 | `overlay-covers-anchor` | An overlay drawn over its own trigger |
 | `overlay-does-not-follow-scroll` | The anchor scrolled, the overlay stayed |
-| `popup-trigger-opened-nothing` | `aria-haspopup` but nothing opened |
+| `popup-trigger-opened-nothing` | `aria-haspopup` but nothing opened (a hover card does not count). The trigger is clicked on its visible part, so a link cut by an ellipsis is pressed where it is drawn |
 | `input-edge-invisible`, `input-edge-faint` | A text field's border and fill under 1.25:1 / 1.5:1 against its backdrop. A bare input inside a wrapper about its own size that draws the field (a search field with its icon) is measured on the wrapper |
 | `input-placeholder-faint` | Placeholder under 3:1 |
 | `input-placeholder-like-value` | Placeholder and value the same colour |

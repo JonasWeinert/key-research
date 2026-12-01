@@ -160,16 +160,40 @@ async function overlayPass(ctx, s, view, config, shots) {
       }
       const anchor = await el.evaluate((e) => e.getBoundingClientRect().toJSON()).catch(() => null);
       const menusBefore = await ctx.app.evaluate(() => globalThis.__keyTest?.menus?.length ?? 0).catch(() => 0);
-      await el.click({ timeout: 2500 }).catch(() => {});
+      // A hover card left by the last click's pointer (it previews the row under it) can sit
+      // over this trigger: rest the pointer off the content first so it goes, as it does for a
+      // person moving to the next control.
+      await page.mouse.move(2, 2).catch(() => {});
+      await wait(300);
+      await el.scrollIntoViewIfNeeded({ timeout: 1000 }).catch(() => {});
+      // Click where the trigger is drawn: a link cut by its row's ellipsis is pressed on its
+      // visible part, as a person would (its box centre can lie past the ellipsis, on the row).
+      const hit = await el.evaluate((e) => {
+        const r = e.getBoundingClientRect();
+        let { left, top, right, bottom } = r;
+        for (let n = e.parentElement; n && n !== document.body; n = n.parentElement) {
+          const s = getComputedStyle(n);
+          const c = n.getBoundingClientRect();
+          if (s.overflowX !== "visible") (left = Math.max(left, c.left)), (right = Math.min(right, c.right));
+          if (s.overflowY !== "visible") (top = Math.max(top, c.top)), (bottom = Math.min(bottom, c.bottom));
+        }
+        if (right - left < 4 || bottom - top < 4) return null;
+        const x = (left + Math.min(right, left + 40)) / 2, y = (top + bottom) / 2;
+        return { x, y, offset: { x: x - r.left, y: y - r.top } };
+      }).catch(() => null);
+      if (!hit) continue;
+      await page.mouse.click(hit.x, hit.y).catch(() => {});
       await wait(450);
       const menusAfter = await ctx.app.evaluate(() => globalThis.__keyTest?.menus?.length ?? 0).catch(() => 0);
       // The click may scroll the trigger into view (a column header in a sideways table): measure
       // against where the trigger is now.
       const anchorNow = (await el.evaluate((e) => e.getBoundingClientRect().toJSON()).catch(() => null)) ?? anchor;
-      let found = await probe(page, "measureOverlay", null, anchorNow).catch(() => []);
+      let found = await probe(page, "measureOverlay", null, anchorNow, { x: hit.x, y: hit.y }).catch(() => []);
       // Overlays of a native view are often drawn by the shell (over the view's frozen frame).
       if (!found.length && page !== ctx.shell) found = (await probe(ctx.shell, "measureOverlay", null, null).catch(() => [])).map((f) => ({ ...f, inShellFromNative: true }));
       const rec = { surface: s.id, config, trigger: t.label, haspopup: t.haspopup, anchor, nativeMenu: menusAfter > menusBefore ? await ctx.app.evaluate(() => globalThis.__keyTest.menus.at(-1).labels.slice(0, 12)) : null, overlays: found };
+      // When nothing opened: what the click landed on and whether the trigger says it is open.
+      if (!found.length) rec.missed = await el.evaluate((e, p) => { const at = document.elementFromPoint(p.x, p.y); return { expanded: e.getAttribute("aria-expanded"), at: at ? `${at.tagName.toLowerCase()}.${at.className}` : null, onTrigger: !!at && e.contains(at), connected: e.isConnected }; }, hit).catch(() => null);
       if (found.length) {
         const shot = path.join(OUT, "overlays", `${s.id}--${config}--${t.label.replace(/[^a-z0-9]+/gi, "-").slice(0, 40)}.png`);
         await capture(ctx, shot).catch(() => {});

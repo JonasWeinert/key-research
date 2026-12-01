@@ -8,7 +8,7 @@ function issues(f) {
   const fromLayout = (l, surface, config, pane, where) => {
     if (!l || l.error) return;
     const d = (x) => ({ pane, where, el: x.path ?? x.el?.path ?? x.el, label: x.label ?? null });
-    for (const x of l.hScroll || []) if (!x.intended) add("horizontal-scroll", surface, config, { ...d(x), by: x.by });
+    for (const x of l.hScroll || []) if (!x.intended) add("horizontal-scroll", surface, config, { ...d(x), by: x.culprit ? `${x.by} (${x.culprit})` : x.by });
     for (const x of l.clipped || []) add(`text-${x.kind}`, surface, config, { ...d(x), by: x.over });
     for (const x of l.overlaps || []) add("overlap", surface, config, { pane, where, el: `${x.a.path} ✕ ${x.b.path}`, label: `${x.a.label} ✕ ${x.b.label}`, by: `${x.w}×${x.h}` });
     for (const x of l.toolbarWrap || []) add("toolbar-wraps", surface, config, { ...d(x), by: `${x.lines} lines, ${x.height}px` });
@@ -30,7 +30,7 @@ function issues(f) {
       if (ov.gap === 0 && ov.direction === "overlapping" && ov.role !== "dialog") add("overlay-covers-anchor", o.surface, o.config, { ...base, by: `dx ${ov.alignX}` });
     }
     if (o.onScroll && o.onScroll.startsWith("stays")) add("overlay-does-not-follow-scroll", o.surface, o.config, { trigger: o.trigger, by: o.onScroll });
-    if (o.haspopup && !(o.overlays || []).length && !o.nativeMenu) add("popup-trigger-opened-nothing", o.surface, o.config, { trigger: o.trigger });
+    if (o.haspopup && !(o.overlays || []).some((ov) => !ov.hover) && !o.nativeMenu) add("popup-trigger-opened-nothing", o.surface, o.config, { trigger: o.trigger });
   }
   for (const i of f.inputs || []) for (const flag of i.flags || []) add(`input-${flag}`, i.surface, i.scheme, { el: i.path, label: i.label, by: `text ${i.cText} · placeholder ${i.cPlaceholder} · border ${i.cBorder} · fill ${i.cField} · opacity ${i.opacity}` });
   for (const x of f.focus || []) if (!x.visibleFocus) add("focus-invisible", x.surface, "w1440", { el: x.path, label: x.label });

@@ -138,7 +138,19 @@
       const s = getComputedStyle(el);
       if ((s.overflowX === "auto" || s.overflowX === "scroll") && el.scrollWidth > el.clientWidth + 2) {
         const tableish = el.matches("table, [role=grid], [role=table], .kx-db-scroll, .kx-list[data-layout=table], .key-user-database > .kx-list, .kx-table, .kx-table-scroll, .pdfjs-scroll, .cm-scroller, .xterm-viewport, .kx-canvas, [class*=timeline], [class*=board], [class*=calendar]") || el.querySelector(":scope > table, :scope > [role=grid]");
-        out.hScroll.push({ el: describe(el), by: el.scrollWidth - el.clientWidth, intended: !!tableish });
+        // What sticks out furthest: the element to fix.
+        const edge = el.getBoundingClientRect().right;
+        let culprit = null, far = 0;
+        const clippedInside = (c) => {
+          for (let n = c.parentElement; n && n !== el; n = n.parentElement) if (getComputedStyle(n).overflowX !== "visible") return true;
+          return false;
+        };
+        for (const c of el.querySelectorAll("*")) {
+          const r = c.getBoundingClientRect();
+          if (r.right - edge <= far + 0.5 || clippedInside(c)) continue;
+          if (r.width && r.right - edge > far + 0.5) (far = r.right - edge), (culprit = c);
+        }
+        out.hScroll.push({ el: describe(el), by: el.scrollWidth - el.clientWidth, intended: !!tableish, culprit: culprit ? `${describe(culprit).path ?? describe(culprit)} (${Math.round(culprit.getBoundingClientRect().width)}px)` : null });
       }
       // Content running out of a visible-overflow box into a neighbour, or a clipped box with no
       // ellipsis: text cut mid-glyph.
@@ -393,11 +405,20 @@
     return baseline.size;
   }
   /** The overlays that appeared since markOverlays(), measured against an anchor. */
-  function measureOverlay(anchorSel, anchorRect) {
+  function measureOverlay(anchorSel, anchorRect, pointer) {
     const fresh = floating().filter((el) => !baseline.has(el));
     const anchorEl = anchorSel ? document.querySelector(anchorSel) : null;
-    const a = anchorRect || (anchorEl ? anchorEl.getBoundingClientRect().toJSON() : null);
+    const clicked = anchorRect || (anchorEl ? anchorEl.getBoundingClientRect().toJSON() : null);
+    // A hover card (role=tooltip) belongs to the item the pointer rests on, not to the control
+    // that was clicked: it is measured against that item (the row), as the person sees it.
+    const hovered = () => {
+      if (!pointer) return null;
+      const item = document.elementFromPoint(pointer.x, pointer.y)?.closest?.("[data-item], a[href^='key://']");
+      return item ? item.getBoundingClientRect().toJSON() : null;
+    };
     return fresh.map((wrapper) => {
+      const tooltip = wrapper.matches("[role=tooltip], [class*=hover-card]");
+      const a = tooltip ? hovered() : clicked;
       // The painted box: the wrapper itself when it has a background or shadow, else the first
       // descendant that does (a transparent positioning wrapper is not what the person sees).
       const painted = (n) => {
@@ -408,7 +429,7 @@
       let el = wrapper;
       if (!painted(wrapper)) el = [...wrapper.querySelectorAll("*")].find((n) => visible(n) && painted(n) && n.getBoundingClientRect().width > 40) || wrapper;
       const r = el.getBoundingClientRect();
-      const res = { ...describe(el), role: el.getAttribute("role"), position: getComputedStyle(el).position, insideWindow: r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1, window: { w: innerWidth, h: innerHeight } };
+      const res = { ...describe(el), role: el.getAttribute("role"), hover: tooltip, position: getComputedStyle(el).position, insideWindow: r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1, window: { w: innerWidth, h: innerHeight } };
       if (a) {
         const dx = r.left > a.right ? r.left - a.right : a.left > r.right ? a.left - r.right : 0;
         const dy = r.top > a.bottom ? r.top - a.bottom : a.top > r.bottom ? a.top - r.bottom : 0;
