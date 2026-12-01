@@ -19,14 +19,14 @@ pub trait Databases: Send + Sync {
     fn row(&self, database: &str, row: &str) -> Result<DatabaseRow, String> {
         self.store().database_row(database, row)?.ok_or_else(|| format!("No row {row}"))
     }
-    /// Every row (stored cells; formulas are not evaluated here).
+    /// Every row (formula columns computed; formulas reading the row's library item see none).
     fn rows(&self, id: &str) -> Result<Vec<SnapshotRow>, String> {
         self.window(id, &ViewSpec::default(), 0, usize::MAX).map(|(rows, _)| rows)
     }
     /// A window of a view and its total.
     fn window(&self, id: &str, spec: &ViewSpec, offset: usize, limit: usize) -> Result<(Vec<SnapshotRow>, usize), String> {
         let mut snapshot = self.store().database_snapshot_unresolved(id)?;
-        let window = snapshot.window(spec, offset, limit)?;
+        let window = snapshot.window_with_formulas(spec, offset, limit, 1, |_, rows| Ok(vec![key_store::databases::SubjectFormulaFields::new(); rows.len()]))?;
         Ok((window.rows, window.total))
     }
 }

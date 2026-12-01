@@ -146,7 +146,10 @@ pub fn export(dbs: &dyn Databases, database: &str, mapping: &EffectMapping, opti
     let schema = dbs.schema(database)?;
     let title = schema.title_column.clone();
     let mut studies = Vec::new();
-    for row in dbs.rows(database)? {
+    // Formula columns (a log odds ratio from four cells, a pooled SD …) feed analyses with
+    // their computed values, as the database shows them (dbs.rs computes them).
+    let rows = dbs.rows(database)?;
+    for row in rows {
         if let Some((column, value)) = &mapping.filter {
             let cell = row.cells.get(column).cloned().unwrap_or(Json::Null);
             if cell != *value && !(value == &json!(true) && cell == json!(true)) {
@@ -168,4 +171,37 @@ pub fn export(dbs: &dyn Databases, database: &str, mapping: &EffectMapping, opti
         });
     }
     Ok(AnalysisInput { id: database.into(), label: label.into(), options, studies })
+}
+
+#[cfg(test)]
+mod formula_tests {
+    use super::*;
+    use crate::dbs::{Databases, StoreDatabases};
+
+    #[test]
+    fn formula_columns_feed_analyses() {
+        let dir = tempfile::tempdir().unwrap();
+        let dbs = StoreDatabases(key_store::Store::open(dir.path()).unwrap());
+        let f = |id: &str, label: &str, kind: &str, formula: Option<&str>| Field { id: id.into(), label: label.into(), kind: kind.into(), formula: formula.map(str::to_string), ..Default::default() };
+        let fields = vec![f("lnor", "Log odds ratio", "number", None), f("se", "SE", "number", None), f("half", "Half", "formula", Some("{Log odds ratio} / 2"))];
+        let db = dbs.create("x", &schema(&fields).unwrap()).unwrap();
+        let mut last = None;
+        let ops: Vec<DatabaseOp> = [(0.8, 0.2), (-0.4, 0.3)]
+            .iter()
+            .enumerate()
+            .map(|(i, (l, se))| {
+                let mut cells = Map::new();
+                cells.insert("study".into(), json!(format!("Study {i}")));
+                cells.insert("lnor".into(), json!(l));
+                cells.insert("se".into(), json!(se));
+                DatabaseOp::AddRow { row_id: None, rank: dbs::next_rank(&mut last).unwrap(), subject: None, cells, body: String::new(), parent_id: None }
+            })
+            .collect();
+        dbs.apply(&db, &ops, None).unwrap();
+        let mapping = EffectMapping { columns: [("estimate".to_string(), "half".to_string()), ("se".to_string(), "se".to_string())].into_iter().collect(), ..Default::default() };
+        let input = export(&dbs, &db, &mapping, Default::default(), "Half effects").unwrap();
+        let mut estimates: Vec<f64> = input.studies.iter().map(|s| s.estimate.unwrap()).collect();
+        estimates.sort_by(f64::total_cmp);
+        assert_eq!(estimates, vec![-0.2, 0.4]);
+    }
 }
