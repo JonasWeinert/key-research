@@ -41,6 +41,8 @@ import type { ActivityContext } from "./contributions/activity";
 import "./shell/layout.css";
 import { dragPassedOn, onDragEnded } from "./drag-tracking";
 import { withShortcut } from "./contributions/shortcuts";
+// The help point: plugins' help topics in the palette and the Help menu, and their sheet.
+import "./contributions/help";
 // Loaded on first use: most sessions never open these.
 const Settings = lazyComponent(() => import("./Settings").then((m) => m.default));
 const WorkspaceSettings = lazyComponent(() => import("./WorkspaceSettings").then((m) => m.default));
@@ -506,7 +508,10 @@ export default function App() {
   // The browser's quiet notes: a finished download, a PDF that could not be opened.
   useEffect(() => api().on("browser-notice", (value) => toast(String((value as { message?: string })?.message ?? ""))), []);
   // A PDF fetched through the person's browser waits for them there (a sign-in, a check, a
-  // click through to the PDF): said here until it is over, with the way to that tab.
+  // click through to the PDF): said here until it is over, with the way to that tab (the
+  // browser bridge's action, run in this window's workspace).
+  const bridgeWorkspace = useRef(workspaceId);
+  bridgeWorkspace.current = workspaceId;
   useEffect(
     () =>
       api().on("access-needs-you", (value) => {
@@ -516,7 +521,7 @@ export default function App() {
         const browser = need.browser?.name ?? "your browser";
         const article = need.title ? `“${need.title.length > 60 ? `${need.title.slice(0, 58)}…` : need.title}”` : "this article";
         const what = need.what === "check" ? `${need.host || "The site"} wants to check that you are human` : need.what === "page" ? `${need.host || "The page"} does not show the PDF by itself: open it there` : `Sign in${need.host ? ` at ${need.host}` : ""}`;
-        stayingToast(name, `${what} in ${browser} to get ${article}.`, { label: `Show in ${browser}`, run: () => void (window as unknown as { key: { access?(action: string, payload?: unknown): Promise<unknown> } }).key.access?.("show", need.jobId) });
+        stayingToast(name, `${what} in ${browser} to get ${article}.`, { label: `Show in ${browser}`, run: () => void (window as unknown as { key: { action(name: string, params: Record<string, unknown>): Promise<unknown> } }).key.action("browserBridge.show", { workspaceId: bridgeWorkspace.current ?? "", jobId: need.jobId }).catch(() => undefined) });
       }),
     [],
   );

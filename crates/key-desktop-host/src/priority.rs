@@ -76,7 +76,7 @@ const BACKGROUND: &[&str] = &[
     "store_zotero_sync", "store_zotero_status", "store_zotero_plugin_status", "store_zotero_plugin_sync", "store_endnote_sync", "store_bib_sync",
     "store_linked_sync", "store_index_priority", "store_linked_priority", "store_enrich_options", "store_duplicates_summary", "store_key_usage",
     "store_import_zotero", "store_biblio_progress", "store_md_export_status", "store_autoexport_run", "store_file_mirror_run", "store_md_export_run",
-    "store_retractions_seen", "web_key_usage", "web_options", "db_options", "feeds_refresh", "inbox_counts", "feeds_environment", "feeds_retention", "feeds_purge",
+    "store_retractions_seen", "web_key_usage", "web_options", "db_options", "feeds_refresh", "inbox_counts", "feeds_environment", "feeds_retention", "feeds_purge", "inbox_purge",
     "workspace_scan_linked_folder", "pdfjs_companion_list", "host_can_suspend", "store_fill_run_next", "store_fill_run_answer", "store_fill_auto_candidates",
     "store_fill_sync",
     "store_power_state", "store_power_status",

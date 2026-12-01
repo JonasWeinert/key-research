@@ -22,7 +22,7 @@ test('every state gives one clear next step and renders untrusted text as text',
     const cases = [
       [{ ...base, phase: 'loading' }, null, 0],
       [{ ...base, paired: false }, 'Connect Key to this browser', 1],
-      [{ ...base, connected: false }, 'Key isn’t running', 1],
+      [{ ...base, connected: false }, 'Key not connected', 1],
       [{ ...base, connected: false, phase: 'error', error: '<img src=x onerror=alert(1)>' }, 'Couldn’t reach Key', 1],
       [{ ...base, phase: 'check', preview: { pageState: 'bot-check', candidate: { doi: '10.1016/x' } } }, 'Finish the check in this tab, then try again.', 1],
       [{ ...base, phase: 'check', preview: { pageState: 'paywall', candidate: {} } }, 'behind a paywall', 1],

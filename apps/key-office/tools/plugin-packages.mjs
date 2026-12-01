@@ -29,7 +29,10 @@ export function packages(root = repo) {
       if (manifest.id !== e.name) throw Error(`${folder}: the folder must be named for the plugin id (${manifest.id})`);
       const crate = manifest.runtime?.kind === 'rust' ? manifest.runtime.crate : undefined;
       if (crate && !existsSync(resolve(root, folder, 'crates', crate, 'Cargo.toml'))) throw Error(`${folder}: runtime.crate ${crate} is not at crates/${crate}`);
-      return { id: manifest.id, folder, crate, hostTests: existsSync(resolve(root, folder, 'tests/host.rs')) };
+      // A crate that runs as a process of its own (`[package.metadata.key-plugin] process = "<bin>"`,
+      // like the agent's key-agent-host) is supervised by its main part, not linked into the host.
+      const own = crate && /\[package\.metadata\.key-plugin\][^[]*\bprocess\s*=/.test(readFileSync(resolve(root, folder, 'crates', crate, 'Cargo.toml'), 'utf8'));
+      return { id: manifest.id, folder, crate: own ? undefined : crate, hostTests: existsSync(resolve(root, folder, 'tests/host.rs')) };
     })
     .sort((a, b) => a.id.localeCompare(b.id));
 }

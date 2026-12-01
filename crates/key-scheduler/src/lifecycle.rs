@@ -50,16 +50,42 @@ pub(crate) struct JobState {
     pub last_run: Option<Ms>,
     pub since: Ms,
     pub running: bool,
+    /// When the job itself asked to run next (an adaptive pace), instead of a period after its
+    /// last run.
+    pub next_at: Option<Ms>,
 }
+
+/// The shortest and longest wait a job may ask for after a run (`job_done_next`).
+pub const JOB_NEXT_MIN: Ms = 1_000;
+pub const JOB_NEXT_MAX: Ms = 7 * 24 * 3_600_000;
 
 impl JobState {
     pub fn new(job: ScheduledJob, now: Ms) -> Self {
-        Self { job, last_run: None, since: now, running: false }
+        Self { job, last_run: None, since: now, running: false, next_at: None }
     }
-    /// When it is due: a period after its last run, or test mode's shorter cadence.
-    fn due_at(&self, test_cadence: Option<Ms>) -> Ms {
+    /// When it is due: the time it asked for, else a period after its last run; test mode's
+    /// shorter cadence caps either.
+    pub(crate) fn due_at(&self, test_cadence: Option<Ms>) -> Ms {
         let period = u64::from(self.job.every_secs) * 1000;
-        self.last_run.unwrap_or(self.since) + test_cadence.map_or(period, |c| c.min(period))
+        let last = self.last_run.unwrap_or(self.since);
+        let due = self.next_at.unwrap_or(last + period);
+        test_cadence.map_or(due, |c| due.min(last + c))
+    }
+
+    /// When the ledger will wake it, as things stand: at once while the user is away (or in
+    /// test mode), else after its grace. None while it runs or while pressure holds jobs back.
+    pub(crate) fn next_run(&self, signals: &crate::Signals, test_cadence: Option<Ms>) -> Option<Ms> {
+        if self.running || signals.pressure() == Pressure::Critical {
+            return None;
+        }
+        let due = self.due_at(test_cadence);
+        if test_cadence.is_some() || signals.borrowing() {
+            return Some(due);
+        }
+        if signals.pressure() != Pressure::None {
+            return None;
+        }
+        Some(due + job_grace(self.job.every_secs, signals.on_power && !signals.low_power_mode))
     }
 }
 
@@ -82,9 +108,11 @@ pub struct Tick {
 }
 
 /// How long a due job may wait for the user to step away before it runs anyway: half its
-/// period, at least a minute, at most six hours. On battery it waits four times as long.
+/// period, at least a minute (or its period, for a job that runs more often than that), at
+/// most six hours. On battery it waits four times as long.
 pub fn job_grace(every_secs: u32, on_power: bool) -> Ms {
-    let base = (u64::from(every_secs) * 500).clamp(60_000, 6 * 3_600_000);
+    let period = u64::from(every_secs) * 1000;
+    let base = (period / 2).clamp(period.min(60_000), 6 * 3_600_000);
     if on_power { base } else { base * 4 }
 }
 
@@ -191,16 +219,37 @@ impl Scheduler {
     /// A job is done: it runs next a full period from now (missed periods run once, not
     /// again for each), and a plugin woken only for it goes back to sleep.
     pub fn job_done(&mut self, plugin: &str, job: &str, ok: bool, now: Ms) -> Result<(), Error> {
+        self.job_done_next(plugin, job, ok, None, now)
+    }
+
+    /// A job is done and says when it wants to run next (`next_in` ms from now, between a
+    /// second and a week; a pace of its own, e.g. sooner while things change). None keeps its
+    /// period.
+    pub fn job_done_next(&mut self, plugin: &str, job: &str, ok: bool, next_in: Option<Ms>, now: Ms) -> Result<(), Error> {
         let account = self.account_mut(plugin)?;
         if let Some(state) = account.jobs.iter_mut().find(|j| j.job.id == job) {
             state.running = false;
             state.last_run = Some(now);
+            state.next_at = next_in.map(|ms| now + ms.clamp(JOB_NEXT_MIN, JOB_NEXT_MAX));
         }
         account.totals.calls += 1;
         if !ok {
             account.totals.errors += 1;
         }
         Ok(())
+    }
+
+    /// When the next job would be woken, as things stand (never before `now`): what a caller
+    /// polling for due jobs should wait for. None when no job can run (all running, paused, or
+    /// held back by pressure).
+    pub fn next_job_at(&self, now: Ms) -> Option<Ms> {
+        self.accounts
+            .values()
+            .filter(|a| !a.user_paused)
+            .flat_map(|a| a.jobs.iter())
+            .filter_map(|j| j.next_run(&self.signals, self.test_cadence))
+            .min()
+            .map(|at| at.max(now))
     }
 
     /// The scheduler's clock: wakes due jobs at a good time, unloads idle plugins, books

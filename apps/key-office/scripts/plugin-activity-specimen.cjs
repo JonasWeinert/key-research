@@ -6,7 +6,7 @@ const { launchBrowser, serveStatic, shot, blockAppActivation } = require('./spec
 async function main() {
   const browser = await launchBrowser();
   try {
-    for (const theme of ['light', 'dark']) for (const state of ['busy', 'idle']) {
+    for (const theme of ['light', 'dark']) for (const state of ['busy', 'idle', 'jobs']) {
       const context = await browser.newContext({ viewport: { width: 1200, height: 900 }, deviceScaleFactor: 2, reducedMotion: 'reduce', colorScheme: theme, locale: 'en-GB', timezoneId: 'UTC', serviceWorkers: 'block' });
       try {
         const page = await context.newPage(), errors = [];
@@ -17,6 +17,8 @@ async function main() {
         await page.getByRole('table', { name: 'Plugin activity' }).waitFor();
         // The busy state shows a selected plugin's details: the one over budget.
         if (state === 'busy') await page.getByRole('row', { name: /Citation Graph/ }).click();
+        // A plugin with a scheduled job: its cadence, last run and next run.
+        if (state === 'jobs') await page.getByRole('row', { name: /AI property fill/ }).click();
         await page.evaluate(() => document.fonts.ready); await page.mouse.move(1190, 890);
         assert.deepEqual(errors, []);
         await page.screenshot({ path: shot(`k3-plugin-activity-${state}`, theme), animations: 'disabled', fullPage: true });

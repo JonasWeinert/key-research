@@ -44,6 +44,41 @@ const COLUMNS: Column[] = [
   { key: "state", label: "Status", value: (r) => STATE_RANK[r.state], show: (r) => STATE_LABEL[r.state] },
 ];
 
+/** A span of time, short: "12 s", "5 min", "3 h", "2 d". */
+const span = (v: number) => (v < 60_000 ? `${Math.max(1, Math.round(v / 1000))} s` : v < 3_600_000 ? `${Math.round(v / 60_000)} min` : v < 86_400_000 ? `${Math.round(v / 3_600_000)} h` : `${Math.round(v / 86_400_000)} d`);
+const cadence = (secs: number) => `Every ${span(secs * 1000)}`;
+
+type Job = ActivityRow["jobs"][number];
+/** When a job runs next, as the ledger sees it now. */
+export function jobNext(job: Job, row: ActivityRow, now: number, pressure: SchedulerActivity["pressure"] | undefined): string {
+  if (job.running) return "Running now";
+  if (row.pausedBy === "user") return "Paused";
+  if (job.nextRun === undefined) return "";
+  if (job.nextRun === null) return pressure === "critical" ? "Waits until the Mac is under less pressure" : "Waits for you to step away";
+  return job.nextRun <= now + 500 ? "Due now" : `Next in ${span(job.nextRun - now)}`;
+}
+
+function JobList({ row, activity }: { row: ActivityRow; activity?: SchedulerActivity }) {
+  const now = activity?.now ?? Date.now();
+  return (
+    <div className="kx-activity-jobs">
+      <strong>Scheduled jobs</strong>
+      <ul>{row.jobs.map((job) => {
+        const next = jobNext(job, row, now, activity?.pressure);
+        const late = job.dueAt !== undefined && job.nextRun != null && job.nextRun > Math.max(job.dueAt, now) + 500;
+        return (
+          <li key={job.id}>
+            <span className="kx-activity-job-name">{job.id}</span>
+            <span>{cadence(job.everySecs)}</span>
+            <span>{job.lastRun === null ? "Not run yet" : `Ran ${span(Math.max(0, now - job.lastRun))} ago`}</span>
+            <span className={`kx-activity-job-next${job.running ? " is-running" : ""}`} title={late ? "Due earlier; it waits for you to step away from the Mac, then runs anyway" : undefined}>{next}</span>
+          </li>
+        );
+      })}</ul>
+    </div>
+  );
+}
+
 function reason(row: ActivityRow): string {
   const a = row.lastActivation;
   if (!a) return "Not used since Key started";
@@ -145,8 +180,9 @@ export default function PluginActivity({ api = schedulerBridge(), interval = 200
             <div><dt>CPU, last hour</dt><dd>{row.cpuMsHour ? ms(row.cpuMsHour) : "—"}</dd></div>
             <div><dt>Calls</dt><dd>{count(row.calls)}{row.errors ? `, ${row.errors} failed` : ""}</dd></div>
             <div><dt>Share</dt><dd>{row.share}</dd></div>
-            <div><dt>Jobs</dt><dd>{row.jobs.length ? row.jobs.map((j) => j.id).join(", ") : "None"}</dd></div>
+            <div><dt>Jobs</dt><dd>{row.jobs.length ? row.jobs.length : "None"}</dd></div>
           </dl>
+          {row.jobs.length > 0 && <JobList row={row} activity={activity} />}
           <div className="kx-activity-limits">
             <div className="kx-activity-limits-text">
               <strong>Safety limits</strong>

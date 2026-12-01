@@ -40,5 +40,7 @@ fn first_party_manifests_are_valid() {
         .map(|(id, _)| id.as_str())
         .collect();
     assert_eq!(always_on, ["org.key.kernel", "org.key.shell"]);
-    assert!(ids.len() >= 20, "{ids:?}");
+    // The areas that moved into plugin packages (plugins/org.key.*/manifest.json) left this folder.
+    let packages = std::fs::read_dir(dir.join("..")).unwrap().filter_map(Result::ok).filter(|e| e.file_name().to_string_lossy().starts_with("org.key.") && e.path().join("manifest.json").is_file()).count();
+    assert!(ids.len() + packages >= 28, "{ids:?} and {packages} packages");
 }

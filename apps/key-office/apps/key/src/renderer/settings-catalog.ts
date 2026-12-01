@@ -60,8 +60,11 @@ export interface SettingsPageContext {
 export const settingsPages = new ContributionPoint<SettingsPage, SettingsPageBinding>("settings", (d) => d.id, (d) => Number(d.schema.order ?? 0));
 let order = 0;
 /** Adds a page to a settings window; the returned function takes it away. */
-export function contributeSettingsPage(owner: PluginId, window: SettingsPageBinding["window"], group: number, info: SectionInfo, render?: SettingsPageBinding["render"], sections?: boolean) {
-  return settingsPages.contribute(owner, { id: `${window}.${info.id}`, title: info.label, icon: info.icon, schema: { type: "object", order: group * 1000 + order++ } }, { window, section: info.id, group, keywords: info.keywords, render, sections });
+export function contributeSettingsPage(owner: PluginId, window: SettingsPageBinding["window"], group: number, info: SectionInfo & { after?: string }, render?: SettingsPageBinding["render"], sections?: boolean) {
+  // `after`: right after another page of the window (a package loads after the shell's own pages).
+  const before = info.after ? settingsPages.all().find((p) => p.data.id === `${window}.${info.after}`) : undefined;
+  const at = before ? Number(before.data.schema.order ?? 0) + 0.5 : group * 1000 + order++;
+  return settingsPages.contribute(owner, { id: `${window}.${info.id}`, title: info.label, icon: info.icon, schema: { type: "object", order: at } }, { window, section: info.id, group, keywords: info.keywords, render, sections });
 }
 /** Sections plugins draw on a page another owns, in `order` (Workspace Settings › Zotero holds
  *  org.key.zotero's, org.key.endnote's and org.key.bibtex's). */

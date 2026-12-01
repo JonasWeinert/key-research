@@ -35,7 +35,7 @@ host ledger's build script (`key-scheduler/build.rs`), the renderer
 | `contributes.actions[].target` | `"main"` for an action the package's `main/plugin.ts` runs (work only the app can do, such as asking the AI service); the kernel routes it to main, main checks its closed parameters against the manifest and lists it in its catalogue (§5). Default: the desktop host |
 | `owns.actions` | `["<namespace>.*"]`, so the kernel refuses them by name while the plugin is off |
 | `owns.crates` | the package's crates |
-| `scheduling.jobs` | anything that ran on a timer: `{id, action, everySecs, class}` running one of its own actions. Needs the `background` permission |
+| `scheduling.jobs` | anything that ran on a timer: `{id, action, everySecs, class}` running one of its own actions (first-party plugins may name an action they own in Key's catalogue, `owns.actions`). Needs the `background` permission. Sub-minute cadences are kept (main asks the ledger again when the next job is due). A job's action may answer `{ nextRunInMs }` to set its own pace for the next run (1 s to a week); the activity monitor shows each job's cadence, last run and next run |
 | `permissions` | what it asks for, each with a reason (`background` for jobs) |
 
 ## 3. Rust
@@ -370,6 +370,54 @@ hashed tokens and the audit log stay the kernel's (K9, sealed); the packages own
 Turned off, the API's listener closes (`key` says Key isn't running), its callers and the CLI's
 are refused with `plugin_disabled`, pairing is refused, the Settings pages and IPC channels go;
 the CLI needs the API, so it goes off with it. A package's npm imports in main resolve through
-the app's `dedupe` (main build and vitest) and tsconfig `paths` (`@modelcontextprotocol/sdk`).
+the app's one list (`package-dedupe.ts`: `dedupe` for the main, renderer and vitest builds, `PACKAGE_ALIASES` for specimens rooted in a package) and tsconfig `paths` (`@modelcontextprotocol/sdk`).
 Stayed: the Settings pages' preload bridges (`localApi`, `cliInstall`), since token, listener and
 PATH changes must stay the person's own (see the tracker).
+
+## 16. org.key.agent
+
+Moved: `crates/key-agent-core` (with `key-agent-host`, a process of its own that main supervises;
+`[package.metadata.key-plugin] process` keeps it out of the workspace host's link list), the main
+half (`main/`: host, runtime, service, session tools, the tool gate), the sidebar, the window, the
+composer and model picker, Settings › Agent, the palette's Show agent and the activity bar's Agent
+(`ui/`), and their tests. The renderer's sixteen `agent:*` IPC calls and `window.keyAgent` are
+gone: fifteen typed `agent.*` actions (`"target": "main"`, in the manifest) replace them
+(`agent:open-link` and `agent:open-external` became `agent.openLink`), called from `ui/actions.ts`
+in the panel's or window's workspace; thread events stay a live bus event on the `agent-event`
+channel. Key's tools reach a thread as before, through `org.key.api.sessions`: each session is an
+`agent:<session>` caller (K9) and sees the kernel's catalogue for it.
+
+Person-only actions. A manifest action may say `"personOnly": true`: the kernel refuses it for
+API, CLI, agent and plugin callers (`scope_denied`) and leaves it out of their catalogues
+(`actions.visible`), so an agent can never answer its own approvals or start threads. Every
+`agent.*` and `browserBridge.*` action is person-only. A plugin's page window (the agent window,
+`MainPluginContext.openPage`) runs actions in the workspace its address names.
+
+Turned off: the panel, view, palette entry, settings page and activity item leave; main's
+handlers stop (calls answer that the plugin is not running), the agent window closes and running
+threads end; transcripts and sessions stay in `<userData>/plugins/org.key.agent`.
+
+## 17. org.key.browser-bridge
+
+The layer map had the add-on's protocol in the shell; the lead made the connection an app plugin.
+Moved: the paired local connection (`main/bridge.ts`, the fixed `127.0.0.1:47615` listener), what
+the extension may ask (`sources.ts`, `extension-api.ts`, `document.ts`), the browser list, the
+PDF-download check and the development reload (`main/`), and their tests. The extension
+(`extensions/key-browser`) stays the shell's add-on: data-only contributions, no remote code.
+
+- **What the app lends it**: `org.key.shell.browserExtension` (`shared/browser-extension.ts`):
+  where pairings and received files live, whether to listen (never in test runs), the library
+  through actions and host commands, workspaces, the theme and plugins' page contributions (K8).
+- **What it provides**: `org.key.browser-bridge.connection` (`main/api.ts`: connected browsers,
+  `fetchPdf`, status, whether a browser downloads PDFs, bring a waiting tab forward), used by
+  institutional access, web search and the notification; `org.key.browser-bridge.outbox`, which
+  the review's `review.outbox.*` uses (those stay org.key.review's).
+- **Actions**: `browserBridge.status`, `.pair`, `.show`, `.unpair` (`"target": "main"`,
+  person-only). Settings › Library access pairs and unpairs through them and Key's "Show in …"
+  notice runs `.show`; `key:access status` reads the seam and says `bridge: false` while it is off.
+- **Turned off**: the listener closes, its seams and actions leave, pairings stay in
+  `browser-bridge.json`. The extension finds no Key and shows "Key not connected" (it cannot tell
+  Key closed from the bridge off, so its copy covers both); Library access says "The browser bridge
+  is turned off"; Find PDF falls back to Key's own browser; the review's outbox answers "The
+  browser bridge is not running". On again, it listens with the same pairings.
+- `pace.ts` was only institutional access's (`main/access-pace.ts`).

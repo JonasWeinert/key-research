@@ -11,10 +11,10 @@ import type { ActionCatalogue } from "../shared/actions";
 import type { WorkspaceActionParams, WorkspaceActionResults } from "../shared/actions-workspace";
 import type { IpcMain } from "electron";
 
-const mock = vi.hoisted(() => ({ states: new Map<string, Record<string, unknown>>(), calls: [] as { command: string; args: any; root: string }[], before: undefined as undefined | ((command: string, args: Record<string, any>) => Promise<void>) }));
+const mock = vi.hoisted(() => ({ states: new Map<string, Record<string, unknown>>(), calls: [] as { command: string; args: any; root: string }[], before: undefined as undefined | ((command: string, args: Record<string, any>) => Promise<void>), hosts: [] as { options: { libraryRoot: string; onExit?: (e: Error) => void } }[] }));
 const mainCatalogue = (): ActionCatalogue => JSON.parse(readFileSync(new URL("../../../../../../crates/key-actions/fixtures/main.json", import.meta.url), "utf8"));
 vi.mock("./rust-bridge", () => ({ RustHost: class {
-  constructor(private options: { libraryRoot: string }) {}
+  constructor(public options: { libraryRoot: string; onExit?: (e: Error) => void }) { mock.hosts.push(this); }
   async invoke(command: string, args: Record<string, any>) {
     const root = this.options.libraryRoot;
     mock.calls.push({ command, args: structuredClone(args), root });
@@ -248,5 +248,23 @@ describe("typed main workspace actions", () => {
     expect(await service.run("workspace.appearance.set", { workspaceId: one.id, icon: "  ", color: "#112233" })).toMatchObject({ icon: "", color: "#112233" });
     expect(JSON.parse(await saved()).workspaces[0].icon).toBe("");
     expect(launcherChanged).toHaveBeenCalledTimes(1); expect(refreshWorkspaces).not.toHaveBeenCalled();
+  });
+});
+
+describe("workspace hosts", () => {
+  it("says when a host stops, so what it held on the scheduler's ledger goes back", async () => {
+    const root = await mkdtemp(join(tmpdir(), "key-workspace-hosts-"));
+    const closed = vi.fn();
+    const registry = new Registry({ registryDir: join(root, "registry"), defaultWorkspaceParent: root, hostExecutable: "never-started", onHostClosed: closed });
+    cleanups.push(async () => { registry.close(); await rm(root, { recursive: true, force: true }); });
+    const one = await registry.add(join(root, "One"), "One");
+    await registry.invoke("workspace_info", {}, one.id);
+    // It exits on its own (a crash): its slots go at once; the next call starts it again.
+    mock.hosts.findLast((h) => h.options.libraryRoot === join(one.root, ".key") && !!h.options.onExit)!.options.onExit!(Error("crashed"));
+    expect(closed).toHaveBeenCalledWith(one.id);
+    closed.mockClear();
+    // Closed with the registry (Key quits): said once per running host.
+    registry.close();
+    expect(closed.mock.calls).toEqual([[one.id]]);
   });
 });

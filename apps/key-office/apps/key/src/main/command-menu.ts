@@ -28,10 +28,19 @@ export function projectCommandMenus<T extends MenuEntry>(template: T[], commands
     const spec = id && specs.get(id);
     if (!spec) return copy;
     const binding = keysFor(spec)[0];
-    copy.label = spec.title;
+    // A help topic's palette row reads "Help: …"; in the Help menu the menu says so.
+    copy.label = spec.category === "Help" ? spec.title.replace(/^Help: /, "") : spec.title;
     copy.accelerator = binding && !ambiguous(binding, spec) ? electronAccelerator(binding, platform) : undefined;
     // Context and enabled checks happen at execution time, in the source registry.
     copy.click = () => run(spec.id);
     return copy;
   });
+}
+
+/** The Help menu: the help topics plugins contribute to the focused window (the renderer's
+ *  commands in the Help category, contributions/help.tsx), in its order. None: no Help menu. */
+export function helpMenu<T extends MenuEntry & { role?: string; type?: string }>(commands: readonly MenuCommand[]): T[] {
+  const topics = commands.filter(c => c.category === "Help");
+  if (!topics.length) return [];
+  return [{ role: "help", submenu: topics.map(c => ({ id: `command:${c.id}`, label: c.title.replace(/^Help: /, "") })) } as T];
 }

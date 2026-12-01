@@ -24,6 +24,7 @@ input!(MarkRead, mark_read, "inbox_mark_read", {
     subscription_id: Option<String>, kind: Option<String>, #[serde(default)] saved_by_you: bool,
 });
 input!(Counts, counts, "inbox_counts", { since: Option<i64>, });
+input!(Purge, purge, "inbox_purge", {});
 
 /// unread | all (not dismissed) | saved | dismissed
 #[derive(Debug, serde::Deserialize)]
@@ -65,5 +66,6 @@ pub(crate) fn definitions() -> Vec<Definition> {
         def("library.inbox.added", "Record an Inbox item added to the library", "An explicit Inbox item became an explicit library source: the item is read and remembers it, and the source goes on the reading list unless the user already gave it a status.", true, json!({"id":s,"sourceId":s}), &["id", "sourceId"], json!({"type":"boolean"}), "inbox_added", item_added),
         def("library.inbox.markRead", "Mark the Inbox read", "Mark every unread Inbox item read, or those of one sender, one sender's kind or what the user saved. Returns how many.", true, json!({"subscriptionId":nullable_s,"kind":nullable_s,"savedByYou":{"type":"boolean"}}), &[], count.clone(), "inbox_mark_read", mark_read),
         def("library.inbox.counts", "Count the Inbox's unread items", "The Inbox's unread items, those found since a time (milliseconds; the new ones since it was last looked at), how many senders deliver into it and when the latest item came.", false, json!({"since":{"type":["integer","null"]}}), &[], json!({"type":"object","properties":{"unread":count,"fresh":count,"subscriptions":count,"latest":{"type":["integer","null"]}},"required":["unread","fresh"]}), "inbox_counts", counts),
+        def("library.inbox.purge", "Remove old Inbox items", "Remove the Inbox items its retention no longer keeps (unread, read and dismissed items past their days); saved items, works the user saved and added items stay. The library runs it as its daily job. Returns how many went.", true, json!({}), &[], count.clone(), "inbox_purge", purge),
     ]
 }

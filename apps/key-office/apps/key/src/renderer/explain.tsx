@@ -1,7 +1,8 @@
 // Guidance, in layers: a Hint (one plain sentence that is always there), an Explain popover
 // one click away (what it is, how to, an example, what leaves this Mac), an EmptyState for
 // an empty view, and a FirstUseTip that points out an easy-to-miss feature once. Every text
-// comes from help-content.ts by id. Styles in explain.css.
+// comes from help-content.ts by id, or from the plugin package that contributed it
+// (`contributeHelp`); a package's entry that is not there draws nothing. Styles in explain.css.
 //
 //   <Hint help="settings.services.intro" />
 //   <Explain help="settings.services.api-key" />            an (i) button
@@ -13,7 +14,7 @@ import { createPortal } from "react-dom";
 import { useDismiss } from "@key-reader/ui/dismiss";
 import { useAnchoredOverlay } from "@key/design-system/anchored";
 import { Icon, type IconName } from "./icons";
-import { HELP, type EmptyEntry, type EmptyId, type ExplainEntry, type ExplainId, type HintEntry, type HintId, type TermEntry, type TipEntry, type TipId } from "./help-content";
+import { allHelp, helpEntry, type EmptyEntry, type EmptyId, type ExplainEntry, type ExplainId, type HintEntry, type HintId, type TermEntry, type TipEntry, type TipId } from "./help-content";
 import "./menu.css";
 import "./explain.css";
 import { shellUi } from "./actions-shell";
@@ -29,9 +30,11 @@ export function openHelpLink(url: string) {
 
 /** One plain sentence under a control or a heading. Pass `id` to point aria-describedby at it. */
 export function Hint({ help, id, className }: { help: HintId; id?: string; className?: string }) {
+  const entry = helpEntry(help) as HintEntry | undefined;
+  if (!entry) return null;
   return (
     <p className={`kx-hint ${className ?? ""}`} id={id}>
-      {(HELP[help] as HintEntry).text}
+      {entry.text}
     </p>
   );
 }
@@ -40,10 +43,11 @@ export function Hint({ help, id, className }: { help: HintId; id?: string; class
  *  The (i) is named "Explain" and described by the explainer's title ("Explain, button,
  *  What is library access?"), so it never shares a name with the control it explains. */
 export function Explain({ help, label, className, actions }: { help: ExplainId; label?: boolean | string; className?: string; actions?: Array<{ label: string; run(): void | Promise<void> }> }) {
-  const entry = HELP[help] as ExplainEntry;
+  const entry = helpEntry(help) as ExplainEntry | undefined;
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const popoverId = useId();
+  if (!entry) return null;
   const text = typeof label === "string" ? label : entry.title;
   return (
     <>
@@ -193,7 +197,8 @@ export function EmptyState({
   compact?: boolean;
   className?: string;
 }) {
-  const entry = HELP[help] as EmptyEntry;
+  const entry = helpEntry(help) as EmptyEntry | undefined;
+  if (!entry) return null;
   return (
     <div className={`kx-empty-state ${className ?? ""}`} data-compact={compact || undefined} data-help={help}>
       <span className="kx-empty-state-icon" aria-hidden="true">
@@ -309,7 +314,7 @@ let showing: string | null = null;
  *  It never blocks: it sits beside the feature, and using the feature also dismisses it. */
 export function FirstUseTip({ help, anchor, when = true, side = "below", delay = 900 }: { help: TipId; anchor: RefObject<Element | null> | string; when?: boolean; side?: "below" | "above" | "right"; delay?: number }) {
   const tips = useTips();
-  const entry = HELP[help] as TipEntry;
+  const entry = helpEntry(help) as TipEntry;
   const eligible = when && !tips.off && !tips.seen.includes(help) && !shell()?.automation;
   const [ready, setReady] = useState(false);
   const [place, setPlace] = useState<{ arrow: number; side: string }>();
@@ -407,7 +412,7 @@ export function FirstUseTip({ help, anchor, when = true, side = "below", delay =
 
 /** Settings › General › Glossary: every term, in a list that opens one at a time. */
 export function Glossary() {
-  const terms = Object.entries(HELP).filter((e): e is [string, TermEntry] => e[1].kind === "term");
+  const terms = allHelp().filter((e): e is [string, TermEntry] => e[1].kind === "term");
   return (
     <dl className="kx-glossary">
       {terms.map(([id, t]) => (

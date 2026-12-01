@@ -17,8 +17,12 @@ interface AccessStatus {
    * fetches through it also lands in Downloads; `pdfSetting` is where that is changed. */
   browsers: { id: string; name: string; connected: boolean; version?: string; downloadsPdfs?: boolean; pdfSetting?: string }[];
   installed: { id: string; name: string }[];
+  /** Whether the browser bridge (org.key.browser-bridge) is on; the browsers are its. */
+  bridge?: boolean;
 }
-type AccessApi = { access?(action: string, payload?: unknown): Promise<any>; proxies?(action: string, payload?: unknown): Promise<any>; on(event: string, cb: (v: unknown) => void): () => void };
+type AccessApi = { access?(action: string, payload?: unknown): Promise<any>; proxies?(action: string, payload?: unknown): Promise<any>; action?(name: string, params: Record<string, unknown>): Promise<any>; on(event: string, cb: (v: unknown) => void): () => void };
+/** Connecting and disconnecting a browser are the browser bridge's typed actions. */
+const BRIDGE_ACTIONS: Record<string, string> = { pair: "browserBridge.pair", unpair: "browserBridge.unpair" };
 const api = () => (window as unknown as { key: AccessApi }).key;
 const message = (e: unknown) => String((e as Error)?.message ?? e).replace(/^Error: (Error invoking remote method '[^']+': )?(Error: )?/, "");
 const seconds = (range: PaceRange) => (range[0] === range[1] ? `${range[0]} seconds` : `${range[0]}–${range[1]} seconds`);
@@ -69,7 +73,7 @@ function InstitutionMark({ logo }: { logo?: string }) {
   );
 }
 
-export function InstitutionalAccess({ settings, onSettings }: { settings: AppSettings; onSettings(patch: Partial<AppSettings>): void }) {
+export function InstitutionalAccess({ settings, onSettings, workspaceId }: { settings: AppSettings; onSettings(patch: Partial<AppSettings>): void; workspaceId?: string }) {
   const access: AccessSetting = settings.access ?? DEFAULT_ACCESS;
   const change = (patch: Partial<AccessSetting>) => onSettings({ access: { ...access, ...patch } });
   const [status, setStatus] = useState<AccessStatus | null>(null);
@@ -119,7 +123,9 @@ export function InstitutionalAccess({ settings, onSettings }: { settings: AppSet
   }, [query]);
 
   const act = (action: string, payload?: unknown): Promise<void> =>
-    (api().access?.(action, payload) ?? Promise.resolve())
+    (BRIDGE_ACTIONS[action]
+      ? (api().action?.(BRIDGE_ACTIONS[action], { workspaceId: workspaceId ?? "", browser: String(payload ?? "") }) ?? Promise.resolve())
+      : (api().access?.(action, payload) ?? Promise.resolve()))
       .then(() => (setError(""), void api().access?.("status").then(setStatus)))
       .catch((e) => setError(message(e)));
   const connect = (id: string) => {
@@ -210,6 +216,11 @@ export function InstitutionalAccess({ settings, onSettings }: { settings: AppSet
         </Row>
       </Group>
 
+      {status?.bridge === false ? (
+        <Group title="Key browser extension" footer="Some publishers, Elsevier among them, refuse Key’s own browser. Without the extension, a publisher’s page opens in Key, where only what is freely available or open on your network can be had.">
+          <Row label="The browser bridge is turned off" detail="Turn it on in Settings › Plugins to connect your browser." />
+        </Group>
+      ) : (
       <Group
         title="Key browser extension"
         footer={
@@ -279,6 +290,7 @@ export function InstitutionalAccess({ settings, onSettings }: { settings: AppSet
           </Row>
         )}
       </Group>
+      )}
 
       <Group title="Pause between articles" footer="Fetching many articles from one publisher in quick succession can get your library’s access suspended for everyone. Key waits a random time within these limits between two articles from the same publisher, and leaves a publisher alone for a while after it refuses a request.">
         <Row label="Every publisher" detail={`Unless set below. ${seconds(DEFAULT_ACCESS.pace.default)} unless you change it.`}>

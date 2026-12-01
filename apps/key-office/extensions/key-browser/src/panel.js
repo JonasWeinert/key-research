@@ -55,7 +55,7 @@
         actions: [button('Try again', { kind: 'primary', icon: 'refresh', onClick: () => void (s.connected && s.view === 'save' ? loadPage(s.workspace?.id, s.draft) : refresh()) })] });
       if (!s.paired) return stateView({ icon: 'link', title: 'Connect Key to this browser', detail: 'Pair once to save pages to your library and cite your sources while you write.', extra: pairSteps(),
         actions: [link('Open Key', 'key://', { kind: 'primary', icon: 'open' }), button('Check again', { onClick: () => void refresh() })] });
-      if (!s.connected) return stateView({ icon: 'open', title: 'Key isn’t running', detail: 'Open Key to reach your library. This tab’s place in the panel is kept.',
+      if (!s.connected) return stateView({ icon: 'open', title: 'Key not connected', detail: 'Open Key to reach your library. If Key is open, turn on Browser bridge in its Settings › Plugins. This tab’s place in the panel is kept.',
         actions: [link('Open Key', 'key://', { kind: 'primary', icon: 'open' }), button('Try again', { icon: 'refresh', onClick: () => void refresh() })] });
       if (!web()) return stateView({ icon: 'globe', title: 'Open a web page', detail: 'Key works on articles, documents and pages you open in this browser. Browser pages like settings and new tabs can’t be read.' });
       if (s.view === 'save' && (s.phase === 'check' || CHECK_STATES.includes(s.preview?.pageState))) return checkState();

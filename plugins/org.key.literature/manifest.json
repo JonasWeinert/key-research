@@ -1160,6 +1160,30 @@
           "type": "object"
         }
       }
+    ],
+    "help": [
+      {
+        "id": "database-search",
+        "title": "Searching literature databases",
+        "summary": "Building a search from concept cards, translating it for each database and running it, with duplicates merged across databases.",
+        "explain": "dbsearch.concepts",
+        "keywords": "boolean query pubmed openalex search builder",
+        "order": 10
+      },
+      {
+        "id": "search-report",
+        "title": "The search report",
+        "summary": "What a systematic review reports of its searches: every database, the date, the exact query and how many records each gave.",
+        "explain": "dbsearch.report",
+        "keywords": "prisma-s report",
+        "order": 20,
+        "links": [
+          {
+            "label": "PRISMA-S",
+            "url": "https://www.prisma-statement.org/extensions"
+          }
+        ]
+      }
     ]
   }
 }
