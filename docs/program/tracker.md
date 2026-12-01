@@ -563,7 +563,7 @@ differs by 6 px of max delta 2 in the search field's shortcut badge (antialiasin
 
 | Item | Status |
 |---|---|
-| The library's Inbox puts what it adds on the reading list through key-store's shared rows (`add_inbox_items`, host `inbox_added`), also while the reading list is off: invisible then (no To read view), and queued when it is back. Lead: keep, or gate it on the plugin | open (decision) |
+| The library's Inbox puts what it adds on the reading list through key-store's shared rows (`add_inbox_items`, host `inbox_added`), also while the reading list is off: invisible then (no To read view), and queued when it is back. Lead's decision: keep (the data stays dormant) | decided |
 | No sidebar row or palette command for the reading list exists on main (it is the library's To read and Recently read views); nothing to move | done (checked) |
 | The PDF reader's "Mark as read" toolbar button stays in `PdfReader.tsx` (the reader page loads no plugin index); it calls the plugin's actions by name and hides while they are refused | accept |
 | `priority.rs` and `scheduler_host.rs` no longer name `store_reading`, `store_reading_event` or `store_set_reading_status`: the manifest's `scheduling.commands` gives them (foreground; interactive; interactive and changes sources), as before | done |
