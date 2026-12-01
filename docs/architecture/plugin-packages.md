@@ -539,7 +539,7 @@ stay always on. The kernel already let core plugins be disabled (only kernel and
 
 ## 21. org.key.web
 
-The first core package. Moved: web search's renderer half (`web-search.ts`, `WebResults`,
+A core package, switchable as §20 sets out. Moved: web search's renderer half (`web-search.ts`, `WebResults`,
 `WebPreview`, `WebAddButton`, `web-engines`), the saved page's reader (`WebPageReader`,
 `WebReaderPanel`, `web-reader-references`, `web-anchors`, `web-highlight-markers`,
 `web-page-open`), keeping a reference's web page (`source-web-page`), a browser tab's bar
@@ -576,9 +576,6 @@ network), the shapes the host answers with (`shared/web-search.ts` is `ui/web-hi
   `org.key.files.sourceMove` (`addWorkToLibrary`, `webLookEntry`), all through `ui/deps.tsx`,
   where each part draws or does nothing while its provider is off. The reader specimen loads the
   shell's plugin index for them.
-- **Switching core packages.** Settings › Plugins gives a core plugin a switch once it is a
-  package (`isSwitchable`: app plugins, and core plugins under `plugins/<id>/`); the kernel already
-  turned core plugins off.
 - **Turned off.** Its actions are refused (`plugin_disabled`), main's handlers go; the search page
   has no Web pill and searches the workspace (the search picker no Online tab or "Search online"
   row), the reader's tab and panel, a browser tab's bar and Key Settings › Web & browser leave. A
