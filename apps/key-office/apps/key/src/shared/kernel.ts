@@ -35,7 +35,9 @@ export interface KernelCall {
   params: unknown;
   workspaceId?: string;
   spec?: SpecFacts;
-  facts?: { window?: WindowFacts; document?: DocumentFacts };
+  /** `origin`: for the `ui` caller, whether the call came from the window's workspace shell or
+   *  a view in it (a manifest's `shellOnly` actions need the shell). */
+  facts?: { window?: WindowFacts; document?: DocumentFacts; origin?: "shell" | "view" };
   confirmed?: boolean;
   /** For a `workspace` confirmation (Q13): "all" when the person chose All workspaces. */
   grantScope?: "workspace" | "all";

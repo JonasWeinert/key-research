@@ -19,6 +19,20 @@ pub struct CallFacts {
     /// The Office document a call names (`params.doc`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub document: Option<DocumentFacts>,
+    /// For the `ui` caller: whether the call came from the window's workspace shell (where
+    /// Settings live) or from a view inside it. Main stamps it from the IPC sender.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<Origin>,
+}
+
+/// Which part of a Key window called (`CallFacts::origin`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Origin {
+    /// The workspace shell: its chrome, sidebar, sheets and Settings.
+    Shell,
+    /// A view in one of its tabs (a reader, a note, a plugin's view).
+    View,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

@@ -7,3 +7,5 @@ release/
 .env
 .env.*
 electron-builder.env
+# Settings › Plugins' index of each package's files, written by every build and test run (apps/key/package-files-plugin.ts).
+apps/key/src/renderer/contributions/package-files.json

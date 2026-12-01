@@ -28,6 +28,9 @@ export interface LocalApiRuntimeOptions {
   /** Where revocations are heard (the bus's `client.revoked` live event in the app); without
    *  it, the kernel's own event. */
   onRevoked?(listener: (id: string) => void): () => void;
+  /** Where changes of the action catalogue are heard (a plugin turned on or off, the Office host
+   *  restarted); the kept listings for MCP tool calls are dropped then. */
+  onCatalogueChange?(listener: () => void): () => void;
   /** Key's version, shown by `GET /v1/info` and the connection file. */
   version?: string;
   /** The registered, visible workspaces (pairing and `GET /v1/session`). */
@@ -59,7 +62,10 @@ export class LocalApiRuntime {
       completed: (clientId, workspaceId, action, reply) => this.events.completed(clientId, workspaceId, action, reply),
     });
     this.mcp = new ApiMcp(this.actions);
-    this.stopMcpRevocations = this.credentials.onRevoked(id => this.mcp.revoke(id));
+    const stopRevocations = this.credentials.onRevoked(id => { this.mcp.revoke(id); this.actions.invalidate(); });
+    // MCP tool calls keep each client's catalogue until it changes (ExternalActions.listCached).
+    const stopChanges = options.onCatalogueChange?.(() => this.actions.invalidate());
+    this.stopMcpRevocations = () => { stopRevocations(); stopChanges?.(); };
     const workspaces = options.workspaces ?? (async () => []);
     const pairing = options.ask ? new ApiPairing({ credentials: this.credentials, workspaces, ask: options.ask, enabled: async () => (await kernel().plugins()).plugins.some((p) => p.id === "org.key.cli" && p.state !== "disabled") }) : undefined;
     this.handler = new ApiHttpHandler({

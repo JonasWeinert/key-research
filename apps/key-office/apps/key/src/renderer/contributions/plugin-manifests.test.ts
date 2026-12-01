@@ -1,19 +1,28 @@
 // Settings › Plugins shows the source files each plugin owns: the manifest's `owns.paths` for the
-// areas not moved yet, and for a plugin package every file in its folder (package-files.json,
-// written by tools/plugin-packages.mjs and kept current by `check:layers`).
+// areas not moved yet, and for a plugin package every file git keeps in its folder. The index is
+// written by every build, dev server and test run (apps/key/package-files-plugin.ts), never
+// committed and never checked by `check:layers`.
+import { execFileSync } from "node:child_process";
 import { readdirSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { ownedSources, packageFiles, pluginManifests } from "./plugin-manifests";
 // @ts-expect-error: a plain ESM tool without types.
-import { packageFilesJson } from "../../../../../tools/plugin-packages.mjs";
+import { packageFilesJson, stale } from "../../../../../tools/plugin-packages.mjs";
 
 const packages = readdirSync(new URL("../../../../../../../plugins/", import.meta.url), { withFileTypes: true })
   .filter((e) => e.isDirectory() && e.name.startsWith("org.key.")).map((e) => e.name).sort();
 
 describe("the source files a plugin owns", () => {
-  it("lists every package's files from its package folder, and the index is current", () => {
+  it("lists every package's files from its package folder, written fresh for this run", () => {
     expect(Object.keys(packageFiles).sort()).toEqual(packages);
     expect(JSON.stringify(packageFiles, null, 2) + "\n").toBe(packageFilesJson());
+  });
+
+  it("is nobody's to regenerate: ignored by git and not checked by check:layers", () => {
+    const index = fileURLToPath(new URL("./package-files.json", import.meta.url));
+    expect(execFileSync("git", ["check-ignore", index], { cwd: fileURLToPath(new URL(".", import.meta.url)), encoding: "utf8" }).trim()).toBe(index);
+    expect((stale() as string[]).some((file) => file.includes("package-files"))).toBe(false);
   });
 
   it("shows the Local API's and the command line's files, which their manifests no longer name", () => {

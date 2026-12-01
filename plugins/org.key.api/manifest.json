@@ -60,6 +60,7 @@
         "description": "Settings › Local API: whether the server listens, its port, the clients, their live use and the agent sessions.",
         "mutates": false,
         "personOnly": true,
+        "shellOnly": true,
         "target": "main",
         "params": {
           "type": "object",
@@ -83,6 +84,7 @@
         "description": "Settings › Local API: turn local connections on or off and choose the port.",
         "mutates": true,
         "personOnly": true,
+        "shellOnly": true,
         "target": "main",
         "params": {
           "type": "object",
@@ -114,6 +116,7 @@
         "description": "Settings › Local API: make a client with its grant and show its token once.",
         "mutates": true,
         "personOnly": true,
+        "shellOnly": true,
         "target": "main",
         "params": {
           "type": "object",
@@ -146,6 +149,7 @@
         "mutates": true,
         "destructive": true,
         "personOnly": true,
+        "shellOnly": true,
         "target": "main",
         "params": {
           "type": "object",
@@ -175,6 +179,7 @@
         "description": "Settings › Local API: a client's recent calls over REST, MCP and the CLI, from the audit log.",
         "mutates": false,
         "personOnly": true,
+        "shellOnly": true,
         "target": "main",
         "params": {
           "type": "object",
@@ -205,6 +210,7 @@
         "mutates": true,
         "destructive": true,
         "personOnly": true,
+        "shellOnly": true,
         "target": "main",
         "params": {
           "type": "object",
