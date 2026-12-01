@@ -222,3 +222,24 @@ it("opens a stage's full tool panel with the review's summary as the person sees
   await click(button("Queue"));
   expect(host.querySelector(".kx-review-decide")).not.toBeNull();
 });
+
+it("unfolds a duplicate from its record sheet, as the person working", async () => {
+  overrides.set("review.duplicates.unfold", () => null);
+  await open("records", "p_chen", { kind: "record", rowId: "r41" });
+  await click(button("Not a duplicate"));
+  expect(sent("review.duplicates.unfold")).toEqual([{ workspaceId: "w1", reviewId: spec.id, rowId: "r41", person: "p_chen" }]);
+});
+
+it("finds a full text through Key's PDF finder and follows the job until it ends", async () => {
+  overrides.set("review.fulltext.find", () => ({ jobId: "f1" }));
+  let polls = 0;
+  overrides.set("review.fulltext.findStatus", () => (++polls < 2 ? { done: 0, total: 1, found: 0 } : { done: 1, total: 1, found: 1 }));
+  await open("ft");
+  await click(button("All"));
+  const options = [...host.querySelectorAll('[role="option"]')];
+  await click(options[1]);
+  await click(button("Find"));
+  await act(async () => void (await new Promise((r) => setTimeout(r, 2200))));
+  expect(sent("review.fulltext.find")).toEqual([expect.objectContaining({ person: "p_ana", rowIds: [expect.any(String)] })]);
+  expect(sent("review.fulltext.findStatus").length).toBe(2);
+});

@@ -273,6 +273,28 @@ export function FullTextTools({ cx, record }: { cx: ReviewContext; record: Recor
     const path = await shellUi.choosePath({ title: "Attach the full text", filters: [{ name: "PDF", extensions: ["pdf"] }] } as never);
     if (path) await cx.calls.attachFullText(cx.spec.id, record.id, String(path)).then(() => (set("found"), cx.notify("Full text attached")), cx.fail);
   };
+  // Key's PDF finder runs as a job: its progress shows on the button until it ends.
+  const [finding, setFinding] = useState<string>();
+  const find = async () => {
+    try {
+      setFinding("Looking…");
+      const { jobId } = await cx.calls.findFullTexts(cx.spec.id, [record.id], cx.actor.id);
+      for (;;) {
+        await new Promise((r) => setTimeout(r, 900));
+        const s = await cx.calls.findStatus(jobId);
+        if (s.total && s.done >= s.total) {
+          cx.notify(s.found ? "Full text found and attached" : "No full text found. Attach the PDF, or mark it requested.");
+          break;
+        }
+        setFinding(s.total ? `${s.done} of ${s.total}` : "Looking…");
+      }
+      cx.reload();
+    } catch (e) {
+      cx.fail(e);
+    } finally {
+      setFinding(undefined);
+    }
+  };
   return (
     <div className="kx-review-fulltext" aria-label="Full text">
       <Icon name="filePdf" size={16} />
@@ -285,8 +307,8 @@ export function FullTextTools({ cx, record }: { cx: ReviewContext; record: Recor
       ) : (
         <>
           <Btn small onClick={() => void attach().catch(cx.fail)}>Attach PDF…</Btn>
-          <Btn small quiet onClick={() => void cx.calls.findFullTexts(cx.spec.id, [record.id]).then(() => cx.notify("Looking for the full text…"), cx.fail)}>
-            Find
+          <Btn small quiet disabled={!!finding} onClick={() => void find()}>
+            {finding ?? "Find"}
           </Btn>
         </>
       )}

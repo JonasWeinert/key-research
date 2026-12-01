@@ -413,7 +413,7 @@ function RecordSheet({ cx, rowId, onClose }: { cx: ReviewContext; rowId: string;
               <dt>Duplicate of</dt>
               <dd>
                 {rec.duplicateOf}{" "}
-                <button type="button" className="kx-review-link" onClick={() => void cx.calls.unfold(cx.spec.id, rec.id).then(() => (cx.reload(), row.reload()), cx.fail)}>
+                <button type="button" className="kx-review-link" onClick={() => void cx.calls.unfold(cx.spec.id, rec.id, cx.actor.id).then(() => (cx.reload(), row.reload()), cx.fail)}>
                   Not a duplicate
                 </button>
               </dd>
