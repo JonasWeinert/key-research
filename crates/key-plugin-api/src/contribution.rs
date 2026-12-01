@@ -101,6 +101,11 @@ pub struct ActionContribution {
     /// Deletes or sends something that cannot be taken back; B2 maps it to `destructiveHint`.
     #[serde(default)]
     pub destructive: bool,
+    /// Only the person, in Key's own windows, may run it: the kernel refuses it for API, CLI,
+    /// agent and plugin callers and leaves it out of their catalogues (an agent never answers
+    /// its own approvals).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub person_only: bool,
     /// JSON Schema, `type: object`, closed.
     pub params: Value,
     pub result: Value,

@@ -234,6 +234,11 @@ impl Kernel {
             kernel.register.declare(&id, &declared_actions(&m));
             if matches!(m.runtime, key_plugin_api::Runtime::Rust { .. }) {
                 kernel.register.declare_native(&m.contributes.actions);
+            } else if m.publisher.id == "org.key" {
+                // A first-party package without a host crate (the browser bridge) runs its typed
+                // actions in its main part.
+                let main: Vec<_> = m.contributes.actions.iter().filter(|a| a.target == Some(key_plugin_api::ActionTarget::Main)).cloned().collect();
+                kernel.register.declare_native(&main);
             }
             if kernel.wanted(&id) && kernel.registry.requires(&id).iter().all(|d| kernel.registry.is_on(d)) {
                 let _ = kernel.turn_on(&id);
@@ -724,6 +729,9 @@ impl Kernel {
         if call.caller.is_person() {
             return Verdict::Allow;
         }
+        if facts.is_some_and(|f| f.person_only) {
+            return refuse(403, "scope_denied", format!("Only you can run {action}, in Key"));
+        }
         if let Some(v) = self.caller_plugin_refusal(&call.caller) {
             return v;
         }
@@ -856,7 +864,8 @@ impl Kernel {
             .filter_map(|s| {
                 let facts = self.register.facts(&s.name, Some(s)).unwrap_or_default();
                 let on = self.register.owner(&s.name).is_none_or(|o| self.registry.is_on(o));
-                (on && policy::grant_refusal(&grant, &s.name, &facts).is_none() && self.plugin_action_refusal(caller, &s.name).is_none()).then(|| (s.name.clone(), facts.mutates))
+                let person = !facts.person_only || caller.is_person();
+                (on && person && policy::grant_refusal(&grant, &s.name, &facts).is_none() && self.plugin_action_refusal(caller, &s.name).is_none()).then(|| (s.name.clone(), facts.mutates))
             })
             .collect())
     }
