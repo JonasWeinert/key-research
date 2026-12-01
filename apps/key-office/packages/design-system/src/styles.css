@@ -684,13 +684,17 @@
   white-space: nowrap;
   cursor: default;
 }
-.kui-otabs-more[data-current] {
+.kui-otabs[data-collapsed] > .kui-otabs-more {
   color: var(--kx-text, var(--key-ui-text));
   max-width: 100%;
 }
 .kui-otabs-more-text {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.kui-otabs[data-collapsed] .kui-otabs-count,
+.kui-otabs:not([data-collapsed]) .kui-otabs-current {
+  display: none;
 }
 .kui-otabs[data-size="small"] .kui-otabs-more {
   height: 24px;

@@ -555,7 +555,6 @@ export function OverflowTabs<T extends string = string>({
       else menu.trigger.current?.focus();
     });
   };
-  const moreText = collapsedAll ? current?.label ?? label : `${hidden.size} more`;
   const named = typeof current?.label === "string" ? current.label : current?.title ?? "";
   return (
     <div ref={wrap} className={`kui-otabs${className ? ` ${className}` : ""}`} data-size={size} style={style}>
@@ -598,7 +597,10 @@ export function OverflowTabs<T extends string = string>({
         onClick={() => menu.setOpen((o) => !o)}
         onKeyDown={collapsedAll ? onKeyDown : undefined}
       >
-        <span className="kui-otabs-more-text">{moreText}</span>
+        {/* Both labels are drawn and the row's own state picks one, so a fit never measures a
+            label from the render before it. */}
+        <span className="kui-otabs-more-text kui-otabs-count">{Math.max(1, hidden.size)} more</span>
+        <span className="kui-otabs-more-text kui-otabs-current">{current?.label ?? label}</span>
         <Chevron />
       </button>
       {trailing}
