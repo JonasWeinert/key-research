@@ -182,6 +182,8 @@ export default function CanvasPage({ invoke, workspaceId, canvasId, viewId }: { 
         const loadedDoc = normalizeDoc(canvas.doc);
         setDocState(loadedDoc);
         setTitle(canvas.title);
+        // The tab says the canvas's own title, not "Untitled canvas" (S7).
+        if (viewId && canvas.title) void shellUi.title(viewId, canvas.title);
         const box = root.current?.getBoundingClientRect();
         setView(fitView(bounds(loadedDoc.nodes), box?.width || 1000, box?.height || 700));
         setLoaded(true);

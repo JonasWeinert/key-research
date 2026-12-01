@@ -491,3 +491,7 @@ textarea:focus-visible {
   font: 600 var(--kx-font-size-small) var(--kx-font);
   white-space: nowrap;
 }
+/* A pane that takes focus itself (no primary control to land on) draws no ring around the page. */
+.key-shell [data-content-view][tabindex="-1"]:focus-visible {
+  outline: none;
+}
