@@ -618,6 +618,29 @@
 .kui-otabs-more {
   flex: none;
 }
+/* The More button: a quiet square toolbar button, as macOS draws a toolbar's overflow chevron. */
+.kui-ovf > .kui-ovf-more {
+  display: inline-grid;
+  place-items: center;
+  width: var(--kx-control-h, 28px);
+  height: var(--kx-control-h, 28px);
+  padding: 0;
+  border: 0;
+  border-radius: var(--kx-radius-sm, 6px);
+  background: transparent;
+  color: var(--kx-text-2, var(--key-ui-muted));
+  box-shadow: none;
+  cursor: default;
+}
+.kui-ovf > .kui-ovf-more:hover,
+.kui-ovf > .kui-ovf-more[aria-expanded="true"] {
+  background: var(--kx-fill, var(--key-ui-hover));
+  color: var(--kx-text, var(--key-ui-text));
+}
+.kui-ovf > .kui-ovf-more:focus-visible {
+  outline: 2px solid var(--kx-accent, var(--key-ui-focus));
+  outline-offset: -2px;
+}
 
 .kui-otabs {
   position: relative;

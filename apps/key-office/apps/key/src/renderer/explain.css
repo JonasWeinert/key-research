@@ -386,3 +386,10 @@
   border-radius: 50%;
   color: var(--kx-text-muted);
 }
+/* A narrow pane keeps the action on one line: its label ellipsizes before it wraps. */
+.kx-empty-state-actions > button {
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

@@ -239,3 +239,7 @@
   min-width: 0;
   height: 100%;
 }
+/* A narrow pane: the row's icon already says its kind; the title gets the room. */
+[data-pane-tier="narrow"] .kx-found-kind {
+  display: none;
+}

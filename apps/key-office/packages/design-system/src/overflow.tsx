@@ -211,6 +211,12 @@ function useMenu() {
 /* ───────────── Fitting ───────────── */
 
 const rightOf = (el: Element) => el.getBoundingClientRect().right;
+/** Inside the row on both sides: a row that packs its items at the end overflows to the left. */
+const within = (el: Element, row: Element) => {
+  const r = el.getBoundingClientRect();
+  const b = row.getBoundingClientRect();
+  return r.left >= b.left - 0.5 && r.right <= b.right + 0.5;
+};
 const shown = (el: HTMLElement) => el.offsetParent !== null || getComputedStyle(el).position === "fixed";
 
 /** Calls `fit` now, whenever the row or any child changes size, and after every render. */
@@ -353,11 +359,10 @@ export function OverflowToolbar({
     const all = [...tb.querySelectorAll<HTMLElement>(":scope > [data-ovf-item]")];
     for (const it of all) it.removeAttribute("data-ovf-hidden"), it.removeAttribute("data-ovf-icon");
     tb.removeAttribute("data-overflowing");
-    const edge = () => rightOf(tb) + 0.5;
     const grown = () =>
       all.every((it) => !it.dataset.grow || it.hasAttribute("data-ovf-hidden") || it.getBoundingClientRect().width >= parseFloat(it.style.minWidth || "0") - 1);
     const fits = () =>
-      tb.scrollWidth <= tb.clientWidth + 1 && [...tb.children].every((c) => !(c instanceof HTMLElement) || c.hasAttribute("data-ovf-hidden") || !shown(c) || rightOf(c) <= edge()) && grown();
+      tb.scrollWidth <= tb.clientWidth + 1 && [...tb.children].every((c) => !(c instanceof HTMLElement) || c.hasAttribute("data-ovf-hidden") || !shown(c) || within(c, tb)) && grown();
     if (fits()) return;
     tb.setAttribute("data-overflowing", "");
     const pri = (it: HTMLElement) => Number(it.dataset.priority ?? 1);
@@ -491,7 +496,7 @@ export function OverflowTabs<T extends string = string>({
     w.removeAttribute("data-collapsed");
     const edge = () => rightOf(w) + 0.5;
     const fits = () =>
-      t.scrollWidth <= t.clientWidth + 1 && rightOf(t) <= edge() && (!w.hasAttribute("data-overflowing") || !more || rightOf(more) <= edge());
+      t.scrollWidth <= t.clientWidth + 1 && within(t, w) && rightOf(t) <= edge() && (!w.hasAttribute("data-overflowing") || !more || within(more, w));
     let hidden: string[] = [];
     let all = false;
     if (!fits()) {
@@ -655,8 +660,7 @@ export function ChipRow({
     for (const c of els) c.removeAttribute("data-ovf-hidden");
     r.removeAttribute("data-as-button");
     if (more) more.hidden = true;
-    const edge = () => rightOf(r) + 0.5;
-    const ends = () => [...r.children].every((c) => !(c instanceof HTMLElement) || c.hidden || c.hasAttribute("data-ovf-hidden") || !shown(c) || rightOf(c) <= edge());
+    const ends = () => [...r.children].every((c) => !(c instanceof HTMLElement) || c.hidden || c.hasAttribute("data-ovf-hidden") || !shown(c) || within(c, r));
     let hidden = 0;
     let asButton = r.getBoundingClientRect().width < buttonBelow;
     if (!asButton && !ends() && more) {

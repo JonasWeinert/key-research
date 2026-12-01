@@ -94,9 +94,15 @@
 .kx-library .kx-page-head > .kx-page-actions {
   margin-top: 8px;
 }
-/* A narrow list (measured in ReferenceLibrary.tsx): search and Add get their own row. */
+/* A narrow list (measured in ReferenceLibrary.tsx): search and Add get their own row, under
+   the title (a column, never a wrapped row). */
+.kx-library[data-stacked="true"] .kx-page-head {
+  flex-direction: column;
+  align-items: stretch;
+}
 .kx-library[data-stacked="true"] .kx-page-head > .kx-page-actions {
-  flex-basis: 100%;
+  flex: none;
+  width: 100%;
   margin-top: 0;
 }
 .kx-library[data-stacked="true"] .kx-search {

@@ -199,3 +199,11 @@
   width: min(var(--kx-inspector-width, 440px), 85%);
   box-shadow: var(--kx-shadow-pop);
 }
+/* A narrow pane: the title on its line, the actions under it. */
+[data-pane-tier="narrow"] .kx-inbox-head {
+  flex-direction: column;
+  align-items: stretch;
+}
+[data-pane-tier="narrow"] .kx-inbox-tools {
+  justify-content: flex-start;
+}
