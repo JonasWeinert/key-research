@@ -208,7 +208,7 @@ export function reviewCalls(workspaceId: string) {
     unfold: (reviewId: string, rowId: string, person: string) => planned("review.duplicates.unfold", { reviewId, rowId, person }),
     attachFullText: (reviewId: string, rowId: string, path: string) => planned<{ sourceId: string }>("review.fulltext.attach", { reviewId, rowId, path }),
     findFullTexts: (reviewId: string, rowIds: string[] | undefined, person: string) => planned<{ jobId: string }>("review.fulltext.find", { reviewId, rowIds, person }),
-    findStatus: (jobId: string) => planned<{ done: number; total: number; found: number; finished?: boolean; running?: boolean; pages?: unknown[] }>("review.fulltext.findStatus", { jobId }),
+    findStatus: (jobId: string) => planned<{ done: number; total: number; found: number; finished?: boolean; pages?: Record<string, string>; failed?: string[] }>("review.fulltext.findStatus", { jobId }),
     findCancel: (jobId: string) => planned("review.fulltext.findCancel", { jobId }),
     linksForSource: (sourceId: string) => planned<SourceLink[]>("review.links.forSource", { sourceId }),
     undoLast: (reviewId: string, person: string) => planned<unknown>("review.undo", { reviewId, person }),

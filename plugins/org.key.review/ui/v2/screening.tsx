@@ -282,8 +282,13 @@ export function FullTextTools({ cx, record }: { cx: ReviewContext; record: Recor
       for (;;) {
         await new Promise((r) => setTimeout(r, 900));
         const s = await cx.calls.findStatus(jobId);
-        if (s.total && s.done >= s.total) {
-          cx.notify(s.found ? "Full text found and attached" : "No full text found. Attach the PDF, or mark it requested.");
+        if (s.finished || (s.total && s.done >= s.total)) {
+          const byHand = Object.values((s.pages ?? {}) as Record<string, string>);
+          if (s.found) cx.notify("Full text found and attached");
+          else if (byHand[0]) {
+            cx.notify("No PDF could be fetched. The publisher's page opens for you to get it.");
+            void shellUi.openUrl({ url: byHand[0], placement: "beside", fromViewId: cx.viewId }).catch(() => {});
+          } else cx.notify("No full text found. Attach the PDF, or mark it requested.");
           break;
         }
         setFinding(s.total ? `${s.done} of ${s.total}` : "Looking…");

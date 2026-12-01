@@ -233,7 +233,7 @@ it("unfolds a duplicate from its record sheet, as the person working", async () 
 it("finds a full text through Key's PDF finder and follows the job until it ends", async () => {
   overrides.set("review.fulltext.find", () => ({ jobId: "f1" }));
   let polls = 0;
-  overrides.set("review.fulltext.findStatus", () => (++polls < 2 ? { done: 0, total: 1, found: 0 } : { done: 1, total: 1, found: 1 }));
+  overrides.set("review.fulltext.findStatus", () => (++polls < 2 ? { done: 0, total: 1, found: 0, finished: false } : { done: 1, total: 1, found: 1, finished: true }));
   await open("ft");
   await click(button("All"));
   const options = [...host.querySelectorAll('[role="option"]')];
