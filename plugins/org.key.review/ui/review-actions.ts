@@ -24,8 +24,12 @@ const ACTIONS: Record<string, string> = {
 export function v2Params(params: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(params)) {
-    // A null filter means "no filter": v2's schemas take an absent key for that.
-    if (v === undefined || (v === null && k === "query")) continue;
+    if (v === undefined) continue;
+    // A null filter means "no filter": an empty one says the same to every engine version.
+    if (v === null && k === "query") {
+      out.query = {};
+      continue;
+    }
     if (k === "recordId") out.rowId = v;
     else if (k === "recordIds") out.rowIds = v;
     else if (k === "actor" || k === "viewer") out.person ??= v;

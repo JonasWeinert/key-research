@@ -197,7 +197,7 @@ it("sends the full tool panels' calls to the engine's ported actions with v2's p
   expect(v2Action("library.review.get")).toBe("review.summary");
   expect(v2Action("library.review.decide")).toBe("review.decideMany");
   expect(v2Action("library.review.aiSuggest")).toBe("review.ai.suggest");
-  expect(v2Params({ reviewId: "r", recordId: "x", recordIds: ["x"], actor: "p1", viewer: "p1", stage: "ta", note: undefined })).toEqual({ reviewId: "r", rowId: "x", rowIds: ["x"], person: "p1", phase: "tiab" });
+  expect(v2Params({ reviewId: "r", recordId: "x", recordIds: ["x"], actor: "p1", viewer: "p1", stage: "ta", note: undefined, query: null })).toEqual({ reviewId: "r", rowId: "x", rowIds: ["x"], person: "p1", phase: "tiab", query: {} });
   await reviewAction("w1", "library.review.xpilots", { reviewId: spec.id, actor: "p_ana" }).catch(() => undefined);
   expect(calls.at(-1)).toEqual({ name: "review.xpilots", params: { workspaceId: "w1", reviewId: spec.id, person: "p_ana" } });
 });
