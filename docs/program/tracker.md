@@ -246,6 +246,15 @@ the 32 review entries removed, none added.
 
 ## Review v2: reviews on Key's databases (wave/review-v2)
 
+- **Merged 2026-12-01 (acb86ba9).**
+  - All 148 v1 actions are ported, and the v1 UI is embedded as v2 tool panels.
+  - Journal data moved to databases.
+  - CASP: 11 checklists, verbatim CC BY-NC-SA.
+  - Extension outbox.
+  - Main checks: vitest 1604 pass; key-review 159 pass.
+  - Open: editing an agreed answer directly in an extraction table sub-row doesn't yet count as consensus.
+  - Open: 9 minor narrow-pane wraps in the review UX harness.
+
 Design: `docs/program/review-v2.md`. Engine done (phase 2, no new UI): the v1 storage
 (`reviews.sqlite3` event log, its 145 `library.review.*` actions, 30 modules) is gone; a review is
 a records database, extraction databases and a risk-of-bias database per tool plus a spec in K2
