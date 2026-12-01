@@ -58,6 +58,12 @@ export class SchedulerBridge {
         void task?.then((id) => (id === null ? undefined : kernel.scheduler.finish(id, r.usage ?? {}, r.ok !== false))).catch(() => undefined);
         return true;
       }
+      // A plugin package in the host asks to run its own manifest job now (org.key.metadata's
+      // lookups after an import): the kernel decides it as that plugin's `scheduler.job.run`.
+      case "scheduler.job.run":
+        if (typeof r.plugin === "string" && typeof r.job === "string")
+          void kernel.scheduler.action("scheduler.job.run", { job: r.job }, { kind: "plugin", pluginId: r.plugin }).catch(() => undefined);
+        return true;
       case "scheduler.report":
         void kernel.scheduler.report(Array.isArray(r.reports) ? r.reports : []).catch(() => undefined);
         return true;

@@ -30,6 +30,16 @@ fn decide(k: &mut Kernel, action: &str, params: Value) -> (Option<Route>, Option
     (d.route, d.owner, verdict)
 }
 
+/// The ledger's jobs for the plugin (the activity monitor's rows list each job).
+fn jobs(k: &Kernel) -> Vec<String> {
+    let activity = serde_json::to_value(k.scheduler.activity(0)).unwrap();
+    let rows = activity["rows"].as_array().cloned().unwrap_or_default();
+    let row = rows.into_iter().find(|r| r["plugin"] == "org.key.metadata");
+    let mut ids: Vec<String> = row.and_then(|r| r["jobs"].as_array().cloned()).unwrap_or_default().iter().filter_map(|j| j["id"].as_str().map(String::from)).collect();
+    ids.sort();
+    ids
+}
+
 fn metadata_actions() -> Vec<(&'static str, Value)> {
     vec![
         ("metadata.enrich", json!({"workspaceId": "w1", "ids": ["s"]})),
@@ -45,6 +55,8 @@ fn metadata_actions() -> Vec<(&'static str, Value)> {
         ("metadata.retraction.dismiss", json!({"workspaceId": "w1", "ids": ["s"]})),
         ("metadata.retraction.check", json!({"workspaceId": "w1", "ids": []})),
         ("library.scholarly.lookup", json!({"workspaceId": "w1", "resource": "10.1/x"})),
+        ("metadata.lookups.run", json!({"workspaceId": "w1"})),
+        ("metadata.retraction.recheck", json!({"workspaceId": "w1"})),
     ]
 }
 
@@ -53,12 +65,18 @@ fn the_kernel_refuses_metadata_actions_while_it_is_off() {
     let mut k = kernel();
     let w = json!({"workspaceId": "w1"});
     assert_eq!(decide(&mut k, "metadata.retraction.list", w.clone()), (Some(Route::Desktop), Some("org.key.metadata".into()), "allow".into()));
+    // The lookups and the retraction recheck are the kernel scheduler's jobs: shown in the
+    // activity monitor, paused there, run now when the plugin asks.
+    assert_eq!(jobs(&k), ["lookups", "retractions"]);
+    assert_eq!(k.run_job_now("org.key.metadata", "lookups"), Ok(true));
 
     k.disable("org.key.metadata").unwrap();
     assert_eq!(k.registry.state("org.key.metadata"), Some(PluginState::Disabled));
     for (action, params) in metadata_actions() {
         assert_eq!(decide(&mut k, action, params).2, "plugin_disabled", "{action}");
     }
+    assert!(k.scheduler.account("org.key.metadata").is_none(), "no job is woken for it");
+    assert!(k.run_job_now("org.key.metadata", "lookups").is_err());
     // The rest of the app: the library (its pages of people and journals, saving a page), notes.
     assert_eq!(decide(&mut k, "library.summary.get", w.clone()).2, "allow");
     assert_eq!(decide(&mut k, "library.person.get", json!({"workspaceId": "w1", "id": "p"})).2, "allow");
@@ -70,6 +88,7 @@ fn the_kernel_refuses_metadata_actions_while_it_is_off() {
     for (action, params) in metadata_actions() {
         assert_ne!(decide(&mut k, action, params).2, "plugin_disabled", "{action}");
     }
+    assert_eq!(jobs(&k), ["lookups", "retractions"]);
 }
 
 #[test]

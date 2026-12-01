@@ -303,6 +303,13 @@
 /* ── Update metadata sheet ───────────────────────────────── */
 .key-global-drawer.key-global-sheet:has(.kx-metadata-sheet) {
   --kx-modal-width: 720px;
+  /* As tall as what it lists (`.key-ui-root` would make it the window's height, capped), and
+     no taller than the window; the list scrolls inside. */
+  height: auto;
+}
+/* A source with few changes takes only the room it needs. */
+.kx-metadata-sheet .key-property-body {
+  align-content: start;
 }
 .kx-metadata-sheet .key-property-body {
   display: grid;
