@@ -3,7 +3,10 @@ import { displayBinding } from "./keys";
 import { effectiveKeys, type Keymap } from "./keymap";
 import type { Platform } from "./registry";
 import type { Command } from "../Palette";
+import { manifestDefaults } from "../contributions/keybindings";
 const platformKeys = (...keys: string[]) => ({ mac: keys, windows: keys, linux: keys });
+/** The shell's own default keys; plugins declare theirs in their manifests
+ *  (`contributes.keybindings`, contributions/keybindings.ts): canvas's New canvas is ⌘⌥C there. */
 export const COMMAND_DEFAULTS: Record<string, Partial<CommandSpec>> = {
   "quick-open": { category: "Find", keys: platformKeys("Mod+p"), allowInInput: true },
   palette: { category: "Find", keys: platformKeys("Mod+k"), allowInInput: true },
@@ -16,7 +19,7 @@ export const COMMAND_DEFAULTS: Record<string, Partial<CommandSpec>> = {
   "selection.open-beside": { category: "Selection", keys: platformKeys("Alt+Enter") },
   "selection.quick-look": { category: "Selection", keys: platformKeys("Space", "Mod+y") },
   "new-note": { category: "Create", keys: platformKeys("Mod+Alt+n") },
-  "new-canvas": { category: "Create", keys: platformKeys("Mod+Alt+c") },
+  "new-canvas": { category: "Create" },
   library: { category: "Navigate", keys: platformKeys("Mod+Alt+l") },
   tags: { category: "Library" }, databases: { category: "Library" },
   "review-new": { category: "Reviews" }, "review-open": { category: "Reviews" },
@@ -30,10 +33,11 @@ export const COMMAND_DEFAULTS: Record<string, Partial<CommandSpec>> = {
   shortcuts: { category: "Settings", keys: platformKeys("Mod+/"), allowInInput: true },
   "all-tabs": { category: "Navigate", keys: platformKeys("Ctrl+Tab"), allowInInput: true },
 };
-/** Converts existing callbacks into specs; callbacks remain explicit and reusable in wave B. */
+/** Converts existing callbacks into specs; callbacks remain explicit and reusable in wave B.
+ *  Default keys come from the shell's table above and from plugins' manifests. */
 export function commandSpec(command: Command, enabled?: CommandSpec["enabled"]): CommandSpec {
   return {
-    id: command.id, title: command.label, category: "Workspace", ...COMMAND_DEFAULTS[command.id],
+    id: command.id, title: command.label, category: "Workspace", ...COMMAND_DEFAULTS[command.id], ...manifestDefaults(command.id),
     icon: command.icon, keywords: command.keywords, enabled, run: command.run,
   };
 }

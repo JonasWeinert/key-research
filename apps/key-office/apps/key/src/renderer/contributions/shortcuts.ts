@@ -3,6 +3,7 @@
 // else the command's default), never a copy typed beside it.
 import { commandRegistry, type CommandRegistry, type Platform } from "../commands/registry";
 import { COMMAND_DEFAULTS } from "../commands/catalog";
+import { manifestDefaults } from "./keybindings";
 import { effectiveKeys, type Keymap } from "../commands/keymap";
 import { currentPlatform, displayBinding, parseBinding, resolvedBinding } from "../commands/keys";
 import { NATIVE_ACCELERATORS } from "../../shared/command-keys";
@@ -17,7 +18,8 @@ export const effectiveKeymap = () => keymap;
 /** The label of a command's first effective binding ("⌘⇧C"), or undefined when it has none. */
 export function shortcutLabel(commandId: string, options: { registry?: CommandRegistry; keymap?: Keymap; platform?: Platform } = {}): string | undefined {
   const platform = options.platform ?? currentPlatform();
-  const spec = (options.registry ?? commandRegistry).get(commandId) ?? (COMMAND_DEFAULTS[commandId] && { id: commandId, keys: COMMAND_DEFAULTS[commandId].keys });
+  const defaults = COMMAND_DEFAULTS[commandId] || manifestDefaults(commandId) ? { ...COMMAND_DEFAULTS[commandId], ...manifestDefaults(commandId) } : undefined;
+  const spec = (options.registry ?? commandRegistry).get(commandId) ?? (defaults && { id: commandId, keys: defaults.keys });
   const keys = spec ? effectiveKeys(spec, options.keymap ?? keymap, platform) : [];
   return keys.length ? displayBinding(keys[0], platform) : undefined;
 }
