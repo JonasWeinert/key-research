@@ -47,9 +47,6 @@ export function Sheet({ title, subtitle, onClose, children, footer, leading, wid
             <h2>{title}</h2>
             {subtitle && <p>{subtitle}</p>}
           </div>
-          <button type="button" className="kx-review-icon" aria-label="Close" title="Close" onClick={onClose}>
-            <Icon name="close" size={14} />
-          </button>
         </header>
         <div className="kx-review-sheet-body">{children}</div>
         {(footer || leading) && (
@@ -59,6 +56,10 @@ export function Sheet({ title, subtitle, onClose, children, footer, leading, wid
             {footer}
           </footer>
         )}
+        {/* Last in the DOM so the first field, not the close button, takes the initial focus. */}
+        <button type="button" className="kx-review-icon kx-review-sheet-close" aria-label="Close" title="Close" onClick={onClose}>
+          <Icon name="close" size={14} />
+        </button>
       </div>
     </GlobalDrawer>
   );

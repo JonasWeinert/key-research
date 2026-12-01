@@ -4,14 +4,14 @@
 // included studies (`review.extraction.create`, `review.extraction.include`).
 import { useState } from "react";
 import { bridge } from "../../../../apps/key-office/apps/key/src/renderer/library-api";
-import { lazyComponent } from "../../../../apps/key-office/apps/key/src/renderer/lazy";
+import { useSeam } from "../../../../apps/key-office/apps/key/src/renderer/contributions/seams";
+import type { DatabasePages } from "../../../../apps/key-office/apps/key/src/renderer/plugins/databases";
 import type { RecordItem } from "../../../../apps/key-office/apps/key/src/renderer/WorkspaceContent";
 import type { ReviewContext } from "./ReviewTab";
 import { Btn, Empty, LoadError, Sheet, useLoad } from "./kit";
 import { errorText, plural } from "./model";
 import { openDatabase } from "./records";
 
-const UserDatabasePage = lazyComponent(() => import("../../../../apps/key-office/apps/key/src/renderer/UserDatabasePage").then((m) => m.default));
 
 /** The titles of review databases, from the library (`database.resolve`). */
 export function useDatabaseTitles(cx: ReviewContext, ids: string[]) {
@@ -29,6 +29,7 @@ export function useDatabaseTitles(cx: ReviewContext, ids: string[]) {
 
 export function ExtractionPanel(cx: ReviewContext) {
   const { spec, calls } = cx;
+  const pages = useSeam<DatabasePages>("org.key.databases.page");
   const forms = spec.databases.extraction;
   const titles = useDatabaseTitles(cx, forms);
   const [chosen, setChosen] = useState<string | undefined>(forms[0]);
@@ -76,7 +77,13 @@ export function ExtractionPanel(cx: ReviewContext) {
       </div>
       {titles.error ? <LoadError error={titles.error} /> : null}
       <div className="kx-review-embedded-db">
-        <UserDatabasePage key={current} record={record} workspaceId={cx.workspaceId} invoke={cx.invoke} on={bridge().on} visible={cx.active} focused={cx.active} viewId={cx.viewId} />
+        {pages ? (
+          <pages.UserDatabasePage key={current} record={record} workspaceId={cx.workspaceId} invoke={cx.invoke} on={bridge().on} visible={cx.active} focused={cx.active} viewId={cx.viewId} />
+        ) : (
+          <Empty icon="database" title="Databases are turned off">
+            Extraction forms are databases. Turn Databases on in Settings › Plugins to fill them here.
+          </Empty>
+        )}
       </div>
       {creating && <NewFormSheet cx={cx} onClose={() => setCreating(false)} onCreated={setChosen} />}
     </div>

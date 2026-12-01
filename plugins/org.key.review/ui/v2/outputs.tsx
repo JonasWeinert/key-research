@@ -5,8 +5,9 @@
 // browser extension. The engine renders the payload and records where it went.
 import { useEffect, useMemo, useState } from "react";
 import { List, ListRow, SectionHeader } from "../../../../apps/key-office/packages/design-system/src";
-import { documentEditors, onDocumentEditors } from "../../../../apps/key-office/apps/key/src/renderer/office/editors";
-import { editorTargets, onEditorTargets } from "../../../../apps/key-office/apps/key/src/renderer/note-editor/targets";
+import { useSeam } from "../../../../apps/key-office/apps/key/src/renderer/contributions/seams";
+import type { OfficeEditors } from "../../../../apps/key-office/apps/key/src/renderer/plugins/office";
+import type { NotesEditing } from "../../../../apps/key-office/apps/key/src/renderer/plugins/notes";
 import { Icon, type IconName } from "../../../../apps/key-office/apps/key/src/renderer/icons";
 import type { ReviewContext } from "./ReviewTab";
 import { Banner, Btn, LoadError, Segmented, Sheet, useLoad } from "./kit";
@@ -39,14 +40,16 @@ const kindKey = (o: Record<string, unknown>) => (o.kind === "rob" ? `rob-${o.too
 
 /** Where outputs can go from this window, kept current as documents and notes open and close. */
 function usePlaces(): Where[] {
+  const office = useSeam<OfficeEditors>("org.key.office.editors");
+  const notes = useSeam<NotesEditing>("org.key.notes.editing");
   const [tick, setTick] = useState(0);
   useEffect(() => {
-    const offs = [onDocumentEditors(() => setTick((t) => t + 1)), onEditorTargets(() => setTick((t) => t + 1))];
-    return () => offs.forEach((off) => off());
-  }, []);
+    const offs = [office?.onDocumentEditors(() => setTick((t) => t + 1)), notes?.onEditorTargets(() => setTick((t) => t + 1))];
+    return () => offs.forEach((off) => off?.());
+  }, [office, notes]);
   return useMemo(() => {
     const places: Where[] = [];
-    for (const [viewId, editor] of documentEditors())
+    for (const [viewId, editor] of office?.documentEditors() ?? [])
       places.push({
         id: `docx:${viewId}`,
         label: editor.state.title || "Word document",
@@ -55,7 +58,7 @@ function usePlaces(): Where[] {
         target: "docx",
         run: async (p) => ((await placeInDocx(editor, p)).refreshed ? "Updated in the document" : "Inserted at the cursor"),
       });
-    editorTargets().forEach((note, i) => {
+    (notes?.editorTargets() ?? []).forEach((note, i) => {
       if (!note.insertHtml) return;
       places.push({ id: `note:${i}`, label: i === 0 ? "The note you last edited" : `Open note ${i + 1}`, detail: "At the cursor, with a link back to the review", icon: "note", target: "note", run: async (p) => (note.insertHtml!(payloadHtml(p)) ? "Inserted into the note" : Promise.reject(Error("The note did not take it. Click into it and try again."))) });
     });
@@ -66,7 +69,7 @@ function usePlaces(): Where[] {
     );
     return places;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tick]);
+  }, [tick, office, notes]);
 }
 
 /** The extension's block insert: the payload waits for the panel in the browser (pending insert). */

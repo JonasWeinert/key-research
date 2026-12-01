@@ -12,7 +12,7 @@ import { ReviewTab, type StageId } from "../ui/v2/ReviewTab";
 import { reviewCalls, saveActor, type Payload } from "../ui/v2/model";
 import { placeInDocx } from "../ui/v2/place";
 import type { SheetRequest } from "../ui/v2/sheets";
-import { reviewActions, spec } from "../ui/specimen/fixture";
+import { reviewActions, spec } from "../specimen/fixture";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 type Call = { name: string; params: Record<string, unknown> };

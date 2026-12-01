@@ -276,7 +276,7 @@ export function FullTextTools({ cx, record }: { cx: ReviewContext; record: Recor
   return (
     <div className="kx-review-fulltext" aria-label="Full text">
       <Icon name="filePdf" size={16} />
-      <span className="kx-truncate">{record.source ? "Full text in your library" : status === "notRetrieved" ? "Not retrieved" : status === "requested" ? "Requested" : "No full text yet"}</span>
+      <span className="kx-truncate">{record.source ? "Full text in your library" : status === "found" ? "Found, not attached yet" : status === "notRetrieved" ? "Not retrieved" : status === "requested" ? "Requested from the authors or library" : "No full text yet"}</span>
       <span className="kx-review-spacer" />
       {record.source ? (
         <Btn small onClick={() => void shellUi.openSource({ workspaceId: cx.workspaceId, sourceId: record.source!, title: record.title, read: true, placement: "beside", fromViewId: cx.viewId }).catch(cx.fail)}>

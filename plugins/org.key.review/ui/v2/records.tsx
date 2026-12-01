@@ -10,6 +10,14 @@ import { Btn, Capsule, Empty, LoadError, Segmented, useLoad } from "./kit";
 import { DECISION_LABEL, STAGE_LABEL, recordOf, type Decision, type Stage } from "./model";
 
 type StageFilter = "all" | Stage;
+const STAGE_FILTERS: { id: StageFilter; label: string }[] = [
+    { id: "all", label: "All" },
+    { id: "screening", label: "Screening" },
+    { id: "fulltext", label: "Full text" },
+    { id: "included", label: "Included" },
+    { id: "excluded", label: "Excluded" },
+    { id: "duplicate", label: "Duplicates" },
+  ];
 const STAGE_TONE: Record<Stage, "grey" | "green" | "red" | "accent" | "amber"> = { identified: "grey", duplicate: "grey", screening: "accent", fulltext: "amber", included: "green", excluded: "red" };
 
 export const openDatabase = (workspaceId: string, databaseId: string, title: string, fromViewId?: string) =>
@@ -36,20 +44,16 @@ export function RecordsPanel(cx: ReviewContext) {
           <Icon name="search" size={14} />
           <input type="search" placeholder="Search records" aria-label="Search records" value={search} onChange={(e) => setSearch(e.target.value)} />
         </label>
-        <Segmented
-          label="Stage"
-          size="small"
-          value={stage}
-          onChange={setStage}
-          options={[
-            { id: "all", label: "All" },
-            { id: "screening", label: "Screening" },
-            { id: "fulltext", label: "Full text" },
-            { id: "included", label: "Included" },
-            { id: "excluded", label: "Excluded" },
-            { id: "duplicate", label: "Duplicates" },
-          ]}
-        />
+        <span className="kx-review-wide-only">
+          <Segmented label="Stage" size="small" value={stage} onChange={setStage} options={STAGE_FILTERS} />
+        </span>
+        <select className="kx-review-select kx-review-narrow-only" aria-label="Stage" value={stage} onChange={(e) => setStage(e.target.value as StageFilter)}>
+          {STAGE_FILTERS.map((o) => (
+            <option key={o.id} value={o.id}>
+              {o.label}
+            </option>
+          ))}
+        </select>
         <span className="kx-review-spacer" />
         <Btn icon="database" onClick={() => void openDatabase(cx.workspaceId, spec.databases.records, `${spec.title} · Records`, cx.viewId).catch(cx.fail)} title="Open the records database: board, conflicts, filters and columns">
           <span className="kx-review-hide-narrow">Open database</span>

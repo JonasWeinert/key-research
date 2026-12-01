@@ -122,7 +122,7 @@ export function createActionSpecimenHost(options: { sources?: Source[] } = {}) {
         // Item 15: canvases and source details.
         "library.canvas.list": "store_canvases", "library.canvas.get": "store_canvas", "library.canvas.save": "store_canvas_save", "library.canvas.delete": "store_canvas_delete",
         "library.source.details": "library_metadata_details",
-        "library.review.linksForSource": "review_links_for_source", "library.review.linkSuggestionsForSource": "review_link_suggestions_for_source",
+        "library.review.linksForSource": "review_links_for_source", "review.links.forSource": "review_links_for_source", "library.review.linkSuggestionsForSource": "review_link_suggestions_for_source",
       };
       // The shell's own window chrome: overlays draw no native frames here; titles change nothing.
       if (name === "ui.overlay.open") return { frames: [] } as T;
