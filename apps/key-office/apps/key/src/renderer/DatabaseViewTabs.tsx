@@ -1,5 +1,6 @@
 import { Button, Input } from "@key/design-system";
 import { useEffect, useRef, useState } from "react";
+import { OverflowTabs } from "@key/design-system/overflow";
 import { ContextMenu } from "./DatabaseView";
 import { Icon } from "./icons";
 
@@ -31,19 +32,22 @@ export function DatabaseViewTabs({ views, selectedId, onSelect, onAdd, onRename,
     if (!cancelled.current && name.trim() && name.trim() !== editing.name) onRename(editing, name.trim());
     setEditing(undefined);
   };
-  return <div className="key-db-view-tabs" role="tablist" aria-label="Database views">
-    {views.map(view => editing?.id === view.id ?
-      <Input key={String(view.id)} ref={input} aria-label="View name" value={name} onChange={event => setName(event.target.value)}
+  // Views that do not fit the pane go into a "N more" pop-up (never a sideways scroll that cuts
+  // a name); renaming swaps the row for the name field.
+  const named = (view: View) => String(view.name ?? "View");
+  const editingView = editing && views.find(view => view.id === editing.id);
+  return <div className="key-db-view-tabs">
+    {editingView ?
+      <Input ref={input} aria-label="View name" value={name} onChange={event => setName(event.target.value)}
         onBlur={finishRename} onKeyDown={event => {
           if (event.key === "Enter") { event.preventDefault(); finishRename(); }
           if (event.key === "Escape") { event.preventDefault(); cancelled.current = true; setEditing(undefined); }
         }} /> :
-      <Button key={String(view.id)} type="button" role="tab" aria-selected={view.id === selectedId}
-        onClick={() => onSelect(String(view.id))} onDoubleClick={() => startRename(view)}
-        onContextMenu={event => { event.preventDefault(); setMenu({ view, x: event.clientX, y: event.clientY }); }}>
-        {String(view.name ?? "View")}
-      </Button>)}
-    <Button type="button" aria-label="Add view" title="Add view" onClick={onAdd}><Icon name="plus" size={14} /></Button>
+      <OverflowTabs label="Database views" value={selectedId} onChange={onSelect}
+        tabs={views.map(view => ({ id: String(view.id), label: named(view) }))}
+        onTabDoubleClick={id => { const view = views.find(v => String(v.id) === id); if (view) startRename(view); }}
+        onTabContextMenu={(id, event) => { const view = views.find(v => String(v.id) === id); if (!view) return; event.preventDefault(); setMenu({ view, x: event.clientX, y: event.clientY }); }}
+        trailing={<Button type="button" className="key-db-view-add" aria-label="Add view" title="Add view" onClick={onAdd}><Icon name="plus" size={14} /></Button>} />}
     {menu && <ContextMenu x={menu.x} y={menu.y} label={`${String(menu.view.name ?? "View")} view`} onClose={() => setMenu(undefined)}>
       {close => <>
         <Button type="button" role="menuitem" onClick={() => { const target = menu.view; close(); onLayout(target); }}>Layout…</Button>
