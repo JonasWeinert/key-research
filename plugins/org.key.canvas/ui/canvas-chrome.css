@@ -54,9 +54,7 @@
   .kx-canvas-toolbar {
     left: 16px;
     max-width: calc(100% - 32px);
-    overflow-x: auto;
     transform: none;
-    scrollbar-width: none;
   }
   .kx-canvas-zoom {
     bottom: 68px;
@@ -222,4 +220,19 @@
   fill: none;
   stroke: var(--kx-accent);
   stroke-width: 1.5px;
+}
+
+/* The palette's groups sit flush; a parked group never shows (OverflowToolbar). */
+.kx-canvas-toolbar.kui-ovf {
+  gap: 2px;
+}
+.kx-canvas-toolbar > .kui-ovf-item {
+  gap: 2px;
+}
+.kx-canvas-swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: var(--kx-radius-pill);
+  box-shadow: inset 0 0 0 0.5px var(--kx-line-strong);
 }
