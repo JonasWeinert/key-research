@@ -478,6 +478,27 @@ hour apart differ only there).
 | MCP `tools/call` without a `workspaceId` listed the caller's whole catalogue on every call to see whether the action takes one: `ExternalActions.listCached` keeps it per client and workspace while the grant is the same, dropped when a plugin turns on or off, the Office host starts or a client is revoked (`LocalApiRuntime` `onCatalogueChange`). `tools/list` still lists afresh. Test: `tests/mcp-cache.test.ts` (3) | done |
 | `@key/plugin-api` lacked `JobGrace` and `JobScope`, which the Rust schema has (the shape check failed on main); added | done |
 
+## Phase 2b plugin packages: org.key.web (area move, web half)
+
+Done (docs/architecture/plugin-packages.md §18): web search's renderer half, the saved page's
+reader and panel, the browser bar, the web PDF control, Key Settings › Web & browser and the
+reader specimen are the core package `plugins/org.key.web`; its twelve person-only `web.*` main
+actions replace the renderer's raw `web_*`, `saved_page_*` and `store_web_*` calls. Other areas
+reach it through `org.key.web.search` and `org.key.web.reader`; it reaches them through seams
+their providers added (pdf, library, citations, notes, search, files). Packaged core plugins get a
+switch in Settings › Plugins.
+
+| Item | Status |
+|---|---|
+| Disable tests: `plugins/org.key.web/tests/disable.test.tsx` (4: loaded through the plugin index; views, hosts, the settings page and its seams leave and return in place; the search page without the Web pill asks nothing of web; main's actions withdrawn and back), `crates/key-kernel/tests/web_package.rs` (2: refused while off with the library still working; person-only) | done |
+| Layer baseline 362 → 316 (46 web entries removed, none added) | done |
+| Pixels against the AI/web baseline (42d4d133, `target/aiweb-before` in the AI worktree): 68 of 73 shots identical; `settings-plugins` light and dark show Web's new switch (intended); `pdf-toolbar` (4 px) and `shell-library` (6 px, at most 2 per channel) are run-to-run noise; `web-reader-light` differed by at most 5 per channel in one capture and was identical in the next | done |
+| The web search engine (`key-desktop-host/src/web_search`) and the reader's reflow stay in the host: they also serve Find PDF, identifier lookups and the `web.openalex`/`web.identifiers` seams while web is off. A `key-web` crate would need those split out first | open |
+| `main/web-search/` and `main/web-sources.ts` stay main's (Find PDF through the browser, saving a browser tab's page), owned by org.key.web through `owns.paths` | open |
+| With web off the search picker has no Online tab, so its "Search literature databases" button (which lived there) is reached from the search page's Databases pill and the palette instead | accept? (lead) |
+| A saved page opened while web is off opens as its HTML file in Key's file view | accept? (lead) |
+| Core plugins other than packaged ones still have no switch (`isSwitchable`) | open (K7) |
+
 ## Verify with the user (signed in, real Chrome or real app)
 
 | Item | Status |
