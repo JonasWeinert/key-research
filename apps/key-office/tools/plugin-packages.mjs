@@ -15,6 +15,7 @@
 //   node tools/plugin-packages.mjs           write both
 //   node tools/plugin-packages.mjs --check   exit 1 when either is out of date
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -73,10 +74,11 @@ export function registrationList(list) {
 
 /** Each package's source files, relative to its folder, sorted: `{ "<id>": [...] }`. */
 export function packageFiles(root = repo) {
-  const walk = (dir, prefix = '') => readdirSync(dir, { withFileTypes: true })
-    .filter((e) => !e.name.startsWith('.') && !(e.isDirectory() && NOT_SOURCES.has(e.name)))
-    .flatMap((e) => e.isDirectory() ? walk(resolve(dir, e.name), `${prefix}${e.name}/`) : e.isFile() ? [`${prefix}${e.name}`] : []);
-  return Object.fromEntries(packages(root).map((p) => [p.id, walk(resolve(root, p.folder)).sort()]));
+  // Only files git would keep (tracked, or new and not ignored): ignored downloads and build output differ per machine.
+  const listed = (dir) => execFileSync('git', ['ls-files', '-co', '--exclude-standard', '-z', '--', '.'], { cwd: dir, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+    .split('\0').filter(Boolean)
+    .filter((f) => existsSync(resolve(dir, f)) && !f.split('/').some((part) => part.startsWith('.') || NOT_SOURCES.has(part)));
+  return Object.fromEntries(packages(root).map((p) => [p.id, listed(resolve(root, p.folder)).sort()]));
 }
 export const packageFilesJson = (root = repo) => JSON.stringify(packageFiles(root), null, 2) + '\n';
 
