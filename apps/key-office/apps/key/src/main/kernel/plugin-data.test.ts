@@ -9,7 +9,7 @@ function fixture(jobs = [{ plugin: "org.key.kernel", job: "pluginDataSweep", act
     jobsDue: vi.fn(async (): Promise<{ jobs: typeof jobs; nextInMs: number | null }> => ({ jobs, nextInMs: 15_000 })),
     jobDone: vi.fn(async () => undefined),
   };
-  const runAs = vi.fn(async () => ({}));
+  const runAs = vi.fn(async (..._args: unknown[]): Promise<unknown> => ({}));
   const lifecycle = new PluginDataLifecycle({ kernel: () => kernel as unknown as KernelClient, actions: () => ({ runAs }) as unknown as ActionCatalogueService, running: () => ["w1", "w2"] });
   return { kernel, runAs, lifecycle };
 }
@@ -50,7 +50,7 @@ describe("app jobs and runs asked for now", () => {
     ];
     const { kernel, runAs, lifecycle } = fixture(jobs as never);
     let finish!: (value: unknown) => void;
-    runAs.mockImplementation(async (_caller: unknown, name: string) => (name === "library.endnote.syncAll" ? new Promise((r) => { finish = r; }) : {}));
+    runAs.mockImplementation(async (_caller: unknown, name: unknown) => (name === "library.endnote.syncAll" ? new Promise((r) => { finish = r; }) : {}));
     expect(await lifecycle.runJobs()).toBe(2);
     expect(runAs).toHaveBeenCalledWith({ kind: "plugin", pluginId: "org.key.endnote" }, "library.endnote.syncAll", {}, { background: true, priority: "idle" });
     expect(runAs.mock.calls.filter((c) => c[1] === "library.endnote.syncAll")).toHaveLength(1);

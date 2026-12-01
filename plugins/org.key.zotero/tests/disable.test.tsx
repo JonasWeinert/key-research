@@ -123,7 +123,7 @@ it("runs its sync as the scheduler's job at the hosts' pace, first four seconds 
   mkdirSync(join(root, ".key"));
   writeFileSync(join(root, ".key", "zotero-sync.sqlite"), "");
   const ipc = { handle: vi.fn(), removeHandler: vi.fn() };
-  const replyAs = vi.fn(async (_caller: unknown, name: string) => ({ ok: true, result: name === "scheduler.job.run" ? { queued: true } : { ran: true, nextMs: 45_000 } }));
+  const replyAs = vi.fn(async (_caller: unknown, name: string, ..._rest: unknown[]) => ({ ok: true, result: name === "scheduler.job.run" ? { queued: true } : { ran: true, nextMs: 45_000 } }));
   const plugins = new MainPlugins([zotero]);
   await plugins.activate(() => ({ ipc, catalogue: { replyAs }, workspaceFolders: async () => [{ id: "w1", root }], workspaceParent: () => "/nowhere", requireShell: () => {} }) as never);
   const asks = () => replyAs.mock.calls.filter((c) => c[1] === "scheduler.job.run");
