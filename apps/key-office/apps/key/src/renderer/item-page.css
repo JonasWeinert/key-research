@@ -223,6 +223,11 @@
   flex-wrap: nowrap;
   margin: 0;
 }
+/* In a narrow pane the value column can be narrower than "Add authors": the words break
+   inside it rather than push the page sideways. */
+.kx-page-author .kx-creators > span {
+  overflow-wrap: anywhere;
+}
 .kx-add-property {
   display: flex;
   flex-direction: column;

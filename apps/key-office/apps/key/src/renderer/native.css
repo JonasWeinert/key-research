@@ -4053,7 +4053,7 @@ button.kx-note-source:hover {
   .kx-note-page-inner {
     padding: 16px 16px 120px 4px;
   }
-  .kx-note-page :is(.ne-root, .kx-note-title, .kx-page-heading) {
+  .kx-note-page :is(.ne-root, .kx-note-title, .kx-page-heading, .kx-item-properties) {
     --ne-gutter: 26px;
   }
   .kx-note-page .kx-note-title {
