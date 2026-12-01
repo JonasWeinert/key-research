@@ -337,6 +337,32 @@ mod tests {
         assert!(store.inbox_senders(PLUGIN).unwrap().is_empty());
     }
 
+    /// Unfollowing keeps what the user saved, also when they dismissed it afterwards, and
+    /// never touches works saved from elsewhere that no feed brought.
+    #[test]
+    fn unfollowing_keeps_items_saved_then_dismissed() {
+        let (_dir, store) = store();
+        let a = subscribe(&store, "rss", json!({ "url": "https://a.example/feed" }));
+        let works: Vec<Json> = (0..3).map(|i| json!({ "title": format!("Work number {i} with a title"), "landingUrl": format!("https://a.example/{i}") })).collect();
+        let ids = store.deliver_to_inbox(&a.id, &works).unwrap();
+        // Saved, then dismissed.
+        store.set_inbox_items(&ids[..1], None, Some(true), None).unwrap();
+        store.set_inbox_items(&ids[..1], None, None, Some(true)).unwrap();
+        // Saved by the user from a web search, then dismissed: never brought by a feed.
+        let mine = store.save_to_inbox(&json!({ "title": "Sparse attention for long documents", "doi": "10.5/sparse" }), &json!({ "kind": "web-search", "label": "sparse" })).unwrap();
+        let mine = mine.item_id.unwrap();
+        store.set_inbox_items(std::slice::from_ref(&mine), None, None, Some(true)).unwrap();
+        store.delete_feed_subscription(&a.id).unwrap();
+        let dismissed: Vec<String> = store.inbox_items(&ItemQuery { view: Some("dismissed".into()), ..Default::default() }).unwrap().items.into_iter().map(|i| i.id).collect();
+        assert!(dismissed.contains(&ids[0]), "saved then dismissed survives the unfollow");
+        assert!(dismissed.contains(&mine), "saved from elsewhere is not the feed's to remove");
+        assert_eq!(store.inbox_items(&ItemQuery { view: Some("all".into()), ..Default::default() }).unwrap().total, 0, "the rest it alone brought went");
+        // Undoing the dismissal brings it back saved.
+        store.set_inbox_items(&ids[..1], None, None, Some(false)).unwrap();
+        let back = store.inbox_items(&ItemQuery { view: Some("saved".into()), ..Default::default() }).unwrap();
+        assert_eq!(back.items.iter().map(|i| i.id.as_str()).collect::<Vec<_>>(), [ids[0].as_str()]);
+    }
+
     #[test]
     fn checks_back_off_after_failures() {
         let (_dir, store) = store();
