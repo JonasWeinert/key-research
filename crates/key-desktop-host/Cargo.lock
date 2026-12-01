@@ -2682,6 +2682,7 @@ dependencies = [
  "key-store",
  "serde",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]

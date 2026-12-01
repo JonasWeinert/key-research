@@ -18,8 +18,26 @@
   "scheduling": {
     "commands": [
       {
+        "command": "file_text_read"
+      },
+      {
         "command": "file_text_save",
         "class": "interactive"
+      },
+      {
+        "command": "file_table_read"
+      },
+      {
+        "command": "file_run_plan"
+      },
+      {
+        "command": "file_run"
+      },
+      {
+        "command": "file_environments"
+      },
+      {
+        "command": "file_terminal_open"
       },
       {
         "command": "file_terminal_input",
@@ -30,20 +48,50 @@
         "class": "interactive"
       },
       {
+        "command": "file_terminal_poll",
+        "class": "visible"
+      },
+      {
         "command": "file_terminal_close",
         "class": "interactive"
       },
       {
-        "command": "file_terminal_poll",
-        "class": "visible"
+        "command": "store_linked_folders"
+      },
+      {
+        "command": "store_linked_link"
+      },
+      {
+        "command": "store_linked_set"
+      },
+      {
+        "command": "store_linked_unlink"
       },
       {
         "command": "store_linked_sync",
         "class": "background"
       },
       {
+        "command": "store_linked_entries"
+      },
+      {
+        "command": "store_linked_file"
+      },
+      {
+        "command": "store_linked_file_at"
+      },
+      {
+        "command": "store_linked_read"
+      },
+      {
+        "command": "store_linked_write"
+      },
+      {
         "command": "store_linked_priority",
         "class": "background"
+      },
+      {
+        "command": "store_linked_open_pdf"
       }
     ]
   },
