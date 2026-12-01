@@ -338,7 +338,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
   const [offerExtension, setOfferExtension] = useState(false);
   // The publisher's page the search ended on: opened when the person asks, not by itself.
   const [landingPage, setLandingPage] = useState("");
-  const accessBrowser = useAccessBrowser();
+  const accessBrowser = useAccessBrowser(workspaceId);
   // A run over many sources is at this one now: its bar shows the search like its own.
   const inRun = useFindPdfRun()?.current === sourceId;
   // The reader asked to open this source and Key is looking for its PDF (main: key:reader-open-source):
