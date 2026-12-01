@@ -9,7 +9,7 @@ import { bridge, type Invoke } from "../../../../apps/key-office/apps/key/src/re
 import { downloadText } from "../../../../apps/key-office/apps/key/src/renderer/shell-kit";
 import { toast } from "../../../../apps/key-office/apps/key/src/renderer/item-actions";
 import { Icon } from "../../../../apps/key-office/apps/key/src/renderer/icons";
-import { actorFor, errorText, reviewCalls, saveActor, type Person, type Prisma, type ReviewCalls, type ReviewSpec } from "./model";
+import { actorFor, asFile, errorText, reviewCalls, saveActor, type Person, type Prisma, type ReviewCalls, type ReviewSpec } from "./model";
 import { Btn, LoadError, MenuButton, Sheet, useLoad } from "./kit";
 import { Overview } from "./home";
 import { SearchesPanel } from "./searches";
@@ -138,6 +138,14 @@ export function ReviewTab({ invoke, workspaceId, reviewId, viewId, active, calls
       .exportFile(spec.id, kind, actor?.id)
       .then((f) => downloadText(f.filename, f.content, f.mime))
       .catch(cx.fail);
+  const download = (run: () => Promise<unknown>, name: string, mime?: string) =>
+    run()
+      .then((answer) => {
+        const f = asFile(answer, name, mime);
+        downloadText(f.filename, f.content, f.mime);
+      })
+      .catch(cx.fail);
+  const slug = spec.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 48) || "review";
   const counts: Partial<Record<StageId, string>> = prisma
     ? {
         records: prisma.identified + prisma.identifiedOther ? (prisma.identified + prisma.identifiedOther - prisma.duplicates).toLocaleString() : undefined,
@@ -208,6 +216,12 @@ export function ReviewTab({ invoke, workspaceId, reviewId, viewId, active, calls
             { label: "Export methods draft (Markdown)", icon: "doc", run: () => void exportFile("methods-draft") },
             { label: "Export protocol (PRISMA-P)", icon: "fileMarkdown", run: () => void exportFile("protocol") },
             { label: "Export search report (PRISMA-S)", icon: "fileMarkdown", run: () => void exportFile("search-report") },
+            null,
+            { label: "Export included studies (RIS)", icon: "download", run: () => void download(() => calls.studiesExport(spec.id, "ris"), `${slug}-studies.ris`, "application/x-research-info-systems") },
+            { label: "Export included studies (BibTeX)", icon: "download", run: () => void download(() => calls.studiesExport(spec.id, "bibtex"), `${slug}-studies.bib`, "application/x-bibtex") },
+            { label: "Export included studies (CSV)", icon: "table", run: () => void download(() => calls.studiesExport(spec.id, "csv"), `${slug}-studies.csv`, "text/csv") },
+            { label: "Export for RevMan (.rm5)…", icon: "download", run: () => void download(() => calls.revman(spec.id), `${slug}.rm5`, "application/xml") },
+            { label: "Export replication bundle…", icon: "disk", run: () => void download(() => calls.bundle(spec.id, actor?.id), `${slug}-bundle.json`, "application/json") },
             null,
             { label: spec.archived ? "Restore review" : "Archive review", icon: "disk", run: () => void calls.archive(spec.id, !spec.archived).then(reload, cx.fail) },
             { label: "Delete review…", icon: "trash", danger: true, run: () => setSheet({ kind: "delete" }) },

@@ -213,6 +213,9 @@ export function reviewCalls(workspaceId: string) {
     gradeList: (reviewId: string) => planned<{ analysisId: string; rating: Rating }[]>("review.grade.list", { reviewId }),
     checklist: (reviewId: string) => planned<{ items: { id: string; section: string; label: string; status: string; where?: string }[] }>("review.checklist", { reviewId }),
     migratePreview: (reviewId: string, path: string) => planned("review.migrate.preview", { reviewId, path }),
+    revman: (reviewId: string) => planned<unknown>("review.revman", { reviewId }),
+    studiesExport: (reviewId: string, format: "ris" | "bibtex" | "csv", which = "included") => planned<unknown>("review.studies.export", { reviewId, format, which }),
+    bundle: (reviewId: string, person?: string) => planned<unknown>("review.bundle", { reviewId, person }),
   };
 }
 export type ReviewCalls = ReturnType<typeof reviewCalls>;
@@ -292,3 +295,13 @@ export const settingsOf = (p: Protocol): Required<ReviewSettings> => ({
   anyReviewerResolves: p.settings?.anyReviewerResolves ?? false,
   reviewersFt: p.settings?.reviewersFt ?? p.reviewersPerRecord,
 });
+
+/** A file from an export action, whichever way it answers: `{filename, content, mime}`, a
+ *  `{text | markdown | content}` body, or the text itself. */
+export function asFile(answer: unknown, fallbackName: string, mime = "text/plain"): ExportFile {
+  if (typeof answer === "string") return { filename: fallbackName, content: answer, mime };
+  const a = (answer ?? {}) as Record<string, unknown>;
+  const content = [a.content, a.text, a.markdown, a.xml, a.csv].find((v) => typeof v === "string") as string | undefined;
+  if (content === undefined) return { filename: fallbackName.replace(/\.[a-z0-9]+$/, ".json"), content: JSON.stringify(answer, null, 2), mime: "application/json" };
+  return { filename: typeof a.filename === "string" ? a.filename : fallbackName, content, mime: typeof a.mime === "string" ? a.mime : mime };
+}
