@@ -262,11 +262,19 @@ export function createShellSpecimenHost(section: string, extra: Record<string, u
     store_match_identifiers: [],
   };
   const action = base.key.action, invoke = base.key.invoke;
+  const pluginsOff = new Set<string>();
   const key = {
     ...base.key,
     invoke: async <T,>(command: string, args?: Record<string, unknown>, workspaceId?: string): Promise<T> =>
       Object.hasOwn(shellCommands, command) ? (structuredClone(shellCommands[command]) as T) : invoke<T>(command, args, workspaceId),
     onActionRequest: () => () => {},
+    // The kernel's plugin switches, in this window only: what a specimen turns off stays off.
+    kernelPlugins: async () => ({ plugins: [...pluginsOff].map((id) => ({ id, state: "disabled" })) }),
+    setKernelPlugin: async (id: string, on: boolean) => {
+      if (on) pluginsOff.delete(id);
+      else pluginsOff.add(id);
+      return on ? { enabled: [id] } : { disabled: [id] };
+    },
     // Database search shows its sample data (db-search-mock.ts), as without the engine.
     dbSearchMock: section === "databases",
     syncCommands: () => {},
