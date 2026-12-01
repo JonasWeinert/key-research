@@ -430,7 +430,7 @@ bridge is off.
 | Kernel improvement: app-scoped actions (a manifest fact, e.g. `scope: "app"`) that need no `workspaceId`, so app-wide actions such as `agent.*` and `browserBridge.*` stop naming one; main's `runAction` and `decide_granted` would skip the workspace checks for them | later |
 | The extension cannot tell Key closed from the bridge turned off; its "Key not connected" copy names both | accept |
 | `main-key-tools.test.ts` (was `src/main/agent/key-tools.test.ts`) needs the runtime's pnpm deps; offline pnpm here fails its supply-chain policy check, so it fails in a fresh worktree like `host.test.ts` did (host.test.ts now passes with `key-agent-host` built) | known |
-| `shell-review` and `shell-review-screening` action specimens time out on main since review v2 (the mock had no `review.list`; added, but the review page still does not show "Example database"); skipped with `KEY_ACTION_SPECIMEN_SKIP` in this branch's captures | open (review) |
+| `shell-review` and `shell-review-screening` timed out on main since review v2: the review tab is v2's and asked `review.get`, `review.prisma` and `review.list`, which the shell host did not answer, and the cases waited for v1's text. A package now gives its section's shell specimen its own data (`plugins/<id>/specimen/shell.ts`, found by glob; the review's answers from its specimen fixture), and the cases wait for the v2 overview and its Start screening. No skip remains | done |
 
 ## Phase 2b plugin packages: org.key.api and org.key.cli (wave/p-apicli)
 
