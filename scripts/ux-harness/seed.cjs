@@ -169,15 +169,14 @@ async function seed(ctx, { sources = 320 } = {}) {
 
   // A systematic review with records.
   try {
-    const review = await call("review_create", { name: "Exercise interventions for chronic pain in adults over 65: a systematic review and meta-analysis", ownerName: "Ana Example" });
-    ids.review = review.reviewId ?? review.id;
-    const s0 = await call("review_get", { reviewId: ids.review, viewer: "" });
-    const actor = s0.team?.[0]?.id ?? "";
-    await call("review_import_records", {
+    // Review v2 (docs/program/review-v2.md): a spec over a records database.
+    const review = await call("review_create", { title: "Exercise interventions for chronic pain in adults over 65: a systematic review and meta-analysis", ownerName: "Ana Example" });
+    ids.review = review.id;
+    await call("review_records_add", {
       reviewId: ids.review,
-      records: Array.from({ length: 40 }, (_, i) => ({ title: `${title(r, i + 3)} (${i})`, authors: [`${FAMILY[i % FAMILY.length]}, ${GIVEN[i % GIVEN.length]}`], year: 2000 + (i % 25), abstractText: `Adults with chronic pain were randomised to ${TOPICS[i % TOPICS.length]} or usual care. Invented for a UX harness.` })),
-      batch: { group: "databases", name: "Example database" },
-      actor,
+      records: Array.from({ length: 40 }, (_, i) => ({ title: `${title(r, i + 3)} (${i})`, authors: [`${FAMILY[i % FAMILY.length]}, ${GIVEN[i % GIVEN.length]}`], year: 2000 + (i % 25), abstract: `Adults with chronic pain were randomised to ${TOPICS[i % TOPICS.length]} or usual care. Invented for a UX harness.` })),
+      label: "Example database",
+      kind: "database",
     });
   } catch (e) {
     console.warn("[seed] review:", e.message);
