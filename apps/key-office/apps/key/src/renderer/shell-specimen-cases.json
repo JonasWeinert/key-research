@@ -130,5 +130,9 @@
         "settle": 300
       }
     ]
+  },
+  "shell-library-reading": {
+    "selector": "[data-content-view=\"v1\"]",
+    "text": "Recently read"
   }
 }

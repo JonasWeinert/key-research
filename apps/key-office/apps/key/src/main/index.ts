@@ -49,7 +49,10 @@ import { registerAddFromSource } from "./add-from-source";
 import { Registry, type WorkspaceInfo } from "./workspaces";
 import { OfficeActions } from "./office-actions";
 import { ActionCatalogueService, DESTRUCTIVE_ACTIONS } from "./actions";
-import { PACKAGE_MAIN_ACTIONS, MainPlugins } from "./app-plugins";
+import { PACKAGE_MAIN_ACTIONS, PACKAGE_SLOW_COMMANDS, MainPlugins } from "./app-plugins";
+import { setPackageSlowCommands } from "./rust-bridge";
+// Packages' slow host commands, for the bridge's slow lane before a host's table arrives.
+setPackageSlowCommands(PACKAGE_SLOW_COMMANDS);
 import { WorkspaceActions, requireWorkspaceActionOwner } from "./actions-workspace";
 import { commandNotifications } from "./actions-events";
 import { registerActionIpc } from "./actions-ipc";
@@ -93,7 +96,9 @@ import { createWebTab, type WebTabState } from "./browser/tab";
 import { SignInService, signInDiagnostics, type SignInOp } from "./browser/sign-in";
 import { properUrlOf, ProxyService, withLibraryAccess, type ProxyOp } from "./browser/proxy-service";
 import { proxyForHost, toProxy } from "./browser/proxies";
-import { AccessRoute } from "./access-route";
+import type { BrowserAccessSeam } from "./browser/access-seam";
+import type { AccessRouteSeam } from "../../../../../../plugins/org.key.access/main/api";
+import type { ReadingEventsSeam } from "../../../../../../plugins/org.key.reading/main/api";
 import { BrowserContributions, capabilityPhrase, contributionsApi, type BrowserManifest } from "./plugin-runtime/browser-contributions";
 import { BROWSER_EXTENSION_SEAM, type BrowserExtensionHost } from "../shared/browser-extension";
 import type { BridgeConnection, PersonNeeded } from "../../../../../../plugins/org.key.browser-bridge/main/api";
@@ -107,7 +112,6 @@ import { FIND_PDF_BANNER_HEIGHT, webPageRect } from "../shared/browser-layout";
 import { FindPdfPages, shortTitle, type FindPdfBanner } from "./find-pdf-pages";
 import { pointAtPdf, showPdfPointer } from "./browser/pdf-pointer";
 import { powerStateRequest, watchPowerState } from "./power-state";
-import { forgetReading, reportReading } from "./reading-events";
 import { TabSwitcher } from "./tab-switcher";
 import { SlideShows } from "./slide-show";
 import { switcherOrder, touchMru } from "../shared/tab-switcher";
@@ -374,7 +378,7 @@ const views = new Map<string, OwnedView>();
 const readerCalls = new Map<number, Set<Promise<unknown>>>();
 const readerReleases = new Map<string, Promise<void>>();
 function disposePdf(record: OwnedView) {
-  forgetReading(record.id);
+  appPlugins.service<ReadingEventsSeam>("org.key.reading.events")?.forget(record.id);
   const view = record.view;
   if (!view) return;
   const calls = [...(readerCalls.get(view.webContents.id) ?? [])];
@@ -1511,7 +1515,6 @@ const hostOfUrl = (url: string) => {
 const pageWindows = new Map<number, BrowserWindow>();
 // PDFs through the person's own browser (org.key.browser-bridge, access-route).
 const bridgeConnection = () => appPlugins.service<BridgeConnection>("org.key.browser-bridge.connection");
-let accessRoute: AccessRoute | undefined;
 /** A fetch waits for the person in their browser: the system's notification says so (they may
  * be in another app, or in that browser), and a click brings the waiting tab forward. Key's
  * own notice stays in its windows until it is over (renderer: App.tsx). */
@@ -4211,34 +4214,40 @@ else
           })).response === 0,
         })) as Pick<BrowserExtensionHost, "contributions" | "contribute">,
       } satisfies BrowserExtensionHost);
-      // Institutional access: PDFs fetched through the person's own browser (the Key extension),
-      // routed by the library host, through the bridge while it is on.
-      const bridge: Pick<BridgeConnection, "connected" | "fetchPdf"> = {
-        connected: (preferred) => bridgeConnection()?.connected(preferred),
-        fetchPdf: (url, options) => bridgeConnection()?.fetchPdf(url, options) ?? Promise.resolve({ ok: false, reason: "not-connected", detail: "The browser bridge is turned off" }),
+      // Institutional access (org.key.access's main half) fetches PDFs through the browser bridge
+      // (org.key.browser-bridge's own seam), Key's own browser and the person's proxies; the
+      // browser shell lends the last two, the settings and the notices as a seam.
+      const running = () => {
+        if (!proxyService) throw Error("The browser is still starting");
+        return proxyService;
       };
-      if (!isTestRun())
-        accessRoute = new AccessRoute({
-          bridge,
-          settings: () => appSettings.get().access,
-          routes: (args, workspaceId) => registry.invoke("web_access_routes", args, workspaceId),
-          // Said in every window of Key, until it is over (renderer: App.tsx).
-          needsYou: (need) => {
-            emit("access-needs-you", need);
-            accessNotification(need);
-          },
-          // The person's own library proxy (from Zotero) for the site, when they have one.
-          savedProxy: (url) => {
-            const proxy = proxyService && proxyForHost(proxyService.data.proxies, hostOfUrl(url));
-            const through = proxy && toProxy(proxy, url);
-            return through ? { url: through, name: proxy.name } : undefined;
-          },
-          // Key's own browser, off screen: the PDF where the page gives it as it is.
-          direct: async (url) => {
-            const file = await browserService.downloadPdf(url, { timeoutMs: 25_000 }).catch(() => undefined);
-            return file?.path;
-          },
-        });
+      appPlugins.provideHost("org.key.browser.access", {
+        routing: !isTestRun(),
+        settings: () => appSettings.get().access,
+        // Said in every window of Key, until it is over (the plugin's notice), and by the system.
+        needsYou: (need) => {
+          emit("access-needs-you", need);
+          accessNotification(need);
+        },
+        // The person's own library proxy (from Zotero) for the site, when they have one.
+        savedProxy: (url) => {
+          const proxy = proxyService && proxyForHost(proxyService.data.proxies, hostOfUrl(url));
+          const through = proxy && toProxy(proxy, url);
+          return through ? { url: through, name: proxy.name } : undefined;
+        },
+        // Key's own browser, off screen: the PDF where the page gives it as it is.
+        direct: async (url) => {
+          const file = await browserService.downloadPdf(url, { timeoutMs: 25_000 }).catch(() => undefined);
+          return file?.path;
+        },
+        proxies: async () => running().snapshot(),
+        importProxies: (options) => importLibraryProxies(options),
+        // The person's own proxies and how Key's browser uses them (Settings, smokes).
+        setProxyPrefs: async (prefs) => running().setPrefs(prefs),
+        saveProxy: async (proxy) => running().saveProxy(proxy),
+        removeProxy: async (id) => running().removeProxy(id),
+        proxyNetwork: async (op) => running().networkOp(op),
+      } satisfies BrowserAccessSeam);
       // Passkey sign-ins in browser tabs (browser/sign-in.ts).
       signInService = new SignInService(() => ({ notice: appSettings.get().signInNotice, browser: appSettings.get().signInBrowser }));
       signInService.install(join(__dirname, "../preload"));
@@ -4287,7 +4296,7 @@ else
         invoke: (c, a, w, o) => registry.invoke(c, a, w, o),
         emit,
         anyWorkspace: () => focusedShell()?.workspaceId,
-        accessRoute: () => accessRoute,
+        accessRoute: () => appPlugins.service<AccessRouteSeam>("org.key.access.route"),
         savesPdfs: async (name) => (await bridgeConnection()?.savesPdfs(name)) === true,
         keepPage: async (workspaceId, sourceId, page, title) => {
           try {
@@ -4770,35 +4779,6 @@ else
         shell(event.sender.id);
         return importZotero(options);
       });
-      // Institutional access (Settings › Library access): the institution lookup, the browsers
-      // with the Key extension, and connecting one.
-      ipcMain.handle("key:access", async (event, action, payload) => {
-        const w = shell(event.sender.id);
-        const workspaceId = w.workspaceId;
-        if (action === "status") {
-          // The browsers are the bridge's (org.key.browser-bridge); while it is off there are none
-          // and `bridge` says so.
-          const connection = bridgeConnection();
-          const status = connection ? await connection.status() : { listening: false, browsers: [], installed: [] };
-          return { ...status, bridge: !!connection, available: !!accessRoute?.available(), settings: appSettings.get().access };
-        }
-        if (action === "institutions") return registry.invoke("web_access_institutions", { query: String(payload ?? "").slice(0, 200) }, workspaceId);
-        if (action === "platforms") return registry.invoke("web_access_platforms", {}, workspaceId);
-        if (action === "retry") return void accessRoute?.forget();
-        throw Error("Unknown access action");
-      });
-      // Library proxies for the in-app browser (Settings › Library access).
-      ipcMain.handle("key:proxies", async (event, action, payload) => {
-        shell(event.sender.id);
-        if (!proxyService) throw Error("The browser is still starting");
-        if (action === "get") return proxyService.snapshot();
-        if (action === "prefs") return proxyService.setPrefs(payload ?? {});
-        if (action === "save") return proxyService.saveProxy(payload ?? {});
-        if (action === "remove") return proxyService.removeProxy(String(payload));
-        if (action === "network") return proxyService.networkOp(payload ?? {});
-        if (action === "import") return importLibraryProxies(payload ?? {});
-        throw Error("Unknown proxy action");
-      });
       ipcMain.handle("key:zotero-workspace", (event, workspaceId?: unknown) => {
         shell(event.sender.id);
         return zoteroWorkspace(workspaceId);
@@ -5153,8 +5133,8 @@ else
         const v = bound(event.sender.id);
         if (v?.kind === "pdf") {
           v.viewState = value;
-          // Reading status and history (reading-events.ts).
-          reportReading((name, params) => actionCatalogue.run(name, params), v, value, () => emit("library-changed"));
+          // Reading status and history: the reading list's (org.key.reading), nothing while it is off.
+          appPlugins.service<ReadingEventsSeam>("org.key.reading.events")?.report(v, value, () => emit("library-changed"));
         }
       });
       shellVerb = async (w, action, p = {}) => {

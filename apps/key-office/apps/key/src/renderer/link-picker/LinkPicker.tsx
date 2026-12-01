@@ -41,6 +41,10 @@ export interface LinkPickerProps {
   /** Creates an item named by the query and returns its ref ("New row “…”"). */
   onCreate?: { label: (text: string) => string; run: (text: string) => Promise<DatabaseRef | undefined> };
   commitLabel?: string;
+  /** In a sheet, the sheet's footer holds Cancel and the commit button: the picker draws no
+   *  footer of its own and hands its commit to `commitRef`. */
+  footer?: boolean;
+  commitRef?: { current: (() => void) | null };
   busy?: boolean;
   onCommit(refs: DatabaseRef[], how: { move?: "next" | "previous" }): void;
   onCancel(): void;
@@ -120,6 +124,7 @@ export function LinkPicker(props: LinkPickerProps) {
   };
   const isChosen = (ref: DatabaseRef) => chosen.some(item => sameRef(item, ref));
   const commit = (refs = chosen, how: { move?: "next" | "previous" } = {}) => { if (!busy) props.onCommit(dedupe(refs), how); };
+  if (props.commitRef) props.commitRef.current = () => commit();
   const toggle = (result: LinkResult) => {
     setTitles(current => ({ ...current, [refKey(result.ref)]: result }));
     if (single) return commit([result.ref]);
@@ -216,7 +221,7 @@ export function LinkPicker(props: LinkPickerProps) {
         ))}
         {!loading && !ordered.length && <p className="key-link-picker-empty">{failed ? "Search is not available right now." : query.trim() ? `Nothing matches “${query.trim()}”` : "Nothing to link yet"}</p>}
       </div>
-      <footer className="key-link-picker-footer">
+      {props.footer !== false && <footer className="key-link-picker-footer">
         <span className="key-link-picker-hints" aria-hidden>
           <span><kbd>↑</kbd><kbd>↓</kbd> Move</span>
           <span><kbd>↩</kbd> {single ? "Choose" : "Add or remove"}</span>
@@ -224,7 +229,7 @@ export function LinkPicker(props: LinkPickerProps) {
         </span>
         <button type="button" className="key-link-picker-cancel" onClick={props.onCancel}>Cancel</button>
         {!single && <button type="button" className="key-link-picker-done" disabled={busy} onClick={() => commit()}>{props.commitLabel ?? "Done"}</button>}
-      </footer>
+      </footer>}
     </div>
   );
 }

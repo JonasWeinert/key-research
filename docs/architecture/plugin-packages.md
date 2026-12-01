@@ -36,6 +36,7 @@ host ledger's build script (`key-scheduler/build.rs`), the renderer
 | `owns.actions` | `["<namespace>.*"]`, so the kernel refuses them by name while the plugin is off |
 | `owns.crates` | the package's crates |
 | `scheduling.jobs` | anything that ran on a timer: `{id, action, everySecs, class}` running one of its own actions (first-party plugins may name an action they own in Key's catalogue, `owns.actions`). Needs the `background` permission. Main asks the ledger again when the next job is due. While the person uses the Mac a due job waits a grace (half its period, at least a minute); `grace: "period"` opts in to one period (a job under a minute that keeps its pace) and, first party only, `grace: "none"` runs it when due like a timer. `scope: "app"` runs it once (a main-side action that looks after every workspace) instead of in each running workspace. A job's action may answer `{ nextRunInMs }` to set its own pace for the next run (1 s to a week), and the plugin may ask to run its own job now (`scheduler.job.run {job}`, for example when a window gets focus). The activity monitor shows each job's cadence, last run and next run |
+| `scheduling.commands` | first party: how the desktop host schedules the host commands the crate answers, `{command, class?, slow?, changesSources?}` by exact name (class default foreground). The host's priority table, the bridge's slow lane (and its fallback before the table arrives), source-change refreshes and the ledger's booking read these (`key_scheduler::first_party::commands`), so no host table names the package's commands. Used by org.key.access and org.key.reading; feeds, review and the others still sit in the host's tables |
 | `permissions` | what it asks for, each with a reason (`background` for jobs) |
 
 ## 3. Rust
@@ -430,15 +431,81 @@ PDF-download check and the development reload (`main/`), and their tests. The ex
   the review's `review.outbox.*` uses (those stay org.key.review's).
 - **Actions**: `browserBridge.status`, `.pair`, `.show`, `.unpair` (`"target": "main"`,
   person-only). Settings › Library access pairs and unpairs through them and Key's "Show in …"
-  notice runs `.show`; `key:access status` reads the seam and says `bridge: false` while it is off.
+  notice runs `.show`; `access.status.get` (org.key.access) reads the seam and says `bridge: false` while it is off.
 - **Turned off**: the listener closes, its seams and actions leave, pairings stay in
   `browser-bridge.json`. The extension finds no Key and shows "Key not connected" (it cannot tell
   Key closed from the bridge off, so its copy covers both); Library access says "The browser bridge
   is turned off"; Find PDF falls back to Key's own browser; the review's outbox answers "The
   browser bridge is not running". On again, it listens with the same pairings.
-- `pace.ts` was only institutional access's (`main/access-pace.ts`).
+- `pace.ts` was only institutional access's (`plugins/org.key.access/main/access-pace.ts`).
 
-## 18. org.key.web
+## 18. org.key.access
+
+Moved: the host's `web_access_*` commands, now answered by `crates/key-access` (`register!`) as
+the typed actions `access.institution.list`, `access.route.list` and `access.platform.list`,
+with the routing itself (from `key-scholar-access`: library proxies, publishers' institutional
+sign-in addresses, institution search, a DOI's first hop, the pause per publisher, their data and
+tests). The crate reaches the network only through the host's seam `metadata.scholarAccess`:
+`send` (one of its three services, SeamlessAccess, the UK federation's generator and doi.org,
+through web search's bounded client and memory cache, each redirectable to a local mock by
+`KEY_WEB_SEAMLESSACCESS_URL`, `KEY_WEB_WUGEN_URL`, `KEY_WEB_DOI_URL`) and `directPdf` (an
+article's PDF address, `direct_pdf`, which stays the metadata area's `key-scholar-access` because
+Find PDF's open-access chain uses it too). The routing tests moved with the code
+(`crates/key-access/tests/routing.rs`); the host's access tests run the plugin over the real seam
+(`tests/host.rs`).
+Main's half (`main/plugin.ts`) holds the route through the person's browser (`access-route.ts`,
+with its per-publisher pause `access-pace.ts`) and eight `"target": "main"` actions that replace
+the `key:access` and `key:proxies` IPC: status, ask publishers again, and the person's library
+proxies (`access.proxy.list`, `.import`, and the person-only `.prefs.set`, `.save`, `.remove`,
+`.network`: no API, agent or plugin caller changes where Key's browser goes). The preload's
+`proxies` bridge is gone; the smokes (`smoke-proxies.cjs`, `record-screenshots.cjs`) call the
+actions. The person's
+browsers are the browser bridge's (§17): the route fetches through `org.key.browser-bridge.connection`
+by name, the status says `bridge: false` while it is off, and Settings › Library access and the
+"needs you" notice connect, disconnect and show a waiting tab with its person-only
+`browserBridge.pair`, `.unpair` and `.show`. Key's own browser, the person's proxies, the settings
+and the notices are the browser shell's main seam `org.key.browser.access`
+(`main/browser/access-seam.ts`)
+and provides `org.key.access.route` to Find PDF (main's web search, and with it a review's full
+text find through `org.key.web.findPdf`); while the plugin is off Find PDF goes without it: the
+open-access chain's answer stands and the publisher's page opens in Key's browser. UI (`ui/`):
+Settings › Library access (a settings page placed with `after: "web"`, so it keeps its place),
+the passkey sign-in card over a browser tab, and the "needs you in your browser" notice (an
+`app.end` host). A package page whose styles used to load before the shell's: keep the computed
+result (`.kx-access-lede` keeps the footnote margin it always showed).
+
+## 19. org.key.reading
+
+Moved: the reader-driven status (`crates/key-reading`: opening a source moves it to in progress,
+its last page to read, never past a status set by hand; from key-store's `reading_event`), the
+host's `store_reading`, `store_reading_event` and `store_set_reading_status` (registered with
+`register!`, the same names) and their three `library.reading.*` actions (now the manifest's;
+schemas unchanged, removed from key-actions); the status control, the source's reading summary
+and the library's To read and Recently read views (`ui/`, the seam `org.key.reading.status`);
+main's reader events (`main/reading-events.ts`, the seam `org.key.reading.events`) and the browser
+extension's "Reading list" choice (`org.key.reading.list`); their tests.
+
+The data is the library's shared rows and stays in key-store behind its reading seam
+(`reading.rs`: `Store::reading`, `set_reading_status`, the `source_reading` table and
+`sources.read_state`), because the library's lists, filters, sorting, formulas and the Inbox
+read or write them; the crate writes through `plugin_store` (new: `resolve_source`). Related
+sources (`library.relation.*`, `related-sources.tsx`) are the library's and stay on while the
+reading list is off. Off: its actions and commands are refused; the source page, a selection and
+the Status column show no control (the column shows the status as text); the library's views
+lose To read and Recently read (an open one goes back to All); readers report nothing; the
+extension is told by `/info` (`readingList: false`) and offers neither the panel's Library |
+Reading list choice nor the pill's "Add to reading list", and a save that asks for the list is
+saved to the library only. The PDF reader's "Mark as read" button (its own page, without the
+plugin index) hides because its reading actions are refused. The shell's `ContextMenu` moved
+out of `DatabaseView.tsx` into `context-menu.tsx` (re-exported there) so a package can use it.
+
+Both packages follow main's later conventions: a Help topic each (`library-access`, `reading-list`,
+with their explanations in `ui/help.ts`; the `reading.status` hint left the shell's registry) and
+their host commands' classes, slow lane, source-change refresh and booking in their manifests
+(`scheduling.commands`, §2). The extension's "Reading list" choice reaches `org.key.reading.list`
+from the browser bridge's `main/plugin.ts` (§17) by name.
+
+## 20. org.key.web
 
 The first core package. Moved: web search's renderer half (`web-search.ts`, `WebResults`,
 `WebPreview`, `WebAddButton`, `web-engines`), the saved page's reader (`WebPageReader`,

@@ -53,7 +53,8 @@ it("gives cards enough room for their chosen properties", async () => {
   await act(async () => { [...host.querySelectorAll("button")].find(button => button.textContent === "Board")!.click(); await flush(); });
   await act(async () => { await flush(); });
   const card = host.querySelector<HTMLElement>(".key-db-board-card")!;
-  expect(card.querySelectorAll(".key-db-board-property")).toHaveLength(5);
+  expect(card.querySelectorAll(".key-db-board-property")).toHaveLength(4);
+  expect(card.querySelectorAll(".key-db-board-pills .key-db-option-pill")).toHaveLength(1);
   expect(card.querySelector('.key-db-option-pill[data-color="green"]')?.textContent).toBe("Ready");
   expect(card.style.height).toBe("");
   await act(async () => root.unmount()); host.remove();

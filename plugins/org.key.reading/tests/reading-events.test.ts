@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { forgetReading, reportReading } from "./reading-events";
+import { forgetReading, reportReading } from "../main/reading-events";
 
 const view = { id: "pdf:proof", workspaceId: "named", source: { hash: "hash" } };
 afterEach(() => { forgetReading(view.id); forgetReading("pdf:other"); });

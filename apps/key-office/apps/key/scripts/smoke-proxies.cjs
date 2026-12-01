@@ -176,7 +176,9 @@ async function fixturesIn(temp) {
       const t = await tabs();
       return t.tabs.find((x) => x.id === t.activeTabId)?.views[0];
     };
-    const proxies = () => shell.evaluate(() => window.key.proxies("get"));
+    // The person's proxies are org.key.access's typed actions, run in the window's workspace.
+    const [ws] = await shell.evaluate(() => window.key.workspaces());
+    const proxies = () => shell.evaluate((workspaceId) => window.key.action("access.proxy.list", { workspaceId }), ws.id);
     const open = (url) => shell.evaluate((u) => window.key.tabAction("open-url", { url: u }), url);
     const pageOf = (pattern) => until(async () => app.windows().find((p) => pattern.test(p.url())), `a page at ${pattern}`);
     const shot = (name) => shell.screenshot({ path: path.join(shots, `${name}.png`) });
@@ -198,7 +200,7 @@ async function fixturesIn(temp) {
 
     // 2. The person's proxies are still kept for Find PDF in their own browser: imported from
     // Zotero and its Connectors (Chrome, Firefox).
-    const imported = await shell.evaluate(() => window.key.proxies("import", {}));
+    const imported = await shell.evaluate((workspaceId) => window.key.action("access.proxy.import", { workspaceId }), ws.id);
     report.found = imported.found;
     const all = await until(async () => {
       const data = await proxies();
@@ -209,7 +211,7 @@ async function fixturesIn(temp) {
     assert(all.proxies.some((p) => p.source === "connector" && p.scheme.includes("connector-uni") && p.hosts.includes("link.springer.com")), "the Chrome Connector's proxy");
     assert(all.proxies.some((p) => p.source === "connector" && p.kind === "openathens"), "the Firefox Connector's OpenAthens");
     // Importing again adds nothing twice.
-    await shell.evaluate(() => window.key.proxies("import", {}));
+    await shell.evaluate((workspaceId) => window.key.action("access.proxy.import", { workspaceId }), ws.id);
     assert((await proxies()).proxies.length === all.proxies.length, "a second import adds no duplicates");
 
     // 3. Settings › Library access is about the institution and the browser extension; the

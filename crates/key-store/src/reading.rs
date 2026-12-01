@@ -1,12 +1,14 @@
-// Reading status and history: each source is unread, being read or read (`sources.read_state`;
-// none counts as unread). Opening it in a reader moves it to "reading" and reaching its last
-// page to "read", but never past a status the user chose by hand. When it was last opened and
-// last read, the page reached and how many pages were seen are kept beside it. Status is
-// Key's own: Zotero sync does not carry it.
+// Reading status and history, the shared rows behind org.key.reading (plugins/org.key.reading:
+// its reader events, actions and views live there): each source is unread, being read or read
+// (`sources.read_state`; none counts as unread), with when it was last opened and last read, the
+// page reached and how many pages were seen beside it (`source_reading`). The library reads both
+// (filters, sorting, formulas, the To read and Recently read scopes, the Inbox putting what it
+// adds on the list), so they stay here; the plugin writes them through `reading`,
+// `set_reading_status` and the store's writer. Status is Key's own: Zotero sync does not carry it.
 //
 // Related items: links the user makes between two sources (both ways, journaled for undo as
 // `related` pairs), shown beside what the library knows on its own: the sources one cites
-// and those citing it (from stored references), and linked versions.
+// and those citing it (from stored references), and linked versions. They are the library's.
 use crate::{BatchEdit, Operation, Result, Source, Store, e, now_ms};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
@@ -65,30 +67,6 @@ pub struct Related {
     pub versions: Vec<Source>,
 }
 
-/// Pages seen, as a run-length string of 0-based pages ("0-4,7").
-fn pages_add(seen: &str, page: i64) -> String {
-    let mut pages: Vec<i64> = seen
-        .split(',')
-        .filter(|p| !p.is_empty())
-        .flat_map(|run| {
-            let (a, b) = run.split_once('-').unwrap_or((run, run));
-            let (a, b) = (a.parse().unwrap_or(0), b.parse().unwrap_or(0));
-            a..=b.min(a + 100_000)
-        })
-        .collect();
-    pages.push(page);
-    pages.sort_unstable();
-    pages.dedup();
-    let mut runs: Vec<(i64, i64)> = Vec::new();
-    for p in pages {
-        match runs.last_mut() {
-            Some((_, end)) if *end + 1 == p => *end = p,
-            _ => runs.push((p, p)),
-        }
-    }
-    runs.iter().map(|(a, b)| if a == b { a.to_string() } else { format!("{a}-{b}") }).collect::<Vec<_>>().join(",")
-}
-
 fn pages_count(seen: &str) -> i64 {
     seen.split(',').filter(|p| !p.is_empty()).map(|run| {
         let (a, b) = run.split_once('-').unwrap_or((run, run));
@@ -121,51 +99,6 @@ impl Store {
             }
             None => Reading { status, page_count, ..Default::default() },
         })
-    }
-
-    /// What a reader saw: `open` when a source is opened, `page` as its pages change (0-based,
-    /// with the document's page count when the reader knows it). Answers the reading state.
-    pub fn reading_event(&self, id: &str, kind: &str, page: Option<i64>, page_count: Option<i64>) -> Result<Reading> {
-        {
-            let db = self.reading_db()?;
-            let id = crate::journal::resolve_source(&db, id)?;
-            let now = now_ms();
-            let (status, stored_count): (Option<String>, Option<i64>) =
-                db.query_row("SELECT read_state, page_count FROM sources WHERE id = ?1", [&id], |r| Ok((r.get(0)?, r.get(1)?))).optional().map_err(e)?.ok_or("Source not found")?;
-            db.execute("INSERT OR IGNORE INTO source_reading(source_id) VALUES (?1)", [&id]).map_err(e)?;
-            let (manual, seen): (i64, String) = db.query_row("SELECT manual, pages_seen FROM source_reading WHERE source_id = ?1", [&id], |r| Ok((r.get(0)?, r.get(1)?))).map_err(e)?;
-            if kind == "open" {
-                db.execute("UPDATE source_reading SET opened_at = ?2 WHERE source_id = ?1", params![id, now]).map_err(e)?;
-            }
-            let count = page_count.filter(|c| *c > 0).or(stored_count.filter(|c| *c > 0));
-            let current = status.clone().filter(|s| STATUSES.contains(&s.as_str())).unwrap_or_else(|| "unread".into());
-            let mut next = current.clone();
-            if let Some(page) = page.filter(|p| *p >= 0) {
-                let seen = pages_add(&seen, page);
-                db.execute(
-                    "UPDATE source_reading SET read_at = ?2, page = ?3, max_page = max(coalesce(max_page, 0), ?3), pages_seen = ?4 WHERE source_id = ?1",
-                    params![id, now, page, seen],
-                )
-                .map_err(e)?;
-                if manual == 0 {
-                    // The last page reached: read. A document of one page is read once opened.
-                    if count.is_some_and(|c| page + 1 >= c) {
-                        if next != "read" {
-                            db.execute("UPDATE source_reading SET finished_at = ?2 WHERE source_id = ?1", params![id, now]).map_err(e)?;
-                        }
-                        next = "read".into();
-                    } else if next == "unread" {
-                        next = "reading".into();
-                    }
-                }
-            } else if manual == 0 && next == "unread" && kind == "open" {
-                next = "reading".into();
-            }
-            if next != current && manual == 0 {
-                db.execute("UPDATE sources SET read_state = ?2 WHERE id = ?1", params![id, next]).map_err(e)?;
-            }
-        }
-        self.reading(id)
     }
 
     /// The user's choice of status for these sources, journaled; automatic changes never
@@ -303,41 +236,29 @@ mod tests {
     }
 
     #[test]
-    fn opening_and_reaching_the_end_advance_the_status_but_never_a_manual_one() {
+    fn a_status_set_by_hand_is_kept_and_undone_and_the_reading_scopes_follow_it() {
         let dir = tempfile::tempdir().unwrap();
         let store = Store::open(dir.path()).unwrap();
-        let id = source(&store, 3);
+        let (id, other) = (source(&store, 3), source(&store, 10));
         assert_eq!(store.reading(&id).unwrap().status, "unread");
-        assert_eq!(store.reading_event(&id, "open", Some(0), None).unwrap().status, "reading");
-        let r = store.reading_event(&id, "page", Some(1), None).unwrap();
-        assert_eq!((r.status.as_str(), r.pages_read, r.page), ("reading", 2, Some(1)));
-        let r = store.reading_event(&id, "page", Some(2), None).unwrap();
-        assert_eq!(r.status, "read");
-        assert!(r.finished_at.is_some() && r.read_at.is_some() && r.opened_at.is_some());
-        // The user says unread: reading again does not change it.
-        store.set_reading_status(std::slice::from_ref(&id), Some("unread")).unwrap();
-        assert_eq!(store.reading_event(&id, "page", Some(2), None).unwrap().status, "unread");
-        assert!(store.reading(&id).unwrap().manual);
-        // Undo puts the status back; giving it back to the reader lets it advance again.
+        store.set_reading_status(std::slice::from_ref(&id), Some("reading")).unwrap();
+        let r = store.reading(&id).unwrap();
+        assert_eq!((r.status.as_str(), r.manual), ("reading", true));
         store.undo().unwrap();
-        assert_eq!(store.reading(&id).unwrap().status, "read");
-        store.set_reading_status(std::slice::from_ref(&id), None).unwrap();
-        assert_eq!(store.reading_event(&id, "page", Some(0), None).unwrap().status, "reading");
-        // Filters and scopes.
-        let other = source(&store, 10);
+        assert_eq!(store.reading(&id).unwrap().status, "unread");
+        store.redo().unwrap();
         let list = |filters: Json, scope: Option<&str>| {
             let query = crate::ListQuery { filters: serde_json::from_value(filters).unwrap(), scope: scope.map(String::from), ..Default::default() };
             store.list_sources(&query).unwrap().items.iter().map(|s| s.id.clone()).collect::<Vec<_>>()
         };
-        assert_eq!(list(json!([{ "field": "status", "value": "unread" }]), None), [other.clone()]);
         assert_eq!(list(json!([{ "field": "status", "value": "reading" }]), None), [id.clone()]);
-        assert_eq!(list(json!([{ "field": "read", "op": "gt", "value": "2020-01-01" }]), None), [id.clone()]);
-        assert_eq!(list(json!([]), Some("recent")), [id.clone()]);
         assert_eq!(list(json!([]), Some("toread")), [id.clone()], "in progress; an untouched source is not queued");
         store.set_reading_status(std::slice::from_ref(&other), Some("unread")).unwrap();
         assert_eq!(list(json!([]), Some("toread")).len(), 2);
-        let page = store.list_sources(&crate::ListQuery { ids: Some(vec![id.clone()]), ..Default::default() }).unwrap();
-        assert!(page.items[0].fields.contains_key("lastReadAt"));
+        store.set_reading_status(std::slice::from_ref(&id), Some("read")).unwrap();
+        assert!(store.reading(&id).unwrap().finished_at.is_some());
+        store.set_reading_status(std::slice::from_ref(&id), None).unwrap();
+        assert!(!store.reading(&id).unwrap().manual, "given back to the reader");
     }
 
     #[test]
@@ -360,7 +281,6 @@ mod tests {
         assert_eq!(date_ms("1970-01-02"), Some(86_400_000));
         assert_eq!(date_ms("2026-01"), date_ms("2026-01-01"));
         assert_eq!(date_ms("soon"), None);
-        assert_eq!(pages_add("0-2,5", 3), "0-3,5");
         assert_eq!(pages_count("0-3,5"), 5);
     }
 }

@@ -145,6 +145,21 @@ fn jobs_run_actions_the_plugin_contributes_or_first_party_owns() {
 }
 
 #[test]
+fn only_first_party_packages_schedule_host_commands() {
+    // org.key.reading's and org.key.access's crates say how the desktop host runs their commands.
+    for text in [include_str!("../../../plugins/org.key.reading/manifest.json"), include_str!("../../../plugins/org.key.access/manifest.json")] {
+        let package: Value = serde_json::from_str(text).unwrap();
+        assert!(!package["scheduling"]["commands"].as_array().unwrap().is_empty());
+        assert_eq!(issues(package), Vec::<String>::new());
+    }
+    let mut value = example("replications");
+    value["scheduling"]["commands"] = json!([{ "command": "web_access_routes", "slow": true }]);
+    assert!(issues(value.clone()).iter().any(|i| i.contains("only first-party packages schedule host commands")));
+    value["scheduling"]["commands"] = json!([{ "command": "web_access_routes", "lane": "fast" }]);
+    assert!(serde_json::from_value::<Manifest>(value).is_err(), "closed: an unknown fact is refused");
+}
+
+#[test]
 fn every_capability_needs_its_permission() {
     let mut value = example("replications");
     value["permissions"].as_array_mut().unwrap().retain(|p| {

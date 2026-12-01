@@ -40,6 +40,9 @@ export interface SettingsPageBinding {
   render?: (cx: SettingsPageContext) => ReactNode;
   /** Drawn from the sections plugins add (`contributeSettingsSection`); hidden while none is on. */
   sections?: boolean;
+  /** Right after this page of the window, wherever it is (resolved when the sidebar is drawn, so
+   *  packages may load in any order). */
+  after?: string;
 }
 /** What a contributed settings page is given. */
 export interface SettingsPageContext {
@@ -66,7 +69,7 @@ export function contributeSettingsPage(owner: PluginId, window: SettingsPageBind
   // `after`: right after another page of the window (a package loads after the shell's own pages).
   const before = info.after ? settingsPages.all().find((p) => p.data.id === `${window}.${info.after}`) : undefined;
   const at = before ? Number(before.data.schema.order ?? 0) + 0.5 : group * 1000 + order++;
-  return settingsPages.contribute(owner, { id: `${window}.${info.id}`, title: info.label, icon: info.icon, schema: { type: "object", order: at } }, { window, section: info.id, group, keywords: info.keywords, render, sections });
+  return settingsPages.contribute(owner, { id: `${window}.${info.id}`, title: info.label, icon: info.icon, schema: { type: "object", order: at } }, { window, section: info.id, group, keywords: info.keywords, render, sections, after: info.after });
 }
 /** Sections plugins draw on a page another owns, in `order` (Workspace Settings › Zotero holds
  *  org.key.zotero's, org.key.endnote's and org.key.bibtex's). */
@@ -86,7 +89,6 @@ page("org.key.citations", "app", 1, { id: "citations", label: "Citations", icon:
 page("org.key.shell", "app", 1, { id: "spelling", label: "Spelling & AutoCorrect", icon: "typography", keywords: "spell checker spelling check as you type grammar proofing dictionary custom dictionary add to dictionary ignore all autocorrect auto correct text replacements language languages browser chromium macos system" });
 page("org.key.search", "app", 1, { id: "search", label: "Search & indexing", icon: "search", keywords: "model models embedding download hugging face layout analysis pdf model folder" });
 page("org.key.metadata", "app", 2, { id: "privacy", label: "Privacy & network", icon: "lock", keywords: "privacy network leaves mac openalex crossref automatic lookups metadata default contact email" });
-page("org.key.access", "app", 2, { id: "access", label: "Library access", icon: "institution", keywords: "institution university library access proxy ezproxy openathens full text browser extension chrome firefox edge connect find pdf publisher elsevier pause interval" });
 page("org.key.shell", "app", 2, { id: "services", label: "Services & API keys", icon: "key", keywords: "api key keychain serpapi openalex google scholar usage integrations" });
 page("org.key.ai", "app", 2, { id: "ai", label: "AI assistant", icon: "sparkle", keywords: "provider openai ollama lm studio endpoint model" });
 page("org.key.shell", "app", 3, { id: "plugins", label: "Plugins", icon: "puzzle", keywords: "plugins extensions add-ons switch off disable enable core app permissions activity monitor cpu memory network tokens wake-ups resident background scheduler pause limits idle battery energy" }, () => createElement(PluginsSettings));
@@ -104,7 +106,24 @@ page("org.key.files", "workspace", 2, { id: "files", label: "Files", icon: "doc"
 /** A settings window's sidebar, in groups, from its page contributions. */
 export function settingsGroups<Id extends string>(window: SettingsPageBinding["window"]): SectionInfo<Id>[][] {
   const groups: SectionInfo<Id>[][] = [];
-  for (const { data, native } of settingsPages.all()) {
+  const pages = settingsPages.all().filter(({ native }) => native.window === window);
+  // A page placed `after` another sits right after it (and pages after it, after those).
+  const bySection = new Map(pages.map((p) => [p.native.section, p]));
+  const placed = new Map<string, number[]>();
+  const key = (p: (typeof pages)[number], seen = new Set<string>()): number[] => {
+    const known = placed.get(p.native.section);
+    if (known) return known;
+    const target = p.native.after && !seen.has(p.native.section) ? bySection.get(p.native.after) : undefined;
+    const own = Number(p.data.schema.order ?? 0);
+    const result = target ? [...key(target, seen.add(p.native.section)), own] : [own];
+    placed.set(p.native.section, result);
+    return result;
+  };
+  const compare = (a: number[], b: number[]) => {
+    for (let i = 0; i < Math.max(a.length, b.length); i++) if ((a[i] ?? -Infinity) !== (b[i] ?? -Infinity)) return (a[i] ?? -Infinity) - (b[i] ?? -Infinity);
+    return 0;
+  };
+  for (const { data, native } of [...pages].sort((a, b) => compare(key(a), key(b)))) {
     if (native.window !== window) continue;
     if (native.sections && !contributedSettingsSections(window, native.section).length) continue;
     (groups[native.group] ??= []).push({ id: native.section as Id, label: data.title, icon: data.icon as IconName, keywords: native.keywords });

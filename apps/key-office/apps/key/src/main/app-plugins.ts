@@ -79,7 +79,7 @@ const modules = {
   ...import.meta.glob<{ default: MainPlugin }>("../../../../../../plugins/org.key.*/main/plugin.ts", { eager: true }),
 };
 
-const packageManifests = import.meta.glob<{ default: { id: string; contributes?: { actions?: (Omit<ActionSpec, "kinds" | "contexts" | "target"> & { target?: string })[] } } }>(
+const packageManifests = import.meta.glob<{ default: { id: string; contributes?: { actions?: (Omit<ActionSpec, "kinds" | "contexts" | "target"> & { target?: string })[] }; scheduling?: { commands?: { command: string; slow?: boolean }[] } } }>(
   "../../../../../../plugins/org.key.*/manifest.json", { eager: true },
 );
 /** Packages' actions their main part runs (`"target": "main"`), in the catalogue's shape. */
@@ -89,6 +89,11 @@ export const PACKAGE_MAIN_SPECS: readonly (ActionSpec & { plugin: string })[] = 
   })),
 );
 export const PACKAGE_MAIN_ACTIONS: ReadonlySet<string> = new Set(PACKAGE_MAIN_SPECS.map((s) => s.name));
+/** Packages' host commands that wait on the network (manifest `scheduling.commands`): the
+ *  bridge's slow lane before a host's priority table arrives (rust-bridge.ts). */
+export const PACKAGE_SLOW_COMMANDS: readonly string[] = Object.values(packageManifests).flatMap(({ default: manifest }) =>
+  (manifest.scheduling?.commands ?? []).filter((c) => c.slow).map((c) => c.command),
+);
 
 /** The JSON Schema subset manifests use (as key-plugin's `check`): type, enum, properties,
  *  required, additionalProperties: false, items. */

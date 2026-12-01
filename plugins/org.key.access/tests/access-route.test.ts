@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import { AccessRoute, browserRouteMessage, type AccessRoutes, type BrowserRouteResult } from "./access-route";
-import { DEFAULT_ACCESS, sanitizeAccess, type AccessSetting } from "../shared/access";
-import type { FetchOptions, FetchResult, PairedBrowser } from "../../../../../../plugins/org.key.browser-bridge/main/api";
-import { Pacer } from "./access-pace";
+import { AccessRoute, browserRouteMessage, type AccessRoutes, type BrowserRouteResult } from "../main/access-route";
+import { DEFAULT_ACCESS, sanitizeAccess, type AccessSetting } from "../../../apps/key-office/apps/key/src/shared/access";
+import type { FetchOptions, FetchResult, PairedBrowser } from "../../org.key.browser-bridge/main/api";
+import { Pacer } from "../main/access-pace";
 
 const elsevier: AccessRoutes = {
   target: "https://www.sciencedirect.com/science/article/pii/S1",

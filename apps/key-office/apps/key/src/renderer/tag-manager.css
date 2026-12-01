@@ -321,9 +321,10 @@
 .kx-tm-group-wrap + .kx-tm-group-wrap {
   margin-top: 16px;
 }
+/* The group's action sits on the title's line, not under it beside the subtitle. */
 .kx-tm-group > header {
   display: flex;
-  align-items: flex-end;
+  align-items: flex-start;
   gap: 8px;
   margin: 0 2px 8px;
 }

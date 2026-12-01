@@ -2437,6 +2437,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "key-access"
+version = "0.1.0"
+dependencies = [
+ "key-plugin",
+ "serde",
+ "serde_json",
+ "url",
+]
+
+[[package]]
 name = "key-actions"
 version = "0.1.0"
 dependencies = [
@@ -2518,6 +2528,7 @@ dependencies = [
  "anyhow",
  "citationberg",
  "http",
+ "key-access",
  "key-actions",
  "key-biblio",
  "key-bibsync",
@@ -2538,6 +2549,7 @@ dependencies = [
  "key-pdfium",
  "key-plugin",
  "key-processing",
+ "key-reading",
  "key-reference",
  "key-review",
  "key-safe-http",
@@ -2722,6 +2734,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "key-reading"
+version = "0.1.0"
+dependencies = [
+ "key-plugin",
+ "key-store",
+ "rusqlite",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "key-reference"
 version = "0.1.0"
 dependencies = [
@@ -2769,8 +2792,6 @@ dependencies = [
 name = "key-scholar-access"
 version = "0.1.0"
 dependencies = [
- "serde",
- "serde_json",
  "url",
 ]
 

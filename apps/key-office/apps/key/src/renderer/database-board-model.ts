@@ -2,6 +2,11 @@ import type { DatabaseColumn, DatabaseOp, DatabaseRef, DatabaseViewSpec, Resolve
 import { cellOptions } from "./database-cell-model";
 
 export interface BoardGroup { key: string; label: string; value: unknown; count: number }
+/** The fields a board card shows until the view names its own: the first three visible
+ *  columns after the title, skipping the group column (every card in a column shares it). */
+export function boardDefaultProperties(columns: DatabaseColumn[], titleColumn: string | undefined, groupColumn: string | undefined, hidden: string[] = []): string[] {
+  return columns.filter(column => column.id !== titleColumn && column.type !== "title" && column.id !== groupColumn && !hidden.includes(column.id)).slice(0, 3).map(column => column.id);
+}
 /** Groups are supplied by the host. Select options and checkbox values also get empty columns. */
 export function boardGroups(column: DatabaseColumn, groups: { key: string; value: unknown; count: number }[], refs: ResolvedDatabaseRef[] = []): BoardGroup[] {
   const byKey = new Map(groups.map(group => [group.key, group]));

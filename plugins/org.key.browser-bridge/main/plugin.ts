@@ -14,6 +14,7 @@ import { activateBrowser, bridgeBrowser, installedBridgeBrowsers, openInBrowser 
 import { PDF_SETTING_ADDRESS, downloadsPdfs } from "./pdf-setting";
 import { watchExtensionBuild } from "./reload";
 import { browserExtensionApi } from "./sources";
+import type { ReadingListSeam } from "../../org.key.reading/main/api";
 
 export const CONNECTION_SEAM = "org.key.browser-bridge.connection";
 export const OUTBOX_SEAM = "org.key.browser-bridge.outbox";
@@ -34,7 +35,9 @@ const plugin: MainPlugin = {
         file: host.file,
         incoming: host.incoming,
         extension: {
-          ...browserExtensionApi({ workspaces: () => host.workspaces(), invoke: (c, a, w) => host.invoke(c, a, w), action: (name, params) => host.action(name, params), workspace: (requested) => host.workspace(requested), changed: () => host.changed(), theme: () => host.theme() }),
+          ...browserExtensionApi({ workspaces: () => host.workspaces(), invoke: (c, a, w) => host.invoke(c, a, w), action: (name, params) => host.action(name, params), workspace: (requested) => host.workspace(requested), changed: () => host.changed(), theme: () => host.theme(),
+            // The "Reading list" choice: the reading list's (org.key.reading), none while it is off.
+            readingList: () => context.service<ReadingListSeam>("org.key.reading.list") }),
           contributions: (url) => host.contributions(url),
           contribute: (input) => host.contribute(input),
         },

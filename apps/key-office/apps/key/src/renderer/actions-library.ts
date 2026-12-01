@@ -6,7 +6,6 @@ import type { SelectionOverview } from "./SelectionPanel";
 import type { RecordItem } from "./WorkspaceContent";
 import type { Suggestion, TagIndex } from "./tag-analysis";
 import type { ApplyResult, ManagerPlan, PlannedChange, TagOperation } from "./tag-plan";
-import type { Reading, ReadingStatus } from "./reading-ui";
 import type { PropertyDefinition } from "./PropertySheets";
 import type { Cell as FillCell, CellMark as FillCellMark, Estimate as FillEstimate, Item as FillItem, Marks as FillMarks, Passage as FillPassage, Recipe as FillRecipe, RunSummary as FillRunSummary } from "../../../../../../plugins/org.key.fill/ui/api";
 export interface LibraryFilter {
@@ -174,9 +173,6 @@ export interface LibraryActionContract {
   "library.tag.previewConversion": [{ tags: string[] }, { name: string; values: Record<string, string> }];
   "library.tag.plan": [{ plan: ManagerPlan }, PlannedChange];
   "library.tag.apply": [{ operations: TagOperation[]; label?: string | null; withIndex?: boolean | null }, ApplyResult];
-  "library.reading.get": [Id, Reading];
-  "library.reading.event": [Id & { kind?: string | null; page?: number | null; pageCount?: number | null }, Reading];
-  "library.reading.set": [Ids & { status?: ReadingStatus | null }, Operation];
   "library.relation.list": [Id, { manual: Source[]; cites: Source[]; citedBy: Source[]; versions: Source[] }];
   "library.relation.link": [{ a: string; b: string; linked?: boolean | null }, Operation];
   "library.collection.list": [Empty, Collection[]];

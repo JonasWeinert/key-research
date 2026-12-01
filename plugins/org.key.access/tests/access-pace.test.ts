@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Pacer } from "./access-pace";
+import { Pacer } from "../main/access-pace";
 
 describe("Pacer", () => {
   it("lets the first fetch from a publisher start at once", () => {

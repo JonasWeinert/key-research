@@ -5,10 +5,9 @@ const cases = { ...require('../apps/key/src/renderer/action-specimen-cases.json'
 async function main() {
   const browser = await launchBrowser();
   try {
-    // KEY_SPECIMEN_CASES=a,b captures only those cases (an area's own surfaces while iterating).
-    const only = process.env.KEY_SPECIMEN_CASES ? process.env.KEY_SPECIMEN_CASES.split(',') : undefined;
-    for (const theme of ['light', 'dark']) for (const [surface, fixture] of Object.entries(cases)) {
-      if (only && !only.includes(surface)) continue;
+    // KEY_SPECIMEN_SURFACES (comma-separated) captures only those surfaces, for an area's pixel check.
+    const only = (process.env.KEY_SPECIMEN_SURFACES ?? process.env.KEY_SPECIMEN_CASES)?.split(',').map(s => s.trim()).filter(Boolean);
+    for (const theme of ['light', 'dark']) for (const [surface, fixture] of Object.entries(cases).filter(([surface]) => !only?.length || only.includes(surface))) {
       // A context per image prevents selection, preferences, caches or editor state leaking.
       const context = await browser.newContext({ viewport: { width: fixture.width ?? 1200, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce', colorScheme: theme, locale: 'en-GB', timezoneId: 'UTC', serviceWorkers: 'block' });
       try {

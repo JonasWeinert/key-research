@@ -1,29 +1,19 @@
 // Settings › Library access: the person's institution (for the publishers' institutional
 // sign-in and the library's proxy), their browser with the Key extension (where Find PDF
 // fetches what a library pays for), and the pause between fetches per publisher.
-// The logic is the library host's
-// (key-scholar-access) and the main process's (access-route.ts, browser-bridge).
+// Every step is one of the plugin's typed actions (actions.ts): the host's for institutions and
+// publishers (key-access, over key-scholar-access), main's for browsers and proxies
+// (main/plugin.ts, main/access-route.ts, browser-bridge).
 import { useEffect, useRef, useState } from "react";
-import { Group, Row } from "./Settings";
-import { Icon } from "./icons";
-import type { AppSettings } from "./library-api";
-import { DEFAULT_ACCESS, type AccessInstitution, type AccessSetting, type PaceRange } from "../shared/access";
+import { Group, Row } from "../../../apps/key-office/apps/key/src/renderer/Settings";
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
+import type { AppSettings } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import { DEFAULT_ACCESS, type AccessInstitution, type AccessSetting, type PaceRange } from "../../../apps/key-office/apps/key/src/shared/access";
+import { accessAction, type AccessStatus, type LibraryProxy } from "./actions";
 import "./institutional-access.css";
 
-interface AccessStatus {
-  listening: boolean;
-  available: boolean;
-  /** `downloadsPdfs`: the browser saves PDFs to disk instead of showing them, so what Key
-   * fetches through it also lands in Downloads; `pdfSetting` is where that is changed. */
-  browsers: { id: string; name: string; connected: boolean; version?: string; downloadsPdfs?: boolean; pdfSetting?: string }[];
-  installed: { id: string; name: string }[];
-  /** Whether the browser bridge (org.key.browser-bridge) is on; the browsers are its. */
-  bridge?: boolean;
-}
-type AccessApi = { access?(action: string, payload?: unknown): Promise<any>; proxies?(action: string, payload?: unknown): Promise<any>; action?(name: string, params: Record<string, unknown>): Promise<any>; on(event: string, cb: (v: unknown) => void): () => void };
-/** Connecting and disconnecting a browser are the browser bridge's typed actions. */
-const BRIDGE_ACTIONS: Record<string, string> = { pair: "browserBridge.pair", unpair: "browserBridge.unpair" };
-const api = () => (window as unknown as { key: AccessApi }).key;
+/** Main's events about browsers and proxies (they changed: read them again). */
+const api = () => (window as unknown as { key: { on(event: string, cb: (v: unknown) => void): () => void } }).key;
 const message = (e: unknown) => String((e as Error)?.message ?? e).replace(/^Error: (Error invoking remote method '[^']+': )?(Error: )?/, "");
 const seconds = (range: PaceRange) => (range[0] === range[1] ? `${range[0]} seconds` : `${range[0]}–${range[1]} seconds`);
 
@@ -73,7 +63,7 @@ function InstitutionMark({ logo }: { logo?: string }) {
   );
 }
 
-export function InstitutionalAccess({ settings, onSettings, workspaceId }: { settings: AppSettings; onSettings(patch: Partial<AppSettings>): void; workspaceId?: string }) {
+export function InstitutionalAccess({ workspaceId, settings, onSettings }: { workspaceId: string; settings: AppSettings; onSettings(patch: Partial<AppSettings>): void }) {
   const access: AccessSetting = settings.access ?? DEFAULT_ACCESS;
   const change = (patch: Partial<AccessSetting>) => onSettings({ access: { ...access, ...patch } });
   const [status, setStatus] = useState<AccessStatus | null>(null);
@@ -86,22 +76,24 @@ export function InstitutionalAccess({ settings, onSettings, workspaceId }: { set
   const [pairing, setPairing] = useState("");
   const [pick, setPick] = useState("");
   // The person's own library proxies, found in Zotero and its browser connector.
-  const [proxies, setProxies] = useState<{ name: string; hosts: string[]; enabled: boolean }[] | null>(null);
+  const [proxies, setProxies] = useState<LibraryProxy[] | null>(null);
   const [checking, setChecking] = useState(false);
   const latest = useRef(0);
+  const loadStatus = () => accessAction("access.status.get", { workspaceId }).then(setStatus, () => undefined);
 
   useEffect(() => {
-    const load = () => void api().access?.("status").then(setStatus, () => undefined);
+    const load = () => void loadStatus();
     load();
-    void api().access?.("platforms").then((p) => setPlatforms(p?.platforms ?? []), () => undefined);
-    const loadProxies = () => void api().proxies?.("get").then((d) => setProxies(d?.proxies ?? []), () => undefined);
+    void accessAction("access.platform.list", { workspaceId }).then((p) => setPlatforms(p?.platforms ?? []), () => undefined);
+    const loadProxies = () => void accessAction("access.proxy.list", { workspaceId }).then((d) => setProxies(d?.proxies ?? []), () => undefined);
     loadProxies();
     const offProxies = api().on("proxies-changed", loadProxies);
     const off = api().on("access-changed", load);
     // A browser's extension checks in every twenty seconds or so: its state is asked again.
     const timer = setInterval(load, 5000);
     return () => (off(), offProxies(), clearInterval(timer));
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [workspaceId]);
   // The institution lookup, as the person types.
   useEffect(() => {
     const text = query.trim();
@@ -110,8 +102,7 @@ export function InstitutionalAccess({ settings, onSettings, workspaceId }: { set
     setSearching(true);
     const timer = setTimeout(
       () =>
-        void api()
-          .access?.("institutions", text)
+        void accessAction("access.institution.list", { workspaceId, query: text.slice(0, 200) })
           .then(
             (r) => mine === latest.current && (setFound(r?.institutions ?? []), setError("")),
             (e) => mine === latest.current && (setFound([]), setError(message(e))),
@@ -122,16 +113,14 @@ export function InstitutionalAccess({ settings, onSettings, workspaceId }: { set
     return () => clearTimeout(timer);
   }, [query]);
 
-  const act = (action: string, payload?: unknown): Promise<void> =>
-    (BRIDGE_ACTIONS[action]
-      ? (api().action?.(BRIDGE_ACTIONS[action], { workspaceId: workspaceId ?? "", browser: String(payload ?? "") }) ?? Promise.resolve())
-      : (api().access?.(action, payload) ?? Promise.resolve()))
-      .then(() => (setError(""), void api().access?.("status").then(setStatus)))
+  const act = (step: () => Promise<unknown>): Promise<void> =>
+    step()
+      .then(() => (setError(""), void loadStatus()))
       .catch((e) => setError(message(e)));
   const connect = (id: string) => {
     if (!id) return;
     setPairing(id);
-    void act("pair", id).finally(() => setTimeout(() => setPairing(""), 6000));
+    void act(() => accessAction("browserBridge.pair", { workspaceId, browser: id })).finally(() => setTimeout(() => setPairing(""), 6000));
   };
 
   const paired = status?.browsers ?? [];
@@ -206,7 +195,7 @@ export function InstitutionalAccess({ settings, onSettings, workspaceId }: { set
             disabled={checking}
             onClick={() => {
               setChecking(true);
-              void (api().proxies?.("import", { follow: true }) ?? Promise.resolve())
+              void accessAction("access.proxy.import", { workspaceId, follow: true })
                 .then((r) => r?.data?.proxies && setProxies(r.data.proxies), (e) => setError(message(e)))
                 .finally(() => setChecking(false));
             }}
@@ -239,7 +228,7 @@ export function InstitutionalAccess({ settings, onSettings, workspaceId }: { set
                 Connect again…
               </button>
             )}
-            <button className="kx-settings-button" onClick={() => void act("unpair", browser.id)}>
+            <button className="kx-settings-button" onClick={() => void act(() => accessAction("browserBridge.unpair", { workspaceId, browser: browser.id }))}>
               Disconnect
             </button>
           </Row>
@@ -327,7 +316,7 @@ export function InstitutionalAccess({ settings, onSettings, workspaceId }: { set
         )}
         {anyConnected && (
           <Row label="Publishers left alone for now" detail="After a refusal, or a sign-in nobody answered.">
-            <button className="kx-settings-button" onClick={() => void act("retry")}>
+            <button className="kx-settings-button" onClick={() => void act(() => accessAction("access.publisher.retry", { workspaceId }))}>
               Ask again now
             </button>
           </Row>

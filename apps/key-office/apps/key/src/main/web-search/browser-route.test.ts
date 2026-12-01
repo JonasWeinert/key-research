@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { WebSearch } from "./index";
-import type { AccessRoute, BrowserRouteResult } from "../access-route";
+import type { AccessRouteSeam, BrowserRouteResult } from "../../../../../../../plugins/org.key.access/main/api";
+import { browserRouteMessage } from "../../../../../../../plugins/org.key.access/main/access-route";
 
 /** A web search service over a host that answers `host`, with a browser route that answers `fetched`. */
 function setup(host: Record<string, unknown>, fetched: BrowserRouteResult | undefined, available = true) {
@@ -8,7 +9,7 @@ function setup(host: Record<string, unknown>, fetched: BrowserRouteResult | unde
   const fetch = vi.fn(async (_workspace: string, _landing: string, _options: { interactive?: boolean; title?: string }) => fetched!);
   const attachPdf = vi.fn(async () => undefined);
   const emit = vi.fn();
-  const search = new WebSearch({ invoke, emit, anyWorkspace: () => "w", accessRoute: () => ({ available: () => available, fetch }) as unknown as AccessRoute, attachPdf });
+  const search = new WebSearch({ invoke, emit, anyWorkspace: () => "w", accessRoute: () => ({ available: () => available, fetch, message: browserRouteMessage }) as unknown as AccessRouteSeam, attachPdf });
   return { search, invoke, fetch, attachPdf, emit };
 }
 const got: BrowserRouteResult = { status: "fetched", path: "/tmp/job/Article.pdf", from: "https://cdn.example/a.pdf", browser: "Google Chrome", route: "Library proxy · LSE", publisher: "elsevier" };
@@ -42,6 +43,17 @@ describe("Find PDF through the browser", () => {
       }
   });
 
+  it("with institutional access turned off, leaves the publisher's page to open in Key's browser", async () => {
+    for (const command of ["web_find_pdf", "web_find_pdf_for"]) {
+      const invoke = vi.fn(async () => behindPage);
+      const attachPdf = vi.fn(async () => undefined);
+      const search = new WebSearch({ invoke, emit: vi.fn(), anyWorkspace: () => "w", accessRoute: () => undefined, attachPdf });
+      // The host's answer as it is: no browser fetch, no browser message, nothing attached.
+      expect(await search.handle(command, { id: "s1", title: "A paper", through: "one" }, "w")).toEqual(behindPage);
+      expect(attachPdf).not.toHaveBeenCalled();
+    }
+  });
+
   it("asks the route also when no browser is connected, and passes on that none is", async () => {
     // Key's own browser tries first either way; "not-connected" is what offers the extension.
     const none: BrowserRouteResult = { status: "skipped", reason: "not-connected", detail: "No browser is connected" };
@@ -73,7 +85,7 @@ describe("Find PDF through the browser", () => {
     const emit = vi.fn();
     const keepPage = vi.fn(async () => true);
     const fetch = vi.fn(async () => failed);
-    const search = new WebSearch({ invoke, emit, anyWorkspace: () => "w", accessRoute: () => ({ available: () => true, fetch }) as unknown as AccessRoute, attachPdf: vi.fn(), keepPage });
+    const search = new WebSearch({ invoke, emit, anyWorkspace: () => "w", accessRoute: () => ({ available: () => true, fetch, message: browserRouteMessage }) as unknown as AccessRouteSeam, attachPdf: vi.fn(), keepPage });
     const result = (await search.handle("web_find_pdf", { id: "s1", title: "A paper", through: "many" }, "w")) as { savedPage?: boolean; browserRoute: { message: string } };
     expect(keepPage).toHaveBeenCalledWith("w", "s1", page, "A paper");
     expect(result.savedPage).toBe(true);

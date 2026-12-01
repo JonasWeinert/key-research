@@ -4,7 +4,7 @@
 // host the user's keys and Settings over its IPC channel (`web_options`, see services/setup.ts).
 import type { AppSettings } from "../app-settings";
 import type { WebResult } from "../../../../../../../plugins/org.key.web/ui/web-hits";
-import { browserRouteMessage, type AccessRoute, type BrowserRouteResult } from "../access-route";
+import type { AccessRouteSeam, BrowserRouteResult } from "../../../../../../../plugins/org.key.access/main/api";
 
 type Invoke = (command: string, args: Record<string, unknown>, workspaceId: string, options?: { binary?: Uint8Array }) => Promise<any>;
 
@@ -25,8 +25,9 @@ export class WebSearch {
       emit: (event: string, value?: unknown) => void;
       /** The library to ask when the caller named none (web search needs no particular one). */
       anyWorkspace: () => string | undefined;
-      /** Fetching through the person's browser, once it is set up (main/access-route.ts). */
-      accessRoute?: () => AccessRoute | undefined;
+      /** Fetching through the institution and the person's browser: org.key.access's seam, none while
+       *  it is off (plugins/org.key.access/main). */
+      accessRoute?: () => AccessRouteSeam | undefined;
       /** Makes the PDF at `path` a library source's file (the library keeps its own copy). */
       attachPdf?(workspaceId: string, sourceId: string, path: string, title: string): Promise<void>;
       /** No PDF came through the person's browser: the article's page as it showed there
@@ -69,8 +70,8 @@ export class WebSearch {
     return route.fetch(workspaceId, result.url, { interactive: through === "one", title: typeof title === "string" ? title : "" }).catch(() => undefined);
   }
   /** What the browser route left to say about a PDF it did not bring. */
-  private static notFetched(fetched: Exclude<BrowserRouteResult, { status: "fetched" }>) {
-    return { reason: fetched.reason, browser: fetched.browser, message: browserRouteMessage(fetched) };
+  private notFetched(fetched: Exclude<BrowserRouteResult, { status: "fetched" }>) {
+    return { reason: fetched.reason, browser: fetched.browser, message: this.deps.accessRoute?.()?.message(fetched) ?? "" };
   }
 
   /** Find PDF for a library source: attached by the host, or fetched through the browser and
@@ -87,7 +88,7 @@ export class WebSearch {
       // The page the browser showed is saved with the source; said only when it was.
       const page = "page" in fetched ? fetched.page : undefined;
       const saved = page && typeof rest.id === "string" && this.deps.keepPage ? await this.deps.keepPage(workspaceId, rest.id, page, typeof title === "string" ? title : "").catch(() => false) : false;
-      result = { ...result, ...(saved ? { savedPage: true } : {}), browserRoute: WebSearch.notFetched(saved ? fetched : { ...fetched, page: undefined }) };
+      result = { ...result, ...(saved ? { savedPage: true } : {}), browserRoute: this.notFetched(saved ? fetched : { ...fetched, page: undefined }) };
       if (saved) this.deps.emit("library-changed");
     }
     if (result?.status === "attached") this.deps.emit("library-changed");
@@ -102,7 +103,7 @@ export class WebSearch {
     const fetched = await this.throughBrowser(result, workspaceId, through, rest.title);
     if (fetched?.status === "fetched") return { ...result, status: "downloaded", path: fetched.path, mime: "application/pdf", via: "browser", browser: fetched.browser, url: fetched.from || result.url };
     // A review's record keeps no page here: the review's own browser saves one when asked.
-    return fetched ? { ...result, browserRoute: WebSearch.notFetched({ ...fetched, page: undefined }) } : result;
+    return fetched ? { ...result, browserRoute: this.notFetched({ ...fetched, page: undefined }) } : result;
   }
 
   /** Adds a work (looked up by its DOI first, when it has one) as the search page does. */

@@ -109,13 +109,17 @@
   const lines = (el) => {
     const kids = [...el.children].filter(visible);
     if (kids.length < 2) return 1;
-    const tops = [];
+    // A child on a new line sits wholly below another; a short action beside a two-line title
+    // block (top-aligned) shares its line.
+    const rows = [];
     for (const k of kids) {
       const r = k.getBoundingClientRect();
       const mid = r.top + r.height / 2;
-      if (!tops.some((t) => Math.abs(t - mid) < Math.max(6, r.height / 2))) tops.push(mid);
+      const row = rows.find((t) => Math.abs(t.mid - mid) < Math.max(6, r.height / 2) || (r.top < t.bottom - 2 && r.bottom > t.top + 2));
+      if (row) (row.top = Math.min(row.top, r.top)), (row.bottom = Math.max(row.bottom, r.bottom));
+      else rows.push({ mid, top: r.top, bottom: r.bottom });
     }
-    return tops.length;
+    return rows.length;
   };
 
   function layout(rootSel) {
@@ -180,7 +184,21 @@
       return false;
     };
     const controls = all.filter((el) => el.matches(INTERACTIVE) && inRoot(el));
-    const rects = controls.map((el) => el.getBoundingClientRect());
+    // What is drawn of a control: its box cut by every ancestor that clips (a card scrolled
+    // under a list's edge is hidden there, not painted over the button below the list).
+    const drawn = (el) => {
+      const r = el.getBoundingClientRect();
+      let { left, top, right, bottom } = r;
+      for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) {
+        const s = getComputedStyle(n);
+        if (s.overflowX === "visible" && s.overflowY === "visible") continue;
+        const c = n.getBoundingClientRect();
+        if (s.overflowX !== "visible") (left = Math.max(left, c.left)), (right = Math.min(right, c.right));
+        if (s.overflowY !== "visible") (top = Math.max(top, c.top)), (bottom = Math.min(bottom, c.bottom));
+      }
+      return { left, top, right: Math.max(left, right), bottom: Math.max(top, bottom) };
+    };
+    const rects = controls.map(drawn);
     for (let i = 0; i < controls.length && i < 600; i++) {
       for (let j = i + 1; j < controls.length && j < 600; j++) {
         const a = controls[i], b = controls[j];

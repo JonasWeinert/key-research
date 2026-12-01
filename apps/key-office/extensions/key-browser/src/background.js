@@ -326,7 +326,9 @@ async function uiRequest(message) {
     let site = ""; try { site = new URL(tab.url).origin; } catch {}
     const defaults = KeyBrowser.settings(settings);
     return { ...await panel.state(tab.id), documentSettings: KeyBrowser.documentSettings(documentSettings[KeyBrowser.documentKey(tab.url)]), tab: { id: tab.id, url: tab.url, title: tab.title, favIconUrl: tab.favIconUrl },
-      captures: await capturesFor(tab), captureChoice: KeyBrowser.captureChoice(KeyBrowser.capturePreferences(capturePreferences), site, { fullText: defaults.fullText, transcript: defaults.transcript, readingList: defaults.saveTo === "readingList" }) };
+      captures: await capturesFor(tab), captureChoice: KeyBrowser.captureChoice(KeyBrowser.capturePreferences(capturePreferences), site, { fullText: defaults.fullText, transcript: defaults.transcript, readingList: defaults.saveTo === "readingList" }),
+      // Key's reading list turned off: the panel saves to the library only and offers no choice.
+      ...(await readingListOn() ? {} : { readingListOff: true }) };
   }
   if (["search", "cite"].includes(message.keyUi)) {
     const payload = message.keyUi === "search" ? { query: message.query, workspaceId: message.workspaceId } : { ids: message.ids, workspaceId: message.workspaceId, ...(message.items ? { items: message.items } : {}), ...(message.style ? { style: message.style } : {}), ...(message.locale ? { locale: message.locale } : {}) };
@@ -341,6 +343,7 @@ async function uiRequest(message) {
     const info = paired ? await key("/info").then(r => r.ok ? r.json() : null).catch(() => null) : null;
     const { settings } = await api.storage.local.get("settings");
     const { recent } = await api.storage.local.get("recent");
+    if (info) readingListKnown = { at: Date.now(), on: info.readingList !== false };
     return { paired, connected: !!info, canClip: !!info?.canClip, canCite: !!info?.canCite, workspace: info?.workspace, themeCss: KeyBrowser.themeCss(info?.theme), settings: KeyBrowser.settings(settings), recent: KeyBrowser.recentClips(recent) };
   }
   if (message.keyUi === "settings") {
@@ -902,6 +905,15 @@ async function pillPreview(tab, enrich = false) {
   await api.storage.session.set({ pillCache: Object.fromEntries([...kept, [address, record]]) });
   return record;
 }
+/** Whether Key's reading list is on (its plugin, org.key.reading): Key's /info says so; an older
+ * Key does not, and has it. Asked again after half a minute. */
+let readingListKnown = { at: 0, on: true };
+async function readingListOn() {
+  if (Date.now() - readingListKnown.at < 30_000) return readingListKnown.on;
+  const info = await key("/info").then(r => r.ok ? r.json() : null).catch(() => null);
+  readingListKnown = { at: Date.now(), on: info?.readingList !== false };
+  return readingListKnown.on;
+}
 async function pillState(tab, facts) {
   const { settings: raw } = await api.storage.local.get("settings"), settings = KeyBrowser.settings(raw);
   const { pillSnooze = {} } = await api.storage.local.get("pillSnooze");
@@ -923,7 +935,7 @@ async function pillState(tab, facts) {
   const capture = (await capturesFor(tab))[0];
   // Plugins' pill actions, only where the page already went to Key (never for a video by address).
   const pluginActions = !preview ? [] : (await contributionsFor(tab.url)).plugins.flatMap(p => (p.pageActions ?? []).filter(a => a.placement === "pill").map(a => ({ pluginId: p.id, id: a.id, title: a.title })));
-  return { show: true, category, pdf: !!preview?.pdfUrl, ...(pluginActions.length ? { pluginActions } : {}), ...(preview?.match ? { inLibrary: preview.match } : {}), ...(capture ? { capture } : {}), ...(Number.isFinite(pillPositions[siteOf(tab.url)]) ? { position: pillPositions[siteOf(tab.url)] } : {}) };
+  return { show: true, category, pdf: !!preview?.pdfUrl, ...(await readingListOn() ? {} : { readingListOff: true }), ...(pluginActions.length ? { pluginActions } : {}), ...(preview?.match ? { inLibrary: preview.match } : {}), ...(capture ? { capture } : {}), ...(Number.isFinite(pillPositions[siteOf(tab.url)]) ? { position: pillPositions[siteOf(tab.url)] } : {}) };
 }
 async function pillDo(tab, op) {
   if (!["add", "readingList", "transcript", "readPdf"].includes(op)) throw Error("Unknown action");
