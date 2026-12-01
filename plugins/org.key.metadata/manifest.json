@@ -7,7 +7,7 @@
     "id": "org.key",
     "name": "Key"
   },
-  "description": "Identifies sources and keeps their metadata current: OpenAlex and Crossref lookups, Update metadata, retraction notices and site icons.",
+  "description": "Identifies sources and keeps their metadata current.",
   "license": "LicenseRef-Key",
   "layer": "core",
   "keyApi": "^0.1",
