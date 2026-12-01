@@ -125,7 +125,8 @@ function BoardCardFields({ properties, row, refs }: { properties: DatabaseColumn
     }
     if (property.type === "checkbox") { if (value) lines.push(<span className="key-db-board-property" key={property.id} title={property.name}><Icon name="check" size={12} />{property.name}</span>); continue; }
     const text = displayCell(property, row, refs);
-    if (text) lines.push(<span className="key-db-board-property" key={property.id} title={`${property.name}: ${text}`}>{text}</span>);
+    // A bare "20" or "0.18" says nothing: each value carries its field's name.
+    if (text) lines.push(<span className="key-db-board-property" key={property.id} title={`${property.name}: ${text}`}><span className="key-db-board-field">{property.name}</span><span className="key-db-board-value">{text}</span></span>);
   }
   return <>{!!pills.length && <span className="key-db-board-pills">{pills}</span>}{lines}</>;
 }

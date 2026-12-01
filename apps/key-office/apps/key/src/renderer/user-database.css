@@ -695,6 +695,10 @@
 .key-db-board-pills .key-db-option-pill { flex: 0 1 auto; min-width: 0; margin: 0; }
 .key-db-board-card > .key-db-board-property { display: flex; align-items: center; gap: 4px; max-width: 100%; color: var(--kx-text-2); font: var(--kx-font-size-small)/16px var(--kx-font); }
 .key-db-board-card > .key-db-board-property svg { flex: none; color: var(--kx-accent); }
+.key-db-board-card > .key-db-board-property { align-self: stretch; }
+.key-db-board-property > .key-db-board-field { flex: 0 1 auto; min-width: 2em; color: var(--kx-text-3); }
+.key-db-board-property > .key-db-board-value { flex: 0 0 auto; max-width: 70%; color: var(--kx-text-2); font-variant-numeric: tabular-nums; }
+.key-db-board-card .key-db-board-property > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .key-ui-root .key-db-board-add.kui-button[data-size] { margin: 0 8px 8px; padding: 0 8px; height: 32px; border-radius: var(--kx-radius-sm); }
 .key-ui-root .key-db-board-add.kui-button[data-size]:hover { background: var(--kx-fill); }
 
