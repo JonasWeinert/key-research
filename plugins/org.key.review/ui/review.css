@@ -3257,7 +3257,7 @@ td.kx-rv-roles {
     flex: 1 1 0;
     min-width: 0;
   }
-  .kx-rv-records-main > * {
+  .kx-rv-records-main > :is(.kx-rv-filters, .kx-rv-bulk, .kx-rv-table-head) {
     flex: none;
   }
   td > .kx-rv-pill {
