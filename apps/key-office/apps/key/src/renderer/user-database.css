@@ -738,3 +738,13 @@
 .key-db-timeline-title-head,
 .key-db-timeline-ticks span { padding-block: 0; line-height: calc(var(--kx-row-h-table-head) + 2px); }
 .key-db-timeline-bar { height: calc(var(--kx-row-h-table) - 6px); }
+/* A mode with solid capsules (Dense) fills option pills with their hue, labelled in solid-ink. */
+:root[data-kx-capsules="solid"] .key-db-option-pill {
+  background: var(--db-option-solid, var(--db-option-color, var(--kx-capsule-grey)));
+  color: var(--kx-capsule-solid-ink);
+  font-weight: var(--kx-weight-medium);
+}
+:root[data-kx-capsules="solid"] .key-db-option-pill[data-color="red"] { --db-option-solid: var(--kx-capsule-red); }
+:root[data-kx-capsules="solid"] .key-db-option-pill[data-color="orange"] { --db-option-solid: color-mix(in srgb, var(--kx-capsule-amber), var(--kx-capsule-red)); }
+:root[data-kx-capsules="solid"] .key-db-option-pill[data-color="yellow"] { --db-option-solid: var(--kx-capsule-amber); }
+:root[data-kx-capsules="solid"] .key-db-option-pill[data-color="green"] { --db-option-solid: var(--kx-capsule-green); }

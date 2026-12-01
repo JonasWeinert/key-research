@@ -44,17 +44,8 @@
   color: var(--kx-kind-ink);
   box-shadow: none;
 }
-/* Status capsules filled with their hue and labelled in solid-ink (default: tinted, in ink).
-   Database select and status options, and the kit's toned badges. */
-:root[data-kx-capsules="solid"] .key-db-option-pill {
-  background: var(--db-option-solid, var(--db-option-color, var(--kx-capsule-grey)));
-  color: var(--kx-capsule-solid-ink);
-  font-weight: var(--kx-weight-medium);
-}
-:root[data-kx-capsules="solid"] .key-db-option-pill[data-color="red"] { --db-option-solid: var(--kx-capsule-red); }
-:root[data-kx-capsules="solid"] .key-db-option-pill[data-color="orange"] { --db-option-solid: color-mix(in srgb, var(--kx-capsule-amber), var(--kx-capsule-red)); }
-:root[data-kx-capsules="solid"] .key-db-option-pill[data-color="yellow"] { --db-option-solid: var(--kx-capsule-amber); }
-:root[data-kx-capsules="solid"] .key-db-option-pill[data-color="green"] { --db-option-solid: var(--kx-capsule-green); }
+/* Status capsules filled with their hue and labelled in solid-ink (default: tinted, in ink): the
+   kit's toned badges here; database options in user-database.css, review pills in the plugin. */
 :root[data-kx-capsules="solid"] .kui-badge[data-tone]:not([data-tone="info"]) {
   border-color: transparent;
   background: var(--kx-capsule-grey);
