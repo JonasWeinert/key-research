@@ -382,7 +382,9 @@ impl Review {
                     Some(tool) => spec.databases.rob.get(&tool).cloned().ok_or_else(|| format!("{tool} is not set up"))?,
                     None => spec.databases.records.clone(),
                 };
-                json!(dbs.store().database_cell_history(&db, arg::<Option<String>>(a, "rowId")?.as_deref(), None)?)
+                // Its cells' changes (rows coming and going are the audit trail's, not this list's).
+                let history = dbs.store().database_cell_history(&db, arg::<Option<String>>(a, "rowId")?.as_deref(), None)?;
+                json!(history.into_iter().filter(|h| h.column_id != key_store::databases::ROW_HISTORY).collect::<Vec<_>>())
             }
             "review_prisma" => json!(prisma::counts(dbs, &self.spec(a)?)?),
             "review_extraction_create" => {
