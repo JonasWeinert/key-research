@@ -198,6 +198,8 @@ export class BrowserBridge {
   }
 
   private saving: Promise<void> = Promise.resolve();
+  /** Resolves once every queued save of the paired browsers has reached the disk. */
+  saved(): Promise<void> { return this.saving; }
   /** One write after the other (a pairing and its first poll both save). */
   private save() {
     const write = async () => {
