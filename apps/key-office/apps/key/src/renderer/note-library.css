@@ -127,11 +127,6 @@
 .kx-note-library-search .kx-search kbd {
   display: none;
 }
-.kx-note-library-chips .kx-kind-chips {
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
 .kx-note-library-chips .kx-kind-chips button {
   flex: none;
   padding: 0 8px;

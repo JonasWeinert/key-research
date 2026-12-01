@@ -98,10 +98,24 @@
 }
 .kx-web-reader-title {
   display: flex;
+  flex: 0 1 auto;
   align-items: baseline;
   gap: 8px;
-  min-width: 0;
+  min-width: 48px;
   overflow: hidden;
+}
+.kx-web-reader-bar > .kx-web-reader-tools {
+  flex: 0 1 auto;
+  gap: 2px;
+  min-width: 64px;
+}
+.kx-web-reader-tools > .kx-web-reader-live {
+  margin-left: 6px;
+  padding-left: 6px;
+  box-shadow: inset 0.5px 0 0 var(--kx-line-strong);
+}
+.kx-web-reader-action {
+  white-space: nowrap;
 }
 .kx-web-reader-title strong {
   overflow: hidden;

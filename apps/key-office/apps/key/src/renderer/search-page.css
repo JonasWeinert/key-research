@@ -14,7 +14,7 @@
   width: 100%;
   max-width: 860px;
   margin: 0 auto;
-  padding: 28px clamp(16px, 5vw, 56px) 8px;
+  padding: 28px clamp(16px, 5cqi, 56px) 8px;
   box-sizing: border-box;
 }
 .kx-search-page-head h1 {
@@ -26,10 +26,14 @@
   width: 100%;
 }
 .kx-search-page-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
   gap: 8px;
+}
+.kx-search-page-bar > [data-ovf-item="kinds"] {
+  flex: 1 1 auto;
+  margin-right: auto;
+}
+.kx-search-page-bar > [data-ovf-item="kinds"] > .kx-kind-chips {
+  flex: 0 1 auto;
 }
 .kx-search-page-bar .kx-segmented button {
   width: auto;
@@ -48,7 +52,7 @@
   width: 100%;
   max-width: 860px;
   margin: 0 auto;
-  padding: 0 clamp(16px, 5vw, 56px) 48px;
+  padding: 0 clamp(16px, 5cqi, 56px) 48px;
   box-sizing: border-box;
   outline: none;
 }
@@ -71,7 +75,6 @@
 
 .kx-kind-chips {
   display: flex;
-  flex-wrap: wrap;
   gap: 4px;
 }
 .kx-kind-chips button {
@@ -99,7 +102,7 @@
 .kx-kind-chips button:disabled {
   opacity: 0.45;
 }
-.kx-kind-chips .kx-count {
+.kx-kind-chips :is(.kx-count, .kui-chip-count) {
   color: inherit;
   opacity: 0.75;
   font-variant-numeric: tabular-nums;
@@ -186,7 +189,7 @@
   overflow-x: auto;
   scrollbar-width: none;
 }
-.kx-palette-chips .kx-kind-chips button {
+.kx-palette-chips .kx-kind-chips .kui-chip {
   flex: none;
   padding: 0 8px;
 }
