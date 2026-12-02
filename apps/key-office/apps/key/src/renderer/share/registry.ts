@@ -12,6 +12,7 @@ import type { IconName } from "../icons";
 import type { ItemLink } from "../item-link";
 import type { ShareTarget as ShareTargetContribution } from "@key/plugin-api";
 import { ContributionPoint, type PluginId } from "../contributions/registry";
+import { provideSeam, SHELL_SHARE_TARGETS, type ShellShareTargets } from "../contributions/seams";
 
 /** What a Share popover is for: one view's content, or a selection of items. */
 export type ShareKind =
@@ -97,6 +98,8 @@ export type ShareProvider = (target: ShareTarget) => ShareContribution | undefin
  *  for one kind carries the when-condition `share.kind == '<kind>'`; a generic one ("*") none.
  *  First-party providers describe their actions in-process. */
 export const shareTargets = new ContributionPoint<ShareTargetContribution, ShareProvider>("shareTargets", (d) => d.id, (d) => (d.when ? 0 : 1));
+// Settings › Plugins lists them (`org.key.shell.share-targets`), never importing this module.
+provideSeam<ShellShareTargets>("org.key.shell", SHELL_SHARE_TARGETS, { shareTargets });
 const registered = new Set<() => void>();
 let count = 0;
 

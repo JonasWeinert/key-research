@@ -3,7 +3,6 @@ import { libraryAction } from "./actions-library";
 import { registerRemoteCommands } from "./commands/remote-commands";
 import type { CommandMetadata } from "./commands/registry";
 import { activeSurface } from "./commands/surface-commands";
-import { activeEditorKind } from "./commands/editor-commands";
 import { installVim } from "./commands/navigation";
 import { installVimEditing } from "./vim/controller";
 import ShortcutHints from "./commands/ShortcutHints";
@@ -11,7 +10,7 @@ import ShortcutHints from "./commands/ShortcutHints";
 // Copy Citation, Send to… and the shortcut list. Commands act on what is selected
 // (library rows, canvas cards) or else on the focused pane's item.
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { commandRegistry } from "./commands/registry";
+import { activeEditorKind, commandRegistry } from "./commands/registry";
 import { commandSpec, paletteCommands } from "./commands/catalog";
 import { setEffectiveKeymap } from "./contributions/shortcuts";
 import { currentPlatform } from "./commands/keys";

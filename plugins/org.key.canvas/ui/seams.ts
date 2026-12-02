@@ -2,10 +2,11 @@
 // the library's item dragging, drops and links (`org.key.library.items`), and the notes'
 // editor (`org.key.notes.editing`). With the library off, cards can't be dragged out, drops
 // from outside are not imported and links are not drawn. With notes off, note cards show their
-// text, unedited, and come back as notes when it is on again. Item links and plain text are the
-// shell's.
+// text, unedited, and come back as notes when it is on again. Item links, plain text and the
+// search palette that adds to the canvas (`org.key.shell.palette`) are the shell's.
 import { createElement, useMemo } from "react";
-import { seam, useSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
+import { seam, SHELL_PALETTE, useSeam, type ShellPalette } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
+import type { PaletteProps } from "../../../apps/key-office/apps/key/src/renderer/Palette";
 import type { LibraryItems } from "../../org.key.library/ui/index";
 import type { NotesEditing, NoteEditorProps } from "../../org.key.notes/ui/api";
 import type { DraggedItem } from "../../../apps/key-office/apps/key/src/renderer/item-link";
@@ -37,4 +38,11 @@ export function NoteEditor(props: Omit<NoteEditorProps, "searchSources" | "resol
   const editing = useSeam<NotesEditing>("org.key.notes.editing");
   if (editing && props.searchSources && props.resolveSource && props.onOpenSource) return createElement(editing.NoteEditor, props as NoteEditorProps);
   return createElement("p", { className: `kx-note-plain ${props.className ?? ""}` }, markdownToPlainText(props.value));
+}
+
+/** The shell's search palette (`org.key.shell.palette`), to add notes, sources and pages to the
+ *  canvas: the shell provides it as it starts, so a canvas tab never imports the shell's modules. */
+export function Palette(props: PaletteProps) {
+  const shell = useSeam<ShellPalette>(SHELL_PALETTE);
+  return shell ? createElement(shell.Palette, props) : null;
 }

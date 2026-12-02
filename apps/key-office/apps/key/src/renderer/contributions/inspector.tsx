@@ -26,6 +26,11 @@ export const inspectorSections = new ContributionPoint<InspectorSection, (cx: In
 /** Adds an inspector section owned by `owner`; returns the function that takes it away. */
 export const contributeInspectorSection = (owner: PluginId, section: InspectorSection, render: (cx: InspectorContext) => ReactNode) => inspectorSections.contribute(owner, section, render);
 
+/** The window event a document editor's File › Info (and Key's Document Info) sends: the shell
+ *  opens the inspector on the document (its Document section). Here, beside the sections, so a
+ *  lazily loaded editor reaches it without the shell's own modules. */
+export const SHOW_DOCUMENT_INFO = "key:show-document-info";
+
 /** The context keys an inspector section's when-condition sees. */
 export const inspectorWhenContext = ({ item, info, documentViewId }: InspectorContext): WhenContext => ({
   "item.kind": item.kind,

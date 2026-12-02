@@ -9,10 +9,14 @@ import type { Found, SearchOptions } from "../../../../../../plugins/org.key.sea
 import type { FindState } from "../../../../../../plugins/org.key.search/ui/global-search";
 import type { PaletteSearch, PaletteSearchArgs } from "../../../../../../plugins/org.key.search/ui/palette-search";
 import { SEARCH_OFF, useSearchPalette } from "./contributions/search";
+import { provideSeam, SHELL_PALETTE, type ShellPalette } from "./contributions/seams";
 import { fuzzyScore } from "./fuzzy";
 // Its command rows are found rows (.kx-found-*), drawn whether Search is on or off.
 import "./search-sections.css";
 import "./palette.css";
+
+// A canvas adds items with it (`org.key.shell.palette`), never importing this module.
+provideSeam<ShellPalette>("org.key.shell", SHELL_PALETTE, { Palette });
 
 export interface Command {
   id: string;

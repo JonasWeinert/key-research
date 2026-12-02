@@ -112,6 +112,13 @@ registration entry rather than an import.
   bare imports resolve through the app's `tsconfig.json` paths and Vite's `dedupe`. CSS is
   imported by the component that uses it; keep the import order of moved files (it sets the
   cascade).
+- A lazily loaded part (a tab's page, an editor) never imports an app module that only the
+  shell's start-up imports: Rollup would put that module in the shell's entry chunk and a PDF
+  tab, which loads plugin-index, would reach the shell through it. It takes such things from a
+  module plugin-index also loads (the contribution points, the command registry with the
+  editors' `registerEditorCommands`, `SHOW_DOCUMENT_INFO` in `contributions/inspector.tsx`) or
+  through the shell's seams (`org.key.shell.palette`, `org.key.shell.share-targets`, in
+  `contributions/seams.ts`). The renderer build fails otherwise (`entry-isolation-plugin.ts`).
 
 ## 5. Main
 
