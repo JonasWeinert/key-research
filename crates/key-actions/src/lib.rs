@@ -29,6 +29,7 @@ pub mod library;
 pub mod links;
 pub mod lookups;
 pub mod main_workspace;
+pub mod models;
 pub mod mutations;
 pub mod projects;
 pub mod properties;

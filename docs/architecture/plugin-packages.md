@@ -642,35 +642,32 @@ network), the shapes the host answers with (`shared/web-search.ts` is `ui/web-hi
 
 A core package, switchable as §20 sets out. Moved: main's AI service (`main/ai/client.ts`,
 `providers.ts`, `service.ts` are `main/`, its tests `tests/client.test.ts`), Key Settings › AI
-assistant (`AiSetup`, a contributed page after Services & API keys), the on-device models' group
-(`models-ui`), download card and sidebar line (`model-progress`), and their help texts
-(`ui/help.ts`). Onboarding's model choice keeps its own small stylesheet (`onboarding-models.css`).
+assistant (`AiSetup`, a contributed page after Services & API keys) and its help texts
+(`ui/help.ts`).
 
-- **Actions.** Seventeen person-only `ai.*` actions (`"target": "main"`): `ai.status`,
-  `.estimateCost`, `.describeFormula`, `.suggestTagMerges`; the provider settings `ai.providers`,
-  `.choose`, `.setKey`, `.removeKey`, `.setBaseUrl`, `.setModel`, `.test`, `.models`,
-  `.openKeyPage`, which are also `shellOnly` (Key Settings, never a view); and the on-device
-  models' `ai.localModels.list`, `.download`, `.remove`, `.import`, which run the host's
-  `store_model*` commands. `main/plugin.ts` maps each to what answered the raw command before
-  (`AI_COMMANDS`, `MODEL_COMMANDS`); the renderer calls them from `ui/actions.ts`.
+- **Actions.** Thirteen person-only `ai.*` actions (`"target": "main"`): `ai.status`,
+  `.estimateCost`, `.describeFormula`, `.suggestTagMerges`; and the provider settings
+  `ai.providers`, `.choose`, `.setKey`, `.removeKey`, `.setBaseUrl`, `.setModel`, `.test`,
+  `.models`, `.openKeyPage`, which are also `shellOnly` (Key Settings, never a view).
+  `main/plugin.ts` maps each to what answered the raw command before (`AI_COMMANDS`); the renderer
+  calls them from `ui/actions.ts`.
 - **Keys.** They stay in the kernel's sealed secret store. Main lends the plugin
   `org.key.shell.ai`: the settings file where it always was (`<userData>/ai-settings.json`, so
   nothing is lost), the store limited to `ai:<provider>` names (anything else throws), the
   browser and the status bar. The renderer sees whether a key is set and its last four characters.
 - **Seams it provides.** `org.key.ai.completion` (main: `ask`, `status`, `ready`, `cost`), now
-  provided by the plugin itself, so it leaves with it; `org.key.ai.assist` (renderer: status,
-  costs, a drafted formula, tag merges) for databases' formula builder and fill's sheet and cells;
-  `org.key.ai.models` (`LocalModels` for Settings › Search & indexing, `ModelDownloadCard` for Home
-  and the library), types in `ui/api.ts`.
-- **Stayed.** `crates/key-models` and the host's `models_commands.rs`: search and PDF analysis link
-  the model store to find and load their models and start their own downloads (see the tracker).
-  The model card's styles are the shell's (`native.css`), as before.
+  provided by the plugin itself, so it leaves with it; and `org.key.ai.assist` (renderer: status,
+  costs, a drafted formula, tag merges) for databases' formula builder and fill's sheet and
+  cells, types in `ui/api.ts`.
+- **Not AI's: the on-device models.** They serve search and PDF analysis, not AI providers, so they
+  are the kernel's model store (§26) and keep running, with their settings, card and sidebar line,
+  while this plugin is off.
 - **Turned off.** Its actions are refused and main's handlers and `org.key.ai.completion` go;
-  Settings › AI assistant, the models group, the model card and sidebar line leave; a formula has
-  no "Describe it in words"; fill's sheet says AI providers is turned off for AI recipes (rule
-  recipes run), its driver and the review's AI actions answer the same, and the review draws no AI
-  buttons. Keys and `ai-settings.json` stay. On again, all of it returns. Tests:
-  `tests/disable.test.tsx` (4) and `crates/key-kernel/tests/ai_package.rs` (2).
+  Settings › AI assistant leaves; a formula has no "Describe it in words"; fill's sheet says AI
+  providers is turned off for AI recipes (rule recipes run), its driver and the review's AI actions
+  answer the same, and the review draws no AI buttons. Keys and `ai-settings.json` stay. On again,
+  all of it returns. Tests: `tests/disable.test.tsx` (4) and `crates/key-kernel/tests/ai_package.rs`
+  (2).
 
 ## 24. org.key.files (core)
 
@@ -778,14 +775,55 @@ no longer import a plugin's file. Main's half (`main/plugin.ts`) tells running h
 options (automatic lookups, polite-pool address, the OpenAlex key) when the plugin starts. A Help
 topic (`metadata`, `ui/help.ts`); the sheet's and the notice's explanations stay the shell's.
 
-Turned off: its actions and commands are refused; the worker and the retraction recheck end; no
+Turned off: its actions and commands are refused; its two jobs leave the scheduler; no
 icon is fetched; a page preview uses the page alone (no registry lookup, no icon); Find PDF goes
 without the PDF address and access says none; the references' resolver asks nothing; review's
 OpenAlex requests through `metadata.openalex` are refused. Sources keep their fields, flags, notices
 and icons; the source page shows the notice without Dismiss and no OpenAlex row when nothing was
-found. On again, main re-sends the options and the worker starts with the host's next wake.
+found. On again, main re-sends the options and the jobs are back on the ledger.
 
-## 26. org.key.citations
+Background work is the kernel scheduler's (the follow-up): two manifest jobs, both `grace: "none"`
+so they keep the old threads' timing. `lookups` (`metadata.lookups.run`, every 30 s) looks sources
+up one at a time for up to 15 seconds a run and answers its own pace (`nextRunInMs`): a second
+while more waits or something asked meanwhile, four seconds while older PDFs wait, else 30; a run
+with nothing to do answers after one query. A source added, edited or opened asks for a run now:
+the plugin's `Lookups::wake` calls the host's `scheduler.jobs` `runNow`, the host emits
+`scheduler.job.run` and main passes it to the kernel as the plugin's `scheduler.job.run`
+(`scheduler-bridge.ts`); one request is outstanding at a time, and a wake during a run makes that
+run ask for the next at once. Without the kernel's ledger (a host on its own, tests) the plugin
+runs once on a thread instead. `retractions` (`metadata.retraction.recheck`, first after 120 s,
+then its own pace: 30 s while DOIs are due, half an hour once none is, five minutes while lookups
+are off or indexing is busy) rechecks up to 25 DOIs a run. Both show in the activity monitor and
+pause there. The Update metadata sheet is as tall as what it lists (its frame had
+`.key-ui-root`'s full height).
+
+## 26. The on-device model store (a kernel service)
+
+The models search and PDF analysis run on this Mac (the search, reader search and PDF layout
+models) are kept by a kernel service, as safe HTTP is: `crates/key-models`, owned by
+`org.key.kernel` (`owns.crates`). Search (`key-embed`, `key-semantic-search`) and PDF analysis
+(the host's layout helper and indexer) find, request, download and load their models through it
+and read its progress; nothing of it belongs to a plugin that can be turned off.
+
+- **Scheduling.** A download the store starts by itself (on first need, or a retry) runs through
+  the kernel's scheduler: `key_models::set_scheduler`, which the host sets at start
+  (`models_commands::schedule_downloads`), runs each attempt in a background slot of the kernel's
+  ledger (`scheduler_host::background`), booked to the plugin the model serves
+  (`key_models::used_by`: the search models to org.key.search, the layout model to org.key.pdf), so
+  it waits while that plugin is paused, under battery or load. One the person asks for (Download,
+  Retry in Settings) starts at once. Tested in key-models
+  (`automatic_downloads_go_through_the_kernels_scheduler_and_the_persons_start_at_once`).
+- **Actions.** The kernel's `models.list`, `.download`, `.remove`, `.import` (key-actions
+  `models.rs`, owned by `org.key.kernel` as `models.*`), over the host's `store_models` and
+  `store_model_*` commands (`models_commands.rs`). They are in the public catalogue
+  (`docs/api`: 715 actions and tools).
+- **UI.** The shell's: Settings › Search & indexing's "On-device models" group (`models-ui.tsx`,
+  `models.css`), the download card on Home and in the library (`model-progress.tsx`), Onboarding's
+  choice, and the sidebar's model line, contributed by search (`renderer/plugins/search.tsx`).
+  Their help texts (`model.download`, `model.sources`) are the shell's. All of it stays with AI
+  providers off (`settings-search-ai-off` specimen).
+
+## 27. org.key.citations
 
 A core package, switchable as §20 sets out. Moved: `key-cite` (the CSL engine, styles, public
 citation links, the reference check) and `key-biblio` (every bibliography format, import and

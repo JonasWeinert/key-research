@@ -1981,6 +1981,13 @@
   border-radius: 0;
   box-shadow: none;
 }
+/* A narrow pane: the name column gives way so the value keeps room (a 150px name column left
+   "Add authors" none, and its text pushed the page sideways). */
+@container (max-width: 520px) {
+  .kx-page-properties .kx-field-row {
+    grid-template-columns: minmax(64px, 38%) minmax(0, 1fr) auto;
+  }
+}
 .kx-page-properties .kx-field-row:hover {
   background: var(--kx-fill);
 }

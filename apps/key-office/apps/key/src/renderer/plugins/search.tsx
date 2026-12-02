@@ -1,5 +1,8 @@
-// org.key.search in the renderer: the search tab and the status bar's background-work item.
+// org.key.search in the renderer: the search tab, the status bar's background-work item and the
+// sidebar's line while the on-device search model downloads.
 import { contributeActivityItem } from "../contributions/activity";
+import { contributeHost, type AppHostContext } from "../contributions/hosts";
+import { ModelProgressPill, useModelProgress } from "../model-progress";
 import { contributeView } from "../contributions/views";
 import SearchPage from "../SearchPage";
 import { contributeStatusItem } from "../contributions/status";
@@ -60,3 +63,10 @@ export interface SearchText {
   working: typeof working;
 }
 provideSeam<SearchText>("org.key.search", "org.key.search.text", { Highlight, AnalysisStatus, working });
+
+/** The model is shared by every workspace (the kernel's model store), so any host can report it.
+ *  It is search's, not AI providers': it stays while that plugin is off. */
+function ModelProgressLine({ invoke, workspaceId, workspaces }: AppHostContext) {
+  return <ModelProgressPill progress={useModelProgress(invoke, workspaceId || workspaces[0]?.id)} />;
+}
+contributeHost("org.key.search", { id: "model-progress", slot: "sidebar.footer", order: 10 }, { render: (cx) => <ModelProgressLine {...cx} /> });

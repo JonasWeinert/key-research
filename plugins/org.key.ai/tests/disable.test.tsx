@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 // Turning org.key.ai off and on (docs/architecture/plugin-packages.md, "Disabling"), in the
-// renderer and main: Key Settings › AI assistant, the sidebar's model line and the seams other areas
-// draw AI through all go at once; a database formula offers no "Describe it in words" and fill's
-// sheet says why an AI recipe cannot run, while rule recipes and Settings › Search & indexing's PDF
-// analysis stay; main's ai.* handlers and the `org.key.ai.completion` seam go, so fill's and the
+// renderer and main: Key Settings › AI assistant and the seam other areas draw AI through go at
+// once; a database formula offers no "Describe it in words" and fill's sheet says why an AI recipe
+// cannot run, while rule recipes stay, and so do the on-device models (the kernel's model store:
+// Settings › Search & indexing's group, the model card and the sidebar's model line); main's ai.* handlers and the `org.key.ai.completion` seam go, so fill's and the
 // review's AI steps say the plugin is off. Keys stay in the secret store, which lends the plugin
 // only its own `ai:` names. Turning it on brings all of it back. The kernel's half is
 // crates/key-kernel/tests/ai_package.rs.
@@ -40,12 +40,12 @@ afterEach(resetPluginsForTest);
 
 const AI = "org.key.ai";
 const surfaces = () => ({
-  hosts: hosts.all().filter((c) => c.owner === AI).map((c) => c.data.id),
   settings: settingsSections("app").some((s) => s.id === "ai"),
   assist: !!seam("org.key.ai.assist"),
-  models: !!seam("org.key.ai.models"),
+  // The sidebar's model line is search's (the kernel's model store), whichever way AI is.
+  modelLine: hosts.all().some((c) => c.data.id === "model-progress" && c.owner === "org.key.search"),
 });
-const ON = { hosts: ["model-progress"], settings: true, assist: true, models: true };
+const ON = { settings: true, assist: true, modelLine: true };
 
 async function draw(element: React.ReactElement) {
   const host = document.createElement("div");
@@ -72,7 +72,7 @@ it("hides every AI surface while it is off and brings them back, in place", asyn
   expect(before.slice(before.indexOf("services"), before.indexOf("services") + 3)).toEqual(["services", "ai", "agent"]);
   await kernelPlugins.setEnabled({ pluginId: AI, enabled: false });
   expect(isPluginEnabled(AI)).toBe(false);
-  expect(surfaces()).toEqual({ hosts: [], settings: false, assist: false, models: false });
+  expect(surfaces()).toEqual({ settings: false, assist: false, modelLine: true });
   // The rest of Settings stays, the agent's page included.
   expect(order()).toEqual(before.filter((id) => id !== "ai"));
   await kernelPlugins.setEnabled({ pluginId: AI, enabled: true });
@@ -128,12 +128,9 @@ it("withdraws main's AI actions and completion seam while off, keeps keys in the
   expect(JSON.stringify(listing)).not.toContain("sk-ant-test-7f3a");
   expect((await plugins.runAction("ai.status", { workspaceId: "w1" })) as object).toMatchObject({ configured: true, provider: "anthropic" });
   expect(plugins.service("org.key.ai.completion")).toBeDefined();
-  expect(await plugins.runAction("ai.localModels.list", { workspaceId: "w1" })).toEqual({ models: [] });
-  expect(invoke).toHaveBeenLastCalledWith("w1", "store_models", {});
 
   await plugins.stateChanged({ id: AI, state: "disabled" });
   await expect(plugins.runAction("ai.status", { workspaceId: "w1" })).rejects.toMatchObject({ failure: { code: "target_unavailable" } });
-  await expect(plugins.runAction("ai.localModels.list", { workspaceId: "w1" })).rejects.toMatchObject({ failure: { code: "target_unavailable" } });
   expect(plugins.service("org.key.ai.completion")).toBeUndefined();
   // Turned off, nothing is lost: the key stays in the secret store.
   expect(keys.get("ai:anthropic")).toBe("sk-ant-test-7f3a");

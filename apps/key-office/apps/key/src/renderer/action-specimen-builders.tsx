@@ -109,7 +109,7 @@ function SettingsWeb({ host }: Props) {
 function SettingsSearch({ host }: Props) {
   return <AppSettings host={host} initial="search" />;
 }
-/** The same page with AI providers turned off: no models group; PDF analysis and indexing stay. */
+/** The same page with AI providers turned off: everything stays, the on-device models included (the kernel's). */
 function SettingsSearchAiOff({ host }: Props) {
   turnOff("org.key.ai");
   return <AppSettings host={host} initial="search" />;

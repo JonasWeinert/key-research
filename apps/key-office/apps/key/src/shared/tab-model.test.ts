@@ -190,6 +190,16 @@ describe("geometry", () => {
     expect(groups[1].x).toBe(sashes[0].x + 6);
     expect(groups[2].x + groups[2].width).toBe(rect.x + rect.width);
   });
+  it("never lays a group out narrower than the minimum, whatever its stored share", () => {
+    const { groups } = layoutGroups([{ id: "a", size: 0.1 }, { id: "b", size: 0.9 }], rect, 3);
+    expect(groups[0].width).toBe(MIN_GROUP_WIDTH);
+    expect(groups[0].width + groups[1].width).toBe(rect.width - 6);
+    const three = layoutGroups([{ id: "a", size: 0.05 }, { id: "b", size: 0.05 }, { id: "c", size: 0.9 }], rect, 3).groups;
+    expect(three.map((g) => g.width).slice(0, 2)).toEqual([MIN_GROUP_WIDTH, MIN_GROUP_WIDTH]);
+    // A window too small for the minimum gives each a fair share.
+    const small = layoutGroups([{ id: "a", size: 0.1 }, { id: "b", size: 0.9 }], { ...rect, width: 406 }, 3).groups;
+    expect(small[0].width).toBe(200);
+  });
   it("drags a sash between two groups only, never below the minimum width", () => {
     const sizes = dragGroupSash([0.5, 0.25, 0.25], 1, 900, 1206, 3);
     expect(sizes[0]).toBe(0.5);

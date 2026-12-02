@@ -25,7 +25,7 @@
   "settings-ai": { "selector": ".kx-settings", "text": "Claude Haiku", "steps": [{ "settle": 300 }] },
   "settings-web": { "selector": ".kx-settings", "text": "Semantic Scholar", "steps": [{ "settle": 300 }] },
   "settings-search": { "selector": ".kx-settings", "text": "Search model", "steps": [{ "settle": 300 }] },
-  "settings-search-ai-off": { "selector": ".kx-settings", "text": "PDF analysis", "steps": [{ "settle": 300 }] },
+  "settings-search-ai-off": { "selector": ".kx-settings", "text": "Search model", "steps": [{ "settle": 300 }] },
   "note-page": { "selector": ".kx-note-shell", "text": "Compare the methods", "steps": [{ "settle": 300 }] },
   "note-off": { "selector": "[data-plugin-off]", "text": "Turn on Notes" },
   "markdown-notes-off": { "selector": ".kx-note-plain-source", "text": "" },

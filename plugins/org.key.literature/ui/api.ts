@@ -16,6 +16,9 @@ export type { Concept, DbConnector, DbQuery, DbRecord, DbSearchApi, QGroup, QNod
 export interface LiteratureEntry {
   openDatabaseSearch(workspaceId: string, text?: string): void;
   DatabasesPill: ComponentType<{ onClick: (e: MouseEvent) => void; pressed?: boolean }>;
+  /** The search picker's "Search literature databases": its words in the Database search tab
+   *  (`onOpen` closes the picker first). On the picker's Online side, and always while web is off. */
+  PickerDatabasesButton: ComponentType<{ workspaceId: string; text: string; onOpen: () => void }>;
 }
 
 /** `org.key.literature.settings`: the database connectors' group in Settings › Services. */

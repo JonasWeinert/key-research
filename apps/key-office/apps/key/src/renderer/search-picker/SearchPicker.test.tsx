@@ -15,7 +15,7 @@ import "../../../../../../../plugins/org.key.web/ui/index";
 const WEB_ROUTES = { "web.providers": "web_providers", "web.search": "web_search", "web.searchCancel": "web_search_cancel", "web.merge": "web_merge", "web.filters": "web_filters" };
 
 // Database search (org.key.literature) lends the picker its way in.
-provideSeam("org.key.literature", "org.key.literature.entry", { openDatabaseSearch: () => {}, DatabasesPill: () => null });
+provideSeam("org.key.literature", "org.key.literature.entry", { openDatabaseSearch: () => {}, DatabasesPill: () => null, PickerDatabasesButton: () => <button type="button" className="kx-picker-databases">Search literature databases</button> });
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 (globalThis as { React?: typeof React }).React = React;

@@ -96,6 +96,22 @@ it("keeps the search page searching the workspace without its Web pill, and asks
   expect(on.pill).toBe(true);
 });
 
+it("keeps the search picker's \"Search literature databases\" (literature's) while web is off", async () => {
+  const { SearchPicker } = await import("../../../apps/key-office/apps/key/src/renderer/search-picker/SearchPicker");
+  const picker = () => draw(<SearchPicker mode="search" invoke={(async () => []) as never} workspaceId="w1" placeholder="Search" start={{ kinds: [], filters: [] }} onClose={() => {}} />);
+  // On: it is on the picker's Online side, which the Library side does not show.
+  expect((await picker()).text).not.toContain("Search literature databases");
+  await kernelPlugins.setEnabled({ pluginId: WEB, enabled: false });
+  const off = await picker();
+  expect(off.text).not.toContain("Online");
+  expect(off.text).toContain("Search literature databases");
+  // Literature off as well: nothing of database search is drawn.
+  await kernelPlugins.setEnabled({ pluginId: "org.key.literature", enabled: false });
+  expect((await picker()).text).not.toContain("Search literature databases");
+  await kernelPlugins.setEnabled({ pluginId: "org.key.literature", enabled: true });
+  await kernelPlugins.setEnabled({ pluginId: WEB, enabled: true });
+});
+
 it("withdraws main's web actions while it is off and runs them again after", async () => {
   const { MainPlugins } = await import("../../../apps/key-office/apps/key/src/main/app-plugins");
   const { default: web } = await import("../main/plugin");

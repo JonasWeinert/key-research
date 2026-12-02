@@ -139,7 +139,7 @@ export default function MetadataUpdateSheet({
                 <div className="kx-metadata-published">
                   <Icon name="book" size={13} />
                   <span>
-                    Published since{p.published.venue ? ` in ${p.published.venue}` : ""}
+                    {p.published.venue ? `Published in ${p.published.venue}` : "Published since"}
                     {p.published.year ? ` (${p.published.year})` : ""} · {p.published.doi}
                   </span>
                   {linked[p.id] || p.published.sourceId ? (
