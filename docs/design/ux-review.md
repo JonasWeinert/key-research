@@ -138,6 +138,7 @@ surfaces. Harness counts before and after batch B are in the tracker's batch B r
 | Databases Explain, Group options, entity popovers (S3) | Fixed (round three) | The query builder's operator, Group options, term editor and suggestions, the database search menu, review's and the shell's database pop-ups take their trigger element, not a `DOMRect` snapshot, so they follow scroll |
 | Remaining fixed-coordinate overlays (S3 sweep) | Fixed (round three) | Shell item menus (references, work card, Quick Look, inbox filter and group), floating work card, PDF rail menu, office colour palette, ribbon popovers and tooltips, the document mini toolbar and the share popover at a pointer moved onto the hook. The hook's flip keeps a popover too tall for either side above or below its anchor (`fallbackStrategy: "bestFit"`) instead of turning it sideways |
 | Note's Library side panel (harness) | Fixed (round three) | The probe tells side panels, docks, the status bar and in-flow lists from pop-ups and does not count them |
+| P0-5 regression: facets wrapping again | Fixed (round three) | `.kx-facet-bar` wraps only when it is not a `ChipRow`; it had relied on the design system's stylesheet loading last |
 | Sheets at full window height | Fixed (round three) | The PDF reader's `.key-ui-root { height: 100% }` is scoped to the reader's root; review loads the reader styles through `org.key.pdf.reading` |
 | P2-5 – P2-8, P2-11, P2-12, P2-15 – P2-18 | Open | Not in batch B's scope |
 
