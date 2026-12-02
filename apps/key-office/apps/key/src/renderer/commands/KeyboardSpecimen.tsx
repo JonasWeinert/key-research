@@ -18,6 +18,8 @@ import "@key/design-system/styles.css";
 import "../design-shell.css";
 import "../native.css";
 import "../menu.css";
+// The test table is a library list (.kx-list), the scroll container its virtual rows need.
+import "../reference-library.css";
 import "./specimen.css";
 const context = () => ({});
 const emptySearch = { titles: [], text: [], meaning: [], counts: {}, all: 0, semantic: false, pending: false };
