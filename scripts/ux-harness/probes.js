@@ -397,8 +397,23 @@
 
   // ── Overlays ──
   const OVERLAY = "[role=menu], [role=listbox], [role=dialog], [role=tooltip], [role=alertdialog], .kx-menu, .kx-popover, [class*=popover], [class*=Popover], [class*=-menu]:not(.kx-menu-heading), [class*=picker], [class*=dropdown], [class*=tooltip], [class*=sheet], [class*=hover-card], [class*=peek]";
+  const POPUP_ROLE = "[role=menu], [role=listbox], [role=dialog], [role=tooltip], [role=alertdialog]";
+  /** A side panel or docked pane, laid over a narrow pane rather than hanging from a control
+   *  (the note's Library panel): a docked panel, or a box flush with its container's left or
+   *  right edge over that container's full height. Part of the layout, not an overlay. */
+  function sidePanel(el, r) {
+    if (el.matches(POPUP_ROLE)) return false;
+    if (el.matches(".kx-dock, .kx-dock-inspector, .kx-edge-dock, .kx-agent-dock, [class*=side-panel], [class*=sidepanel]")) return true;
+    const host = el.offsetParent;
+    if (!host || host === document.body || host === document.documentElement) return false;
+    const c = host.getBoundingClientRect();
+    if (c.height < 120) return false;
+    const flush = Math.abs(r.left - c.left) <= 1 || Math.abs(r.right - c.right) <= 1;
+    const fullHeight = Math.abs(r.top - c.top) <= 1 && Math.abs(r.bottom - c.bottom) <= 1;
+    return flush && fullHeight && r.width < c.width - 24;
+  }
   /** Everything that floats right now: positioned fixed/absolute with a raised z-index or an
-   *  overlay role, visible. Returned as a set of identities. */
+   *  overlay role, visible, and not a side panel. Returned as a set of identities. */
   function floating() {
     const found = [];
     for (const el of document.querySelectorAll("body *")) {
@@ -407,9 +422,10 @@
       const positioned = s.position === "fixed" || (s.position === "absolute" && (parseInt(s.zIndex) || 0) >= 10);
       const role = el.matches(OVERLAY);
       if (!positioned && !role) continue;
-      if (!positioned && role && !el.matches("[role=menu], [role=listbox], [role=dialog], [role=tooltip], [role=alertdialog]")) continue;
+      if (!positioned && role && !el.matches(POPUP_ROLE)) continue;
       const r = el.getBoundingClientRect();
       if (r.width < 24 || r.height < 16) continue;
+      if (sidePanel(el, r)) continue;
       // The outermost floating element only.
       if (found.some((f) => f.contains(el))) continue;
       for (let i = found.length - 1; i >= 0; i--) if (el.contains(found[i])) found.splice(i, 1);
