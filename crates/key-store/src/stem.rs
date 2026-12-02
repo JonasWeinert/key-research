@@ -1,0 +1,243 @@
+//! The keyword index's stems (Snowball, through rust-stemmers, MIT): "predicting",
+//! "predicted" and "prediction" all find each other, in the language of the text.
+//!
+//! The words as written stay in `chunks_fts` and `sources_fts` (snippets, phrases, typing a
+//! prefix); their stems go into `chunks_stem` and `sources_stem`, contentless FTS5 tables written
+//! here, next to every write of the other two. A passage's language is its source's `language`
+//! when the library knows it, else read from the text (function words); a query's words are
+//! stemmed in English and in the language they look like, so a German query finds German
+//! passages and English words still match English ones. Libraries from before the stems are
+//! filled in the background (`Store::backfill_stems`, from the indexer's idle loop).
+use crate::{Result, e};
+use rusqlite::{Connection, OptionalExtension, params};
+use rust_stemmers::{Algorithm, Stemmer};
+use std::collections::BTreeSet;
+use std::sync::OnceLock;
+
+/// Bumped when the stems change (a new language, other tokens): the index is rebuilt. Migration
+/// 024 marks an empty library as current at "1".
+const VERSION: &str = "1";
+const META: &str = "stemIndex";
+
+const LANGUAGES: &[(&str, Algorithm, &[&str])] = &[
+    ("en", Algorithm::English, &["the", "and", "of", "to", "in", "is", "that", "with", "for", "was", "were", "are", "this", "by", "from"]),
+    ("de", Algorithm::German, &["der", "die", "und", "das", "ist", "mit", "von", "den", "nicht", "bei", "eine", "ein", "auf", "für", "zu", "dem", "des", "im"]),
+    ("fr", Algorithm::French, &["le", "la", "les", "et", "des", "est", "une", "un", "du", "dans", "pour", "que", "qui", "sur", "avec"]),
+    ("es", Algorithm::Spanish, &["el", "los", "las", "y", "del", "es", "una", "por", "con", "para", "que", "se", "como", "en"]),
+    ("it", Algorithm::Italian, &["il", "gli", "della", "di", "che", "è", "per", "una", "con", "sono", "nel", "delle", "non"]),
+    ("nl", Algorithm::Dutch, &["het", "een", "van", "en", "de", "is", "dat", "met", "voor", "zijn", "niet", "op", "ook"]),
+    ("pt", Algorithm::Portuguese, &["os", "as", "uma", "um", "do", "da", "dos", "das", "com", "para", "não", "por", "que", "é"]),
+    ("sv", Algorithm::Swedish, &["och", "att", "det", "som", "är", "för", "med", "inte", "av", "på", "en"]),
+    ("da", Algorithm::Danish, &["og", "at", "det", "som", "er", "for", "med", "ikke", "af", "på", "til"]),
+    ("no", Algorithm::Norwegian, &["og", "å", "det", "som", "er", "for", "med", "ikke", "av", "på", "til"]),
+    ("fi", Algorithm::Finnish, &["ja", "on", "ei", "että", "se", "oli", "kun", "mutta", "tai"]),
+    ("ru", Algorithm::Russian, &["и", "в", "не", "на", "что", "с", "по", "это", "как"]),
+    ("tr", Algorithm::Turkish, &["ve", "bir", "bu", "ile", "için", "da", "de", "olarak"]),
+    ("ro", Algorithm::Romanian, &["și", "în", "este", "cu", "pentru", "care", "din", "la"]),
+    ("hu", Algorithm::Hungarian, &["a", "az", "és", "hogy", "nem", "egy", "is", "van"]),
+];
+
+fn stemmer(language: &str) -> &'static Stemmer {
+    static STEMMERS: OnceLock<Vec<Stemmer>> = OnceLock::new();
+    let all = STEMMERS.get_or_init(|| LANGUAGES.iter().map(|(_, a, _)| Stemmer::create(*a)).collect());
+    let at = LANGUAGES.iter().position(|(code, _, _)| *code == language).unwrap_or(0);
+    &all[at]
+}
+
+/// A language code the stemmers know for a source's `language` ("en-US", "eng", "German"),
+/// else None.
+pub fn known(language: &str) -> Option<&'static str> {
+    let l = language.trim().to_lowercase();
+    let names = [("en", "english"), ("de", "german"), ("fr", "french"), ("es", "spanish"), ("it", "italian"), ("nl", "dutch"), ("pt", "portuguese"), ("sv", "swedish"), ("da", "danish"), ("no", "norwegian"), ("fi", "finnish"), ("ru", "russian"), ("tr", "turkish"), ("ro", "romanian"), ("hu", "hungarian")];
+    let three = [("eng", "en"), ("ger", "de"), ("deu", "de"), ("fre", "fr"), ("fra", "fr"), ("spa", "es"), ("ita", "it"), ("dut", "nl"), ("nld", "nl"), ("por", "pt"), ("swe", "sv"), ("dan", "da"), ("nor", "no"), ("nob", "no"), ("fin", "fi"), ("rus", "ru"), ("tur", "tr"), ("rum", "ro"), ("ron", "ro"), ("hun", "hu")];
+    let head = l.split(['-', '_']).next().unwrap_or_default();
+    names
+        .iter()
+        .find(|(code, name)| head == *code || l == *name)
+        .map(|(code, _)| *code)
+        .or_else(|| three.iter().find(|(three, _)| head == *three).map(|(_, code)| *code))
+        .and_then(|code| LANGUAGES.iter().find(|(c, _, _)| *c == code).map(|(c, _, _)| *c))
+}
+
+fn tokens(text: &str) -> impl Iterator<Item = String> + '_ {
+    text.split(|c: char| !c.is_alphanumeric()).filter(|t| !t.is_empty()).map(str::to_lowercase)
+}
+
+/// The language a text reads as, by its function words; English when nothing tells.
+pub fn detect(text: &str) -> &'static str {
+    let mut counts = vec![0usize; LANGUAGES.len()];
+    for token in tokens(text).take(400) {
+        for (i, (_, _, stop)) in LANGUAGES.iter().enumerate() {
+            if stop.contains(&token.as_str()) {
+                counts[i] += 1;
+            }
+        }
+    }
+    let (best, count) = counts.iter().enumerate().max_by_key(|(i, c)| (**c, usize::MAX - i)).map(|(i, c)| (i, *c)).unwrap_or((0, 0));
+    // A single function word is not enough to leave English.
+    if count < 2 { "en" } else { LANGUAGES[best].0 }
+}
+
+/// The language of a source's text: its own `language`, else what `sample` reads as.
+pub fn language(declared: Option<&str>, sample: &str) -> &'static str {
+    declared.and_then(known).unwrap_or_else(|| detect(sample))
+}
+
+/// The text as stems, for the stem index.
+pub fn stems(text: &str, language: &str) -> String {
+    let stemmer = stemmer(language);
+    let mut out = String::with_capacity(text.len());
+    for token in tokens(text) {
+        if !out.is_empty() {
+            out.push(' ');
+        }
+        out.push_str(&stemmer.stem(&token));
+    }
+    out
+}
+
+/// The query's words as stems in English and in the language the query reads as: any may
+/// match. Function words are left out (as in the keyword query).
+pub fn query(text: &str) -> Option<String> {
+    let words = crate::words(text);
+    let detected = detect(text);
+    let languages: Vec<&str> = if detected == "en" { vec!["en"] } else { vec!["en", detected] };
+    let mut terms = BTreeSet::new();
+    for word in &words {
+        let word = word.to_lowercase();
+        for language in &languages {
+            let stem = stemmer(language).stem(&word).replace('"', "");
+            if !stem.is_empty() {
+                terms.insert(format!("\"{stem}\""));
+            }
+        }
+    }
+    (!terms.is_empty()).then(|| terms.into_iter().collect::<Vec<_>>().join(" OR "))
+}
+
+/// A passage's excerpt with the words whose stems the query has marked `[[` `]]`, around the
+/// first of them (for passages found by their stems only).
+pub fn snippet(text: &str, query: &str) -> String {
+    let detected = detect(query);
+    let languages: Vec<&str> = if detected == "en" { vec!["en"] } else { vec!["en", detected] };
+    let wanted: BTreeSet<String> = crate::words(query).iter().flat_map(|w| languages.iter().map(move |l| stemmer(l).stem(&w.to_lowercase()).into_owned())).collect();
+    let pieces: Vec<&str> = text.split_whitespace().collect();
+    let hit = |piece: &str| tokens(piece).any(|t| languages.iter().any(|l| wanted.contains(stemmer(l).stem(&t).as_ref())));
+    let first = pieces.iter().position(|p| hit(p)).unwrap_or(0);
+    let start = first.saturating_sub(8);
+    let end = (start + 28).min(pieces.len());
+    let mut out: Vec<String> = pieces[start..end].iter().map(|p| if hit(p) { format!("[[{p}]]") } else { p.to_string() }).collect();
+    if start > 0 {
+        out.insert(0, "…".into());
+    }
+    if end < pieces.len() {
+        out.push("…".into());
+    }
+    out.join(" ")
+}
+
+/// Stems one passage (a chunk's row id) in `language`.
+pub(crate) fn index_chunk(db: &Connection, rowid: i64, text: &str, language: &str) -> Result<()> {
+    db.prepare_cached("INSERT OR REPLACE INTO chunks_stem(rowid, text) VALUES (?1, ?2)")
+        .map_err(e)?
+        .execute(params![rowid, stems(text, language)])
+        .map(|_| ())
+        .map_err(e)
+}
+
+/// The language of a source's passages.
+pub(crate) fn source_language(db: &Connection, source_id: &str) -> Result<&'static str> {
+    let row: Option<(Option<String>, String)> = db
+        .query_row("SELECT language, title || ' ' || coalesce(abstract, '') FROM sources WHERE id = ?", [source_id], |r| Ok((r.get(0)?, r.get(1)?)))
+        .optional()
+        .map_err(e)?;
+    Ok(row.map(|(declared, sample)| language(declared.as_deref(), &sample)).unwrap_or("en"))
+}
+
+/// Rewrites a source's stem row from its `sources_fts` row (after `refresh_fts`).
+pub(crate) fn refresh_source(db: &Connection, id: &str) -> Result<()> {
+    db.execute("DELETE FROM sources_stem WHERE rowid = (SELECT rowid FROM sources WHERE id = ?)", [id]).map_err(e)?;
+    let row = db
+        .query_row(
+            "SELECT f.rowid, f.title, f.creators, f.container, f.abstract, f.tags, f.notes, f.identifiers, s.language
+             FROM sources s JOIN sources_fts f ON f.rowid = s.rowid WHERE s.id = ?",
+            [id],
+            |r| Ok((r.get::<_, i64>(0)?, [r.get::<_, Option<String>>(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?], r.get::<_, Option<String>>(8)?)),
+        )
+        .optional()
+        .map_err(e)?;
+    let Some((rowid, fields, declared)) = row else { return Ok(()) };
+    let fields = fields.map(Option::unwrap_or_default);
+    let language = language(declared.as_deref(), &format!("{} {}", fields[0], fields[3]));
+    let stemmed: Vec<String> = fields.iter().map(|f| stems(f, language)).collect();
+    db.prepare_cached("INSERT INTO sources_stem(rowid, title, creators, container, abstract, tags, notes, identifiers) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)")
+        .map_err(e)?
+        .execute(params![rowid, stemmed[0], stemmed[1], stemmed[2], stemmed[3], stemmed[4], stemmed[5], stemmed[6]])
+        .map(|_| ())
+        .map_err(e)
+}
+
+pub(crate) fn delete_source(db: &Connection, id: &str) -> Result<()> {
+    db.execute("DELETE FROM sources_stem WHERE rowid = (SELECT rowid FROM sources WHERE id = ?)", [id]).map(|_| ()).map_err(e)
+}
+
+/// Fills the stems of a library from before them, `batch` passages at a time: true when done.
+pub(crate) fn backfill(db: &Connection, batch: usize) -> Result<bool> {
+    let state: Option<String> = db.query_row("SELECT value FROM meta WHERE key = ?", [META], |r| r.get(0)).optional().map_err(e)?;
+    if state.as_deref() == Some(VERSION) {
+        return Ok(true);
+    }
+    // "VERSION:last chunk id" while it runs; a new version starts over.
+    let after = match state.as_deref().and_then(|s| s.split_once(':')).filter(|(v, _)| *v == VERSION) {
+        Some((_, last)) => last.parse::<i64>().unwrap_or(0),
+        None => {
+            db.execute_batch("DELETE FROM chunks_stem; DELETE FROM sources_stem;").map_err(e)?;
+            let ids: Vec<String> = {
+                let mut statement = db.prepare("SELECT id FROM sources").map_err(e)?;
+                let rows = statement.query_map([], |r| r.get(0)).map_err(e)?;
+                rows.collect::<std::result::Result<_, _>>().map_err(e)?
+            };
+            for id in ids {
+                refresh_source(db, &id)?;
+            }
+            0
+        }
+    };
+    let rows: Vec<(i64, String, Option<String>, Option<String>)> = {
+        let mut statement = db
+            .prepare("SELECT c.id, c.text, s.language, s.title || ' ' || coalesce(s.abstract, '') FROM chunks c LEFT JOIN sources s ON s.id = c.source_id WHERE c.id > ?1 ORDER BY c.id LIMIT ?2")
+            .map_err(e)?;
+        let rows = statement.query_map(params![after, batch as i64], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).map_err(e)?;
+        rows.collect::<std::result::Result<_, _>>().map_err(e)?
+    };
+    let tx = db.unchecked_transaction().map_err(e)?;
+    for (id, text, declared, sample) in &rows {
+        let language = language(declared.as_deref(), sample.as_deref().filter(|s| s.trim().len() > 40).unwrap_or(text));
+        index_chunk(&tx, *id, text, language)?;
+    }
+    let done = rows.len() < batch;
+    let value = if done { VERSION.to_string() } else { format!("{VERSION}:{}", rows.last().map(|r| r.0).unwrap_or(after)) };
+    tx.execute("INSERT OR REPLACE INTO meta(key, value) VALUES (?1, ?2)", params![META, value]).map_err(e)?;
+    tx.commit().map_err(e)?;
+    Ok(done)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn words_meet_their_stems_in_their_language() {
+        assert_eq!(stems("Predicting predicted prediction", "en"), "predict predict predict");
+        assert_eq!(stems("Krankenhäuser Krankenhaus", "de"), stems("krankenhaus krankenhäuser", "de"));
+        assert_eq!(detect("Die Erkennung von Stürzen bei Demenz ist schwierig"), "de");
+        assert_eq!(detect("predicting mortality in the intensive care unit"), "en");
+        assert_eq!(detect("ICU"), "en");
+        assert_eq!(known("en-US"), Some("en"));
+        assert_eq!(known("ger"), Some("de"));
+        assert_eq!(known("German"), Some("de"));
+        assert_eq!(known("xx"), None);
+        assert_eq!(query("predicting which ICU patients"), Some("\"icu\" OR \"patient\" OR \"predict\"".into()));
+        assert!(snippet("The prediction of mortality in the ICU", "predicting").contains("[[prediction]]"));
+    }
+}

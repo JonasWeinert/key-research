@@ -7,6 +7,8 @@ description = "Workspace library database: bibliographic sources, user propertie
 
 [dependencies]
 rusqlite = { version = "0.40.2", features = ["bundled", "functions", "hooks"] }
+# Snowball stemmers (MIT) for the keyword index.
+rust-stemmers = "1.2"
 sqlite-vec = "0.1.6"
 serde.workspace = true
 serde_json.workspace = true

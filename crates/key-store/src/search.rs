@@ -197,6 +197,9 @@ pub(crate) fn run(db: &Connection, query: &SearchQuery, vector: Option<&[f32]>) 
                 chunks.insert(id, Candidate { owner, score: PHRASE_LIFT + 1.0 / (RRF_K + rank as f64 + 1.0), snippet: Some(snippet), unembedded: !embedded });
             }
         }
+        // A passage's keyword rank is the better of its words as written (which also takes the
+        // last word as a prefix while typing) and their stems ("predicting" finds "prediction").
+        let mut found: HashMap<i64, (usize, Owner, Option<String>, bool)> = HashMap::new();
         if let Some(phrase) = fts_any(&query.text) {
             let mut args: Vec<Value> = vec![Value::Text(phrase)];
             args.extend(values.iter().cloned());
@@ -215,13 +218,43 @@ pub(crate) fn run(db: &Connection, query: &SearchQuery, vector: Option<&[f32]>) 
                 .map_err(e)?;
             for (rank, row) in rows.enumerate() {
                 let (id, owner, snippet, embedded) = row.map_err(e)?;
-                keyword_passages += 1;
-                let score = 1.0 / (RRF_K + rank as f64 + 1.0);
-                chunks
-                    .entry(id)
-                    .and_modify(|c| c.score += score)
-                    .or_insert(Candidate { owner, score, snippet: Some(snippet), unembedded: !embedded });
+                found.insert(id, (rank, owner, Some(snippet), embedded));
             }
+        }
+        if let Some(stems) = crate::stem::query(&query.text) {
+            let mut args: Vec<Value> = vec![Value::Text(stems)];
+            args.extend(values.iter().cloned());
+            let mut statement = db
+                .prepare(&format!(
+                    "SELECT c.id, coalesce(c.source_id, n.source_id), c.note_id, c.file_id, c.embedded
+                     FROM chunks_stem JOIN chunks c ON c.id = chunks_stem.rowid LEFT JOIN notes n ON n.id = c.note_id
+                     WHERE chunks_stem MATCH ?1 AND {owned}
+                     ORDER BY bm25(chunks_stem) LIMIT {CANDIDATES}"
+                ))
+                .map_err(e)?;
+            let rows = statement
+                .query_map(params_from_iter(args.iter()), |r| Ok((r.get::<_, i64>(0)?, owner(r.get(1)?, r.get(2)?, r.get(3)?), r.get::<_, bool>(4)?)))
+                .map_err(e)?;
+            for (rank, row) in rows.enumerate() {
+                let (id, owner, embedded) = row.map_err(e)?;
+                found.entry(id).and_modify(|f| f.0 = f.0.min(rank)).or_insert((rank, owner, None, embedded));
+            }
+        }
+        for (id, (rank, owner, snippet, embedded)) in found {
+            keyword_passages += 1;
+            let score = 1.0 / (RRF_K + rank as f64 + 1.0);
+            // Found by its stems only: marked here, from its text.
+            let snippet = match snippet.filter(|s| s.contains("[[")) {
+                Some(snippet) => snippet,
+                None => {
+                    let text: String = db.query_row("SELECT text FROM chunks WHERE id = ?", [id], |r| r.get(0)).map_err(e)?;
+                    crate::stem::snippet(&text, &query.text)
+                }
+            };
+            chunks
+                .entry(id)
+                .and_modify(|c| c.score += score)
+                .or_insert(Candidate { owner, score, snippet: Some(snippet), unembedded: !embedded });
         }
     }
 
@@ -232,16 +265,18 @@ pub(crate) fn run(db: &Connection, query: &SearchQuery, vector: Option<&[f32]>) 
                     "SELECT knn.rowid, coalesce(c.source_id, n.source_id), c.note_id, c.file_id
                      FROM (SELECT rowid, distance FROM chunk_vectors WHERE embedding MATCH ?1 AND k = {CANDIDATES}) knn
                      JOIN chunks c ON c.id = knn.rowid LEFT JOIN notes n ON n.id = c.note_id
-                     WHERE (knn.distance <= {MAX_SEMANTIC_DISTANCE} OR knn.rowid IN (SELECT rowid FROM chunks_fts WHERE chunks_fts MATCH ?2))
+                     WHERE (knn.distance <= {MAX_SEMANTIC_DISTANCE} OR knn.rowid IN (SELECT rowid FROM chunks_fts WHERE chunks_fts MATCH ?2)
+                            OR knn.rowid IN (SELECT rowid FROM chunks_stem WHERE chunks_stem MATCH ?3))
                        AND {owned}
                      ORDER BY knn.distance"
                 ))
                 .map_err(e)?;
             // Keyword passages keep their semantic credit at any distance; the rest must be close.
-            // ?2 must appear before the filter's unnumbered placeholders, which SQLite numbers
-            // after the highest index seen so far.
+            // ?2 and ?3 must appear before the filter's unnumbered placeholders, which SQLite
+            // numbers after the highest index seen so far.
             let keyword = fts_any(&query.text).unwrap_or_else(|| "\"\"".into());
-            let mut args: Vec<Value> = vec![Value::Blob(vector_blob(vector)?), Value::Text(keyword)];
+            let stems = crate::stem::query(&query.text).unwrap_or_else(|| "\"\"".into());
+            let mut args: Vec<Value> = vec![Value::Blob(vector_blob(vector)?), Value::Text(keyword), Value::Text(stems)];
             args.extend(values.iter().cloned());
             let rows = statement
                 .query_map(params_from_iter(args.iter()), |r| Ok((r.get::<_, i64>(0)?, owner(r.get(1)?, r.get(2)?, r.get(3)?))))
@@ -271,14 +306,17 @@ pub(crate) fn run(db: &Connection, query: &SearchQuery, vector: Option<&[f32]>) 
     // Titles that are the query, or nearly: these rank above everything else.
     let mut title_matches: HashMap<String, f64> = HashMap::new();
     let wanted = normalized(&query.text);
-    if let Some(phrase) = &metadata_phrase {
-        let mut args: Vec<Value> = vec![Value::Text(phrase.clone())];
+    // The fields as written (with the typing prefix) and as stems; a source keeps its better rank.
+    let metadata_stems = crate::stem::query(&query.text);
+    for (table, phrase) in [("sources_fts", metadata_phrase.clone()), ("sources_stem", metadata_stems)] {
+        let Some(phrase) = phrase else { continue };
+        let mut args: Vec<Value> = vec![Value::Text(phrase)];
         args.extend(values.iter().cloned());
         let mut statement = db
             .prepare(&format!(
-                "SELECT s.id, s.title, s.short_title FROM sources_fts JOIN sources s ON s.rowid = sources_fts.rowid
-                 WHERE sources_fts MATCH ?1 AND s.id IN ({eligible})
-                 ORDER BY bm25(sources_fts, 10.0, 6.0, 3.0, 2.0, 4.0, 1.0, 8.0) LIMIT {CANDIDATES}"
+                "SELECT s.id, s.title, s.short_title FROM {table} JOIN sources s ON s.rowid = {table}.rowid
+                 WHERE {table} MATCH ?1 AND s.id IN ({eligible})
+                 ORDER BY bm25({table}, 10.0, 6.0, 3.0, 2.0, 4.0, 1.0, 8.0) LIMIT {CANDIDATES}"
             ))
             .map_err(e)?;
         let rows = statement
@@ -290,7 +328,8 @@ pub(crate) fn run(db: &Connection, query: &SearchQuery, vector: Option<&[f32]>) 
             if closeness > 0.0 {
                 title_matches.insert(id.clone(), closeness);
             }
-            metadata.insert(id, 2.0 / (RRF_K + rank as f64 + 1.0));
+            let lift = 2.0 / (RRF_K + rank as f64 + 1.0);
+            metadata.entry(id).and_modify(|m| *m = f64::max(*m, lift)).or_insert(lift);
         }
     }
 

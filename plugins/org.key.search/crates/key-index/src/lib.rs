@@ -641,7 +641,13 @@ impl Indexer {
             }
             let held = self.is_held();
             self.index_stale_notes();
-            let read_files = !held && self.index_linked_files(pdf.as_ref());
+            // A library from before the keyword index's stems gets them a batch per round.
+            let stemming = !held
+                && !self.store.backfill_stems(STEM_BATCH).unwrap_or_else(|error| {
+                    eprintln!("Key stem index: {error}");
+                    true
+                });
+            let read_files = (!held && self.index_linked_files(pdf.as_ref())) || stemming;
             let mut skip = self.working();
             skip.extend(in_flight.iter().cloned());
             let next = self.next_source(&skip);
@@ -1151,6 +1157,8 @@ fn abstract_chunk(source: &Source) -> Option<ChunkInput> {
 
 const FILE_PREFIX: &str = "file:";
 const LINKED_FILES_PER_ROUND: usize = 8;
+/// Passages given their stems per round while an older library catches up (key_store::stem).
+const STEM_BATCH: usize = 2000;
 /// How long a document is left alone before it is read: an open document autosaves every few
 /// seconds while it is edited, and is read once the writing pauses.
 const DOCUMENT_SETTLE: Duration = Duration::from_secs(20);

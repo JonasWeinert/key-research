@@ -24,6 +24,7 @@ mod openalex;
 mod properties;
 mod relations;
 mod search;
+pub mod stem;
 mod tag_ops;
 pub mod duplicates;
 mod journal;
@@ -121,6 +122,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/021_database_auto_add.sql"),
     include_str!("migrations/022_plugin_data.sql"),
     include_str!("migrations/023_database_cell_history.sql"),
+    include_str!("migrations/024_stemmed_search.sql"),
 ];
 /// The migration after which existing sources are linked to the new people and venue tables.
 const GRAPH_MIGRATION: usize = 10;
@@ -898,6 +900,7 @@ impl Store {
         // Sources merged into a deleted one go with it.
         let ids = journal::with_merged(&tx, ids)?;
         for id in &ids {
+            stem::delete_source(&tx, id)?;
             tx.execute(
                 "DELETE FROM sources_fts WHERE rowid = (SELECT rowid FROM sources WHERE id = ?)",
                 [id],
@@ -1165,10 +1168,16 @@ impl Store {
             let mut insert = tx
                 .prepare("INSERT INTO chunks(note_id, seq, text, kind, section) VALUES (?1, ?2, ?3, ?4, ?5)")
                 .map_err(e)?;
+            let sample: String = chunks.iter().take(8).map(|c| c.text.as_str()).collect::<Vec<_>>().join(" ");
+            let language = stem::detect(&sample);
             for (seq, chunk) in chunks.iter().enumerate() {
                 match existing.get_mut(&chunk.text).and_then(Vec::pop) {
                     Some(id) => keep.execute(params![id, seq as i64, chunk.kind, chunk.section]).map_err(e)?,
-                    None => insert.execute(params![note_id, seq as i64, chunk.text, chunk.kind, chunk.section]).map_err(e)?,
+                    None => {
+                        insert.execute(params![note_id, seq as i64, chunk.text, chunk.kind, chunk.section]).map_err(e)?;
+                        stem::index_chunk(&tx, tx.last_insert_rowid(), &chunk.text, language)?;
+                        1
+                    }
                 };
             }
             let mut delete = tx.prepare("DELETE FROM chunks WHERE id = ?").map_err(e)?;
@@ -1178,6 +1187,13 @@ impl Store {
         }
         tx.execute("UPDATE notes SET indexed_at = ?2 WHERE id = ?1", params![note_id, version]).map_err(e)?;
         tx.commit().map_err(e)
+    }
+
+    /// Fills the keyword index's stems for passages written before them, `batch` at a time
+    /// (stem.rs); true once every passage has its stems.
+    pub fn backfill_stems(&self, batch: usize) -> Result<bool> {
+        let db = self.db()?;
+        stem::backfill(&db, batch)
     }
 
     /// Notes edited since their passages were cut (or never cut, like imported ones).
@@ -1423,6 +1439,7 @@ impl Store {
             if batch == 0 {
                 tx.execute("DELETE FROM chunks WHERE source_id = ?", [source_id]).map_err(e)?;
             }
+            let language = stem::source_language(&tx, source_id)?;
             {
                 let mut insert = tx
                     .prepare_cached("INSERT INTO chunks(source_id, seq, page, start_seconds, text, rects, embedded, kind, section) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)")
@@ -1434,6 +1451,7 @@ impl Store {
                     insert
                         .execute(params![source_id, seq as i64, chunk.page, chunk.start_seconds, chunk.text, rects, chunk.embedding.is_some(), chunk.kind, chunk.section])
                         .map_err(e)?;
+                    stem::index_chunk(&tx, tx.last_insert_rowid(), &chunk.text, language)?;
                     if let Some(embedding) = &chunk.embedding {
                         vector.execute(params![tx.last_insert_rowid(), vector_blob(embedding)?]).map_err(e)?;
                     }
@@ -1884,6 +1902,7 @@ fn sync_graph(db: &Connection, id: &str, patch: Option<&Map<String, Json>>) -> R
 
 /// Rewrites the metadata FTS row for one source (title, creators, notes, identifiers...).
 pub(crate) fn refresh_fts(db: &Connection, id: &str) -> Result<()> {
+    stem::delete_source(db, id)?;
     db.execute("DELETE FROM sources_fts WHERE rowid = (SELECT rowid FROM sources WHERE id = ?)", [id])
         .map_err(e)?;
     db.execute(
@@ -1901,8 +1920,8 @@ pub(crate) fn refresh_fts(db: &Connection, id: &str) -> Result<()> {
          FROM sources s WHERE s.id = ?",
         [id],
     )
-    .map(|_| ())
-    .map_err(e)
+    .map_err(e)?;
+    stem::refresh_source(db, id)
 }
 
 /// Filter syntax: every word must match, as a prefix ("heal inco" finds "health income").
