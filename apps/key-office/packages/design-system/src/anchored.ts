@@ -116,7 +116,11 @@ export function anchorTo(anchor: Anchor, floating: HTMLElement, options: AnchorO
       placement,
       middleware: [
         offset(gap),
-        flip({ padding: margin, fallbackAxisSideDirection: "end", crossAxis: placement.includes("-") }),
+        // Only to the opposite side: when neither fits, the side with more room, capped by
+        // size() to scroll inside. Swinging to the anchor's left or right would park a tall
+        // popover against the window's edge, where it can no longer follow its anchor and
+        // jumps back below it once the page scrolls a little.
+        flip({ padding: margin, fallbackStrategy: "bestFit", crossAxis: placement.includes("-") }),
         shift({ padding: margin }),
         size({
           padding: margin,

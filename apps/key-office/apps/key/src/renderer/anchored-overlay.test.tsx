@@ -9,6 +9,9 @@ import { anchorDetailsMenus, anchorMenuPanels, anchorTo, useAnchoredOverlay } fr
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const settle = () => new Promise((r) => setTimeout(r, 0));
 afterEach(() => (document.body.innerHTML = ""));
+// jsdom lays nothing out: give it a 1024×768 window to place things in.
+Object.defineProperty(document.documentElement, "clientWidth", { value: 1024, configurable: true });
+Object.defineProperty(document.documentElement, "clientHeight", { value: 768, configurable: true });
 
 test("anchors a floating element as fixed and gives its inline caps back when stopped", async () => {
   const anchor = document.body.appendChild(document.createElement("button"));
@@ -67,4 +70,19 @@ test("details menus and kx-menu panels hang from their trigger while open", asyn
   sheet.remove();
   await settle();
   expect(sheet.hasAttribute("data-floating")).toBe(false);
+});
+
+test("a popover too tall for either side stays above or below its anchor, on the roomier side", async () => {
+  // Near a narrow pane's bottom: 500px of popover, 330px below the anchor and 400px above.
+  const anchor = document.body.appendChild(document.createElement("button"));
+  anchor.getBoundingClientRect = () => new DOMRect(980, 420, 18, 18);
+  const panel = document.body.appendChild(document.createElement("div"));
+  panel.style.width = "300px";
+  panel.style.height = "500px";
+  Object.defineProperties(panel, { offsetWidth: { value: 300 }, offsetHeight: { value: 500 } });
+  const stop = anchorTo(anchor, panel);
+  await settle();
+  // Never swung to the anchor's left, where it would be pinned to the window's edge.
+  expect(panel.getAttribute("data-placement")).toMatch(/^top/);
+  stop();
 });
