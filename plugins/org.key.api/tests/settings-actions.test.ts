@@ -33,7 +33,9 @@ const fake = (id: string, prefix: string): MainPlugin => ({
 async function setup() {
   const plugins = new MainPlugins([fake("org.key.api", "api."), fake("org.key.cli", "cli.")]);
   await plugins.activate(() => ({}) as never);
-  const desktop: ActionCatalogue = JSON.parse(readFileSync(new URL("crates/key-actions/fixtures/desktop.json", repo), "utf8"));
+  // The host lists key-actions' actions and its packages' (the library's among them): the published catalogue's desktop part.
+  const published: ActionCatalogue = JSON.parse(readFileSync(new URL("docs/api/catalogue.json", repo), "utf8"));
+  const desktop: ActionCatalogue = { version: 1, actions: published.actions.filter((a) => a.target === "desktop") };
   const service = new ActionCatalogueService({
     desktop: vi.fn(async (command: string) => command === "actions_list" ? desktop : { ok: true, result: { total: 7 } }) as ActionHosts["desktop"],
     office: { list: async () => [], run: vi.fn() },
