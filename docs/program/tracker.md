@@ -840,6 +840,44 @@ Layer baseline 174 → 143 (31 removed: every search entry, `key-desktop-host �
 | key-index's two identification tests (`a_pdf_without_a_doi_…`, `older_pdfs_are_identified_…`) were stale since key-store queues a title lookup for any source written with a title and an author (711291bf); they now cover that order | done |
 | Tests: key-search `lifecycle.rs` 4, `actions.rs` 4, `tests/host.rs` 2 (one moved from the host's inbox test), `tests/disable.test.tsx` 3; `plugin-off-view.test.tsx` covers the search tab | done |
 
+## Phase 2b: org.key.databases (core)
+
+Moved (docs/architecture/plugin-packages.md §30): `plugins/org.key.databases` with a new runtime
+crate `key-databases` (the engine from `user_database.rs` and its tests, `register!`, same command
+names, the auto-add watcher and the orphan sweep as its instance's), its 21 typed actions (the
+manifest's, removed from key-actions with their tests; new `database.sweep` and the daily `sweep`
+job), the commands' classes (from `priority.rs`), a help topic, the renderer half (`ui/`, 50 files
+and five stylesheets), its tests (`tests/`, 56 files) and a `main/plugin.ts`. New: the host's
+bridge `databases.rs`, seam `library.records`, `library.events` methods `generation` and
+`databaseChanged`, `scheduler.jobs` method `residency`; the library's `org.key.library.properties`
+and `.formula` (were databases'); key-plugin's schema check gains `const`, `not`, `oneOf` and
+`anyOf`; `key_store::find::Found` deserializes. Tests: key-databases unit 51, `actions.rs` 5,
+`lifecycle.rs` 2, `tests/host.rs` 1, `tests/disable.test.tsx` 5; the moved renderer tests (57
+files, 194 tests); host database, plugins, link, review, priority, undo, scheduler and find tests.
+Pixels: 46 database UX shots against the baseline at e97ece38: 42 identical; the selected view
+tab's pill at 1680px differs in 4 (a different 7 on a second run of the same code: its slide
+animation, run-to-run). New `off-1280-{light,dark}`. Nothing lost: the 21 actions' specs are
+identical, 110 of 111 moved files differ only in import paths (the control sweep test reads the
+package's `ui/`), the old plugin module's views, menu, activity item and seams are all kept.
+Layer baseline 154 → 140 (18 removed, 4 re-labelled for the kit's new owner: `PropertySheets →
+TagManagerDialog` shell → library, `actions-library → FormulaBuilder`, `→ database-client`,
+`→ formula` kernel → shell); after merging main (126 there) 112.
+
+| Item | Status |
+|---|---|
+| key-store keeps the database tables and `key_store::databases` (review, links, find and item views read them), as PDF and media keep theirs | done |
+| The crate reaches key-library through the host's `library.records` seam (key-library is the library's app crate; dev-dependency only) | done |
+| The review requires Databases (manifest `dependencies`): off turns the review off; turning the review on turns Databases on | done (lead to confirm) |
+| `library.property.*` and the eight generic `database.formula.*` actions are the library's, so properties and formula columns work while Databases is off | done (lead to confirm) |
+| The table, property and formula kit stays in the renderer, owned by `org.key.shell` (re-labels 4 baseline entries) | done (lead to confirm) |
+| Pages go with Databases: the `record` view (pages, filtered and table databases) and `records` (All items) are the package's, so page tabs show the placeholder while off; a source's page stays the library's | done (lead to confirm) |
+| The Explain popover (`explain.tsx`, the shell's) and the entity popovers (`entity-ui.tsx`, the library's) are not databases'; the group, sort and columns popovers are the kit's `DatabaseView.tsx`. All stay | done |
+| Auto-add stays a watcher in the instance (a 2 s generation poll) started by main's host prelude; the orphan sweep runs at the instance's start and as a daily manifest job | done |
+| `main/database-row-reveal.ts` (tab-spec plumbing) stays in the app owned by the package; it could be the kernel's | todo |
+| `events.rs` in the host still names the `store_database_*` commands in its read-only list | todo |
+| The database specimen (`DatabaseSpecimen.tsx`, `database-specimen-*.ts`) stays in the renderer owned by the package; the review specimen imports `UserDatabasePage` by path | defer |
+| The specimen's "add" step fails on main already (it waits for `.key-link-picker`); left out of the before and after runs | todo |
+
 ## Verify with the user (signed in, real Chrome or real app)
 
 | Item | Status |

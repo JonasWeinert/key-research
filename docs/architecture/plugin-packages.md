@@ -1001,3 +1001,60 @@ keeps its id, owned by search now).
   `crates/key-search/tests/lifecycle.rs` (4, one for the catch-up), `tests/actions.rs` (4), `tests/host.rs` (2, one
   moved from the host's inbox test), `tests/disable.test.tsx` (3) and the search tab's placeholder
   in `contributions/plugin-off-view.test.tsx`.
+
+## 30. org.key.databases (core)
+
+A core package, switchable as §20 sets out. Moved: the engine (`crates/key-desktop-host/src/user_database.rs`
+with its fan-out and paging tests) into a new runtime crate `plugins/org.key.databases/crates/key-databases`
+(`register!`, its own workspace: `engine.rs`, `lib.rs`, `events.rs`), answering the host's
+`store_database_*` and `store_item_view` commands (same names) and new ones the host's bridge asks
+(`_create_with_schema`, `_apply_as`, `_links`, `_link_targets`, `_find_rows`, `_journal_stepped`,
+`_watch`, `_sweep`). Its 21 typed actions are the manifest's, schemas, titles and results unchanged,
+removed from key-actions with their tests (now `tests/actions.rs`); new `database.sweep` (the daily
+`sweep` job, `scheduling.jobs`, idle). The command classes the host's `priority.rs` had for them are
+the manifest's `scheduling.commands`. A help topic (Databases, `ui/help.ts`). The renderer half
+(`ui/`, 50 files with `link-picker/` and five stylesheets) and its tests (`tests/`, 56 files);
+`renderer/plugins/databases.tsx` is `ui/index.tsx`. A `main/plugin.ts` starts each host's instance
+(host prelude `store_database_watch`, as citations does).
+
+- **What stays shared.** key-store keeps the tables, migrations and `key_store::databases`: links,
+  backlinks, find, item views and the review read them. key-library stays the library's: the crate
+  reaches the library's records through a new host seam `library.records` (`get`, `save`, `byId`,
+  `fullById`, `titles`, `deleteTable`), behind the crate's `Records` trait (key-library is a
+  dev-dependency for its tests only).
+- **The kit.** The table, property and formula pieces the library draws with too (`DatabaseView`,
+  `FormulaBuilder`, `PropertyEditor`, `PropertyManager`, `PropertySheets`, `database-client`,
+  `database-range-model`, `database-row-projection`, `database-view-model`, `formula-display`,
+  `formula`, `property-columns`, `property-draft`) stay in the renderer, owned by `org.key.shell`, so
+  the library's lists, a source's properties and formula columns work while Databases is off.
+  `library.property.*` and the eight generic `database.formula.*` actions (catalog, status,
+  evaluate, analyze, preview, format, prompt, parseAnswer) are `org.key.library`'s. The database
+  specimen and `main/database-row-reveal.ts` stay in the app, owned by the package (`owns.paths`).
+- **Seams it uses.** `library.records` and `library.events` (`generation`, `databaseChanged`, new
+  methods; `changed`), `scheduler.jobs` (`residency`, new). `scheduler.residency.set` stays the
+  kernel's action; its command is the package's.
+- **Seams it provides.** Host: `library.databases` (`create`, `apply`) now goes through the
+  package (the review makes and writes its databases with it). The host's bridge
+  (`crates/key-desktop-host/src/databases.rs`) asks the package for rows in search everywhere (the
+  search package's `library.search` seam), the link picker and an item's links, and drops the
+  package's snapshots after the library's undo or redo; each asks only while Databases is on.
+  Renderer: `org.key.databases.page` (`ui/api.ts`: a database's page, embedded by the review).
+  The properties and formula seams are the library's now: `org.key.library.properties` (was
+  `org.key.databases.properties`, notes' page) and `org.key.library.formula` (was
+  `org.key.databases.formula`, fill's review and cells).
+- **The review needs it.** `org.key.review` declares `dependencies: {"org.key.databases": "^0.1"}`:
+  turning Databases off turns the review off first (Settings says so), turning the review on turns
+  Databases on. Review keeps its records, forms and risk-of-bias tables in databases, so a review
+  without them would be a shell.
+- **Turned off.** Its actions and commands are refused ("Databases is turned off in Settings ›
+  Plugins"); auto-add and the sweep stop. A page or database tab and All items keep their place and
+  show "Databases is turned off" with **Turn on Databases**; the activity bar's Databases, the
+  palette's New database and the Workspace sidebar's New page and New database leave; pages stay
+  listed in the sidebar (they open to the placeholder). Search everywhere, the link picker and an
+  item's links answer without rows (links fall back to the store's plain ends). A source's page,
+  the library's lists, properties and formula columns are unchanged. Every table stays on disk,
+  dormant; on again, all of it returns as it was. Tests: `crates/key-databases/tests/lifecycle.rs`
+  (2: kernel, host), `tests/actions.rs` (5), the crate's 51 unit tests, `tests/host.rs` (1, over the
+  real host: commands, find, link targets and links on, off and on again), `tests/disable.test.tsx`
+  (5), `contributions/lifecycle.test.tsx` (org.key.office is now its example of a core plugin that
+  cannot be switched off). Pixels: `scripts/database-ux-specimen.cjs --only off` (the off tab).
