@@ -1,4 +1,4 @@
-import safariGlassSource from '../../../assets/ui/variations/safari-glass.json';
+import safariGlassSource from '../../../../assets/ui/variations/safari-glass.json';
 import {
   keyGlass,
   mergeDesignSystem,

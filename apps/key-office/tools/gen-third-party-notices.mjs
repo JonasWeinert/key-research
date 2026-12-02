@@ -20,7 +20,7 @@ const read = (path) => readFileSync(path, "utf8").trim();
 const readRepo = (path) => read(join(REPO, path));
 
 // Sources that end up in the app's bundles (tests and build scripts do not ship).
-const SOURCES = [join(ROOT, "apps/key/src"), join(REPO, "apps/key/src"), ...readdirSync(join(ROOT, "packages")).map((p) => join(ROOT, "packages", p, "src"))];
+const SOURCES = [join(ROOT, "apps/key/src"), join(REPO, "plugins/org.key.pdf/ui/reader"), ...readdirSync(join(ROOT, "packages")).map((p) => join(ROOT, "packages", p, "src"))];
 const SKIP_DIRS = new Set(["node_modules", "out", "dist", "release", "target", "tests", "__tests__"]);
 const SKIP_FILES = /\.(test|spec)\.[cm]?[jt]sx?$/;
 const CODE = /\.(ts|tsx|js|jsx|mjs|cjs|css)$/;

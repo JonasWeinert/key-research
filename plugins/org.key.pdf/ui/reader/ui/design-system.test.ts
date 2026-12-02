@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import squareSource from '../../../../assets/ui/variations/square-opaque.json';
+import squareSource from '../../../../../assets/ui/variations/square-opaque.json';
 import {
   classifyWidth,
   designSystemCss,

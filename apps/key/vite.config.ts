@@ -1,17 +1,17 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { fileURLToPath, URL } from 'node:url';
+import { reader, readerBareImports } from './reader-source';
 
 const host = process.env.TAURI_DEV_HOST;
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [readerBareImports(), react()],
   resolve: {
-    alias: {
-      '@napi-rs/canvas': fileURLToPath(
-        new URL('./src/hepr/napi-canvas-browser.ts', import.meta.url),
-      ),
-    },
+    alias: [
+      { find: '@napi-rs/canvas', replacement: `${reader}/hepr/napi-canvas-browser.ts` },
+      { find: /^\/src\//, replacement: `${reader}/` },
+    ],
   },
   clearScreen: false,
   server: {

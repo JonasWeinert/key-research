@@ -1,4 +1,4 @@
-import keyGlassSource from '../../../../assets/ui/key-glass.json';
+import keyGlassSource from '../../../../../assets/ui/key-glass.json';
 
 export type WidthClass = 'compact' | 'regular' | 'comfortable';
 export type InteractionState =
