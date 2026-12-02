@@ -1,0 +1,35 @@
+{
+  "manifestVersion": 1,
+  "id": "org.key.office",
+  "name": "Office",
+  "version": "0.1.0",
+  "publisher": {
+    "id": "org.key",
+    "name": "Key"
+  },
+  "description": "DOCX and PPTX editing, slide shows and citation insertion.",
+  "license": "LicenseRef-Key",
+  "layer": "core",
+  "keyApi": "^0.1",
+  "runtime": {
+    "kind": "rust",
+    "crate": "key-office"
+  },
+  "owns": {
+    "actions": [
+      "office.document.*",
+      "office.text.*",
+      "office.slide.*",
+      "office.style.apply",
+      "office.citation.*",
+      "office.bibliography.*"
+    ],
+    "commands": [
+      "docx.*",
+      "pptx.*"
+    ],
+    "crates": [
+      "key-office"
+    ]
+  }
+}

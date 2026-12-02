@@ -2,7 +2,12 @@ import { expect, it, vi } from "vitest";
 import { CommandRegistry } from "./registry";
 import { commandSpec, paletteCommands, COMMAND_DEFAULTS } from "./catalog";
 it("preserves existing shell/menu shortcut identities", () => {
-  for (const [id, key] of Object.entries({ "quick-open": "Mod+p", palette: "Mod+k", search: "Mod+Shift+f", "copy-link": "Mod+l", "send-to": "Mod+Shift+s", inspector: "Mod+Shift+i", highlights: "Mod+Shift+h", shortcuts: "Mod+/", settings: "Mod+,", split: "Mod+\\" })) expect(COMMAND_DEFAULTS[id].keys?.mac).toContain(key);
+  for (const [id, key] of Object.entries({ "quick-open": "Mod+p", palette: "Mod+k", "copy-link": "Mod+l", "send-to": "Mod+Shift+s", inspector: "Mod+Shift+i", highlights: "Mod+Shift+h", shortcuts: "Mod+/", settings: "Mod+,", split: "Mod+\\" })) expect(COMMAND_DEFAULTS[id].keys?.mac).toContain(key);
+});
+it("keeps Search everything's ⌘⇧F, now declared in search's manifest", () => {
+  const spec = commandSpec({ id: "search", label: "Search everything…", icon: "search", run: vi.fn() });
+  expect(spec.keys?.mac).toContain("Meta+Shift+f");
+  expect(spec.category).toBe("Find");
 });
 it("keeps citations' copy keys, now declared in its manifest", () => {
   const run = vi.fn();

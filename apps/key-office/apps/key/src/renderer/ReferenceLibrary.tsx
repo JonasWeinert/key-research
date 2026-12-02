@@ -3,14 +3,15 @@ import { libraryAction, patchSource } from "./actions-library";
 import type { MediaSources } from "../../../../../../plugins/org.key.media/ui/api";
 import { useNavigation } from "./commands/useNavigation";
 import { pdfFinder, useFindPdfRun } from "./pdf-finder";
-import { openFile } from "./office/open";
+import { openFile } from "./open-file";
 import { CreatorLink, TagLink, VenueLink } from "./entity-ui";
 import { ChipRow, OverflowItem, OverflowTabs, OverflowToolbar } from "@key/design-system/overflow";
 import { itemAttrs, selectItems } from "./item-ui";
-import { SectionHeader, useCollapsedGroups } from "./search-sections";
-import { GROUPS, type SearchGroup } from "./unified-search";
+import type { SearchGroup } from "../../../../../../plugins/org.key.search/ui/api";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ActivityBanner, ProgressRing, isActive, jobProgress, referencesProgress, useLibraryStatus } from "./index-activity";
+import { useLibraryStatus } from "./status-poll";
+import { ProgressRing } from "./progress-ring";
+import { ActivityBanner, Highlight, SectionHeader, Snippet, filterTerms, hasMatch, isIndexing as isActive, jobProgress, queryPattern, referencesProgress, searchGroups, useCollapsedGroups } from "./contributions/search";
 import { useStatusItems } from "./status-bar";
 import { ModelDownloadCard } from "./model-progress";
 import { Icon } from "./icons";
@@ -38,7 +39,6 @@ import { ZoteroMark, isZoteroCollection, isZoteroSource, syncTitle, useZoteroSyn
 import { hasExternalDrop, importDrop, setItemDrag, sourceItem } from "./item-links";
 import { SOURCE_DRAG_TYPE, currentSelection, libraryChanged, onLibraryChanged, onLibrarySelection, selectLibrary } from "./library-nav";
 import type { Creator } from "../../../../../../plugins/org.key.citations/ui/citation";
-import { Highlight, Snippet, filterTerms, hasMatch, queryPattern } from "./search-highlight";
 import SearchField, { storeFilters, type SearchFilter } from "./search-field";
 import SourceItemPage from "./SourcePage";
 import { indexLabel } from "./SourceInspector";
@@ -440,7 +440,7 @@ export default function ReferenceLibrary({
   const rows = useMemo(
     () =>
       search?.result
-        ? GROUPS.filter((g) => !collapsedGroups.includes(g)).flatMap((g) => search.result!.hits.filter((h) => hitGroup(h) === g).flatMap((h) => (h.source ? [h.source] : [])))
+        ? searchGroups().filter((g) => !collapsedGroups.includes(g)).flatMap((g) => search.result!.hits.filter((h) => hitGroup(h) === g).flatMap((h) => (h.source ? [h.source] : [])))
         : items,
     [search?.result, items, collapsedGroups],
   );
@@ -1388,7 +1388,7 @@ const SearchResults = memo(function SearchResults({
         </div>
       )}
       {result && !hits.length && !notes.length && <p className="kx-results-empty">Nothing matched “{search.query}”. Try other or fewer words, a broader collection, or search the web for works you do not have.</p>}
-      {GROUPS.map((group) => {
+      {searchGroups().map((group) => {
         const inGroup = hits.filter((h) => hitGroup(h) === group);
         const notesInGroup = notes.filter((n) => noteGroup(n) === group);
         if (!inGroup.length && !notesInGroup.length) return null;

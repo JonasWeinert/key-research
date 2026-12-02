@@ -7,15 +7,15 @@ import { libraryAction, patchSource } from "./actions-library";
 // panel (`variant="side"`), so a source looks the same wherever it is shown.
 import type { MediaSources } from "../../../../../../plugins/org.key.media/ui/api";
 import { kernelPlugins } from "./contributions/lifecycle";
-import { openFile as openFileInKey } from "./office/open";
+import { openFile as openFileInKey } from "./open-file";
 import { AnnotationText } from "./annotation-text";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useCitationsCopy } from "./contributions/citations";
 import type { CitationKeysSeam } from "../../../../../../plugins/org.key.citations/ui/citation-keys";
 import { Icon } from "./icons";
 import { ContainerIcon, SourceIcon, iconUrl, venueIcon } from "./source-icon";
-import { ProgressRing } from "./index-activity";
-import { useSourceProgress } from "./source-progress";
+import { ProgressRing } from "./progress-ring";
+import { useSourceProgress } from "./contributions/search";
 import { ItemPage } from "./ItemPage";
 import { ITEM_TYPES, KIND_ICON, OA_LABEL, bridge as libraryBridge, fetchedAgo, formatBytes, itemTypeLabel, shortCreators, type Collection, type Facet, type Invoke, type Note, type Source, type SourceGraph } from "./library-api";
 import { libraryChanged, onLibraryChanged } from "./library-nav";

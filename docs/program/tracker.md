@@ -807,6 +807,135 @@ Layer baseline 216 → 212 (Rust) → 209 after merging main → 193 (renderer; 
 | A PDF tab drew a second shell ("Choose a workspace", "Only the workspace shell can perform this operation") once the note editor preloaded: the PDF tab's page loads the plugin index, notes preload their editor when idle, and the editor's chunk imported the shell's entry chunk, whose start-up mounts the shell (Rollup kept code shared with lazy chunks in the entry chunk). Fixed (UX round three): `renderer/index.tsx` only imports `shell-start.tsx` (the old entry) as a chunk of its own; after the build only the bootstrap references the chunk that mounts the shell | done |
 | A PDF tab opened while PDF is off shows "PDF is turned off" from its first paint: main opens it with `?pdf=off` (`NativePluginStates.isOn`), which the page takes until it hears the kernel (`pluginStatesKnown`, new in `contributions/lifecycle.ts`). Workspace Settings' "Find PDFs automatically" is disabled while PDF is off and says so; the choice is kept | done |
 
+## Phase 2b: org.key.search (core)
+
+Moved (docs/architecture/plugin-packages.md §29): `plugins/org.key.search` with `key-index` and
+`key-embed` (`crates/`, their own workspaces), a new runtime crate `key-search` (the host's search,
+find, index, analysis and Markdown commands, `register!`, same names; the indexer is its
+instance's), its nine typed actions (the manifest's, removed from key-actions with their tests;
+new `search.index.run`), the `index` job (`scheduling.jobs`, 60 s, background), ⌘⇧F, a help topic,
+the renderer half (`ui/`, 17 files and the search picker) and its tests (`tests/`). New: kernel
+crate `key-reflow` (reflow, regions, web reflow, landing pages, HTML alignment, the `Layout`
+shapes, out of key-index); key-store's `note_links.rs`; key-plugin's `Plugins::stop_all`; the
+host's `search.rs` (`SearchIndex`, seams `pdf.text` and `library.search`); the library's
+`library.status.get` and `org.key.library.filters`; search's seams `.activity`, `.palette`,
+`.popup` (and `.find`, `.text` extended); the shell's `contributions/search.tsx`. Tests: key-search
+lifecycle 4, actions 4, host 2, `tests/disable.test.tsx` 3, the search tab in
+`plugin-off-view.test.tsx`; key-index 19, key-reflow 28.
+Layer baseline 174 → 143 (31 removed: every search entry, `key-desktop-host → key-embed`,
+`→ key-index`; none added); after merging main (154 there) 126.
+
+| Item | Status |
+|---|---|
+| `key-reflow` is a new kernel crate (reflow, reading mode's regions, web reflow, landing pages, HTML alignment, the `Layout` shapes): reading mode and saved pages need them while Search is off (agreed: kernel for now) | done |
+| Follow-up: consider moving `key-reflow` to org.key.pdf | todo |
+| A note's links (`note_links`, `parse_href`, the fences) are key-store's (`note_links.rs`), so links and backlinks are recorded while Search is off | done |
+| The query engine and ranking (key-store `search.rs`, `find.rs`) and the passages, vectors and structure stay key-store's: media, notes, links, reflow and the library's pages share them. The package answers the commands over them | done |
+| `key-processing`, `opendataloader-pdf-rs` and `key-semantic-search` (the older native pipeline: `semantic_*`, `preprocess_*`, `global_search` in `backend.rs`) stay in `crates/`, owned by search; their baseline entries stay (agreed: kept as is) | done |
+| Follow-up: retire or move `key-processing`, `opendataloader-pdf-rs` and `key-semantic-search` with their pipeline; the user decides on deleting them | todo |
+| While Search is off nothing is read: a PDF added meanwhile is not identified, looked up or analysed until Search is on again, when it catches up on every one (`lifecycle.rs`, `turned_on_again_search_catches_up_on_pdfs_added_while_it_was_off`) | done |
+| The shell's status poll asks the library's `library.status.get` (new); `search.index.status` answers the same shape with indexing merged in | done |
+| ⌘P (Open quickly) and ⌘⇧F (Search everything) are search's while it is on and leave while off; ⌘K lists the commands only. The shell keeps the `quick-open` command (owned by the shell); `search` is owned by the package with its key in the manifest | done |
+| Main's raw `store_index_control` (reindex), `store_analysis_options`, `store_analysis` and `store_reanalyze` calls in `main/index.ts` stay raw; they are refused while off (the reader's analysis answers null). `shared/search-preview-model.ts` stays search-owned in `shared/` (main imports it; its baseline entry stays). A `main/plugin.ts` for search could take them | todo |
+| The `index` job wakes the indexer every 60 s; the indexer keeps its own 60 s wait as a fallback | done |
+| key-index's two identification tests (`a_pdf_without_a_doi_…`, `older_pdfs_are_identified_…`) were stale since key-store queues a title lookup for any source written with a title and an author (711291bf); they now cover that order | done |
+| Tests: key-search `lifecycle.rs` 4, `actions.rs` 4, `tests/host.rs` 2 (one moved from the host's inbox test), `tests/disable.test.tsx` 3; `plugin-off-view.test.tsx` covers the search tab | done |
+
+## Phase 2b: org.key.office (core)
+
+Moved (docs/architecture/plugin-packages.md §30) into `plugins/org.key.office`:
+
+- `crates/key-office`, its own workspace, run as the `key-office-host` process.
+- `ui/` with:
+  - `docx-ui`, `pptx-ui` and `office-kit`, no longer npm workspaces; their harnesses are
+    `npm run dev:docx` and `dev:pptx` in the app;
+  - the document tab, the slide show as the `show` view, the inspector's Document section, the
+    citations pane and card, the transport and reveal.
+- `main/`:
+  - `office-host.ts`, `office-actions.ts`, `document-files.ts`, `slide-show.ts`;
+  - new `plugin.ts` and `api.ts`.
+- Its tests (`tests/`).
+
+New:
+- the kernel crate `crates/key-citation-links` (was key-cite's `links.rs`, which the kit compiled
+  by path);
+- the kernel's `shared/document-kinds.ts`; the shell's `renderer/open-file.ts` and
+  `renderer/citation-model/` (`model.ts`, `surface.ts` out of the kit, `work-cards.ts`);
+- the seams:
+  - `org.key.shell.documents` (the app lends Office's main half its services);
+  - `org.key.office.main`;
+  - `org.key.office.citations`;
+  - the additions to `org.key.library.works` (`WorkAside`, `webResultOf`, `chooseCollections`);
+  - the addition to `org.key.library.sourceMove` (`candidateFromCsl`).
+- `OfficeHost.disconnectAll` and `SlideShows.dispose`;
+- `contributions/inspector.tsx`'s `DocumentSections`;
+- process packages' `tests/host.rs` in `tools/plugin-packages.mjs`.
+
+Tests:
+- `crates/key-kernel/tests/office_package.rs` (1);
+- `tests/host.rs` (1);
+- `tests/main-disable.test.ts` (3);
+- `tests/disable.test.tsx` (4);
+- the document tab in `plugin-off-view.test.tsx`;
+- the default-app fallback in `actions-shell-tail.test.tsx`;
+- key-citation-links 4, key-cite 24.
+
+Layer baseline 126 → 105: 21 removed, which is every office entry (the 20 renderer and main ones and `main/index.ts → document-print.ts`, now the kernel's); none added.
+
+| Item | Status |
+|---|---|
+| The forks (`vendor/key-docx`, `vendor/key-pptx`) stay in `vendor/` beside pdfium. The version record, patch series and update script are unchanged, and only paths moved (`vendor-update.mjs check craft-libs` passes) | done |
+| `links.rs` is a kernel crate (`key-citation-links`), not a seam. It is pure parsing and building of public citation links, needed by key-cite, the kit and the citation site's tests while either plugin is off. key-cite re-exports it as `links` | decide |
+| Which files are documents is Key's own: `shared/document-kinds.ts` is the kernel's (main reads it) and `renderer/open-file.ts` the shell's. The library, linked folders, drops and Finder's Open know documents while Office is off and open them in their default app | done |
+| Printing a PDF (`main/document-print.ts`) is the kernel's, because Share's print of a PDF needs it | done |
+| The citation model of a writing surface (`renderer/citation-model/`) is the shell's, because notes use it too; the kit re-exports `model` and `surface` (two `export *` shims inside the package) | done |
+| Office's action schemas stay in the engine's own catalogue (`actions.list`), not the manifest. The manifest owns them by pattern (`owns.actions`), and the kernel refuses them while Office is off. `office.engine.*`, `office.batch.run` and `office.host.capabilities` stay the kernel's, and main answers them that Office is off | decide |
+| `main/index.ts` keeps documents' tabs, windows and the File menu, and reaches the engine through facades over `org.key.office.main`. A later step could move the document IPC (`key:docx-*`, `key:office-action*`), the File menu's document entries and `openDocument`/`saveDocumentReporting` into the package (needs a menu contribution point in main) | todo |
+| key-index still runs `key-office-host --extract` to index documents by heading while Office is off. It is a read-only use of the engine binary, kept so search and `[[` links keep finding documents | decide |
+| While Office is off, the File menu's New Document, New Presentation, Open Document… and the document Print and Export entries leave, and so do the workspace's create-menu entries. Save, Save As and Share stay | done |
+| The workspace host's `store_document_*` commands (the Documents folder, a document's linked file and source, a rename) stay the library's and answer while Office is off (`tests/host.rs`) | done |
+| Two engine tests (`actions/tests/actions.rs`: `a_deck_is_read_and_edited_by_slide`, `a_deck_cites_on_its_slides_…`) timed out ("no answer from the engine") under load. Rerun with `--no-fail-fast`: 126 passed, 0 failed | done |
+
+## Phase 2b: org.key.databases (core)
+
+Moved (docs/architecture/plugin-packages.md §31): `plugins/org.key.databases` with a new runtime
+crate `key-databases` (the engine from `user_database.rs` and its tests, `register!`, same command
+names, the auto-add watcher and the orphan sweep as its instance's), its 21 typed actions (the
+manifest's, removed from key-actions with their tests; new `database.sweep` and the daily `sweep`
+job), the commands' classes (from `priority.rs`), a help topic, the renderer half (`ui/`, 50 files
+and five stylesheets), its tests (`tests/`, 56 files) and a `main/plugin.ts`. New: the host's
+bridge `databases.rs`, seam `library.records`, `library.events` methods `generation` and
+`databaseChanged`, `scheduler.jobs` method `residency`; the library's `org.key.library.properties`
+and `.formula` (were databases'); key-plugin's schema check gains `const`, `not`, `oneOf` and
+`anyOf`; `key_store::find::Found` deserializes. Tests: key-databases unit 51, `actions.rs` 5,
+`lifecycle.rs` 2, `tests/host.rs` 1, `tests/disable.test.tsx` 5; the moved renderer tests (57
+files, 194 tests); host database, plugins, link, review, priority, undo, scheduler and find tests.
+Pixels: 46 database UX shots against the baseline at e97ece38: 42 identical; the selected view
+tab's pill at 1680px differs in 4 (a different 7 on a second run of the same code: its slide
+animation, run-to-run). New `off-1280-{light,dark}`. Nothing lost: the 21 actions' specs are
+identical, 110 of 111 moved files differ only in import paths (the control sweep test reads the
+package's `ui/`), the old plugin module's views, menu, activity item and seams are all kept.
+Layer baseline 154 → 140 (18 removed, 4 re-labelled for the kit's new owner: `PropertySheets →
+TagManagerDialog` shell → library, `actions-library → FormulaBuilder`, `→ database-client`,
+`→ formula` kernel → shell); after merging main (126 there) 112.
+
+| Item | Status |
+|---|---|
+| key-store keeps the database tables and `key_store::databases` (review, links, find and item views read them), as PDF and media keep theirs | done |
+| The crate reaches key-library through the host's `library.records` seam (key-library is the library's app crate; dev-dependency only) | done |
+| The review requires Databases (manifest `dependencies`): off turns the review off; turning the review on turns Databases on | done (lead: agreed) |
+| `library.property.*` and the eight generic `database.formula.*` actions are the library's, so properties and formula columns work while Databases is off | done (lead: agreed) |
+| The table, property and formula kit stays in the renderer, owned by `org.key.shell` (re-labels 4 baseline entries) | done (lead: agreed) |
+| Pages go with Databases: the `record` view (pages, filtered and table databases) and `records` (All items) are the package's, so page tabs show the placeholder while off; a source's page stays the library's | done (lead: agreed) |
+| The Explain popover (`explain.tsx`, the shell's) and the entity popovers (`entity-ui.tsx`, the library's) are not databases'; the group, sort and columns popovers are the kit's `DatabaseView.tsx`. All stay | done |
+| Auto-add runs through the kernel's scheduler (lead): no poll. The instance's waiter sleeps in `library.events` `wait` (new, a condvar on the host's change generation) and on each change asks to run the `autoAdd` job (`scheduler.jobs` `runNow`); changes merge while a run is asked for; the job (`database.autoAdd.run`, idle, a day apart as a fallback) runs the rules. Without a kernel the waiter runs them itself. The orphan sweep is unchanged (instance start and the daily `sweep` job). Test: `lifecycle.rs` `a_change_asks_the_scheduler_to_run_auto_add_and_changes_merge_until_it_runs` | done |
+| The host's read-only list (`events.rs`) names no database command: `scheduling.commands` entries carry `keepsGeneration` (new in key-plugin-api, the schema and the TS types), which the host reads. The rest of the list is the host's own commands, which have no manifest yet | done |
+| `main/database-row-reveal.ts` (tab-spec plumbing) stays in the app, owned by the package (lead: leave it); it could be the kernel's | defer |
+| The database specimen (`DatabaseSpecimen.tsx`, `database-specimen-*.ts`) stays in the renderer owned by the package. The review specimen gets the database page through `org.key.databases.page` (it loads the package's renderer half, as the app does) | done |
+| The review specimen did not build on main (bare imports of packages under `plugins/` such as `@xterm/xterm`, and the moved database views' `@tanstack/react-virtual`): `package-dedupe.ts` gains `packageDependencies()`, a Vite resolver for a specimen rooted in a package, which resolves them as the app does (subpaths included) | done |
+| The database specimen's add step failed on main: Add from library opened with focus on the sheet's close button (the sheet focuses `[data-autofocus]`, else its first button), so typing went nowhere, and the step looked for the picker's own footer, which a sheet replaces. The picker's search field is marked `data-autofocus` (the sheet now opens ready to type) and the step clicks the sheet's Add. The step runs again: `add-picker`, `add-choices`, `add-filter`, `rules` in light and dark | done |
+| `contributions/lifecycle.test.tsx`: with Office switchable too, every core plugin is a package; the refusal test uses the kernel and the shell, and a new test checks that no core plugin lacks a switch | done |
+
 ## Verify with the user (signed in, real Chrome or real app)
 
 | Item | Status |

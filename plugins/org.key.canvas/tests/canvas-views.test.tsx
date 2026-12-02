@@ -33,7 +33,7 @@ const routes: Record<string, string> = {
   "note.save": "store_note_save", "note.list": "store_notes", "note.get": "store_note", "note.delete": "store_note_delete",
   "annotation.highlight.list": "library_annotations", "library.record.get": "workspace_record", "library.source.get": "store_source", "library.source.list": "store_sources",
   "link.get": "store_links", "link.targets": "store_link_targets", "workspace.uiState.get": "store_ui_get", "workspace.uiState.set": "store_ui_set",
-  "search.index.status": "store_status", "history.undo": "store_undo",
+  "search.index.status": "store_status", "library.status.get": "store_status", "history.undo": "store_undo",
   "library.folder.list": "store_linked_folders",
   // The canvas palette's search may still run after a test ends; it finds nothing.
   "library.find": "store_find",

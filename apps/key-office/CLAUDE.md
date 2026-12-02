@@ -37,33 +37,40 @@ dark values under `@media (prefers-color-scheme: dark)` for system mode.
 - `npm run notices` regenerates `apps/key/build/THIRD-PARTY-NOTICES.txt` from
   what the sources import; packaging (`dist:mac`) runs it.
 
-## Documents (the DOCX editor)
+## Documents (Office: the DOCX and PPTX editors)
 
-Word, OpenDocument and RTF files open in a document tab (content section `document`) with
-`@key/docx-ui` (`packages/docx-ui`, aliased in `electron.vite.config.ts`; it uses the app's
-React). Its engine is `key-office-host` (`crates/key-office` at the repository root: one process
-for DOCX, through the `vendor/key-docx` WordCraft fork, and PPTX, through the `vendor/key-pptx`
-DeckCraft fork, on one renderer and tile budget; docs in `docs/office/`), built by
-`scripts/build-backend.mjs` and run by `src/main/office-host.ts` (`OfficeHost`) on `RustHost`;
-each window's renderer talks to it over a MessagePort of its own (`renderer/docx/transport.ts`). Files are
+Documents are the core plugin package `plugins/org.key.office` (docs/architecture/plugin-packages.md
+§30); it can be turned off in Settings › Plugins, and its tabs then say so and offer to turn it on.
+Word, OpenDocument and RTF files and PowerPoint decks open in a document tab (content section
+`document`) with `@key/docx-ui` and `@key/pptx-ui` over the shared `@key/office-kit`
+(`plugins/org.key.office/ui/{docx-ui,pptx-ui,office-kit}`, aliased in `electron.vite.config.ts`;
+they use the app's React). Its engine is `key-office-host` (`plugins/org.key.office/crates/key-office`:
+one process for DOCX, through the `vendor/key-docx` WordCraft fork, and PPTX, through the
+`vendor/key-pptx` DeckCraft fork, on one renderer and tile budget; docs in `docs/office/`), built by
+`scripts/build-backend.mjs` and run by Office's main half (`plugins/org.key.office/main`:
+`office-host.ts`'s `OfficeHost` on `RustHost`, started by `plugin.ts` from what the app lends it,
+`org.key.shell.documents`, and reached by `main/index.ts` through `org.key.office.main`); each
+window's renderer talks to it over a MessagePort of its own (`ui/transport.ts`). Which files are
+documents is Key's own (the kernel's `src/shared/document-kinds.ts`, the shell's `renderer/open-file.ts`). Files are
 Key's, like notes: the editor shows no File tab (`HostIntegration.file`; Export, Save As and
 Show in Finder are in Key's File menu and the tab's menu), documents autosave in the
 background and guard against other apps' changes (`main/document-files.ts`), new ones go to
 the workspace's built-in `Documents` linked folder, and documents in linked folders are
 indexed by heading (`key-office-host --extract`, key-index) so search hits and `[[` links open
-them at a section (`key://file/<id>#heading:<slug>`, `renderer/docx/reveal.ts`). A library
+them at a section (`key://file/<id>#heading:<slug>`, `ui/reveal.ts`). A library
 source whose file is a document is that source in its tab (`key://source/<id>#heading:<slug>`,
 indexed by heading by key-index and read again once the writing pauses). A new document is
-named after its first line and its file follows it until the user names it. The editor's status items (page, words, proofing, view buttons, zoom) are in the window's status bar,
-not under the document (`HostIntegration.statusBar`, `useStatusSlot` in `renderer/status-bar.tsx`). Print goes
-through the system's print panel (`main/document-print.ts`), Info is the inspector's Document
-section (`renderer/docx/DocumentInfo.tsx`). Quitting ends key-office-host cleanly
-(`OfficeHost.shutdown`); a crashed engine restarts and each tab reopens its document (from its
-recovery copy when it had unsaved changes). Citations are
-the notes' own pieces (`renderer/docx/integration.ts`). The host and UI are Key's code: change
-them here (`npm run dev -w @key/docx-ui` is the browser harness, `cargo test --manifest-path
-crates/key-office/Cargo.toml --workspace` the host's tests). Engine changes go to the forks as
-small commits with a test, never into the submodule checkouts here (`vendor/README.md`); both
-forks pin one craft-libs revision. Excel and PowerPoint files are listed and linked, preview
-with Quick Look and open in their default app (the host already opens decks; their tabs come
-next, docs/office/office-architecture.md).
+named after its first line and its file follows it until the user names it. The editor's status
+items (page, words, proofing, view buttons, zoom) are in the window's status bar, not under the
+document (`HostIntegration.statusBar`, `useStatusSlot` in `renderer/status-bar.tsx`). Print goes
+through the system's print panel (the kernel's `src/main/document-print.ts`), Info is the
+inspector's Document section (`ui/DocumentInfo.tsx`). Quitting ends key-office-host cleanly
+(`OfficeHost.shutdown`, from the plugin's stop); a crashed engine restarts and each tab reopens
+its document (from its recovery copy when it had unsaved changes). Citations are the notes' own
+pieces (`ui/integration.ts`), through the citations' seams. The host and UI are Key's code:
+change them here (`npm run dev:docx -w @key/electron` and `dev:pptx` are the browser harnesses,
+`cargo test --manifest-path plugins/org.key.office/crates/key-office/Cargo.toml --workspace` the
+host's tests). Engine changes go to the forks as small commits with a test, never into the
+submodule checkouts here (`vendor/README.md`); both forks pin one craft-libs revision. Excel
+files are listed and linked, preview with Quick Look and open in their default app
+(docs/office/office-architecture.md).

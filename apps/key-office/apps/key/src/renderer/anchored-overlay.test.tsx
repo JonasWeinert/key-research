@@ -27,6 +27,21 @@ test("anchors a floating element as fixed and gives its inline caps back when st
   expect(panel.style.maxHeight).toBe("200px");
 });
 
+test("an overlay not yet placed is unseen but stays focusable, and shows once placed", async () => {
+  const anchor = document.body.appendChild(document.createElement("button"));
+  const panel = document.body.appendChild(document.createElement("div"));
+  panel.style.opacity = "0.9";
+  const stop = anchorTo(anchor, panel);
+  // A picker focuses its field on mount, before placement lands: visibility would drop that.
+  expect(panel.style.visibility).not.toBe("hidden");
+  expect(panel.style.opacity).toBe("0");
+  expect(panel.style.pointerEvents).toBe("none");
+  await settle();
+  expect(panel.style.opacity).toBe("0.9");
+  expect(panel.style.pointerEvents).toBe("");
+  stop();
+});
+
 test("a point anchor that moves moves the overlay without re-anchoring it", async () => {
   const seen: number[] = [];
   function Menu({ x }: { x: number }) {

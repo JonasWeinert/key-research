@@ -19,9 +19,14 @@ async function main() {
   });
   try {
     require('./specimen-environment.cjs').recordEnvironment(browser, executablePath || chromium.executablePath(), ['--single-process', '--no-zygote', '--disable-background-networking', '--no-proxy-server']);
-    const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1, reducedMotion: "reduce" });
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
+    // The fixture's dates are in December 2026 and the calendar opens on this month: pin "today"
+    // to the month before so "Next period" lands on them whatever the real date is.
+    await page.clock.setFixedTime(new Date(2026, 10, 25, 10));
+    // Capture settled states: a tab just left would otherwise still be fading its colour.
+    await page.addInitScript(() => addEventListener("DOMContentLoaded", () => document.head.append(Object.assign(document.createElement("style"), { textContent: "*,*::before,*::after{transition:none!important}" }))));
     await page.route("**/*", async (route) => {
       const url = new URL(route.request().url());
       if (url.hostname !== "specimen.test") return route.abort();
@@ -58,7 +63,7 @@ async function main() {
           heads: [...document.querySelectorAll('.kx-db-head-cell')].map(el => el.getBoundingClientRect().toJSON()),
           cells: [...(document.querySelector('.kx-table-row')?.querySelectorAll('.kx-db-cell') ?? [])].map(el => el.getBoundingClientRect().toJSON()),
           buttonStyle: (() => { const s = getComputedStyle(title); return { border: s.border, shadow: s.boxShadow, outline: s.outline }; })(),
-          leftEdges: ['.key-record-title', '.key-db-view-tabs > button', '.key-db-toolbar > div', '.key-db-filter-chip', '.kx-table-head'].map(selector => document.querySelector(selector)?.getBoundingClientRect().left),
+          leftEdges: ['.key-record-title', '.key-db-view-tabs > *', '.key-db-toolbar > div', '.key-db-filter-chip', '.kx-table-head'].map(selector => document.querySelector(selector)?.getBoundingClientRect().left),
         };
       });
       assert.equal(geometry.heads.length, geometry.cells.length);

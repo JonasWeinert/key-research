@@ -1,6 +1,6 @@
 /** Catalogue federation and transport plumbing. Data schemas/logic remain in Rust. */
 import { ActionRunError, unwrapActionReply, type ActionErrorCode, type ActionCatalogue, type ActionReply, type ActionSpec, type ActionTransportOptions, type ActionDispatch } from "../shared/actions";
-import type { OfficeActions } from "./office-actions";
+import type { OfficeActions } from "../../../../../../plugins/org.key.office/main/office-actions";
 import registerTable from "../../../../../../crates/key-actions/fixtures/register.json";
 import routes from "../../../../../../crates/key-kernel/fixtures/routes.json";
 import { KernelUnavailableError, kernel as processKernel, type KernelClient } from "./kernel/client";

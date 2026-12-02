@@ -1,5 +1,5 @@
 // Reading mode's host commands. The text, its runs and where highlights fall in it are built in
-// key-index (reflow.rs) from the structure the indexer stored (key-store structure.rs); this
+// key-reflow (reflow.rs) from the structure the indexer stored (key-store structure.rs); this
 // serves them and maps a selection in the text back to the PDF's own characters, so a highlight
 // made in reading mode is stored where it is on the page.
 //   store_reflow_document {hash}  → {status: ready|missing|running|unsupported, document?, marks?}
@@ -7,7 +7,7 @@
 //                                → {certain, range?, text, page, quote}
 use super::{NativePdfService, Reply, Request, json_output, library_store::Library};
 use crate::ipc::{Output, arg};
-use key_index::reflow::{self, PageChars};
+use key_reflow::reflow::{self, PageChars};
 use serde_json::{Value as Json, json};
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -31,11 +31,11 @@ fn assembled(library: &Library, hash: &str) -> Result<Result<(key_store::Source,
     let Some(stored) = stored else {
         return Ok(Err(json!({ "status": if running { "running" } else { "missing" }, "indexStatus": source.index_status })));
     };
-    let layout: key_index::Layout = serde_json::from_str(&stored.layout).map_err(|e| e.to_string())?;
+    let layout: key_reflow::Layout = serde_json::from_str(&stored.layout).map_err(|e| e.to_string())?;
     let mut document = reflow::assemble(&layout);
     // Figures and tables the layout model found while it was read (when the stored structure lacks them).
     if let Some(regions) = super::reflow_regions::current(library, hash, &layout) {
-        key_index::reflow_regions::apply_regions(&mut document, &regions.regions);
+        key_reflow::reflow_regions::apply_regions(&mut document, &regions.regions);
     }
     Ok(Ok((source, document)))
 }

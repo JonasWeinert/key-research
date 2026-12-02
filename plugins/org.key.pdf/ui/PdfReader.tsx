@@ -24,7 +24,7 @@ import {
 import "./reader-styles";
 import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { PdfRail } from "./PdfRail";
-import type { AnalysisReport } from "../../../apps/key-office/apps/key/src/renderer/reader-analysis";
+import type { AnalysisReport } from "../../org.key.search/ui/api";
 import { AnalysisStatus, ReferenceAside, highlightUsage, useReaderLibraryWorks, working } from "./deps";
 import { writeQuoteClipboard } from "../../../apps/key-office/apps/key/src/renderer/quote-clipboard";
 import { useFloatingChrome } from "./reader-chrome";

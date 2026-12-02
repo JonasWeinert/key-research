@@ -112,6 +112,8 @@ export interface SourceMover {
   addWorkToLibrary: typeof addWorkToLibrary;
   /** How a web result looks as a source (its link, the look entry for previews). */
   webLookEntry: typeof import("./source-move-look").webLookEntry;
+  /** A CSL-JSON item as a source the move takes (a document's cited works). */
+  candidateFromCsl: typeof candidateFromCsl;
 }
 
 export async function moveSource(workspaceId: string, candidate: SourceCandidate, origin: SourceOrigin, options: MoveOptions = {}): Promise<MoveResult> {

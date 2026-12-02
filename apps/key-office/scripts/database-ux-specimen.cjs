@@ -174,16 +174,29 @@ async function main() {
         await shoot("picker-1280");
         await page.keyboard.press("Escape");
       }
+      if (!only?.length || only.includes("off")) {
+        // A database tab while Databases is turned off (plugin-packages.md §31).
+        await page.goto(`https://specimen.test/database-specimen.html?theme=${theme}&off`);
+        await page.locator('[data-plugin-off="org.key.databases"]').waitFor();
+        await page.evaluate(() => document.fonts.ready);
+        if (!(await page.getByRole("button", { name: "Turn on Databases" }).isVisible())) failures.push(`off ${theme}: no Turn on Databases`);
+        await shoot("off-1280");
+        await page.goto(`https://specimen.test/database-specimen.html?theme=${theme}`);
+        await page.locator('[aria-label="Database rows"] [role="option"]').first().waitFor();
+      }
       if (!only?.length || only.includes("add")) {
         await page.getByRole("tab", { name: "Research", exact: true }).click();
         await page.getByRole("button", { name: "Add from library" }).click();
         await page.locator(".key-link-picker").waitFor();
+        // The sheet opens with its search field focused: typing goes there.
+        await page.locator(".key-link-picker input:focus").waitFor();
         await page.keyboard.type("mal");
         await page.locator(".key-link-picker-row").first().waitFor();
         await page.waitForTimeout(400);
         await shoot("add-picker-1280");
         await page.keyboard.press("Enter");
-        await page.locator(".key-link-picker-footer").getByRole("button", { name: "Add", exact: true }).click();
+        // The sheet's footer holds Cancel and Add (the picker draws none of its own in a sheet).
+        await page.locator(".key-db-add-sheet footer").getByRole("button", { name: "Add", exact: true }).click();
         await page.locator(".key-db-add-choice").first().waitFor();
         await page.waitForTimeout(400);
         for (const p of await page.evaluate(geometry, [".key-db-add-choice", ".key-db-add-choice > *", ".key-db-add-sheet footer > *"])) failures.push(`add ${theme}: ${p}`);

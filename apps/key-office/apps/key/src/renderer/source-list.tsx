@@ -47,6 +47,12 @@ export interface LibraryWorks {
   addFromSource: typeof import("./add-from-source").addFromSource;
   /** What the library has of a reference a reader lists (the PDF reader's references). */
   ReferenceAside: typeof import("./ReferenceAside").ReferenceAside;
+  /** The same for a cited work (a document's Citations pane). */
+  WorkAside: typeof import("./ReferenceAside").WorkAside;
+  /** A cited work as a web result (the Inbox's state for it). */
+  webResultOf: typeof import("./reader-library-works").webResultOf;
+  /** The library's collection chooser, for works added from elsewhere. */
+  chooseCollections: typeof import("./add-from-source").chooseCollections;
 }
 
 export function SourceListItem({

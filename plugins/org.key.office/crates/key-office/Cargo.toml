@@ -1,0 +1,109 @@
+# org.key.office's Rust (docs/architecture/plugin-packages.md §30). Key's office editors: one
+# host process, `key-office-host`, for DOCX (vendor/key-docx, Key's WordCraft fork) and PPTX
+# (vendor/key-pptx, Key's DeckCraft fork). Its own workspace, like key-desktop-host: the
+# engines' graphs (craft-libs, their patches) stay out of Key's main one.
+#
+#   kit       key-office-kit: framing, dev WebSocket, router, the one render queue / tile cache /
+#             byte budget every document shares, document ids, settings from the environment
+#   docx      key-office-docx: the Word back-end (sessions, patches, citations, pointer, keys,
+#             spelling, package workarounds, extraction)
+#   pptx      key-office-pptx: the PowerPoint back-end (sessions, patches, slides, pointer, keys,
+#             autosave, recovery, citations, tiles by slide id, extraction)
+#   macspell  key-office-macspell: macOS's own spell checker
+#   actions   key-office-actions: typed document actions over the protocol (`actions.list`,
+#             `actions.run`, `key-office-host run`); see docs/office/actions.md
+#   host      key-office-host: the binary (stdio, --dev-ws, --extract, run, actions)
+#
+# Build: cargo build --release -p key-office-host --manifest-path
+# plugins/org.key.office/crates/key-office/Cargo.toml (scripts/build-backend.mjs does, with
+# CRAFT_I18N_DIR). Both forks pin the same craft-libs
+# revision; `node tools/vendor-update.mjs check` fails when they don't, or when this file's
+# revisions differ from theirs. See docs/office/.
+[workspace]
+resolver = "3"
+members = ["kit", "docx", "macspell", "pptx", "actions", "host"]
+
+# Runs as a process of its own (key-office-host), started and supervised by the package's main part
+# (main/office-host.ts); it is not linked into the workspace host (tools/plugin-packages.mjs).
+[workspace.metadata.key-plugin]
+process = "key-office-host"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+rust-version = "1.95"
+
+[workspace.dependencies]
+key-office-kit = { path = "kit" }
+key-office-docx = { path = "docx" }
+key-office-pptx = { path = "pptx" }
+key-office-macspell = { path = "macspell" }
+key-office-actions = { path = "actions" }
+
+# The engines, from the forks' checkouts.
+wordcraft-doc = { path = "../../../../vendor/key-docx/crates/doc" }
+wordcraft-engine = { path = "../../../../vendor/key-docx/crates/engine" }
+wordcraft-layout = { path = "../../../../vendor/key-docx/crates/layout" }
+wordcraft-render = { path = "../../../../vendor/key-docx/crates/render" }
+wordcraft-geom = { path = "../../../../vendor/key-docx/crates/geom" }
+wordcraft-fonts = { path = "../../../../vendor/key-docx/crates/fonts" }
+wordcraft-formats = { path = "../../../../vendor/key-docx/crates/formats" }
+wordcraft-zotero = { path = "../../../../vendor/key-docx/crates/zotero" }
+wordcraft-validate = { path = "../../../../vendor/key-docx/crates/validate" }
+deckcraft-engine = { path = "../../../../vendor/key-pptx/crates/engine" }
+deckcraft-text = { path = "../../../../vendor/key-pptx/crates/text" }
+deckcraft-format = { path = "../../../../vendor/key-pptx/crates/format" }
+deckcraft-color = { path = "../../../../vendor/key-pptx/crates/color" }
+deckcraft-anim = { path = "../../../../vendor/key-pptx/crates/anim" }
+craft-keymap = { git = "https://github.com/storytold/craft-libs", rev = "0b8bbaf4c842da2d47de7b3fddd7170ba6115541", version = "=0.1.0" }
+# Proofing for every engine (the same crate WordCraft spells with, as `wordcraft-proof`); its
+# Language data is embedded at build time from CRAFT_I18N_DIR.
+craft-proof = { git = "https://github.com/storytold/craft-libs", rev = "0b8bbaf4c842da2d47de7b3fddd7170ba6115541", version = "=0.1.0" }
+
+serde = { version = "1", features = ["derive", "rc"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+base64 = "0.23"
+chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
+zip = { version = "3", default-features = false, features = ["deflate"] }
+sha1 = "0.11"
+log = "0.4"
+# Cached tile pixels live in their own anonymous mappings: dropping one gives its memory back to
+# the system at once (malloc keeps freed megabyte buffers resident).
+memmap2 = "0.9"
+rustix = { version = "1.1", features = ["process"] }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(coverage)"] }
+
+[workspace.lints.clippy]
+cognitive_complexity = "deny"
+wildcard_imports = "deny"
+dbg_macro = "warn"
+todo = "warn"
+too_many_arguments = "deny"
+type_complexity = "allow"
+
+# The forks' profiles (they agree).
+[profile.dev.package."*"]
+opt-level = 2
+debug = false
+
+[profile.dev]
+opt-level = 1
+debug = "line-tables-only"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 16
+debug = 0
+
+# Cargo applies only the root workspace's patches: the ones of the forks' `[patch.crates-io]` this
+# graph uses (craft-libs' krilla for craft-pdf; the egui fork's default font, deckcraft-fonts' last
+# resort face). Same revisions as the forks; the lock started as the union of the forks' locks, so
+# each engine builds with the versions its fork tests.
+[patch.crates-io]
+krilla = { git = "https://github.com/storytold/craft-libs", rev = "0b8bbaf4c842da2d47de7b3fddd7170ba6115541" }
+epaint_default_fonts = { git = "https://github.com/storytold/egui.git", rev = "b9770908e0f304896f9658d239a7b29cf8af1564" }

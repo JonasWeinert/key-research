@@ -2126,9 +2126,9 @@
       }
     },
     {
-      "name": "search_index_status",
-      "title": "Library indexing status",
-      "description": "Read the workspace's existing model, queue, reference and source indexing activity.",
+      "name": "library_status_get",
+      "title": "Library status",
+      "description": "Read the workspace's status for the status bar, Home and Settings: source counts, reference and lookup activity, the older PDFs' backfill, the power policy, every on-device model and, while Search is on, indexing's model, queue and activity.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -2185,176 +2185,6 @@
       },
       "annotations": {
         "readOnlyHint": true,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "search_index_control",
-      "title": "Control library indexing",
-      "description": "Pause, resume, retry failed work or queue explicit sources for retry/reindex using the existing indexer.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "action": {
-            "enum": [
-              "pause",
-              "resume",
-              "retry_failed",
-              "retry",
-              "reindex"
-            ],
-            "type": "string"
-          },
-          "ids": {
-            "items": {
-              "type": "string"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "action"
-        ],
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "type": [
-              "boolean",
-              "integer"
-            ]
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": false,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "search_index_prioritize",
-      "title": "Prioritize sources for indexing",
-      "description": "Report explicit visible, selected or opened source ids through the existing indexer.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "ids": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "reason": {
-            "enum": [
-              "visible",
-              "selected",
-              "opened"
-            ],
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "ids",
-          "reason"
-        ],
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "const": true,
-            "type": "boolean"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": false,
         "destructiveHint": false
       }
     },
@@ -6395,349 +6225,6 @@
               "updatedAt"
             ],
             "type": "object"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": false,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "search_analysis_options",
-      "title": "Read or update analysis options",
-      "description": "Read the current layout-engine choice and outdated PDF count; explicit layoutModel changes the existing indexer option and reanalyzeOutdated=true queues outdated PDFs through its existing worker. Omitted/null flags retain current behavior.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "layoutModel": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "reanalyzeOutdated": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "properties": {
-              "layoutModel": {
-                "type": "boolean"
-              },
-              "outdated": {
-                "minimum": 0,
-                "type": "integer"
-              }
-            },
-            "required": [
-              "layoutModel",
-              "outdated"
-            ],
-            "type": "object"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": false,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "search_analysis_get",
-      "title": "Read source analysis",
-      "description": "Read one explicit source's existing analysis, bibliography, citations, sections, layout-model state and indexing job without starting analysis.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id"
-        ],
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "properties": {
-              "analysis": {
-                "type": [
-                  "object",
-                  "null"
-                ]
-              },
-              "citations": {
-                "type": "array"
-              },
-              "indexStatus": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "job": {
-                "type": [
-                  "object",
-                  "null"
-                ]
-              },
-              "layoutModel": {
-                "type": "boolean"
-              },
-              "layoutModelState": {
-                "type": "string"
-              },
-              "references": {
-                "type": "array"
-              },
-              "sections": {
-                "type": "array"
-              }
-            },
-            "required": [
-              "analysis",
-              "references",
-              "citations",
-              "sections",
-              "layoutModel",
-              "layoutModelState",
-              "indexStatus",
-              "job"
-            ],
-            "type": "object"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "search_analysis_markdown",
-      "title": "Read analyzed source text",
-      "description": "Read one explicit source's stored Markdown; null when analysis has not stored it.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id"
-        ],
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "search_analysis_rerun",
-      "title": "Queue source reanalysis",
-      "description": "Clear the explicit source's existing analysis, references and citations, queue it for indexing and focus its reference worker through the existing handler. The legacy handler also returns true for a missing id.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id"
-        ],
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "type": "boolean"
           },
           "error": {
             "type": "object",
@@ -14628,2029 +14115,6 @@
       }
     },
     {
-      "name": "library_bibliography_preview",
-      "title": "Preview a bibliography import",
-      "description": "Read a bibliography file (path) or pasted text (with an optional file name hinting its format, or an explicit format) and show what importing it would add, update or skip. Nothing is stored.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "fileName": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "format": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "path": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "text": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "type": "object"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "library_bibliography_import",
-      "title": "Import a bibliography",
-      "description": "Import a bibliography file (path) or pasted text with options (duplicates, collection, attachments). Journaled as one import that can be undone; progress is readable while it runs.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "fileName": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "format": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "options": {
-            "type": [
-              "object",
-              "null"
-            ]
-          },
-          "path": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "text": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "type": "object"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": false,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "library_bibliography_progress",
-      "title": "Read import progress",
-      "description": "The running bibliography import's stage and counts, or null.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "type": [
-              "object",
-              "null"
-            ]
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "library_bibliography_history",
-      "title": "List bibliography imports",
-      "description": "List the workspace's earlier bibliography imports.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "type": "array"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "library_bibliography_undo",
-      "title": "Undo a bibliography import",
-      "description": "Take back an explicit earlier bibliography import.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id"
-        ],
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "type": "object"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": false,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "library_bibliography_export",
-      "title": "Export a bibliography",
-      "description": "Export a selection, a collection or the library (scope) in a format (bibtex, biblatex, ris, csl-json …) with options, as text or written to an explicit path.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "format": {
-            "type": "string"
-          },
-          "options": {
-            "type": [
-              "object",
-              "null"
-            ]
-          },
-          "path": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "scope": {
-            "type": [
-              "object",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "format"
-        ],
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "type": "object"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": false,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "library_bibliography_copy",
-      "title": "Copy references",
-      "description": "Explicit library sources (ids), or works outside the library in a source's shape (sources), as text in a quick-copy format (sources wins when both are given): bibtex, biblatex, ris, csl-json, pandoc, latex or keys.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "format": {
-            "type": "string"
-          },
-          "ids": {
-            "items": {
-              "type": "string"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "sources": {
-            "items": {
-              "type": "object"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "format"
-        ],
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "type": "string"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "library_bibliography_upsert",
-      "title": "Update a .bib file's entries",
-      "description": "The text of an explicit existing .bib file with the entries of another explicit .bib file added or replaced, everything else kept. Nothing is written.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "existingPath": {
-            "type": "string"
-          },
-          "incomingPath": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "existingPath",
-          "incomingPath"
-        ],
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "type": "object"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "library_citationKey_get",
-      "title": "Read a citation key",
-      "description": "An explicit source's citation key and whether it is pinned.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id"
-        ],
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {},
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "library_citationKey_sources",
-      "title": "Find sources by citation key",
-      "description": "The library source holding each explicit citation key (case-insensitive), in the order asked, or null for a key no live source holds; at most 5000 keys.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "keys": {
-            "items": {
-              "type": "string"
-            },
-            "maxItems": 5000,
-            "type": "array"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "keys"
-        ],
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "items": {
-              "type": [
-                "string",
-                "null"
-              ]
-            },
-            "type": "array"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "library_citationKey_set",
-      "title": "Set a citation key",
-      "description": "Give an explicit source a citation key, pinned (default) so the pattern no longer changes it.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "key": {
-            "type": "string"
-          },
-          "pinned": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "key"
-        ],
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {},
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": false,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "library_citationKey_pin",
-      "title": "Pin a citation key",
-      "description": "Pin or unpin an explicit source's citation key.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "pinned": {
-            "type": "boolean"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "pinned"
-        ],
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {},
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": false,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "library_citationKey_regenerate",
-      "title": "Regenerate citation keys",
-      "description": "Make explicit sources' citation keys again from the pattern.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "ids": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "ids"
-        ],
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {},
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": false,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "library_citationKey_pattern",
-      "title": "Read the citation key pattern",
-      "description": "The workspace's citation key pattern and the default one.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "type": "object"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "library_citationKey_setPattern",
-      "title": "Set the citation key pattern",
-      "description": "Save the workspace's citation key pattern and, with regenerate, make unpinned keys again. Returns the pattern, how many keys changed and the default.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "pattern": {
-            "type": "string"
-          },
-          "regenerate": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "pattern"
-        ],
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "type": "object"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": false,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "library_citationKey_preview",
-      "title": "Preview a key pattern",
-      "description": "Example keys an explicit pattern makes for the library's sources.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "pattern": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "pattern"
-        ],
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {},
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "library_cite_render",
-      "title": "Render citations",
-      "description": "Render citations (each a list of items with locators and options) and a bibliography in a style and locale (default the workspace's, then the app's, then APA). ids alone renders their bibliography; sources and cslItems add works outside the library. links adds each citation's public link (hrefs) for this workspace.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "bibliography": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "citations": {
-            "items": {
-              "type": "object"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "cslItems": {
-            "items": {
-              "type": "object"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "ids": {
-            "items": {
-              "type": "string"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "links": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "locale": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "sources": {
-            "items": {
-              "type": "object"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "style": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "type": "object"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "library_cite_attribution",
-      "title": "Attribute a quotation",
-      "description": "Where a quotation from an explicit source is from in the chosen style: the source and an optional page (1-based text) or label.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "label": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "locale": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "page": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "style": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id"
-        ],
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "properties": {
-              "html": {
-                "type": "string"
-              },
-              "rtf": {
-                "type": "string"
-              },
-              "text": {
-                "type": "string"
-              }
-            },
-            "type": "object"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "library_cite_resolve",
-      "title": "Resolve a citation link",
-      "description": "What an explicit public citation link (key://cite/… or its web address) points at from this workspace: the source here, or the work to offer adding, with its anchor.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "url": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "url"
-        ],
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "type": "object"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "library_cite_links",
-      "title": "Public citation links",
-      "description": "The public link of each citation (a list of items) from this workspace; cslItems describe works the library lacks.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "citations": {
-            "items": {
-              "type": "object"
-            },
-            "type": "array"
-          },
-          "cslItems": {
-            "items": {
-              "type": "object"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "citations"
-        ],
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "library_cite_items",
-      "title": "CSL items",
-      "description": "Explicit sources as CSL-JSON items.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "ids": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "ids"
-        ],
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "items": {
-              "type": "object"
-            },
-            "type": "array"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "library_cite_styles",
-      "title": "List citation styles",
-      "description": "The installed citation styles and locales, the styles folder, the style and locale in use and the shipped data's state.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "type": "object"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "library_cite_installStyle",
-      "title": "Install a citation style",
-      "description": "Install a citation style from its CSL file contents (xml) or a style id or styles-repository address (url, fetched); a dependent style's parent comes along.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "url": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          },
-          "xml": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "type": "object"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": false,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "library_cite_removeStyle",
-      "title": "Remove a citation style",
-      "description": "Remove an explicit installed citation style.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id"
-        ],
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "properties": {
-              "removed": {
-                "type": "boolean"
-              }
-            },
-            "type": "object"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": false,
-        "destructiveHint": true
-      }
-    },
-    {
-      "name": "library_cite_check",
-      "title": "Check citations",
-      "description": "Check a note's or document's citations (and its reference list, bibliographyIds) in the chosen style: missing details, missing sources and other issues.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "bibliographyIds": {
-            "items": {
-              "type": "string"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "citations": {
-            "items": {
-              "type": "object"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "locale": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "style": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "type": "object"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "library_cite_citedIn",
-      "title": "Where a source is cited",
-      "description": "The notes and canvases that cite, quote or mention an explicit source, and how often.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id"
-        ],
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "type": "object"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false
-      }
-    },
-    {
       "name": "library_import_files",
       "title": "Add files",
       "description": "Add explicit files (PDFs, documents, media) to the library, into an optional collection, and index them.",
@@ -18029,172 +15493,6 @@
       },
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "library_find",
-      "title": "Search everywhere",
-      "description": "Find notes, sources, highlights, canvases and workspace pages for text: titles and details, passages in the text and by meaning, merged without repeats. kinds narrows what is searched, titlesOnly leaves out the text, filters are the library's filter tokens, item searches one item, show and counted give the search tab's kind counts, and phase \"titles\" answers before the full-text search.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "counted": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "filters": {
-            "items": {
-              "type": "object"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "item": {
-            "type": [
-              "object",
-              "null"
-            ]
-          },
-          "kinds": {
-            "items": {
-              "type": "string"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "limit": {
-            "minimum": 0,
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "phase": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "show": {
-            "items": {
-              "type": "string"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "text": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "titlesOnly": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "properties": {
-              "all": {
-                "type": "integer"
-              },
-              "counts": {
-                "type": "object"
-              },
-              "meaning": {
-                "items": {
-                  "type": "object"
-                },
-                "type": "array"
-              },
-              "pending": {
-                "type": "boolean"
-              },
-              "semantic": {
-                "type": "boolean"
-              },
-              "text": {
-                "items": {
-                  "type": "object"
-                },
-                "type": "array"
-              },
-              "titles": {
-                "items": {
-                  "type": "object"
-                },
-                "type": "array"
-              }
-            },
-            "required": [
-              "titles",
-              "text",
-              "meaning",
-              "pending",
-              "semantic"
-            ],
-            "type": "object"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": true,
         "destructiveHint": false
       }
     },
@@ -23585,6 +20883,2029 @@
       "annotations": {
         "readOnlyHint": false,
         "destructiveHint": true
+      }
+    },
+    {
+      "name": "library_cite_render",
+      "title": "Render citations",
+      "description": "Render citations (each a list of items with locators and options) and a bibliography in a style and locale (default the workspace's, then the app's, then APA). ids alone renders their bibliography; sources and cslItems add works outside the library. links adds each citation's public link (hrefs) for this workspace.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "bibliography": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "citations": {
+            "items": {
+              "type": "object"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "cslItems": {
+            "items": {
+              "type": "object"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "links": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "locale": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sources": {
+            "items": {
+              "type": "object"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "style": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "library_cite_attribution",
+      "title": "Attribute a quotation",
+      "description": "Where a quotation from an explicit source is from in the chosen style: the source and an optional page (1-based text) or label.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "locale": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "page": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "style": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "properties": {
+              "html": {
+                "type": "string"
+              },
+              "rtf": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "library_cite_resolve",
+      "title": "Resolve a citation link",
+      "description": "What an explicit public citation link (key://cite/… or its web address) points at from this workspace: the source here, or the work to offer adding, with its anchor.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "library_cite_links",
+      "title": "Public citation links",
+      "description": "The public link of each citation (a list of items) from this workspace; cslItems describe works the library lacks.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "citations": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "cslItems": {
+            "items": {
+              "type": "object"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "citations"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "library_cite_items",
+      "title": "CSL items",
+      "description": "Explicit sources as CSL-JSON items.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "library_cite_styles",
+      "title": "List citation styles",
+      "description": "The installed citation styles and locales, the styles folder, the style and locale in use and the shipped data's state.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "library_cite_installStyle",
+      "title": "Install a citation style",
+      "description": "Install a citation style from its CSL file contents (xml) or a style id or styles-repository address (url, fetched); a dependent style's parent comes along.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "xml": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "library_cite_removeStyle",
+      "title": "Remove a citation style",
+      "description": "Remove an explicit installed citation style.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "properties": {
+              "removed": {
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true
+      }
+    },
+    {
+      "name": "library_cite_check",
+      "title": "Check citations",
+      "description": "Check a note's or document's citations (and its reference list, bibliographyIds) in the chosen style: missing details, missing sources and other issues.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "bibliographyIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "citations": {
+            "items": {
+              "type": "object"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "locale": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "style": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "library_cite_citedIn",
+      "title": "Where a source is cited",
+      "description": "The notes and canvases that cite, quote or mention an explicit source, and how often.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "library_bibliography_preview",
+      "title": "Preview a bibliography import",
+      "description": "Read a bibliography file (path) or pasted text (with an optional file name hinting its format, or an explicit format) and show what importing it would add, update or skip. Nothing is stored.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "fileName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "format": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "library_bibliography_import",
+      "title": "Import a bibliography",
+      "description": "Import a bibliography file (path) or pasted text with options (duplicates, collection, attachments). Journaled as one import that can be undone; progress is readable while it runs.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "fileName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "format": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "options": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "library_bibliography_progress",
+      "title": "Read import progress",
+      "description": "The running bibliography import's stage and counts, or null.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "library_bibliography_history",
+      "title": "List bibliography imports",
+      "description": "List the workspace's earlier bibliography imports.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "array"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "library_bibliography_undo",
+      "title": "Undo a bibliography import",
+      "description": "Take back an explicit earlier bibliography import.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "library_bibliography_export",
+      "title": "Export a bibliography",
+      "description": "Export a selection, a collection or the library (scope) in a format (bibtex, biblatex, ris, csl-json …) with options, as text or written to an explicit path.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "format": {
+            "type": "string"
+          },
+          "options": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scope": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "format"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "library_bibliography_copy",
+      "title": "Copy references",
+      "description": "Explicit library sources (ids), or works outside the library in a source's shape (sources), as text in a quick-copy format (sources wins when both are given): bibtex, biblatex, ris, csl-json, pandoc, latex or keys.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "format": {
+            "type": "string"
+          },
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "sources": {
+            "items": {
+              "type": "object"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "format"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "library_bibliography_upsert",
+      "title": "Update a .bib file's entries",
+      "description": "The text of an explicit existing .bib file with the entries of another explicit .bib file added or replaced, everything else kept. Nothing is written.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "existingPath": {
+            "type": "string"
+          },
+          "incomingPath": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "existingPath",
+          "incomingPath"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "library_citationKey_get",
+      "title": "Read a citation key",
+      "description": "An explicit source's citation key and whether it is pinned.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {},
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "library_citationKey_sources",
+      "title": "Find sources by citation key",
+      "description": "The library source holding each explicit citation key (case-insensitive), in the order asked, or null for a key no live source holds; at most 5000 keys.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "keys": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 5000,
+            "type": "array"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "keys"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "items": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "type": "array"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "library_citationKey_set",
+      "title": "Set a citation key",
+      "description": "Give an explicit source a citation key, pinned (default) so the pattern no longer changes it.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "pinned": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "key"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {},
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "library_citationKey_pin",
+      "title": "Pin a citation key",
+      "description": "Pin or unpin an explicit source's citation key.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "pinned": {
+            "type": "boolean"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "pinned"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {},
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "library_citationKey_regenerate",
+      "title": "Regenerate citation keys",
+      "description": "Make explicit sources' citation keys again from the pattern.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {},
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "library_citationKey_pattern",
+      "title": "Read the citation key pattern",
+      "description": "The workspace's citation key pattern and the default one.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "library_citationKey_setPattern",
+      "title": "Set the citation key pattern",
+      "description": "Save the workspace's citation key pattern and, with regenerate, make unpinned keys again. Returns the pattern, how many keys changed and the default.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "pattern": {
+            "type": "string"
+          },
+          "regenerate": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pattern"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "library_citationKey_preview",
+      "title": "Preview a key pattern",
+      "description": "Example keys an explicit pattern makes for the library's sources.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "pattern": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pattern"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {},
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
       }
     },
     {
@@ -48152,6 +47473,811 @@
       },
       "annotations": {
         "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "library_find",
+      "title": "Search everywhere",
+      "description": "Find notes, sources, highlights, canvases and workspace pages for text: titles and details, passages in the text and by meaning, merged without repeats. kinds narrows what is searched, titlesOnly leaves out the text, filters are the library's filter tokens, item searches one item, show and counted give the search tab's kind counts, and phase \"titles\" answers before the full-text search.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "counted": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "filters": {
+            "items": {
+              "type": "object"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "item": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "kinds": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "limit": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "phase": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "show": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "titlesOnly": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "properties": {
+              "all": {
+                "type": "integer"
+              },
+              "counts": {
+                "type": "object"
+              },
+              "meaning": {
+                "items": {
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "pending": {
+                "type": "boolean"
+              },
+              "semantic": {
+                "type": "boolean"
+              },
+              "text": {
+                "items": {
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "titles": {
+                "items": {
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "titles",
+              "text",
+              "meaning",
+              "pending",
+              "semantic"
+            ],
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "search_index_status",
+      "title": "Library indexing status",
+      "description": "Read the workspace's existing model, queue, reference and source indexing activity.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "search_index_control",
+      "title": "Control library indexing",
+      "description": "Pause, resume, retry failed work or queue explicit sources for retry/reindex using the existing indexer.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "pause",
+              "resume",
+              "retry_failed",
+              "retry",
+              "reindex"
+            ],
+            "type": "string"
+          },
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": [
+              "boolean",
+              "integer"
+            ]
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "search_index_prioritize",
+      "title": "Prioritize sources for indexing",
+      "description": "Report explicit visible, selected or opened source ids through the existing indexer.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "reason": {
+            "enum": [
+              "visible",
+              "selected",
+              "opened"
+            ],
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ids",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "const": true,
+            "type": "boolean"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "search_analysis_options",
+      "title": "Read or update analysis options",
+      "description": "Read the current layout-engine choice and outdated PDF count; explicit layoutModel changes the existing indexer option and reanalyzeOutdated=true queues outdated PDFs through its existing worker. Omitted/null flags retain current behavior.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "layoutModel": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "reanalyzeOutdated": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "properties": {
+              "layoutModel": {
+                "type": "boolean"
+              },
+              "outdated": {
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "layoutModel",
+              "outdated"
+            ],
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "search_analysis_get",
+      "title": "Read source analysis",
+      "description": "Read one explicit source's existing analysis, bibliography, citations, sections, layout-model state and indexing job without starting analysis.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "properties": {
+              "analysis": {
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "citations": {
+                "type": "array"
+              },
+              "indexStatus": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "job": {
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "layoutModel": {
+                "type": "boolean"
+              },
+              "layoutModelState": {
+                "type": "string"
+              },
+              "references": {
+                "type": "array"
+              },
+              "sections": {
+                "type": "array"
+              }
+            },
+            "required": [
+              "analysis",
+              "references",
+              "citations",
+              "sections",
+              "layoutModel",
+              "layoutModelState",
+              "indexStatus",
+              "job"
+            ],
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "search_analysis_markdown",
+      "title": "Read analyzed source text",
+      "description": "Read one explicit source's stored Markdown; null when analysis has not stored it.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "search_analysis_rerun",
+      "title": "Queue source reanalysis",
+      "description": "Clear the explicit source's existing analysis, references and citations, queue it for indexing and focus its reference worker through the existing handler. The legacy handler also returns true for a missing id.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "search_index_run",
+      "title": "Look for work to index",
+      "description": "Wake the workspace's indexing to read anything new or changed: the kernel's index job runs it, and it is safe to run at any time.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "null"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
         "destructiveHint": false
       }
     },

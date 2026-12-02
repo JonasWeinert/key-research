@@ -12,7 +12,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ACTION_ALIASES, ActionCatalogueService, type ActionHosts } from "../../../apps/key-office/apps/key/src/main/actions";
 import { WorkspaceActions } from "../../../apps/key-office/apps/key/src/main/actions-workspace";
 import { MainPlugins, PACKAGE_MAIN_ACTIONS } from "../../../apps/key-office/apps/key/src/main/app-plugins";
-import { OfficeActions } from "../../../apps/key-office/apps/key/src/main/office-actions";
+import { OfficeActions } from "../../org.key.office/main/office-actions";
 import { uiActionSpecs } from "../../../apps/key-office/apps/key/src/shared/actions-ui";
 import type { ActionCatalogue } from "../../../apps/key-office/apps/key/src/shared/actions";
 import { ExternalActions } from "../main/dispatch";

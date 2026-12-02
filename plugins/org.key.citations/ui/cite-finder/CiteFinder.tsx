@@ -11,8 +11,8 @@ import { GlobalDialog } from "../../../../apps/key-office/apps/key/src/renderer/
 import type { Invoke } from "../../../../apps/key-office/apps/key/src/renderer/library-api";
 import { Suspense } from "react";
 import { useSeam } from "../../../../apps/key-office/apps/key/src/renderer/contributions/seams";
-import type { CiteOptions } from "../../../../apps/key-office/apps/key/src/renderer/search-picker/use-cite";
-import type { SearchPickerSeam } from "../../../../apps/key-office/apps/key/src/renderer/plugins/search";
+import type { CiteOptions } from "../../../org.key.search/ui/search-picker/use-cite";
+import type { SearchPickerSeam } from "../../../org.key.search/ui/index";
 
 export interface CiteFinderProps extends CiteOptions {
   invoke: Invoke;

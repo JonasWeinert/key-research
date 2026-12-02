@@ -2491,6 +2491,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "key-citation-links"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "serde",
+ "serde_json",
+ "url",
+]
+
+[[package]]
 name = "key-citations"
 version = "0.1.0"
 dependencies = [
@@ -2511,6 +2521,7 @@ dependencies = [
  "base64 0.22.1",
  "citationberg",
  "hayagriva",
+ "key-citation-links",
  "key-store",
  "serde",
  "serde_json",
@@ -2536,6 +2547,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "key-databases"
+version = "0.1.0"
+dependencies = [
+ "key-plugin",
+ "key-store",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "key-desktop-host"
 version = "0.1.0"
 dependencies = [
@@ -2548,13 +2569,12 @@ dependencies = [
  "key-canvas",
  "key-citations",
  "key-connectors",
- "key-embed",
+ "key-databases",
  "key-endnote",
  "key-favicons",
  "key-feeds",
  "key-files",
  "key-fill",
- "key-index",
  "key-library",
  "key-linked-files",
  "key-media",
@@ -2566,9 +2586,11 @@ dependencies = [
  "key-processing",
  "key-reading",
  "key-reference",
+ "key-reflow",
  "key-review",
  "key-safe-http",
  "key-scheduler",
+ "key-search",
  "key-semantic-search",
  "key-store",
  "key-zotero",
@@ -2661,14 +2683,12 @@ dependencies = [
 name = "key-index"
 version = "0.1.0"
 dependencies = [
- "html5ever",
  "key-embed",
+ "key-reflow",
  "key-store",
- "markup5ever_rcdom",
  "serde",
  "serde_json",
  "sha2 0.10.9",
- "url",
 ]
 
 [[package]]
@@ -2830,6 +2850,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "key-reflow"
+version = "0.1.0"
+dependencies = [
+ "html5ever",
+ "key-store",
+ "markup5ever_rcdom",
+ "serde",
+ "serde_json",
+ "url",
+]
+
+[[package]]
 name = "key-review"
 version = "0.2.0"
 dependencies = [
@@ -2858,6 +2890,20 @@ name = "key-scheduler"
 version = "0.1.0"
 dependencies = [
  "key-plugin-api",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "key-search"
+version = "0.1.0"
+dependencies = [
+ "key-embed",
+ "key-index",
+ "key-models",
+ "key-plugin",
+ "key-reflow",
+ "key-store",
  "serde",
  "serde_json",
 ]

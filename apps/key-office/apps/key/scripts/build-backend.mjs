@@ -40,7 +40,7 @@ execFileSync(
   { cwd: root, stdio: "inherit", env: { ...process.env, CARGO_TARGET_DIR: "target/backend" } },
 );
 
-// The office editors' host (crates/key-office: DOCX through vendor/key-docx, Key's WordCraft fork,
+// The office editors' host (plugins/org.key.office/crates/key-office: DOCX through vendor/key-docx, Key's WordCraft fork,
 // and PPTX through vendor/key-pptx, Key's DeckCraft fork): its own workspace, built into the same
 // target directory so key-office-host lands beside key-desktop-host.
 const forks = ["vendor/key-docx", "vendor/key-pptx"];
@@ -62,7 +62,7 @@ if (!missing.length) {
   }
   execFileSync(
     "cargo",
-    ["build", ...(release ? ["--release"] : []), "--manifest-path", "crates/key-office/Cargo.toml", "-p", "key-office-host"],
+    ["build", ...(release ? ["--release"] : []), "--manifest-path", "plugins/org.key.office/crates/key-office/Cargo.toml", "-p", "key-office-host"],
     {
       cwd: root,
       stdio: "inherit",

@@ -227,6 +227,15 @@ impl Plugins {
         self.entries.iter().any(|e| e.plugin.answers(command))
     }
 
+    /// The host is exiting: every running instance stops (helper processes it started end).
+    pub fn stop_all(&self) {
+        for entry in &self.entries {
+            if let Some(instance) = entry.instance.lock().unwrap_or_else(|e| e.into_inner()).take() {
+                instance.stop();
+            }
+        }
+    }
+
     /// Whether a running instance has work in flight.
     pub fn busy(&self) -> bool {
         self.entries.iter().any(|e| e.instance.lock().unwrap_or_else(|e| e.into_inner()).as_ref().is_some_and(|i| i.busy()))
@@ -280,7 +289,8 @@ fn turned_off(_specs: &[Json], manifest: &str) -> String {
 }
 
 /// Checks a value against the JSON Schema subset manifests use: `type` (one or several),
-/// `enum`, `properties`, `required`, `additionalProperties: false`, `items`, `minimum`, `maximum`.
+/// `enum`, `const`, `not`, `oneOf`, `anyOf`, `properties`, `required`, `additionalProperties: false`,
+/// `items`, `minimum`, `maximum`.
 pub fn check(schema: &Json, value: &Json, path: &str) -> Result<(), String> {
     if let Some(types) = schema.get("type") {
         let wanted: Vec<&str> = match types {
@@ -300,6 +310,28 @@ pub fn check(schema: &Json, value: &Json, path: &str) -> Result<(), String> {
         };
         if !wanted.is_empty() && !wanted.iter().any(|t| is(t)) {
             return Err(format!("{path} must be {}", wanted.join(" or ")));
+        }
+    }
+    if let Some(wanted) = schema.get("const") {
+        if wanted != value {
+            return Err(format!("{path} must be {wanted}"));
+        }
+    }
+    if let Some(not) = schema.get("not") {
+        if check(not, value, path).is_ok() {
+            return Err(format!("{path} is not allowed here"));
+        }
+    }
+    // One shape of several (a database operation by its `type`): exactly one must fit.
+    if let Some(shapes) = schema.get("oneOf").and_then(Json::as_array) {
+        let fits = shapes.iter().filter(|shape| check(shape, value, path).is_ok()).count();
+        if fits != 1 {
+            return Err(format!("{path} is not one of its allowed shapes"));
+        }
+    }
+    if let Some(shapes) = schema.get("anyOf").and_then(Json::as_array) {
+        if !shapes.iter().any(|shape| check(shape, value, path).is_ok()) {
+            return Err(format!("{path} is not one of its allowed shapes"));
         }
     }
     if let Some(options) = schema.get("enum").and_then(Json::as_array) {

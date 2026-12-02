@@ -7,7 +7,7 @@
 
 /// Every first-party Rust plugin package this host links.
 pub fn first_party() -> Vec<key_plugin::NativePlugin> {
-    vec![key_access::plugin(), key_bibsync::plugin(), key_canvas::plugin(), key_citations::plugin(), key_endnote::plugin(), key_feeds::plugin(), key_linked_files::plugin(), key_fill::plugin(), key_connectors::plugin(), key_media::plugin(), key_metadata::plugin(), key_notes::plugin(), key_pdf::plugin(), key_reading::plugin(), key_review::plugin(), key_zotero::plugin()]
+    vec![key_access::plugin(), key_bibsync::plugin(), key_canvas::plugin(), key_citations::plugin(), key_databases::plugin(), key_endnote::plugin(), key_feeds::plugin(), key_linked_files::plugin(), key_fill::plugin(), key_connectors::plugin(), key_media::plugin(), key_metadata::plugin(), key_notes::plugin(), key_pdf::plugin(), key_reading::plugin(), key_review::plugin(), key_search::plugin(), key_zotero::plugin()]
 }
 
 /// org.key.access over this host's real seams.
@@ -29,6 +29,11 @@ mod org_key_canvas_host_tests;
 #[cfg(test)]
 #[path = "../../../plugins/org.key.citations/tests/host.rs"]
 mod org_key_citations_host_tests;
+
+/// org.key.databases over this host's real seams.
+#[cfg(test)]
+#[path = "../../../plugins/org.key.databases/tests/host.rs"]
+mod org_key_databases_host_tests;
 
 /// org.key.endnote over this host's real seams.
 #[cfg(test)]
@@ -65,6 +70,11 @@ mod org_key_metadata_host_tests;
 #[path = "../../../plugins/org.key.notes/tests/host.rs"]
 mod org_key_notes_host_tests;
 
+/// org.key.office over this host's real seams.
+#[cfg(test)]
+#[path = "../../../plugins/org.key.office/tests/host.rs"]
+mod org_key_office_host_tests;
+
 /// org.key.pdf over this host's real seams.
 #[cfg(test)]
 #[path = "../../../plugins/org.key.pdf/tests/host.rs"]
@@ -74,6 +84,11 @@ mod org_key_pdf_host_tests;
 #[cfg(test)]
 #[path = "../../../plugins/org.key.review/tests/host.rs"]
 mod org_key_review_host_tests;
+
+/// org.key.search over this host's real seams.
+#[cfg(test)]
+#[path = "../../../plugins/org.key.search/tests/host.rs"]
+mod org_key_search_host_tests;
 
 /// org.key.zotero over this host's real seams.
 #[cfg(test)]

@@ -30,7 +30,9 @@ function Panel({
   const modal = presentation !== "drawer";
   useStableModalSize(ref, modal);
   useEffect(() => {
-    if (present)
+    // Content that already took focus on mount (a picker's search field) keeps it: this runs
+    // after its children's effects and would otherwise move focus to the sheet's Close button.
+    if (present && !ref.current?.contains(document.activeElement))
       // A field that asks for it first (a search field is a text area), else the first control.
       (ref.current?.querySelector<HTMLElement>("[data-autofocus]") ??
         ref.current?.querySelector<HTMLElement>("button:not(:disabled),input:not(:disabled)"))

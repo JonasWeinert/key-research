@@ -5,7 +5,7 @@
 import { useState } from "react";
 import { bridge } from "../../../../apps/key-office/apps/key/src/renderer/library-api";
 import { useSeam } from "../../../../apps/key-office/apps/key/src/renderer/contributions/seams";
-import type { DatabasePages } from "../../../../apps/key-office/apps/key/src/renderer/plugins/databases";
+import type { DatabasePages } from "../../../org.key.databases/ui/api";
 import type { RecordItem } from "../../../../apps/key-office/apps/key/src/renderer/WorkspaceContent";
 import type { ReviewContext } from "./ReviewTab";
 import { Btn, Empty, LoadError, Sheet, useLoad } from "./kit";

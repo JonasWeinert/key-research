@@ -19,7 +19,7 @@ in the PDF pipeline, while both forks stay cheap to merge from upstream?
    combined graph has each of its 46 craft-libs crates once. With two, 10 of them (craft-pdf,
    craft-drawingml, craft-opc, craft-xml, …) would be built twice.
 3. **The office frame is Key's code and lives in Key's repository.** The forks go back to
-   *upstream plus engine patches*: `crates/key-office/` holds the kit, the DOCX and PPTX
+   *upstream plus engine patches*: `plugins/org.key.office/crates/key-office/` holds the kit, the DOCX and PPTX
    back-ends and the host binary, and `apps/key-office/packages/` holds `office-kit`, `docx-ui`
    and `pptx-ui`. The fallback, if the forks must stay self-contained, is a third repository
    `key-office-kit` (see Options).
@@ -37,13 +37,13 @@ in the PDF pipeline, while both forks stay cheap to merge from upstream?
 
 | Path | Package | What |
 |---|---|---|
-| `crates/key-office/Cargo.toml` | workspace | Its own workspace (like `key-desktop-host`), with the union of the forks' patches this graph uses (krilla, epaint_default_fonts) and a lock that began as the union of the forks' locks, so the DOCX graph has exactly key-docx's versions |
-| `crates/key-office/kit` | `key-office-kit` | Framing (`ipc.rs`), dev WebSocket (`ws.rs`), router (`host.rs`: `Backend`, `Router`, `run_stdio`, `host.engines`, the merged `host_priority_table`), the one renderer (`render.rs`: `Snap`/`TileSource`, queue, priorities, supersede/cancel/release, the LRU tile cache in anonymous mappings, idle trim, stats) and the document id allocator (`render::Ids`: ids from 1, unique across engines, each with its owner), `Settings` (recovery folder, author, app name, Language packs from the `KEY_DOCX_*` variables), `lower_priority` |
-| `crates/key-office/docx` | `key-office-docx` | The DOCX back-end: key-docx's `crates/key-host` minus the plumbing (cite, managers, package workarounds, queries, states, pointer, keys, crop, hover, spelling provider, extraction, `Core`). `Core::new` takes the kit's renderer and allocates ids from it; its tiles are a `TileSource` (`render.rs`, with the per-page draw items) |
-| `crates/key-office/pptx` | `key-office-pptx` | The PPTX back-end, the spike's: `doc.new {format: "pptx"}`, `doc.open`, `doc.openBytes`, `doc.state`, `cmd.run`, `commands.list`, `doc.save`, `doc.close`, `query.text`, tiles, thumbnails (per-slide revisions from `Arc<Slide>` identity) and `--extract`; `tests/citations.rs` is the spike's round trip |
-| `crates/key-office/macspell` | `key-office-macspell` | macOS's spell checker (was `key-docx-macspell`) |
-| `crates/key-office/host` | `key-office-host` (bin) | stdio, `--dev-ws`, `--extract` (by extension); `tests/office.rs`: a document and a deck in one host and one cache |
-| `apps/key-office/packages/docx-ui` | `@key/docx-ui` | key-docx's `packages/key-docx-ui`, an npm workspace member now; its dev harness runs `key-office-host --dev-ws` from this checkout |
+| `plugins/org.key.office/crates/key-office/Cargo.toml` | workspace | Its own workspace (like `key-desktop-host`), with the union of the forks' patches this graph uses (krilla, epaint_default_fonts) and a lock that began as the union of the forks' locks, so the DOCX graph has exactly key-docx's versions |
+| `plugins/org.key.office/crates/key-office/kit` | `key-office-kit` | Framing (`ipc.rs`), dev WebSocket (`ws.rs`), router (`host.rs`: `Backend`, `Router`, `run_stdio`, `host.engines`, the merged `host_priority_table`), the one renderer (`render.rs`: `Snap`/`TileSource`, queue, priorities, supersede/cancel/release, the LRU tile cache in anonymous mappings, idle trim, stats) and the document id allocator (`render::Ids`: ids from 1, unique across engines, each with its owner), `Settings` (recovery folder, author, app name, Language packs from the `KEY_DOCX_*` variables), `lower_priority` |
+| `plugins/org.key.office/crates/key-office/docx` | `key-office-docx` | The DOCX back-end: key-docx's `crates/key-host` minus the plumbing (cite, managers, package workarounds, queries, states, pointer, keys, crop, hover, spelling provider, extraction, `Core`). `Core::new` takes the kit's renderer and allocates ids from it; its tiles are a `TileSource` (`render.rs`, with the per-page draw items) |
+| `plugins/org.key.office/crates/key-office/pptx` | `key-office-pptx` | The PPTX back-end, the spike's: `doc.new {format: "pptx"}`, `doc.open`, `doc.openBytes`, `doc.state`, `cmd.run`, `commands.list`, `doc.save`, `doc.close`, `query.text`, tiles, thumbnails (per-slide revisions from `Arc<Slide>` identity) and `--extract`; `tests/citations.rs` is the spike's round trip |
+| `plugins/org.key.office/crates/key-office/macspell` | `key-office-macspell` | macOS's spell checker (was `key-docx-macspell`) |
+| `plugins/org.key.office/crates/key-office/host` | `key-office-host` (bin) | stdio, `--dev-ws`, `--extract` (by extension); `tests/office.rs`: a document and a deck in one host and one cache |
+| `plugins/org.key.office/ui/docx-ui` | `@key/docx-ui` | key-docx's `packages/key-docx-ui`, an npm workspace member now; its dev harness runs `key-office-host --dev-ws` from this checkout |
 | `docs/office/` | | key-docx's `docs/key/` and this document |
 
 History: `crates/key-host`, `crates/key-macspell`, `packages/key-docx-ui` and `docs/key` came with
@@ -121,9 +121,9 @@ Engine change (key-pptx `key/p4`, local): `render::shape_extent` made public.
 
 | Path | What |
 |---|---|
-| `packages/pptx-ui/src/citations/` | `PptxCitationTarget`: the kit's `CitationTarget` on the deck's `cite.*` (no footnotes, no other managers; Bibliography makes a "References" slide at the end unless the deck has the bibliography box); the Citations group on Insert; `caret.left/right` as `text.move`; `citeInNotes` (`text.edit {notes}` then Insert Citation) |
-| `packages/pptx-ui/src/notes/NotesPane.tsx` | `@` after a space and ⌃⌘C open Key's finder in the notes; notes holding citations are written as one `cmd.runSteps` edit of the changed range, so their links stay |
-| `packages/office-kit` | `DocCitation.slide/notes` carried into `CitationInfo.slide/inNotes` (the pane says "slide 3 · notes"); `HostIntegration.present` |
+| `plugins/org.key.office/ui/pptx-ui/src/citations/` | `PptxCitationTarget`: the kit's `CitationTarget` on the deck's `cite.*` (no footnotes, no other managers; Bibliography makes a "References" slide at the end unless the deck has the bibliography box); the Citations group on Insert; `caret.left/right` as `text.move`; `citeInNotes` (`text.edit {notes}` then Insert Citation) |
+| `plugins/org.key.office/ui/pptx-ui/src/notes/NotesPane.tsx` | `@` after a space and ⌃⌘C open Key's finder in the notes; notes holding citations are written as one `cmd.runSteps` edit of the changed range, so their links stay |
+| `plugins/org.key.office/ui/office-kit` | `DocCitation.slide/notes` carried into `CitationInfo.slide/inNotes` (the pane says "slide 3 · notes"); `HostIntegration.present` |
 | `apps/key/src/main/slide-show.ts`, `renderer/show/` | Slide Show, From Current Slide, Rehearse Timings: the show window full screen (simple full screen on macOS) on the display Key's window is not on, the presenter view on Key's display (current and next slide, notes, timer, clock, slide strip, black/white, laser, swap displays). The audience window owns the show through the host's `show.*` (frames as RGBA, transitions and steps on the UI's clock) and falls back to slide-by-slide PNGs on a host without it; the presenter view sends commands through the main process. Ending puts the deck at the slide it ended on; a rehearsal offers to keep the timings (`cmd.runSteps` of `transition.timing` + `show.setup {useTimings}`) |
 | `apps/key/src/main/index.ts` | File › Print Presentation (slides, notes pages, handouts) and Export Presentation › PDF, Notes Pages / Handouts through `doc.export {format: "pdf", params}`; `print-document` takes `layout`/`perPage` |
 | `renderer/office/DocumentInfo.tsx` | A deck's Info: its properties (`file.properties`), slides, hidden slides, sections, words on slides and in notes, dates, where it is kept |
@@ -260,7 +260,7 @@ fork, so a kit in Key would have to be depended on *by* a fork, which inverts th
 
 | Option | How | Cost |
 |---|---|---|
-| **K. Key owns the office frame** (chosen) | `crates/key-office/{kit,docx,pptx,host}` and `apps/key-office/packages/{office-kit,docx-ui,pptx-ui}` in Key, with path dependencies into `vendor/key-docx` and `vendor/key-pptx`. The forks keep engine patches only | A one-time move of `crates/key-host` and `packages/key-docx-ui` out of key-docx. Engine and host changes that go together are a fork commit plus a Key commit, which is the same number of hops as today's fork commit plus pin bump |
+| **K. Key owns the office frame** (chosen) | `plugins/org.key.office/crates/key-office/{kit,docx,pptx,host}` and `apps/key-office/packages/{office-kit,docx-ui,pptx-ui}` in Key, with path dependencies into `vendor/key-docx` and `vendor/key-pptx`. The forks keep engine patches only | A one-time move of `crates/key-host` and `packages/key-docx-ui` out of key-docx. Engine and host changes that go together are a fork commit plus a Key commit, which is the same number of hops as today's fork commit plus pin bump |
 | F1. Third repository `key-office-kit` | Kit crate and TS package in their own repository, used by both forks as a git dependency and by Key as a submodule; each fork keeps its own host adapter and UI | Three repositories to keep in step: a kit change becomes kit commit → fork pin → Key pin. Nested or duplicated checkouts, with aliases so only one copy builds |
 | F2. Kit inside key-docx | key-pptx depends on key-docx by git | A presentation fork that depends on a word-processor fork; every pptx build fetches key-docx |
 
@@ -299,7 +299,7 @@ Kit seams (additive to what docx-ui already has):
   each engine adds its own args.
 - The tile store keys on `(surface, scale, tx, ty)` and is unchanged.
 
-Where it lives: `apps/key-office/packages/office-kit` with a `@key/office-kit` alias in
+Where it lives: `plugins/org.key.office/ui/office-kit` with a `@key/office-kit` alias in
 `tsconfig.json`, `electron.vite.config.ts` and `vitest.config.ts`, the same way Key aliases
 `@key/docx-ui` today. On the Key side, `renderer/docx` (3.2k lines: DocumentPane, integration,
 transport, works) becomes `renderer/office` with the engine as a parameter, and `main/docx-host.ts`
@@ -322,17 +322,17 @@ becomes `main/office-host.ts`.
 1. **craft-libs in lockstep.** In key-pptx, move craft-libs to the revision key-docx pins (the
    spike commit does this) as its own commit, and run `cargo xtask ci` there. Extend
    `tools/vendor-update.mjs check` to fail when the two forks pin different craft-libs revisions.
-2. **Create `crates/key-office/`** in Key: `kit` from key-docx's `ipc.rs`, `ws.rs` and the
+2. **Create `plugins/org.key.office/crates/key-office/`** in Key: `kit` from key-docx's `ipc.rs`, `ws.rs` and the
    generic half of `render.rs` (the spike's `kit/` is that split); `docx` from
    `crates/key-host` minus those; `pptx`; and `host` (bin `key-office-host`). Changes in the DOCX
    back-end: `Core::new` takes the kit's renderer handle instead of its own `Renderer` (the spike
    still starts key-docx's renderer for `Core`'s bookkeeping, and its workers stay idle), and
    document ids come from the kit's allocator (the spike gives PPTX ids from 2⁴⁰).
-3. **Move `packages/key-docx-ui`** to `apps/key-office/packages/docx-ui` and extract
+3. **Move `packages/key-docx-ui`** to `plugins/org.key.office/ui/docx-ui` and extract
    `office-kit` from it (G first, then P). The dev harness moves with it and targets
    `key-office-host --dev-ws`.
 4. **Electron:** `DocxHost` → `OfficeHost` (one `RustHost`). `build-backend.mjs` builds
-   `crates/key-office/host` with `CRAFT_I18N_DIR` (and `CRAFT_FONTS_DIR` once Key ships
+   `plugins/org.key.office/crates/key-office/host` with `CRAFT_I18N_DIR` (and `CRAFT_FONTS_DIR` once Key ships
    craft-fonts). The packaged binary is `backend/key-office-host`.
    `KEY_DOCX_HOST_EXECUTABLE` becomes `KEY_OFFICE_HOST_EXECUTABLE`; `KEY_DOCX_*` variables stay.
 5. **key-docx fork:** remove `crates/key-host`, `packages/` and Key's docs once Key builds from its
@@ -381,8 +381,8 @@ parallel work on the moved folders.
 git submodule update --init vendor/key-docx vendor/key-pptx
 node tools/vendor-update.mjs check craft-libs
 export CARGO_TARGET_DIR=$PWD/target/backend CRAFT_I18N_DIR=$PWD/vendor/craft-i18n
-cargo test --manifest-path crates/key-office/Cargo.toml --workspace
-cargo build --release --manifest-path crates/key-office/Cargo.toml -p key-office-host
+cargo test --manifest-path plugins/org.key.office/crates/key-office/Cargo.toml --workspace
+cargo build --release --manifest-path plugins/org.key.office/crates/key-office/Cargo.toml -p key-office-host
 ```
 
 The spike's measurement scripts are on the `office-spike` branch (`git show

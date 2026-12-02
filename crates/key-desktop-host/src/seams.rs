@@ -168,6 +168,21 @@ pub fn library_events() -> Service {
             crate::events::library_changed();
             Ok(Json::Null)
         }
+        // The change generation (a view compares it to know its snapshot is current).
+        "generation" => Ok(json!(crate::events::generation())),
+        // A database committed a change: open views of it refresh (`database-changed`).
+        "databaseChanged" => {
+            crate::events::database_changed(text(_args, "databaseId")?, _args["revision"].as_i64().unwrap_or(0));
+            Ok(Json::Null)
+        }
+        // Blocks until something changes after the generation `after` (or `release`), then
+        // answers the generation: a package follows changes without polling.
+        "wait" => Ok(json!(crate::events::wait_for_change(_args["after"].as_u64().unwrap_or(0)))),
+        // Wakes every `wait` (a package stopping ends its waiter).
+        "release" => {
+            crate::events::release_waiters();
+            Ok(Json::Null)
+        }
         other => Err(missing("library.events", other)),
     })
 }
@@ -239,7 +254,7 @@ pub fn bibtex_records(packages: super::citations::Packages) -> Service {
     })
 }
 
-pub fn library_import(store: key_store::Store, root: std::path::PathBuf, indexer: key_index::Indexer, lookups: super::lookups::Lookups) -> Service {
+pub fn library_import(store: key_store::Store, root: std::path::PathBuf, indexer: super::search::SearchIndex, lookups: super::lookups::Lookups) -> Service {
     Arc::new(move |method: &str, args: &Json| match method {
         "attachFile" => {
             let id = args["id"].as_str().ok_or_else(|| ServiceError::from("Name a source".to_string()))?;
@@ -260,23 +275,33 @@ pub fn library_import(store: key_store::Store, root: std::path::PathBuf, indexer
     })
 }
 
-pub fn library_databases(databases: super::user_database::Lifecycle, store: key_store::Store, library: key_library::Library) -> Service {
+/// `library.records`: the workspace's records (pages and databases) for org.key.databases, whose
+/// databases are records of the library (`kind: "database"`): read one (`get`), save one
+/// (`save`), several by id (`byId`, visible ones; `fullById` with properties and body), find
+/// titles (`titles`) and delete a table database's record (`deleteTable`).
+pub fn library_records(library: key_library::Library) -> Service {
+    fn out<T: serde::Serialize>(value: T) -> Result<Json, ServiceError> {
+        serde_json::to_value(value).map_err(|e| ServiceError::from(e.to_string()))
+    }
+    fn ids(args: &Json) -> Result<Vec<String>, ServiceError> {
+        serde_json::from_value(args["ids"].clone()).map_err(|e| ServiceError::from(e.to_string()))
+    }
     Arc::new(move |method: &str, args: &Json| match method {
-        "create" => {
-            let schema: key_store::databases::Schema = serde_json::from_value(args["schema"].clone()).map_err(|e| ServiceError::from(e.to_string()))?;
-            schema.validate().map_err(ServiceError::from)?;
-            let record = databases.create(&store, &library, text(args, "title")?)?;
-            store.save_database_schema(&record.id, &schema).map_err(ServiceError::from)?;
-            Ok(json!({ "id": record.id }))
+        "get" => out(library.workspace_record(text(args, "id")?)?),
+        "save" => {
+            let id = args["id"].as_str();
+            let revision = args["expectedRevision"].as_i64();
+            out(library.save_record(id, text(args, "kind")?, args["title"].as_str().unwrap_or_default(), &args["properties"], args["body"].as_str().unwrap_or_default(), revision)?)
         }
-        "apply" => {
-            let id = text(args, "id")?;
-            let ops: Vec<key_store::databases::DatabaseOp> = serde_json::from_value(args["ops"].clone()).map_err(|e| ServiceError::from(e.to_string()))?;
-            let revision = store.database(id).map_err(ServiceError::from)?.ok_or_else(|| ServiceError::from(format!("No database {id}")))?.revision;
-            let result = databases.apply_by(&store, &library, id, revision, &ops, args["actor"].as_str())?;
-            serde_json::to_value(result).map_err(|e| ServiceError::from(e.to_string()))
+        "byId" => out(library.records_by_id(&ids(args)?)?),
+        "fullById" => out(library.full_records_by_id(&ids(args)?, args["includeBody"].as_bool().unwrap_or(false))?),
+        "titles" => {
+            let limit = args["limit"].as_u64().unwrap_or(500) as usize;
+            let offset = args["offset"].as_u64().unwrap_or(0) as usize;
+            out(library.record_titles(args["text"].as_str().unwrap_or_default(), limit, offset)?)
         }
-        other => Err(missing("library.databases", other)),
+        "deleteTable" => out(library.delete_table_record(text(args, "id")?)?),
+        other => Err(missing("library.records", other)),
     })
 }
 
@@ -306,6 +331,11 @@ pub fn scheduler_jobs() -> Service {
             }
             // A package's own manifest job, now (the scheduler's `scheduler.job.run`, as it).
             "runNow" => Ok(json!({ "asked": super::scheduler_host::run_job_now(text(args, "plugin")?, text(args, "job")?) })),
+            // A database tab's residency (shown, warm, put away), for the ledger.
+            "residency" => {
+                super::scheduler_host::database_residency(text(args, "target")?, text(args, "state")?);
+                Ok(Json::Null)
+            }
             "finish" => {
                 let ticket = args.get("ticket").and_then(Json::as_u64).ok_or_else(|| ServiceError::from("Name the job's ticket".to_string()))?;
                 Ok(json!({ "finished": super::scheduler_host::finish_job(ticket, args.get("ok").and_then(Json::as_bool).unwrap_or(true)) }))
@@ -315,7 +345,9 @@ pub fn scheduler_jobs() -> Service {
     })
 }
 
-pub fn indexer(indexer: key_index::Indexer, store: key_store::Store) -> Service {
+/// `library.indexer`: the library's word to indexing (org.key.search, through search.rs). A saved
+/// note's links are recorded here whether Search is on or off; its passages are Search's.
+pub fn indexer(indexer: super::search::SearchIndex, store: key_store::Store) -> Service {
     Arc::new(move |method: &str, args: &Json| match method {
         "wake" => {
             indexer.wake();
@@ -327,13 +359,14 @@ pub fn indexer(indexer: key_index::Indexer, store: key_store::Store) -> Service 
         "indexNote" => {
             let id = args["id"].as_str().ok_or_else(|| ServiceError::from("Name the note".to_string()))?;
             let note = store.note(id).map_err(ServiceError::from)?.ok_or_else(|| ServiceError::from(format!("No note {id}")))?;
-            indexer.index_note(&note).map_err(|e| ServiceError::from(e.to_string()))?;
+            super::search::index_note_links(&store, &note).map_err(ServiceError::from)?;
+            indexer.index_note(&note.id);
             Ok(Json::Null)
         }
         // What the person opened is indexed first (`keys`: `file:<id>`, `source:<id>`).
         "prioritize" => {
             let keys: Vec<String> = serde_json::from_value(args["keys"].clone()).map_err(|e| ServiceError::from(e.to_string()))?;
-            indexer.prioritize(&keys, key_index::Priority::Opened);
+            indexer.prioritize(&keys, "opened");
             Ok(Json::Null)
         }
         other => Err(ServiceError::from(format!("library.indexer has no method {other}"))),

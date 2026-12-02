@@ -235,7 +235,7 @@ async function until(what, check, timeout = 20000) {
     await deck((e) => e.run("text.exit").catch(() => undefined));
 
     // ── The slide show and the presenter view ──
-    const showPages = () => app.windows().filter((w) => w.url().includes("#show"));
+    const showPages = () => app.windows().filter((w) => w.url().includes("#view/show"));
     await page.evaluate((id) => window.key.tabAction("start-show", { viewId: id, from: 0, presenter: true }), viewId);
     await until("the show's windows", async () => showPages().length === 2 || undefined);
     const [audience, presenter] = await until("the audience window", async () => {

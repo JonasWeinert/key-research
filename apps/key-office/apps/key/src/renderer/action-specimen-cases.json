@@ -30,5 +30,6 @@
   "note-off": { "selector": "[data-plugin-off]", "text": "Turn on Notes" },
   "markdown-notes-off": { "selector": ".kx-note-plain-source", "text": "" },
   "settings-citations": { "selector": ".kx-settings", "text": "Installed styles", "steps": [{ "settle": 300 }] },
-  "workspace-settings-cite-off": { "selector": ".kx-settings", "text": "Auto-export", "steps": [{ "settle": 300 }] }
+  "workspace-settings-cite-off": { "selector": ".kx-settings", "text": "Auto-export", "steps": [{ "settle": 300 }] },
+  "document-off": { "selector": "[data-plugin-off]", "text": "Turn on Office" }
 }

@@ -3,7 +3,7 @@ import { GlobalDialog } from "./GlobalDrawer";
 import "./content-design.css";
 import { SegmentedTabs } from "@key-reader/ui/SegmentedTabs";
 import { Button, Input, Select, Badge } from "@key/design-system";
-import SearchSourceMetadata from "./SearchSourceMetadata";
+import { SourceMetadata as SearchSourceMetadata } from "./contributions/search";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import "./library.css";
 import { AddEntryDialog, AgentPropertyDialog, EntriesList } from "./EntryTools";

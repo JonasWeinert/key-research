@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 vi.mock("./GlobalDrawer", () => ({ GlobalDrawer: ({ children }: { children: React.ReactNode }) => children, GlobalDialog: ({ children }: { children: React.ReactNode }) => children }));
 import { PropertySheet, type PropertyDefinition, usePropertyDefinitions } from "./PropertySheets";
-import { RecordProperties } from "./RecordProperties";
+import { RecordProperties } from "../../../../../../plugins/org.key.databases/ui/RecordProperties";
 import { specimenSources } from "./action-specimen-model";
 import type { Invoke } from "./library-api";
 

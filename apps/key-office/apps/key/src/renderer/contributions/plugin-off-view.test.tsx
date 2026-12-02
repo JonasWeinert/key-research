@@ -2,7 +2,7 @@
 // A tab of a turned-off plugin (docs/program/parity-audit.md (b) 3): it keeps its place and
 // draws "<Plugin> is turned off" with "Turn on <Plugin>", which turns the plugin on through the
 // kernel's typed action and brings the tab's own content back. Tested with canvas and the
-// systematic review (and the literature databases' search tab).
+// systematic review (and the literature databases', the workspace's search and the documents' tabs).
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
@@ -38,6 +38,8 @@ for (const [pluginId, name, section, spec] of [
   ["org.key.canvas", "Canvas", "canvas", { section: "canvas", canvasId: "c1" }],
   ["org.key.review", "Systematic review", "review", { section: "review", reviewId: "r1" }],
   ["org.key.literature", "Literature databases", "databases", { section: "databases" }],
+  ["org.key.search", "Search", "search", { section: "search" }],
+  ["org.key.office", "Office", "document", { section: "document", path: "/w/Thesis.docx" }],
 ] as const) {
   it(`draws a ${section} tab as turned off while ${pluginId} is off, and its content again once turned on`, async () => {
     expect(views.all().some((v) => v.owner === pluginId)).toBe(true);

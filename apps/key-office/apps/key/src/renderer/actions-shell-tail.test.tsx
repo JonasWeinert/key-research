@@ -11,8 +11,10 @@ import { openWebLink } from "../../../../../../plugins/org.key.web/ui/web-search
 import { browseForPdf } from "../../../../../../plugins/org.key.pdf/ui/find-pdf";
 import { openMediaSource } from "../../../../../../plugins/org.key.media/ui/media-open";
 import { toggleWebPanel } from "../../../../../../plugins/org.key.web/ui/web-page-open";
-import { openDocumentFile, openFile } from "./office/open";
-import { filePage } from "./office/integration";
+import { openDocumentFile, openFile } from "./open-file";
+import { provideSeam } from "./contributions/seams";
+import * as officeOpen from "../../../../../../plugins/org.key.office/ui/open";
+import { filePage } from "../../../../../../plugins/org.key.office/ui/integration";
 import { addDocuments } from "./workspace-files";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -82,6 +84,7 @@ it("switches a saved page's panel and answers the panel shown", async () => {
 });
 
 it("opens documents in their tab at a place, and other files in their default app", async () => {
+  const off = provideSeam("org.key.office", "org.key.office.documents", officeOpen);
   await openDocumentFile("/w/a.docx", ws, { anchor: "heading:methods" }, { placement: "here", fromViewId: "origin" });
   await openFile("/w/b.pdf");
   await openDocumentFile("/w/c.pptx");
@@ -90,6 +93,11 @@ it("opens documents in their tab at a place, and other files in their default ap
     ["openPath", "/w/b.pdf"],
     ["open-document", { path: "/w/c.pptx" }],
   ]);
+  // Office turned off: documents open in their default app.
+  off();
+  sent = [];
+  await openFile("/w/d.docx");
+  expect(comparable(sent)).toEqual([["openPath", "/w/d.docx"]]);
 });
 
 it("runs a document's File menu through main: new, open, save as, print and close", async () => {

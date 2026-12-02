@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Switching plugins off and on (Settings › Plugins, through the kernel's lifecycle actions):
 // a switched-off app plugin's contributions leave every point at once and come back without a
-// reload; what needs it goes with it; core plugins not yet moved into packages cannot be switched off.
+// reload; what needs it goes with it; the kernel and the shell cannot be switched off.
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeAll, expect, it } from "vitest";
@@ -60,10 +60,19 @@ it("turns off what needs a plugin with it, and on what it needs", async () => {
   expect(isPluginEnabled("org.key.api")).toBe(true);
 });
 
-it("refuses to switch off core plugins, the kernel and the shell", async () => {
-  await expect(kernelPlugins.setEnabled({ pluginId: "org.key.databases", enabled: false })).rejects.toThrow("cannot be switched off");
+it("refuses to switch off the kernel and the shell", async () => {
+  await expect(kernelPlugins.setEnabled({ pluginId: "org.key.kernel", enabled: false })).rejects.toThrow("cannot be switched off");
   await expect(kernelPlugins.setEnabled({ pluginId: "org.key.shell", enabled: false })).rejects.toThrow("cannot be switched off");
   await expect(kernelPlugins.setEnabled({ pluginId: "org.example.missing", enabled: false })).rejects.toThrow("No plugin");
+});
+
+it("gives every core plugin a switch: each is a package now", async () => {
+  // A core plugin is switchable once it is a package (plugins/<id>/); a core manifest without one
+  // would have no switch in Settings › Plugins.
+  const core = pluginManifests.filter((m) => m.layer === "core").map((m) => m.id);
+  expect(core).toEqual(expect.arrayContaining(["org.key.databases", "org.key.notes", "org.key.office", "org.key.pdf"]));
+  const listed = await kernelPlugins.list();
+  expect(core.filter((id) => !listed.find((p) => p.id === id)?.canDisable)).toEqual([]);
 });
 
 it("switches a plugin from Settings › Plugins, and its page says what it adds", async () => {
@@ -77,8 +86,10 @@ it("switches a plugin from Settings › Plugins, and its page says what it adds"
   await act(async () => feeds.click());
   expect(isPluginEnabled("org.key.feeds")).toBe(false);
   expect(host.querySelector<HTMLInputElement>('input[aria-label="Feeds on"]')!.checked).toBe(false);
-  // Core plugins have no switch until they are packages (org.key.notes and org.key.pdf are).
-  expect(host.querySelector('input[aria-label="Databases on"]')).toBeNull();
+  // Core plugins have switches as packages; the kernel and the shell have none.
+  expect(host.querySelector('input[aria-label="Office on"]')).not.toBeNull();
+  expect(host.querySelector('input[aria-label="Shell on"]')).toBeNull();
+  expect(host.querySelector('input[aria-label="Databases on"]')).not.toBeNull();
   expect(host.querySelector('input[aria-label="PDF on"]')).not.toBeNull();
   expect(host.querySelector('input[aria-label="Notes on"]')).not.toBeNull();
   await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="Feeds: details"]')!.click());

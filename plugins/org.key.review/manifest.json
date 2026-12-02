@@ -11,6 +11,9 @@
   "license": "LicenseRef-Key",
   "layer": "app",
   "keyApi": "^0.1",
+  "dependencies": {
+    "org.key.databases": "^0.1"
+  },
   "runtime": {
     "kind": "rust",
     "crate": "key-review"

@@ -4,7 +4,7 @@
 // Finder drops (a linked folder's rows). Types only are imported.
 import { seam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
 import type { NotesEditing } from "../../../apps/key-office/apps/key/src/renderer/note-editing";
-import type { OfficeDocuments } from "../../../apps/key-office/apps/key/src/renderer/plugins/office";
+import type { OfficeDocuments } from "../../org.key.office/ui/index";
 import type { LibraryFiles, LibraryItems } from "../../../apps/key-office/apps/key/src/renderer/plugins/library";
 export type { FileTarget } from "../../../apps/key-office/apps/key/src/renderer/workspace-files";
 

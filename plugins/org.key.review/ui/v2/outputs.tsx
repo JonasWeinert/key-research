@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { List, ListRow, SectionHeader } from "../../../../apps/key-office/packages/design-system/src";
 import { useSeam } from "../../../../apps/key-office/apps/key/src/renderer/contributions/seams";
-import type { OfficeEditors } from "../../../../apps/key-office/apps/key/src/renderer/plugins/office";
+import type { OfficeEditors } from "../../../org.key.office/ui/index";
 import type { NotesEditing } from "../../../org.key.notes/ui/index";
 import { Icon, type IconName } from "../../../../apps/key-office/apps/key/src/renderer/icons";
 import type { ReviewContext } from "./ReviewTab";

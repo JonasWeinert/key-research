@@ -101,7 +101,21 @@ export function anchorTo(anchor: Anchor, floating: HTMLElement, options: AnchorO
   if (!style.left) style.left = "0px";
   if (!style.top) style.top = "0px";
   let placed = false;
-  if (!floating.getAttribute("data-placement")) style.visibility = "hidden";
+  // Unseen and unclickable until first placed, but not `visibility: hidden`: content that focuses
+  // itself on mount (a picker's field, a menu's first item) runs before the placement lands, and
+  // a hidden element drops that focus.
+  const shown = { opacity: style.opacity, pointerEvents: style.pointerEvents };
+  let veiled = !floating.getAttribute("data-placement");
+  const unveil = () => {
+    if (!veiled) return;
+    veiled = false;
+    style.opacity = shown.opacity;
+    style.pointerEvents = shown.pointerEvents;
+  };
+  if (veiled) {
+    style.opacity = "0";
+    style.pointerEvents = "none";
+  }
   let stopped = false;
   let stop: () => void = () => {};
   const update = () => {
@@ -145,6 +159,7 @@ export function anchorTo(anchor: Anchor, floating: HTMLElement, options: AnchorO
       // Hidden when its anchor scrolls out of sight, but never on opening: an overlay asked
       // for from a clipped control still shows.
       style.visibility = placed && middlewareData.hide?.referenceHidden ? "hidden" : "";
+      unveil();
       if (!placed || onPlace) onPlace?.(side, { x, y });
       placed = true;
     });
@@ -162,6 +177,7 @@ export function anchorTo(anchor: Anchor, floating: HTMLElement, options: AnchorO
     stopped = true;
     follow();
     lower();
+    unveil();
     style.maxHeight = prior.maxHeight;
     style.maxWidth = prior.maxWidth;
     floating.removeAttribute("data-floating");

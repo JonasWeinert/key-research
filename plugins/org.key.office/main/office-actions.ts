@@ -1,0 +1,156 @@
+// Key's office actions in the main process: one registry the UI (key:office-action), the main
+// process's own menus (export, print) and, later, an MCP server or Key's local API call. The
+// document actions are the office host's (plugins/org.key.office/crates/key-office/actions: `actions.list`,
+// `actions.run`; their catalogue in docs/office/actions.md); the ones here compose them with
+// Key's library, where formatting is Key's job (key-cite in key-desktop-host): cite works in a
+// document and refresh its citations and bibliography. Each one has the same shape as the host's
+// (name, title, description, kinds, mutates, JSON Schema params and result), so whatever exposes
+// the catalogue later lists both without telling them apart.
+
+/** One action as the catalogue describes it (the host's `Spec::describe`). */
+export interface ActionSpec {
+  name: string;
+  title: string;
+  description: string;
+  /** The documents it works on: "docx", "pptx". */
+  kinds: string[];
+  mutates: boolean;
+  params: Record<string, unknown>;
+  result: Record<string, unknown>;
+}
+
+/** What the registry needs: the office host's calls and Key's library calls. */
+export interface ActionHosts {
+  office(command: string, args: Record<string, unknown>): Promise<{ result: unknown; binary?: Uint8Array }>;
+  library<T>(command: string, args: Record<string, unknown>, workspaceId: string): Promise<T>;
+}
+
+type Params = Record<string, unknown>;
+type CiteItem = { id: string; locator?: string; label?: string; prefix?: string; suffix?: string; suppressAuthor?: boolean; authorOnly?: boolean; narrative?: boolean };
+type Formatted = { text: string; html: string };
+type Rendered = { citations: Formatted[]; hrefs?: string[]; bibliography?: { entries: (Formatted & { id: string })[]; hangingIndent: boolean }; noteStyle: boolean; missing: string[] };
+type Listed = { citations: { id: string; kind: string; text: string; href?: string; items?: CiteItem[]; noteIndex?: number }[]; hasBibliography: boolean };
+
+const str = (description: string) => ({ type: "string", description });
+const doc = { type: "integer", minimum: 1, description: "The open document" };
+const workspace = str("The library (workspace) whose works it cites and whose citation style it uses");
+const styleProps = { style: str("A citation style id (default: the library's, Settings › Citations)"), locale: str("A locale (default: the style's or the library's)") };
+const citeItem = { type: "object", properties: { id: str("The work's library id"), locator: str(""), label: str(""), prefix: str(""), suffix: str(""), suppressAuthor: { type: "boolean" }, authorOnly: { type: "boolean" }, narrative: { type: "boolean" } }, required: ["id"] };
+const bibliographyMode = { type: "string", enum: ["keep", "update", "ensure"], description: "keep: leave the bibliography; update (default): rewrite it when there is one; ensure: insert one when there is none" };
+
+/** The actions Key composes from the host's and its library's. */
+const KEY_ACTIONS: (ActionSpec & { run(r: OfficeActions, p: Params): Promise<unknown> })[] = [
+  {
+    name: "citations.refresh",
+    title: "Refresh citations",
+    description: "Formats every Key citation in the document again with Key's library (key-cite: the document's order, its note numbers, the library's or the given style) and rewrites those that changed and the bibliography, in one undo step.",
+    kinds: ["docx", "pptx"],
+    mutates: true,
+    params: { type: "object", properties: { doc, workspaceId: workspace, ...styleProps, bibliography: bibliographyMode }, required: ["doc", "workspaceId"], additionalProperties: false },
+    result: { type: "object", properties: { updated: { type: "integer" }, bibliography: { type: "string", enum: ["kept", "updated", "inserted", "none"] }, missing: { type: "array", items: { type: "string" } } } },
+    run: (r, p) => r.refresh(p),
+  },
+  {
+    name: "citations.cite",
+    title: "Cite works",
+    description: "Cites library works in the document (a Key citation formatted by Key's library, at an anchor or a slide's shape or notes; in a footnote for a note style), then refreshes every citation and the bibliography (citations.refresh).",
+    kinds: ["docx", "pptx"],
+    mutates: true,
+    params: {
+      type: "object",
+      properties: {
+        doc,
+        workspaceId: workspace,
+        items: { type: "array", items: citeItem, description: "The works, in order" },
+        anchor: str("DOCX: heading:<slug>, bookmark:<name>, start, end (default: the caret); PPTX: the slide"),
+        position: { type: "string", enum: ["start", "end"] },
+        slide: { type: ["integer", "string"], description: "PPTX: index or slide:<key>" },
+        shape: { type: ["integer", "string"], description: "PPTX: id, name, title, body, subtitle" },
+        notes: { type: "boolean", description: "PPTX: in the speaker notes" },
+        ...styleProps,
+        bibliography: bibliographyMode,
+      },
+      required: ["doc", "workspaceId", "items"],
+      additionalProperties: false,
+    },
+    result: { type: "object", properties: { id: str("The new citation"), href: str(""), text: str("Its text after the refresh"), updated: { type: "integer" }, bibliography: { type: "string" } } },
+    run: (r, p) => r.cite(p),
+  },
+];
+
+export class OfficeActions {
+  private catalog?: Promise<ActionSpec[]>;
+
+  constructor(private readonly hosts: ActionHosts) {}
+
+  /** Every action (the host's, then Key's), or those that work on one kind of document. */
+  async list(kind?: string): Promise<ActionSpec[]> {
+    this.catalog ??= this.hosts.office("actions.list", {}).then(({ result }) => ((result as { actions?: ActionSpec[] })?.actions ?? []) as ActionSpec[]);
+    const all = [...(await this.catalog.catch((error) => ((this.catalog = undefined), Promise.reject(error)))), ...KEY_ACTIONS.map(({ run: _, ...spec }) => spec)];
+    return kind ? all.filter((a) => a.kinds.includes(kind)) : all;
+  }
+
+  /** Runs an action by name: Key's here, the host's in the host. */
+  async run(name: string, params: Params = {}): Promise<unknown> {
+    const own = KEY_ACTIONS.find((a) => a.name === name);
+    if (own) return own.run(this, checked(own, params));
+    // `doc` beside the parameters too, as every request names its document.
+    const { result } = await this.hosts.office("actions.run", { action: name, params, ...(typeof params.doc === "number" ? { doc: params.doc } : {}) });
+    return result;
+  }
+
+  private render(workspaceId: string, request: Params): Promise<Rendered> {
+    return this.hosts.library<Rendered>("store_cite_render", { ...request, workspaceId }, workspaceId);
+  }
+
+  async refresh(p: Params): Promise<{ updated: number; bibliography: string; missing: string[] }> {
+    const { doc, workspaceId } = p as { doc: number; workspaceId: string };
+    const mode = (p.bibliography as string | undefined) ?? "update";
+    const listed = (await this.run("citations.list", { doc })) as Listed;
+    const cited = listed.citations.filter((c) => c.kind === "key" && c.items?.length);
+    const wantBibliography = mode === "ensure" || (mode === "update" && listed.hasBibliography);
+    if (!cited.length && !wantBibliography) return { updated: 0, bibliography: listed.hasBibliography ? "kept" : "none", missing: [] };
+    const data = await this.run("citations.getData", { doc }) as { data?: { items?: unknown[] } };
+    const rendered = await this.render(workspaceId, {
+      citations: cited.map((c) => ({ items: c.items, ...(c.noteIndex ? { noteNumber: c.noteIndex } : {}) })),
+      bibliography: wantBibliography,
+      ...(data.data?.items?.length ? { cslItems: data.data.items } : {}),
+      ...style(p),
+    });
+    const updates = cited.map((c, i) => ({ id: c.id, text: rendered.citations[i]?.text ?? "", ...(rendered.hrefs?.[i] ? { href: rendered.hrefs[i], items: c.items } : {}) })).filter((u, i) => u.text && (u.text !== cited[i].text || (u.href && u.href !== cited[i].href)));
+    const entries = (rendered.bibliography?.entries ?? []).map(({ id, text, html }) => ({ id, text, html }));
+    const hangingIndent = rendered.bibliography?.hangingIndent ?? true;
+    const rewrite = wantBibliography && listed.hasBibliography;
+    if (updates.length || rewrite) await this.run("citations.update", { doc, updates, ...(rewrite ? { bibliography: { entries, hangingIndent } } : {}) });
+    let bibliography = listed.hasBibliography ? (rewrite ? "updated" : "kept") : "none";
+    if (mode === "ensure" && !listed.hasBibliography && entries.length) {
+      await this.run("citations.bibliography", { doc, entries, hangingIndent });
+      bibliography = "inserted";
+    }
+    return { updated: updates.length, bibliography, missing: rendered.missing ?? [] };
+  }
+
+  async cite(p: Params): Promise<unknown> {
+    const { doc, workspaceId, items } = p as { doc: number; workspaceId: string; items: CiteItem[] };
+    if (!items.length) throw Error("citations.cite: `items` needs at least one work");
+    const one = await this.render(workspaceId, { citations: [{ items }], bibliography: false, ...style(p) });
+    const kind = ((await this.run("document.info", { doc })) as { kind?: string }).kind;
+    const place = Object.fromEntries(["anchor", "position", "slide", "shape", "notes"].filter((k) => p[k] !== undefined).map((k) => [k, p[k]]));
+    const inserted = (await this.run("citations.insert", { doc, items, ...(one.hrefs?.[0] ? { href: one.hrefs[0] } : {}), text: one.citations[0]?.text || "(…)", ...place, ...(one.noteStyle && kind === "docx" ? { note: 1 } : {}) })) as { id: string; href: string };
+    const refreshed = await this.refresh({ doc, workspaceId, ...style(p), ...(p.bibliography ? { bibliography: p.bibliography } : {}) });
+    const now = ((await this.run("citations.list", { doc })) as Listed).citations.find((c) => c.id === inserted.id);
+    return { ...inserted, text: now?.text ?? "", ...refreshed };
+  }
+}
+
+const style = (p: Params) => ({ ...(typeof p.style === "string" ? { style: p.style } : {}), ...(typeof p.locale === "string" ? { locale: p.locale } : {}) });
+
+/** The parameters Key's own actions take: required ones there, no others. */
+function checked(spec: ActionSpec, params: Params): Params {
+  const props = (spec.params.properties ?? {}) as Record<string, unknown>;
+  for (const key of (spec.params.required ?? []) as string[]) if (params[key] === undefined || params[key] === null) throw Error(`${spec.name}: \`${key}\` is required`);
+  for (const key of Object.keys(params)) if (!(key in props)) throw Error(`${spec.name}: \`${key}\` is not a parameter here`);
+  if (typeof params.doc !== "number") throw Error(`${spec.name}: \`doc\` must be a document id`);
+  if (params.items !== undefined && !Array.isArray(params.items)) throw Error(`${spec.name}: \`items\` must be a list of works`);
+  return params;
+}

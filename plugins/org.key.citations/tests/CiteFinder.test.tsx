@@ -8,7 +8,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { CiteFinderPanel } from "../ui/cite-finder/CiteFinder";
 import { provideSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
-import { SearchPicker } from "../../../apps/key-office/apps/key/src/renderer/search-picker/SearchPicker";
+import { SearchPicker } from "../../org.key.search/ui/search-picker/SearchPicker";
 // The finder's seams: the search picker (org.key.search's) and citations' own cite query and works.
 import "../ui/index";
 provideSeam("org.key.search", "org.key.search.picker", { SearchPicker });

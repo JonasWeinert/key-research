@@ -6,11 +6,12 @@ import type { MediaAnchor, MediaSources } from "../../../../../../plugins/org.ke
 // How notes reach the library: find sources for @-links and embeds, describe them for
 // cards and quotes, and open them (at a page when a quote has one).
 import { citationsFinder, requireCitations } from "./contributions/citations";
-import { openFile } from "./office/open";
+import { openFile } from "./open-file";
 import { retractionOf } from "./library-api";
 import { bridge, shortCreators, type Invoke, type Source, type SourcePage } from "./library-api";
 import type { ItemLink, NoteCheckIssue, NoteCiteRequest, NoteCiteResult, NoteMediaHost, SourceRef } from "../../../../../../plugins/org.key.notes/ui/note-editor";
-import type { Found } from "./unified-search";
+import type { Found } from "../../../../../../plugins/org.key.search/ui/api";
+import { searchFind } from "./contributions/search";
 import { noteHeadings, splitHeadingQuery } from "./heading-anchors";
 
 type OpenSource = (source: unknown, hit?: unknown) => Promise<unknown>;
@@ -29,7 +30,9 @@ export function sourceRef(source: Source): SourceRef {
 /** The headings of notes whose title matches `title` that match `heading` (all of them when it is
  *  empty), as link targets `key://note/<id>#heading:<slug>`. */
 export async function noteHeadingRefs(workspaceId: string, split: { title: string; heading: string }): Promise<SourceRef[]> {
-  const { searchTitles } = await import("./unified-search");
+  // The search is org.key.search's: while it is off, the pickers find nothing.
+  const searchTitles = searchFind()?.searchTitles;
+  if (!searchTitles) return [];
   const notes = split.title ? (await searchTitles(workspaceId, split.title, { kinds: ["note"], limit: 4 })).filter((f) => f.kind === "note") : [];
   const words = split.heading.toLowerCase();
   const out: SourceRef[] = [];
@@ -83,14 +86,16 @@ export function noteSources(invoke: Invoke, workspaceId: string) {
     citationFinder: citationsFinder()?.noteCitationFinder(invoke, workspaceId),
     // The pickers search everything: titles and details at once, the text and meaning after.
     searchItems: async (query: string): Promise<SourceRef[]> => {
-      const { searchTitles } = await import("./unified-search");
+      const searchTitles = searchFind()?.searchTitles;
       // "Plan#Methods": a heading of a note, as documents' headings are linked.
       const split = splitHeadingQuery(query);
       if (split) return noteHeadingRefs(workspaceId, split);
+      if (!searchTitles) return [];
       return (await searchTitles(workspaceId, query, { limit: 6 })).map(foundRef);
     },
     searchItemsMore: async (query: string): Promise<SourceRef[]> => {
-      const { searchAll } = await import("./unified-search");
+      const searchAll = searchFind()?.searchAll;
+      if (!searchAll) return [];
       const merged = await searchAll(workspaceId, query, { limit: 8 });
       return [...merged.titles, ...merged.text, ...merged.meaning].map(foundRef);
     },

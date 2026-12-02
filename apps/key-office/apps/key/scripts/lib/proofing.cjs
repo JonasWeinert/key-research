@@ -7,7 +7,7 @@ const { existsSync, readFileSync } = require("node:fs");
 const path = require("node:path");
 const assert = require("node:assert/strict");
 
-/** The number of proofing languages the kit lists (crates/key-office/kit/src/proof.rs `LANGUAGES`). */
+/** The number of proofing languages the kit lists (plugins/org.key.office/crates/key-office/kit/src/proof.rs `LANGUAGES`). */
 const LANGUAGES = 41;
 
 async function until(what, check, timeout = 20000) {

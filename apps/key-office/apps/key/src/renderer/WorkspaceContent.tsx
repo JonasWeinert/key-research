@@ -8,7 +8,7 @@ import type { DockedPanel } from "./SourcePage";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ContributedView } from "./contributions/views";
 import type { WorkspaceSummary } from "./library-api";
-import type { SearchPreviewState } from "./search-preview";
+import type { SearchPreviewState } from "../../../../../../plugins/org.key.search/ui/search-preview";
 import "./shell.css";
 
 export interface RecordItem {
