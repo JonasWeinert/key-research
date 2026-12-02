@@ -1,9 +1,14 @@
-:root {
+/* Scoped to the reader: its own page (pdf.html's <html class="key-pdf-window">) and its roots
+   wherever they mount, never the main window's :root. Zero specificity, so the adapter's
+   (pdf-ui-adapter.css) and any surface's own rules still win. */
+:where(.key-pdf-window) {
   font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   color: #1a1d21;
   background: #f1f2f4;
   font-synthesis: none;
   -webkit-font-smoothing: antialiased;
+}
+:where(.key-pdf-window, .key-pdf-reader, .key-pdf-error, .key-pdf-loading) {
   --chrome: rgba(255, 255, 255, 0.92);
   --paper: #fff;
   --canvas: #e6e8ea;
@@ -41,7 +46,8 @@
   --key-paper-shadow: 0 1px 2px rgb(16 22 28 / 14%), 0 6px 18px rgb(16 22 28 / 12%);
 }
 
-* { box-sizing: border-box; }
+:where(.key-pdf-window, .key-pdf-reader, .key-pdf-error, .key-pdf-loading),
+:where(.key-pdf-window, .key-pdf-reader, .key-pdf-error, .key-pdf-loading) * { box-sizing: border-box; }
 .sr-only {
   position: absolute !important;
   width: 1px !important;
@@ -56,14 +62,16 @@
 /* The reader's own root only: the page around it is sized by pdf-window.css, and every sheet in
    the main window is a .key-ui-root too, which this must not stretch to full height. */
 .key-ui-root:is(.key-pdf-reader, .key-pdf-error, .key-pdf-loading) { width: 100%; height: 100%; margin: 0; overflow: hidden; }
-button, input { font: inherit; }
+:where(.key-pdf-window, .key-pdf-reader, .key-pdf-error, .key-pdf-loading) :is(button, input) { font: inherit; }
 /* Zero specificity: a button's own class (a design-system primary's ink) must win. */
-:where(button) { color: inherit; }
+:where(.key-pdf-window, .key-pdf-reader, .key-pdf-error, .key-pdf-loading) :where(button) { color: inherit; }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :where(.key-pdf-window) {
     color: #e7eaed;
     background: #131619;
+  }
+  :where(.key-pdf-window, .key-pdf-reader, .key-pdf-error, .key-pdf-loading) {
     --canvas: #0e1113;
     --line: rgba(255, 255, 255, 0.09);
     --muted: #939ba3;
@@ -3310,7 +3318,15 @@ button, input { font: inherit; }
 }
 
 @media (prefers-color-scheme: dark) {
-  :root { color: #e7e7e3; background: #252623; --chrome: rgba(38,39,36,.96); --canvas: #30312e; --line: rgba(255,255,255,.11); --muted: #aaaDA5; }
+  :where(.key-pdf-window, .key-pdf-reader, .key-pdf-error, .key-pdf-loading) {
+    --chrome: rgba(38,39,36,.96);
+    --canvas: #30312e;
+    --line: rgba(255,255,255,.11);
+    --muted: #aaaDA5;
+    --key-pdf-window-ink: #e7e7e3;
+    --key-pdf-window-bg: #252623;
+  }
+  :where(.key-pdf-window) { color: var(--key-pdf-window-ink); background: var(--key-pdf-window-bg); }
   .engine-switcher, .search-box, .comment-card { background: #3a3b37; }
   .side-panel { background: rgba(38,39,36,.98); }
   .affine-tab.active { color: white; }

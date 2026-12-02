@@ -77,7 +77,7 @@
   padding: 3px;
 }
 .key-record-property-clear:hover {
-  background: var(--muted, #eee);
+  background: var(--kx-fill);
   border-radius: 4px;
 }
 .key-record-property-value pre {
