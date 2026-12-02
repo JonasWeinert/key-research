@@ -30,6 +30,11 @@ mod org_key_canvas_host_tests;
 #[path = "../../../plugins/org.key.citations/tests/host.rs"]
 mod org_key_citations_host_tests;
 
+/// org.key.databases over this host's real seams.
+#[cfg(test)]
+#[path = "../../../plugins/org.key.databases/tests/host.rs"]
+mod org_key_databases_host_tests;
+
 /// org.key.endnote over this host's real seams.
 #[cfg(test)]
 #[path = "../../../plugins/org.key.endnote/tests/host.rs"]

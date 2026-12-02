@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Input } from "@key/design-system";
 import { ItemPage } from "./item-page-frame";
-import UserDatabasePage from "./UserDatabasePage";
+import UserDatabasePage from "../../../../../../plugins/org.key.databases/ui/UserDatabasePage";
 import { GlobalDrawerHost } from "./GlobalDrawer";
 import { createDatabaseSpecimen } from "./database-specimen-model";
 import { databaseActionRunner } from "./database-specimen-actions";

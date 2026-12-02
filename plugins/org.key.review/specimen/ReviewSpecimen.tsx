@@ -11,7 +11,7 @@ import { GlobalDrawerHost } from "../../../apps/key-office/apps/key/src/renderer
 import { createDatabaseSpecimen } from "../../../apps/key-office/apps/key/src/renderer/database-specimen-model";
 import { databaseActionRunner } from "../../../apps/key-office/apps/key/src/renderer/database-specimen-actions";
 import { reviewActions, spec } from "./fixture";
-import UserDatabasePage from "../../../apps/key-office/apps/key/src/renderer/UserDatabasePage";
+import UserDatabasePage from "../../org.key.databases/ui/UserDatabasePage";
 import { provideSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
 import "../../../apps/key-office/apps/key/src/renderer/chrome-tokens.css";
 import "../../../apps/key-office/packages/design-system/src/styles.css";

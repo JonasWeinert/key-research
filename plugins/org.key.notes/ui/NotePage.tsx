@@ -11,7 +11,7 @@ import "../../../apps/key-office/apps/key/src/renderer/entity.css";
 import { ItemPage, type AppearancePatch } from "../../../apps/key-office/apps/key/src/renderer/item-page-frame";
 import { useSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
 import type { LibraryPage } from "../../../apps/key-office/apps/key/src/renderer/plugins/library";
-import type { DatabaseProperties } from "../../../apps/key-office/apps/key/src/renderer/plugins/databases";
+import type { LibraryProperties } from "../../../apps/key-office/apps/key/src/renderer/plugins/library";
 import type { CitationWorks } from "../../org.key.citations/ui/api";
 import type { PropertyDefinition, PropertySheetState } from "../../../apps/key-office/apps/key/src/renderer/PropertySheets";
 import { shortCreators, type Invoke, type Note, type Source } from "../../../apps/key-office/apps/key/src/renderer/library-api";
@@ -33,16 +33,16 @@ type MetaPatch = { fields?: Record<string, unknown>; properties?: Record<string,
 type Props = { invoke: Invoke; workspaceId: string; noteId: string; viewId: string };
 const noDefinitions = () => ({ definitions: [] as PropertyDefinition[], reload: () => {} });
 
-/** The page's properties (Author, fields, user properties) are the library's and databases'
- *  (`org.key.library.page`, `org.key.databases.properties`) and the citations' card details
- *  `org.key.citations.works`: each shows while its provider is on. The page is drawn again
- *  when databases is switched, as its property definitions come from it. */
+/** The page's properties (Author, fields, user properties) are the library's
+ *  (`org.key.library.page`, `org.key.library.properties`, so they stay while Databases is off)
+ *  and the citations' card details `org.key.citations.works`: each shows while its provider is
+ *  on. The page is drawn again when its property definitions' provider comes or goes. */
 export default function NotePage(props: Props) {
-  const properties = useSeam<DatabaseProperties>("org.key.databases.properties");
+  const properties = useSeam<LibraryProperties>("org.key.library.properties");
   return <NotePageBody key={properties ? "properties" : "plain"} {...props} properties={properties} />;
 }
 
-function NotePageBody({ invoke, workspaceId, noteId, viewId, properties }: Props & { properties?: DatabaseProperties }) {
+function NotePageBody({ invoke, workspaceId, noteId, viewId, properties }: Props & { properties?: LibraryProperties }) {
   const libraryPage = useSeam<LibraryPage>("org.key.library.page");
   const works = useSeam<CitationWorks>("org.key.citations.works");
   const ItemProperties = libraryPage?.ItemProperties;

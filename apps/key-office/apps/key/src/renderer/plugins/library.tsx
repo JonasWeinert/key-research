@@ -11,6 +11,8 @@ import { contributeView, type ViewContext, type ViewOptions } from "../contribut
 import { contributeSidebarItem, contributeSidebarSection } from "../contributions/sidebar";
 import { provideSeam } from "../contributions/seams";
 import { ItemProperties } from "../ItemPage";
+import { PropertySheet, usePropertyDefinitions } from "../PropertySheets";
+import { FormulaValue, type DatabasesFormula } from "../formula-display";
 import { inboxSignals, useInboxCounts, type InboxSignals } from "../inbox-events";
 import type { ContentSpec } from "../WorkspaceContent";
 import HomeView from "../HomeView";
@@ -221,6 +223,16 @@ export interface LibraryPage {
   ItemProperties: typeof ItemProperties;
 }
 provideSeam<LibraryPage>(OWNER, "org.key.library.page", { ItemProperties });
+/** `org.key.library.properties`: the workspace's property definitions and the sheet that adds
+ *  or edits one, for pages other plugins draw (a note's page). Properties are the library's;
+ *  they were org.key.databases' seam before databases became a package that can be off. */
+export interface LibraryProperties {
+  usePropertyDefinitions: typeof usePropertyDefinitions;
+  PropertySheet: typeof PropertySheet;
+}
+provideSeam<LibraryProperties>(OWNER, "org.key.library.properties", { usePropertyDefinitions, PropertySheet });
+// `org.key.library.formula`: how a formula's value shows, for other plugins' UI (fill's review and cells).
+provideSeam<DatabasesFormula>(OWNER, "org.key.library.formula", { FormulaValue });
 
 // The activity bar's Library and Inbox (Settings › Appearance › Layout).
 contributeActivityItem(OWNER, { id: "library", title: "Library", icon: "books", order: 100, when: "workspace.open" }, {

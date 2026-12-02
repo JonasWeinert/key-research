@@ -7,9 +7,9 @@ import type {
   ResolvedDatabaseRef,
 } from "./database-client";
 import type { Invoke } from "./library-api";
-import { relationItems } from "./database-relation-model";
+import { relationItems } from "../../../../../../plugins/org.key.databases/ui/database-relation-model";
 import hostFixture from "./fixtures/database-host.json";
-import { dayNumber } from "./database-calendar-model";
+import { dayNumber } from "../../../../../../plugins/org.key.databases/ui/database-calendar-model";
 import { libraryCommand, libraryEnds } from "./database-specimen-library";
 
 const options = [{ id: "ready", name: "Ready", color: "green" }, { id: "review", name: "In review", color: "blue" }, {
