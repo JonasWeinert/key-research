@@ -6,6 +6,7 @@ import type {
 } from "@key-reader/pdfjs/PdfJsBenchmarkApp";
 import { PreviewRail, type PreviewRailItem } from "./motion/PreviewRail";
 import { useDismiss } from "@key-reader/ui/dismiss";
+import { useAnchoredOverlay } from "@key/design-system/anchored";
 import { Icon } from "./icons";
 import "./pdf-rail.css";
 
@@ -99,6 +100,8 @@ export function PdfRail({ rail: given, detected }: { rail: PdfReaderRail; detect
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   useDismiss(!!menu, { refs: [menuRef], onDismiss: () => setMenu(null) });
+  // At the pointer, flipped and kept inside the window by the anchored hook.
+  useAnchoredOverlay(!!menu, menuRef, menu, { gap: 2 });
   useEffect(() => {
     if (menu) menuRef.current?.querySelector<HTMLElement>('[aria-checked="true"], [role^=menuitem]:not(:disabled)')?.focus();
   }, [menu]);
@@ -165,8 +168,7 @@ export function PdfRail({ rail: given, detected }: { rail: PdfReaderRail; detect
       data-menu={menu ? "" : undefined}
       onContextMenu={(event) => {
         event.preventDefault();
-        const box = host.current!.getBoundingClientRect();
-        setMenu({ x: event.clientX - box.left + 2, y: Math.min(event.clientY - box.top, box.height - 110) });
+        setMenu({ x: event.clientX, y: event.clientY });
       }}
     >
       {height > 0 && stops.length > 0 ? (
@@ -218,7 +220,6 @@ export function PdfRail({ rail: given, detected }: { rail: PdfReaderRail; detect
           className="key-pdf-rail-menu"
           role="menu"
           aria-label="Rail shows"
-          style={{ left: menu.x, top: menu.y }}
           onKeyDown={(event) => {
             if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
             event.preventDefault();
