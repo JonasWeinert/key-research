@@ -36,6 +36,112 @@
     ],
     "commands": [
       {
+        "command": "store_sources",
+        "class": "interactive",
+        "keepsGeneration": true
+      },
+      {
+        "command": "store_summary",
+        "class": "foreground"
+      },
+      {
+        "command": "store_facets",
+        "class": "interactive",
+        "keepsGeneration": true
+      },
+      {
+        "command": "store_selection_overview",
+        "class": "interactive"
+      },
+      {
+        "command": "store_source",
+        "class": "interactive",
+        "keepsGeneration": true
+      },
+      {
+        "command": "store_match_identifiers",
+        "class": "interactive"
+      },
+      {
+        "command": "store_create",
+        "class": "interactive"
+      },
+      {
+        "command": "store_update",
+        "class": "interactive",
+        "changesSources": true
+      },
+      {
+        "command": "store_trash",
+        "class": "interactive",
+        "changesSources": true
+      },
+      {
+        "command": "store_delete",
+        "class": "interactive",
+        "changesSources": true
+      },
+      {
+        "command": "store_bulk_tag",
+        "class": "interactive",
+        "changesSources": true
+      },
+      {
+        "command": "store_tag_index",
+        "class": "interactive",
+        "keepsGeneration": true
+      },
+      {
+        "command": "store_tag_apply",
+        "class": "interactive",
+        "changesSources": true
+      },
+      {
+        "command": "store_tag_apply_many",
+        "class": "interactive",
+        "changesSources": true
+      },
+      {
+        "command": "store_tag_restore",
+        "class": "interactive"
+      },
+      {
+        "command": "store_retag",
+        "class": "interactive",
+        "changesSources": true
+      },
+      {
+        "command": "store_collections",
+        "class": "interactive",
+        "keepsGeneration": true
+      },
+      {
+        "command": "store_collection_create",
+        "class": "interactive"
+      },
+      {
+        "command": "store_collection_update",
+        "class": "interactive"
+      },
+      {
+        "command": "store_collection_reorder",
+        "class": "interactive"
+      },
+      {
+        "command": "store_collection_delete",
+        "class": "interactive"
+      },
+      {
+        "command": "store_membership",
+        "class": "interactive",
+        "changesSources": true
+      },
+      {
+        "command": "store_highlight_uses",
+        "class": "interactive",
+        "keepsGeneration": true
+      },
+      {
         "command": "store_file_naming"
       },
       {
@@ -70,6 +176,575 @@
         "command": "workspace_scan_linked_folder",
         "class": "background",
         "slow": true
+      }
+    ]
+  },
+  "contributes": {
+    "actions": [
+      {
+        "name": "library.source.get",
+        "title": "Get source",
+        "description": "Read a source by id, following merge aliases; null when absent.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "description": "The existing key-store Source, including metadata and user properties",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "kind"
+          ],
+          "type": [
+            "object",
+            "null"
+          ]
+        }
+      },
+      {
+        "name": "library.summary.get",
+        "title": "Library summary",
+        "description": "Read the existing source and note counts for one workspace.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "properties": {
+            "notes": {
+              "type": "integer"
+            },
+            "sources": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "sources",
+            "notes"
+          ],
+          "type": "object"
+        }
+      },
+      {
+        "name": "library.source.selection",
+        "title": "Describe source selection",
+        "description": "Read counts, shared values and duplicates for explicit source ids.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "ids": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "ids"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "description": "The existing key-store SelectionOverview",
+          "type": "object"
+        }
+      },
+      {
+        "name": "library.source.trash",
+        "title": "Trash or restore sources",
+        "description": "Trash explicit sources; trashed defaults to true, false restores them.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "ids": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "trashed": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "ids"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      {
+        "name": "library.source.delete",
+        "title": "Delete sources",
+        "description": "Permanently delete explicit sources through the existing library operation.",
+        "mutates": true,
+        "destructive": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "ids": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "ids"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      {
+        "name": "library.source.tag",
+        "title": "Edit source tags",
+        "description": "Add and remove tags as one existing manual batch edit.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "add": {
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "ids": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "remove": {
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "ids"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      {
+        "name": "library.collection.list",
+        "title": "List collections",
+        "description": "List the workspace's existing collections in their stored order.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "items": {
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "parentId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "parentId"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      {
+        "name": "library.collection.create",
+        "title": "Create collection",
+        "description": "Create an undoable collection under the named parent or workspace root.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "parentId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "name"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "parentId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "parentId"
+          ],
+          "type": "object"
+        }
+      },
+      {
+        "name": "library.collection.update",
+        "title": "Update collection",
+        "description": "Rename or move a collection; omitted parent leaves it alone, null moves it to the root.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "parentId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "const": true,
+          "type": "boolean"
+        }
+      },
+      {
+        "name": "library.collection.reorder",
+        "title": "Reorder collections",
+        "description": "Set sibling collection order with the existing undoable operation.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "ids": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "parentId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "ids"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "const": true,
+          "type": "boolean"
+        }
+      },
+      {
+        "name": "library.collection.delete",
+        "title": "Delete collection",
+        "description": "Delete the named collection through the existing undoable operation.",
+        "mutates": true,
+        "destructive": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "null"
+        }
+      },
+      {
+        "name": "library.collection.setMembership",
+        "title": "File sources in collection",
+        "description": "Change membership for explicit sources; present defaults to true, false removes membership.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "collectionId": {
+              "type": "string"
+            },
+            "ids": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "present": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "collectionId",
+            "ids"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      {
+        "name": "link.highlightUses",
+        "title": "Read highlight uses",
+        "description": "Read notes and canvases using an explicit source highlight through the existing link and quote matching rules, including the source's own notes.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "highlightId": {
+              "type": "string"
+            },
+            "sourceId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "sourceId",
+            "highlightId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "items": {
+            "type": "object"
+          },
+          "type": "array"
+        }
+      }
+    ],
+    "keybindings": [
+      {
+        "action": "library",
+        "mac": "cmd+alt+l",
+        "other": "ctrl+alt+l"
+      },
+      {
+        "action": "highlights",
+        "mac": "cmd+shift+h",
+        "other": "ctrl+shift+h"
+      }
+    ],
+    "help": [
+      {
+        "id": "library",
+        "title": "Library",
+        "summary": "Sources, collections, tags and the Inbox; their details, links and duplicates, and what happens to them when the library is off.",
+        "explain": "library.what",
+        "keywords": "library sources collections tags inbox highlights duplicates people venues relation map trash",
+        "order": 5
       }
     ]
   },

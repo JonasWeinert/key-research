@@ -2576,6 +2576,7 @@ dependencies = [
  "key-files",
  "key-fill",
  "key-library",
+ "key-library-app",
  "key-linked-files",
  "key-media",
  "key-metadata",
@@ -2702,6 +2703,16 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "tempfile",
+]
+
+[[package]]
+name = "key-library-app"
+version = "0.1.0"
+dependencies = [
+ "key-plugin",
+ "key-store",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

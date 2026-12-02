@@ -100,9 +100,8 @@ pub(crate) fn spec(
     }
 }
 fn definitions() -> Vec<Definition> {
-    let mut definitions = crate::library::definitions();
-    definitions.extend(crate::mutations::definitions());
-    definitions.extend(crate::queries::definitions());
+    // The library's own actions are its package's (plugins/org.key.library).
+    let mut definitions = crate::queries::definitions();
     definitions.extend(crate::control::definitions());
     definitions.extend(crate::hygiene::definitions());
     definitions.extend(crate::tags::definitions());

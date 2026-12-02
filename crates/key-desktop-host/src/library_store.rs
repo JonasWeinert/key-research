@@ -173,87 +173,9 @@ impl Library {
             }));
         }
         let result = match command {
-            "store_sources" => self.parse::<ListQuery>(args).and_then(|q| json_output(self.store.list_sources(&q)?)),
-            "store_summary" => self.store.summary().and_then(|(sources, notes)| json_output(serde_json::json!({ "sources": sources, "notes": notes }))),
-            "store_facets" => self.parse::<ListQuery>(args).and_then(|q| json_output(self.store.facets(&q)?)),
-            // The library's "N sources selected" panel: counts, shared values and duplicates.
-            "store_selection_overview" => arg::<Vec<String>>(args, "ids").and_then(|ids| json_output(self.store.selection_overview(&ids)?)),
-            // A source merged into another answers as the one it became.
-            "store_source" => arg::<String>(args, "id").and_then(|id| json_output(self.store.source(&self.store.resolve_source_id(&id)?)?)),
-            // "Already in library": which of these works the library has, and how it knows.
-            "store_match_identifiers" => arg::<Option<Vec<key_store::matching::MatchQuery>>>(args, "works")
-                .and_then(|works| json_output(self.store.match_identifiers(&works.unwrap_or_default())?)),
-            "store_create" => arg::<SourceInput>(args, "source").and_then(|input| {
-                let source = self.store.insert_source(input)?;
-                self.indexer.wake();
-                self.openalex.wake();
-                json_output(source)
-            }),
-            "store_update" => (|| {
-                let id: String = arg(args, "id")?;
-                let patch: Map<String, Json> = arg(args, "patch")?;
-                // The user's own edits are journaled (undo) and mark the fields as set by hand.
-                let source = if arg::<Option<bool>>(args, "byHand")?.unwrap_or(false) {
-                    let edit = key_store::BatchEdit { patch, by_hand: true, ..Default::default() };
-                    self.store.edit_sources(std::slice::from_ref(&id), &edit, None)?;
-                    self.hygiene.wake();
-                    self.store.source(&id)?.ok_or("Source not found")?
-                } else {
-                    self.store.update_source(&id, &patch)?
-                };
-                self.indexer.wake();
-                self.openalex.wake();
-                json_output(source)
-            })(),
-            "store_trash" => (|| json_output(self.store.trash_sources(&arg::<Vec<String>>(args, "ids")?, arg::<Option<bool>>(args, "trashed")?.unwrap_or(true))?.affected))(),
-            "store_delete" => arg::<Vec<String>>(args, "ids").and_then(|ids| json_output(self.store.delete(&ids)?)),
-            "store_bulk_tag" => (|| {
-                let ids: Vec<String> = arg(args, "ids")?;
-                let add: Option<Vec<String>> = arg(args, "add")?;
-                let remove: Option<Vec<String>> = arg(args, "remove")?;
-                let edit = key_store::BatchEdit { tags_add: add.unwrap_or_default(), tags_remove: remove.unwrap_or_default(), by_hand: true, ..Default::default() };
-                json_output(self.store.edit_sources(&ids, &edit, None)?.affected)
-            })(),
-            "store_tag_index" => self.store.tag_index().and_then(json_output),
-            "store_tag_apply" => arg::<key_store::TagOperation>(args, "operation").and_then(|op| json_output(self.store.apply_tags(&op)?)),
-            // Several tag operations as one journal entry (the tag manager's "Apply" of a plan).
-            "store_tag_apply_many" => (|| {
-                let ops: Vec<key_store::TagOperation> = arg(args, "operations")?;
-                let label: Option<String> = arg(args, "label")?;
-                let result = self.store.apply_tag_operations(&ops, label.as_deref())?;
-                // `withIndex`: what the manager needs next without a second call: the whole tag
-                // index when items changed, or only the tag tree when just the tree did.
-                if arg::<Option<bool>>(args, "withIndex")?.unwrap_or(false) {
-                    let mut out = serde_json::to_value(&result).map_err(|e| e.to_string())?;
-                    if ops.iter().any(|op| !op.replace.is_empty() || op.property.is_some()) {
-                        out["index"] = self.store.tag_index()?;
-                    } else {
-                        out["tree"] = self.store.tag_tree()?;
-                    }
-                    return json_output(out);
-                }
-                json_output(result)
-            })(),
-            "store_tag_restore" => arg::<key_store::TagSnapshot>(args, "snapshot").and_then(|s| json_output(self.store.restore_tags(&s)?)),
-            "store_retag" => (|| json_output(self.store.retag(&arg::<Vec<String>>(args, "from")?, &arg::<String>(args, "to")?)?))(),
-            "store_collections" => json_output(self.store.collections().unwrap_or_default()),
-            "store_collection_create" => (|| {
-                let name: String = arg(args, "name")?;
-                let parent: Option<String> = arg(args, "parentId")?;
-                json_output(self.store.create_collection_undoable(&name, parent.as_deref())?.0)
-            })(),
-            "store_collection_update" => (|| {
-                let id: String = arg(args, "id")?;
-                let name: Option<String> = arg(args, "name")?;
-                let parent: Option<Option<String>> = args.get("parentId").map(|v| v.as_str().map(String::from));
-                self.store.update_collection_undoable(&id, name.as_deref(), parent.as_ref().map(|p| p.as_deref()))?;
-                json_output(true)
-            })(),
-            "store_collection_reorder" => (|| {
-                let parent: Option<String> = arg(args, "parentId")?;
-                self.store.reorder_collections_undoable(parent.as_deref(), &arg::<Vec<String>>(args, "ids")?)?;
-                json_output(true)
-            })(),
+            // Sources, collections and tags as the person works with them (store_sources,
+            // store_create, store_update, store_trash, store_tag_*, store_collection*, …) are
+            // org.key.library's (plugins/org.key.library/crates/key-library-app).
             // Small JSON settings the renderer keeps per workspace (the sidebar's order and folders).
             "store_ui_get" => arg::<String>(args, "key").and_then(|key| {
                 let value = self.store.meta(&format!("ui.{key}"))?;
@@ -265,17 +187,6 @@ impl Library {
                 self.store.set_meta(&format!("ui.{key}"), &value.to_string())?;
                 json_output(true)
             })(),
-            "store_collection_delete" => arg::<String>(args, "id").and_then(|id| {
-                self.store.delete_collection_undoable(&id)?;
-                json_output(())
-            }),
-            "store_membership" => (|| {
-                json_output(
-                    self.store
-                        .file_sources(&arg::<String>(args, "collectionId")?, &arg::<Vec<String>>(args, "ids")?, arg::<Option<bool>>(args, "present")?.unwrap_or(true))?
-                        .affected,
-                )
-            })(),
             // Notes' commands (store_notes, store_note, store_note_save, store_note_meta,
             // store_note_delete) are org.key.notes's (plugins/org.key.notes/crates/key-notes).
             "store_page_chunk" => (|| {
@@ -285,7 +196,6 @@ impl Library {
             // Cross-references: what an item links to and what links to it, and the items a
             // link can point at (notes, sources, highlights, canvases).
             "store_links" => (|| json_output(self.store.item_links(&arg::<String>(args, "kind")?, &arg::<String>(args, "id")?)?))(),
-            "store_highlight_uses" => (|| json_output(self.store.highlight_uses(&arg::<String>(args, "sourceId")?, &arg::<String>(args, "highlightId")?)?))(),
             "store_link_targets" => (|| {
                 let text: Option<String> = arg(args, "text")?;
                 let kinds: Option<Vec<String>> = arg(args, "kinds")?;
