@@ -168,6 +168,13 @@ async function overlayPass(ctx, s, view, config, shots) {
       await el.scrollIntoViewIfNeeded({ timeout: 1000 }).catch(() => {});
       // Click where the trigger is drawn: a link cut by its row's ellipsis is pressed on its
       // visible part, as a person would (its box centre can lie past the ellipsis, on the row).
+      // A control under a sticky bar (a page's pinned title) is not where a person can press
+      // it: they scroll it out from under first. So does the harness, to the pane's middle.
+      await el.evaluate((e) => {
+        const r = e.getBoundingClientRect();
+        const at = document.elementFromPoint(r.left + Math.min(r.width, 40) / 2, r.top + r.height / 2);
+        if (at && !e.contains(at) && !at.contains(e)) e.scrollIntoView({ block: "center", inline: "nearest" });
+      }).catch(() => {});
       const hit = await el.evaluate((e) => {
         const r = e.getBoundingClientRect();
         let { left, top, right, bottom } = r;
