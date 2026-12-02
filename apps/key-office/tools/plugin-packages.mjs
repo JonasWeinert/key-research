@@ -36,8 +36,9 @@ export function packages(root = repo) {
       const crate = manifest.runtime?.kind === 'rust' ? manifest.runtime.crate : undefined;
       if (crate && !existsSync(resolve(root, folder, 'crates', crate, 'Cargo.toml'))) throw Error(`${folder}: runtime.crate ${crate} is not at crates/${crate}`);
       // A crate that runs as a process of its own (`[package.metadata.key-plugin] process = "<bin>"`,
-      // like the agent's key-agent-host) is supervised by its main part, not linked into the host.
-      const own = crate && /\[package\.metadata\.key-plugin\][^[]*\bprocess\s*=/.test(readFileSync(resolve(root, folder, 'crates', crate, 'Cargo.toml'), 'utf8'));
+      // like the agent's key-agent-host, or `[workspace.metadata.key-plugin]` for a workspace of
+      // its own, like the office host) is supervised by its main part, not linked into the host.
+      const own = crate && /\[(?:package|workspace)\.metadata\.key-plugin\][^[]*\bprocess\s*=/.test(readFileSync(resolve(root, folder, 'crates', crate, 'Cargo.toml'), 'utf8'));
       return { id: manifest.id, folder, crate: own ? undefined : crate, hostTests: existsSync(resolve(root, folder, 'tests/host.rs')) };
     })
     .sort((a, b) => a.id.localeCompare(b.id));
@@ -65,7 +66,8 @@ export function registrationList(list) {
     `    vec![${rust.map((p) => `${p.crate.replaceAll('-', '_')}::plugin()`).join(', ')}]`,
     '}',
   ];
-  for (const p of rust.filter((p) => p.hostTests)) {
+  // Host tests of every package, a process package's too (its documents or data are the host's).
+  for (const p of list.filter((p) => p.hostTests)) {
     lines.push('', `/// ${p.id} over this host's real seams.`, '#[cfg(test)]', `#[path = "../../../${p.folder}/tests/host.rs"]`, `mod ${p.id.replaceAll('.', '_')}_host_tests;`);
   }
   return lines.join('\n') + '\n';

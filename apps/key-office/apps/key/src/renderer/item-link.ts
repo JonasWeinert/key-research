@@ -2,7 +2,7 @@
 // public citation addresses citations carry) and dragged between views. Every area links and
 // drags items this way (the library, notes, canvases, databases, files, the inspector), so it is
 // the shell's, not one plugin's (it was the note editor's `types.ts`).
-import { publicCitationSource } from "@key/office-kit/citations/model";
+import { publicCitationSource } from "./citation-model/model";
 import { ITEM_KINDS } from "./item-kinds";
 export { ITEM_KINDS };
 

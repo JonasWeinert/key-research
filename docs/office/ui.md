@@ -1,7 +1,7 @@
 # @key/office-kit and @key/docx-ui: module map
 
-The office editors share one frame, `@key/office-kit` (`apps/key-office/packages/office-kit/src`);
-`@key/docx-ui` (`packages/docx-ui/src`) and `@key/pptx-ui` (`packages/pptx-ui/src`) are what is
+The office editors share one frame, `@key/office-kit` (`plugins/org.key.office/ui/office-kit/src`);
+`@key/docx-ui` (`plugins/org.key.office/ui/docx-ui/src`) and `@key/pptx-ui` (`plugins/org.key.office/ui/pptx-ui/src`) are what is
 Word's and PowerPoint's on top of it. The seams are the kit's `engine/protocol.ts` (the shared
 host contract; each editor adds its own commands to `HostCommands` by declaration merging, as
 docx-ui's `engine/protocol.ts` does), `engine/client.ts`, `host/integration.ts` (what Key

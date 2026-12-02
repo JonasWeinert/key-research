@@ -16,7 +16,7 @@ vi.mock("../../../../../../../plugins/org.key.literature/ui/DatabaseSearchPage",
 vi.mock("../../../../../../../plugins/org.key.search/ui/SearchPage", async () => ({ default: (await import("./views-stub")).stub("SearchPage"), KindChips: (await import("./views-stub")).stub("KindChips") }));
 vi.mock("../../../../../../../plugins/org.key.files/ui/TerminalPane", async () => ({ default: (await import("./views-stub")).stub("TerminalPane") }));
 vi.mock("../../../../../../../plugins/org.key.files/ui/LinkedFileView", async () => ({ default: (await import("./views-stub")).stub("LinkedFileView") }));
-vi.mock("../office/DocumentPane", async () => ({ default: (await import("./views-stub")).stub("DocumentPane") }));
+vi.mock("../../../../../../../plugins/org.key.office/ui/DocumentPane", async () => ({ default: (await import("./views-stub")).stub("DocumentPane") }));
 vi.mock("../EntityPage", async () => ({ default: (await import("./views-stub")).stub("EntityPage") }));
 vi.mock("../../../../../../../plugins/org.key.notes/ui/NotePage", async () => ({ default: (await import("./views-stub")).stub("NotePage") }));
 vi.mock("../ReferenceLibrary", async () => ({ default: (await import("./views-stub")).stub("ReferenceLibrary") }));

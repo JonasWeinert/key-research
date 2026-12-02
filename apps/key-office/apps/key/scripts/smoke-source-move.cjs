@@ -20,7 +20,7 @@ const assert = require("node:assert/strict");
   // The fixture's CSL, with an abstract, a link and a DOI for both works (as Zotero writes them).
   const unpacked = path.join(temp, "unpacked");
   mkdirSync(unpacked);
-  execFileSync("unzip", ["-q", path.join(root, "crates/key-office/docx/tests/fixtures/citations/zotero-intext.docx"), "-d", unpacked]);
+  execFileSync("unzip", ["-q", path.join(root, "plugins/org.key.office/crates/key-office/docx/tests/fixtures/citations/zotero-intext.docx"), "-d", unpacked]);
   const xmlPath = path.join(unpacked, "word/document.xml");
   let xml = readFileSync(xmlPath, "utf8");
   // The field codes are XML text: their quotes are written &quot;.

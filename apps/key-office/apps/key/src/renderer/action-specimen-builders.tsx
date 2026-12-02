@@ -56,6 +56,12 @@ function MediaOff() {
   turnOff("org.key.media");
   return <div className="b1-specimen-source"><MediaOffNotice kind="video" /></div>;
 }
+/** A document tab while org.key.office is turned off: the turned-off tab, offering to turn it on
+ *  (the document stays a file in the library). */
+function DocumentOff({ host }: Props) {
+  turnOff("org.key.office");
+  return <ContributedView section="document" cx={{ invoke: host.invoke, workspaceId: specimenWorkspace, viewId: "specimen-document-view", spec: { path: "/Specimen/Documents/Thesis.docx" }, visible: true, active: true, suspended: false, workspaces: [], refreshKey: 0, task: () => {}, onSave: () => {} }} />;
+}
 /** Plugins this specimen draws turned off (each image has its own window and storage). */
 function turnOff(pluginId: string) {
   if (isPluginEnabled(pluginId)) void kernelPlugins.setEnabled({ pluginId, enabled: false });
@@ -210,6 +216,7 @@ export const actionSpecimenBuilders = {
   "markdown-notes-off": MarkdownNotesOff,
   "settings-citations": SettingsCitations,
   "workspace-settings-cite-off": WorkspaceSettingsCiteOff,
+  "document-off": DocumentOff,
 } satisfies Record<keyof typeof cases, ComponentType<Props>>;
 export type ActionSpecimenSurface = keyof typeof actionSpecimenBuilders;
 

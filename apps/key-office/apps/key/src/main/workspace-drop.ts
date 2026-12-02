@@ -13,7 +13,7 @@ import { constants } from "node:fs";
 import { copyFile, readdir, readFile, realpath, rename, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, extname, join, relative, resolve, sep } from "node:path";
-import { isDocumentPath } from "./office-host";
+import { isDocumentPath } from "../shared/document-kinds";
 
 type Invoke = <T = unknown>(command: string, args: Record<string, unknown>, workspaceId: string) => Promise<T>;
 interface Folder {

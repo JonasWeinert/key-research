@@ -1001,3 +1001,113 @@ keeps its id, owned by search now).
   `crates/key-search/tests/lifecycle.rs` (4, one for the catch-up), `tests/actions.rs` (4), `tests/host.rs` (2, one
   moved from the host's inbox test), `tests/disable.test.tsx` (3) and the search tab's placeholder
   in `contributions/plugin-off-view.test.tsx`.
+
+## 30. org.key.office (core)
+
+A core package, switchable as §20 sets out; its name is Office. Moved into `plugins/org.key.office`:
+
+- **The engine.** `crates/key-office` (`git mv`): the kit, docx, pptx, macspell, actions and host
+  crates, still one Cargo workspace of their own, built into the `key-office-host` binary by
+  `scripts/build-backend.mjs`. Its Cargo.toml says `[workspace.metadata.key-plugin] process =
+  "key-office-host"`, so `tools/plugin-packages.mjs` (which now reads that table as well as
+  `[package.metadata.key-plugin]`) does not link it into the workspace host: the host runs
+  only its `tests/host.rs`, which that tool now registers for process packages too.
+- **The forks stay in `vendor/`.** `vendor/key-docx` (WordCraft) and `vendor/key-pptx` (DeckCraft)
+  are submodules beside pdfium. Their version record (`vendor/upstream.json`), patch series and
+  update script (`tools/vendor-update.mjs`) are unchanged; only paths changed, and
+  `vendor-update.mjs check craft-libs` passes.
+- **The UI packages.** `@key/docx-ui`, `@key/pptx-ui` and `@key/office-kit` are now `ui/docx-ui`,
+  `ui/pptx-ui` and `ui/office-kit`. They are no longer npm workspaces: the aliases point at the
+  folders, their tests run in the app's vitest, and their browser harnesses are the app's
+  `npm run dev:docx` and `dev:pptx` (`docx-dev.vite.config.ts`, `pptx-dev.vite.config.ts`).
+- **The renderer half.** `renderer/plugins/office.tsx` is now `ui/index.tsx`, and
+  `renderer/office/*` and `renderer/show/` are `ui/`. The renderer half holds the document tab,
+  the slide show (a workspaceless `show` view at `index.html#view/show`, was `#show`), the
+  inspector's Document section (it was in `Inspector.tsx`), the citations pane and card, the work
+  details, and the transport and reveal.
+- **The main half.** `office-host.ts`, `office-actions.ts`, `document-files.ts` and
+  `slide-show.ts` are now `main/`.
+- **Tests.** The moved tests are in `tests/`.
+
+**The split.** Some pieces stay outside the package because the shell and the kernel use them
+whether Office is on or off:
+
+- **Which files are documents** is Key's own: the kernel's `shared/document-kinds.ts` (extensions,
+  `officeKind`, `READ_ONLY_DOCUMENT`; main reads it) and the shell's `renderer/open-file.ts` (`isDocumentFile`,
+  `openDocumentFile`, `openFile`). The library, linked folders, drops and Finder's Open use them
+  while Office is off.
+- **Printing a PDF** is the kernel's (`main/document-print.ts`), because Share's print of a PDF
+  needs it.
+- **The citation model** of a writing surface is the shell's (`renderer/citation-model/`:
+  `model.ts`, `surface.ts` and the card store `work-cards.ts`), because notes use it too. The
+  kit's `citations/model.ts` and `surface.ts` re-export it.
+- **Public citation links** (`key://` and https deep links, their metadata) were key-cite's
+  `links.rs`, which the kit compiled by `#[path]`. They are now the kernel crate
+  `crates/key-citation-links`. key-cite re-exports it as `links`, and the kit and
+  `sites/cite/office-link-tests` depend on it.
+
+**Main.** `main/plugin.ts` starts Office's main half: the engine, the office actions, documents'
+files and slide shows. It starts them from what the app lends it through `org.key.shell.documents`
+(`main/api.ts`: the engine's binary and recovery folder, Key's spelling, the library, documents'
+tabs and windows), which `main/index.ts` provides before the plugins activate. It then provides
+them as `org.key.office.main`. Its modules load when it starts (dynamic imports in `startOffice`): the
+app's plugin list loads every main half, and Office's need Electron's windows, dialogs and IPC only
+once it runs.
+
+- `main/index.ts` reaches them only through facades over that seam (`officeHost`, `officeActions`,
+  `documents`). Turned off, the engine is not there and has nothing open, the office actions are
+  none, and closing a document tab has nothing to save.
+- What needs the engine says "Office is turned off in Settings › Plugins."
+- The plugin's stop does the following:
+  - ends every slide show and takes its IPC handlers away;
+  - saves and closes each open document, then ends the engine for good (`shutdown({final})`);
+  - drops every window's port (`OfficeHost.disconnectAll`, new).
+- Quitting runs that stop with the other plugins'.
+- Turned on again, a new main half takes the same place.
+
+**Seams.** Office provides these renderer seams in `ui/index.tsx`:
+
+- `org.key.office.editors`: unchanged.
+- `org.key.office.documents`: opening a document in its tab. The shell's `open-file.ts` and
+  org.key.files ask for it.
+- `org.key.office.citations` (new): the Citations pane and the card over a cited work, for a
+  note's citations (`renderer/note-citations.tsx`).
+
+It asks other areas through `ui/deps.tsx`:
+
+- **Notes** (`org.key.notes.editing`): `noteSources`' library search and source opening.
+- **The library** (`org.key.library.works`, extended with `WorkAside`, `webResultOf` and
+  `chooseCollections`): the cited-work aside, the Inbox state and the collection chooser.
+- **The source move** (`org.key.library.sourceMove`, extended with `candidateFromCsl`).
+- **Citations:** through the shell's `contributions/citations.ts`, as before.
+
+**Turned off.** The kernel refuses Office's own actions (`office.document.*`, `office.text.*`,
+`office.slide.*`, `office.style.apply`, `office.citation.*`, `office.bibliography.*`). Its
+engine-level names (`office.engine.*`, `office.batch.run`, `office.host.capabilities`) are the
+kernel's, so they still route to main, which answers that Office is off.
+
+What the person sees:
+
+- **Document tabs.** A tab keeps its place and shows "Office is turned off" with **Turn on
+  Office**, and the window's port to the engine is let go (`ui/transport.ts`).
+- **Opening documents.** Documents stay on disk and in the library, with the same identity
+  (`library.document.*` keep answering). They open in their default app (the library, linked
+  folders, Finder and drops).
+- **Menus.** File › New Document, New Presentation, Open Document… and the document Print and
+  Export entries leave, and so does the workspace's New document, New presentation and Open a
+  document or presentation… The menu is rebuilt when Office comes or goes.
+- **Notes and the inspector.** A note keeps its citations but has no Citations pane, card or
+  status item. The inspector over a document tab shows its placeholder. Documents' Share
+  providers leave.
+
+On again, all of it returns and each tab reopens its document.
+
+Tests:
+
+- `crates/key-kernel/tests/office_package.rs` (the kernel);
+- `tests/host.rs` (documents stay in the Documents folder and the library while off);
+- `tests/main-disable.test.ts` (the main half's start, stop, seam and handlers);
+- `tests/disable.test.tsx` (renderer: surfaces and seams, the placeholder, opening in the default
+  app, a note's citations, the port);
+- the document tab in `contributions/plugin-off-view.test.tsx`;
+- the default-app fallback in `actions-shell-tail.test.tsx`.

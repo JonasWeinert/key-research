@@ -55,7 +55,7 @@ on macOS.
   - keeps the session's Ignore All list;
   - puts Key's AutoCorrect list into every open document's engine;
   - shows the spelling context menu over editable text in Key's windows.
-- **The office host** (`crates/key-office/kit/src/proof.rs`, `proof/browser.rs`) gets these
+- **The office host** (`plugins/org.key.office/crates/key-office/kit/src/proof.rs`, `proof/browser.rs`) gets these
   commands, answered at once on the router's reader thread:
   - `proof.configure {engine, grammar, checkAsYouType}`;
   - `proof.wanted {max}` gives back the words it wants, in the order they were first asked about.
