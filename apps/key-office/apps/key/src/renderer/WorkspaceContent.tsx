@@ -4,7 +4,7 @@
 // whether it is shown and focused), shows its errors, and routes Save to it.
 import { shellUi } from "./actions-shell";
 import { Button } from "@key/design-system";
-import type { DockedPanel } from "./SourcePage";
+import type { DockedPanel } from "../../../../../../plugins/org.key.library/ui/SourcePage";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ContributedView } from "./contributions/views";
 import type { WorkspaceSummary } from "./library-api";

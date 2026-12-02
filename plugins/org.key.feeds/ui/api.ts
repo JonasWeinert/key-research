@@ -2,7 +2,7 @@
 // Consumers import these types only (`import type`), never the package's modules.
 import type { ComponentType } from "react";
 import type { IconName } from "../../../apps/key-office/apps/key/src/renderer/icons";
-import type { InboxItem } from "../../../apps/key-office/apps/key/src/renderer/inbox-events";
+import type { InboxItem } from "../../org.key.library/ui/inbox-events";
 import type { FeedKind, Subscription } from "./feeds-ui";
 
 export type { FeedKind, FeedWork, Subscription } from "./feeds-ui";

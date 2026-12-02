@@ -1,4 +1,4 @@
-import type {SourceColumn} from './LibraryTable';
+import type {SourceColumn} from '../../../../../../plugins/org.key.library/ui/LibraryTable';
 export interface PropertyDefinition {name:string;type?:string;formula?:string;options?:string[]}
 /** Reconcile canonical definitions while retaining each view's column presentation. */
 export function mergePropertyColumns(previous:SourceColumn[],definitions:PropertyDefinition[],rename?:{name:string;newName:string}):SourceColumn[]{

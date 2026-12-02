@@ -5,7 +5,7 @@ import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import type {
   LibrarySource,
   LibraryHit,
-} from "../../../apps/key-office/apps/key/src/renderer/LibraryHome";
+} from "../../org.key.library/ui/LibraryHome";
 export default function SearchSourceMetadata({
   hit,
   workspaceId,

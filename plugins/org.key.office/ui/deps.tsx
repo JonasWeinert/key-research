@@ -6,8 +6,8 @@ import type { ComponentProps } from "react";
 import { seam, useSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
 import { openItemAt } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
 import type { Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
-import type { LibraryWorks } from "../../../apps/key-office/apps/key/src/renderer/source-list";
-import type { SourceMover } from "../../../apps/key-office/apps/key/src/renderer/source-move";
+import type { LibraryWorks } from "../../org.key.library/ui/source-list";
+import type { SourceMover } from "../../org.key.library/ui/source-move";
 import type { NotesEditing } from "../../org.key.notes/ui/api";
 
 const WORKS = "org.key.library.works";

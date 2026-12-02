@@ -7,7 +7,8 @@ import { manifestDefaults } from "../contributions/keybindings";
 const platformKeys = (...keys: string[]) => ({ mac: keys, windows: keys, linux: keys });
 /** The shell's own default keys; plugins declare theirs in their manifests
  *  (`contributes.keybindings`, contributions/keybindings.ts): canvas's New canvas is ⌘⌥C there, notes' New note ⌘⌥N,
- *  citations' Copy reference ⌘⇧C and Copy in-text citation ⌘⇧A, search's Search everything ⌘⇧F. */
+ *  citations' Copy reference ⌘⇧C and Copy in-text citation ⌘⇧A, search's Search everything ⌘⇧F,
+ *  the library's Library ⌘⌥L and Highlights ⌘⇧H. */
 export const COMMAND_DEFAULTS: Record<string, Partial<CommandSpec>> = {
   "quick-open": { category: "Find", keys: platformKeys("Mod+p"), allowInInput: true },
   palette: { category: "Find", keys: platformKeys("Mod+k"), allowInInput: true },
@@ -21,10 +22,10 @@ export const COMMAND_DEFAULTS: Record<string, Partial<CommandSpec>> = {
   "selection.quick-look": { category: "Selection", keys: platformKeys("Space", "Mod+y") },
   "new-note": { category: "Create" },
   "new-canvas": { category: "Create" },
-  library: { category: "Navigate", keys: platformKeys("Mod+Alt+l") },
+  library: { category: "Navigate" },
   tags: { category: "Library" }, databases: { category: "Library" },
   "review-new": { category: "Reviews" }, "review-open": { category: "Reviews" },
-  highlights: { category: "Navigate", keys: platformKeys("Mod+Shift+h") },
+  highlights: { category: "Navigate" },
   inspector: { category: "Panels", keys: platformKeys("Mod+Shift+i"), allowInInput: true },
   sidebar: { category: "Panels", keys: platformKeys("Mod+Alt+b"), allowInInput: true },
   split: { category: "Panels", keys: platformKeys("Mod+\\"), allowInInput: true },

@@ -25,7 +25,7 @@ beforeAll(async () => {
 afterEach(resetPluginsForTest);
 
 it("offers New page and New database only while Databases is on", async () => {
-  const { WorkspaceSidebar } = await import("../../../apps/key-office/apps/key/src/renderer/WorkspaceSection");
+  const { WorkspaceSidebar } = await import("../../org.key.library/ui/WorkspaceSection");
   const cx: SidebarContext = { invoke: (async () => []) as never, workspaceId: "w1", workspaceName: "Research", refreshKey: 0, height: 600, openContent: () => {}, fail: () => {} };
   const host = document.createElement("div");
   document.body.append(host);

@@ -15,7 +15,7 @@ import { openDocumentFile, openFile } from "./open-file";
 import { provideSeam } from "./contributions/seams";
 import * as officeOpen from "../../../../../../plugins/org.key.office/ui/open";
 import { filePage } from "../../../../../../plugins/org.key.office/ui/integration";
-import { addDocuments } from "./workspace-files";
+import { addDocuments } from "../../../../../../plugins/org.key.library/ui/workspace-files";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const strict = host.strictActions;

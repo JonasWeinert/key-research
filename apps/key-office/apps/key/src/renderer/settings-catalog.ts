@@ -4,6 +4,7 @@
 //   Key Settings (⌘,)          — Key on this Mac: every workspace, stored in app-settings.json,
 //                                 the secret store or the browser profile.
 //   Workspace Settings (⌥⌘,)   — one workspace, stored in that workspace's own library.
+import type { useWorkspaceSettings } from "./WorkspaceSettings";
 import { createElement, type ReactNode } from "react";
 import type { IconName } from "./icons";
 import type { AppInfo, AppSettings, Invoke, WorkspaceSummary } from "./library-api";
@@ -59,6 +60,11 @@ export interface SettingsPageContext {
   /** Edits another workspace's settings. */
   onWorkspace?: (workspaceId: string) => void;
   onWorkspacesChanged?: () => void;
+  /** In Workspace Settings: the workspace's own settings as the window reads and writes them (a
+   *  failed write shows in the window's alert). */
+  workspaceSettings?: ReturnType<typeof useWorkspaceSettings>;
+  /** Closes the settings window (a button that opens a sheet elsewhere, like Organise tags…). */
+  onClose?: () => void;
   /** Opens another page of the same window (a link to Services & API keys). */
   onSection?: (section: string) => void;
 }
@@ -91,16 +97,15 @@ page("org.key.metadata", "app", 2, { id: "privacy", label: "Privacy & network", 
 page("org.key.shell", "app", 2, { id: "services", label: "Services & API keys", icon: "key", keywords: "api key keychain serpapi openalex google scholar usage integrations" });
 page("org.key.shell", "app", 3, { id: "plugins", label: "Plugins", icon: "puzzle", keywords: "plugins extensions add-ons switch off disable enable core app permissions activity monitor cpu memory network tokens wake-ups resident background scheduler pause limits idle battery energy" }, () => createElement(PluginsSettings));
 page("org.key.shell", "app", 3, { id: "about", label: "About Key", icon: "info", keywords: "version data folder electron licences licenses acknowledgements" });
-page("org.key.library", "workspace", 0, { id: "workspace", label: "General", icon: "folder", keywords: "name rename icon colour color location folder finder adding sources collections tags organise remove danger" });
+page("org.key.shell", "workspace", 0, { id: "workspace", label: "General", icon: "folder", keywords: "name rename icon colour color location folder finder adding sources collections tags organise remove danger" });
 // Reference managers: the page is the library's, its sections the managers' plugins'.
 page("org.key.library", "workspace", 1, { id: "zotero", label: "Zotero", icon: "zotero", keywords: "import sync plugin conflicts" }, undefined, true);
 page("org.key.search", "workspace", 1, { id: "indexing", label: "Indexing & lookups", icon: "search", keywords: "index pause retry analyse again openalex metadata automatic lookups doi older sources retractions find pdfs automatically duplicates people" });
 // Citations & export: the library's page, its sections org.key.citations' (style, keys) and
 // org.key.bibtex's (automatic exports); it hides only while both are off.
 page("org.key.library", "workspace", 2, { id: "citations", label: "Citations & export", icon: "upload", keywords: "citation style override bibtex biblatex ris csl json csv citekey citation keys pattern auto-export overleaf latex pandoc" }, undefined, true);
-page("org.key.library", "workspace", 2, { id: "markdown", label: "Markdown export", icon: "fileMarkdown", keywords: "obsidian logseq vault highlights annotations notes template front matter yaml sync pandoc" });
-page("org.key.library", "workspace", 2, { id: "files", label: "Files", icon: "doc", keywords: "file names rename rules template mirror folder hard links finder devonthink ipad drag" });
-// Packages add their own pages (plugins/<id>/ui): org.key.citations' "Citations" (after Workspaces),
+// Packages add their own pages (plugins/<id>/ui): the library's "Markdown export" and "Files" (after
+// Citations & export), org.key.citations' "Citations" (after Workspaces),
 // org.key.feeds's "Feeds & alerts", org.key.web's
 // "Web & browser" (after Privacy & network), org.key.ai's "AI assistant" (after Services & API keys).
 

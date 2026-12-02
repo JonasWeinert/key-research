@@ -1,6 +1,6 @@
 import { Button, Input } from "@key/design-system";
 import { useState } from "react";
-import type { SourceColumn } from "./LibraryTable";
+import type { SourceColumn } from "../../../../../../plugins/org.key.library/ui/LibraryTable";
 import "./property-tools.css";
 import { Icon, propertyTypeIcon } from "./icons";
 export default function PropertyManager({

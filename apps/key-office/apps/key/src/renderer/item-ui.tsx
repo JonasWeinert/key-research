@@ -18,18 +18,18 @@ import {
   type ItemInfo,
   type Toast,
 } from "./item-actions";
-import { itemLinks } from "./item-links";
 import { bridge, type Invoke } from "./library-api";
 import { itemFromHref, itemHref, type DraggedItem, type ItemLink } from "./item-link";
 import { setEmbedRenderer, setMapCenterSearch, type EmbedView } from "./item-embeds";
 import { markdownToPlainText } from "./markdown-plain-text";
-import { useSeam } from "./contributions/seams";
+import { seam, useSeam } from "./contributions/seams";
 import type { NotesEditing } from "../../../../../../plugins/org.key.notes/ui/api";
-import { EntityPopover, isEntityKind, type EntityRef } from "./entity-ui";
+import type { EntityRef } from "../../../../../../plugins/org.key.library/ui/entity-ui";
+import type { LibraryEntities } from "../../../../../../plugins/org.key.library/ui/api";
 import type { MapKind, MapNode } from "./library-api";
 import { currentTheme, highlightColor } from "./content-colors";
 import type { MenuEntry } from "./contributions/menus";
-import { itemMenuEntries } from "./item-menu";
+import { isEntityKind, itemMenuEntries } from "./item-menu";
 import { useThumbnail } from "./thumbnails";
 import { elementForKey, entryOf, itemElementOf, listOf, lookOpen, lookState, lookTarget, openLook, subscribeLook, toggleLook, type LookEntry, type LookRequest } from "./quick-look-model";
 export { closeLook as closeQuickLook, followLook as followQuickLook, lookOpen as quickLookOpen, registerLookActions, entryOf as lookEntry, type LookEntry, type LookAction } from "./quick-look-model";import "./item-ui.css";
@@ -209,7 +209,7 @@ function UsedIn({ invoke, workspaceId, item }: { invoke: Invoke; workspaceId: st
   const [count, setCount] = useState<number>();
   useEffect(() => {
     let current = true;
-    void itemLinks(invoke, workspaceId, { kind: item.kind, id: item.id })
+    void libraryAction("link.get", { workspaceId, kind: item.kind, id: item.id })
       .then((links) => current && setCount(new Set(links.backlinks.map((l) => `${l.from.kind}:${l.from.id}`)).size))
       .catch(() => {});
     return () => {
@@ -222,12 +222,13 @@ function UsedIn({ invoke, workspaceId, item }: { invoke: Invoke; workspaceId: st
 
 // ── Embeds in notes ──────────────────────────────────────────────────────────
 
-const RelationMap = lazy(() => import("./RelationMap"));
 
 /** A relation map in a note, live, with the options it was saved with; its line in the
  * note's Markdown summarises it for other readers. */
 function MapEmbed({ item, label, view }: { item: ItemLink; label: string; view: EmbedView }) {
   const { invoke, workspaceId } = shellContext();
+  // The map is the library's (org.key.library.entities): only its line while the library is off.
+  const RelationMap = useSeam<LibraryEntities>("org.key.library.entities")?.RelationMap;
   if (!invoke || !workspaceId) return null;
   const name = label.replace(/^Relation map of /, "").replace(/: .*$/, "");
   return (
@@ -249,7 +250,7 @@ function MapEmbed({ item, label, view }: { item: ItemLink; label: string; view: 
           </button>
         )}
       </div>
-      <Suspense fallback={<div className="kx-map" style={{ height: 380 }} />}>
+      {RelationMap && <Suspense fallback={<div className="kx-map" style={{ height: 380 }} />}>
         <RelationMap
           invoke={invoke}
           workspaceId={workspaceId}
@@ -259,7 +260,7 @@ function MapEmbed({ item, label, view }: { item: ItemLink; label: string; view: 
           onOptions={view.editable ? (options) => view.update(options) : undefined}
           onSummary={view.editable ? (summary) => view.update({ label: summary }) : undefined}
         />
-      </Suspense>
+      </Suspense>}
     </div>
   );
 }
@@ -530,6 +531,7 @@ export function ItemLayer() {
   const [menu, setMenu] = useState<MenuRequest>();
   const look = useSyncExternalStore(subscribeLook, lookOpen);
   const [choice, setChoice] = useState<{ entity: EntityRef; anchor: Element }>();
+  const entities = useSeam<LibraryEntities>("org.key.library.entities");
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const leave = useRef<ReturnType<typeof setTimeout>>(undefined);
   const pointed = useRef<{ el: HTMLElement; item: ItemLink; title?: string } | undefined>(undefined);
@@ -602,7 +604,8 @@ export function ItemLayer() {
       if (!(e.altKey || e.metaKey || e.shiftKey)) {
         const link = (e.target as Element | null)?.closest?.<HTMLAnchorElement>("a[href^='key://']");
         const item = link && itemFromHref(link.getAttribute("href"));
-        if (!link || !item || !isEntityKind(item.kind)) return;
+        // An entity's choice is the library's; while it is off the link opens as any other.
+        if (!link || !item || !isEntityKind(item.kind) || !seam<LibraryEntities>("org.key.library.entities")) return;
         e.preventDefault();
         e.stopPropagation();
         hide();
@@ -658,7 +661,7 @@ export function ItemLayer() {
           <QuickLookPanel />
         </Suspense>
       )}
-      {choice && <EntityPopover entity={choice.entity} anchor={choice.anchor} onClose={() => setChoice(undefined)} />}
+      {choice && entities && <entities.EntityPopover entity={choice.entity} anchor={choice.anchor} onClose={() => setChoice(undefined)} />}
       <Toasts />
     </>
   );

@@ -22,7 +22,8 @@ describe("the WASM plugin host on the kernel", () => {
   const dataDir = mkdtempSync(join(tmpdir(), "key-wasm-e2e-"));
   let kernel: KernelClient, host: WasmPluginHost, gate: KernelGate;
   const desktop = vi.fn(async (command: string, args: Record<string, unknown>) => {
-    if (command === "actions_list") return JSON.parse(readFileSync(join(repository, "crates/key-actions/fixtures/desktop.json"), "utf8"));
+    // The host lists key-actions' actions and its packages' (library.source.get is the library's): the published catalogue's desktop part.
+    if (command === "actions_list") return { version: 1, actions: (JSON.parse(readFileSync(join(repository, "docs/api/catalogue.json"), "utf8")) as { actions: { target: string }[] }).actions.filter((a) => a.target === "desktop") };
     const params = (args.params ?? args) as Record<string, unknown>;
     return { ok: true, result: { id: params.id, fields: { title: "Attention is all you need", abstract: "We propose a new simple network architecture." } } };
   });

@@ -1,8 +1,7 @@
 /** Eight builders using production views. Only their host and enclosing geometry are fixtures. */
 import { Suspense, useEffect, useState, type ComponentType } from "react";
 import { useSeam } from "./contributions/seams";
-import ReferenceLibrary from "./ReferenceLibrary";
-import SourcePage, { MediaOff as MediaOffNotice } from "./SourcePage";
+import type { LibrarySurfaces } from "../../../../../../plugins/org.key.library/ui/api";
 import Inspector from "./Inspector";
 import type { PdfReading } from "../../../../../../plugins/org.key.pdf/ui/api";
 import { PlainMarkdown, useNotesEditing } from "./note-editing";
@@ -12,7 +11,6 @@ import { isPluginEnabled, kernelPlugins } from "./contributions/lifecycle";
 import Settings, { type SettingsSection } from "./Settings";
 import WorkspaceSettings from "./WorkspaceSettings";
 import type { WorkspaceSettingsSection } from "./settings-catalog";
-import { AddSheet } from "./AddSheet";
 import { GlobalDrawerHost } from "./GlobalDrawer";
 import { ItemLayer, itemMenuEntries, showMenu } from "./item-ui";
 import { setShellContext } from "./item-actions";
@@ -24,13 +22,17 @@ import { createActionSpecimenHost, specimenInfo, specimenNote, specimenRetracted
 export type ActionSpecimenHost = ReturnType<typeof createActionSpecimenHost>;
 type Props = { host: ActionSpecimenHost };
 const noop = () => {};
+// The library's surfaces, through its seam (loaded with the plugins by shell-specimen's plugin index).
+const useLibrary = () => useSeam<LibrarySurfaces>("org.key.library.surfaces");
 
 function LibraryList({ host }: Props) {
-  return <ReferenceLibrary invoke={host.invoke} workspaceId={specimenWorkspace} workspaceName="Research" active refreshKey={0} onOpen={noop} onOpenHit={noop} onOpenNote={noop} />;
+  const library = useLibrary();
+  return library && <library.ReferenceLibrary invoke={host.invoke} workspaceId={specimenWorkspace} workspaceName="Research" active refreshKey={0} onOpen={noop} onOpenHit={noop} onOpenNote={noop} />;
 }
 function SourceInspector({ host }: Props) {
+  const library = useLibrary();
   return <div className="b1-specimen-inspectors">
-    <div className="b1-specimen-source"><SourcePage invoke={host.invoke} workspaceId={specimenWorkspace} sourceId={specimenSources[0].id} side={{ onClose: noop, onOpenPage: noop, onChanged: noop, onAgentFill: noop }} /></div>
+    <div className="b1-specimen-source">{library && <library.SourcePage invoke={host.invoke} workspaceId={specimenWorkspace} sourceId={specimenSources[0].id} side={{ onClose: noop, onOpenPage: noop, onChanged: noop, onAgentFill: noop }} />}</div>
     <Inspector invoke={host.invoke} workspaceId={specimenWorkspace} items={[{ kind: "source", id: specimenSources[0].id, title: specimenSources[0].title! }]} onClose={noop} />
   </div>;
 }
@@ -54,7 +56,8 @@ function CanvasOff({ host }: Props) {
 /** A video's source page while org.key.media is off: the source stays, offering Open with Media. */
 function MediaOff() {
   turnOff("org.key.media");
-  return <div className="b1-specimen-source"><MediaOffNotice kind="video" /></div>;
+  const library = useLibrary();
+  return <div className="b1-specimen-source">{library && <library.MediaOff kind="video" />}</div>;
 }
 /** A document tab while org.key.office is turned off: the turned-off tab, offering to turn it on
  *  (the document stays a file in the library). */
@@ -135,7 +138,8 @@ function WebSigninCard() {
   return <div className="b1-specimen-web"><WebChrome cx={{ viewId: "specimen-web", web, rect: { left: 0, top: 0, width: 960, height: 720 }, task: noop, history: async () => null }} /></div>;
 }
 function AppSheet({ host }: Props) {
-  return <><AddSheet invoke={host.invoke} workspaceId={specimenWorkspace} collectionId="reading" collectionName="Reading" onClose={noop} onAdded={noop} onChanged={noop} onBlank={noop} /><GlobalDrawerHost /></>;
+  const library = useLibrary();
+  return <>{library && <library.AddSheet invoke={host.invoke} workspaceId={specimenWorkspace} collectionId="reading" collectionName="Reading" onClose={noop} onAdded={noop} onChanged={noop} onBlank={noop} />}<GlobalDrawerHost /></>;
 }
 /** Workspace Settings › Zotero: Zotero, then the EndNote library and .bib files it follows. */
 /** Workspace Settings › Citations & export: the key pattern, then BibTeX files' automatic exports. */
@@ -164,11 +168,13 @@ function MetadataUpdate({ host }: Props) {
     }, 50);
     return () => clearInterval(timer);
   }, []);
-  return <><div className="b1-specimen-source"><SourcePage invoke={host.invoke} workspaceId={specimenWorkspace} sourceId={specimenSources[0].id} side={{ onClose: noop, onOpenPage: noop, onChanged: noop, onAgentFill: noop }} /></div><GlobalDrawerHost /></>;
+  const library = useLibrary();
+  return <><div className="b1-specimen-source">{library && <library.SourcePage invoke={host.invoke} workspaceId={specimenWorkspace} sourceId={specimenSources[0].id} side={{ onClose: noop, onOpenPage: noop, onChanged: noop, onAgentFill: noop }} />}</div><GlobalDrawerHost /></>;
 }
 /** A retracted source's page: the notice at the top, with its link and Dismiss. */
 function SourceRetracted({ host }: Props) {
-  return <div className="b1-specimen-source"><SourcePage invoke={host.invoke} workspaceId={specimenWorkspace} sourceId={specimenRetractedId} side={{ onClose: noop, onOpenPage: noop, onChanged: noop, onAgentFill: noop }} /></div>;
+  const library = useLibrary();
+  return <div className="b1-specimen-source">{library && <library.SourcePage invoke={host.invoke} workspaceId={specimenWorkspace} sourceId={specimenRetractedId} side={{ onClose: noop, onOpenPage: noop, onChanged: noop, onAgentFill: noop }} />}</div>;
 }
 /** The same page while org.key.metadata is off: what was found stays (the notice, the fields),
  *  nothing that asks OpenAlex or Crossref is offered. */

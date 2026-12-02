@@ -2,7 +2,7 @@
 // them: the kernel decides each one (refused while the plugin is off) and routes it to the
 // workspace host, where the plugin's crate answers. No raw host call for metadata is made.
 import { bridge, type Invoke, type OpenAlexExtra, type PersonPageData, type Source, type VenuePageData } from "../../../apps/key-office/apps/key/src/renderer/library-api";
-import type { JournalEntry, Operation, Published, RefreshProposal, RetractionSummary } from "../../../apps/key-office/apps/key/src/renderer/library-hygiene";
+import type { JournalEntry, Operation, Published, RefreshProposal, RetractionSummary } from "../../org.key.library/ui/library-hygiene";
 
 type Id = { id: string };
 type Ids = { ids: string[] };

@@ -2,7 +2,7 @@
 // Consumers import these types only (`import type`), never the package's modules. While the
 // plugin is off the seam is absent: the sidebar lists no canvases, Home and Send to offer none,
 // and a canvas linked from elsewhere is described as turned off.
-import type { DraggedItem } from "../../../apps/key-office/apps/key/src/renderer/item-links";
+import type { DraggedItem } from "../../org.key.library/ui/item-links";
 import type { ItemInfo } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
 import type { ItemLink } from "../../org.key.notes/ui/note-editor";
 

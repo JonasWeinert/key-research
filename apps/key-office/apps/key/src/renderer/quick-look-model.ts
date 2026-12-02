@@ -3,7 +3,7 @@
 // `quickLook` (Space or ⌘Y on what is selected or hovered, a menu's Quick Look). It follows
 // the list it was opened from as macOS Quick Look does: arrows move the list's selection and
 // the preview with it, a click on another row previews that one.
-import type { DetailWork } from "./item-detail";
+import type { DetailWork } from "../../../../../../plugins/org.key.library/ui/item-detail";
 import type { ItemInfo } from "./item-actions";
 import type { IconName } from "./icons";
 import { itemHref, type ItemLink } from "./item-link";

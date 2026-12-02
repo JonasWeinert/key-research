@@ -786,6 +786,10 @@ pub struct StoreLibrary<'a> {
 
 impl StoreLibrary<'_> {
     fn call(&self, command: &str, args: Json) -> Result<Json, String> {
+        // Sources, their tags and matching are org.key.library's (refused while it is off).
+        if let Some(plugins) = self.library.packages.get().and_then(std::sync::Weak::upgrade).filter(|p| p.claims(command)) {
+            return plugins.dispatch(command, &args).unwrap_or_else(|| Err(format!("Unknown Key command: {command}")));
+        }
         match self.library.dispatch(command, &args, self.root) {
             Some(Ok(Output::Json(value))) => Ok(value),
             Some(Ok(Output::Binary(_))) => Err("Unexpected binary answer".into()),

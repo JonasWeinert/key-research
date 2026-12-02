@@ -1179,3 +1179,91 @@ of them leave the host's change generation as it is (`keepsGeneration`) too: the
   (5), `tests/sidebar.test.tsx` (New page and New database leave the create menu while off),
   `contributions/lifecycle.test.tsx` (the kernel and the shell are what cannot be switched off;
   every core plugin is a package now, and a test checks that none lacks a switch). Pixels: `scripts/database-ux-specimen.cjs --only off` (the off tab).
+
+## 32. org.key.library (app)
+
+The last area move. The library is the app layer that other packages build on, and it stays
+**switchable**, as every app plugin is ([U] in plugins.md: kernel and shell are always on,
+everything above can be switched off; the kernel's `always_on` and the renderer's `isSwitchable`
+already say so for the app layer). Turned off, Key keeps its workspaces, files, notes, PDFs,
+documents, databases and search; what goes is the library's own way of working with sources.
+Nothing about its data changes: the content store is the kernel's (below), so sources, collections
+and tags stay on disk, untouched, and come back as they were. Making it always on would have needed
+a third always-on rule for one app plugin; nothing in the other packages needs it to be on to
+start, since each asks for the library's seams and draws nothing of them while they are absent.
+
+Moved:
+
+- **The renderer half.** 64 library files from `apps/key/src/renderer/` to `ui/` (lists, the
+  library page, a source's page, item detail, entities, the relation map, the Inbox, tags and the
+  tag manager, duplicates, import and the Add sheet, file names, Markdown export, highlights) with
+  13 stylesheets; `renderer/plugins/library.tsx` is `ui/index.tsx`. 18 renderer tests and 2 main
+  tests moved to `tests/`.
+- **What the shell drew itself.** The library's item and context-menu entries (Rename file…,
+  Delete…, an entity's Search and Overview, from `item-menu.ts`) are `ui/item-menu.ts`; its four
+  inspector sections (a source's facts, its notes and highlights, Links to, Linked from, from
+  `Inspector.tsx`) are `ui/inspector-sections.tsx`; Workspace Settings' "Adding sources" and
+  "Organise" groups on General, "Possible duplicate people" on Indexing, and the Markdown export
+  and Files pages are `ui/settings.tsx` (`contributeSettingsSection`, `contributeSettingsPage`).
+  The shell draws them where they always were; General itself is the shell's page now
+  (`settings-catalog.ts`), and its sections get the window's `workspaceSettings` so a failed write
+  still shows in the window's alert.
+- **Main.** `main/download-pdf.ts`, `main/add-from-source.ts` and `main/workspace-drop.ts` are the
+  package's, started by a new `main/plugin.ts` that provides `org.key.library.main` (`downloadPdf`,
+  `addFilesToWorkspace`, `duplicateFiles`, `renameFile`; `main/api.ts`) and answers a native
+  view's "Add to library" over what the app lends it (`org.key.shell.library`: the window to ask
+  in). Turned off, the IPC handlers go and `main/index.ts`'s uses say the library is off. Finder's
+  clipboard files and the open-file queue (`OpenFileQueue`, `clipboardFilePaths`,
+  `filePathsPlist`) are not the library's: they are the kernel's `main/finder-files.ts`.
+- **Rust.** A runtime crate `plugins/org.key.library/crates/key-library-app` (`register!`, its own
+  workspace) answers 23 host commands with the same names: `store_sources`, `_summary`, `_facets`,
+  `_selection_overview`, `_source`, `_match_identifiers`, `_create`, `_update`, `_trash`,
+  `_delete`, `_bulk_tag`, `_tag_index`, `_tag_apply`, `_tag_apply_many`, `_tag_restore`,
+  `_retag`, `_collections`, `_collection_create/_update/_reorder/_delete`, `_membership`,
+  `_highlight_uses` (from `library_store.rs`). What followed an edit in the host goes through its
+  seams: indexing and lookups start (`library.import` `imported`), duplicates are recounted after
+  an edit by hand (`library.files` `wake`). Their classes and facts (`interactive`,
+  `changesSources`, `keepsGeneration`) are the manifest's `scheduling.commands`; the host's
+  `priority.rs` and `events.rs` no longer name them.
+- **Actions.** 13 typed actions are the manifest's, schemas, titles and results unchanged:
+  `library.source.get`, `.summary.get`, `.source.selection`, `.source.trash`, `.source.delete`,
+  `.source.tag`, `library.collection.list/create/update/reorder/delete/setMembership`,
+  `link.highlightUses`, removed from key-actions (`library.rs`'s and `links.rs`'s definitions,
+  `mutations.rs`) with their tests (now `tests/actions.rs`). The typed adapters only stripped
+  `workspaceId` and dropped a `null` flag; the manifest passes `null` through, which the commands
+  read as missing, as before (tested).
+- **Keybindings and help.** Library ⌘⌥L and Highlights ⌘⇧H are the manifest's
+  `contributes.keybindings` (were `commands/catalog.ts`'s); a Library help topic (`ui/help.ts`).
+- **Seams it provides (renderer, `ui/api.ts`).** New: `org.key.library.entities` (entity links and
+  popovers and the relation map, for item previews, links and note embeds), `org.key.library.look`
+  (Quick Look's detail pane and what it previews), `org.key.library.surfaces` (the list, a
+  source's page, the Add sheet, for the action specimens). Unchanged: `.page`, `.works`,
+  `.filters`, `.items`, `.annotations`, `.inbox`, `.properties`, `.formula`, `.sourceMove`,
+  `.files`.
+
+What stays:
+
+- **The content store is the kernel's.** `crates/key-library` (documents, passages, artifacts,
+  workspace records, projects, linked folders, the scholarly cache) is owned by `org.key.kernel`
+  now: search's crates, the host's PDF pipeline and databases read it. key-store keeps every
+  table, as in the other moves. The host keeps the commands others build on or that are not the
+  library's way of working: `store_status`, imports and attaching files, full texts, `store_links`
+  and `store_link_targets` (databases' bridge), `store_ui_get/_set` (the sidebar's), `store_suggest`
+  (search's booking), `store_page_chunk` (the reader's), notes', undo and redo, and the host
+  bridges `library.records`, `.files`, `.import`, `.add`, `.events`, `.indexer`, `library.search`.
+  The other `library.*` actions (inbox, entities, hygiene, properties, formulas, projects, records,
+  documents, export, the source list and its search) stay key-actions' definitions for now; their
+  commands are the host's (see the tracker for what is left).
+- **Shell helpers.** `annotation-text.tsx/.css` (a highlight's text, drawn by the inspector, item
+  previews and notes) and `thumbnails.ts` (Quick Look's OS thumbnails) moved back to the shell;
+  `note-sources.ts` and `heading-anchors.ts` are the shell's (were notes'), so the shell's
+  item actions and a source's page do not reach into notes.
+
+**Turned off.** Its actions and commands are refused ("Library is turned off in Settings ›
+Plugins"). The library, a source's, highlights, Inbox and entity tabs keep their place and show
+"Library is turned off" with **Turn on Library**; its sidebar parts, menu entries, inspector
+sections, Workspace Settings groups and pages, Quick Look's detail pane and entity popovers leave;
+the main half stops. Other packages draw nothing of its seams. Tests:
+`crates/key-library-app/tests/lifecycle.rs` (2: kernel, host), `tests/actions.rs` (4),
+`tests/disable.test.tsx` (3), `contributions/lifecycle.test.tsx` (unchanged: the kernel and the
+shell are what cannot be switched off; the library is app-layer, so switchable).

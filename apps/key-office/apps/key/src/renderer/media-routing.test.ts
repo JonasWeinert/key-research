@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
-import { importDrop } from "./item-links";
+import { importDrop } from "../../../../../../plugins/org.key.library/ui/item-links";
 import { actionHost, MEDIA_ROUTES } from "./test-action-host";
 it("routes dropped and pasted video URLs through Rust import and retains the collection", async () => {
     (window as any).key = { pathForFile: () => "" };
@@ -11,11 +11,11 @@ it("routes dropped and pasted video URLs through Rust import and retains the col
     const added = await importDrop(host.invoke, "w", data, "c");
     expect(invoke).toHaveBeenCalledWith("store_source_import_url", { url: "https://youtu.be/abcdefghijk", collectionId: "c" }, "w");
     expect(added[0]).toMatchObject({ id: "s", detail: "video" });
-    const source = readFileSync("src/renderer/SourcePage.tsx", "utf8");
+    const source = readFileSync("../../../../plugins/org.key.library/ui/SourcePage.tsx", "utf8");
     expect(source).toContain('source.kind === "image" || source.kind === "video"');
     // The reader is Media's, through its seam (plugins/org.key.media); adding by address is the library's.
     expect(source).toContain("<media.Reader");
-    const library = readFileSync("src/renderer/ReferenceLibrary.tsx", "utf8");
+    const library = readFileSync("../../../../plugins/org.key.library/ui/ReferenceLibrary.tsx", "utf8");
     expect(library).toContain("onPaste=");
     expect(library).toContain("<AddAddress");
 });

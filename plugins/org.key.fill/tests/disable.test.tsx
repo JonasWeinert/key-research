@@ -53,7 +53,7 @@ it("hides every fill surface while it is off and brings them back", async () => 
 });
 
 it("leaves a source's properties working without fill: no marks, no fill calls", async () => {
-  const { TypedProperties } = await import("../../../apps/key-office/apps/key/src/renderer/SourceInspector");
+  const { TypedProperties } = await import("../../org.key.library/ui/SourceInspector");
   const invoke = (async (command: string) => (asked.push(command), null)) as never;
   const draw = async () => {
     const host = document.createElement("div");

@@ -33,11 +33,6 @@ fn links_preserve_explicit_kinds_filters_order_and_defaults() {
             "store_link_targets",
             json!({"text":"","kinds":[],"limit":8}),
         ),
-        (
-            "link.highlightUses",
-            "store_highlight_uses",
-            json!({"sourceId":"s","highlightId":"h"}),
-        ),
     ] {
         let call = prepare(name, params(args.clone())).unwrap();
         assert_eq!(call.workspace_id, "one");
@@ -59,11 +54,6 @@ fn links_reject_implicit_scopes_and_invalid_query_types() {
         ("link.targets", json!({"limit":-1})),
         ("link.targets", json!({"limit":0.5})),
         ("link.targets", json!({"current":true})),
-        ("link.highlightUses", json!({"sourceId":"s"})),
-        (
-            "link.highlightUses",
-            json!({"sourceId":"s","highlightId":"h","text":"quote"}),
-        ),
     ] {
         assert_eq!(
             prepare(name, params(args)).unwrap_err().code,
@@ -80,7 +70,8 @@ fn link_schemas_are_read_only_and_close_the_workspace_envelope() {
         .iter()
         .filter(|s| s.name.starts_with("link."))
         .collect();
-    assert_eq!(specs.len(), 3);
+    // link.highlightUses is org.key.library's (its package's manifest).
+    assert_eq!(specs.len(), 2);
     for spec in specs {
         assert!(!spec.mutates);
         assert_eq!(spec.params["additionalProperties"], false);

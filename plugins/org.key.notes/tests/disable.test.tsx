@@ -73,7 +73,7 @@ it("can be switched off as a core package, and hides every notes surface until i
 });
 
 it("leaves Home and previews working without notes, and links to notes read as turned off", async () => {
-  const { default: HomeView } = await import("../../../apps/key-office/apps/key/src/renderer/HomeView");
+  const { default: HomeView } = await import("../../org.key.library/ui/HomeView");
   const { describeItem, forgetItems, sendToNote } = await import("../../../apps/key-office/apps/key/src/renderer/item-actions");
   const host = document.createElement("div");
   document.body.append(host);

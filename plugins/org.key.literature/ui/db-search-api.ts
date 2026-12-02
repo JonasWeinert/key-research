@@ -11,8 +11,8 @@
 import type { Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 import { libraryAction } from "../../../apps/key-office/apps/key/src/renderer/actions-library";
 import { literatureAction } from "./actions";
-import type { SourceCandidate, SourceMover } from "../../../apps/key-office/apps/key/src/renderer/source-move";
-import type { LibraryWorks } from "../../../apps/key-office/apps/key/src/renderer/source-list";
+import type { SourceCandidate, SourceMover } from "../../org.key.library/ui/source-move";
+import type { LibraryWorks } from "../../org.key.library/ui/source-list";
 import { seam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
 
 // ── The neutral query ────────────────────────────────────────────────────────────────

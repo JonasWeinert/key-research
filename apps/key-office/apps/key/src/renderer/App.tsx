@@ -12,7 +12,7 @@ import type { SearchPreviewState } from "../../../../../../plugins/org.key.searc
 import { TabSwitcher } from "./TabSwitcher";
 import { GroupTabStrip, type DropTarget, type TabDrop, type TabSummary, type TabsApi } from "./tab-strip";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { LibrarySource, LibraryHit } from "./LibraryHome";
+import type { LibrarySource, LibraryHit } from "../../../../../../plugins/org.key.library/ui/LibraryHome";
 import "./shell.css";
 import WorkspaceSwitcher from "./WorkspaceSwitcher";
 import { dismissAll } from "@key-reader/ui/dismiss";

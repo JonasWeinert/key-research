@@ -2,7 +2,7 @@
 // them: the kernel decides each one (refused while the plugin is off) and routes it to the
 // workspace host, where the plugin's crate answers. No raw host call for reading is made.
 import { bridge } from "../../../apps/key-office/apps/key/src/renderer/library-api";
-import type { Operation } from "../../../apps/key-office/apps/key/src/renderer/library-hygiene";
+import type { Operation } from "../../org.key.library/ui/library-hygiene";
 import type { Reading, ReadingStatus } from "./reading-ui";
 
 export interface ReadingActionContract {

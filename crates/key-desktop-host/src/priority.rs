@@ -33,12 +33,11 @@ fn package_class(class: key_scheduler::Class) -> Class {
 
 /// The user's own edits and the reads behind a click or keystroke.
 const INTERACTIVE: &[&str] = &[
-    "store_create", "store_update", "store_edit", "store_trash", "store_delete", "store_bulk_tag", "store_tag_apply", "store_tag_apply_many",
-    "store_tag_restore", "store_retag", "store_collection_create", "store_collection_update", "store_collection_reorder", "store_collection_delete",
-    "store_membership", "store_canvas_save", "store_canvas_create", "store_canvas_delete", "store_ui_get",
-    "store_ui_set", "store_undo", "store_redo", "store_match_identifiers", "store_source", "store_sources",
-    "store_suggest", "store_parse_query", "store_filter_fields", "store_facets", "store_tag_index", "store_collections",
-    "store_canvas", "store_canvases", "store_links", "store_link_targets", "store_highlight_uses",
+    // The library's own (store_sources, store_create, store_collection_*, …) are in its manifest.
+    "store_edit", "store_canvas_save", "store_canvas_create", "store_canvas_delete", "store_ui_get",
+    "store_ui_set", "store_undo", "store_redo",
+    "store_suggest", "store_parse_query", "store_filter_fields",
+    "store_canvas", "store_canvases", "store_links", "store_link_targets",
     "store_note_image_save", "store_merge_sources", "store_merge_exact", "store_mark_distinct", "store_journal",
     "store_rename_property_option", "store_property_options", "store_page_chunk", "store_link_related", "library_annotations",
     "library_apply_annotations", "library_save_annotations", "library_import_annotations", "library_source_info", "library_source_range",
@@ -57,7 +56,6 @@ const INTERACTIVE: &[&str] = &[
     "store_fill_recipe_import", "store_fill_validate", "store_fill_estimate", "store_fill_run_create", "store_fill_run_status", "store_fill_runs", "store_fill_run",
     "store_fill_run_passages", "store_fill_review", "store_fill_run_undo", "store_fill_run_delete",
     "store_fill_cell", "store_fill_cell_use_answer", "store_fill_cell_keep", "store_fill_again_ids", "store_fill_source_cells",
-    "store_selection_overview",
     // Reading mode: a highlight made in the text (store_reflow_document is a foreground read).
     "store_reflow_locate", "store_web_reflow_locate", "store_web_reflow_project",
     "store_power_continue",
@@ -141,8 +139,9 @@ pub fn class_of(command: &str) -> Class {
 /// docked details, its tab title, another window) refresh through the throttled
 /// `library-changed` event (events.rs).
 const SOURCE_EDITS: &[&str] = &[
-    "store_update", "store_edit", "store_trash", "store_delete", "store_bulk_tag", "store_tag_apply", "store_tag_apply_many", "store_retag", "store_undo",
-    "store_redo", "store_merge_sources", "store_merge_exact", "store_membership",
+    // The library's own (store_update, store_trash, store_bulk_tag, …) say so in its manifest.
+    "store_edit", "store_undo",
+    "store_redo", "store_merge_sources", "store_merge_exact",
     "source_ingest", "source_conflicts_resolve",
     "library_update_metadata", "library_set_labels", "library_set_property",
     "store_fill_cell_use_answer", "store_fill_cell_keep", "store_fill_review", "store_fill_run_undo",
