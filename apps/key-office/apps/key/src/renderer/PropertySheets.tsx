@@ -10,7 +10,6 @@ import type { Invoke, Source } from "./library-api";
 import PropertyEditor, { type PropertyDraft } from "./PropertyEditor";
 import { preparePropertyDraft, renamedOptions } from "./property-draft";
 import { formulaEvaluator, formulaText } from "./formula";
-import TagManagerDialog from "../../../../../../plugins/org.key.library/ui/TagManagerDialog";
 
 /** The fill sheet, while org.key.fill is on (nothing while it is off). */
 export function FillSheet(props: import("react").ComponentProps<FillUi["Sheet"]>) {
@@ -177,8 +176,5 @@ export function AgentFillSheet({
   return <FillSheet invoke={invoke} workspaceId={workspaceId} targets={targets.map((t) => t.id)} propertyName={propertyName} onClose={onClose} onSaved={onSaved} />;
 }
 
-export function TagManagerSheet({ invoke, workspaceId, onClose, onSaved }: { invoke: Invoke; workspaceId: string; onClose: () => void; onSaved: () => void }) {
-  return <TagManagerDialog invoke={invoke} workspaceId={workspaceId} onClose={onClose} onSaved={onSaved} />;
-}
 
 

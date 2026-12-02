@@ -11,7 +11,7 @@ export type { LibraryActionContract } from "../../../apps/key-office/apps/key/sr
 /** Zotero's import options (key-zotero ImportOptions). */
 interface ZoteroOptions { dataDir?: string | null; collections?: string[] | null; collectionKeys?: string[] | null; itemKeys?: string[] | null; unlinkOutsideScope?: boolean | null; attachments?: boolean | null; notes?: boolean | null; annotations?: boolean | null; mirrorCollections?: boolean | null; writeBack?: boolean | null; writeBackAll?: boolean | null }
 
-declare module "./actions-library" {
+declare module "../../../apps/key-office/apps/key/src/renderer/actions-library" {
   interface LibraryActionContract {
     // 13b: documents, workspace entries and the source move.
     "library.document.get": [{ id: string }, LinkedFile | null];

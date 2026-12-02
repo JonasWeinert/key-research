@@ -16,3 +16,8 @@ export default function TagManagerDialog({ invoke, workspaceId, onClose, onSaved
     />
   );
 }
+
+/** The library list's tag manager sheet (it was PropertySheets.tsx's). */
+export function TagManagerSheet({ invoke, workspaceId, onClose, onSaved }: { invoke: Invoke; workspaceId: string; onClose: () => void; onSaved: () => void }) {
+  return <TagManagerDialog invoke={invoke} workspaceId={workspaceId} onClose={onClose} onSaved={onSaved} />;
+}

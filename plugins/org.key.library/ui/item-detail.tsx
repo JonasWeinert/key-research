@@ -13,7 +13,7 @@ import { ItemBody, ItemHeader, useItemInfo } from "../../../apps/key-office/apps
 import { shellContext, type ItemInfo } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
 import { creatorName, itemTypeLabel, type Invoke, type Source } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 import type { ItemLink } from "../../../apps/key-office/apps/key/src/renderer/item-link";
-import { useThumbnail } from "./thumbnails";
+import { useThumbnail } from "../../../apps/key-office/apps/key/src/renderer/thumbnails";
 import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import "./item-detail.css";
 

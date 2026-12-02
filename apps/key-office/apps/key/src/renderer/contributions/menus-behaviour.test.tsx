@@ -8,6 +8,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 vi.mock("../item-actions", async (original) => ({ ...(await original<typeof import("../item-actions")>()), toast: () => {} }));
 import { ItemLayer, itemMenuEntries, selectItems, type MenuEntry } from "../item-ui";
+// The library's entries (Rename file…, Delete…, an entity's) and its entity popover, as the app loads them.
+import "../../../../../../../plugins/org.key.library/ui";
 import { setShellContext } from "../item-actions";
 import { entityChoices } from "../../../../../../../plugins/org.key.library/ui/entity-ui";
 import * as selection from "../selection-actions";

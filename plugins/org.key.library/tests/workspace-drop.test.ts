@@ -135,7 +135,7 @@ describe("addFilesToWorkspace", () => {
   });
 });
 
-const { OpenFileQueue, clipboardFilePaths, filePathsPlist } = await import("../main/workspace-drop");
+const { OpenFileQueue, clipboardFilePaths, filePathsPlist } = await import("../../../apps/key-office/apps/key/src/main/finder-files");
 describe("OpenFileQueue", () => {
   it("holds files given before the first window, then opens them in order", () => {
     const opened: string[] = [];

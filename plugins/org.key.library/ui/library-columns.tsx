@@ -13,7 +13,7 @@ import type { Invoke, ZoteroSyncStatus } from "../../../apps/key-office/apps/key
 import type { ReadingUi } from "../../org.key.reading/ui/api";
 import { useSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
 import type { FillUi } from "../../org.key.fill/ui/api";
-import { useThumbnail } from "./thumbnails";
+import { useThumbnail } from "../../../apps/key-office/apps/key/src/renderer/thumbnails";
 
 /** A source's reading status as the library stores it (`readState`; none is unread), shown as
  *  text; the reading list (org.key.reading) makes it a control while it is on. */

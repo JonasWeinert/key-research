@@ -4,6 +4,8 @@ import type { AnalysisReport, HostFind } from "../../../../../../plugins/org.key
 import type { ActionTransportOptions } from "../shared/actions";
 import type { BatchEdit, DuplicateReport, JournalEntry, MergePreview, Operation, Published, RefreshProposal, RetractionSummary } from "../../../../../../plugins/org.key.library/ui/library-hygiene";
 import type { SelectionOverview } from "../../../../../../plugins/org.key.library/ui/SelectionPanel";
+import type { ItemLinks as LibraryItemLinks, LinkTarget as LibraryLinkTarget } from "../../../../../../plugins/org.key.library/ui/item-links";
+import type { HighlightUse as LibraryHighlightUse } from "../../../../../../plugins/org.key.library/ui/highlight-usage";
 import type { RecordItem } from "./WorkspaceContent";
 import type { Suggestion, TagIndex } from "../../../../../../plugins/org.key.library/ui/tag-analysis";
 import type { ApplyResult, ManagerPlan, PlannedChange, TagOperation } from "../../../../../../plugins/org.key.library/ui/tag-plan";
@@ -54,8 +56,8 @@ export interface LibraryActionContract {
   "library.project.list": [Empty, { id: string; name: string; folder: string }[]];
   "library.project.create": [{ name: string }, { id: string; name: string; folder: string }];
   "library.project.setMembership": [{ projectId: string; recordId: string; present: boolean }, null];
-  "link.get": [{ kind: string; id: string }, import("../../../../../../plugins/org.key.library/ui/item-links").ItemLinks];
-  "link.targets": [{ text?: string | null; kinds?: string[] | null; limit?: number | null }, import("../../../../../../plugins/org.key.library/ui/item-links").LinkTarget[]];
+  "link.get": [{ kind: string; id: string }, LibraryItemLinks];
+  "link.targets": [{ text?: string | null; kinds?: string[] | null; limit?: number | null }, LibraryLinkTarget[]];
   "library.person.get": [Id, import("./library-api").PersonPageData | null];
   "library.venue.get": [Id, import("./library-api").VenuePageData | null];
   "library.topic.get": [Id, import("./library-api").TopicPageData | null];
@@ -96,7 +98,7 @@ export interface LibraryActionContract {
   "database.autoAddRules": [DatabaseId, DB["DatabaseAutoAddRule"][]];
   "database.removeAutoAdd": [DatabaseId & { ruleId: string }, boolean];
   "library.item.view": [{ item: DB["DatabaseRef"] }, DB["ItemView"]];
-  "link.highlightUses": [{ sourceId: string; highlightId: string }, import("../../../../../../plugins/org.key.library/ui/highlight-usage").HighlightUse[]];
+  "link.highlightUses": [{ sourceId: string; highlightId: string }, LibraryHighlightUse[]];
   "fill.recipe.list": [Empty, Recipe[]];
   "fill.recipe.starters": [Empty, Recipe[]];
   "fill.recipe.save": [{ recipe: RecipeInput }, Recipe];

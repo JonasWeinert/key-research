@@ -4,7 +4,7 @@
 // shell draws each through its contribution points.
 import { contributeActivityItem } from "../../../apps/key-office/apps/key/src/renderer/contributions/activity";
 import { isPluginEnabled } from "../../../apps/key-office/apps/key/src/renderer/contributions/lifecycle";
-import { useEffect, type ReactNode } from "react";
+import { lazy, useEffect, type ReactNode } from "react";
 import { lazyComponent } from "../../../apps/key-office/apps/key/src/renderer/lazy";
 import { shellUi } from "../../../apps/key-office/apps/key/src/renderer/actions-shell";
 import { contributeView, type ViewContext, type ViewOptions } from "../../../apps/key-office/apps/key/src/renderer/contributions/views";
@@ -21,7 +21,7 @@ import { inboxSignals, useInboxCounts, type InboxSignals } from "./inbox-events"
 import type { ContentSpec } from "../../../apps/key-office/apps/key/src/renderer/WorkspaceContent";
 import HomeView from "./HomeView";
 import ReferenceLibrary from "./ReferenceLibrary";
-import SourcePage, { type DockedPanel } from "./SourcePage";
+import SourcePage, { MediaOff, type DockedPanel } from "./SourcePage";
 import { EntryDetails } from "./EntryTools";
 import type { LibrarySource } from "./LibraryHome";
 import CollectionTree from "./CollectionTree";
@@ -46,8 +46,19 @@ import { matchLibrary } from "./library-match";
 import { readerLibraryWorks, webResultOf } from "./reader-library-works";
 import { ReferenceAside, WorkAside } from "./ReferenceAside";
 import { addFromSource, chooseCollections } from "./add-from-source";
-import { AnnotationText } from "./annotation-text";
+import { AnnotationText } from "../../../apps/key-office/apps/key/src/renderer/annotation-text";
 import { highlightUsage } from "./highlight-usage";
+import { AddSheet } from "./AddSheet";
+import { EntityPopover, CreatorLink, TagLink, VenueLink } from "./entity-ui";
+import { FilterLink, FilterLinks, showInLibrary, sourceFilter } from "./filter-links";
+import { WorkDetail, previewPath } from "./item-detail";
+import type { LibraryEntities, LibraryLook, LibrarySurfaces } from "./api";
+import { contributeLibrarySettings } from "./settings";
+// The library's item and context-menu entries, its inspector sections and Quick Look's look of a
+// work found on the web: contributed as these load.
+import "./item-menu";
+import "./inspector-sections";
+import "./source-move-look";
 import { hasExternalDrop, hasItemDrag, importDrop, inboxCollection, itemLinks, readItemDrag, setItemDrag } from "./item-links";
 
 const OWNER = "org.key.library";
@@ -304,3 +315,11 @@ export interface LibraryFiles {
   onDragEnded: typeof onDragEnded;
 }
 provideSeam<LibraryFiles>(OWNER, "org.key.library.files", { dropFiles, dragDocumentKind, dragHasFiles, onDragEnded });
+
+// What the shell draws of the library through seams (api.ts): entity links, popovers and the
+// relation map; Quick Look's detail pane; its surfaces for the action specimens.
+provideSeam<LibraryEntities>(OWNER, "org.key.library.entities", { EntityPopover, RelationMap: lazy(() => import("./RelationMap")), CreatorLink, TagLink, VenueLink, FilterLink, FilterLinks, showInLibrary, sourceFilter });
+provideSeam<LibraryLook>(OWNER, "org.key.library.look", { ItemDetail, WorkDetail, previewPath, webLookEntry });
+provideSeam<LibrarySurfaces>(OWNER, "org.key.library.surfaces", { ReferenceLibrary, SourcePage, MediaOff, AddSheet });
+// Its parts of Workspace Settings (settings.tsx).
+contributeLibrarySettings();

@@ -2,20 +2,15 @@
 // lookups, citations and exports, file names, feeds), in the same frame as Key Settings. Every
 // value here is stored in that workspace's own library; where Key Settings holds a default
 // (citation style, lookups) the workspace uses it until it chooses its own.
-import { Fragment, useCallback, useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { Icon } from "./icons";
 import { useLibraryStatus } from "./status-poll";
 import { ActivityPanel, olderSources } from "./contributions/search";
-import { bridge, type AppInfo, type AppSettings, type Invoke, type MergeSuggestion, type WorkspaceSummary } from "./library-api";
+import { bridge, type AppInfo, type AppSettings, type Invoke, type WorkspaceSummary } from "./library-api";
 import { Group, Overridable, Row, SettingsFrame } from "./Settings";
 import { contributedSettingsPage, contributedSettingsSections, settingsGroups, settingsSections, settingsSectionsPoint, openKeySettings, type WorkspaceSettingsSection } from "./settings-catalog";
 import { useContributionPoint } from "./contributions/registry";
 import { workspaceSettings, type BatteryMode, type WorkspaceSettingsPatch, type WorkspaceSettingsState } from "./workspace-settings-api";
-import { ADD_MODES } from "../../../../../../plugins/org.key.library/ui/add-from-source";
-import { MarkdownExportSettings } from "../../../../../../plugins/org.key.library/ui/markdown-export";
-import { FileSettings } from "../../../../../../plugins/org.key.library/ui/file-names";
-import MergeReview from "../../../../../../plugins/org.key.library/ui/MergeReview";
-import { openTagManager } from "../../../../../../plugins/org.key.library/ui/tag-manager-open";
 import { WORKSPACE_COLORS, WORKSPACE_ICONS } from "./WorkspaceSwitcher";
 import { libraryAction } from "./actions-library";
 import { workspaceAction } from "./actions-workspace";
@@ -148,9 +143,7 @@ export default function WorkspaceSettings({
         {/* The citation style and citation keys (org.key.citations), then automatic exports
             (org.key.bibtex): each gone while its plugin is off. */}
         {current === "citations" && contributedSettingsSections("workspace", "citations").map(({ id: key, render }) => <Fragment key={key}>{render({ workspaces, workspaceId: id, invoke, info, settings, onSettings, onWorkspace, onWorkspacesChanged })}</Fragment>)}
-        {current === "markdown" && <MarkdownExportSettings invoke={invoke} workspaceId={id} />}
-        {current === "files" && <FileSettings invoke={invoke} workspaceId={id} />}
-        {/* Pages plugin packages draw (org.key.feeds's Feeds & alerts). */}
+        {/* Pages plugin packages draw (the library's Markdown export and Files, org.key.feeds's Feeds & alerts). */}
         {contributedSettingsPage("workspace", current)?.({ workspaces, workspaceId: id, invoke })}
       </div>
     </SettingsFrame>
@@ -257,36 +250,8 @@ function General({ invoke, workspace, ws, onClose, onChanged, onRemoved }: { inv
         </Row>
         {moveError && <p className="kx-settings-footnote kx-cite-error" role="alert">{moveError}</p>}
       </Group>
-      <Group title="Adding sources">
-        <Row label="Works added from a source" help="settings.libraries.add-from-source" detail="From its references, related works or a citation in its PDF: which collections they join.">
-          <select
-            className="kx-settings-select"
-            aria-label="Where sources added from another source go"
-            value={ws.state?.effective.addFromSource ?? "ask"}
-            disabled={!ws.state}
-            onChange={(e) => void ws.patch({ addFromSource: e.target.value as (typeof ADD_MODES)[number][0] })}
-          >
-            {ADD_MODES.map(([mode, label]) => (
-              <option key={mode} value={mode}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </Row>
-      </Group>
-      <Group title="Organise">
-        <Row label="Tags" detail="Rename, merge and tidy this workspace’s tags.">
-          <button
-            className="kx-settings-button"
-            onClick={() => {
-              onClose();
-              openTagManager(workspace.id);
-            }}
-          >
-            Organise tags…
-          </button>
-        </Row>
-      </Group>
+      {/* The library's groups (org.key.library): where works added from a source go, and its tags. */}
+      {contributedSettingsSections("workspace", "workspace").map(({ id: key, render }) => <Fragment key={key}>{render({ workspaces: [workspace], workspaceId: workspace.id, invoke, workspaceSettings: ws, onClose })}</Fragment>)}
       <Group title="Remove">
         <Row label="Remove from Key" detail="Only Key forgets the workspace. Nothing in its folder is deleted.">
           <button className="kx-settings-button kx-settings-danger" disabled={removing} onClick={() => void remove()}>
@@ -449,40 +414,9 @@ function Indexing({ invoke, workspaceId, ws }: { invoke: Invoke; workspaceId: st
             onChange={(e) => void ws.patch({ findPdfOnAdd: e.target.checked })}
           />
         </Row>
-        <PossibleDuplicates invoke={invoke} workspaceId={workspaceId} />
+        {/* The library's (org.key.library): possible duplicate people to review. */}
+        {contributedSettingsSections("workspace", "indexing").map(({ id: key, render }) => <Fragment key={key}>{render({ workspaces: [], workspaceId, invoke, workspaceSettings: ws })}</Fragment>)}
       </Group>
     </>
   );
 }
-
-/** People whose names might be one person: reviewed side by side, merged only when the user says so. */
-function PossibleDuplicates({ invoke, workspaceId }: { invoke: Invoke; workspaceId: string }) {
-  const [count, setCount] = useState<number>();
-  const [open, setOpen] = useState(false);
-  const load = useCallback(() => {
-    void libraryAction("library.person.merge.suggestions", { workspaceId })
-      .then((list) => setCount(list.length))
-      .catch(() => setCount(0));
-  }, [invoke, workspaceId]);
-  useEffect(load, [load]);
-  return (
-    <>
-      <Row label="Possible duplicate people" help="settings.search.people" detail={count ? `${count} to review. Nothing is merged until you choose.` : "None to review"}>
-        <button className="kx-settings-button" disabled={!count} onClick={() => setOpen(true)}>
-          Review…
-        </button>
-      </Row>
-      {open && (
-        <MergeReview
-          invoke={invoke}
-          workspaceId={workspaceId}
-          onClose={() => {
-            setOpen(false);
-            load();
-          }}
-        />
-      )}
-    </>
-  );
-}
-

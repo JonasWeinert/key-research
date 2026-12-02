@@ -3,7 +3,7 @@
 // generator for). Kept for the session by file and size, a miss too, so lists, cards, hover
 // previews and Quick Look share one request per file and moving through a list never redraws.
 import { useEffect, useState } from "react";
-import { bridge } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import { bridge } from "./library-api";
 
 const cache = new Map<string, Promise<string | null>>();
 const LIMIT = 400;

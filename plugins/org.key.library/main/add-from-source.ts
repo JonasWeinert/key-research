@@ -16,7 +16,8 @@ export interface AddFromSourceDeps {
 
 const text = (value: unknown, max = 2000) => (typeof value === "string" && value.trim() ? value.trim().slice(0, max) : undefined);
 
-export function registerAddFromSource(deps: AddFromSourceDeps) {
+/** Answers a native view's "Add to library" until the returned function removes it. */
+export function registerAddFromSource(deps: AddFromSourceDeps): () => void {
   const pending = new Map<string, (result: { source?: unknown; error?: string } | null) => void>();
   ipcMain.handle("key:add-from-source", (event, request: { origin?: { workspaceId?: unknown; sourceId?: unknown }; work?: Record<string, unknown> } | undefined) => {
     const shell = deps.shellFor(event.sender.id);
@@ -53,4 +54,9 @@ export function registerAddFromSource(deps: AddFromSourceDeps) {
     deps.check(event.sender.id);
     if (typeof requestId === "string") pending.get(requestId)?.((result as { source?: unknown; error?: string }) ?? null);
   });
+  return () => {
+    ipcMain.removeHandler("key:add-from-source");
+    ipcMain.removeHandler("key:add-from-source-done");
+    for (const finish of [...pending.values()]) finish(null);
+  };
 }

@@ -2,7 +2,7 @@ import { libraryAction } from "../../../apps/key-office/apps/key/src/renderer/ac
 // Every highlight in the library in one place: filter by colour (each colour can be given a
 // meaning, like "Method" or "Disagree"), by words, grouped by source or newest first.
 // Highlights drag onto canvases and into notes (where they arrive as quotes with citations).
-import { AnnotationText } from "./annotation-text";
+import { AnnotationText } from "../../../apps/key-office/apps/key/src/renderer/annotation-text";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { highlightPage, openItemAt, type Highlight } from "../../../apps/key-office/apps/key/src/renderer/item-actions";

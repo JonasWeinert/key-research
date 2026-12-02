@@ -6,7 +6,6 @@ import { openItemAt, type Placement } from "../../../apps/key-office/apps/key/sr
 import { hasItemDrag, itemFromHref, type DraggedItem, type ItemKind, type ItemLink } from "../../../apps/key-office/apps/key/src/renderer/item-link";
 import type { SourceRef } from "../../org.key.notes/ui/note-editor";
 import { libraryChanged } from "../../../apps/key-office/apps/key/src/renderer/library-nav";
-import { noteSources } from "../../../apps/key-office/apps/key/src/renderer/note-sources";
 import { shellUi } from "../../../apps/key-office/apps/key/src/renderer/actions-shell";
 
 export type { DraggedItem, ItemKind, ItemLink };

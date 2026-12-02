@@ -39,12 +39,10 @@ import { AppSettingsStore, appInfo } from "./app-settings";
 import { SpellingService, spellingEnv } from "./spelling";
 import { DEFAULT_SPELLING } from "../shared/spelling";
 import { NATIVE_ACCELERATORS } from "../shared/command-keys";
-import { downloadPdf } from "../../../../../../plugins/org.key.library/main/download-pdf";
 import { dismissOnBlur, dismissOnMove, relayDismiss } from "./dismiss-relay";
 import { WebSearch } from "./web-search";
 import { publicSettings, type KeyedServices } from "./services";
 import { hostKeyRequests, onWebProvidersChanged, pushHostKeys, startKeyedServices } from "./services/setup";
-import { registerAddFromSource } from "../../../../../../plugins/org.key.library/main/add-from-source";
 import { Registry, type WorkspaceInfo } from "./workspaces";
 import { ActionCatalogueService, DESTRUCTIVE_ACTIONS } from "./actions";
 import { PACKAGE_MAIN_ACTIONS, PACKAGE_SLOW_COMMANDS, MainPlugins } from "./app-plugins";
@@ -70,7 +68,8 @@ import { SchedulerBridge } from "./scheduler-bridge";
 import { coldViewers, databaseResidencies, databaseResidencyAction, DatabaseResidencyController } from "./viewer-residency";
 import { databaseRowReveal } from "./database-row-reveal";
 import type { AutosaveResult, DocumentView } from "../../../../../../plugins/org.key.office/main/document-files";
-import { OpenFileQueue, addFilesToWorkspace, clipboardFilePaths, duplicateFiles, filePathsPlist, renameFile } from "../../../../../../plugins/org.key.library/main/workspace-drop";
+import type { LibraryAppServices, LibraryMain } from "../../../../../../plugins/org.key.library/main/api";
+import { OpenFileQueue, clipboardFilePaths, filePathsPlist } from "./finder-files";
 import { printPdf } from "./document-print";
 import { shareFileName } from "./share";
 import { ElectronPresenter, NativeServices, RecordingPresenter, nativeServices, useNativeServices } from "./native-services";
@@ -361,6 +360,13 @@ bus.on((event) => void refreshReaderTitles(event.workspaceId!), (event) => event
  *  office actions, documents' files and slide shows. Turned off, documents stay on disk and in the
  *  library, their tabs keep their place and say so, and what asks for the engine is told. */
 const office = () => appPlugins.service<OfficeMain>("org.key.office.main");
+/** The library's main half (plugins/org.key.library/main) while it is on: downloading a PDF into
+ *  it, documents brought into a workspace, the sidebar's Duplicate and Rename. */
+const libraryMain = () => {
+  const library = appPlugins.service<LibraryMain>("org.key.library.main");
+  if (!library) throw Error("The library is turned off. Turn it on in Settings › Plugins.");
+  return library;
+};
 const OFFICE_OFF = "Office is turned off in Settings › Plugins.";
 function needOffice(): OfficeMain {
   const on = office();
@@ -4471,6 +4477,15 @@ else
           },
         },
       } satisfies OfficeAppServices);
+      // What the library's main half (plugins/org.key.library/main/plugin.ts) is lent: the window
+      // whose chooser answers a native view's "Add to library".
+      appPlugins.provideHost("org.key.shell.library", {
+        shellFor: (sender) => {
+          const record = bound(sender);
+          return (record ? shellOfView(record.id) : shellBySender(sender))?.window.webContents;
+        },
+        check: (sender) => void shell(sender),
+      } satisfies LibraryAppServices);
       await appPlugins.activate((id) => ({
         directory: join(app.getPath("userData"), "plugins", id), catalogue: actionCatalogue,
         workspaceExists: async (workspaceId) => (await registry.known()).some((workspace) => workspace.id === workspaceId),
@@ -4541,7 +4556,7 @@ else
           }
           if (command === "library_download_pdf") {
             if (record) throw Error("Download requires the library view");
-            const info = await downloadPdf(registry, targetWorkspace, args.url, args.sourceId).catch((error) => libraryDownloadWithBrowser(targetWorkspace, args.url, args.sourceId, error));
+            const info = await libraryMain().downloadPdf(registry, targetWorkspace, args.url, args.sourceId).catch((error) => libraryDownloadWithBrowser(targetWorkspace, args.url, args.sourceId, error));
             emit("library-changed");
             return info;
           }
@@ -4826,13 +4841,6 @@ else
       // reaches it here; the Key Sync plugin's, EndNote's and the .bib links' syncs are their
       // packages' jobs too (plugins/org.key.{zotero,endnote,bibtex}/main/plugin.ts).
       appPlugins.provideHost("org.key.zotero.database", { sync: (force: boolean) => syncZotero(force) });
-      registerAddFromSource({
-        shellFor: (sender) => {
-          const record = bound(sender);
-          return (record ? shellOfView(record.id) : shellBySender(sender))?.window.webContents;
-        },
-        check: (sender) => void shell(sender),
-      });
       ipcMain.handle("key:open-sources", (event, id) => {
         return importSources(id, shell(event.sender.id));
       });
@@ -5237,7 +5245,7 @@ else
           case "workspace-add-files": {
             const workspaceId = String(p.workspaceId ?? w.workspaceId ?? "");
             if (!workspaceId) throw Error("Choose a workspace to add documents to.");
-            const result = await addFilesToWorkspace(
+            const result = await libraryMain().addFilesToWorkspace(
               { invoke: (command, args, id) => registry.invoke(command, args, id) },
               {
                 workspaceId,
@@ -5267,7 +5275,7 @@ else
             return true;
           case "files-duplicate": {
             const workspaceId = String(p.workspaceId ?? w.workspaceId ?? "");
-            const copies = await duplicateFiles((command, args, id) => registry.invoke(command, args, id), workspaceId, strings(p.paths));
+            const copies = await libraryMain().duplicateFiles((command, args, id) => registry.invoke(command, args, id), workspaceId, strings(p.paths));
             emit("linked-folders-changed", { workspaceId });
             return copies;
           }
@@ -5276,7 +5284,7 @@ else
             const path = String(p.path ?? "");
             const open = [...views.values()].find((v) => v.content?.section === "document" && v.content.path && resolve(v.content.path) === resolve(path));
             if (open) throw Error(`“${basename(path)}” is open in a tab. Close it first, or rename it with Save As.`);
-            const to = await renameFile((command, args, id) => registry.invoke(command, args, id), workspaceId, path, String(p.name ?? ""));
+            const to = await libraryMain().renameFile((command, args, id) => registry.invoke(command, args, id), workspaceId, path, String(p.name ?? ""));
             emit("linked-folders-changed", { workspaceId });
             return to;
           }
@@ -5712,7 +5720,7 @@ app.on("activate", () => {
 // Key doesn't copy or import it; inside a linked folder or as a library source's file it is that
 // file). Anything else joins the front workspace's library; with no workspace open, the
 // workspaces window asks which one. On a cold start macOS sends these before the app is ready:
-// they wait until the first window has loaded (main/workspace-drop.ts's OpenFileQueue).
+// they wait until the first window has loaded (main/finder-files.ts's OpenFileQueue).
 const givenFiles = new OpenFileQueue((path) => {
   const w = focusedShell();
   // A document opens in the editor; anything else joins the library.

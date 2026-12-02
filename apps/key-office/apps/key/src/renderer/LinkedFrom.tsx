@@ -5,7 +5,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { libraryAction } from "./actions-library";
 import { Icon, type IconName } from "./icons";
-import { itemLinks, openItem, type ItemLink, type Link } from "../../../../../../plugins/org.key.library/ui/item-links";
+import type { ItemLink, Link } from "../../../../../../plugins/org.key.library/ui/item-links";
+import { openItemAt } from "./item-actions";
 import { bridge as libraryBridge, type Invoke } from "./library-api";
 import "./linked-from.css";
 
@@ -53,7 +54,7 @@ export default function LinkedFrom({ invoke, workspaceId, item }: { invoke: Invo
       void libraryAction("library.cite.citedIn", { workspaceId, id: item.id })
         .then((found) => setUses(new Map(found.items.map((u) => [`${u.kind}:${u.id}`, u]))))
         .catch(() => setUses(new Map()));
-    return itemLinks(invoke, workspaceId, item)
+    return libraryAction("link.get", { workspaceId, kind: item.kind, id: item.id })
       .then((found) => setLinks(found.backlinks))
       .catch(() => setLinks([]));
   }, [invoke, workspaceId, item.kind, item.id]);
@@ -77,7 +78,7 @@ export default function LinkedFrom({ invoke, workspaceId, item }: { invoke: Invo
           const places = [...new Set(links.map((l) => l.to.anchorLabel).filter(Boolean))];
           return (
             <li key={key}>
-              <button className="kx-linked-from-row" data-kind={from.kind} onClick={() => openItem(invoke, workspaceId, { kind: from.kind, id: from.id, anchor: from.anchor }, from.title)}>
+              <button className="kx-linked-from-row" data-kind={from.kind} onClick={() => openItemAt({ kind: from.kind, id: from.id, anchor: from.anchor }, "here", from.title, workspaceId, invoke)}>
                 <Icon name={KIND_ICON[from.kind] ?? "doc"} size={13} />
                 <span className="kx-linked-from-text">
                   <span className="kx-linked-from-title">

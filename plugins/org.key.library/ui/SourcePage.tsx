@@ -8,7 +8,7 @@ import { libraryAction, patchSource } from "../../../apps/key-office/apps/key/sr
 import type { MediaSources } from "../../org.key.media/ui/api";
 import { kernelPlugins } from "../../../apps/key-office/apps/key/src/renderer/contributions/lifecycle";
 import { openFile as openFileInKey } from "../../../apps/key-office/apps/key/src/renderer/open-file";
-import { AnnotationText } from "./annotation-text";
+import { AnnotationText } from "../../../apps/key-office/apps/key/src/renderer/annotation-text";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useCitationsCopy } from "../../../apps/key-office/apps/key/src/renderer/contributions/citations";
 import type { CitationKeysSeam } from "../../org.key.citations/ui/citation-keys";

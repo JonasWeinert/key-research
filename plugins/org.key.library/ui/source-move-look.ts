@@ -5,6 +5,7 @@
 import type { WebHit } from "../../org.key.web/ui/web-hits";
 import { shellContext, toast } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
 import { registerLookActions, type LookEntry } from "../../../apps/key-office/apps/key/src/renderer/quick-look-model";
+import { isPluginEnabled } from "../../../apps/key-office/apps/key/src/renderer/contributions/lifecycle";
 import { addWorkToLibrary, moveSource, type MoveResult } from "./source-move";
 import type { DetailWork } from "./item-detail";
 
@@ -20,7 +21,8 @@ const said = (out: MoveResult) =>
 
 registerLookActions((entry, info) => {
   const { invoke, workspaceId } = shellContext();
-  if (!invoke || !workspaceId || entry.key.startsWith("inbox:")) return [];
+  // The library's own actions: none while it is off.
+  if (!invoke || !workspaceId || entry.key.startsWith("inbox:") || !isPluginEnabled("org.key.library")) return [];
   const failed = (e: unknown) => toast(`Couldn't add it: ${String(e).replace(/^Error: /, "")}`);
   const work = entry.work as (DetailWork & { hit?: WebHit; inLibrary?: string | null }) | undefined;
   if (work?.title) {

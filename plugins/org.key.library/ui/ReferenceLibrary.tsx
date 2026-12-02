@@ -46,11 +46,11 @@ import { FilterLink, FilterLinks, sourceFilter, withFilter } from "./filter-link
 import {
   AgentFillSheet,
   PropertySheet,
-  TagManagerSheet,
   formulaValue,
   usePropertyDefinitions,
   type PropertySheetState,
 } from "../../../apps/key-office/apps/key/src/renderer/PropertySheets";
+import { TagManagerSheet } from "./TagManagerDialog";
 import { DatabaseToolbar, DatabaseView, useDatabaseViewState, type DatabaseViewHandle } from "../../../apps/key-office/apps/key/src/renderer/DatabaseView";
 import { DEFAULT_SORTS, SOURCE_GROUPS, SOURCE_SORTS, SourceCard, groupLabel, legacyColumnSettings, useSourceColumns } from "./library-columns";
 import SelectionPanel from "./SelectionPanel";

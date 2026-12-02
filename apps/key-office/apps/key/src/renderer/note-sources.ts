@@ -140,7 +140,7 @@ export function noteSources(invoke: Invoke, workspaceId: string) {
       const bib = await bibliography(workspaceId, ids);
       return bib && { entries: bib.entries, hangingIndent: bib.hangingIndent };
     },
-    onOpenItem: (item: ItemLink) => void import("../../../../../../plugins/org.key.library/ui/item-links").then(({ openItem }) => openItem(invoke, workspaceId, item)),
+    onOpenItem: (item: ItemLink) => void import("./item-actions").then(({ openItemAt }) => openItemAt(item, "here", undefined, workspaceId, invoke)),
     searchSources: async (query: string): Promise<SourceRef[]> => {
       const page = await libraryAction("library.source.list", { text: query.trim() || null, limit: 8, offset: 0, sort: query.trim() ? "title" : "added", descending: !query.trim(), workspaceId });
       return page.items.map(sourceRef);
