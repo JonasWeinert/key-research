@@ -223,7 +223,11 @@ async function overlayPass(ctx, s, view, config, shots) {
           const f2 = await probe(page, "floating").catch(() => []);
           const o = found[0];
           const same = f2.find((x) => x.path === o.path);
-          rec.onScroll = !same ? "closed" : a2 && Math.abs(same.rect.y - o.rect.y - (a2.y - anchorNow.y)) <= 2 ? "follows" : `stays (anchor moved ${Math.round(a2.y - anchorNow.y)}px, overlay moved ${same.rect.y - o.rect.y}px)`;
+          // Moving with the anchor follows; so does flipping to its other side when the scroll made
+          // room there (the overlay still hangs from the anchor's new edge).
+          const hangs = (r, a) => Math.abs(r.y - (a.y + a.height)) <= 16 || Math.abs(r.y + r.h - a.y) <= 16;
+          const follows = same && a2 && (Math.abs(same.rect.y - o.rect.y - (a2.y - anchorNow.y)) <= 2 || (hangs(o.rect, anchorNow) && hangs(same.rect, a2)));
+          rec.onScroll = !same ? "closed" : follows ? "follows" : `stays (anchor moved ${Math.round(a2.y - anchorNow.y)}px, overlay moved ${same.rect.y - o.rect.y}px)`;
           await el.evaluate((e) => {
             for (let n = e.parentElement; n; n = n.parentElement) {
               const s = getComputedStyle(n);
