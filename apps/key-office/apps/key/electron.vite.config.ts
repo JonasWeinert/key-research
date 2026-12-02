@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react";
 import { resolve } from "node:path";
 import { DEDUPE } from "./package-dedupe";
 import { packageFilesIndex } from "./package-files-plugin";
+import { entryIsolation } from "./entry-isolation-plugin";
 export default defineConfig({
   // Plugin packages' main/ (plugins/<id>) sit outside this package: their bare imports resolve here.
   main: { build: { externalizeDeps: false }, resolve: { dedupe: DEDUPE } },
@@ -15,7 +16,7 @@ export default defineConfig({
   },
   renderer: {
     // Settings › Plugins counts each package's source files (package-files-plugin.ts).
-    plugins: [react(), packageFilesIndex()],
+    plugins: [react(), packageFilesIndex(), entryIsolation()],
     resolve: {
       dedupe: DEDUPE,
       alias: {
