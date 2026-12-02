@@ -16,6 +16,8 @@ base64 = "0.22"
 key-extension-package = { path = "../key-extension-package" }
 key-extension-wasm = { path = "../key-extension-wasm" }
 key-plugin-api = { path = "../key-plugin-api" }
+# The first-party packages' manifests (their actions are typed functions too).
+key-scheduler = { path = "../key-scheduler" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 url = { workspace = true }

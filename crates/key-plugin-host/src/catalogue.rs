@@ -22,6 +22,13 @@ pub type ApiTable = BTreeMap<String, BTreeMap<String, TypedAction>>;
 pub fn table() -> ApiTable {
     let mut actions = serde_json::to_value(key_actions::desktop_catalogue()).map(|v| v["actions"].as_array().cloned().unwrap_or_default()).unwrap_or_default();
     actions.extend(serde_json::to_value(key_actions::main_catalogue()).map(|v| v["actions"].as_array().cloned().unwrap_or_default()).unwrap_or_default());
+    // The packages' actions (plugins/org.key.*/manifest.json), as the WIT is generated from them
+    // (tests/wit.rs): the library's `library.source.get`, databases' `database.*`, ….
+    for text in key_scheduler::first_party::MANIFESTS {
+        let Ok(manifest) = serde_json::from_str::<Value>(text) else { continue };
+        let known: std::collections::BTreeSet<String> = actions.iter().filter_map(|a| a["name"].as_str().map(str::to_string)).collect();
+        actions.extend(manifest["contributes"]["actions"].as_array().into_iter().flatten().filter(|a| a["name"].as_str().is_some_and(|n| !known.contains(n))).cloned());
+    }
     let mut table = ApiTable::new();
     for spec in actions {
         let Some(name) = spec["name"].as_str() else { continue };

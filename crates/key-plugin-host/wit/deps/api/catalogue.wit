@@ -9,6 +9,398 @@ interface types {
     record action-error { action: string, code: error-code, message: string }
 }
 
+interface %access-institution {
+    use types.{json, action-error};
+
+    record %list-params {
+        %workspace-id: string,
+        %query: option<string>,
+        %locale: option<string>,
+    }
+
+    /// Find institutions by name for their sign-in (SeamlessAccess); fewer than three letters find none.
+    %list: func(params: %list-params) -> result<json, action-error>;
+}
+
+interface %access-platform {
+    use types.{json, action-error};
+
+    record %list-params {
+        %workspace-id: string,
+    }
+
+    /// The publisher platforms Key knows, the default pauses between fetches and per publisher, and the institutional sign-in hosts a library proxy must never be applied to.
+    %list: func(params: %list-params) -> result<json, action-error>;
+}
+
+interface %access-proxy {
+    use types.{json, action-error};
+
+    record %import-params {
+        %workspace-id: string,
+        %follow: option<bool>,
+    }
+
+    /// Look in Zotero and its browser connector for library proxies again and keep what is new (read only on Zotero's side).
+    /// Mutates.
+    %import: func(params: %import-params) -> result<json, action-error>;
+
+    record %list-params {
+        %workspace-id: string,
+    }
+
+    /// The person's own library proxies (found in Zotero and its browser connector), used first for the sites they cover.
+    %list: func(params: %list-params) -> result<json, action-error>;
+
+    record %network-params {
+        %workspace-id: string,
+        %op: string,
+        %id: string,
+        %proxy-id: option<string>,
+        %host: option<string>,
+        %access: option<string>,
+    }
+
+    /// Forget a network Key's browser learned about, or choose for one of its proxies or sites whether it loads directly or through the proxy there (no choice forgets what it learned).
+    /// Mutates.
+    %network: func(params: %network-params) -> result<json, action-error>;
+
+    record %remove-params {
+        %workspace-id: string,
+        %id: string,
+    }
+
+    /// Forget one of the person's library proxies; its sites load directly again.
+    /// Mutates.
+    %remove: func(params: %remove-params) -> result<json, action-error>;
+
+    record %save-params {
+        %workspace-id: string,
+        %proxy: json,
+    }
+
+    /// Add a library proxy by its address scheme (EZproxy, OpenAthens or a link resolver), or change one the person has (its sites, when it is used, the campus domains where it is not).
+    /// Mutates.
+    %save: func(params: %save-params) -> result<json, action-error>;
+}
+
+interface %access-proxy-prefs {
+    use types.{json, action-error};
+
+    record %set-params {
+        %workspace-id: string,
+        %prefs: json,
+    }
+
+    /// Change how Key's browser uses the person's library proxies: when (only where this network needs them, always or never), whether a page that asks for a sign-in reloads through one, whether proxies are noticed while browsing, the sites never sent through one, and whether Zotero's proxies are brought in again as it syncs.
+    /// Mutates.
+    %set: func(params: %set-params) -> result<json, action-error>;
+}
+
+interface %access-publisher {
+    use types.{json, action-error};
+
+    record %retry-params {
+        %workspace-id: string,
+    }
+
+    /// Forget which publishers are left alone after a refusal or an unanswered sign-in, so the next Find PDF asks them again.
+    /// Mutates.
+    %retry: func(params: %retry-params) -> result<json, action-error>;
+}
+
+interface %access-route {
+    use types.{json, action-error};
+
+    record %list-params {
+        %workspace-id: string,
+        %url: string,
+        %institution: option<json>,
+        %proxy: option<json>,
+        %pace: option<json>,
+    }
+
+    /// The ordered ways to an article's address through the institution: its library proxy, the publisher's institutional sign-in, then the page as it is; with the publisher and the pause to keep between two fetches from it.
+    %list: func(params: %list-params) -> result<json, action-error>;
+}
+
+interface %access-status {
+    use types.{json, action-error};
+
+    record %get-params {
+        %workspace-id: string,
+    }
+
+    /// Whether Find PDF can fetch through a browser now, whether the browser bridge is on, the browsers paired with the Key extension (connected or not, and whether one saves PDFs to Downloads), the supported browsers installed, and the saved access settings.
+    %get: func(params: %get-params) -> result<json, action-error>;
+}
+
+interface %agent {
+    use types.{json, action-error};
+
+    record %archive-params {
+        %workspace-id: string,
+        %id: string,
+        %archived: bool,
+    }
+
+    /// Archive a thread or bring it back.
+    /// Mutates.
+    %archive: func(params: %archive-params) -> result<json, action-error>;
+
+    record %configure-params {
+        %workspace-id: string,
+        %id: string,
+        %model: option<string>,
+        %access: option<string>,
+    }
+
+    /// Change a thread's model or its permissions.
+    /// Mutates.
+    %configure: func(params: %configure-params) -> result<json, action-error>;
+
+    record %context-params {
+        %workspace-id: string,
+        %id: string,
+        %revision: f64,
+        %context: json,
+    }
+
+    /// The window's view or selection changed: the thread's context takes it at this revision.
+    /// Mutates.
+    %context: func(params: %context-params) -> result<json, action-error>;
+
+    record %create-params {
+        %workspace-id: string,
+        %title: option<string>,
+        %provider: string,
+        %access: string,
+        %model: option<string>,
+        %command: option<list<string>>,
+        %cwd: option<string>,
+        %context: json,
+    }
+
+    /// Start a thread with a coding agent in a folder, with the window's view as context and Key's tools for that workspace.
+    /// Mutates.
+    %create: func(params: %create-params) -> result<json, action-error>;
+
+    record %delete-params {
+        %workspace-id: string,
+        %id: string,
+    }
+
+    /// Delete a thread and its stored conversation.
+    /// Mutates.
+    %delete: func(params: %delete-params) -> result<json, action-error>;
+
+    record %install-help-params {
+        %workspace-id: string,
+        %url: string,
+    }
+
+    /// Open a coding agent's setup guide in the browser.
+    %install-help: func(params: %install-help-params) -> result<json, action-error>;
+
+    record %interrupt-params {
+        %workspace-id: string,
+        %id: string,
+    }
+
+    /// Stop the turn a thread is running.
+    /// Mutates.
+    %interrupt: func(params: %interrupt-params) -> result<json, action-error>;
+
+    record %open-link-params {
+        %workspace-id: string,
+        %url: string,
+    }
+
+    /// Open a link from a thread: key:// links as Key tabs, web and mail links in the browser.
+    %open-link: func(params: %open-link-params) -> result<json, action-error>;
+
+    record %open-window-params {
+        %workspace-id: string,
+        %thread-id: option<string>,
+    }
+
+    /// Open the agent window on a workspace, at a thread.
+    %open-window: func(params: %open-window-params) -> result<json, action-error>;
+
+    record %providers-params {
+        %workspace-id: string,
+    }
+
+    /// The coding agents Key found on this Mac (Codex, Claude Code, ACP), with version, path or the problem and a setup guide.
+    %providers: func(params: %providers-params) -> result<json, action-error>;
+
+    record %rename-params {
+        %workspace-id: string,
+        %id: string,
+        %title: string,
+    }
+
+    /// Give a thread a new title.
+    /// Mutates.
+    %rename: func(params: %rename-params) -> result<json, action-error>;
+
+    record %respond-params {
+        %workspace-id: string,
+        %id: string,
+        %request-id: string,
+        %decision: string,
+        %scope: option<string>,
+        %note: option<string>,
+    }
+
+    /// Allow or deny what a thread asks, once or for the rest of the thread, with an optional note.
+    /// Mutates.
+    %respond: func(params: %respond-params) -> result<json, action-error>;
+
+    record %send-params {
+        %workspace-id: string,
+        %id: string,
+        %message: string,
+    }
+
+    /// Send a message to a thread; the answer streams as agent events.
+    /// Mutates.
+    %send: func(params: %send-params) -> result<json, action-error>;
+
+    record %thread-params {
+        %workspace-id: string,
+        %id: string,
+    }
+
+    /// One thread's session, stored conversation and whether a turn is running.
+    %thread: func(params: %thread-params) -> result<json, action-error>;
+
+    record %threads-params {
+        %workspace-id: string,
+    }
+
+    /// Every agent thread with its title, provider, status and recency.
+    %threads: func(params: %threads-params) -> result<json, action-error>;
+}
+
+interface %ai {
+    use types.{json, action-error};
+
+    record %choose-params {
+        %workspace-id: string,
+        %provider: string,
+    }
+
+    /// Use this provider for AI tasks.
+    /// Mutates.
+    %choose: func(params: %choose-params) -> result<json, action-error>;
+
+    record %describe-formula-params {
+        %workspace-id: string,
+        %description: string,
+    }
+
+    /// Ask the AI provider for a database formula that does what the description says, with its explanation.
+    %describe-formula: func(params: %describe-formula-params) -> result<json, action-error>;
+
+    record %estimate-cost-params {
+        %workspace-id: string,
+        %input-tokens: option<f64>,
+        %output-tokens: option<f64>,
+    }
+
+    /// What tokens cost with the chosen provider's model, in dollars (0 on this Mac, none when unknown).
+    %estimate-cost: func(params: %estimate-cost-params) -> result<json, action-error>;
+
+    record %models-params {
+        %workspace-id: string,
+        %provider: option<string>,
+        %refresh: option<bool>,
+    }
+
+    /// The suggested models and those the provider offers now.
+    %models: func(params: %models-params) -> result<json, action-error>;
+
+    record %open-key-page-params {
+        %workspace-id: string,
+        %provider: string,
+    }
+
+    /// Open the provider's page where keys are made, in the browser.
+    %open-key-page: func(params: %open-key-page-params) -> result<json, action-error>;
+
+    record %providers-params {
+        %workspace-id: string,
+    }
+
+    /// Key Settings › AI assistant: every provider, the chosen one, its address and model, and whether a key is saved (its last four characters only).
+    %providers: func(params: %providers-params) -> result<json, action-error>;
+
+    record %remove-key-params {
+        %workspace-id: string,
+        %provider: string,
+    }
+
+    /// Remove a provider's API key from Key's secret store.
+    /// Mutates.
+    %remove-key: func(params: %remove-key-params) -> result<json, action-error>;
+
+    record %set-base-url-params {
+        %workspace-id: string,
+        %provider: string,
+        %base-url: option<string>,
+    }
+
+    /// The address of a local server or gateway (providers with an editable address); empty restores the default.
+    /// Mutates.
+    %set-base-url: func(params: %set-base-url-params) -> result<json, action-error>;
+
+    record %set-key-params {
+        %workspace-id: string,
+        %provider: string,
+        %key: string,
+    }
+
+    /// Save a provider's API key in Key's secret store on this Mac.
+    /// Mutates.
+    %set-key: func(params: %set-key-params) -> result<json, action-error>;
+
+    record %set-model-params {
+        %workspace-id: string,
+        %provider: option<string>,
+        %model: string,
+    }
+
+    /// The model a provider answers with.
+    /// Mutates.
+    %set-model: func(params: %set-model-params) -> result<json, action-error>;
+
+    record %status-params {
+        %workspace-id: string,
+    }
+
+    /// Whether an AI provider is ready: which provider and model, whether it runs on this Mac, and why none is ready.
+    %status: func(params: %status-params) -> result<json, action-error>;
+
+    record %suggest-tag-merges-params {
+        %workspace-id: string,
+        %tags: list<string>,
+        %instruction: option<string>,
+    }
+
+    /// Ask the AI provider which tags are synonyms or spelling variants, with the name to merge each group into.
+    %suggest-tag-merges: func(params: %suggest-tag-merges-params) -> result<json, action-error>;
+
+    record %test-params {
+        %workspace-id: string,
+        %provider: option<string>,
+        %key: option<string>,
+    }
+
+    /// Ask the provider for its models with the saved or a pasted key; nothing is saved.
+    %test: func(params: %test-params) -> result<json, action-error>;
+}
+
 interface %annotation-highlight {
     use types.{json, action-error};
 
@@ -19,6 +411,137 @@ interface %annotation-highlight {
 
     /// List the highlights and notes on the source an explicit source id or file content hash names, in their stored order. A hash no source has falls back to the existing legacy-library annotations.
     %list: func(params: %list-params) -> result<json, action-error>;
+}
+
+interface %api {
+    use types.{json, action-error};
+
+    record %configure-params {
+        %workspace-id: string,
+        %enabled: bool,
+        %port: s64,
+    }
+
+    /// Settings › Local API: turn local connections on or off and choose the port.
+    /// Mutates.
+    %configure: func(params: %configure-params) -> result<json, action-error>;
+
+    record %status-params {
+        %workspace-id: string,
+    }
+
+    /// Settings › Local API: whether the server listens, its port, the clients, their live use and the agent sessions.
+    %status: func(params: %status-params) -> result<json, action-error>;
+}
+
+interface %api-clients {
+    use types.{json, action-error};
+
+    record %activity-params {
+        %workspace-id: string,
+        %client-id: string,
+    }
+
+    /// Settings › Local API: a client's recent calls over REST, MCP and the CLI, from the audit log.
+    %activity: func(params: %activity-params) -> result<json, action-error>;
+
+    record %issue-params {
+        %workspace-id: string,
+        %name: string,
+        %grant: json,
+    }
+
+    /// Settings › Local API: make a client with its grant and show its token once.
+    /// Mutates.
+    %issue: func(params: %issue-params) -> result<json, action-error>;
+
+    record %revoke-params {
+        %workspace-id: string,
+        %id: string,
+    }
+
+    /// Settings › Local API: end a client's access; its streams close and later requests are refused.
+    /// Mutates.
+    %revoke: func(params: %revoke-params) -> result<json, action-error>;
+}
+
+interface %api-sessions {
+    use types.{json, action-error};
+
+    record %stop-params {
+        %workspace-id: string,
+        %id: string,
+    }
+
+    /// Settings › Local API: revoke an agent session's caller and stop its thread.
+    /// Mutates.
+    %stop: func(params: %stop-params) -> result<json, action-error>;
+}
+
+interface %browser-bridge {
+    use types.{json, action-error};
+
+    record %pair-params {
+        %workspace-id: string,
+        %browser: string,
+    }
+
+    /// Open Key's pairing page in a browser: it walks through installing the extension and connects it.
+    /// Mutates.
+    %pair: func(params: %pair-params) -> result<json, action-error>;
+
+    record %show-params {
+        %workspace-id: string,
+        %job-id: string,
+    }
+
+    /// Bring the tab a PDF fetch waits in (a sign-in, a check) and its browser to the front.
+    %show: func(params: %show-params) -> result<json, action-error>;
+
+    record %status-params {
+        %workspace-id: string,
+    }
+
+    /// Whether Key listens for the extension, the paired browsers (connected, their extension's version, whether they download PDFs themselves) and the browsers on this Mac that could be paired.
+    %status: func(params: %status-params) -> result<json, action-error>;
+
+    record %unpair-params {
+        %workspace-id: string,
+        %browser: string,
+    }
+
+    /// Forget a paired browser; its extension must be connected again.
+    /// Mutates.
+    %unpair: func(params: %unpair-params) -> result<json, action-error>;
+}
+
+interface %cli-install {
+    use types.{json, action-error};
+
+    record %add-params {
+        %workspace-id: string,
+        %dir: string,
+    }
+
+    /// Settings › Command Line: link the bundled key tool into a folder.
+    /// Mutates.
+    %add: func(params: %add-params) -> result<json, action-error>;
+
+    record %remove-params {
+        %workspace-id: string,
+        %dir: string,
+    }
+
+    /// Settings › Command Line: remove Key's key link from a folder.
+    /// Mutates.
+    %remove: func(params: %remove-params) -> result<json, action-error>;
+
+    record %status-params {
+        %workspace-id: string,
+    }
+
+    /// Settings › Command Line: the bundled key tool, where it can be linked, and whether those folders are on the PATH.
+    %status: func(params: %status-params) -> result<json, action-error>;
 }
 
 interface %database {
@@ -35,9 +558,9 @@ interface %database {
 
     record %add-matching-params {
         %database-id: string,
-        %kind: string,
         %filters: option<json>,
         %keep-adding: option<string>,
+        %kind: string,
         %workspace-id: string,
     }
 
@@ -46,8 +569,8 @@ interface %database {
     %add-matching: func(params: %add-matching-params) -> result<json, action-error>;
 
     record %apply-params {
-        %database-id: string,
         %base-revision: s64,
+        %database-id: string,
         %ops: json,
         %workspace-id: string,
     }
@@ -65,11 +588,11 @@ interface %database {
     %auto-add-rules: func(params: %auto-add-rules-params) -> result<json, action-error>;
 
     record %cell-refs-params {
-        %database-id: string,
-        %row-id: string,
         %column-id: string,
-        %offset: s64,
+        %database-id: string,
         %limit: s64,
+        %offset: s64,
+        %row-id: string,
         %workspace-id: string,
     }
 
@@ -158,9 +681,9 @@ interface %database {
 
     record %row-ids-params {
         %database-id: string,
-        %view: json,
-        %offset: s64,
         %limit: s64,
+        %offset: s64,
+        %view: json,
         %workspace-id: string,
     }
 
@@ -186,17 +709,37 @@ interface %database {
     /// Read a window of an explicit database's rows whose title matches the search, with its title column.
     %suggestions: func(params: %suggestions-params) -> result<json, action-error>;
 
+    record %sweep-params {
+        %workspace-id: string,
+    }
+
+    /// Remove the tables of databases whose page no longer exists in the workspace (it was deleted, not trashed). Runs at idle priority; the scheduler's daily job.
+    /// Mutates.
+    %sweep: func(params: %sweep-params) -> result<json, action-error>;
+
     record %window-params {
         %database-id: string,
-        %view: json,
-        %offset: s64,
-        %limit: s64,
         %group: option<string>,
+        %limit: s64,
+        %offset: s64,
+        %view: json,
         %workspace-id: string,
     }
 
     /// Read rows offset..offset+limit of a database as the view spec filters, sorts, groups, searches and nests them, with group counts and resolved references. group reads that one group's rows instead.
     %window: func(params: %window-params) -> result<json, action-error>;
+}
+
+interface %database-auto-add {
+    use types.{json, action-error};
+
+    record %run-params {
+        %workspace-id: string,
+    }
+
+    /// Add the library items that match each database's auto-add rules. Runs at idle priority; the scheduler's autoAdd job, asked for after each change in the workspace. Answers the databases that changed.
+    /// Mutates.
+    %run: func(params: %run-params) -> result<json, action-error>;
 }
 
 interface %database-formula {
@@ -219,9 +762,9 @@ interface %database-formula {
     %catalog: func(params: %catalog-params) -> result<json, action-error>;
 
     record %check-params {
+        %column-id: option<string>,
         %database-id: string,
         %formula: string,
-        %column-id: option<string>,
         %workspace-id: string,
     }
 
@@ -267,8 +810,8 @@ interface %database-formula {
     record %preview-rows-params {
         %database-id: string,
         %formula: string,
-        %row-ids: option<list<string>>,
         %limit: option<s64>,
+        %row-ids: option<list<string>>,
         %workspace-id: string,
     }
 
@@ -895,15 +1438,15 @@ interface %library {
     use types.{json, action-error};
 
     record %find-params {
-        %text: option<string>,
-        %kinds: option<list<string>>,
-        %titles-only: option<bool>,
-        %limit: option<s64>,
+        %counted: option<bool>,
         %filters: option<json>,
         %item: option<json>,
-        %show: option<list<string>>,
-        %counted: option<bool>,
+        %kinds: option<list<string>>,
+        %limit: option<s64>,
         %phase: option<string>,
+        %show: option<list<string>>,
+        %text: option<string>,
+        %titles-only: option<bool>,
         %workspace-id: string,
     }
 
@@ -980,6 +1523,10 @@ interface %library-bib-file {
     /// Mutates.
     %sync: func(params: %sync-params) -> result<json, action-error>;
 
+    /// Ask each workspace that linked a BibTeX file to sync both ways (each answers at once unless a file or the library changed). Run by the plugin's scheduled `sync` job every 15 seconds and when a window gets focus. Returns how many workspaces synced.
+    /// Mutates.
+    %sync-all: func() -> result<json, action-error>;
+
     record %unlink-params {
         %id: string,
         %workspace-id: string,
@@ -1017,9 +1564,9 @@ interface %library-bibliography {
 
     record %export-params {
         %format: string,
-        %scope: option<json>,
         %options: option<json>,
         %path: option<string>,
+        %scope: option<json>,
         %workspace-id: string,
     }
 
@@ -1035,11 +1582,11 @@ interface %library-bibliography {
     %history: func(params: %history-params) -> result<json, action-error>;
 
     record %import-params {
-        %path: option<string>,
-        %text: option<string>,
         %file-name: option<string>,
         %format: option<string>,
         %options: option<json>,
+        %path: option<string>,
+        %text: option<string>,
         %workspace-id: string,
     }
 
@@ -1048,10 +1595,10 @@ interface %library-bibliography {
     %import: func(params: %import-params) -> result<json, action-error>;
 
     record %preview-params {
-        %path: option<string>,
-        %text: option<string>,
         %file-name: option<string>,
         %format: option<string>,
+        %path: option<string>,
+        %text: option<string>,
         %workspace-id: string,
     }
 
@@ -1212,10 +1759,10 @@ interface %library-cite {
 
     record %attribution-params {
         %id: string,
-        %page: option<string>,
         %label: option<string>,
-        %style: option<string>,
         %locale: option<string>,
+        %page: option<string>,
+        %style: option<string>,
         %workspace-id: string,
     }
 
@@ -1223,10 +1770,10 @@ interface %library-cite {
     %attribution: func(params: %attribution-params) -> result<json, action-error>;
 
     record %check-params {
-        %style: option<string>,
-        %locale: option<string>,
-        %citations: option<json>,
         %bibliography-ids: option<list<string>>,
+        %citations: option<json>,
+        %locale: option<string>,
+        %style: option<string>,
         %workspace-id: string,
     }
 
@@ -1242,9 +1789,9 @@ interface %library-cite {
     %cited-in: func(params: %cited-in-params) -> result<json, action-error>;
 
     record %install-style-params {
-        %xml: option<string>,
         %url: option<string>,
         %workspace-id: string,
+        %xml: option<string>,
     }
 
     /// Install a citation style from its CSL file contents (xml) or a style id or styles-repository address (url, fetched); a dependent style's parent comes along.
@@ -1278,14 +1825,14 @@ interface %library-cite {
     %remove-style: func(params: %remove-style-params) -> result<json, action-error>;
 
     record %render-params {
-        %style: option<string>,
-        %locale: option<string>,
-        %citations: option<json>,
-        %ids: option<list<string>>,
         %bibliography: option<bool>,
-        %sources: option<json>,
+        %citations: option<json>,
         %csl-items: option<json>,
+        %ids: option<list<string>>,
         %links: option<bool>,
+        %locale: option<string>,
+        %sources: option<json>,
+        %style: option<string>,
         %workspace-id: string,
     }
 
@@ -1389,6 +1936,14 @@ interface %library-document {
 
     /// The linked file at an explicit absolute document path, or null outside every linked folder.
     %file: func(params: %file-params) -> result<json, action-error>;
+
+    record %get-params {
+        %id: string,
+        %workspace-id: string,
+    }
+
+    /// Read an explicit document's linked file (a Word or presentation file filed in the workspace's folders, its Documents folder among them) by its id, or null. Works while linked folders are turned off.
+    %get: func(params: %get-params) -> result<json, action-error>;
 
     record %list-params {
         %filter: option<json>,
@@ -1569,6 +2124,10 @@ interface %library-endnote {
     /// Read what changed in the followed EndNote library (force: even when it seems unchanged). Skipped while an import runs.
     /// Mutates.
     %sync: func(params: %sync-params) -> result<json, action-error>;
+
+    /// Ask each workspace that imported from EndNote to sync (each answers at once unless sync is on and the library's file changed). Run by the plugin's scheduled `sync` job every 30 seconds and when a window gets focus. Returns how many workspaces synced.
+    /// Mutates.
+    %sync-all: func() -> result<json, action-error>;
 }
 
 interface %library-entries {
@@ -1693,8 +2252,8 @@ interface %library-file {
     %at: func(params: %at-params) -> result<json, action-error>;
 
     record %environments-params {
-        %folder-id: string,
         %dir: option<string>,
+        %folder-id: string,
         %refresh: option<bool>,
         %workspace-id: string,
     }
@@ -1737,8 +2296,8 @@ interface %library-file {
     %read: func(params: %read-params) -> result<json, action-error>;
 
     record %run-params {
-        %id: string,
         %environment-id: option<string>,
+        %id: string,
         %workspace-id: string,
     }
 
@@ -1747,9 +2306,9 @@ interface %library-file {
     %run: func(params: %run-params) -> result<json, action-error>;
 
     record %write-params {
+        %expected-mtime: option<s64>,
         %id: string,
         %text: string,
-        %expected-mtime: option<s64>,
         %workspace-id: string,
     }
 
@@ -1762,9 +2321,9 @@ interface %library-file-run {
     use types.{json, action-error};
 
     record %plan-params {
+        %environment-id: option<string>,
         %id: string,
         %refresh: option<bool>,
-        %environment-id: option<string>,
         %workspace-id: string,
     }
 
@@ -1776,8 +2335,8 @@ interface %library-file-table {
     use types.{json, action-error};
 
     record %read-params {
-        %id: string,
         %delimiter: string,
+        %id: string,
         %workspace-id: string,
     }
 
@@ -1789,10 +2348,10 @@ interface %library-file-text {
     use types.{json, action-error};
 
     record %read-params {
-        %id: string,
-        %offset: option<s64>,
-        %limit: option<s64>,
         %expected: option<json>,
+        %id: string,
+        %limit: option<s64>,
+        %offset: option<s64>,
         %workspace-id: string,
     }
 
@@ -1800,10 +2359,10 @@ interface %library-file-text {
     %read: func(params: %read-params) -> result<json, action-error>;
 
     record %save-params {
-        %id: string,
-        %text: string,
         %encoding: string,
         %expected: json,
+        %id: string,
+        %text: string,
         %workspace-id: string,
     }
 
@@ -1909,8 +2468,8 @@ interface %library-folder {
     use types.{json, action-error};
 
     record %entries-params {
-        %folder-id: string,
         %dir: option<string>,
+        %folder-id: string,
         %workspace-id: string,
     }
 
@@ -1935,8 +2494,8 @@ interface %library-folder {
 
     record %set-params {
         %id: string,
-        %tracked: option<bool>,
         %indexed: option<bool>,
+        %tracked: option<bool>,
         %workspace-id: string,
     }
 
@@ -2051,6 +2610,14 @@ interface %library-inbox {
     /// Summarise explicit Inbox items: types, years, authors, journals, the feeds that found them, how many the library has or possibly has, open access, PDF links and retractions.
     %overview: func(params: %overview-params) -> result<json, action-error>;
 
+    record %purge-params {
+        %workspace-id: string,
+    }
+
+    /// Remove the Inbox items its retention no longer keeps (unread, read and dismissed items past their days); saved items, works the user saved and added items stay. The library runs it as its daily job. Returns how many went.
+    /// Mutates.
+    %purge: func(params: %purge-params) -> result<json, action-error>;
+
     record %save-params {
         %work: json,
         %origin: option<json>,
@@ -2106,9 +2673,9 @@ interface %library-media {
     use types.{json, action-error};
 
     record %annotations-params {
+        %deleted: list<string>,
         %id: string,
         %upserts: json,
-        %deleted: list<string>,
         %workspace-id: string,
     }
 
@@ -2117,13 +2684,13 @@ interface %library-media {
     %annotations: func(params: %annotations-params) -> result<json, action-error>;
 
     record %attach-transcript-params {
-        %id: string,
-        %text: string,
-        %format: json,
-        %provider: json,
-        %language: option<string>,
-        %label: option<string>,
         %auto-generated: option<bool>,
+        %format: json,
+        %id: string,
+        %label: option<string>,
+        %language: option<string>,
+        %provider: json,
+        %text: string,
         %url: option<string>,
         %via: option<json>,
         %workspace-id: string,
@@ -2142,9 +2709,9 @@ interface %library-media {
     %get: func(params: %get-params) -> result<json, action-error>;
 
     record %import-file-params {
+        %collection-id: option<string>,
         %path: string,
         %title: option<string>,
-        %collection-id: option<string>,
         %workspace-id: string,
     }
 
@@ -2153,8 +2720,8 @@ interface %library-media {
     %import-file: func(params: %import-file-params) -> result<json, action-error>;
 
     record %link-params {
-        %id: string,
         %anchor: json,
+        %id: string,
         %workspace-id: string,
     }
 
@@ -2170,8 +2737,8 @@ interface %library-media {
     %parse-anchor: func(params: %parse-anchor-params) -> result<json, action-error>;
 
     record %parse-captions-params {
-        %text: string,
         %format: option<json>,
+        %text: string,
         %workspace-id: string,
     }
 
@@ -2733,8 +3300,8 @@ interface %library-source {
     %selection: func(params: %selection-params) -> result<json, action-error>;
 
     record %tag-params {
-        %ids: list<string>,
         %add: option<list<string>>,
+        %ids: list<string>,
         %remove: option<list<string>>,
         %workspace-id: string,
     }
@@ -2763,6 +3330,17 @@ interface %library-source {
     /// Apply one journaled edit to explicit sources (one or many): a field patch, tags and collections added or removed, formulas; byHand journals manual edits and marks field origins (omitted: manual field-origin tracking is retained). label names the undo step.
     /// Mutates.
     %update: func(params: %update-params) -> result<json, action-error>;
+}
+
+interface %library-status {
+    use types.{json, action-error};
+
+    record %get-params {
+        %workspace-id: string,
+    }
+
+    /// Read the workspace's status for the status bar, Home and Settings: source counts, reference and lookup activity, the older PDFs' backfill, the power policy, every on-device model and, while Search is on, indexing's model, queue and activity.
+    %get: func(params: %get-params) -> result<json, action-error>;
 }
 
 interface %library-summary {
@@ -2854,9 +3432,9 @@ interface %library-terminal {
     %input: func(params: %input-params) -> result<json, action-error>;
 
     record %open-params {
-        %folder-id: string,
-        %dir: option<string>,
         %cols: option<s64>,
+        %dir: option<string>,
+        %folder-id: string,
         %rows: option<s64>,
         %workspace-id: string,
     }
@@ -2875,9 +3453,9 @@ interface %library-terminal {
     %poll: func(params: %poll-params) -> result<json, action-error>;
 
     record %resize-params {
-        %session: s64,
         %cols: s64,
         %rows: s64,
+        %session: s64,
         %workspace-id: string,
     }
 
@@ -3049,6 +3627,10 @@ interface %library-zotero {
     /// Mutates.
     %configure: func(params: %configure-params) -> result<json, action-error>;
 
+    /// While Zotero sync is on, ask each workspace that follows Zotero's database to sync (each reads zotero.sqlite again only when the file changed). Run by the plugin's scheduled `database` job every 30 seconds. Returns how many workspaces synced.
+    /// Mutates.
+    %database-sync-all: func() -> result<json, action-error>;
+
     record %import-params {
         %annotations: option<bool>,
         %attachments: option<bool>,
@@ -3109,6 +3691,10 @@ interface %library-zotero {
     /// One sync through the Key Sync plugin (force: now, whatever the pace). schedule turns a failure into an outcome with the next time to ask.
     /// Mutates.
     %plugin-sync: func(params: %plugin-sync-params) -> result<json, action-error>;
+
+    /// Ask each workspace set up to sync with Zotero to sync through the Key Sync plugin; the hosts pace it (steady while Zotero answers, backing off while it is not running). Run by the plugin's scheduled `sync` job and when a window gets focus. Returns how many workspaces synced and, as nextRunInMs, when to ask again.
+    /// Mutates.
+    %plugin-sync-all: func() -> result<json, action-error>;
 
     record %preview-params {
         %annotations: option<bool>,
@@ -3175,8 +3761,8 @@ interface %link {
     %get: func(params: %get-params) -> result<json, action-error>;
 
     record %highlight-uses-params {
-        %source-id: string,
         %highlight-id: string,
+        %source-id: string,
         %workspace-id: string,
     }
 
@@ -3572,8 +4158,8 @@ interface %metadata-citations-by-year {
     use types.{json, action-error};
 
     record %get-params {
-        %kind: string,
         %id: string,
+        %kind: string,
         %workspace-id: string,
     }
 
@@ -3581,12 +4167,37 @@ interface %metadata-citations-by-year {
     %get: func(params: %get-params) -> result<json, action-error>;
 }
 
+interface %metadata-cited {
+    use types.{json, action-error};
+
+    record %fill-params {
+        %id: string,
+        %workspace-id: string,
+    }
+
+    /// Ask OpenAlex now for the titles and authors of the works an explicit source cites that its lookup could not describe yet (up to 200), and store them. Answers how many were filled and how many remain.
+    /// Mutates.
+    %fill: func(params: %fill-params) -> result<json, action-error>;
+}
+
+interface %metadata-lookups {
+    use types.{json, action-error};
+
+    record %run-params {
+        %workspace-id: string,
+    }
+
+    /// Look up the sources waiting for OpenAlex (added, asked for, failed earlier and due again, and older PDFs while indexing is idle), one at a time for up to 15 seconds. Answers when to run again. Run by the scheduler.
+    /// Mutates.
+    %run: func(params: %run-params) -> result<json, action-error>;
+}
+
 interface %metadata-metrics {
     use types.{json, action-error};
 
     record %get-params {
-        %id: string,
         %force: option<bool>,
+        %id: string,
         %workspace-id: string,
     }
 
@@ -3599,8 +4210,8 @@ interface %metadata-person {
     use types.{json, action-error};
 
     record %refresh-params {
-        %id: string,
         %force: option<bool>,
+        %id: string,
         %workspace-id: string,
     }
 
@@ -3636,8 +4247,8 @@ interface %metadata-retraction {
     %check: func(params: %check-params) -> result<json, action-error>;
 
     record %dismiss-params {
-        %ids: list<string>,
         %dismissed: option<bool>,
+        %ids: list<string>,
         %workspace-id: string,
     }
 
@@ -3659,20 +4270,78 @@ interface %metadata-retraction {
     /// Mark the workspace's current notices seen through the existing store operation.
     /// Mutates.
     %mark-seen: func(params: %mark-seen-params) -> result<json, action-error>;
+
+    record %recheck-params {
+        %workspace-id: string,
+    }
+
+    /// Recheck up to 25 DOIs due for their weekly retraction check while automatic lookups are on and indexing is idle. Answers when to run again. Run by the scheduler.
+    /// Mutates.
+    %recheck: func(params: %recheck-params) -> result<json, action-error>;
 }
 
 interface %metadata-venue {
     use types.{json, action-error};
 
     record %refresh-params {
-        %id: string,
         %force: option<bool>,
+        %id: string,
         %workspace-id: string,
     }
 
     /// Read an explicit journal's page with cached OpenAlex counts, letting the existing worker refresh stale counts in the background when automatic lookups are on or force is true. refreshing reports whether it started.
     /// Mutates.
     %refresh: func(params: %refresh-params) -> result<json, action-error>;
+}
+
+interface %metadata-work {
+    use types.{json, action-error};
+
+    record %get-params {
+        %openalex-id: string,
+        %workspace-id: string,
+    }
+
+    /// Ask OpenAlex now for an explicit work's abstract, DOI, title, open-access address and citation count (a cited or related work being opened). Nothing is stored; abstract is null when OpenAlex has no such work.
+    %get: func(params: %get-params) -> result<json, action-error>;
+}
+
+interface %models {
+    use types.{json, action-error};
+
+    record %download-params {
+        %id: string,
+        %workspace-id: string,
+    }
+
+    /// Download an on-device model by id from Key's repository (or its original publisher, unless own sources only), checked against its published checksum. Answers its state; progress follows in models.list.
+    /// Mutates.
+    %download: func(params: %download-params) -> result<json, action-error>;
+
+    record %import-params {
+        %path: string,
+        %workspace-id: string,
+    }
+
+    /// Add a model file or folder downloaded by hand (path), kept only when it matches a model's published checksums. Answers the models added.
+    /// Mutates.
+    %import: func(params: %import-params) -> result<json, action-error>;
+
+    record %list-params {
+        %workspace-id: string,
+    }
+
+    /// Read Key's on-device models (the search, reader search and PDF layout models): each one's state, download progress, source, licence and disk use, and where they are kept.
+    %list: func(params: %list-params) -> result<json, action-error>;
+
+    record %remove-params {
+        %id: string,
+        %workspace-id: string,
+    }
+
+    /// Delete an on-device model's files from this Mac; it is downloaded again when next needed.
+    /// Mutates.
+    %remove: func(params: %remove-params) -> result<json, action-error>;
 }
 
 interface %note {
@@ -3714,10 +4383,10 @@ interface %note {
     %metadata: func(params: %metadata-params) -> result<json, action-error>;
 
     record %save-params {
+        %body: string,
         %id: option<string>,
         %source-id: option<string>,
         %title: option<string>,
-        %body: string,
         %workspace-id: string,
     }
 
@@ -6076,6 +6745,19 @@ interface %scheduler-activity {
     %list: func(params: %list-params) -> result<json, action-error>;
 }
 
+interface %scheduler-job {
+    use types.{json, action-error};
+
+    record %run-params {
+        %job: string,
+        %workspace-id: string,
+    }
+
+    /// A plugin asks the scheduler to run one of its own manifest jobs (by its id) at the next tick, whatever its grace, for example when a window gets focus. Not while the job runs already or while the person paused the plugin. Only a plugin may ask, and only for its own jobs. Returns whether it was queued.
+    /// Mutates.
+    %run: func(params: %run-params) -> result<json, action-error>;
+}
+
 interface %scheduler-limits {
     use types.{json, action-error};
 
@@ -6212,12 +6894,146 @@ interface %search-index {
     /// Mutates.
     %prioritize: func(params: %prioritize-params) -> result<json, action-error>;
 
+    record %run-params {
+        %workspace-id: string,
+    }
+
+    /// Wake the workspace's indexing to read anything new or changed: the kernel's index job runs it, and it is safe to run at any time.
+    %run: func(params: %run-params) -> result<json, action-error>;
+
     record %status-params {
         %workspace-id: string,
     }
 
     /// Read the workspace's existing model, queue, reference and source indexing activity.
     %status: func(params: %status-params) -> result<json, action-error>;
+}
+
+interface %web {
+    use types.{json, action-error};
+
+    record %filters-params {
+        %workspace-id: string,
+        %tokens: json,
+    }
+
+    /// The web filters the search field's tokens are, and which token is which filter.
+    %filters: func(params: %filters-params) -> result<json, action-error>;
+
+    record %merge-params {
+        %workspace-id: string,
+        %lists: json,
+    }
+
+    /// One list from every provider's pages: the same work found twice is one hit, ranked by where each provider put it.
+    %merge: func(params: %merge-params) -> result<json, action-error>;
+
+    record %providers-params {
+        %workspace-id: string,
+    }
+
+    /// The scholarly catalogues and web search engines, whether each is on, its key and the filters it applies (Key Settings › Web & browser).
+    %providers: func(params: %providers-params) -> result<json, action-error>;
+
+    record %search-params {
+        %workspace-id: string,
+        %provider: string,
+        %query: string,
+        %limit: option<f64>,
+        %cursor: option<string>,
+        %request-id: option<string>,
+        %filters: option<json>,
+        %engine: option<string>,
+    }
+
+    /// One page of results from one provider (or the web engines' chain), with the filters it could apply; cancelled by its requestId.
+    %search: func(params: %search-params) -> result<json, action-error>;
+
+    record %search-cancel-params {
+        %workspace-id: string,
+        %request-id: string,
+    }
+
+    /// Stops the web search request with this requestId.
+    %search-cancel: func(params: %search-cancel-params) -> result<json, action-error>;
+}
+
+interface %web-page {
+    use types.{json, action-error};
+
+    record %fetch-params {
+        %workspace-id: string,
+        %id: string,
+        %reader: option<string>,
+    }
+
+    /// Loads a reference's web page (or reads it with a page reader that is on) and keeps it as the source's file, readable offline.
+    /// Mutates.
+    %fetch: func(params: %fetch-params) -> result<json, action-error>;
+
+    record %html-params {
+        %workspace-id: string,
+        %id: string,
+    }
+
+    /// A saved web page's HTML as it was kept, for its reader.
+    %html: func(params: %html-params) -> result<json, action-error>;
+}
+
+interface %web-references {
+    use types.{json, action-error};
+
+    record %detect-params {
+        %workspace-id: string,
+        %id: string,
+        %store: option<bool>,
+    }
+
+    /// The references and in-text citations a saved web page has, stored when asked.
+    %detect: func(params: %detect-params) -> result<json, action-error>;
+}
+
+interface %web-reflow {
+    use types.{json, action-error};
+
+    record %document-params {
+        %workspace-id: string,
+        %id: string,
+        %offset: option<f64>,
+    }
+
+    /// A saved web page as reflowed text for reading mode, from an offset.
+    %document: func(params: %document-params) -> result<json, action-error>;
+
+    record %locate-params {
+        %workspace-id: string,
+        %id: string,
+        %item: option<json>,
+        %part: option<json>,
+        %start: option<f64>,
+        %end: option<f64>,
+    }
+
+    /// Where a selection in reading mode is on the saved page.
+    %locate: func(params: %locate-params) -> result<json, action-error>;
+
+    record %project-params {
+        %workspace-id: string,
+        %id: string,
+        %ranges: json,
+    }
+
+    /// Where ranges of the saved page are in reading mode's text.
+    %project: func(params: %project-params) -> result<json, action-error>;
+
+    record %resource-params {
+        %workspace-id: string,
+        %id: string,
+        %resource: f64,
+    }
+
+    /// One picture of a saved web page in reading mode.
+    %resource: func(params: %resource-params) -> result<json, action-error>;
 }
 
 interface %workspace {
@@ -6298,8 +7114,23 @@ interface %workspace-ui-state {
 }
 
 world catalogue {
+    import %access-institution;
+    import %access-platform;
+    import %access-proxy;
+    import %access-proxy-prefs;
+    import %access-publisher;
+    import %access-route;
+    import %access-status;
+    import %agent;
+    import %ai;
     import %annotation-highlight;
+    import %api;
+    import %api-clients;
+    import %api-sessions;
+    import %browser-bridge;
+    import %cli-install;
     import %database;
+    import %database-auto-add;
     import %database-formula;
     import %feeds;
     import %feeds-environment;
@@ -6351,6 +7182,7 @@ world catalogue {
     import %library-relation;
     import %library-scholarly;
     import %library-source;
+    import %library-status;
     import %library-summary;
     import %library-tag;
     import %library-terminal;
@@ -6378,11 +7210,15 @@ world catalogue {
     import %literature-translation;
     import %metadata;
     import %metadata-citations-by-year;
+    import %metadata-cited;
+    import %metadata-lookups;
     import %metadata-metrics;
     import %metadata-person;
     import %metadata-published;
     import %metadata-retraction;
     import %metadata-venue;
+    import %metadata-work;
+    import %models;
     import %note;
     import %plugin-data;
     import %plugin-data-cache;
@@ -6418,12 +7254,17 @@ world catalogue {
     import %review-studies;
     import %review-xpilot;
     import %scheduler-activity;
+    import %scheduler-job;
     import %scheduler-limits;
     import %scheduler-plugin;
     import %scheduler-residency;
     import %scheduler-resident;
     import %search-analysis;
     import %search-index;
+    import %web;
+    import %web-page;
+    import %web-references;
+    import %web-reflow;
     import %workspace;
     import %workspace-appearance;
     import %workspace-settings;
