@@ -15,7 +15,7 @@ import { Icon } from "../icons";
 import { showMenu, type MenuEntry } from "../item-ui";
 import { bridge, type Invoke } from "../library-api";
 import { libraryAction } from "../actions-library";
-import { FloatingWorkCard } from "../floating-work-card";
+import { useCitationsCopy } from "../contributions/citations";
 import { webResultOf } from "../reader-library-works";
 import { useWorkMetadata } from "./work-details";
 
@@ -197,6 +197,8 @@ function WorkCard({ shown, cards, invoke, workspaceId }: { shown: ShownCard; car
   const [active, setActive] = useState(() => Math.min(Math.max(0, request.index ?? 0), Math.max(0, works.length - 1)));
   const [expanded, setExpanded] = useState(false);
   const [pinned, setPinned] = useState(request.mode === "pinned");
+  // The card is org.key.citations' (none while it is off).
+  const FloatingWorkCard = useCitationsCopy()?.FloatingWorkCard;
   const work = works[active];
   const { metadata, lookup, retry } = useWorkMetadata(invoke, workspaceId, work);
   const library = useMemo(() => documentLibraryWorks(api, invoke, workspaceId), [api, invoke, workspaceId]);
@@ -216,6 +218,7 @@ function WorkCard({ shown, cards, invoke, workspaceId }: { shown: ShownCard; car
     facts.push(["Library", work.reason]);
     if (work.flag) facts.push(["Check", work.flag]);
   }
+  if (!FloatingWorkCard) return null;
   return (
     <FloatingWorkCard
       anchor={() => anchor}

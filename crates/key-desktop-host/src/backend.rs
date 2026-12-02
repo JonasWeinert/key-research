@@ -18,14 +18,12 @@ mod library_store;
 pub(crate) use library_store::read_captions;
 #[path = "linked_folders.rs"]
 mod linked_folders;
-#[path = "cite_commands.rs"]
-mod cite_commands;
-#[path = "cite_check.rs"]
-mod cite_check;
+#[path = "citations.rs"]
+mod citations;
 #[path = "core_commands.rs"]
 mod core_commands;
-#[path = "biblio_commands.rs"]
-mod biblio_commands;
+#[path = "file_export/mod.rs"]
+mod file_export;
 #[path = "export_commands.rs"]
 mod export_commands;
 #[path = "entity_commands.rs"]
@@ -2138,11 +2136,12 @@ impl Host {
             .provide("library.events", seams::library_events())
             .provide("metadata.scholarAccess", seams::scholar_access(web.clone(), library.openalex.clone()))
             .provide("literature.runs", seams::literature_runs(runs_from.clone()))
-            .provide("bibtex.records", seams::bibtex_records())
+            .provide("bibtex.records", seams::bibtex_records(library.packages.clone()))
             .provide("scheduler.jobs", seams::scheduler_jobs())
             .provide("library.databases", seams::library_databases(user_databases.clone(), library.store.clone(), search.library().clone()))
             .provide("library.import", seams::library_import(library.store.clone(), root.clone(), library.indexer.clone(), library.openalex.clone()))
-            .provide("scheduler.usage", seams::usage());
+            .provide("scheduler.usage", seams::usage())
+            .provide("workspace.settings", seams::workspace_settings(library.store.clone()));
         let plugins = Arc::new(key_plugin::Plugins::new(plugins::first_party(), packages));
         let _ = runs_from.set(Arc::downgrade(&plugins));
         let _ = library.packages.set(Arc::downgrade(&plugins));

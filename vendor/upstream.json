@@ -21,13 +21,13 @@
       "src/main.rs"
     ],
     "pins": [
-      "crates/key-cite/Cargo.toml"
+      "plugins/org.key.citations/crates/key-cite/Cargo.toml"
     ],
     "test": [
       "cargo",
       "test",
-      "-p",
-      "key-cite"
+      "--manifest-path",
+      "plugins/org.key.citations/crates/key-cite/Cargo.toml"
     ]
   },
   "pdfium-render-tile": {

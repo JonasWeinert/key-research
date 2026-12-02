@@ -758,9 +758,30 @@ merging main, 231 → 216 after (the fifteen metadata entries; none added).
 | The Update metadata sheet is as tall as its content (`.key-ui-root` gave its frame the window's height, capped); "Published in <venue>" instead of "Published since in"; specimen `metadata-update` changed on purpose. Other sheets carry the same full height (`.key-ui-root`); left as they are | done |
 | `docs/api` lacks the package's newer actions (`metadata.cited.fill`, `metadata.work.get`, the two job actions); regenerate with the API reference generator | note |
 
+## Phase 2b: org.key.citations (core)
+
+Moved into `plugins/org.key.citations` (plugin-packages.md §27): `key-cite` and `key-biblio`
+(`crates/`), a new `key-citations` crate with the host's cite, check, bibliography and citation-key
+commands (`register!`, same names) and its 26 typed actions (now the manifest's, removed from
+key-actions with their tests; scheduling in `scheduling.commands`), the citation-key watcher (the
+instance's; main's prelude starts it with each host), the renderer half (`ui/`), main's prelude
+(`main/plugin.ts`) and the tests.
+
+| Item | Status |
+|---|---|
+| Layer baseline: 246 entries before, 206 after (40 removed: every citations entry in the renderer and `key-desktop-host → key-biblio`, `→ key-cite`). The one left, `key-bibsync → key-biblio`, changed its path with the move (`plugins/org.key.bibtex/crates/key-bibsync -> plugins/org.key.citations/crates/key-biblio`) and is relabelled in the baseline: bibsync edits .bib files span by span with key-biblio's BibTeX reader and writer, which is not a clean JSON seam. Linking it keeps BibTeX files working while Citations is off | decide |
+| The Markdown export, file naming and the mirror folder (`md_export`, `md_region`, `template`, `filenames`, `file_mirror`) left key-biblio for the host (`crates/key-desktop-host/src/file_export`), beside the library's commands that run them; `library.export.*` are owned by `org.key.library` now (they were `org.key.citations`' by name). The export asks citations for a source's reference and a public link's items through the host's bridge (`citations.rs`) and goes on without them while it is off | decide |
+| The host reaches the package through its bridge for its own areas: the source move's CSL record (a plain reading while off), the `bibtex.records` seam review reads files with (refused with the reason while off), the Markdown export. The package reads the workspace's citation style through a new host seam `workspace.settings` | done |
+| `key-plugin`: `register!` takes `workspace: [...]`, actions whose command also gets the caller's workspace (`callerWorkspaceId`): `library.cite.render` (with `links`), `.resolve`, `.links` | done |
+| The browser bridge (`plugins/org.key.browser-bridge/main/sources.ts`, `document.ts`) still calls citations' host commands by name (`store_cite_render`, `store_cite_links`, `store_biblio_copy`, `store_citation_key`, `store_biblio_upsert`) from main; they are refused while Citations is off, so `/info` answers `canCite: false` and the add-on offers no citing. Moving them to the typed actions is the bridge's follow-up | later |
+| `crates/key-office/kit/src/cite.rs` compiles key-cite's `links.rs` by path (the office host's own workspace); the path follows the move | done |
+| `main/citation-deep-links.ts` (routing a `key://cite` link to the workspace it names, the citation host setting's check) is the kernel's now; `renderer/export-events.ts` (opening Export highlights and Rename files) the shell's | decide |
+| Citation tokens (`[@key]`) in review and documents resolve through the document's citation engine (office → `org.key.citations.copy`) and the citation keys key-store keeps; review's risk-of-bias tools write a source's `citationKey` field like any import | done |
+| Tests: `crates/key-citations/tests/lifecycle.rs` (3), `tests/actions.rs` (5), `tests/host.rs` (3, two moved from the host's files tests), `tests/disable.test.tsx` (4); key-cite's `link_priority` reads the manifest's scheduling | done |
+
 ## Phase 2b: org.key.pdf (core)
 
-Moved (docs/architecture/plugin-packages.md §27): `plugins/org.key.pdf` with the engine's crates
+Moved (docs/architecture/plugin-packages.md §28): `plugins/org.key.pdf` with the engine's crates
 (`key-pdf-core`, `key-pdf-runtime`, `key-pdfium`, `key-sidecar-store`, and `key-pdf`: the engine
 owner from `backend.rs` and the helper process from `native_process.rs`), the shared reader
 (`ui/reader`, was `apps/key/src`), the renderer's reader, reading mode, reader panel, rail and Find
@@ -770,7 +791,7 @@ shapes); the host's `pdf_engine.rs`; seams `org.key.pdf.find` (extended) and
 `org.key.pdf.reading` (+ the reader), `org.key.library.works` (+ `ReferenceAside`). Tests: key-pdf
 lifecycle 2, host `tests/host.rs` 2 (one ported from backend's tests), `tests/disable.test.tsx` 4;
 the moved crates' tests (61, 35, 5, 25), the host's (261), the Tauri app's (22 files, 105).
-Layer baseline 216 → 212 (Rust) → 209 after merging main → 193 (renderer; none added).
+Layer baseline 216 → 212 (Rust) → 209 after merging main → 193 (renderer; none added); after merging main again (174 there) 154: the 20 PDF entries gone, none added.
 
 | Item | Status |
 |---|---|

@@ -2,12 +2,14 @@
 import { legacyShellVerb } from "./test-action-host";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const cite = vi.hoisted(() => ({ bibliography: vi.fn(), writeRichClipboard: vi.fn() }));
-vi.mock("./cite", () => ({ ...cite, inTextCitation: vi.fn(), renderCitations: vi.fn(), rtfDocument: vi.fn(), rtfText: vi.fn() }));
+vi.mock("../../../../../../plugins/org.key.citations/ui/cite", async (original) => ({ ...(await original<object>()), ...cite, inTextCitation: vi.fn(), renderCitations: vi.fn(), rtfDocument: vi.fn(), rtfText: vi.fn() }));
 import { describeItem, forgetItems, sendToNote, registerNoteTarget, copyCollectionBibliography, openItemAt, setShellContext } from "./item-actions";
 import { inboxCollection } from "./item-links";
 import { onLibraryChanged } from "./library-nav";
 import { specimenSources, specimenNote } from "./action-specimen-model";
 import type { Invoke } from "./library-api";
+// Citing goes through org.key.citations' seams (its renderer half, as the shell loads it).
+import "../../../../../../plugins/org.key.citations/ui/index";
 const workspaceId = "item-workspace", source = specimenSources[0], note = { ...specimenNote, sourceId: source.id, title: "", body: "# First note\n\nOriginal body.  \n" };
 const routes: Record<string,string> = { "library.source.get":"store_source", "note.get":"store_note", "note.save":"store_note_save", "library.source.list":"store_sources", "library.collection.list":"store_collections", "library.collection.create":"store_collection_create", "annotation.highlight.list":"library_annotations" };
 function host() {

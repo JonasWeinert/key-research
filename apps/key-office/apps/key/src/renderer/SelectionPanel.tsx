@@ -20,7 +20,7 @@ import type { MetadataLookups } from "../../../../../../plugins/org.key.metadata
 import { libraryChanged, onLibraryChanged } from "./library-nav";
 import { useFindPdfRun, usePdfFinder } from "./pdf-finder";
 import { copyCitation, copyInTextCitation } from "./item-actions";
-import { openBibExport } from "./BiblioSheets";
+import { useCitationsExport } from "./contributions/citations";
 import { selectionActionsFor, useSelectionActions, type SelectionGroup } from "./selection-actions";
 import { ActionButton, selectionActionButtons, SelectionCharts, SelectionFacts, SelectionFrame, errorText, plural, useNotice, useOverview, type Count, type Fact, type OverviewYears } from "./selection-frame";
 import { InboxSelection, type InboxSelectionProps } from "./selection-inbox";
@@ -134,6 +134,8 @@ function LibrarySelection({
   /** The property sheet, creating a property with a value for all of them. */
   onNewProperty: () => void;
 }) {
+  // Citing and exporting are org.key.citations' (gone while it is off).
+  const sheets = useCitationsExport();
   const { overview, stale } = useSelectionOverview(invoke, workspaceId, ids);
   const { notice, setNotice, say, attempt } = useNotice();
   const [newTag, setNewTag] = useState("");
@@ -403,7 +405,7 @@ function LibrarySelection({
               <div className="kx-selection-buttons">
                 {registered("ai").length ? actionButtons("ai") : <ActionButton icon="sparkle" label="Fill with AI…" title="Fill a property with AI or a rule" onClick={() => onFill(loaded)} />}
               </div>
-              <h3>Cite and export</h3>
+              {sheets && (<><h3>Cite and export</h3>
               <div className="kx-selection-buttons">
                 <ActionButton icon="quote" label="Copy references" onClick={() => void copyCitation(invoke, workspaceId, ids.map((id) => ({ kind: "source", id })))} />
                 <ActionButton icon="quote" label="Copy in-text citation" onClick={() => void copyInTextCitation(invoke, workspaceId, ids.map((id) => ({ kind: "source", id })))} />
@@ -417,9 +419,9 @@ function LibrarySelection({
                     })
                   }
                 />
-                <ActionButton icon="upload" label="Export…" onClick={() => openBibExport({ workspaceId, ids })} />
+                <ActionButton icon="upload" label="Export…" onClick={() => sheets.open({ workspaceId, ids })} />
                 {actionButtons("cite")}
-              </div>
+              </div></>)}
               <h3>Organise</h3>
               <div className="kx-selection-buttons">
                 <ActionButton

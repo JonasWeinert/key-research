@@ -25,6 +25,7 @@ key_plugin::register! {
     ],
     start: Pdf::start,
     actions: {},
+    workspace: [],
     helper: Some(helper),
 }
 

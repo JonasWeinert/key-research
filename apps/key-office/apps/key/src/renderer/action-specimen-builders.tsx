@@ -93,6 +93,15 @@ function SettingsPlugin({ host }: Props) {
 function SettingsServices({ host }: Props) {
   return <AppSettings host={host} initial="services" />;
 }
+/** Key Settings › Citations: the style picker, installed styles and citation links (org.key.citations). */
+function SettingsCitations({ host }: Props) {
+  return <AppSettings host={host} initial="citations" />;
+}
+/** Workspace Settings › Citations & export with Citations off: BibTeX files' automatic exports stay. */
+function WorkspaceSettingsCiteOff({ host }: Props) {
+  turnOff("org.key.citations");
+  return <WorkspaceSettingsZotero host={host} initial="citations" />;
+}
 /** Key Settings › AI assistant with Anthropic chosen and a key set (org.key.ai's gate). */
 function SettingsAi({ host }: Props) {
   return <AppSettings host={host} initial="ai" />;
@@ -199,6 +208,8 @@ export const actionSpecimenBuilders = {
   "note-page": NotePageView,
   "note-off": NotePageOff,
   "markdown-notes-off": MarkdownNotesOff,
+  "settings-citations": SettingsCitations,
+  "workspace-settings-cite-off": WorkspaceSettingsCiteOff,
 } satisfies Record<keyof typeof cases, ComponentType<Props>>;
 export type ActionSpecimenSurface = keyof typeof actionSpecimenBuilders;
 

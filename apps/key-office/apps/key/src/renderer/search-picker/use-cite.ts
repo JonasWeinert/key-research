@@ -4,12 +4,11 @@
 // lately) and the citation as the document will show it.
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Invoke } from "../library-api";
-import type { CiteItem } from "../cite";
+import type { CiteItem, CitedWork, CiteQuery } from "../../../../../../../plugins/org.key.citations/ui/api";
+import { CITATIONS_OFF, citationsFinder } from "../contributions/citations";
 import type { WebHit, WebSearchState } from "../../../../../../../plugins/org.key.web/ui/api";
 import { plainError as errorText } from "../../shared/plain-error";
 import { toast } from "../item-actions";
-import { cslWork, describeWorks, openWorkIds, previewCitation, recentWorkIds, recentlyAdded, rememberCited, workOf, type CitedWork } from "../cite-finder/library";
-import { cleanItem, locatorText, type CiteQuery } from "../cite-finder/query";
 import { addWork } from "./add-work";
 
 /** What the picker cites for: a new citation or one being edited, in a document or note. */
@@ -35,6 +34,13 @@ export interface CiteOptions {
   onCommit(items: CiteItem[]): void;
 }
 
+/** org.key.citations' cite query and works (the cite mode exists only while it is on). */
+function finder() {
+  const f = citationsFinder();
+  if (!f) throw new Error(CITATIONS_OFF);
+  return f;
+}
+
 export type Locator = CiteQuery["locator"];
 
 function dedupe(items: CiteItem[]) {
@@ -46,7 +52,7 @@ export function useCite(invoke: Invoke, workspaceId: string, options: CiteOption
   const on = !!options;
   const [basket, setBasket] = useState<CiteItem[]>(() => dedupe(options?.initial ?? []));
   // The document's own works are described by the document; the library describes the rest.
-  const [works, setWorks] = useState<Record<string, CitedWork>>(() => Object.fromEntries((options?.documentItems ?? []).flatMap((item) => cslWork(item) ?? []).map((w) => [w.id, w])));
+  const [works, setWorks] = useState<Record<string, CitedWork>>(() => Object.fromEntries((options?.documentItems ?? []).flatMap((item) => finder().cslWork(item) ?? []).map((w) => [w.id, w])));
   const [preview, setPreview] = useState<{ text: string; failed?: boolean }>({ text: "" });
   const [openIds, setOpenIds] = useState<string[]>([]);
   const [recent, setRecent] = useState<{ label: string; ids: string[] }>({ label: "Recently cited", ids: [] });
@@ -58,11 +64,11 @@ export function useCite(invoke: Invoke, workspaceId: string, options: CiteOption
   useEffect(() => {
     if (!on) return;
     let live = true;
-    void openWorkIds(workspaceId).then((ids) => live && setOpenIds(ids));
-    const ids = recentWorkIds(workspaceId);
+    void finder().openWorkIds(workspaceId).then((ids) => live && setOpenIds(ids));
+    const ids = finder().recentWorkIds(workspaceId);
     if (ids.length) setRecent({ label: "Recently cited", ids });
     else
-      void recentlyAdded(invoke, workspaceId)
+      void finder().recentlyAdded(invoke, workspaceId)
         .then((found) => {
           if (!live) return;
           setWorks((w) => ({ ...Object.fromEntries(found.map((f) => [f.id, f])), ...w }));
@@ -75,14 +81,14 @@ export function useCite(invoke: Invoke, workspaceId: string, options: CiteOption
   }, [on, invoke, workspaceId]);
 
   // The citation as the document will show it, a moment after the basket changes.
-  const items = basket.map(cleanItem);
+  const items = basket.map((item) => finder().cleanItem(item));
   const itemsKey = JSON.stringify(items);
   useEffect(() => {
     if (!on || !items.length) return setPreview({ text: "" });
     let live = true;
     const timer = window.setTimeout(
       () =>
-        void previewCitation(invoke, workspaceId, items, { style: options?.style, locale: options?.locale, note: options?.styleClass === "note", documentItems: options?.documentItems })
+        void finder().previewCitation(invoke, workspaceId, items, { style: options?.style, locale: options?.locale, note: options?.styleClass === "note", documentItems: options?.documentItems })
           .then((formatted) => live && setPreview({ text: formatted }))
           .catch(() => live && setPreview({ text: "", failed: true })),
       160,
@@ -105,7 +111,7 @@ export function useCite(invoke: Invoke, workspaceId: string, options: CiteOption
       if (at >= 0) return locator ? list.map((b, i) => (i === at ? { ...b, ...patch } : b)) : list;
       return [...list, { id, ...patch }];
     });
-    say(`Added ${nameOf(id)}${locator ? `, ${locatorText(locator)}` : ""}`);
+    say(`Added ${nameOf(id)}${locator ? `, ${finder().locatorText(locator)}` : ""}`);
   };
   const remove = (id: string) => {
     setBasket((list) => list.filter((b) => b.id !== id));
@@ -125,10 +131,10 @@ export function useCite(invoke: Invoke, workspaceId: string, options: CiteOption
   const commit = (extra?: { id: string; locator?: Locator }) => {
     if (!options || committed.current) return;
     let list = items;
-    if (extra && !list.some((b) => b.id === extra.id)) list = [...list, cleanItem({ id: extra.id, ...(extra.locator ? { label: extra.locator.label, locator: extra.locator.locator } : {}) })];
+    if (extra && !list.some((b) => b.id === extra.id)) list = [...list, finder().cleanItem({ id: extra.id, ...(extra.locator ? { label: extra.locator.label, locator: extra.locator.locator } : {}) })];
     if (!list.length) return;
     committed.current = true;
-    rememberCited(
+    finder().rememberCited(
       workspaceId,
       list.map((b) => b.id),
     );
@@ -149,7 +155,7 @@ export function useCite(invoke: Invoke, workspaceId: string, options: CiteOption
     try {
       const added = await addWork(invoke, workspaceId, hit, { origin: { kind: "cite-finder", label: query ? `citation search “${query}”` : "a citation search", query: query || null } });
       web.noted(hit.key, added.sourceId);
-      if (added.source) setWorks((w) => ({ ...w, [added.sourceId]: workOf(added.source!) }));
+      if (added.source) setWorks((w) => ({ ...w, [added.sourceId]: finder().workOf(added.source!) }));
       return added.sourceId;
     } catch (e) {
       toast(`Couldn't add it: ${errorText(e)}`);
@@ -171,7 +177,7 @@ export function useDescribedWorks(cite: CiteState, ids: string[]) {
   useEffect(() => {
     if (!on || !needed.length) return;
     let live = true;
-    void describeWorks(invoke, workspaceId, needed)
+    void finder().describeWorks(invoke, workspaceId, needed)
       .then((found) => live && setWorks((w) => ({ ...w, ...Object.fromEntries(found.map((f) => [f.id, f])) })))
       .catch(() => {});
     return () => {

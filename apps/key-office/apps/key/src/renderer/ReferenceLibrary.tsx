@@ -4,7 +4,6 @@ import type { MediaSources } from "../../../../../../plugins/org.key.media/ui/ap
 import { useNavigation } from "./commands/useNavigation";
 import { pdfFinder, useFindPdfRun } from "./pdf-finder";
 import { openFile } from "./office/open";
-import { prepareReferences, preparedReferences } from "./cite";
 import { CreatorLink, TagLink, VenueLink } from "./entity-ui";
 import { ChipRow, OverflowItem, OverflowTabs, OverflowToolbar } from "@key/design-system/overflow";
 import { itemAttrs, selectItems } from "./item-ui";
@@ -38,7 +37,7 @@ import {
 import { ZoteroMark, isZoteroCollection, isZoteroSource, syncTitle, useZoteroSync } from "./zotero-marks";
 import { hasExternalDrop, importDrop, setItemDrag, sourceItem } from "./item-links";
 import { SOURCE_DRAG_TYPE, currentSelection, libraryChanged, onLibraryChanged, onLibrarySelection, selectLibrary } from "./library-nav";
-import type { Creator } from "./citation";
+import type { Creator } from "../../../../../../plugins/org.key.citations/ui/citation";
 import { Highlight, Snippet, filterTerms, hasMatch, queryPattern } from "./search-highlight";
 import SearchField, { storeFilters, type SearchFilter } from "./search-field";
 import SourceItemPage from "./SourcePage";
@@ -59,7 +58,7 @@ import { DuplicatesView, SourceMergeSheet } from "./DuplicatesView";
 import MetadataUpdateSheet from "./MetadataUpdateSheet";
 import { retractionOf, stepJournal, useHygiene } from "./library-hygiene";
 import "./reference-library.css";
-import { isBibliographyPath, openBibExport, openBibImport } from "./BiblioSheets";
+import { citationsCopy, citationsExport, useCitationsExport } from "./contributions/citations";
 import { AddSheet } from "./AddSheet";
 import { AddAddress } from "./AddAddress";
 import { readablePaths } from "./file-names";
@@ -116,6 +115,8 @@ export default function ReferenceLibrary({
   onOpenHit: (hit: OpenHit) => void;
   onOpenNote: (note: { id: string; title: string }) => void;
 }) {
+  // Export… is org.key.citations' export sheet (gone while it is off).
+  const exportSheets = useCitationsExport();
   // Media search hits and the add-by-address wording for images and video are Media's
   // (org.key.media.sources); adding a web page by address is the library's and always there.
   const media = useSeam<MediaSources>("org.key.media.sources");
@@ -138,7 +139,7 @@ export default function ReferenceLibrary({
   const [selected, setSelected] = useState<Set<string>>(new Set());
   // A drag out of the list carries the formatted references, rendered ahead (see cite.ts).
   useEffect(() => {
-    if (selected.size) prepareReferences(workspaceId, [...selected]);
+    if (selected.size) citationsCopy()?.prepareReferences(workspaceId, [...selected]);
   }, [invoke, workspaceId, selected]);
   const [focusId, setFocusId] = useState<string>();
   const [anchor, setAnchor] = useState<string>();
@@ -673,8 +674,10 @@ export default function ReferenceLibrary({
 
   const importDropped = async (data: DataTransfer) => {
     // A bibliography file opens the import sheet instead of becoming a source.
-    const bibliography = [...data.files].map((file) => bridge().pathForFile(file)).find((path) => path && isBibliographyPath(path));
-    if (bibliography) return openBibImport({ workspaceId, collectionId, paths: [bibliography] });
+    // (While org.key.citations is off there is no import sheet: the file is added as a source.)
+    const sheets = citationsExport();
+    const bibliography = sheets && [...data.files].map((file) => bridge().pathForFile(file)).find((path) => path && sheets.isBibliographyPath(path));
+    if (sheets && bibliography) return sheets.openImport({ workspaceId, collectionId, paths: [bibliography] });
     try {
       const added = await importDrop(invoke, workspaceId, data, collectionId);
       if (!added.length) return;
@@ -701,7 +704,7 @@ export default function ReferenceLibrary({
     setItemDrag(e.dataTransfer, ids.map((id) => sourceItem(byId.get(id) ?? { id, title: "", kind: "" })));
     // Dropped into another app's text, a source is its reference in the chosen style (rendered
     // when the row was pressed; a drag's data cannot wait for the host).
-    const refs = preparedReferences(workspaceId, ids);
+    const refs = citationsCopy()?.preparedReferences(workspaceId, ids);
     const cited = ids.map((id) => byId.get(id)).filter((x): x is Source => !!x);
     if (refs) {
       e.dataTransfer.setData("text/plain", refs.text);
@@ -855,7 +858,7 @@ export default function ReferenceLibrary({
               }
               onBlank={() => void newBlank()}
               onZotero={() => window.dispatchEvent(new CustomEvent("key:open-zotero"))}
-              onExport={() => openBibExport({ workspaceId, collectionId, ids: selected.size ? [...selected] : undefined })}
+              onExport={exportSheets ? () => exportSheets.open({ workspaceId, collectionId, ids: selected.size ? [...selected] : undefined }) : undefined}
             />
             </OverflowItem>
           </OverflowToolbar>
@@ -959,7 +962,7 @@ export default function ReferenceLibrary({
             isSelected={(source) => selected.has(source.id) || (!selected.size && focusId === source.id)}
             isFocused={(source) => focusId === source.id}
             onPointer={(source, e) => {
-              prepareReferences(workspaceId, [source.id]);
+              citationsCopy()?.prepareReferences(workspaceId, [source.id]);
               select(source.id, e);
             }}
             onOpen={open}
@@ -988,7 +991,7 @@ export default function ReferenceLibrary({
                 focused={row.focused}
                 zotero={zotero}
                 onPointer={(e) => {
-                  prepareReferences(workspaceId, [source.id]);
+                  citationsCopy()?.prepareReferences(workspaceId, [source.id]);
                   select(source.id, e);
                 }}
                 onOpen={() => open(source)}
@@ -1578,7 +1581,8 @@ function AddMenu({
   onFiles: () => void;
   onBlank: () => void;
   onZotero: () => void;
-  onExport: () => void;
+  /** Export… (org.key.citations' export sheet; gone while it is off). */
+  onExport?: () => void;
 }) {
   return (
     <div className="kx-add">
@@ -1604,10 +1608,14 @@ function AddMenu({
           <button onClick={onZotero}>
             <Icon name="books" size={13} /> Import from Zotero…
           </button>
-          <hr />
-          <button onClick={onExport}>
-            <Icon name="upload" size={13} /> Export…
-          </button>
+          {onExport && (
+            <>
+              <hr />
+              <button onClick={onExport}>
+                <Icon name="upload" size={13} /> Export…
+              </button>
+            </>
+          )}
         </div>
       </details>
     </div>

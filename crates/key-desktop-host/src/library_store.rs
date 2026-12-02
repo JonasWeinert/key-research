@@ -181,8 +181,8 @@ impl Library {
         // are bound (backend.rs), and reads this workspace's own lookups choice itself.
         let packages: std::sync::Arc<std::sync::OnceLock<std::sync::Weak<key_plugin::Plugins>>> = Default::default();
         let openalex = super::lookups::Lookups::new(packages.clone());
-        super::biblio_commands::start_watcher(store.clone());
-        super::export_commands::start_watcher(store.clone());
+        // Citation keys for new sources are org.key.citations' (its instance's watcher).
+        super::export_commands::start_watcher(store.clone(), packages.clone());
         super::formula_worker::start(store.clone());
         let idle = indexer.clone();
         let hygiene = super::hygiene::Hygiene::start(store.clone(), move || !idle.is_paused() && !idle.is_busy());
@@ -645,9 +645,6 @@ impl Library {
                     .or_else(|| super::hygiene::dispatch(self, command, args))
                     .or_else(|| super::linked_folders::dispatch(self, command, args, root))
                     .or_else(|| super::core_commands::dispatch(self, command, args))
-                    .or_else(|| super::cite_commands::dispatch(self, command, args))
-                    .or_else(|| super::cite_check::dispatch(self, command, args))
-                    .or_else(|| super::biblio_commands::dispatch(self, command, args, root))
                     .or_else(|| super::export_commands::dispatch(self, command, args, root))
                     .or_else(|| super::workspace_settings::dispatch(self, command, args))
                     .or_else(|| super::plugin_data_commands::dispatch(self, command, args))

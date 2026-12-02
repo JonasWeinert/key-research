@@ -2491,6 +2491,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "key-citations"
+version = "0.1.0"
+dependencies = [
+ "citationberg",
+ "key-biblio",
+ "key-cite",
+ "key-plugin",
+ "key-safe-http",
+ "key-store",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "key-cite"
 version = "0.1.0"
 dependencies = [
@@ -2530,10 +2544,9 @@ dependencies = [
  "http",
  "key-access",
  "key-actions",
- "key-biblio",
  "key-bibsync",
  "key-canvas",
- "key-cite",
+ "key-citations",
  "key-connectors",
  "key-embed",
  "key-endnote",

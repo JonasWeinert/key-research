@@ -2,6 +2,8 @@ import { TEST_WINDOW_ID, viaTabAction } from "../test-action-host";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { canShare, registerShareProvider, resetShareProviders, shareSections, type ShareAction, type ShareTarget } from "./registry";
 import { selectionTarget, targetForView } from "./share";
+// Citing goes through org.key.citations' seams (its renderer half, as the shell loads it).
+import "../../../../../../../plugins/org.key.citations/ui/index";
 
 const action = (id: string, extra: Partial<ShareAction> = {}): ShareAction => ({ id, label: id, icon: "link", run: () => {}, ...extra });
 

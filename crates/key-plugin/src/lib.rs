@@ -31,6 +31,9 @@ pub struct NativePlugin {
     /// A helper process the package runs from the host's own executable (its arguments name
     /// it): `Some(exit code)` when this process is that helper, which then exits.
     pub helper: Option<fn() -> Option<i32>>,
+    /// Actions whose command also gets the caller's workspace, as `callerWorkspaceId` (what
+    /// they make names it: a public citation link).
+    pub keep_workspace: &'static [&'static str],
 }
 
 impl NativePlugin {
@@ -264,6 +267,9 @@ fn prepare_with(plugin: &NativePlugin, specs: &[Json], name: &str, params: Json)
             Some(Json::String(id)) if !id.trim().is_empty() && id != "all" => id,
             _ => return Err(PrepareError::Invalid("workspaceId must name one workspace".into())),
         };
+        if plugin.keep_workspace.contains(&name) {
+            args.insert("callerWorkspaceId".into(), Json::String(workspace_id.clone()));
+        }
         Ok(Prepared { workspace_id, command, args: Json::Object(args) })
     })())
 }
@@ -345,12 +351,17 @@ pub fn arg<T: serde::de::DeserializeOwned>(args: &Json, name: &str) -> Result<T,
 ///     actions: { "feeds.poll" => "feeds_poll" },
 /// }
 /// ```
+///
+/// An optional `workspace: ["<action>", …]` after `actions` lists the actions whose command also
+/// gets the caller's workspace (`callerWorkspaceId`).
+/// The full form adds `helper: Some(fn)`, after `workspace: [...]`, for a package that runs a
+/// helper process from the host's executable (org.key.pdf's engine).
 #[macro_export]
 macro_rules! register {
-    (id: $id:literal, manifest: $manifest:literal, commands: [$($command:literal),* $(,)?], start: $start:path, actions: { $($action:literal => $runs:literal),* $(,)? } $(,)?) => {
-        $crate::register! { id: $id, manifest: $manifest, commands: [$($command),*], start: $start, actions: { $($action => $runs),* }, helper: None }
+    (id: $id:literal, manifest: $manifest:literal, commands: [$($command:literal),* $(,)?], start: $start:path, actions: { $($action:literal => $runs:literal),* $(,)? } $(, workspace: [$($keep:literal),* $(,)?])? $(,)?) => {
+        $crate::register! { id: $id, manifest: $manifest, commands: [$($command),*], start: $start, actions: { $($action => $runs),* }, workspace: [$($($keep),*)?], helper: None }
     };
-    (id: $id:literal, manifest: $manifest:literal, commands: [$($command:literal),* $(,)?], start: $start:path, actions: { $($action:literal => $runs:literal),* $(,)? }, helper: $helper:expr $(,)?) => {
+    (id: $id:literal, manifest: $manifest:literal, commands: [$($command:literal),* $(,)?], start: $start:path, actions: { $($action:literal => $runs:literal),* $(,)? }, workspace: [$($keep:literal),* $(,)?], helper: $helper:expr $(,)?) => {
         /// This package, for the host's generated registration list.
         pub fn plugin() -> $crate::NativePlugin {
             $crate::NativePlugin {
@@ -360,6 +371,7 @@ macro_rules! register {
                 commands: &[$($command),*],
                 start: $start,
                 helper: $helper,
+                keep_workspace: &[$($keep),*],
             }
         }
     };
@@ -384,7 +396,7 @@ mod tests {
     fn plugins() -> (tempfile::TempDir, Plugins) {
         let dir = tempfile::tempdir().unwrap();
         let store = Store::open(dir.path()).unwrap();
-        let plugin = NativePlugin { id: "org.key.echo", manifest: MANIFEST, actions: &[("echo.say", "echo_say")], commands: &["echo_"], start, helper: None };
+        let plugin = NativePlugin { id: "org.key.echo", manifest: MANIFEST, actions: &[("echo.say", "echo_say")], commands: &["echo_"], start, helper: None, keep_workspace: &[] };
         (dir, Plugins::new(vec![plugin], Host::new(store)))
     }
 

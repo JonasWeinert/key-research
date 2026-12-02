@@ -25,7 +25,7 @@ import { MAX_RENDER_BYTES } from "@key-reader/performance/render-budget";
 import { Icon } from "../icons";
 import { bridge, type Invoke } from "../library-api";
 import { toast } from "../item-actions";
-import { CiteFinder } from "../cite-finder/CiteFinder";
+import { useCitationsFinder } from "../contributions/citations";
 import { hostIntegration, type PickRequest } from "./integration";
 import { DocumentWorkCard, WorkCards } from "./work-card";
 import { DOCUMENT_REVEAL_EVENT, revealInDeck, revealInDocument, takeDocumentReveal, type DocumentPlace } from "./reveal";
@@ -468,6 +468,12 @@ function FinderFor({ request, invoke, workspaceId, onDone }: { request: PickRequ
     return () => void window.setTimeout(() => mounts.current === mount && settle(null));
   }, []);
   const { options } = request;
+  // org.key.citations' finder (integration.ts asks only while it is on; turned off meanwhile, nothing is inserted).
+  const CiteFinder = useCitationsFinder()?.CiteFinder;
+  useEffect(() => {
+    if (!CiteFinder) settle(null);
+  }, [CiteFinder]);
+  if (!CiteFinder) return null;
   return (
     <CiteFinder
       invoke={invoke}

@@ -106,18 +106,18 @@ it("runs its sync as the scheduler's job, asks for a run when a window gets focu
 
 it("keeps citation keys, which are the core citations plugin's, while it is off", async () => {
   await kernelPlugins.setEnabled({ pluginId: ID, enabled: false });
-  expect(contributedSettingsSections("workspace", "citations").map((s) => s.id)).toEqual(["workspace.citations.keys"]);
+  expect(contributedSettingsSections("workspace", "citations").map((s) => s.id)).toEqual(["workspace.citations.style", "workspace.citations.keys"]);
   expect(seam("org.key.citations.keys")).toBeDefined();
   expect(seam("org.key.citations.export")).toBeDefined();
   await kernelPlugins.setEnabled({ pluginId: ID, enabled: true });
-  expect(contributedSettingsSections("workspace", "citations").map((s) => s.id)).toEqual(["workspace.citations.keys", "workspace.citations.autoexport"]);
+  expect(contributedSettingsSections("workspace", "citations").map((s) => s.id)).toEqual(["workspace.citations.style", "workspace.citations.keys", "workspace.citations.autoexport"]);
 });
 
 it("offers the export sheet's \"Keep exported…\" only while it is on", async () => {
   const React = await import("react");
   const { act } = React;
   const { createRoot } = await import("react-dom/client");
-  const { BiblioSheets, openBibExport } = await import("../../../apps/key-office/apps/key/src/renderer/BiblioSheets");
+  const { BiblioSheets, openBibExport } = await import("../../org.key.citations/ui/BiblioSheets");
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   const container = document.createElement("div");
   document.body.append(container);

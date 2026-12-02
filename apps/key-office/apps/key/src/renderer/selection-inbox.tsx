@@ -16,7 +16,7 @@ import { pdfFinder, useFindPdfRun, usePdfFinder } from "./pdf-finder";
 import { inboxChanged as feedsChanged } from "./inbox-events";
 import type { InboxItem } from "./inbox-events";
 import { libraryChanged } from "./library-nav";
-import { renderCitations, writeRichClipboard } from "./cite";
+import { requireCitations, useCitationsCopy } from "./contributions/citations";
 import { workspaceSettings } from "./workspace-settings-api";
 import { selectionActionsFor, useSelectionActions, type SelectionContext, type SelectionGroup } from "./selection-actions";
 import { ActionButton, selectionActionButtons, SelectionCharts, SelectionFacts, SelectionFrame, errorText, plural, useNotice, useOverview, type Count, type Fact, type OverviewYears } from "./selection-frame";
@@ -188,6 +188,8 @@ export function InboxSelection({ invoke, workspaceId, ids, loaded, onTriage, onD
     }
   };
 
+  // Copying references is org.key.citations' (gone while it is off).
+  const citationsOn = !!useCitationsCopy();
   const copyReferences = () => void attempt("Copying references…", () => copyWorkReferences(workspaceId, ids));
   const copyBibtex = () => void attempt("Copying BibTeX…", () => copyWorkBibtex(workspaceId, ids));
   if (actions) actions.current = { add: () => void addAll() };
@@ -315,12 +317,16 @@ export function InboxSelection({ invoke, workspaceId, ids, loaded, onTriage, onD
           </p>
         )}
         {selectionActionsFor(ctx, "metadata").length > 0 && <div className="kx-selection-buttons">{actionButtons("metadata")}</div>}
-        <h3>Cite and export</h3>
-        <div className="kx-selection-buttons">
-          <ActionButton icon="quote" label="Copy references" onClick={copyReferences} />
-          <ActionButton icon="copy" label="Copy BibTeX" onClick={copyBibtex} />
-          {actionButtons("cite")}
-        </div>
+        {citationsOn && (
+          <>
+            <h3>Cite and export</h3>
+            <div className="kx-selection-buttons">
+              <ActionButton icon="quote" label="Copy references" onClick={copyReferences} />
+              <ActionButton icon="copy" label="Copy BibTeX" onClick={copyBibtex} />
+              {actionButtons("cite")}
+            </div>
+          </>
+        )}
         <h3>Organise</h3>
         <div className="kx-selection-buttons">
           <ActionButton
@@ -363,6 +369,7 @@ function FoundBy({ items, total }: { items: { label: string; value: number }[]; 
 /** Copies the works' references in the citation style (as rich text); answers what it did. */
 export async function copyWorkReferences(workspaceId: string, ids: string[]) {
   const works = await libraryAction("library.inbox.works", { workspaceId, ids });
+  const { renderCitations, writeRichClipboard } = requireCitations();
   const out = await renderCitations(workspaceId, { sources: works, ids, bibliography: true });
   const entries = out.bibliography?.entries ?? [];
   if (!entries.length) throw new Error("There is nothing to cite in these works");
@@ -373,7 +380,7 @@ export async function copyWorkReferences(workspaceId: string, ids: string[]) {
 /** Copies the works as BibTeX, keyed by the library's citation key pattern. */
 export async function copyWorkBibtex(workspaceId: string, ids: string[]) {
   const works = await libraryAction("library.inbox.works", { workspaceId, ids });
-  await writeRichClipboard({ text: await libraryAction("library.bibliography.copy", { workspaceId, sources: works, format: "bibtex" }) });
+  await requireCitations().writeRichClipboard({ text: await libraryAction("library.bibliography.copy", { workspaceId, sources: works, format: "bibtex" }) });
   return `Copied BibTeX for ${plural(works.length, "work")}`;
 }
 
