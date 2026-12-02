@@ -59,6 +59,16 @@
         "class": "visible"
       },
       {
+        "command": "global_search",
+        "class": "interactive",
+        "slow": true
+      },
+      {
+        "command": "global_search_page",
+        "class": "interactive",
+        "slow": true
+      },
+      {
         "command": "search_index_run",
         "class": "background"
       }
@@ -566,10 +576,7 @@
     "crates": [
       "key-search",
       "key-index",
-      "key-embed",
-      "key-processing",
-      "key-semantic-search",
-      "opendataloader-pdf-rs"
+      "key-embed"
     ],
     "commands": [
       "search"
