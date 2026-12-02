@@ -3,9 +3,14 @@ import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import SourcePage from "./SourcePage";
-import { loadNoteEditor } from "./note-editor";
+import { loadNoteEditor } from "../../../../../../plugins/org.key.notes/ui/note-editor";
 import { createActionSpecimenHost, specimenSources, specimenWorkspace } from "./action-specimen-model";
 import type { Invoke } from "./library-api";
+import { bridge } from "./library-api";
+import { provideSeam } from "./contributions/seams";
+
+// org.key.metadata's lookups, as its package provides them (plugins/org.key.metadata/ui/index.tsx).
+provideSeam("org.key.metadata", "org.key.metadata.lookups", { action: (name: string, params: Record<string, unknown>) => bridge().action(name, params) });
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let container: HTMLDivElement, root: Root;

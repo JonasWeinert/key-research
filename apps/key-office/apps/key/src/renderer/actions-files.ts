@@ -1,13 +1,10 @@
-/** Item 13: typed contracts for files, terminals, media, import and citations. Each entry
- * mirrors a Rust spec in crates/key-actions; calls go through `libraryAction`. */
-import type { Revision, TextWindow, Encoding } from "./files/file-controller";
-import type { TerminalPoll } from "./files/terminal-controller";
-import type { RunResult } from "./files/run-controller";
-import type { RunPlanResult } from "./files/RunControl";
-import type { TableData } from "./files/DelimitedTable";
-import type { LinkedEntries, LinkedFile, LinkedFolder } from "./linked-files";
+/** Item 13: typed contracts for documents, workspace entries, the source move, file names,
+ * import and citations. Each entry mirrors a Rust spec in crates/key-actions; calls go through
+ * `libraryAction`. Linked folders, their files and terminals are org.key.files' (its ui/actions.ts). */
+import type { LinkedFile, LinkedFolder } from "../../../../../../plugins/org.key.files/ui/api";
 import type { ConflictProposal, MoveResult } from "./source-move";
 import type { SourceEntry } from "./EntryTools";
+import type { NoteCheckIssue } from "../../../../../../plugins/org.key.notes/ui/api";
 export type { LibraryActionContract } from "./actions-library";
 
 /** Zotero's import options (key-zotero ImportOptions). */
@@ -15,30 +12,8 @@ interface ZoteroOptions { dataDir?: string | null; collections?: string[] | null
 
 declare module "./actions-library" {
   interface LibraryActionContract {
-    "library.file.text.read": [{ id: string; offset?: number | null; limit?: number | null; expected?: Revision | null }, TextWindow];
-    "library.file.text.save": [{ id: string; text: string; encoding: Encoding; expected: Revision }, Revision];
-    "library.file.table.read": [{ id: string; delimiter: "csv" | "tsv" }, TableData];
-    "library.file.run.plan": [{ id: string; refresh?: boolean | null; environmentId?: string | null }, RunPlanResult];
-    "library.file.run": [{ id: string; environmentId?: string | null }, RunResult];
-    "library.file.environments": [{ folderId: string; dir?: string | null; refresh?: boolean | null }, { environments: { id: string; title: string }[]; refreshing: boolean }];
-    "library.terminal.open": [{ folderId: string; dir?: string | null; cols?: number | null; rows?: number | null }, { session: number }];
-    "library.terminal.input": [{ session: number; text: string }, null];
-    "library.terminal.resize": [{ session: number; cols: number; rows: number }, null];
-    "library.terminal.poll": [{ session: number }, TerminalPoll];
-    "library.terminal.close": [{ session: number }, null];
-    // 13b: linked folders, documents, workspace entries and the source move.
-    "library.folder.list": [Record<string, never>, LinkedFolder[]];
-    "library.folder.link": [{ path: string }, LinkedFolder];
-    "library.folder.set": [{ id: string; tracked?: boolean | null; indexed?: boolean | null }, LinkedFolder];
-    "library.folder.unlink": [{ id: string }, unknown];
-    "library.folder.sync": [{ id: string; paths?: string[] | null }, Record<string, unknown>];
-    "library.folder.entries": [{ folderId: string; dir?: string | null }, LinkedEntries];
-    "library.file.get": [{ id: string }, LinkedFile | null];
-    "library.file.at": [{ folderId: string; path: string }, LinkedFile];
-    "library.file.read": [{ id: string }, { file: LinkedFile; text: string }];
-    "library.file.write": [{ id: string; text: string; expectedMtime?: number | null }, LinkedFile];
-    "library.file.prioritize": [{ id: string }, boolean];
-    "library.file.openPdf": [{ id: string }, { id: string }];
+    // 13b: documents, workspace entries and the source move.
+    "library.document.get": [{ id: string }, LinkedFile | null];
     "library.document.file": [{ path: string }, { id?: string; name: string; absPath: string } | null];
     "library.document.moved": [{ from: string; to: string }, unknown];
     "library.document.source": [{ path: string }, { id: string; title: string; primary: boolean } | null];
@@ -73,14 +48,7 @@ declare module "./actions-library" {
     "library.export.markdown.render": [{ ids?: string[] | null; collectionId?: string | null; path?: string | null }, unknown];
     "library.export.markdown.status": [Record<string, never>, unknown];
     "library.export.markdown.restore": [{ ids?: string[] | null }, unknown];
-    // 13d: media sources and web/media imports.
-    "library.media.get": [{ id: string }, import("./media-types").MediaState];
-    "library.media.save": [{ id: string; media: object }, { saved: true }];
-    "library.media.annotations": [{ id: string; upserts: object[]; deleted: string[] }, { saved: true }];
-    "library.media.parseCaptions": [{ text: string }, import("./media-types").Cue[]];
-    "library.media.parseAnchor": [{ fragment: string }, import("./media-types").MediaAnchor];
-    "library.media.link": [{ id: string; anchor: object }, string];
-    "library.media.importFile": [{ path: string; title?: string | null; collectionId?: string | null }, import("./library-api").Source];
+    // 13d: web and media address imports (a media source's own actions are org.key.media's).
     "library.source.importUrl": [{ url: string; title?: string | null; collectionId?: string | null }, import("./library-api").Source];
     "library.web.clipImport": [{ url: string; html?: string | null; htmlPath?: string | null }, import("./library-api").Source];
     "library.web.metadata": [{ url: string; html?: string | null; htmlPath?: string | null }, Record<string, unknown>];
@@ -113,7 +81,7 @@ declare module "./actions-library" {
     "library.cite.styles": [Record<string, never>, import("./cite").StyleList];
     "library.cite.installStyle": [{ xml?: string | null; url?: string | null }, import("./cite").StyleSummary];
     "library.cite.removeStyle": [{ id: string }, { removed: boolean }];
-    "library.cite.check": [{ style?: string | null; locale?: string | null; citations?: unknown[] | null; bibliographyIds?: string[] | null }, { issues: import("./note-editor").NoteCheckIssue[] }];
+    "library.cite.check": [{ style?: string | null; locale?: string | null; citations?: unknown[] | null; bibliographyIds?: string[] | null }, { issues: NoteCheckIssue[] }];
     "library.cite.citedIn": [{ id: string }, { items: import("./LinkedFrom").CitedIn[] }];
     // 13g: reference managers and file imports (results cast by their views).
     "library.zotero.preview": [ZoteroOptions, unknown];

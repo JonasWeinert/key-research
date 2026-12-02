@@ -9,6 +9,7 @@
 // meeting a criterion (evidence with its place) and the record excluded. "List" pages through
 // every record with filters, labels and batch decisions; "Full texts" gathers the PDFs;
 // "Conflicts" is the queue of disagreements.
+import { useSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
 import { shellUi } from "../../../apps/key-office/apps/key/src/renderer/actions-shell";
 import { libraryAction } from "../../../apps/key-office/apps/key/src/renderer/actions-library";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -144,6 +145,8 @@ interface Passage {
 
 function SingleRecord(props: StageProps & { stage: Stage; filter: string; focus?: string; onFocused: () => void }) {
   const { api, summary, viewer, stage, filter, active, notify, onChanged } = props;
+  // AI suggestions need org.key.ai: while it is off the button is not drawn.
+  const aiOn = !!useSeam("org.key.ai.assist");
   const protocol = summary.protocol;
   const rule = protocol.rules[stage];
   const autoAdvance = protocol.rules.autoAdvance !== false;
@@ -637,7 +640,7 @@ function SingleRecord(props: StageProps & { stage: Stage; filter: string; focus?
         <textarea ref={noteRef} value={note} rows={2} placeholder="Why, or what to check" onChange={(e) => setNote(e.target.value)} onKeyDown={(e) => e.key === "Escape" && e.currentTarget.blur()} />
       </label>
       <Labels {...props} view={view} keys={labelKeys} onToggle={toggleLabel} />
-      {summary.protocol.rules.aiAssist && (
+      {summary.protocol.rules.aiAssist && aiOn && (
         <Btn
           small
           icon="sparkle"

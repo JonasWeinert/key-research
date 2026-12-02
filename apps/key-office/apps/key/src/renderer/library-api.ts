@@ -1,4 +1,5 @@
 // Types and helpers for the workspace library (`store_*` host commands).
+import type { ModelsListing } from "../../../../../../plugins/org.key.ai/ui/api";
 import type { CitableSource, Creator } from "./citation";
 import type { IconName } from "./icons";
 import type { ActionCatalogue } from "../shared/actions";
@@ -382,8 +383,8 @@ export interface LibraryStatus {
   enrichment?: number;
   /** Older PDFs identified and looked up in the background, behind everything else. */
   backfill?: { identify: number; lookup: number };
-  /** On-device models (models-ui.tsx): state, progress and disk use. */
-  models?: import("./models-ui").ModelsListing;
+  /** On-device models (org.key.ai's models-ui.tsx): state, progress and disk use. */
+  models?: ModelsListing;
 }
 
 export type Theme = "system" | "light" | "dark";
@@ -695,3 +696,22 @@ export function snippetParts(snippet: string): { text: string; match: boolean }[
     part.startsWith("[[") ? { text: part.slice(2, -2), match: true } : { text: part, match: false },
   );
 }
+
+/** A source flagged as retracted (or under an expression of concern) the user has not dismissed. */
+export function retractionOf(source: Pick<Source, "retracted"> & { retractionKind?: string | null; retractionDismissed?: number | null }) {
+  if (source.retractionDismissed) return undefined;
+  if (source.retracted === 1) return source.retractionKind === "withdrawal" ? "Withdrawn" : "Retracted";
+  if (source.retractionKind === "withdrawal") return "Withdrawn";
+  if (source.retractionKind === "expression_of_concern") return "Expression of concern";
+  return undefined;
+}
+
+export const NOTICE_LABEL: Record<string, string> = {
+  retraction: "Retraction notice",
+  withdrawal: "Withdrawal notice",
+  expression_of_concern: "Expression of concern",
+  correction: "Correction",
+  erratum: "Erratum",
+  corrigendum: "Corrigendum",
+  partial_retraction: "Partial retraction",
+};

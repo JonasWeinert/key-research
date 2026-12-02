@@ -12,7 +12,7 @@ import type { ReactNode } from "react";
 import { ItemBody, ItemHeader, useItemInfo } from "./item-ui";
 import { shellContext, type ItemInfo } from "./item-actions";
 import { creatorName, itemTypeLabel, type Invoke, type Source } from "./library-api";
-import type { ItemLink } from "./note-editor";
+import type { ItemLink } from "./item-link";
 import { useThumbnail } from "./thumbnails";
 import { Icon } from "./icons";
 import "./item-detail.css";

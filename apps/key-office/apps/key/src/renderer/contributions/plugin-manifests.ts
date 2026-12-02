@@ -6,10 +6,14 @@ import type { Manifest } from "@key/plugin-api";
 
 export type PluginManifest = Pick<Manifest, "id" | "name" | "version" | "publisher" | "description" | "layer" | "dependencies" | "permissions" | "contributes" | "owns">;
 
+const packaged = import.meta.glob<PluginManifest>("../../../../../../../plugins/org.key.*/manifest.json", { eager: true, import: "default" });
 const files = {
   ...import.meta.glob<PluginManifest>("../../../../../../../plugins/first-party/*.json", { eager: true, import: "default" }),
-  ...import.meta.glob<PluginManifest>("../../../../../../../plugins/org.key.*/manifest.json", { eager: true, import: "default" }),
+  ...packaged,
 };
+
+/** The plugins that are packages (plugins/<id>/), moved with their disable handling. */
+export const packagedPlugins: ReadonlySet<string> = new Set(Object.values(packaged).map((m) => m.id));
 
 /** A plugin package's source files, relative to plugins/<id>/: what the package owns, as
  *  `owns.paths` names it for the areas not moved yet. The builds, dev server and test runs write

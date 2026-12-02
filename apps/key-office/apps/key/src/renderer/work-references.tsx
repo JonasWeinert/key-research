@@ -2,13 +2,17 @@
 // bibliography and OpenAlex's: works in the library link to their page; the others are
 // faint, with Add to put them in the library in one click. Related works come from OpenAlex
 // when asked for and are not stored. OpenAlex lookups show a skeleton while they run and are
-// retried quietly while OpenAlex is rate limited or unreachable.
+// retried quietly while OpenAlex is rate limited or unreachable. Those lookups are
+// org.key.metadata's (the seam `org.key.metadata.lookups`): while it is off the list shows what
+// was stored and asks OpenAlex nothing.
 import { useState } from "react";
 import { useRetryingLookup } from "@key-reader/pdfjs/use-retrying-lookup";
 import { Icon } from "./icons";
 import type { Invoke, OpenAlexExtra, SourceGraph } from "./library-api";
 import { SourceListItem, type ListWork } from "./source-list";
 import "./entity.css";
+import { useSeam } from "./contributions/seams";
+import type { MetadataLookups } from "../../../../../../plugins/org.key.metadata/ui/api";
 
 const SHOWN = 12;
 
@@ -17,8 +21,9 @@ type Work = ListWork;
 export function WorkReferences({ invoke, workspaceId, sourceId, graph, hasWork, onChanged }: { invoke: Invoke; workspaceId: string; sourceId: string; graph: SourceGraph; hasWork: boolean; onChanged: () => void }) {
   const [all, setAll] = useState(false);
   const [askedExtra, setAskedExtra] = useState(false);
-  const [extraLookup, retryExtra] = useRetryingLookup<OpenAlexExtra>(askedExtra ? sourceId : null, () =>
-    invoke<OpenAlexExtra>("store_openalex_extra", { kind: "source", id: sourceId }, workspaceId),
+  const lookups = useSeam<MetadataLookups>("org.key.metadata.lookups");
+  const [extraLookup, retryExtra] = useRetryingLookup<OpenAlexExtra>(askedExtra && lookups ? sourceId : null, () =>
+    lookups!.action("metadata.citationsByYear.get", { kind: "source", id: sourceId, workspaceId }),
   );
   const extra = extraLookup.status === "ready" ? extraLookup.value : undefined;
   // Added from here: the chooser offers this source's collections (add-from-source.tsx).
@@ -26,8 +31,8 @@ export function WorkReferences({ invoke, workspaceId, sourceId, graph, hasWork, 
   // Cited works whose titles the source's own lookup could not fetch (OpenAlex was busy) are
   // asked for while the list is on screen, and show a placeholder line until they arrive.
   const untitled = graph.references.filter((r) => r.origin === "openalex" && r.title == null && !r.text).length;
-  const [titles] = useRetryingLookup<{ filled: number; remaining: number }>(untitled ? `${sourceId}:${untitled}` : null, async () => {
-    const result = await invoke<{ filled: number; remaining: number }>("store_openalex_cited", { id: sourceId }, workspaceId);
+  const [titles] = useRetryingLookup<{ filled: number; remaining: number }>(untitled && lookups ? `${sourceId}:${untitled}` : null, async () => {
+    const result = await lookups!.action("metadata.cited.fill", { id: sourceId, workspaceId });
     onChanged();
     return result;
   });
@@ -69,7 +74,7 @@ export function WorkReferences({ invoke, workspaceId, sourceId, graph, hasWork, 
           </ul>
         </section>
       )}
-      {hasWork && (
+      {hasWork && lookups && (
         <section className="kx-page-section" aria-label="Related works">
           {!askedExtra ? (
             <button className="kx-page-action" onClick={() => setAskedExtra(true)}>

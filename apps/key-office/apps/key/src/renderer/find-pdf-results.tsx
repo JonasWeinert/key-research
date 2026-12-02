@@ -4,7 +4,8 @@
 import { useState } from "react";
 import { Icon } from "./icons";
 import { browseForPdf, clearFindPdfResults, settleFindPdfRow, useFindPdfResults } from "./find-pdf";
-import { saveSourceWebPage } from "./source-web-page";
+import type { WebReaderSeam } from "../../../../../../plugins/org.key.web/ui/api";
+import { seam } from "./contributions/seams";
 import { hintText } from "./help-content";
 import type { Invoke } from "./library-api";
 import "./find-pdf.css";
@@ -18,7 +19,11 @@ export function FindPdfResultsList({ invoke, workspaceId }: { invoke: Invoke; wo
     setBusy(id);
     try {
       // The copy kept when the page was opened from here, else the page loaded again.
-      await invoke("find_pdf_page_save", { sourceId: id }, workspaceId).catch(() => saveSourceWebPage(invoke, workspaceId, id));
+      await invoke("find_pdf_page_save", { sourceId: id }, workspaceId).catch((error) => {
+        const reader = seam<WebReaderSeam>("org.key.web.reader");
+        if (!reader) throw error;
+        return reader.saveSourceWebPage(invoke, workspaceId, id);
+      });
       settleFindPdfRow(id);
     } catch (e) {
       setErrors((all) => ({ ...all, [id]: String(e).replace(/^Error: /, "") }));

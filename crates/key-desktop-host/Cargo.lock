@@ -2543,7 +2543,11 @@ dependencies = [
  "key-fill",
  "key-index",
  "key-library",
+ "key-linked-files",
+ "key-media",
+ "key-metadata",
  "key-models",
+ "key-notes",
  "key-pdf-core",
  "key-pdf-runtime",
  "key-pdfium",
@@ -2554,7 +2558,6 @@ dependencies = [
  "key-review",
  "key-safe-http",
  "key-scheduler",
- "key-scholar-access",
  "key-semantic-search",
  "key-store",
  "key-zotero",
@@ -2671,6 +2674,42 @@ dependencies = [
 ]
 
 [[package]]
+name = "key-linked-files"
+version = "0.1.0"
+dependencies = [
+ "key-files",
+ "key-plugin",
+ "key-store",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "key-media"
+version = "0.1.0"
+dependencies = [
+ "key-plugin",
+ "key-store",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "key-metadata"
+version = "0.1.0"
+dependencies = [
+ "key-favicons",
+ "key-plugin",
+ "key-reference",
+ "key-safe-http",
+ "key-store",
+ "serde",
+ "serde_json",
+ "url",
+]
+
+[[package]]
 name = "key-models"
 version = "0.1.0"
 dependencies = [
@@ -2679,6 +2718,16 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "url",
+]
+
+[[package]]
+name = "key-notes"
+version = "0.1.0"
+dependencies = [
+ "key-plugin",
+ "key-store",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -2786,13 +2835,6 @@ dependencies = [
  "key-plugin-api",
  "serde",
  "serde_json",
-]
-
-[[package]]
-name = "key-scholar-access"
-version = "0.1.0"
-dependencies = [
- "url",
 ]
 
 [[package]]

@@ -1,12 +1,15 @@
 import { shellUi } from "./actions-shell";
+import type { WebReaderSeam } from "../../../../../../plugins/org.key.web/ui/api";
+import { seam } from "./contributions/seams";
 import { libraryAction } from "./actions-library";
+import type { MediaAnchor, MediaSources } from "../../../../../../plugins/org.key.media/ui/api";
 // How notes reach the library: find sources for @-links and embeds, describe them for
 // cards and quotes, and open them (at a page when a quote has one).
 import { noteCitationFinder } from "./cite-finder/lazy";
 import { openFile } from "./office/open";
-import { retractionOf } from "./library-hygiene";
+import { retractionOf } from "./library-api";
 import { bridge, shortCreators, type Invoke, type Source, type SourcePage } from "./library-api";
-import type { ItemLink, NoteCheckIssue, NoteCiteRequest, NoteCiteResult, NoteMediaHost, SourceRef } from "./note-editor";
+import type { ItemLink, NoteCheckIssue, NoteCiteRequest, NoteCiteResult, NoteMediaHost, SourceRef } from "../../../../../../plugins/org.key.notes/ui/note-editor";
 import type { Found } from "./unified-search";
 import { noteHeadings, splitHeadingQuery } from "./heading-anchors";
 
@@ -68,7 +71,7 @@ export function noteSources(invoke: Invoke, workspaceId: string) {
   const media: NoteMediaHost = {
     save: async (file) => {
       const bytes = new Uint8Array(await file.arrayBuffer());
-      const saved = await invoke<{ src: string }>("store_media_save", { name: file.name || null, mime: file.type || null, __binary: bytes }, workspaceId);
+      const saved = await invoke<{ src: string }>("store_note_image_save", { name: file.name || null, mime: file.type || null, __binary: bytes }, workspaceId);
       return saved.src;
     },
     url: (src) => (/^media\/[0-9a-f]+\.[a-z0-9]+$/.test(src) ? `key-media://${workspaceId.toLowerCase()}/${src.slice("media/".length)}` : src),
@@ -145,9 +148,12 @@ export function noteSources(invoke: Invoke, workspaceId: string) {
         const source = await load(id);
         if (!source) return;
         if(source.kind==="image"||source.kind==="video") {
-          const {openMediaSource,focusMediaSource}=await import("./media-open");
-          if(annotationId){const annotations=await libraryAction("annotation.highlight.list",{workspaceId,hash:source.id}) as unknown as {id:string;anchor:import("./media-types").MediaAnchor}[];const annotation=annotations.find(a=>a.id===annotationId);if(annotation?.anchor&&(annotation.anchor.kind==="time"||annotation.anchor.kind==="region"))focusMediaSource(workspaceId,source.id,annotation.anchor);}
-          await openMediaSource(workspaceId,source.id,undefined,source.title);
+          // Media opens it (at the annotation's time or region); while Media is off, the
+          // source opens as a plain source ("Open with Media").
+          const media=seam<MediaSources>("org.key.media.sources");
+          if(!media){await shellUi.openContent({section:"source",workspaceId,sourceId:source.id,title:source.title||"Media"});return;}
+          if(annotationId){const annotations=await libraryAction("annotation.highlight.list",{workspaceId,hash:source.id}) as unknown as {id:string;anchor:MediaAnchor}[];const annotation=annotations.find(a=>a.id===annotationId);if(annotation?.anchor&&(annotation.anchor.kind==="time"||annotation.anchor.kind==="region"))media.focus(workspaceId,source.id,annotation.anchor);}
+          await media.open(workspaceId,source.id,undefined,source.title);
         } else if (source.filePath && source.kind === "pdf") {
           const documentHash = source.fileHash ?? source.id;
           const key = (window as unknown as { key: { openSource: OpenSource; tabAction(action: string, payload?: unknown): Promise<unknown> } }).key;
@@ -163,10 +169,9 @@ export function noteSources(invoke: Invoke, workspaceId: string) {
           });
           // A place in the PDF (a highlight or a quoted page): scroll there and light it up.
           if (page !== undefined || annotationId) await shellUi.readerFocus({ workspaceId, documentHash, page, annotationId, text: quote });
-        } else if (source.filePath && source.kind === "web") {
-          // A saved web page opens in its reader, at the highlight or the quoted passage.
-          const { openWebPage } = await import("./web-page-open");
-          await openWebPage(workspaceId, source.id, { annotationId, text: quote }, source.title);
+        } else if (source.filePath && source.kind === "web" && seam<WebReaderSeam>("org.key.web.reader")) {
+          // A saved web page opens in its reader (org.key.web), at the highlight or the quoted passage.
+          await seam<WebReaderSeam>("org.key.web.reader")!.openWebPage(workspaceId, source.id, { annotationId, text: quote }, source.title);
         } else if (source.filePath) await openFile(source.filePath, workspaceId);
         else if (source.url || source.doi) window.open(source.url || `https://doi.org/${source.doi}`, "_blank");
       })();

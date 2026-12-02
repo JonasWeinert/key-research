@@ -5,20 +5,17 @@ mod native_process;
 mod scholarly_resolver;
 #[path = "media_fetch.rs"]
 mod media_fetch;
-#[path = "site_icons.rs"]
-mod site_icons;
+#[path = "lookups.rs"]
+pub(crate) mod lookups;
 #[path = "media_commands.rs"]
-mod media_commands;
+pub(crate) mod media_commands;
 #[path = "browser_preview.rs"]
 mod browser_preview;
 #[path = "library_store.rs"]
 mod library_store;
-#[path = "file_run.rs"]
-mod file_run;
-#[path = "file_terminal.rs"]
-mod file_terminal;
-#[path = "file_commands.rs"]
-mod file_commands;
+/// What org.key.media's host tests reach (plugins/org.key.media/tests/host.rs).
+#[cfg(test)]
+pub(crate) use library_store::read_captions;
 #[path = "linked_folders.rs"]
 mod linked_folders;
 #[path = "cite_commands.rs"]
@@ -31,8 +28,8 @@ mod core_commands;
 mod biblio_commands;
 #[path = "export_commands.rs"]
 mod export_commands;
-#[path = "openalex.rs"]
-mod openalex;
+#[path = "entity_commands.rs"]
+mod entity_commands;
 #[path = "hygiene.rs"]
 mod hygiene;
 #[path = "workspace_settings.rs"]
@@ -3200,9 +3197,10 @@ impl Host {
             .provide("web.identifiers", seams::web_identifiers(web.clone()))
             .provide("library.files", seams::library_files(library.clone(), root.clone()))
             .provide("library.add", seams::library_add(web.clone(), library.clone(), root.clone()))
-            .provide("library.indexer", seams::indexer(library.indexer.clone()))
-            .provide("metadata.openalex", seams::metadata_openalex(library.clone()))
-            .provide("metadata.scholarAccess", seams::scholar_access(web.clone()))
+            .provide("library.indexer", seams::indexer(library.indexer.clone(), library.store.clone()))
+            .provide("metadata.openalex", seams::metadata_openalex(library.openalex.clone()))
+            .provide("library.events", seams::library_events())
+            .provide("metadata.scholarAccess", seams::scholar_access(web.clone(), library.openalex.clone()))
             .provide("literature.runs", seams::literature_runs(runs_from.clone()))
             .provide("bibtex.records", seams::bibtex_records())
             .provide("scheduler.jobs", seams::scheduler_jobs())
@@ -3211,6 +3209,11 @@ impl Host {
             .provide("scheduler.usage", seams::usage());
         let plugins = Arc::new(key_plugin::Plugins::new(plugins::first_party(), packages));
         let _ = runs_from.set(Arc::downgrade(&plugins));
+        let _ = library.packages.set(Arc::downgrade(&plugins));
+        // org.key.metadata's worker starts with the host (and nothing while it is off).
+        library.openalex.wake();
+        let pdfs = library.openalex.clone();
+        let _ = web.direct_pdf.set(Box::new(move |url: &str| pdfs.direct_pdf(url)));
         let host = Self {
             root,
             library,
@@ -3427,9 +3430,6 @@ impl Host {
         if let Some(result) = tokio::task::block_in_place(|| web_reflow_commands::dispatch(&self.library, command, args)) {
             return Some(result);
         }
-        if let Some(result) = tokio::task::block_in_place(|| file_commands::dispatch(&self.library, command, args)) {
-            return Some(result);
-        }
         // The source move (source_move.rs) is the library's too.
         if command.starts_with("store_") || command.starts_with("source_") {
             let library = &self.library;
@@ -3500,8 +3500,7 @@ impl Host {
         &self.plugins
     }
     pub fn can_suspend(&self) -> bool {
-        self.library.file_terminals.is_empty()
-            && !self.library.indexer.is_busy()
+        !self.library.indexer.is_busy()
             && !self.plugins.busy()
             && self.imports.is_empty()
             && self
@@ -3560,21 +3559,24 @@ impl Host {
             headers,
             body: &body,
         };
-        // A note's image arrives as bytes (pasted or dropped) rather than JSON. A media
-        // source's state (`{id, media}`, captions imported in its reader) is key-store's.
-        if command == "store_media_save" && args.get("media").is_none() {
+        // A note's image arrives as bytes (pasted or dropped) rather than JSON and is kept by
+        // the library's store for the notes (`media/<sha256>.<ext>`), whether Media is on or
+        // off. A media source's state (`store_media_save` with `media`) is org.key.media's.
+        if command == "store_note_image_save" {
             return self.library.save_media(args, binary, &self.root);
         }
         if command == "file_text_save" && !binary.is_empty() {
             let args = serde_json::from_slice(binary).map_err(|e| e.to_string())?;
-            return tokio::task::block_in_place(|| file_commands::dispatch(&self.library, command, &args))
-                .unwrap_or_else(|| Err(format!("Unknown Key command: {command}")));
+            // org.key.files' save, with its text in the binary frame.
+            return tokio::task::block_in_place(|| self.plugins.dispatch(command, &args))
+                .unwrap_or_else(|| Err(format!("Unknown Key command: {command}")))
+                .map(Output::Json);
         }
         if command == "web_clip_save" {
             return tokio::task::block_in_place(|| browser_preview::save(&self.library, &self.web, args).and_then(json_output));
         }
         if command == "web_clip_preview" {
-            return tokio::task::block_in_place(|| browser_preview::preview(&self.library.store, &self.web, args).and_then(json_output));
+            return tokio::task::block_in_place(|| browser_preview::preview(&self.library.store, &self.web, Some(&self.library.openalex), args).and_then(json_output));
         }
         // A package's `web_*` commands (org.key.access's) are its own, answered below.
         if command.starts_with("web_") && !self.plugins.claims(command) {
@@ -3593,6 +3595,10 @@ impl Host {
         if command == "plugins_state" {
             let disabled: Vec<String> = serde_json::from_value(args.get("disabled").cloned().unwrap_or_default()).map_err(|e| e.to_string())?;
             self.plugins.set_disabled(&disabled);
+            // A plugin turned back on starts its background work again (org.key.metadata); the
+            // references' lookups (scholarly_resolver.rs) are its too.
+            scholarly_resolver::set_lookups(self.plugins.is_enabled("org.key.metadata"));
+            self.library.openalex.wake();
             return Ok(Output::Json(serde_json::json!({ "disabled": disabled })));
         }
         if let Some(result) = tokio::task::block_in_place(|| self.plugins.dispatch(command, args)) {

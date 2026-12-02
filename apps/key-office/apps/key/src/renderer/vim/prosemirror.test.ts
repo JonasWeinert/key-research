@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Editor } from "@tiptap/core";
 import { TextSelection } from "@tiptap/pm/state";
-import { buildSchemaExtensions } from "../note-editor/schema";
+import { buildSchemaExtensions } from "../../../../../../../plugins/org.key.notes/ui/note-editor/schema";
 import { CommandRegistry } from "../commands/registry";
 import { installVimEditing, resetVimSurfaces, vimStatus } from "./controller";
 import { attachNoteVim, noteLines, noteVimKey } from "./prosemirror";

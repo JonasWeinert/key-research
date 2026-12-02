@@ -2,7 +2,6 @@ import { shellUi } from "./actions-shell";
 import { libraryAction } from "./actions-library";
 import { useNavigation } from "./commands/useNavigation";
 import { sendNavigationKey } from "./commands/navigation";
-import LinkedFolders from "./LinkedFolders";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ContextMenu } from "./DatabaseView";
 import { Icon, type IconName } from "./icons";
@@ -10,8 +9,9 @@ import { openItemAt, toast } from "./item-actions";
 import { EmptyState } from "./explain";
 import { itemAttrs, itemMenuEntries, selectItems, showMenu, type MenuEntry } from "./item-ui";
 import { bridge, type Invoke, type Note } from "./library-api";
-import { linkedFile, openLinkedFile, type LinkedFile } from "./linked-files";
+import type { FilesItems, LinkedFile } from "../../../../../../plugins/org.key.files/ui/api";
 import { notesChanged, noteTitle } from "./note-events";
+import { useNotesOn } from "./note-editing";
 import { useDismiss, within } from "@key-reader/ui/dismiss";
 import { describeCount, sendToNote } from "./item-actions";
 import { seam, useSeam } from "./contributions/seams";
@@ -19,7 +19,7 @@ import type { CanvasItems } from "../../../../../../plugins/org.key.canvas/ui/ap
 import { hasItemDrag, readItemDrag, setItemDrag } from "./item-links";
 import { sidebarClick } from "./sidebar-intent";
 import type { SidebarContext } from "./contributions/sidebar";
-import { isPresentationFile } from "./office/open";
+import { isPresentationFile, openDocumentFile } from "./office/open";
 import RenameField from "./RenameField";
 import { addDocuments, dragDocumentKind, dragHasFiles, dragPassedOn, dropFiles, onDragEnded, type FileTarget } from "./workspace-files";
 import { SHORTCUTS, clickSelection, isLinkedKey, nameProblem, rangeOf, treeCommand, typeAhead, type LinkedRows, type TreeHost } from "./tree-keys";
@@ -29,6 +29,7 @@ import {
   buildTree,
   descendants,
   emptyLayout,
+  keepDormant,
   isFolder,
   moveNodes,
   parentOf,
@@ -78,6 +79,8 @@ const indent = (depth: number) => `min(${2 + depth * 12}px, 40%)`;
 const TYPE_AHEAD_MS = 900;
 /** Canvases are org.key.canvas's, reached through its seam (absent while it is off). */
 const CANVAS_ITEMS = "org.key.canvas.items";
+/** Linked folders and their files (org.key.files): the sidebar lists them while it is on. */
+const FILES_ITEMS = "org.key.files.items";
 const canvasItems = () => seam<CanvasItems>(CANVAS_ITEMS);
 const isFileKey = (key: string) => key.startsWith("file:");
 const fileEntry = (file: Pick<LinkedFile, "id" | "name">): WorkspaceEntry => ({
@@ -107,9 +110,12 @@ export default function WorkspaceSection({
   itemDrop,
   createMenu,
   onNewNote,
+  dormant,
 }: {
   invoke: Invoke;
   workspaceId?: string;
+  /** Items not listed because their plugin is off (notes, canvases): their places are kept. */
+  dormant?: (key: string) => boolean;
   name: string;
   entries: WorkspaceEntry[];
   /** The focused pane's item. */
@@ -119,8 +125,8 @@ export default function WorkspaceSection({
   itemDrop: (entry: WorkspaceEntry) => Record<string, unknown>;
   /** The create button and its menu, from the shell. */
   createMenu: ReactNode;
-  /** Creates a note and answers it, so it can be filed into a folder. */
-  onNewNote: () => Promise<{ id: string } | undefined>;
+  /** Creates a note and answers it, so it can be filed into a folder; none while notes is off. */
+  onNewNote?: () => Promise<{ id: string } | undefined>;
 }) {
   const [layout, setLayout] = useState<SidebarLayout>(emptyLayout);
   const [view, setView] = useState<{ filter: Filter; sort: Sort }>(() => {
@@ -161,6 +167,7 @@ export default function WorkspaceSection({
   const rootPassed = useMemo(() => dragPassedOn(() => setFileDrop((at) => (at === "@root" ? undefined : at))), []);
   /** Documents filed into folders here: their linked files, by id (null: gone). */
   const [files, setFiles] = useState<Map<string, LinkedFile | null>>(new Map());
+  const linkedFolders = useSeam<FilesItems>(FILES_ITEMS);
 
   useEffect(() => {
     try {
@@ -198,8 +205,10 @@ export default function WorkspaceSection({
     window.addEventListener("key:sidebar-layout", load);
     return () => window.removeEventListener("key:sidebar-layout", load);
   }, [load]);
-  const save = (next: SidebarLayout, undo?: SidebarLayout, message?: string) => {
-    if (next === layout || !workspaceId) return;
+  const save = (given: SidebarLayout, undo?: SidebarLayout, message?: string) => {
+    if (given === layout || !workspaceId) return;
+    // Items of a plugin that is off are not listed; their places are kept for its return.
+    const next = dormant ? keepDormant(given, layout, dormant) : given;
     setLayout(next);
     void libraryAction("workspace.uiState.set", { key: LAYOUT_KEY, value: next, workspaceId }).catch((e) => toast(String(e)));
     if (message && undo) toast(message, () => save(undo));
@@ -210,7 +219,8 @@ export default function WorkspaceSection({
   const readFiles = useCallback(
     (ids: string[]) => {
       if (!workspaceId || !ids.length) return;
-      void Promise.all(ids.map((id) => linkedFile(workspaceId, id).catch(() => null))).then((found) =>
+      // Filed documents are the library's (`library.document.get`), there whether or not Files is on.
+      void Promise.all(ids.map((id) => libraryAction("library.document.get", { workspaceId, id }).catch(() => null))).then((found) =>
         setFiles((now) => {
           const next = new Map(now);
           ids.forEach((id, i) => next.set(id, found[i] && !found[i]!.missing ? found[i] : null));
@@ -283,7 +293,7 @@ export default function WorkspaceSection({
     save({ ...layout, children: { ...children, [folder]: list } });
   };
   const newNoteIn = async (folder: string) => {
-    const note = await onNewNote();
+    const note = await onNewNote?.();
     if (!note) return;
     // The new note isn't listed yet: file it by key, the tree picks it up when it arrives.
     if (folder !== ROOT) fileInto(folder, [`note:${note.id}`]);
@@ -432,7 +442,12 @@ export default function WorkspaceSection({
 
   const openEntry = (entry: WorkspaceEntry, how: { keepFocus?: boolean; beside?: boolean; focusContent?: boolean } = {}) => {
     if (how.beside) openItemAt({ kind: entry.kind, id: entry.id }, "split", entry.title, workspaceId, invoke);
-    else if (entry.kind === "file" && workspaceId) void openLinkedFile(invoke, workspaceId, entry.id, entry.title);
+    else if (entry.kind === "file" && workspaceId) {
+      // A filed document opens through Files, or straight in its editor while Files is off.
+      const linked = seam<FilesItems>(FILES_ITEMS), path = files.get(entry.id)?.absPath;
+      if (linked) void linked.open(invoke, workspaceId, entry.id, entry.title);
+      else if (path) void openDocumentFile(path, workspaceId);
+    }
     else onOpen(entry);
     if (how.focusContent) setTimeout(() => void shellUi.focus("content"), 60);
     else if (how.keepFocus) keepFocus(entry.key);
@@ -728,7 +743,7 @@ export default function WorkspaceSection({
     const entry = byKey.get(key);
     const own: (MenuEntry | "-")[] = isFolder(key)
       ? [
-          { label: "New note here", icon: "note", shortcut: SHORTCUTS.newNote, run: () => void newNoteIn(key) },
+          ...(onNewNote ? [{ label: "New note here", icon: "note" as const, shortcut: SHORTCUTS.newNote, run: () => void newNoteIn(key) }] : []),
           { label: "New folder inside", icon: "folder", run: () => newFolder(key) },
           { label: "Rename", icon: "pen", shortcut: SHORTCUTS.rename, run: () => setRenaming(key) },
           ...(parentOf(shown, key) !== ROOT ? [{ label: "Move to top level", icon: "arrowRight" as const, run: () => place([key], null, "after") }] : []),
@@ -942,9 +957,9 @@ export default function WorkspaceSection({
         onDrop={(e) => void rootDrop.onDrop(e)}
       >
         {top.map((key) => row(key, 0))}
-        {view.filter === "all" && <LinkedFolders invoke={invoke} workspaceId={workspaceId} tree={host} />}
+        {view.filter === "all" && linkedFolders && <linkedFolders.LinkedFolders invoke={invoke} workspaceId={workspaceId} tree={host} />}
         {workspaceId && !entries.length && (
-          <EmptyState help="empty.notes-list" icon="note" compact className="kx-notes-empty" action={{ label: "New note", icon: "plus", onClick: () => void onNewNote() }} />
+          <EmptyState help="empty.notes-list" icon="note" compact className="kx-notes-empty" action={onNewNote && { label: "New note", icon: "plus", onClick: () => void onNewNote() }} />
         )}
         {workspaceId && view.filter !== "all" && !!entries.length && !top.some(visible) && <p className="key-sidebar-hint">Nothing of this kind yet. Show all in the section’s menu to see everything.</p>}
         {/* The rest of the section takes a row dropped at the end of the top level. */}
@@ -999,18 +1014,22 @@ export function WorkspaceSidebar({ cx }: { cx: SidebarContext }) {
       window.removeEventListener("key:records-changed", load);
     };
   }, [workspaceId, projectId, refreshKey]);
-  // Standalone notes (key-store), listed here and opened as tabs.
+  // Standalone notes (org.key.notes), listed here and opened as tabs; none while it is off (they
+  // stay in the workspace, and in their folders, until it is on again).
+  const notesOn = useNotesOn();
   const [notes, setNotes] = useState<Note[]>([]);
   useEffect(() => {
-    if (!workspaceId) return setNotes([]);
+    if (!workspaceId || !notesOn) return setNotes([]);
     const load = () => void libraryAction("note.list", { workspaceId }).then(setNotes).catch(() => setNotes([]));
     load();
     window.addEventListener("key:notes-changed", load);
     return () => window.removeEventListener("key:notes-changed", load);
-  }, [invoke, workspaceId, refreshKey]);
+  }, [invoke, workspaceId, refreshKey, notesOn]);
   // Canvases (org.key.canvas, through its seam), listed under the notes and opened as tabs;
   // none while the plugin is off.
   const canvasSeam = useSeam<CanvasItems>(CANVAS_ITEMS);
+  // Linking a folder is org.key.files' (the sidebar's linked folders answer the menu's event).
+  const filesOn = !!useSeam<FilesItems>(FILES_ITEMS);
   const [canvases, setCanvases] = useState<{ id: string; title: string; updatedAt?: number }[]>([]);
   useEffect(() => {
     if (!workspaceId || !canvasSeam) return setCanvases([]);
@@ -1112,7 +1131,8 @@ export function WorkspaceSidebar({ cx }: { cx: SidebarContext }) {
         })
       }
       itemDrop={(entry) => dropTarget({ kind: entry.kind as "note" | "canvas", id: entry.id, title: entry.title })}
-      onNewNote={() => newNote().catch((e) => void fail(e))}
+      onNewNote={notesOn ? () => newNote().catch((e) => void fail(e)) : undefined}
+      dormant={notesOn && canvasSeam ? undefined : (key) => (!notesOn && key.startsWith("note:")) || (!canvasSeam && key.startsWith("canvas:"))}
       createMenu={
         <>
           <button disabled={!workspaceId} aria-label="Create item" title="New note, canvas, page, database or document" aria-expanded={createMenu} onClick={() => setCreateMenu(!createMenu)}>
@@ -1127,21 +1147,23 @@ export function WorkspaceSidebar({ cx }: { cx: SidebarContext }) {
                   ["page", "Page", "doc"],
                   ["database", "Database", "database"],
                 ] as const
-              ).filter(([kind]) => kind !== "canvas" || !!canvasSeam).map(([kind, label, icon]) => (
+              ).filter(([kind]) => (kind !== "canvas" || !!canvasSeam) && (kind !== "note" || notesOn)).map(([kind, label, icon]) => (
                 <button key={kind} onClick={() => createRecord(kind)}>
                   <Icon name={icon} />
                   New {label.toLowerCase()}
                 </button>
               ))}
-              <button
-                onClick={() => {
-                  setCreateMenu(false);
-                  window.dispatchEvent(new Event("key:link-folder"));
-                }}
-              >
-                <Icon name="link" />
-                Link a folder…
-              </button>
+              {filesOn && (
+                <button
+                  onClick={() => {
+                    setCreateMenu(false);
+                    window.dispatchEvent(new Event("key:link-folder"));
+                  }}
+                >
+                  <Icon name="link" />
+                  Link a folder…
+                </button>
+              )}
               <hr />
               <button
                 onClick={() => {

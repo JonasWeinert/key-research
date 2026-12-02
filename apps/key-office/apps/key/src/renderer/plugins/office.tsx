@@ -5,7 +5,7 @@ import type { ContentSpec } from "../WorkspaceContent";
 import { provideSeam } from "../contributions/seams";
 import { documentEditors, onDocumentEditors } from "../office/editors";
 // Documents opened at a heading or passage: announced before their (lazy) editor loads.
-import "../office/open";
+import { isDocumentFile, isPresentationFile, openDocumentFile } from "../office/open";
 
 const DocumentPane = lazyComponent(() => import("../office/DocumentPane").then((m) => m.default));
 
@@ -21,3 +21,12 @@ export interface OfficeEditors {
   onDocumentEditors: typeof onDocumentEditors;
 }
 provideSeam<OfficeEditors>("org.key.office", "org.key.office.editors", { documentEditors, onDocumentEditors });
+
+/** `org.key.office.documents`: which files open in Key's document and presentation editors, and
+ *  opening one where it is (a linked folder's document, org.key.files). */
+export interface OfficeDocuments {
+  isDocumentFile: typeof isDocumentFile;
+  isPresentationFile: typeof isPresentationFile;
+  openDocumentFile: typeof openDocumentFile;
+}
+provideSeam<OfficeDocuments>("org.key.office", "org.key.office.documents", { isDocumentFile, isPresentationFile, openDocumentFile });

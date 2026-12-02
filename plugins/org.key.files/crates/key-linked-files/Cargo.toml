@@ -1,0 +1,27 @@
+[package]
+name = "key-linked-files"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "org.key.files: linked folders, their files' editing, runs and terminals"
+publish = false
+
+# A plugin package's crate (docs/architecture/plugin-packages.md); hosts link it through
+# their generated registration list.
+[workspace]
+
+[dependencies]
+key-plugin = { path = "../../../../crates/key-plugin" }
+key-store = { path = "../../../../crates/key-store" }
+# The kernel's files service: confined reads and saves, and the raw PTY.
+key-files = { path = "../../../../crates/key-files" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Run plans stage their remembered choice, and environment probes buffer a child's output.
+tempfile = "3"
+
+[dev-dependencies]
+# The disable test runs the real kernel over the real manifests (tests/lifecycle.rs).
+key-kernel = { path = "../../../../crates/key-kernel" }
+# The terminal tests check that a closed terminal's job is gone.
+libc = "0.2"

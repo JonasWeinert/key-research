@@ -4,6 +4,8 @@
 // the selection, a collection or the library (with the cost up front), then review: accept,
 // edit or reject each proposal, or undo the whole run. The host builds every request and
 // checks every answer (key-store's fill.rs); main sends them (main/ai/service.ts).
+import { useSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
+import type { AiAssist } from "../../org.key.ai/ui/api";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { GlobalDrawer } from "../../../apps/key-office/apps/key/src/renderer/GlobalDrawer";
 import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
@@ -455,12 +457,17 @@ export default function FillSheet({
   const [dailyCost, setDailyCost] = useState<number>();
   const { detail: test } = useRun(invoke, workspaceId, testRun, true);
 
+  // The AI provider, from org.key.ai while it is on; off, an AI recipe says why it cannot run.
+  const assist = useSeam<AiAssist>("org.key.ai.assist");
+  useEffect(() => {
+    if (!assist) return setAi({ configured: false, reason: "AI providers is turned off in Key Settings › Plugins" });
+    void assist.status(workspaceId).then(setAi).catch(() => setAi({ configured: false }));
+  }, [assist, workspaceId]);
   const loadRecipes = useCallback(() => void libraryAction("fill.recipe.list", { workspaceId }).then(setSaved).catch(() => {}), [invoke, workspaceId]);
   useEffect(() => {
     void libraryAction("library.property.list", { workspaceId }).then(setDefinitions).catch(() => {});
     void libraryAction("fill.recipe.starters", { workspaceId }).then(setStarters).catch(() => {});
     void libraryAction("library.collection.list", { workspaceId }).then(setCollections).catch(() => {});
-    void invoke<typeof ai>("ai_status", {}, workspaceId).then(setAi).catch(() => setAi({ configured: false }));
     void libraryAction("fill.marks", { workspaceId })
       .then((m) => setStale(m?.recipes ?? []))
       .catch(() => {});
@@ -502,10 +509,11 @@ export default function FillSheet({
   useEffect(() => {
     if (recipe.method !== "ai" || !(recipe.auto || recipe.onChange === "refill")) return setDailyCost(undefined);
     const tokens = recipe.dailyTokens || 250_000;
-    void invoke<{ cost?: number }>("ai_estimate_cost", { inputTokens: Math.round(tokens * 0.9), outputTokens: Math.round(tokens * 0.1) }, workspaceId)
+    if (!assist) return setDailyCost(undefined);
+    void assist.estimateCost(workspaceId, Math.round(tokens * 0.9), Math.round(tokens * 0.1))
       .then((c) => setDailyCost(c.cost))
       .catch(() => setDailyCost(undefined));
-  }, [recipe.method, recipe.auto, recipe.onChange, recipe.dailyTokens, invoke, workspaceId]);
+  }, [recipe.method, recipe.auto, recipe.onChange, recipe.dailyTokens, assist, workspaceId]);
   const saveOnly = async () => {
     setBusy(true);
     try {
@@ -526,7 +534,7 @@ export default function FillSheet({
     setEstimate(undefined);
     void libraryAction("fill.estimate", { workspaceId, recipe, ...scopeArgs })
       .then(async (e) => {
-        const cost = recipe.method === "ai" ? await invoke<{ cost?: number }>("ai_estimate_cost", { inputTokens: e.inputTokens, outputTokens: e.outputTokens }, workspaceId).catch(() => ({ cost: undefined })) : { cost: 0 };
+        const cost = recipe.method === "ai" ? ((await assist?.estimateCost(workspaceId, e.inputTokens, e.outputTokens).catch(() => undefined)) ?? { cost: undefined }) : { cost: 0 };
         if (live) setEstimate({ ...e, cost: cost.cost });
       })
       .catch((err) => live && setError(errorText(err)));

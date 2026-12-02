@@ -6,7 +6,7 @@
 import type { DetailWork } from "./item-detail";
 import type { ItemInfo } from "./item-actions";
 import type { IconName } from "./icons";
-import { itemHref, type ItemLink } from "./note-editor";
+import { itemHref, type ItemLink } from "./item-link";
 
 /** What one preview shows: an item Key holds, or a work it doesn't yet (an Inbox item). */
 export interface LookEntry {

@@ -3,7 +3,7 @@ import { expect, it, vi } from "vitest";
 import { CommandRegistry } from "./registry";
 import { registerEditorCommands, activeEditorKind, engineBindings } from "./editor-commands";
 import { dispatchShortcut } from "./dispatcher";
-import { SLASH_ITEMS } from "../note-editor/menus";
+import { SLASH_ITEMS } from "../../../../../../../plugins/org.key.notes/ui/note-editor/menus";
 it("registers all note block actions with stable unique ids", () => {
   expect(SLASH_ITEMS.length).toBeGreaterThan(20);
   expect(new Set(SLASH_ITEMS.map(item => item.id)).size).toBe(SLASH_ITEMS.length);
@@ -46,7 +46,7 @@ it("offers native-reader proxies only for their owning active view", async () =>
 
 it("routes real media commands by focus and suppresses remapped local defaults", async () => {
   const { createElement, act } = await import("react"), { createRoot } = await import("react-dom/client");
-  const { MediaImageViewer } = await import("../MediaImageViewer"), { MediaVideoViewer } = await import("../MediaVideoViewer");
+  const { MediaImageViewer } = await import("../../../../../../../plugins/org.key.media/ui/MediaImageViewer"), { MediaVideoViewer } = await import("../../../../../../../plugins/org.key.media/ui/MediaVideoViewer");
   const { commandRegistry } = await import("./registry"), { activeSurface } = await import("./surface-commands"), { installShortcuts } = await import("./dispatcher");
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true); vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
   const host = document.createElement("div"); document.body.append(host); const root = createRoot(host);
@@ -69,7 +69,7 @@ it("routes real media commands by focus and suppresses remapped local defaults",
 });
 
 it("covers file editor, folder terminal and run intents with guarded portable bindings", async () => {
-  const { fileCommands } = await import("../files/commands"), { registerSurfaceCommands, activeSurface } = await import("./surface-commands");
+  const { fileCommands } = await import("../../../../../../../plugins/org.key.files/ui/commands"), { registerSurfaceCommands, activeSurface } = await import("./surface-commands");
   const registry = new CommandRegistry(), root = document.createElement("section"), input = document.createElement("textarea"); root.append(input); document.body.append(root);
   const run = vi.fn(), terminal = vi.fn();
   const specs = fileCommands({ find: vi.fn(), wrap: vi.fn(), reload: vi.fn(), openDefault: vi.fn(), reveal: vi.fn(), terminal, run });

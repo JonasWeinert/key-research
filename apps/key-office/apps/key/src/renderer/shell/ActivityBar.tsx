@@ -2,9 +2,10 @@
 // like VS Code's, each opening a part of Key. Plugins contribute the items
 // (contributions/activity.tsx); the person's order and hidden items come from the kernel with
 // the layout. Keyboard: arrows move between items, Return opens one, Option-arrows move it.
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
 import { Icon, isIconName } from "../icons";
-import { activityItems, activityWhenContext, arrangeActivity, moveActivity, type ActivityContext, type ActivityEntry } from "../contributions/activity";
+import { activityItems, activityLook, activityWhenContext, arrangeActivity, moveActivity, type ActivityContext, type ActivityEntry } from "../contributions/activity";
+import { pluginsRevision, subscribePlugins } from "../contributions/lifecycle";
 import { useContributionPoint } from "../contributions/registry";
 import { accepts } from "../contributions/when";
 import type { ActivityChoice } from "../../shared/shell-layout";
@@ -14,6 +15,7 @@ const FOOT_OWNER = "org.key.shell";
 
 function Item({ entry, cx, focusable, onKey, label }: { entry: ActivityEntry; cx: ActivityContext; focusable: boolean; onKey(e: KeyboardEvent<HTMLButtonElement>): void; label: string }) {
   const badge = entry.native.useBadge?.(cx) ?? 0;
+  const { icon } = activityLook(entry);
   const current = entry.native.current?.(cx) ?? false;
   const shown = badge > 99 ? "99+" : String(badge);
   const name = badge ? `${label}, ${entry.native.badgeLabel?.(badge) ?? shown}` : label;
@@ -29,7 +31,7 @@ function Item({ entry, cx, focusable, onKey, label }: { entry: ActivityEntry; cx
       onKeyDown={onKey}
       onClick={() => entry.native.run(cx)}
     >
-      <Icon name={isIconName(entry.data.icon) ? entry.data.icon : "puzzle"} size={20} />
+      <Icon name={isIconName(icon) ? icon : "puzzle"} size={20} />
       {badge > 0 && <span className="kx-activity-badge" aria-hidden>{shown}</span>}
     </button>
   );
@@ -37,6 +39,8 @@ function Item({ entry, cx, focusable, onKey, label }: { entry: ActivityEntry; cx
 
 export function ActivityBar({ cx, choice, side, onOrder }: { cx: ActivityContext; choice: ActivityChoice; side: "left" | "right"; onOrder(order: string[]): void }) {
   useContributionPoint(activityItems);
+  // An item's look may follow another plugin's switch (activityLook).
+  useSyncExternalStore(subscribePlugins, pluginsRevision);
   const when = activityWhenContext(cx);
   const arranged = arrangeActivity(activityItems.all().filter((e) => accepts(e.data.when, when)), choice);
   const shown = arranged.filter((a) => !a.hidden);
@@ -66,7 +70,7 @@ export function ActivityBar({ cx, choice, side, onOrder }: { cx: ActivityContext
     }
   };
   const render = (list: typeof shown) =>
-    list.map((a) => <Item key={a.id} entry={a.entry} cx={cx} focusable={a.id === focusable} onKey={onKey(a.id)} label={a.entry.data.title} />);
+    list.map((a) => <Item key={a.id} entry={a.entry} cx={cx} focusable={a.id === focusable} onKey={onKey(a.id)} label={activityLook(a.entry).title} />);
   return (
     <div className="kx-activity-bar key-ui-root" data-side={side} role="toolbar" aria-orientation="vertical" aria-label="Activity bar" ref={bar} onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setFocusId(undefined)}>
       <div className="kx-activity-band" aria-hidden />

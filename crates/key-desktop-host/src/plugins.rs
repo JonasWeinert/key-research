@@ -7,7 +7,7 @@
 
 /// Every first-party Rust plugin package this host links.
 pub fn first_party() -> Vec<key_plugin::NativePlugin> {
-    vec![key_access::plugin(), key_bibsync::plugin(), key_canvas::plugin(), key_endnote::plugin(), key_feeds::plugin(), key_fill::plugin(), key_connectors::plugin(), key_reading::plugin(), key_review::plugin(), key_zotero::plugin()]
+    vec![key_access::plugin(), key_bibsync::plugin(), key_canvas::plugin(), key_endnote::plugin(), key_feeds::plugin(), key_linked_files::plugin(), key_fill::plugin(), key_connectors::plugin(), key_media::plugin(), key_metadata::plugin(), key_notes::plugin(), key_reading::plugin(), key_review::plugin(), key_zotero::plugin()]
 }
 
 /// org.key.access over this host's real seams.
@@ -35,10 +35,30 @@ mod org_key_endnote_host_tests;
 #[path = "../../../plugins/org.key.feeds/tests/host.rs"]
 mod org_key_feeds_host_tests;
 
+/// org.key.files over this host's real seams.
+#[cfg(test)]
+#[path = "../../../plugins/org.key.files/tests/host.rs"]
+mod org_key_files_host_tests;
+
 /// org.key.literature over this host's real seams.
 #[cfg(test)]
 #[path = "../../../plugins/org.key.literature/tests/host.rs"]
 mod org_key_literature_host_tests;
+
+/// org.key.media over this host's real seams.
+#[cfg(test)]
+#[path = "../../../plugins/org.key.media/tests/host.rs"]
+mod org_key_media_host_tests;
+
+/// org.key.metadata over this host's real seams.
+#[cfg(test)]
+#[path = "../../../plugins/org.key.metadata/tests/host.rs"]
+mod org_key_metadata_host_tests;
+
+/// org.key.notes over this host's real seams.
+#[cfg(test)]
+#[path = "../../../plugins/org.key.notes/tests/host.rs"]
+mod org_key_notes_host_tests;
 
 /// org.key.review over this host's real seams.
 #[cfg(test)]

@@ -210,7 +210,7 @@ eagerly in the specimen gives zero changed pixels).
 | `new-canvas`'s default ⌘⌥C moved to the canvas manifest (`contributes.keybindings`): manifest keybindings join the shell's defaults (`contributions/keybindings.ts`), the person's keymap overrides them, `keymapConflicts` covers them and `keybindings.test.ts` checks every first-party manifest against the shell's keys. A first-party plugin may bind a shell command it owns (`owns.commands`); chords are validated. The canvas surface's own keys (`canvas.*`) stay in its `CanvasPage` (already the package's) | done (ac62df2b, fc9352aa) |
 | `tests/canvas-views.test.tsx` held item 15's search-details test (`SearchSourceMetadata`); moved to the app's `SearchSourceMetadata.test.tsx` | done (bb7d19d8) |
 | Main's tab restore still asks the raw `store_canvas` command (refused while off, so the tab is not restored); move to `library.canvas.get` with the other kinds | done (wave/parity-fixes: restore asks each kind's typed read, `main/saved-tabs.ts`; a turned-off plugin's tab restores as a turned-off tab with "Turn on <plugin>", `PluginOffView` in `contributions/views.tsx`) |
-| `org.key.notes.editing` makes `renderer/plugins/notes.tsx` import `note-sources` eagerly (the main bundle grows by it; the editor itself stays lazy) | verify |
+| `org.key.notes.editing` makes `renderer/plugins/notes.tsx` import `note-sources` eagerly (the main bundle grows by it; the editor itself stays lazy). Still so from `plugins/org.key.notes/ui/index.tsx` after the notes move | verify |
 
 ## Phase 2b: org.key.review (wave/p-review)
 
@@ -570,6 +570,193 @@ differs by 6 px of max delta 2 in the search field's shortcut badge (antialiasin
 | The shell's `ContextMenu` moved from `DatabaseView.tsx` to `context-menu.tsx` (re-exported) so packages can use it without a databases edge | done |
 | Merged main's browser bridge package: the extension's "Reading list" choice reaches `org.key.reading.list` from the bridge's `main/plugin.ts` by name (type-only import). Help topic `reading-list` (`ui/help.ts`, `reading.what`; the `reading.status` hint moved from the shell's registry). No reading action is person-only (all are library work any caller may do) | done |
 | Fixed on the way: Find PDF's browser line asked the removed preload `access` (the access move missed it): it reads `access.status.get` now; the literature package's host test called `review_db_runs`, which review v2 renamed `review_search_runs` | done |
+
+## Phase 2b plugin packages: org.key.web (area move, web half)
+
+Done (docs/architecture/plugin-packages.md §22): web search's renderer half, the saved page's
+reader and panel, the browser bar, the web PDF control, Key Settings › Web & browser and the
+reader specimen are the core package `plugins/org.key.web`; its twelve person-only `web.*` main
+actions replace the renderer's raw `web_*`, `saved_page_*` and `store_web_*` calls. Other areas
+reach it through `org.key.web.search` and `org.key.web.reader`; it reaches them through seams
+their providers added (pdf, library, citations, notes, search, files). Packaged core plugins get a
+switch in Settings › Plugins.
+
+| Item | Status |
+|---|---|
+| Disable tests: `plugins/org.key.web/tests/disable.test.tsx` (4: loaded through the plugin index; views, hosts, the settings page and its seams leave and return in place; the search page without the Web pill asks nothing of web; main's actions withdrawn and back), `crates/key-kernel/tests/web_package.rs` (2: refused while off with the library still working; person-only) | done |
+| Layer baseline 362 → 316 (46 web entries removed, none added); after merging main (access and reading packages) 348 → 302 | done |
+| Pixels against the AI/web baseline (42d4d133, `target/aiweb-before` in the AI worktree): 68 of 73 shots identical; `settings-plugins` light and dark show Web's new switch (intended); `pdf-toolbar` (4 px) and `shell-library` (6 px, at most 2 per channel) are run-to-run noise; `web-reader-light` differed by at most 5 per channel in one capture and was identical in the next. After merging main (12b383d2, `target/web-merged`): the same, `settings-plugins` also showing main's compact Plugins/Activity tabs; main's new `settings-access`, `web-signin-card` and `shell-library-reading` draw the web package's bar and pages in place | done |
+| The web search engine (`key-desktop-host/src/web_search`) and the reader's reflow stay in the host: they also serve Find PDF, identifier lookups and the `web.openalex`/`web.identifiers` seams while web is off. A `key-web` crate would need those split out first | open |
+| `main/web-search/` and `main/web-sources.ts` stay main's (Find PDF through the browser, saving a browser tab's page), owned by org.key.web through `owns.paths` | open |
+| With web off the search picker has no Online tab, so its "Search literature databases" button (which lived there) is reached from the search page's Databases pill and the palette instead | accept? (lead) |
+| A saved page opened while web is off opens as its HTML file in Key's file view | accept? (lead) |
+| Core plugins other than packaged ones still have no switch (`isSwitchable`) | open (K7) |
+
+## Phase 2b plugin packages: org.key.ai (area move, AI half)
+
+Done (docs/architecture/plugin-packages.md §23): the AI service (`main/ai/` → `main/`: providers,
+client, service), Key Settings › AI assistant, the on-device models' group, download card and
+sidebar line, and their help texts are the core package `plugins/org.key.ai`. Seventeen person-only
+`ai.*` main actions (the provider settings also `shellOnly`) replace the renderer's raw `ai_*` and
+`store_model*` calls; the plugin provides `org.key.ai.completion` itself (main no longer does) and
+borrows from main only `org.key.shell.ai`: its settings file where it always was
+(`<userData>/ai-settings.json`) and the sealed secret store limited to `ai:` names. Other areas draw
+AI through `org.key.ai.assist` (formula drafting, fill's status and costs) and `org.key.ai.models`.
+
+| Item | Status |
+|---|---|
+| Disable tests: `plugins/org.key.ai/tests/disable.test.tsx` (4: loaded through the plugin index; the settings page, sidebar line and both seams leave and return in place, the agent's page staying after it; a formula drops "Describe it in words" and asks nothing of AI while off; main's actions and `org.key.ai.completion` withdrawn and back, the key kept in the store and never shown), `crates/key-kernel/tests/ai_package.rs` (2: every action refused while off and allowed again, library and formulas still allowed; person-only, and keys only from a workspace shell, never a view) | done |
+| With AI off: fill's sheet says "AI providers is turned off in Key Settings › Plugins" for AI recipes and still runs rule recipes; fill's driver gives the same reason; the review's "Ask AI for a suggestion" and "Suggest with AI" are not drawn and its AI actions answer with the reason; Settings › Search & indexing keeps PDF analysis and indexing (new specimen `settings-search-ai-off`); Home and the library show no model card | done |
+| Entry points against main (e3b8c253): Settings › AI assistant (same place, after Services & API keys), the models group, the model card on Home and in the library, the sidebar's model line, a formula's "Describe it in words", fill's provider line and costs, the `org.key.ai.completion` seam (fill's driver, the review), tag-merge suggestions (`ai.suggestTagMerges`; no UI calls it, as before) and every `ai_*` command are all present; `agent_fill_status`, an unused alias of `ai_status`, is `ai.status`. The palette and menus had no AI entries; the agent's model picker is the agent's own (its CLIs) and does not use org.key.ai | done |
+| Layer baseline 295 → 289 (6 AI entries removed, none added) | done |
+| Pixels against the AI/web baseline (42d4d133, `target/aiweb-before`; after: `target/aiweb-after1`): all AI surfaces identical (`settings-ai`, `settings-search`, `shell-home`, `library-list`, every shell shot); `settings-plugins` light and dark show the AI and Web switches and main's copy (intended); `pdf-toolbar-dark` differs in 6 antialiased pixels at the PDF page's two top corners (the document canvas, not the toolbar; the same in two captures, and absent at the merge before the move, so the build changes PDF.js's canvas edge; the bundled CSS differs only in where the AI and models rules sit, all scoped to their own classes) and `web-reader-light` by at most 5 per channel (noise, as the web half found). The fill gallery and review (action-controls specimen, 12 shots, which ask `ai.status`) are identical against the merge before the move | done |
+| `key-models` stays at `crates/key-models`, owned by org.key.ai (`owns.crates`): search's `key-embed` and `key-semantic-search` and the host's layout helper and indexer link it to find, request and load the search, reader and layout models, so moving it into the package only renames the three baseline entries (search → ai, host → ai) without removing them. The models' host commands (`store_models`, `store_model_*`, the automatic downloads search and PDF analysis start themselves) stay in the host's `models_commands.rs`. Proposal: make the model store a kernel service (like `key-safe-http`) that search and PDF use, and leave org.key.ai the UI and actions | decide (lead) |
+| With AI off, search and PDF analysis still download and use their on-device models when they need them (their own automatic downloads, not org.key.ai's actions); only the models' settings, card and line hide. Whether turning AI off should also stop on-device models is a product decision | decide (lead) |
+| `ai.*` are person-only, as the raw commands were never in the public catalogue: `docs/api` is unchanged. Exposing `ai.status` or `ai.estimateCost` to API and agent callers would be additive | later |
+
+## Phase 2b: org.key.media (the first core package)
+
+Done: Media is the package `plugins/org.key.media` (layer core). Rust: `crates/key-media` answers
+the eight `store_media_*` commands (from the host's `media_commands.rs`, same names, through
+`register!`) as the eight `library.media.*` actions (now the manifest's, schemas unchanged,
+removed from key-actions and its fixture) and reads caption formats (`captions.rs`, moved from
+key-store). The shared data stays in key-store behind its media seam: media state in source
+properties, the `annotations` table, caption and annotation search chunks, anchors and `Cue`;
+`Store::attach_transcript` takes cues the plugin parsed. Address imports, web clips and a note's
+pasted image stay the library's, web's and notes'; a video's page captions are read through the
+plugin (`Library::read_captions`) and skipped while it is off. `library.import`'s `imported` takes
+an optional `id` to look it up first (additive). UI: the reader, viewer and player (with their
+surface keys), transcript, annotations, captions import and "Add web or media…" moved to `ui/`;
+the seam `org.key.media.sources` (`Reader`, `Import`, `open`, `focus`) is drawn by the source
+page, the library toolbar, search hits, item links and note links. Off: actions and commands
+refused, the seam gone, media sources open as plain sources with "Media is turned off" and
+**Open with Media**, no "Add web or media…", the extension's transcript capture refused, data
+dormant (still searchable). Settings › Plugins gives a core plugin a switch once it is a package
+(`isSwitchable`); the others stay always on, and its copy says so. Tests: `key-media` 10 unit
+(captions), 3 action, 2 lifecycle (kernel refuses all eight while off and allows the library's
+address import; host stops, refuses, keeps the source, transcript and search hits, restores);
+host `tests/host.rs` 4 (moved typed-action tests, captions through the plugin on and off);
+`tests/disable.test.tsx` 4 and the moved renderer tests (7 files). Pixels: baseline at 6558ad07
+(media and action specimens, 68 PNGs) vs after: every media surface identical except 10 px of a
+video frame that differs between two captures of the same code; `settings-plugins` changes on
+purpose (Media's switch, copy) and by main's merged segmented control; `pdf-toolbar` 4–6 px of
+raster noise (differs between two after captures); new specimen `media-off`. `target/media-base`
+vs `target/media-after2`. Layer baseline 348 → 341 (the seven media entries).
+
+| Item | Status |
+|---|---|
+| Core plugins switchable: a core plugin has a switch once it is a package (the kernel already allowed it). Lead confirmed the rule for the other core moves | decided |
+| Adding by address is the library's (`renderer/AddAddress.tsx`, lead's decision): "Add web page…" while Media is off, "Add web or media…" with Media's wording through `org.key.media.sources` (`address`) when on; test `add-address.test.tsx` (on and off) | done |
+| The extension explains a transcript refused because Media is off: the bridge answers `code: "media_off"` (`BridgeRefusal`), the panel shows "Media is turned off in Key", a hint and Retry; tests `sources.test.ts` (+1), `capture-lines.test.mjs` (+1 case); panel specimen `save-transcript-media-off` | done |
+| Media's eight commands schedule themselves (`scheduling.commands`); `priority.rs` and `scheduler_host.rs` no longer name them. A note's pasted image is the notes' own `store_note_image_save` (library's store, interactive, booked to org.key.notes), working while Media is off (host test) | done |
+| `key-media://` (main's protocol serving a source's file to the reader) stays main's window glue | accept |
+| Fixed on the way: the media specimen's build failed on main (no `@key-reader` alias); `specimen-surfaces.test.mjs` expected 18 main surfaces and 126 baselines though main has 34 (counted from the case files now) | done |
+| `plugins/org.key.agent/tests/main-host.test.ts` fails without the agent host binary built in this worktree (environment, not this move) | note |
+
+## Phase 2b: org.key.notes (core)
+
+Done: notes is the core package `plugins/org.key.notes` (docs/architecture/plugin-packages.md §21).
+Rust: `crates/key-notes` answers `store_notes`, `store_note`, `store_note_save`, `store_note_meta`
+and `store_note_delete` through `register!` as `note.list`, `.get`, `.save`, `.metadata`, `.delete`
+(the manifest's now; removed from key-actions with their tests; `library.note.*` aliases kept). A
+save indexes the note at once through the host's `library.indexer` seam (`indexNote`, new); the
+`notes` table stays key-store's. UI: the editor, the note tab, its library panel, New note and its
+⌘⌥N (manifest keybinding), the activity bar's Notes, a Help topic and the editor's preload. Seams:
+provides `org.key.notes.editing` (typed, `ui/api.ts`), consumes `org.key.search.find`,
+`org.key.library.page`, `org.key.databases.properties`, `org.key.citations.works` (new). Item
+links, embeds, plain text, fuzzy matching, the notes-changed events, the quote clipboard and the
+citation link model (office-kit's `model.ts`, `surface.ts`) are the shell's. Tests: key-notes 3
+action and 2 lifecycle; host `tests/host.rs` 2 (save indexes links at once; off refused, notes and
+backlinks kept, back on); `tests/disable.test.tsx` 5 (surfaces and seam gone and back, ⌘⌥N from
+the manifest, Home/previews/Send to without notes, a Markdown file editable as Markdown unchanged,
+review's note places); 10 editor tests moved; `sidebar-tree.test.ts` +1 (`keepDormant`);
+lifecycle, specimen, row-peek and events tests adapted. Pixels: new specimens `note-page`,
+`note-off`, `markdown-notes-off`; zero changed on every existing action and shell surface (notes
+editor, note page, source page with its notes, the whole-window shells) against the baseline at
+9c1f05ea, before and after merging main; Settings › Plugins changes on purpose (Notes' switch).
+`target/notes-before` vs `target/notes-after`. Layer baseline 362 → 318 at the move (main 341 →
+297 after merging).
+
+| Item | Status |
+|---|---|
+| Still beside the shell, owned by notes: `note-sources.ts` (what an editor reads; it reaches search, citations, media, office and web), `note-citations.tsx` (the Citations pane, on office's citation UI), `note-reveal.ts` (the web reader opens notes at a passage with it) and `heading-anchors.ts`. Moving each needs those areas' seams first; their baseline entries are unchanged | later |
+| Ownership moved without moving files: `office-kit/src/citations/model.ts` and `surface.ts` (the citation link model every writing surface shares) and `quote-clipboard.ts` (the readers write it, notes read it) are the shell's; `main/note-media.ts` (`key-media://`) is main's. Lead to confirm | decide |
+| The activity bar's Notes is the library's `pages` item (lead's decision): Notes while notes is on, Pages (the sidebar's canvases and pages) while it is off; activity items may change their look (`look`), and the person's order and hiding of `org.key.notes/notes` follow it (`RENAMED_ACTIVITY`). Tests: `activity-behaviour.test.tsx` +1, notes' `disable.test.tsx` | done |
+| The sidebar's Workspace list kept rewriting folder lists from what it shows, so moving anything while notes (or canvas) was off dropped their folder places; `keepDormant` keeps them now | done |
+| `store_notes`, `store_note`, `store_note_save`, `store_note_meta` and `store_note_delete` are scheduled by the notes manifest (`scheduling.commands`, interactive, not slow, no source changes, as in the table before); `priority.rs` no longer names them. Tests: key-scheduler `reads_the_host_commands_packages_schedule`, host `priority` and `scheduler_host` tests. Left: `store_note_image_save` (a note's pasted image, answered by the host) keeps its row and the `store_note` ledger family; `events.rs`' read-only list and the kernel's `facts.rs` (which writes fire `note-changed` and `links-changed`) are event facts, not scheduling | done |
+| Main's temporary-PDF carry-over and quick capture call `store_note_save` directly (main's own host calls); with notes off the carry-over skips notes (they stay in the scratch workspace) and quick capture keeps the text and says Notes is off | accept |
+| A note's page with databases switched off draws again (its property definitions come from that seam's hook); with the library off it shows no properties | note |
+
+## Phase 2b: org.key.files (core)
+
+Done: Files and terminal is the core package `plugins/org.key.files`
+(docs/architecture/plugin-packages.md §24). Rust: `crates/key-linked-files` answers the eleven
+`file_*` and twelve `store_linked_*` commands (from the host's `file_commands.rs`, `file_run.rs`,
+`file_terminal.rs` and `linked_folders.rs`, same names) as 23 typed actions (the manifest's,
+removed from key-actions and its fixture) and holds the PTYs and run environments; documents'
+commands stay the library's in the host, plus `store_document_get` / `library.document.get` and
+`store_document_listed` (new). UI, main watcher, specimen and tests moved; seams
+`org.key.files.items` (provided), `org.key.office.documents` and `org.key.library.files` (new,
+provided by their areas). Off: actions and commands refused, terminals ended, watcher stopped,
+linked folders, "Link a folder…", file items and the seam gone, open file and terminal tabs drawn
+turned off, filed documents still open; on again, folders resynced and watched.
+
+Tests: `key-linked-files` 3 action, 2 lifecycle; host `tests/host.rs` 2 (moved) and the host's
+files, folders, documents and priority tests (28 passed); key-actions all green with the fixture
+regenerated; vitest: the package's 15 files (`disable.test.tsx` 5, `watcher.test.ts` 3,
+`linked-folders.test.tsx` 2 and `open-in.test.tsx` moved out of shell tests) and the touched shell,
+notes, web, literature and api tests. Pixels: new shell specimen `shell-files` (a linked folder open
+in the sidebar, its text file in a tab) committed first (eef91e79) and captured as the baseline
+with `shell-home`, `shell-library` and the files specimen (32 PNGs, light and dark); after the move
+and the main merges, 0 changed pixels. Settings › Plugins now shows Files and terminal's switch (on
+purpose; not captured). Layer baseline: 341 → 323 before the main merge (39 files entries gone),
+and main's 240 → 231 after it (18 gone, 9 re-labelled; 0 entries name org.key.files).
+
+| Item | Status |
+|---|---|
+| What `org.key.files.json` owned but is the library's (file names and mirror, Settings › Files, Rename file…, Markdown export, window drop, tracked-file sheet, `actions-files.ts`, the source move and its actions) moved to `org.key.library`; the seam is `org.key.library.sourceMove` (literature, web). Layer baseline carries those files' existing imports under the library's name | confirmed |
+| `key-files` split (lead: native OS interfaces are the kernel's, features plugins): the kernel keeps storage, confinement and the raw PTY (`pty.rs`, 3 tests); the terminal registry, run plans and environments moved into `key-linked-files` (`terminals.rs`, `runner.rs`, `environments.rs`, their tests, plus close-all) | done |
+| Scheduling: files' manifest declares all 23 of its commands and the library's manifest its `store_file_*` commands and `workspace_scan_linked_folder`, with the classes and slow flags the host's tables gave them; `priority.rs` and `scheduler_host.rs` dropped those entries (tests in both) | done |
+| The terminal view's icon was `terminal`, which is no glyph: a turned-off terminal tab would have thrown; it is `display` now (no surface drew it before) | done |
+| The linked-file page's "Terminal" was a 26 px icon button holding a word, drawn under "Open in…". The page's actions are an `OverflowToolbar` now (Terminal with an icon, collapsing to it, then Open in and the size line leave for More on a narrow page); pixels: only that region of `shell-files` changed (366/371 px, light and dark), new `shell-files-800` | done |
+| Help topics "Linked folders" and "The terminal" (`ui/help.ts`, manifest `contributes.help`); they leave with the plugin (`disable.test.tsx`) | done |
+
+## Phase 2b: org.key.metadata (core)
+
+Moved (docs/architecture/plugin-packages.md §25): `plugins/org.key.metadata` with
+`crates/key-metadata` (the host's `openalex.rs` as `lookups.rs`, the metadata half of `hygiene.rs`
+as `retractions.rs`, `site_icons.rs` as `icons.rs`, `key-scholar-access` as `pdf.rs`/`urls.rs`; that
+crate is gone), its twelve `metadata.*` actions in the manifest (removed from key-actions; the
+desktop fixture regenerated) plus `metadata.cited.fill` and `metadata.work.get` (the renderer's last
+raw `store_openalex_cited`/`store_openalex_work` calls), `scheduling.commands` for its fifteen
+commands (gone from `priority.rs` and `scheduler_host.rs`), the seam `org.key.metadata.lookups`
+(`ui/`), main's half re-sending the lookups' options on enable (`main/plugin.ts`), a Help topic
+(`metadata`, `ui/help.ts`). The host reaches it through `lookups.rs` (`metadata_*` commands); new
+host seams `library.events` and `web.openalex.request`, `library.indexer.idle`; `metadata.openalex`
+and `metadata.scholarAccess.directPdf` forward to the plugin; Find PDF takes the PDF address through
+`WebSearch::direct_pdf`. Entity pages stay the host's (`entity_commands.rs`). Turned off: actions
+and commands refused, worker and recheck end, no icons fetched, page previews from the page alone,
+no PDF address, the references' resolver answers from its cache only; fields, notices, icons and
+graphs stay. Tests: `key-metadata` 7 unit, 2 action (the cases key-actions' lookups, entities and
+hygiene tests held), 2 lifecycle; host `tests/host.rs` 1 (on, off, on over the real host); access's
+host tests over the plugin's PDF address (+1 off case); `tests/disable.test.tsx` 3; key-actions
+(all), host (all but known), the hygiene and lookup view tests with the seam. Pixels: baseline
+`target/meta-base` at a334eee8 (action and shell specimens, 76 PNGs; `metadata-update` recaptured
+at the base with its final builder, `target/meta-base2`) vs `target/meta-after`: every surface
+identical except `settings-plugins` (Metadata's switch, on purpose); new specimens
+`metadata-update`, `source-retracted`, `source-metadata-off`. Layer baseline 341 → 326 before
+merging main, 231 → 216 after (the fifteen metadata entries; none added).
+
+| Item | Status |
+|---|---|
+| The field review sheet (`MetadataUpdateSheet.tsx`), the notices (`source-notices.tsx`), the references list (`work-references.tsx`) and `library-hygiene.ts` stay the library's (ownership moved from metadata): the sheet is also the source move's conflict review and the notices and references show what was found while Metadata is off. Their lookups go through `org.key.metadata.lookups`. Lead to confirm | decide |
+| key-store's `identify.rs`, `openalex.rs`, `refresh.rs`, `retractions.rs` and `icons.rs` stay key-store's: they hold the library's shared rows (the layer map lists them as Metadata's). Moving their pure parts (title matching, OpenAlex parsing, notice ranking) into the crate needs key-store's own callers (`ingest`, `duplicates`, `normalize`, `web_meta`) to reach them through a seam first | defer |
+| `web_meta` (reading a page's citation tags, JSON-LD, microdata) stays key-store's: saving and clipping use what the page provides while Metadata is off. The `metadata.extractors` chain (WASM extractors) still runs from it | decide |
+| Identifier lookup by DOI, ISBN, arXiv and PMID for adding (`web_add_identifiers`, `web_lookup`, the `web.identifiers` seam) is web search's (`web_search/identifiers.rs`) and stays on while Metadata is off; `library.scholarly.lookup` (owned by Metadata's manifest) is refused, and the add-by-identifier sheet then reports a link it cannot resolve | decide |
+| The references' resolver (`scholarly_resolver.rs`, `scholarly_lookup_resource`) stays in the host (it uses key-library's cache, an app crate a core plugin may not depend on) and asks nothing while Metadata is off | defer |
+| The lookups and the retraction recheck are the kernel scheduler's jobs (`lookups`, `retractions`; lead's decision): same timing through `nextRunInMs` and `grace: "none"`, "run now" through the host's `scheduler.jobs` `runNow` → main → the kernel's `scheduler.job.run`, visible and pausable in the activity monitor. Tests: `key-metadata` job pacing (+1), lifecycle (jobs on the ledger, gone while off, back on), host `scheduler_host` (+run now), `scheduler-bridge.test.ts` (+1) | done |
+| The Update metadata sheet is as tall as its content (`.key-ui-root` gave its frame the window's height, capped); "Published in <venue>" instead of "Published since in"; specimen `metadata-update` changed on purpose. Other sheets carry the same full height (`.key-ui-root`); left as they are | done |
+| `docs/api` lacks the package's newer actions (`metadata.cited.fill`, `metadata.work.get`, the two job actions); regenerate with the API reference generator | note |
 
 ## Verify with the user (signed in, real Chrome or real app)
 

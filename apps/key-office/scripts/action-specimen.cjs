@@ -6,7 +6,7 @@ async function main() {
   const browser = await launchBrowser();
   try {
     // KEY_SPECIMEN_SURFACES (comma-separated) captures only those surfaces, for an area's pixel check.
-    const only = process.env.KEY_SPECIMEN_SURFACES?.split(',').map(s => s.trim()).filter(Boolean);
+    const only = (process.env.KEY_SPECIMEN_SURFACES ?? process.env.KEY_SPECIMEN_CASES)?.split(',').map(s => s.trim()).filter(Boolean);
     for (const theme of ['light', 'dark']) for (const [surface, fixture] of Object.entries(cases).filter(([surface]) => !only?.length || only.includes(surface))) {
       // A context per image prevents selection, preferences, caches or editor state leaking.
       const context = await browser.newContext({ viewport: { width: fixture.width ?? 1200, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce', colorScheme: theme, locale: 'en-GB', timezoneId: 'UTC', serviceWorkers: 'block' });
@@ -44,6 +44,8 @@ async function main() {
           if (step.dispatch) await page.evaluate(([name, detail]) => window.dispatchEvent(new CustomEvent(name, { detail })), step.dispatch);
           if (step.click) await page.locator(step.within ?? 'body').getByText(step.click, { exact: true }).first().click();
           if (step.hover) await page.locator(step.within ?? 'body').getByText(step.hover, { exact: true }).first().hover();
+          if (step.type) await page.locator(step.type[0]).first().fill(step.type[1]);
+          if (step.key) await page.keyboard.press(step.key);
           if (step.wait) await page.locator(step.wait).first().waitFor();
           if (step.settle) await page.waitForTimeout(step.settle);
           if (step.waitText) await page.getByText(step.waitText, { exact: true }).first().waitFor();

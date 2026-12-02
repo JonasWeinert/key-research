@@ -45,7 +45,8 @@
 //     existed, …}): a work the library has is reconciled with it, never duplicated
 //   tag {id, tag} → the tagged source
 //
-// `library.indexer`: the library's indexer, told that values changed (wake → null).
+// `library.indexer`: the library's indexer, told that values changed (wake → null), or given a
+// note just saved to index at once with the links it makes (indexNote {id} → null).
 //
 // `scheduler.usage`: the kernel's ledger, booking what a plugin's work used
 // (record {plugin, tokens} → null).
@@ -82,6 +83,30 @@ pub fn openalex(web: Arc<WebSearch>) -> Service {
             let pairs: Vec<(&str, &str)> = params.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
             web.openalex_json(path, &pairs, &CancellationToken::active())
                 .map_err(|e| ServiceError { message: e.message, retry_after_ms: e.retry_after.map(|d| d.as_millis() as i64) })
+        }
+        // One raw request (org.key.metadata's lookups: they pace, retry and use the key
+        // themselves): {path, params, mailto?, key?} → {status, retryAfterMs, remaining, body}.
+        "request" => {
+            let path = text(args, "path")?;
+            let params: Vec<(String, String)> = args["params"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|p| Some((p.get(0)?.as_str()?.to_string(), p.get(1)?.as_str()?.to_string())))
+                .collect();
+            let pairs: Vec<(&str, &str)> = params.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
+            let response = openalex::request(&web_search::http::send, path, &pairs, args["mailto"].as_str(), args["key"].as_str(), &CancellationToken::active()).map_err(|e| {
+                ServiceError::from(match e {
+                    web_search::http::SendError::Failed(message) => message,
+                    other => format!("{other:?}"),
+                })
+            })?;
+            Ok(json!({
+                "status": response.status,
+                "retryAfterMs": response.retry_after().map(|d| d.as_millis() as u64),
+                "remaining": response.remaining(),
+                "body": String::from_utf8_lossy(&response.body),
+            }))
         }
         "parseWork" => Ok(openalex::parse_work(args).and_then(|w| serde_json::to_value(w).ok()).unwrap_or(Json::Null)),
         "filters" => {
@@ -123,32 +148,31 @@ pub fn library_files(library: Arc<Library>, root: PathBuf) -> Service {
     })
 }
 
-pub fn metadata_openalex(library: Arc<Library>) -> Service {
-    Arc::new(move |method: &str, args: &Json| match method {
-        "get" => {
-            let path = text(args, "path")?;
-            let params: Vec<(String, String)> = args["params"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(|p| Some((p.get(0)?.as_str()?.to_string(), p.get(1)?.as_str()?.to_string())))
-                .collect();
-            let pairs: Vec<(&str, &str)> = params.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
-            match super::openalex::get(path, &pairs, &library.openalex.options()) {
-                Ok(body) => Ok(json!({ "body": body })),
-                Err(super::openalex::Fail::NotFound) => Ok(json!({ "notFound": true })),
-                Err(fail) => Err(ServiceError::from(fail.message())),
-            }
-        }
-        "crossrefNotice" => {
-            let notice = super::hygiene::crossref_notice(text(args, "doi")?, &library.openalex.options().mailto)?;
-            Ok(serde_json::to_value(notice).unwrap_or(Json::Null))
-        }
-        other => Err(missing("metadata.openalex", other)),
+/// Answered by org.key.metadata (`metadata_openalex_get`, `metadata_crossref_notice`); refused
+/// while it is off.
+pub fn metadata_openalex(lookups: super::lookups::Lookups) -> Service {
+    Arc::new(move |method: &str, args: &Json| {
+        let command = match method {
+            "get" => "metadata_openalex_get",
+            "crossrefNotice" => "metadata_crossref_notice",
+            other => return Err(missing("metadata.openalex", other)),
+        };
+        lookups.call(command, args).map_err(ServiceError::from)
     })
 }
 
-pub fn scholar_access(web: Arc<WebSearch>) -> Service {
+/// `library.events`: open library views refresh (changed → null).
+pub fn library_events() -> Service {
+    Arc::new(move |method: &str, _args: &Json| match method {
+        "changed" => {
+            crate::events::library_changed();
+            Ok(Json::Null)
+        }
+        other => Err(missing("library.events", other)),
+    })
+}
+
+pub fn scholar_access(web: Arc<WebSearch>, lookups: super::lookups::Lookups) -> Service {
     Arc::new(move |method: &str, args: &Json| match method {
         "send" => {
             let query: Vec<(String, String)> = args["query"]
@@ -167,7 +191,7 @@ pub fn scholar_access(web: Arc<WebSearch>) -> Service {
             let (status, body) = web_search::access::send(&web, &asked)?;
             Ok(json!({ "status": status, "body": String::from_utf8_lossy(&body) }))
         }
-        "directPdf" => Ok(json!(key_scholar_access::direct_pdf(text(args, "url")?))),
+        "directPdf" => Ok(json!(lookups.direct_pdf(text(args, "url")?))),
         other => Err(missing("metadata.scholarAccess", other)),
     })
 }
@@ -223,7 +247,7 @@ pub fn bibtex_records() -> Service {
     })
 }
 
-pub fn library_import(store: key_store::Store, root: std::path::PathBuf, indexer: key_index::Indexer, lookups: super::openalex::OpenAlex) -> Service {
+pub fn library_import(store: key_store::Store, root: std::path::PathBuf, indexer: key_index::Indexer, lookups: super::lookups::Lookups) -> Service {
     Arc::new(move |method: &str, args: &Json| match method {
         "attachFile" => {
             let id = args["id"].as_str().ok_or_else(|| ServiceError::from("Name a source".to_string()))?;
@@ -233,6 +257,10 @@ pub fn library_import(store: key_store::Store, root: std::path::PathBuf, indexer
         }
         "imported" => {
             indexer.wake();
+            // An added source named by `id` (a media file) is looked up first.
+            if let Some(id) = args.get("id").and_then(Json::as_str) {
+                lookups.focus(id);
+            }
             lookups.wake();
             Ok(Json::Null)
         }
@@ -261,7 +289,8 @@ pub fn library_databases(databases: super::user_database::Lifecycle, store: key_
 }
 
 /// `scheduler.jobs`: a plugin's long job (an analysis run) holds a background slot of the
-/// scheduler's ledger from `begin` (which waits for it) to `finish`.
+/// scheduler's ledger from `begin` (which waits for it) to `finish`; `runNow {plugin, job}` asks
+/// the kernel to run one of the plugin's manifest jobs at once (`{asked}`).
 pub fn scheduler_jobs() -> Service {
     Arc::new(move |method: &str, args: &Json| -> Result<Json, ServiceError> {
         match method {
@@ -269,6 +298,8 @@ pub fn scheduler_jobs() -> Service {
                 let plugin = text(args, "plugin")?;
                 Ok(json!({ "ticket": super::scheduler_host::begin_job(plugin) }))
             }
+            // A package's own manifest job, now (the scheduler's `scheduler.job.run`, as it).
+            "runNow" => Ok(json!({ "asked": super::scheduler_host::run_job_now(text(args, "plugin")?, text(args, "job")?) })),
             "finish" => {
                 let ticket = args.get("ticket").and_then(Json::as_u64).ok_or_else(|| ServiceError::from("Name the job's ticket".to_string()))?;
                 Ok(json!({ "finished": super::scheduler_host::finish_job(ticket, args.get("ok").and_then(Json::as_bool).unwrap_or(true)) }))
@@ -278,10 +309,25 @@ pub fn scheduler_jobs() -> Service {
     })
 }
 
-pub fn indexer(indexer: key_index::Indexer) -> Service {
-    Arc::new(move |method: &str, _args: &Json| match method {
+pub fn indexer(indexer: key_index::Indexer, store: key_store::Store) -> Service {
+    Arc::new(move |method: &str, args: &Json| match method {
         "wake" => {
             indexer.wake();
+            Ok(Json::Null)
+        }
+        // Idle and not paused: background lookups wait for it.
+        "idle" => Ok(json!(!indexer.is_paused() && !indexer.is_busy())),
+        // A note just saved (org.key.notes): its passages and the links it makes, at once.
+        "indexNote" => {
+            let id = args["id"].as_str().ok_or_else(|| ServiceError::from("Name the note".to_string()))?;
+            let note = store.note(id).map_err(ServiceError::from)?.ok_or_else(|| ServiceError::from(format!("No note {id}")))?;
+            indexer.index_note(&note).map_err(|e| ServiceError::from(e.to_string()))?;
+            Ok(Json::Null)
+        }
+        // What the person opened is indexed first (`keys`: `file:<id>`, `source:<id>`).
+        "prioritize" => {
+            let keys: Vec<String> = serde_json::from_value(args["keys"].clone()).map_err(|e| ServiceError::from(e.to_string()))?;
+            indexer.prioritize(&keys, key_index::Priority::Opened);
             Ok(Json::Null)
         }
         other => Err(ServiceError::from(format!("library.indexer has no method {other}"))),

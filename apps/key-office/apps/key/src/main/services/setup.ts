@@ -26,11 +26,23 @@ export function hostKeyRequests(): HostRequest[] {
   if (!services) return [];
   const keyed = services;
   const keys = Object.fromEntries(SERVICES.map((s) => [s.id, { key: keyed.key(s.id) ?? "", mode: keyed.mode(s.id) }]));
+  // OpenAlex's key for org.key.metadata's lookups (its main half tells hosts again when it is
+  // turned back on: plugins/org.key.metadata/main/plugin.ts).
   const requests: HostRequest[] = [{ command: "store_enrich_options", args: { apiKey: keyed.key("openalex") ?? "", keyMode: keyed.mode("openalex") } }];
   if (settingsStore) requests.push({ command: "web_options", args: webOptions(settingsStore.get(), keys) });
   const database = databaseOptionsRequest();
   if (database) requests.push(database);
   return requests;
+}
+
+/** The lookups' options (org.key.metadata): automatic lookups, the polite-pool address and the
+ *  person's OpenAlex key with how to use it. Undefined until the keyed services have started. */
+export function enrichOptionsRequest(): HostRequest | undefined {
+  if (!services) return undefined;
+  const keyed = services;
+  const settings = settingsStore?.get();
+  const app = settings ? { auto: settings.openalex, mailto: settings.openalexMailto } : {};
+  return { command: "store_enrich_options", args: { ...app, apiKey: keyed.key("openalex") ?? "", keyMode: keyed.mode("openalex") } };
 }
 
 /** Database search's options (org.key.literature): the connectors name the keys they use by

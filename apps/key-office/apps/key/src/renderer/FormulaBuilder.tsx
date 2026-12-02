@@ -1,4 +1,6 @@
 import { libraryAction } from "./actions-library";
+import { useSeam } from "./contributions/seams";
+import type { AiAssist } from "../../../../../../plugins/org.key.ai/ui/api";
 import { databaseCommands } from "./database-client";
 // The formula builder: an empty formula opens on a gallery of examples (reachable again
 // from Examples); the sidebar is only a reference to insert from (the source's properties
@@ -589,6 +591,7 @@ function Reference({ catalog, onInsert }: { catalog: Catalog; onInsert: (text: s
 function Gallery({
   catalog,
   ai,
+  assist,
   invoke,
   workspaceId,
   hasFormula,
@@ -597,6 +600,8 @@ function Gallery({
 }: {
   catalog: Catalog;
   ai?: { configured: boolean };
+  /** org.key.ai's tasks, while it is on: without it the gallery draws no "Describe it in words". */
+  assist?: AiAssist;
   invoke: Invoke;
   workspaceId?: string;
   hasFormula: boolean;
@@ -610,7 +615,8 @@ function Gallery({
     setDrafting(true);
     setDraft(undefined);
     try {
-      const r = await invoke<{ formula: string; explanation: string; analysis: Analysis }>("ai_describe_formula", { description: describe }, workspaceId);
+      if (!assist) return;
+      const r = (await assist.describeFormula(workspaceId ?? "", describe)) as { formula: string; explanation: string; analysis: Analysis };
       setDraft({ formula: r.formula, explanation: r.explanation, error: r.analysis.ok ? undefined : r.analysis.error?.message });
     } catch (e) {
       setDraft({ formula: "", explanation: "", error: errorText(e) });
@@ -638,7 +644,7 @@ function Gallery({
           </button>
         ))}
       </div>
-      <div className="kx-fb-describe">
+      {assist && <div className="kx-fb-describe">
         <h4>
           <Icon name="sparkle" size={12} /> Describe it in words <Explain help="formula.describe" />
         </h4>
@@ -672,7 +678,7 @@ function Gallery({
         ) : (
           <small>Set up the AI assistant in Key Settings to draft a formula from a sentence.</small>
         )}
-      </div>
+      </div>}
     </section>
   );
 }
@@ -716,8 +722,13 @@ export default function FormulaBuilder({
     void libraryAction("database.formula.catalog", { workspaceId: workspaceId ?? "" }).then((source) => setCatalog(database ? {
       ...source, fields: [], properties: database.columns.map((column) => ({ name: column.name, type: column.type === "formula" ? column.resultType ?? "text" : column.type, group: "properties", kind: column.type })), templates: [],
     } : source)).catch((e) => setError(errorText(e)));
-    void invoke<{ configured: boolean }>("ai_status", {}, workspaceId).then(setAi).catch(() => setAi({ configured: false }));
   }, [invoke, workspaceId, database]);
+  // Whether a provider is ready, from org.key.ai while it is on.
+  const assist = useSeam<AiAssist>("org.key.ai.assist");
+  useEffect(() => {
+    if (!assist) return setAi(undefined);
+    void assist.status(workspaceId ?? "").then(setAi).catch(() => setAi({ configured: false }));
+  }, [assist, workspaceId]);
   useEffect(() => {
     if (!formula.trim()) {
       setAnalysis(undefined);
@@ -868,7 +879,7 @@ export default function FormulaBuilder({
         <Reference catalog={catalog} onInsert={(text) => void insert(text)} />
         <main className="kx-fb-main">
           {gallery ? (
-            <Gallery catalog={catalog} ai={ai} invoke={invoke} workspaceId={workspaceId} hasFormula={!!formula.trim()} onPick={start} onClose={() => setGallery(false)} />
+            <Gallery catalog={catalog} ai={ai} assist={assist} invoke={invoke} workspaceId={workspaceId} hasFormula={!!formula.trim()} onPick={start} onClose={() => setGallery(false)} />
           ) : (
             <>
               <section className="kx-fb-editor" aria-label={mode === "blocks" ? "Formula blocks" : "Formula text"}>

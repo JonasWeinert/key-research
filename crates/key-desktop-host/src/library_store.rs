@@ -16,13 +16,23 @@ use std::{
 
 pub struct Library {
     pub store: Store,
-    pub file_environments: key_files::environments::Cache,
-    pub file_terminals: key_files::terminal::Terminals,
     pub indexer: Indexer,
     pub references: super::reference_worker::ReferenceWorker,
-    pub openalex: super::openalex::OpenAlex,
-    /// Duplicate counts and retraction rechecks in the background (hygiene.rs).
+    /// org.key.metadata's lookups, icons and PDF addresses (lookups.rs); nothing while it is off.
+    pub openalex: super::lookups::Lookups,
+    /// Duplicate counts in the background (hygiene.rs).
     pub hygiene: super::hygiene::Hygiene,
+    /// The host's plugin packages, bound once they exist: a video imported from its address
+    /// takes its page's captions through org.key.media (`store_media_captions_parse`), and
+    /// none while Media is off.
+    pub packages: std::sync::Arc<std::sync::OnceLock<std::sync::Weak<key_plugin::Plugins>>>,
+}
+
+/// Caption text read as cues by org.key.media through the host's packages.
+pub fn read_captions(packages: &std::sync::OnceLock<std::sync::Weak<key_plugin::Plugins>>, text: &str) -> Result<Vec<key_store::media::captions::Cue>, String> {
+    let plugins = packages.get().and_then(std::sync::Weak::upgrade).ok_or("Media is not ready")?;
+    let cues = plugins.dispatch("store_media_captions_parse", &serde_json::json!({ "text": text })).ok_or("Media is not installed")??;
+    serde_json::from_value(cues).map_err(|e| e.to_string())
 }
 
 struct HostPdfText(NativePdfService, std::sync::Arc<std::sync::OnceLock<Box<dyn Fn() + Send + Sync>>>);
@@ -166,17 +176,21 @@ impl Library {
         let _ = request_layout.set(super::models_commands::layout_requester(store.clone(), indexer.clone()));
         super::models_commands::resume(&store, &indexer);
         let references = super::reference_worker::ReferenceWorker::start(store.clone(), native, cache);
-        let openalex = super::openalex::OpenAlex::start(store.clone());
-        openalex.set_own_auto(super::workspace_settings::own(&store).lookups);
-        // Older PDFs are looked up only while indexing is idle, and not while it is paused.
-        let gate = indexer.clone();
-        openalex.set_backfill_gate(move || !gate.is_paused() && !gate.is_busy());
+        // Lookups are org.key.metadata's: its worker starts with the plugin, once the packages
+        // are bound (backend.rs), and reads this workspace's own lookups choice itself.
+        let packages: std::sync::Arc<std::sync::OnceLock<std::sync::Weak<key_plugin::Plugins>>> = Default::default();
+        let openalex = super::lookups::Lookups::new(packages.clone());
         super::biblio_commands::start_watcher(store.clone());
         super::export_commands::start_watcher(store.clone());
         super::formula_worker::start(store.clone());
         let idle = indexer.clone();
-        let hygiene = super::hygiene::Hygiene::start(store.clone(), openalex.clone(), move || !idle.is_paused() && !idle.is_busy());
-        Ok(Self { store, file_terminals: Default::default(), file_environments: Default::default(), indexer, references, openalex, hygiene })
+        let hygiene = super::hygiene::Hygiene::start(store.clone(), move || !idle.is_paused() && !idle.is_busy());
+        Ok(Self { store, indexer, references, openalex, hygiene, packages })
+    }
+
+    /// Caption text read as cues by org.key.media; refused while it is off or not yet bound.
+    pub fn read_captions(&self, text: &str) -> Result<Vec<key_store::media::captions::Cue>, String> {
+        read_captions(&self.packages, text)
     }
 
     /// A key-store source the reader knows by content hash (or id, before hashing).
@@ -193,14 +207,14 @@ impl Library {
         if let Some(result) = super::source_move::dispatch(self, command, args, root) {
             return Some(result);
         }
-        if let Some(result) = super::media_commands::dispatch_with_fetch(&self.store, command, args, &super::media_fetch::fetch) {
+        if let Some(result) = super::media_commands::dispatch_with_fetch(&self.store, command, args, &super::media_fetch::fetch, &|text| self.read_captions(text)) {
             return Some(result.and_then(|value| {
-                if matches!(command,"store_source_import_url"|"store_web_clip_import"|"store_web_meta_apply"|"store_media_import_file") {self.indexer.wake();if let Some(id)=value.get("id").and_then(Json::as_str){self.openalex.focus(id);}self.openalex.wake();}
+                if matches!(command,"store_source_import_url"|"store_web_clip_import"|"store_web_meta_apply") {self.indexer.wake();if let Some(id)=value.get("id").and_then(Json::as_str){self.openalex.focus(id);}self.openalex.wake();}
                 // Sources saved from the web take their site's icon in the background.
                 if matches!(command, "store_source_import_url" | "store_web_clip_import") {
                     if let (Some(id), Some(url)) = (value.get("id").and_then(Json::as_str), value.get("url").and_then(Json::as_str).or(args.get("url").and_then(Json::as_str))) {
                         let html = args.get("html").and_then(Json::as_str).map(String::from).or_else(|| args.get("htmlPath").and_then(Json::as_str).and_then(|p| std::fs::read(p).ok()).filter(|b| b.len() <= key_store::web_meta::MAX_HTML_BYTES).map(|b| String::from_utf8_lossy(&b).into_owned()));
-                        super::site_icons::capture_later(self.store.clone(), id.to_string(), url.to_string(), html, Vec::new());
+                        self.openalex.capture_icon(id, url, html, &Json::Null);
                     }
                 }
                 json_output(value)
@@ -310,39 +324,12 @@ impl Library {
                         .affected,
                 )
             })(),
-            // Without a source: the workspace's standalone notes.
-            "store_notes" => arg::<Option<String>>(args, "sourceId").and_then(|id| match id {
-                Some(id) => json_output(self.store.notes(&id)?),
-                None => json_output(self.store.standalone_notes()?),
-            }),
-            "store_note" => arg::<String>(args, "id").and_then(|id| json_output(self.store.note(&id)?)),
+            // Notes' commands (store_notes, store_note, store_note_save, store_note_meta,
+            // store_note_delete) are org.key.notes's (plugins/org.key.notes/crates/key-notes).
             "store_page_chunk" => (|| {
                 let chunk = self.store.page_chunk(&arg::<String>(args, "sourceId")?, arg::<i64>(args, "page")?)?;
                 json_output(chunk.map(|id| id.to_string()))
             })(),
-            "store_note_save" => (|| {
-                let id: Option<String> = arg(args, "id")?;
-                let source: Option<String> = arg(args, "sourceId")?;
-                let title: Option<String> = arg(args, "title")?;
-                let body: String = arg(args, "body")?;
-                let note = self.store.save_note(id.as_deref(), source.as_deref(), &title.unwrap_or_default(), &body, None)?;
-                // Searchable as soon as it is saved; a failure leaves it for the indexer to retry.
-                if let Err(error) = self.indexer.index_note(&note) {
-                    eprintln!("Key note indexing for {}: {error}", note.id);
-                }
-                json_output(note)
-            })(),
-            // A note's page metadata: `patch` holds `fields`, `properties` and `appearance`
-            // objects, each merged (null removes a key). Never touches the text.
-            "store_note_meta" => (|| {
-                let id: String = arg(args, "id")?;
-                let patch: Map<String, Json> = arg(args, "patch")?;
-                json_output(self.store.update_note_meta(&id, &patch)?)
-            })(),
-            "store_note_delete" => arg::<String>(args, "id").and_then(|id| {
-                self.store.delete_note_undoable(&id)?;
-                json_output(())
-            }),
             // Cross-references: what an item links to and what links to it, and the items a
             // link can point at (notes, sources, highlights, canvases).
             "store_links" => (|| json_output(self.store.item_links(&arg::<String>(args, "kind")?, &arg::<String>(args, "id")?)?))(),
@@ -376,7 +363,7 @@ impl Library {
                     "busy": self.indexer.is_busy(),
                     "activity": self.indexer.activity(),
                     "references": self.store.references_activity()?,
-                    "enrichment": self.store.enrichment_queue(self.openalex.options().auto)?,
+                    "enrichment": self.store.enrichment_queue(self.openalex.auto())?,
                     // Older PDFs identified and looked up in the background.
                     "backfill": self.store.backfill_status()?,
                     "vectors": self.store.vector_count()?,
@@ -653,7 +640,7 @@ impl Library {
                 json_output(self.store.link_related(&arg::<String>(args, "a")?, &arg::<String>(args, "b")?, linked)?)
             })(),
             _ => {
-                return super::openalex::dispatch(self, command, args)
+                return super::entity_commands::dispatch(self, command, args)
                     .or_else(|| super::hygiene::dispatch(self, command, args))
                     .or_else(|| super::linked_folders::dispatch(self, command, args, root))
                     .or_else(|| super::core_commands::dispatch(self, command, args))

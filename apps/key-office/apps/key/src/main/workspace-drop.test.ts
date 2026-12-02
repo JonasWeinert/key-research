@@ -75,7 +75,7 @@ describe("addFilesToWorkspace", () => {
       ["Talk.pptx", true, "file:Talk.pptx"],
     ]);
     expect(readdirSync(f.documents).sort()).toEqual(["Report 2.docx", "Report.docx", "Talk.pptx"]);
-    expect(f.calls.find(([c]) => c === "store_linked_sync")?.[1]).toEqual({ id: "docs", paths: ["Report 2.docx", "Talk.pptx"] });
+    expect(f.calls.find(([c]) => c === "store_document_listed")?.[1]).toEqual({ folderId: "docs", paths: ["Report 2.docx", "Talk.pptx"] });
   });
 
   it("copies into a folder inside a linked folder", async () => {
@@ -83,7 +83,7 @@ describe("addFilesToWorkspace", () => {
     writeFileSync(join(f.outside, "Notes.odt"), "a");
     const result = await addFilesToWorkspace(f.deps, { workspaceId: "w", paths: [join(f.outside, "Notes.odt")], folderId: "lnk", dir: "Drafts" });
     expect(result.added[0].path).toBe(join(f.linked, "Drafts/Notes.odt"));
-    expect(f.calls.find(([c]) => c === "store_linked_sync")?.[1]).toEqual({ id: "lnk", paths: ["Drafts/Notes.odt"] });
+    expect(f.calls.find(([c]) => c === "store_document_listed")?.[1]).toEqual({ folderId: "lnk", paths: ["Drafts/Notes.odt"] });
   });
 
   it("asks about tracked files first, then copies or keeps them", async () => {

@@ -1,20 +1,20 @@
 // What the canvas takes from other plugins, through their renderer seams (never their modules):
 // the library's item dragging, drops and links (`org.key.library.items`), and the notes'
-// editor and helpers (`org.key.notes.editing`, core, always on). With the library off, cards
-// can't be dragged out, drops from outside are not imported and links are not drawn.
-import { createElement } from "react";
+// editor (`org.key.notes.editing`). With the library off, cards can't be dragged out, drops
+// from outside are not imported and links are not drawn. With notes off, note cards show their
+// text, unedited, and come back as notes when it is on again. Item links and plain text are the
+// shell's.
+import { createElement, useMemo } from "react";
 import { seam, useSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
 import type { LibraryItems } from "../../../apps/key-office/apps/key/src/renderer/plugins/library";
-import type { NotesEditing } from "../../../apps/key-office/apps/key/src/renderer/plugins/notes";
-import type { DraggedItem, ItemLink, NoteEditorProps } from "../../../apps/key-office/apps/key/src/renderer/note-editor";
+import type { NotesEditing, NoteEditorProps } from "../../org.key.notes/ui/api";
+import type { DraggedItem } from "../../../apps/key-office/apps/key/src/renderer/item-link";
 import type { Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import { markdownToPlainText } from "../../../apps/key-office/apps/key/src/renderer/markdown-plain-text";
+export { itemHref } from "../../../apps/key-office/apps/key/src/renderer/item-link";
+export { markdownToPlainText };
 
 const library = () => seam<LibraryItems>("org.key.library.items");
-function notes(): NotesEditing {
-  const found = seam<NotesEditing>("org.key.notes.editing");
-  if (!found) throw Error("Notes are not loaded");
-  return found;
-}
 
 export const hasItemDrag = (data: DataTransfer | null) => library()?.hasItemDrag(data as DataTransfer) ?? false;
 export const hasExternalDrop = (data: DataTransfer | null) => library()?.hasExternalDrop(data) ?? false;
@@ -25,12 +25,16 @@ export const itemLinks: LibraryItems["itemLinks"] = (invoke, workspaceId, item) 
   const items = library();
   return items ? items.itemLinks(invoke, workspaceId, item) : Promise.reject(Error("The library is turned off in Settings › Plugins"));
 };
-export const itemHref = (item: ItemLink) => notes().itemHref(item);
-export const markdownToPlainText = (markdown: string) => notes().markdownToPlainText(markdown);
-export const noteSources: NotesEditing["noteSources"] = (invoke, workspaceId) => notes().noteSources(invoke, workspaceId);
-
-/** The notes' editor, drawn while the notes plugin provides it. */
-export function NoteEditor(props: NoteEditorProps) {
+export type NoteSources = Partial<ReturnType<NotesEditing["noteSources"]>>;
+/** What the notes' editor reads in this workspace: empty while notes is off (nothing reads it then). */
+export function useNoteSources(invoke: Invoke, workspaceId: string): NoteSources {
   const editing = useSeam<NotesEditing>("org.key.notes.editing");
-  return editing ? createElement(editing.NoteEditor, props) : null;
+  return useMemo(() => editing?.noteSources(invoke, workspaceId) ?? {}, [editing, invoke, workspaceId]);
+}
+
+/** The notes' editor while the notes plugin provides it; else the note's text, unedited. */
+export function NoteEditor(props: Omit<NoteEditorProps, "searchSources" | "resolveSource" | "onOpenSource"> & Partial<Pick<NoteEditorProps, "searchSources" | "resolveSource" | "onOpenSource">>) {
+  const editing = useSeam<NotesEditing>("org.key.notes.editing");
+  if (editing && props.searchSources && props.resolveSource && props.onOpenSource) return createElement(editing.NoteEditor, props as NoteEditorProps);
+  return createElement("p", { className: `kx-note-plain ${props.className ?? ""}` }, markdownToPlainText(props.value));
 }

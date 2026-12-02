@@ -1,7 +1,7 @@
 import { openItemAt } from "./item-actions";
 import { LinkChips } from "./DatabaseItemView";
 import { ITEM_KINDS } from "./item-kinds";
-import type { ItemKind } from "./note-editor/types";
+import type { ItemKind } from "./item-link";
 import type { DatabaseRef, ResolvedDatabaseRef } from "./database-client";
 import type { Invoke } from "./library-api";
 

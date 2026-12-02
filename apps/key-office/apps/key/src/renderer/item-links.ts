@@ -3,13 +3,14 @@
 import { libraryAction } from "./actions-library";
 import { bridge, type Invoke, type Source } from "./library-api";
 import { openItemAt, type Placement } from "./item-actions";
-import { hasItemDrag, itemFromHref, type DraggedItem, type ItemKind, type ItemLink, type SourceRef } from "./note-editor";
+import { hasItemDrag, itemFromHref, type DraggedItem, type ItemKind, type ItemLink } from "./item-link";
+import type { SourceRef } from "../../../../../../plugins/org.key.notes/ui/note-editor";
 import { libraryChanged } from "./library-nav";
 import { noteSources } from "./note-sources";
 import { shellUi } from "./actions-shell";
 
 export type { DraggedItem, ItemKind, ItemLink };
-export { hasItemDrag, readItemDrag, setItemDrag } from "./note-editor";
+export { hasItemDrag, readItemDrag, setItemDrag } from "./item-link";
 
 export interface LinkEnd extends ItemLink {
   title: string;

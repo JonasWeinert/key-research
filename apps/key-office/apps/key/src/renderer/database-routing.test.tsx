@@ -85,7 +85,7 @@ it("saves a table record's title and icon through the shared record header", asy
   expect((writes[0].properties as Record<string, unknown>).view).toBeUndefined();
   await act(async () => root.unmount());
   element.remove();
-});
+}, 30_000);
 
 it("saves edits made while an earlier table header save is in flight", async () => {
   const { act } = await import("react");

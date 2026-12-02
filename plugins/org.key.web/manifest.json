@@ -1,0 +1,405 @@
+{
+  "manifestVersion": 1,
+  "id": "org.key.web",
+  "name": "Web",
+  "version": "0.1.0",
+  "publisher": {
+    "id": "org.key",
+    "name": "Key"
+  },
+  "description": "The web reader and web search.",
+  "license": "LicenseRef-Key",
+  "layer": "core",
+  "keyApi": "^0.1",
+  "runtime": {
+    "kind": "declarative"
+  },
+  "owns": {
+    "actions": [
+      "library.web.*",
+      "web.*"
+    ],
+    "paths": [
+      "apps/key-office/apps/key/src/main/web-search/**",
+      "apps/key-office/apps/key/src/main/web-sources.ts"
+    ]
+  },
+  "contributes": {
+    "actions": [
+      {
+        "name": "web.providers",
+        "title": "List web search providers",
+        "description": "The scholarly catalogues and web search engines, whether each is on, its key and the filters it applies (Key Settings › Web & browser).",
+        "mutates": false,
+        "personOnly": true,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ]
+        },
+        "result": {
+          "type": "array"
+        }
+      },
+      {
+        "name": "web.search",
+        "title": "Search the web",
+        "description": "One page of results from one provider (or the web engines' chain), with the filters it could apply; cancelled by its requestId.",
+        "mutates": false,
+        "personOnly": true,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "provider": {
+              "type": "string"
+            },
+            "query": {
+              "type": "string"
+            },
+            "limit": {
+              "type": "number"
+            },
+            "cursor": {
+              "type": "string"
+            },
+            "requestId": {
+              "type": "string"
+            },
+            "filters": {
+              "type": "object"
+            },
+            "engine": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "provider",
+            "query"
+          ]
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "web.searchCancel",
+        "title": "Cancel a web search",
+        "description": "Stops the web search request with this requestId.",
+        "mutates": false,
+        "personOnly": true,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "requestId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "requestId"
+          ]
+        },
+        "result": {}
+      },
+      {
+        "name": "web.merge",
+        "title": "Merge web results",
+        "description": "One list from every provider's pages: the same work found twice is one hit, ranked by where each provider put it.",
+        "mutates": false,
+        "personOnly": true,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "lists": {
+              "type": "array"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "lists"
+          ]
+        },
+        "result": {
+          "type": "array"
+        }
+      },
+      {
+        "name": "web.filters",
+        "title": "Read search filters for the web",
+        "description": "The web filters the search field's tokens are, and which token is which filter.",
+        "mutates": false,
+        "personOnly": true,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "tokens": {
+              "type": "array"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "tokens"
+          ]
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "web.page.html",
+        "title": "Read a saved web page",
+        "description": "A saved web page's HTML as it was kept, for its reader.",
+        "mutates": false,
+        "personOnly": true,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id"
+          ]
+        },
+        "result": {
+          "type": [
+            "object",
+            "null"
+          ]
+        }
+      },
+      {
+        "name": "web.page.fetch",
+        "title": "Keep a reference's web page",
+        "description": "Loads a reference's web page (or reads it with a page reader that is on) and keeps it as the source's file, readable offline.",
+        "mutates": true,
+        "personOnly": true,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "reader": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id"
+          ]
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "web.reflow.document",
+        "title": "Read a saved page as text",
+        "description": "A saved web page as reflowed text for reading mode, from an offset.",
+        "mutates": false,
+        "personOnly": true,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "offset": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id"
+          ]
+        },
+        "result": {
+          "type": [
+            "object",
+            "null"
+          ]
+        }
+      },
+      {
+        "name": "web.reflow.resource",
+        "title": "Read a picture of a saved page",
+        "description": "One picture of a saved web page in reading mode.",
+        "mutates": false,
+        "personOnly": true,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "resource": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id",
+            "resource"
+          ]
+        },
+        "result": {
+          "type": [
+            "object",
+            "null"
+          ]
+        }
+      },
+      {
+        "name": "web.reflow.locate",
+        "title": "Locate reading-mode text on the page",
+        "description": "Where a selection in reading mode is on the saved page.",
+        "mutates": false,
+        "personOnly": true,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "item": {},
+            "part": {},
+            "start": {
+              "type": "number"
+            },
+            "end": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id"
+          ]
+        },
+        "result": {
+          "type": [
+            "object",
+            "null"
+          ]
+        }
+      },
+      {
+        "name": "web.reflow.project",
+        "title": "Find page ranges in reading mode",
+        "description": "Where ranges of the saved page are in reading mode's text.",
+        "mutates": false,
+        "personOnly": true,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "ranges": {
+              "type": "array"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id",
+            "ranges"
+          ]
+        },
+        "result": {
+          "type": "array"
+        }
+      },
+      {
+        "name": "web.references.detect",
+        "title": "Read a saved page's references",
+        "description": "The references and in-text citations a saved web page has, stored when asked.",
+        "mutates": false,
+        "personOnly": true,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "store": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id"
+          ]
+        },
+        "result": {
+          "type": "object"
+        }
+      }
+    ]
+  }
+}

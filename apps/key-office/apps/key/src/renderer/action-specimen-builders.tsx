@@ -1,10 +1,10 @@
 /** Eight builders using production views. Only their host and enclosing geometry are fixtures. */
-import { useState, type ComponentType } from "react";
+import { useEffect, useState, type ComponentType } from "react";
 import ReferenceLibrary from "./ReferenceLibrary";
-import SourcePage from "./SourcePage";
+import SourcePage, { MediaOff as MediaOffNotice } from "./SourcePage";
 import Inspector from "./Inspector";
 import PdfReader from "./PdfReader";
-import NoteEditor from "./note-editor/NoteEditor";
+import { PlainMarkdown, useNotesEditing } from "./note-editing";
 import { ContributedView } from "./contributions/views";
 import { WebChrome } from "./contributions/hosts";
 import { isPluginEnabled, kernelPlugins } from "./contributions/lifecycle";
@@ -18,7 +18,7 @@ import { setShellContext } from "./item-actions";
 import { sourceRef } from "./note-sources";
 import type { AppSettings as SettingsValue } from "./library-api";
 import cases from "./action-specimen-cases.json";
-import { createActionSpecimenHost, specimenInfo, specimenNote, specimenSettings, specimenSources, specimenWorkspace } from "./action-specimen-model";
+import { createActionSpecimenHost, specimenInfo, specimenNote, specimenRetractedId, specimenSettings, specimenSources, specimenWorkspace } from "./action-specimen-model";
 
 export type ActionSpecimenHost = ReturnType<typeof createActionSpecimenHost>;
 type Props = { host: ActionSpecimenHost };
@@ -36,7 +36,9 @@ function SourceInspector({ host }: Props) {
 function PdfToolbar() { return <PdfReader />; }
 function NotesEditor() {
   const [body, setBody] = useState(specimenNote.body);
-  return <div className="b1-specimen-note"><NoteEditor value={body} onChange={setBody} searchSources={async () => specimenSources.map(sourceRef)} resolveSource={async id => specimenSources.find(source => source.id === id) && sourceRef(specimenSources.find(source => source.id === id)!)} onOpenSource={noop} /></div>;
+  // org.key.notes's editor, through its seam (loaded with the plugins by shell-specimen's plugin index).
+  const notes = useNotesEditing();
+  return <div className="b1-specimen-note">{notes && <notes.NoteEditor value={body} onChange={setBody} searchSources={async () => specimenSources.map(sourceRef)} resolveSource={async id => specimenSources.find(source => source.id === id) && sourceRef(specimenSources.find(source => source.id === id)!)} onOpenSource={noop} />}</div>;
 }
 // The canvas is org.key.canvas's view (loaded with the plugins by shell-specimen's plugin index).
 /** A canvas tab while org.key.canvas is turned off: the turned-off tab, offering to turn it on. */
@@ -44,10 +46,29 @@ function CanvasOff({ host }: Props) {
   turnOff("org.key.canvas");
   return <Canvas host={host} />;
 }
+/** A video's source page while org.key.media is off: the source stays, offering Open with Media. */
+function MediaOff() {
+  turnOff("org.key.media");
+  return <div className="b1-specimen-source"><MediaOffNotice kind="video" /></div>;
+}
 /** Plugins this specimen draws turned off (each image has its own window and storage). */
 function turnOff(pluginId: string) {
   if (isPluginEnabled(pluginId)) void kernelPlugins.setEnabled({ pluginId, enabled: false });
 }
+/** A note in its own tab: org.key.notes's view, with its page header, properties and editor. */
+/** Markdown shown as a note (a Markdown file, a database row's body) while org.key.notes is
+ *  turned off: its Markdown, editable and unchanged (note-editing.tsx). */
+function MarkdownNotesOff() {
+  turnOff("org.key.notes");
+  const [text, setText] = useState(specimenNote.body);
+  return <div className="b1-specimen-note"><PlainMarkdown value={text} onChange={setText} className="kx-note-page-editor" /></div>;
+}
+/** A note tab while org.key.notes is turned off: the turned-off tab, offering to turn it on. */
+function NotePageOff({ host }: Props) {
+  turnOff("org.key.notes");
+  return <NotePageView host={host} />;
+}
+function NotePageView({ host }: Props) { return <ContributedView section="note" cx={{ invoke: host.invoke, workspaceId: specimenWorkspace, viewId: "specimen-note-view", spec: { noteId: specimenNote.id }, visible: true, active: true, suspended: false, workspaces: [], refreshKey: 0, task: () => {}, onSave: () => {} }} />; }
 function Canvas({ host }: Props) { return <ContributedView section="canvas" cx={{ invoke: host.invoke, workspaceId: specimenWorkspace, viewId: "specimen-canvas-view", spec: { canvasId: "specimen-canvas" }, visible: true, active: true, suspended: false, workspaces: [], refreshKey: 0, task: () => {}, onSave: () => {} }} />; }
 function AppSettings({ host, initial = "general", extra }: Props & { initial?: SettingsSection; extra?: Partial<SettingsValue> }) {
   const [settings, setSettings] = useState<SettingsValue>({ ...specimenSettings, ...extra, theme: document.documentElement.dataset.theme === "dark" ? "dark" : "light" });
@@ -66,6 +87,23 @@ function SettingsPlugin({ host }: Props) {
 /** Settings › Services & API keys, with the database connectors' group. */
 function SettingsServices({ host }: Props) {
   return <AppSettings host={host} initial="services" />;
+}
+/** Key Settings › AI assistant with Anthropic chosen and a key set (org.key.ai's gate). */
+function SettingsAi({ host }: Props) {
+  return <AppSettings host={host} initial="ai" />;
+}
+/** Key Settings › Web & browser: the catalogues, the web engines and the browser (org.key.web's gate). */
+function SettingsWeb({ host }: Props) {
+  return <AppSettings host={host} initial="web" />;
+}
+/** Key Settings › Search & indexing: the on-device models (org.key.ai's) and PDF analysis. */
+function SettingsSearch({ host }: Props) {
+  return <AppSettings host={host} initial="search" />;
+}
+/** The same page with AI providers turned off: no models group; PDF analysis and indexing stay. */
+function SettingsSearchAiOff({ host }: Props) {
+  turnOff("org.key.ai");
+  return <AppSettings host={host} initial="search" />;
 }
 /** Settings › Library access: an institution chosen, one browser connected, a proxy from Zotero. */
 function SettingsAccess({ host }: Props) {
@@ -94,6 +132,30 @@ function WorkspaceSettingsZotero({ host, initial = "zotero" }: Props & { initial
   const [settings, setSettings] = useState<SettingsValue>({ ...specimenSettings, theme: document.documentElement.dataset.theme === "dark" ? "dark" : "light" });
   return <><WorkspaceSettings section={section} onSection={setSection} workspaceId={specimenWorkspace} onWorkspace={noop} invoke={host.invoke} workspaces={[{ id: specimenWorkspace, name: "Research", root: "/fixture/Research" }] as never} settings={settings} info={specimenInfo} onSettings={patch => setSettings(previous => ({ ...previous, ...patch }))} onClose={noop} onWorkspacesChanged={noop} onRemoved={noop} /><GlobalDrawerHost /></>;
 }
+/** "Update metadata…" opened from a source's page: newer details per field, one edited by hand. */
+function MetadataUpdate({ host }: Props) {
+  useEffect(() => {
+    // As a person does it: the page's More menu, then Update metadata….
+    const timer = setInterval(() => {
+      const item = [...document.querySelectorAll<HTMLButtonElement>(".kx-source-more button")].find(b => b.textContent === "Update metadata…");
+      if (!item) return;
+      clearInterval(timer);
+      item.click();
+    }, 50);
+    return () => clearInterval(timer);
+  }, []);
+  return <><div className="b1-specimen-source"><SourcePage invoke={host.invoke} workspaceId={specimenWorkspace} sourceId={specimenSources[0].id} side={{ onClose: noop, onOpenPage: noop, onChanged: noop, onAgentFill: noop }} /></div><GlobalDrawerHost /></>;
+}
+/** A retracted source's page: the notice at the top, with its link and Dismiss. */
+function SourceRetracted({ host }: Props) {
+  return <div className="b1-specimen-source"><SourcePage invoke={host.invoke} workspaceId={specimenWorkspace} sourceId={specimenRetractedId} side={{ onClose: noop, onOpenPage: noop, onChanged: noop, onAgentFill: noop }} /></div>;
+}
+/** The same page while org.key.metadata is off: what was found stays (the notice, the fields),
+ *  nothing that asks OpenAlex or Crossref is offered. */
+function SourceMetadataOff({ host }: Props) {
+  turnOff("org.key.metadata");
+  return <SourceRetracted host={host} />;
+}
 function AppMenu({ host }: Props) {
   return <><LibraryList host={host} /><button className="b1-specimen-menu-trigger kx-button" onClick={event => {
     const box = event.currentTarget.getBoundingClientRect();
@@ -119,8 +181,19 @@ export const actionSpecimenBuilders = {
   "app-sheet-bib": AppSheet,
   "workspace-settings-zotero": WorkspaceSettingsZotero,
   "canvas-off": CanvasOff,
+  "media-off": MediaOff,
   "workspace-settings-citations": WorkspaceSettingsCitations,
   "workspace-settings-citations-off": WorkspaceSettingsCitationsOff,
+  "metadata-update": MetadataUpdate,
+  "source-retracted": SourceRetracted,
+  "source-metadata-off": SourceMetadataOff,
+  "settings-ai": SettingsAi,
+  "settings-web": SettingsWeb,
+  "settings-search": SettingsSearch,
+  "settings-search-ai-off": SettingsSearchAiOff,
+  "note-page": NotePageView,
+  "note-off": NotePageOff,
+  "markdown-notes-off": MarkdownNotesOff,
 } satisfies Record<keyof typeof cases, ComponentType<Props>>;
 export type ActionSpecimenSurface = keyof typeof actionSpecimenBuilders;
 

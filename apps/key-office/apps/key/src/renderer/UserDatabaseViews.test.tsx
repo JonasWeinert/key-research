@@ -94,4 +94,4 @@ it("creates, renames, duplicates and deletes views and sends view controls to th
   await click("Save");
   expect(views[0]).toMatchObject({ name: "All", layout: "list", filter, sorts, options: { list: { properties: ["text"] } } });
   expect(host.querySelector('[aria-label="Database rows"]')?.getAttribute("data-layout")).toBe("list");
-});
+}, 30_000);

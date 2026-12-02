@@ -5,15 +5,17 @@ import { itemHrefs } from "./public-citations";
 // describe itself for previews, open in a tab, beside the current pane or in its place,
 // copy a link or citation, and be sent to a canvas or note. Views register here so a
 // send reaches an open editor rather than racing it through the store.
-import { openMediaSource } from "./media-open";
+import type { MediaSources } from "../../../../../../plugins/org.key.media/ui/api";
 import { bibliography, inTextCitation as engineInText, renderCitations, rtfDocument, rtfText, writeRichClipboard } from "./cite";
 import type { IconName } from "./icons";
 import { bridge, shortCreators, type Invoke, type Note, type PersonPageData, type Source, type TagPageData, type TopicPageData, type VenuePageData } from "./library-api";
-import { itemFromHref, itemHref, markdownToPlainText, type DraggedItem, type ItemLink } from "./note-editor";
+import { itemFromHref, itemHref, type DraggedItem, type ItemLink } from "./item-link";
+import { markdownToPlainText } from "./markdown-plain-text";
 import { noteSources } from "./note-sources";
 import { seam } from "./contributions/seams";
+import { isPluginEnabled } from "./contributions/lifecycle";
 import type { CanvasItems } from "../../../../../../plugins/org.key.canvas/ui/api";
-import { describeLinkedFile, openLinkedFile } from "./linked-files";
+import type { FilesItems } from "../../../../../../plugins/org.key.files/ui/api";
 import { isDocumentFile, openDocumentFile } from "./office/open";
 import { couldNot } from "../shared/plain-error";
 
@@ -85,6 +87,25 @@ if (typeof window !== "undefined") {
   for (const event of ["key:note-saved", "key:notes-changed", "key:canvases-changed"]) window.addEventListener(event, forgetItems);
 }
 
+/** Files in linked folders are org.key.files' (`org.key.files.items`). While it is off, a
+ *  document among them (a `[[` link to a Word file in the Documents folder) still opens and is
+ *  described, through the library's `library.document.get`; other files are not found. */
+const filesItems = () => seam<FilesItems>("org.key.files.items");
+async function describeFile(workspaceId: string, item: ItemLink): Promise<ItemInfo | undefined> {
+  const files = filesItems();
+  if (files) return files.describe(workspaceId, item);
+  const file = await libraryAction("library.document.get", { workspaceId, id: item.id }).catch(() => null);
+  if (!file || !isDocumentFile(file.name)) return undefined;
+  return { item, title: file.name, kindLabel: "Document", icon: "doc", file: { path: file.absPath, kind: "document", folder: "", missing: file.missing }, exists: !file.missing };
+}
+async function openFile(invoke: Invoke, workspaceId: string, id: string, title: string | undefined, where: Record<string, unknown>, place: { anchor?: string; text?: string }) {
+  const files = filesItems();
+  if (files) return files.open(invoke, workspaceId, id, title, where, place);
+  const file = await libraryAction("library.document.get", { workspaceId, id }).catch(() => null);
+  if (file && !file.missing && isDocumentFile(file.name)) return openDocumentFile(file.absPath, workspaceId, place);
+  toast("Files in linked folders open while Files and terminal is on in Settings › Plugins.");
+}
+
 export function describeItem(invoke: Invoke, workspaceId: string, item: ItemLink): Promise<ItemInfo> {
   const key = `${workspaceId}|${itemHref(item)}`;
   const hit = cache.get(key);
@@ -100,6 +121,8 @@ async function readItem(invoke: Invoke, workspaceId: string, item: ItemLink): Pr
   const missing = (label: string): ItemInfo => ({ item, title: `This ${label.toLowerCase()} no longer exists`, kindLabel: label, icon: itemIcon(item), exists: false });
   switch (item.kind) {
     case "note": {
+      // Notes are org.key.notes's (its seam); while it is off they stay, unopened.
+      if (!isPluginEnabled("org.key.notes")) return { item, title: "Note", kindLabel: "Note", icon: "note", subtitle: "Notes is turned off in Settings › Plugins", exists: false };
       const note = await libraryAction("note.get", { workspaceId, id: item.id });
       if (!note) return missing("Note");
       const title = note.title || markdownToPlainText(note.body).split("\n").find(Boolean) || "Untitled note";
@@ -113,7 +136,7 @@ async function readItem(invoke: Invoke, workspaceId: string, item: ItemLink): Pr
       return { item, title: record.title || "Untitled", kindLabel: record.kind === "database" ? "Database" : "Page", icon: record.kind === "database" ? "database" : "doc", body: record.body, exists: true };
     }
     case "file":
-      return (await describeLinkedFile(workspaceId, item)) ?? missing("File");
+      return (await describeFile(workspaceId, item)) ?? missing("File");
     case "person": {
       const page = await libraryAction("library.person.get", { workspaceId, id: item.id });
       if (!page) return missing("Person");
@@ -238,14 +261,20 @@ export function openItemAt(item: ItemLink, placement: Placement = "tab", title?:
       return action("open-content", { section: "record", workspaceId, record: { id: item.id }, ...(item.anchor?.startsWith("row:") ? { reveal: item.anchor } : {}) });
     case "file":
       // A document at a heading (a link to a section) or at a search hit's passage.
-      return void openLinkedFile(invoke, workspaceId, item.id, title, where, { anchor: item.anchor, text: (item as { passageText?: string }).passageText });
+      return void openFile(invoke, workspaceId, item.id, title, where, { anchor: item.anchor, text: (item as { passageText?: string }).passageText });
     case "person":
     case "venue":
     case "topic":
     case "tag":
       return action("open-content", { section: item.kind, workspaceId, entityId: item.id, title });
     case "source": {
-      if(item.anchor?.startsWith("t=")||item.anchor?.startsWith("region="))return void openMediaSource(workspaceId,item.id,item.anchor,title,where).catch(e=>toast(couldNot("open the media",e)));
+      if(item.anchor?.startsWith("t=")||item.anchor?.startsWith("region=")){
+        // A time or region of a media source: Media opens it there; while Media is off, the
+        // source opens as a plain source ("Open with Media").
+        const media=seam<MediaSources>("org.key.media.sources");
+        if(!media)return action("open-content",{section:"source",workspaceId,sourceId:item.id,title:title||"Media"});
+        return void media.open(workspaceId,item.id,item.anchor,title,where).catch(e=>toast(couldNot("open the media",e)));
+      }
       const page = item.anchor?.startsWith("page:") ? Number(item.anchor.slice(5)) : undefined;
       const highlight = item.anchor?.startsWith("highlight:") ? item.anchor.slice(10) : undefined;
       if (page !== undefined || highlight) return noteSources(invoke, workspaceId).onOpenSource(item.id, page, highlight);
@@ -408,6 +437,7 @@ export async function sendToNote(invoke: Invoke, workspaceId: string, noteId: st
   const markdown = await itemsMarkdown(invoke, workspaceId, items, mode);
   const live = openNotes.get(noteId);
   if (live) return live(markdown);
+  if (!isPluginEnabled("org.key.notes")) throw Error("Notes is turned off in Settings › Plugins");
   const note = await libraryAction("note.get", { workspaceId, id: noteId });
   if (!note) throw Error("This note no longer exists");
   const body = `${note.body.replace(/\s+$/, "")}\n\n${markdown}\n`;

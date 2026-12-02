@@ -12,7 +12,7 @@ import { Group, Row } from "./Settings";
 import { settingsPages } from "./settings-catalog";
 import type { Permission } from "@key/plugin-api";
 import { ownedSources, pluginManifests, type PluginManifest } from "./contributions/plugin-manifests";
-import { dependenciesOf, dependentsOf, isPluginEnabled, kernelPlugins, pluginsRevision, subscribePlugins, SWITCHABLE_LAYERS } from "./contributions/lifecycle";
+import { dependenciesOf, dependentsOf, isPluginEnabled, isSwitchable, kernelPlugins, pluginsRevision, subscribePlugins } from "./contributions/lifecycle";
 import { menus } from "./contributions/menus";
 import { views } from "./contributions/views";
 import { panels } from "./contributions/panels";
@@ -133,14 +133,14 @@ export default function PluginsSettings() {
         page.native.render({ workspaces: [] })
       ) : (
         <>
-          <p className="kx-plugins-intro">Plugins add Key's views, sidebar rows, status items and settings. App plugins can be switched off: what they add leaves Key until you switch them on again.</p>
+          <p className="kx-plugins-intro">Plugins add Key's views, sidebar rows, status items and settings. Plugins with a switch can be turned off: what they add leaves Key until you switch them on again, and what they keep stays.</p>
           {kernelDown && <p className="kx-plugins-failure" role="alert">Key's kernel is not running, so plugins cannot be switched until it restarts.</p>}
           {failure && <p className="kx-plugins-failure" role="alert">{failure}</p>}
           {(["core", "app", "user"] as const).map((layer) => {
             const group = pluginManifests.filter((m) => m.layer === layer);
             if (!group.length) return null;
             return (
-              <Group key={layer} title={layer === "core" ? "Core" : layer === "app" ? "App" : "Installed"} footer={layer === "core" ? "Core plugins are what Key's own views are made of. They always run for now." : undefined}>
+              <Group key={layer} title={layer === "core" ? "Core" : layer === "app" ? "App" : "Installed"} footer={layer === "core" ? "Core plugins are what Key's own views are made of. Those without a switch always run." : undefined}>
                 {group.map((m) => (
                   <PluginRow key={m.id} plugin={m} onOpen={() => setSelected(m.id)} onToggle={(on) => toggle(m, on)} note={note?.id === m.id ? note.text : undefined} />
                 ))}
@@ -155,7 +155,7 @@ export default function PluginsSettings() {
 }
 
 function PluginSwitch({ plugin, onToggle }: { plugin: PluginManifest; onToggle: (on: boolean) => void }) {
-  if (!SWITCHABLE_LAYERS.includes(plugin.layer)) return <span className="kx-plugins-state">On</span>;
+  if (!isSwitchable(plugin)) return <span className="kx-plugins-state">On</span>;
   return <input type="checkbox" className="kx-switch" aria-label={`${plugin.name} on`} checked={isPluginEnabled(plugin.id)} onChange={(e) => onToggle(e.target.checked)} />;
 }
 
@@ -194,9 +194,9 @@ function PluginDetail({ plugin, onBack, onToggle, note, failure }: { plugin: Plu
     [owns.crates?.length ?? 0, "Rust crate", "Rust crates"],
   ];
   const added = contributions(plugin.id);
-  const switchable = SWITCHABLE_LAYERS.includes(plugin.layer);
+  const switchable = isSwitchable(plugin);
   const state: ReactNode = !switchable
-    ? "Always on while core plugins cannot be switched off."
+    ? "Always on: this core plugin has no switch yet."
     : enabled
       ? neededBy.filter(isPluginEnabled).length
         ? `Turning it off also turns off ${list(neededBy.filter(isPluginEnabled).map(nameOf))}.`

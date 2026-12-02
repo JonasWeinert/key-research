@@ -1,7 +1,6 @@
 import { shellUi } from "./actions-shell";
 import { libraryAction, patchSource } from "./actions-library";
-import { openMediaSource } from "./media-open";
-import { MediaImport } from "./MediaImport";
+import type { MediaSources } from "../../../../../../plugins/org.key.media/ui/api";
 import { useNavigation } from "./commands/useNavigation";
 import { cancelFindPdfs, useFindPdfRun } from "./find-pdf";
 import { openFile } from "./office/open";
@@ -14,7 +13,7 @@ import { GROUPS, type SearchGroup } from "./unified-search";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ActivityBanner, ProgressRing, isActive, jobProgress, referencesProgress, useLibraryStatus } from "./index-activity";
 import { useStatusItems } from "./status-bar";
-import { ModelProgressCard, useModelProgress } from "./model-progress";
+import type { AiModels } from "../../../../../../plugins/org.key.ai/ui/api";
 import { Icon } from "./icons";
 import { SourceIcon } from "./source-icon";
 import {
@@ -62,9 +61,10 @@ import { retractionOf, stepJournal, useHygiene } from "./library-hygiene";
 import "./reference-library.css";
 import { isBibliographyPath, openBibExport, openBibImport } from "./BiblioSheets";
 import { AddSheet } from "./AddSheet";
+import { AddAddress } from "./AddAddress";
 import { readablePaths } from "./file-names";
 import { EmptyState as Guide } from "./explain";
-import { Passthrough, useSeam } from "./contributions/seams";
+import { Passthrough, seam, useSeam } from "./contributions/seams";
 import type { ReadingUi } from "../../../../../../plugins/org.key.reading/ui/api";
 import type { FillUi } from "../../../../../../plugins/org.key.fill/ui/api";
 import { registerSelectionAction } from "./selection-actions";
@@ -116,6 +116,9 @@ export default function ReferenceLibrary({
   onOpenHit: (hit: OpenHit) => void;
   onOpenNote: (note: { id: string; title: string }) => void;
 }) {
+  // Media search hits and the add-by-address wording for images and video are Media's
+  // (org.key.media.sources); adding a web page by address is the library's and always there.
+  const media = useSeam<MediaSources>("org.key.media.sources");
   const initial = currentSelection(workspaceId);
   const [collectionId, setCollectionId] = useState<string | undefined>(initial?.collectionId);
   const [scope, setScope] = useState(initial?.scope ?? "all");
@@ -156,7 +159,8 @@ export default function ReferenceLibrary({
   const [dropping, setDropping] = useState(false);
   const [toast, setToast] = useState<{ text: string; undo?: () => void }>();
   const { definitions, reload: reloadDefinitions } = usePropertyDefinitions(invoke, workspaceId);
-  const model = useModelProgress(invoke, workspaceId, active);
+  // The on-device search model's download, from org.key.ai while it is on.
+  const aiModels = useSeam<AiModels>("org.key.ai.models");
   const [sheet, setSheet] = useState<PropertySheetState>();
   const [agent, setAgent] = useState<{ targets: Source[]; name?: string }>();
   // "Fill with AI…" for the selection panel and context menu (selection-actions.ts).
@@ -426,7 +430,7 @@ export default function ReferenceLibrary({
     if (id === "duplicates") setScope("duplicates");
     if (id === "retractions") {
       setScope("retracted");
-      void libraryAction("metadata.retraction.markSeen", { workspaceId }).then(hygiene.reload);
+      hygiene.markSeen();
     }
   });
   const pauseIndexing = (paused: boolean) => void libraryAction("search.index.control", { action: paused ? "pause" : "resume", workspaceId });
@@ -721,7 +725,8 @@ export default function ReferenceLibrary({
         if (current) void latest.current.runSearch(current.query, current.limit + 120);
       },
       onOpenPassage: (hit, passage) => {
-        if(hit.source&&(hit.source.kind==="image"||hit.source.kind==="video")) {void openMediaSource(workspaceId,hit.sourceId,passage.anchor||(passage.startSeconds!=null?`t=${passage.startSeconds}`:undefined),hit.title).catch(e=>setError(String(e)));return;}
+        const media=seam<MediaSources>("org.key.media.sources");
+        if(media&&hit.source&&(hit.source.kind==="image"||hit.source.kind==="video")) {void media.open(workspaceId,hit.sourceId,passage.anchor||(passage.startSeconds!=null?`t=${passage.startSeconds}`:undefined),hit.title).catch(e=>setError(String(e)));return;}
 
         const current = latest.current.search;
         if (!current) return;
@@ -833,8 +838,8 @@ export default function ReferenceLibrary({
               }}
             />
             </OverflowItem>
-            <OverflowItem id="media" priority={2} collapse="icon" label="Add web or media…" icon={<Icon name="globe" size={13} />}>
-            <MediaImport workspaceId={workspaceId} collectionId={collectionId} onAdded={source=>{void load(0);onOpen(source);}} />
+            <OverflowItem id="media" priority={2} collapse="icon" label={media ? "Add web or media…" : "Add web page…"} icon={<Icon name="globe" size={13} />}>
+            <AddAddress workspaceId={workspaceId} collectionId={collectionId} onAdded={source=>{void load(0);onOpen(source);}} />
             </OverflowItem>
             <OverflowItem id="add" priority={0} collapse="icon" label="Add">
             <AddMenu
@@ -928,7 +933,7 @@ export default function ReferenceLibrary({
             )
           )}
         </div>
-        <ModelProgressCard progress={model} compact />
+        {aiModels && <aiModels.ModelDownloadCard invoke={invoke} workspaceId={workspaceId} active={active} compact />}
         <ActivityBanner status={status} minimum={12} onPause={pauseIndexing} />
         {error && (
           <div className="kx-banner kx-banner-error" role="alert">

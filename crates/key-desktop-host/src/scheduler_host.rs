@@ -71,10 +71,6 @@ pub fn plugin_for_command(command: &str) -> Option<&'static str> {
         ("store_import_zotero", "org.key.zotero"),
         ("store_endnote_", "org.key.endnote"),
         ("store_bib_sync", "org.key.bibtex"),
-        ("store_openalex_", "org.key.metadata"),
-        ("store_refresh_metadata", "org.key.metadata"),
-        ("store_retraction", "org.key.metadata"),
-        ("store_enrich", "org.key.metadata"),
         ("store_web_meta_", "org.key.metadata"),
         ("scholarly_", "org.key.metadata"),
         ("library_update_metadata", "org.key.metadata"),
@@ -91,11 +87,6 @@ pub fn plugin_for_command(command: &str) -> Option<&'static str> {
         ("store_citation_key", "org.key.citations"),
         ("store_canvas", "org.key.canvas"),
         ("store_note", "org.key.notes"),
-        ("store_media_", "org.key.media"),
-        ("file_", "org.key.files"),
-        ("workspace_scan_linked_folder", "org.key.files"),
-        ("store_linked_", "org.key.files"),
-        ("store_file_", "org.key.files"),
         ("native_", "org.key.pdf"),
         ("pdfjs_", "org.key.pdf"),
         ("begin_pdfjs", "org.key.pdf"),
@@ -155,6 +146,12 @@ fn emit(name: &str, value: Json) -> bool {
         return true;
     }
     crate::events::emit(name, value)
+}
+/// A plugin package asks to run one of its own manifest jobs now (`scheduler.job.run`, which
+/// main passes to the kernel as that plugin): answers whether it was asked. Not without the
+/// kernel's ledger (a host on its own, tests): the caller runs the work itself then.
+pub fn run_job_now(plugin: &str, job: &str) -> bool {
+    attached() && emit("scheduler.job.run", serde_json::json!({"plugin": plugin, "job": job}))
 }
 fn report(entry: Json) {
     emit("scheduler.report", serde_json::json!({"reports": [entry]}));
@@ -396,19 +393,37 @@ mod tests {
             assert_eq!(plugin_for_command(command), Some("org.key.library"), "{command}");
         }
         assert_eq!(plugin_for_command("store_fill_run_answer"), Some("org.key.fill"));
-        assert_eq!(plugin_for_command("store_openalex_refresh"), Some("org.key.metadata"));
+        for command in ["store_openalex_extra", "store_enrich", "store_refresh_metadata", "store_retraction_check"] {
+            assert_eq!(plugin_for_command(command), Some("org.key.metadata"), "{command}");
+        }
         assert_eq!(plugin_for_command("store_index_control"), Some("org.key.search"));
         // A package's own commands, by its manifest (`scheduling.commands`).
         assert_eq!(plugin_for_command("web_access_routes"), Some("org.key.access"));
         for command in ["store_reading", "store_reading_event", "store_set_reading_status"] {
             assert_eq!(plugin_for_command(command), Some("org.key.reading"), "{command}");
         }
+        for command in ["store_media_get", "store_media_save", "store_media_transcript_attach", "store_media_import_file"] {
+            assert_eq!(plugin_for_command(command), Some("org.key.media"), "{command}");
+        }
+        for command in ["store_notes", "store_note", "store_note_save", "store_note_meta", "store_note_delete"] {
+            assert_eq!(plugin_for_command(command), Some("org.key.notes"), "{command}");
+        }
+        // Files' commands, and the library's file names, mirror and project-folder scans, by their
+        // manifests; the host's families name none of them.
+        for command in ["file_text_read", "file_text_save", "file_terminal_poll", "file_run", "store_linked_sync", "store_linked_folders", "store_linked_open_pdf"] {
+            assert_eq!(plugin_for_command(command), Some("org.key.files"), "{command}");
+        }
+        for command in ["store_file_naming", "store_file_rename_apply", "store_file_mirror", "store_file_mirror_run", "workspace_scan_linked_folder"] {
+            assert_eq!(plugin_for_command(command), Some("org.key.library"), "{command}");
+        }
+        // A note's pasted image is the notes' own, not Media's.
+        assert_eq!(plugin_for_command("store_note_image_save"), Some("org.key.notes"));
         assert_eq!(plugin_for_command("store_sources"), Some("org.key.library"));
         assert_eq!(plugin_for_command("store_status"), None, "kernel work is not a plugin's");
         assert_eq!(plugin_for_command("scheduler_activity"), None);
         // Every family names a registered first-party plugin.
         let known: Vec<String> = key_scheduler::first_party::registrations().into_iter().map(|r| r.plugin).collect();
-        for command in ["store_database_x", "store_fill_x", "feeds_x", "review_x", "store_zotero_x", "store_endnote_x", "store_bib_sync", "store_openalex_x", "store_index_x", "store_cite_x", "store_canvas", "store_note", "store_media_x", "file_x", "native_x", "store_web_reflow", "web_x", "db_x", "store_x"] {
+        for command in ["store_database_x", "store_fill_x", "feeds_x", "review_x", "store_zotero_x", "store_endnote_x", "store_bib_sync", "store_openalex_extra", "store_index_x", "store_cite_x", "store_canvas", "store_note", "native_x", "store_web_reflow", "web_x", "db_x", "store_x"] {
             let plugin = plugin_for_command(command).unwrap();
             assert!(known.iter().any(|k| k == plugin), "{command} -> {plugin}");
         }
@@ -451,7 +466,11 @@ mod tests {
         assert!(reports.iter().any(|r| r["kind"] == "call" && r["plugin"] == "org.key.feeds" && r["usage"]["cpuMs"] == 3));
         assert!(reports.iter().any(|r| r["kind"] == "usage" && r["plugin"] == "org.key.fill" && r["usage"]["tokens"] == 5));
         assert!(reports.iter().any(|r| r["kind"] == "residency" && r["target"] == "remote-db" && r["state"] == "shown"));
+        // A package asks to run its own job now: main passes it to the kernel as that plugin.
+        assert!(run_job_now("org.key.metadata", "lookups"));
+        assert!(sent().iter().any(|(name, value)| name == "scheduler.job.run" && value["plugin"] == "org.key.metadata" && value["job"] == "lookups"));
         call("scheduler_remote", serde_json::json!({"attach": false}));
+        assert!(!run_job_now("org.key.metadata", "lookups"), "without the kernel's ledger the package runs it itself");
         *SENT.lock().unwrap() = None;
     }
 

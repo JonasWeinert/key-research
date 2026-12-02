@@ -60,5 +60,9 @@ mod tests {
         assert_eq!((plugin.as_str(), routes.class, routes.slow), ("org.key.access", crate::Class::Foreground, true));
         let (plugin, status) = of("store_set_reading_status").unwrap();
         assert_eq!((plugin.as_str(), status.class, status.slow, status.changes_sources), ("org.key.reading", crate::Class::Interactive, false, true));
+        for name in ["store_notes", "store_note", "store_note_save", "store_note_meta", "store_note_delete"] {
+            let (plugin, note) = of(name).unwrap();
+            assert_eq!((plugin.as_str(), note.class, note.slow, note.changes_sources), ("org.key.notes", crate::Class::Interactive, false, false), "{name}");
+        }
     }
 }

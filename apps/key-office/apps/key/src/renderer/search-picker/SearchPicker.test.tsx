@@ -10,6 +10,10 @@ import { SearchPicker } from "./SearchPicker";
 import { actionHost, INBOX_ROUTES, type ActionHost } from "../test-action-host";
 import { provideSeam } from "../contributions/seams";
 
+// Web search (org.key.web) lends the picker its Online tab, through its seams.
+import "../../../../../../../plugins/org.key.web/ui/index";
+const WEB_ROUTES = { "web.providers": "web_providers", "web.search": "web_search", "web.searchCancel": "web_search_cancel", "web.merge": "web_merge", "web.filters": "web_filters" };
+
 // Database search (org.key.literature) lends the picker its way in.
 provideSeam("org.key.literature", "org.key.literature.entry", { openDatabaseSearch: () => {}, DatabasesPill: () => null });
 
@@ -45,7 +49,7 @@ beforeEach(() => {
   localStorage.clear();
   finds.length = 0;
   (window as any).key = { on: () => () => {}, tabAction: async () => {}, tabs: async () => ({ tabs: [] }), thumbnail: async () => null };
-  typed = actionHost(invoke, INBOX_ROUTES);
+  typed = actionHost(invoke, { ...INBOX_ROUTES, ...WEB_ROUTES });
   typed.install();
   (window as any).requestAnimationFrame = (fn: () => void) => setTimeout(fn, 0);
   Element.prototype.scrollIntoView = () => {};

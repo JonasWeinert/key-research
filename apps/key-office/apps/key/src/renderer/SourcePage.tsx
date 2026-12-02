@@ -5,7 +5,8 @@ import { libraryAction, patchSource } from "./actions-library";
 // followed by the PDF's highlights (each quotable into the note) and any further notes.
 // Opened beside the PDF reader for sources that have one, and as the library's details
 // panel (`variant="side"`), so a source looks the same wherever it is shown.
-import { MediaSourceReader } from "./MediaSourceReader";
+import type { MediaSources } from "../../../../../../plugins/org.key.media/ui/api";
+import { kernelPlugins } from "./contributions/lifecycle";
 import { openFile as openFileInKey } from "./office/open";
 import { AnnotationText } from "./annotation-text";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -22,17 +23,18 @@ import { FilterButton, FilterLink, FilterLinks, fieldFilter, showInLibrary, sour
 import { EntityLink } from "./entity-ui";
 import { PaperRelations } from "./RelationMap";
 import { WorkReferences } from "./work-references";
-import NoteEditor from "./note-editor";
+import { useNotesEditing } from "./note-editing";
 import { noteSources } from "./note-sources";
 import LinkedFrom from "./LinkedFrom";
 import { RelatedSources } from "./related-sources";
 import type { ReadingUi } from "../../../../../../plugins/org.key.reading/ui/api";
 import { Passthrough, useSeam } from "./contributions/seams";
 import type { FeedsFollow } from "../../../../../../plugins/org.key.feeds/ui/api";
+import type { MetadataLookups } from "../../../../../../plugins/org.key.metadata/ui/api";
 import { setItemDrag } from "./item-links";
 import { itemAttrs } from "./item-ui";
 import { readAppearance } from "./page-appearance";
-import { SavePageOffer, saveSourceWebPage } from "./source-web-page";
+import type { WebReaderSeam } from "../../../../../../plugins/org.key.web/ui/api";
 import { FullTextList, KeptPageOffer, ReviewLinks, useFullTexts } from "./source-full-texts";
 import { toast } from "./item-actions";
 import { EXTENSION_HINT, browseForPdf, extensionAction, findPdf as findPdfFor, findPdfMessage, findingPdfLabel, needsExtension, useAccessBrowser, useFindPdfRun, type FindPdfResult } from "./find-pdf";
@@ -88,8 +90,38 @@ export interface DockedPanel {
 /** A file Key keeps in the workspace under its content hash. */
 const MANAGED_FILE = /\/\.key\/files\/[0-9a-f]{64}\./;
 
+/** In place of an image's or video's reader while Media is off: the source stays, as a plain
+ *  source; "Open with Media" turns Media on and the reader comes back with its annotations. */
+export function MediaOff({ kind }: { kind: string }) {
+  const [error, setError] = useState("");
+  const turnOn = () => {
+    setError("");
+    kernelPlugins.setEnabled({ pluginId: "org.key.media", enabled: true }).catch((e: unknown) => setError(String(e instanceof Error ? e.message : e)));
+  };
+  return (
+    <div className="kx-empty-state kx-plugin-off" data-plugin-off="org.key.media" role="status">
+      <span className="kx-empty-state-icon" aria-hidden="true">
+        <Icon name={kind === "video" ? "video" : "image"} size={22} />
+      </span>
+      <h2>Media is turned off</h2>
+      <p>This {kind === "video" ? "video" : "image"} stays in your library with its annotations and transcript.</p>
+      <div className="kx-empty-state-actions">
+        <button type="button" className="kx-button-primary" onClick={turnOn}>
+          Open with Media
+        </button>
+      </div>
+      {error && <p className="kx-inline-error" role="alert">{error}</p>}
+    </div>
+  );
+}
+
 export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side, docked }: { invoke: Invoke; workspaceId: string; sourceId: string; viewId?: string; side?: SourceSide; docked?: DockedPanel }) {
+  // An image's or video's reader is Media's (org.key.media.sources); while it is off the page
+  // shows the source plainly with "Open with Media".
+  const media = useSeam<MediaSources>("org.key.media.sources");
   const feeds = useSeam<FeedsFollow>("org.key.feeds.follow");
+  // Lookups are org.key.metadata's: while it is off the page shows what was found, asks nothing.
+  const lookups = useSeam<MetadataLookups>("org.key.metadata.lookups");
   const [source, setSource] = useState<Source>();
   const [notes, setNotes] = useState<Note[]>([]);
   const [highlights, setHighlights] = useState<Highlight[]>([]);
@@ -104,6 +136,9 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
   // Filled cells' marks, while org.key.fill is on.
   const FillCellsProvider = useSeam<FillUi>("org.key.fill.ui")?.CellsProvider ?? Passthrough;
   const CitationKeyRow = useSeam<CitationKeysSeam>("org.key.citations.keys")?.CitationKeyRow;
+  // A saved web page's reader and keeping a reference's page (org.key.web): while web is off a
+  // saved page is a plain source, opened as its file.
+  const webReader = useSeam<WebReaderSeam>("org.key.web.reader");
   const [updating, setUpdating] = useState<false | "lookup" | "conflicts">(false);
   const [abstractOpen, setAbstractOpen] = useState(false);
   /** People, journal, topics, citations: the metadata graph around the source. */
@@ -118,6 +153,8 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
   // The Zotero row shows while org.key.zotero is on.
   const zoteroMarks = useZoteroMarks();
   const sources = useMemo(() => noteSources(invoke, workspaceId), [invoke, workspaceId]);
+  // The source's notes are org.key.notes's: its editor through its seam, hidden while it is off.
+  const notesEditing = useNotesEditing();
   // The page's own note is the source's first note; it is created on the first keystroke.
   const page = notes[0];
   const pageId = useRef<string | undefined>(undefined);
@@ -201,7 +238,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
     void loadSource();
     void loadGraph();
     // Cached counts (citations, FWCI) are fetched again when old; the host decides.
-    void libraryAction("metadata.metrics.get", { id: sourceId, workspaceId })
+    void lookups?.action("metadata.metrics.get", { id: sourceId, workspaceId })
       .then((s) => {
         if (!s) return;
         setSource(s);
@@ -212,7 +249,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
     void loadHighlights();
     void libraryAction("library.collection.list", { workspaceId }).then(setCollections).catch(() => {});
     void libraryAction("library.source.facets", { workspaceId }).then((f) => setTagSuggestions(f.tags)).catch(() => {});
-  }, [invoke, workspaceId, sourceId, loadSource, loadGraph, loadHighlights]);
+  }, [invoke, workspaceId, sourceId, loadSource, loadGraph, loadHighlights, lookups]);
   // While OpenAlex is being asked, the page follows the lookup.
   const looking = source?.enrichStatus === "requested" || source?.enrichStatus === "pending";
   useEffect(() => {
@@ -242,6 +279,12 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
     ];
     return () => offs.forEach((off) => off());
   }, [sourceId, workspaceId, loadSource, loadGraph, loadNotes, loadHighlights]);
+  // Notes turned back on in Settings › Plugins: the source's notes come back.
+  const notesWere = useRef(!!notesEditing);
+  useEffect(() => {
+    if (notesEditing && !notesWere.current) void loadNotes();
+    notesWere.current = !!notesEditing;
+  }, [notesEditing, loadNotes]);
   // The tab follows the title.
   useEffect(() => {
     if (source && viewId) void shellUi.title(viewId, source.title || "Untitled", source.siteIcon ? iconUrl(source.siteIcon, 16) : undefined);
@@ -403,7 +446,8 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
     setError("");
     setSavingPage(true);
     try {
-      const next = await saveSourceWebPage(invoke, workspaceId, sourceId, reader);
+      if (!webReader) return;
+      const next = await webReader.saveSourceWebPage(invoke, workspaceId, sourceId, reader);
       setPdfMissing(false);
       setSource(next);
       side?.onChanged(next);
@@ -416,7 +460,8 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
   const enrich = async () => {
     setError("");
     try {
-      await libraryAction("metadata.enrich", { ids: [sourceId], workspaceId });
+      if (!lookups) return;
+      await lookups.action("metadata.enrich", { ids: [sourceId], workspaceId });
       await loadSource();
     } catch (e) {
       setError(String(e));
@@ -456,9 +501,11 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
   const managed = !!source.filePath && MANAGED_FILE.test(source.filePath);
   const isPdf = !!source.filePath && source.kind === "pdf";
   const isSavedPage = !!source.filePath && source.kind === "web";
+  /** A saved page read in its reader (org.key.web is on). */
+  const readable = isSavedPage && !!webReader;
   // A saved page is full text too; a PDF may still come for it (it then becomes primary).
   const hasPdf = isPdf || fullTexts.some((f) => f.kind === "pdf");
-  const readPage = (annotationId?: string) => void import("./web-page-open").then(({ openWebPage }) => openWebPage(workspaceId, sourceId, annotationId ? { annotationId } : undefined, source.title, docked ? {} : { placement: "split", fromViewId: viewId }));
+  const readPage = (annotationId?: string) => void webReader?.openWebPage(workspaceId, sourceId, annotationId ? { annotationId } : undefined, source.title, docked ? {} : { placement: "split", fromViewId: viewId });
   const pageNote = page?.body ?? "";
   /** The PDF on its own: jumps to it when it is already open anywhere. */
   const openReaderTab = () =>
@@ -483,7 +530,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
   const reindex = () => void libraryAction("search.index.control", { action: "reindex", ids: [sourceId], workspaceId }).then(() => void loadSource());
   /** The file card opens the file in its reader: the PDF (beside this page, or its tab when docked
    *  beside it already), the saved web page, or any other file in its own app. */
-  const openFile = !source.filePath ? undefined : isPdf ? (docked ? openReaderTab : openReader) : isSavedPage ? () => readPage() : () => void openFileInKey(source.filePath!, workspaceId);
+  const openFile = !source.filePath ? undefined : isPdf ? (docked ? openReaderTab : openReader) : readable ? () => readPage() : () => void openFileInKey(source.filePath!, workspaceId);
 
   // Everything between the title and the highlights folds under "Details" (see ItemPage).
   const details = (
@@ -506,7 +553,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
               icon={(key === "containerTitle" || key === "publisher") && source[key] && venueIcon(source, key === "publisher" ? "publisher" : "container") ? <ContainerIcon source={source} role={key === "publisher" ? "publisher" : "container"} /> : undefined}
               onCommit={(value) => void save({ [key]: kind === "number" ? (value === "" ? null : Number(value)) : value })} />
           ))}
-          <ResearchRows source={source} graph={graph} onEnrich={() => void enrich()} />
+          <ResearchRows source={source} graph={graph} onEnrich={lookups ? () => void enrich() : undefined} />
           {zoteroMarks && isZoteroSource(source) && (
             <div className="kx-field-row kx-page-chips kx-research-row" data-research="Zotero">
               <span>Zotero</span>
@@ -606,8 +653,8 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
                     role: "button",
                     tabIndex: 0,
                     "data-openable": true,
-                    title: isPdf ? "Read the PDF" : isSavedPage ? "Read the saved page" : "Open the file",
-                    "aria-label": isPdf ? "Read the PDF" : isSavedPage ? "Read the saved page" : "Open the file",
+                    title: isPdf ? "Read the PDF" : readable ? "Read the saved page" : "Open the file",
+                    "aria-label": isPdf ? "Read the PDF" : readable ? "Read the saved page" : "Open the file",
                     onClick: (e: React.MouseEvent) => !(e.target as HTMLElement).closest("button, a") && openFile(),
                     onKeyDown: (e: React.KeyboardEvent) => {
                       if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
@@ -670,7 +717,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
                 )}
                 {openFile && (
                   <span className="kx-file-card-open" aria-hidden="true">
-                    {isPdf || isSavedPage ? "Read" : "Open"}
+                    {isPdf || readable ? "Read" : "Open"}
                     <Icon name="chevronRight" size={11} />
                   </span>
                 )}
@@ -752,7 +799,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
               <Icon name="book" size={13} />
               <span className="kx-page-action-label">Read</span>
             </button>
-          ) : isSavedPage ? (
+          ) : readable ? (
             <button className="kx-page-action" onClick={() => readPage()} title="Read the saved page beside this one" aria-label="Read">
               <Icon name="book" size={13} />
               <span className="kx-page-action-label">Read</span>
@@ -799,13 +846,13 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
               {!hasPdf && canFindPdf && <button onClick={() => void findPdf()}>Find PDF</button>}
               {!source.filePath && (source.doi || source.url) && <button onClick={() => void saveWebPage()}>Save web page</button>}
               {source.filePath && <button onClick={() => void shellUi.revealPath(source.filePath!)}>Show in Finder</button>}
-              <button onClick={() => void enrich()}>Look up in OpenAlex</button>
+              {lookups && <button onClick={() => void enrich()}>Look up in OpenAlex</button>}
               {source.openalexId && feeds && (
                 <button onClick={() => void feeds.follow(workspaceId, "citing", `Citing “${(source.title || "Untitled").slice(0, 80)}”`, { sourceId }).catch((e) => setError(String(e)))}>Alert me to new citations</button>
               )}
-              <button onClick={() => setUpdating("lookup")}>Update metadata…</button>
-              {source.doi && (
-                <button onClick={() => void libraryAction("metadata.retraction.check", { ids: [sourceId], workspaceId }).then(() => void loadSource())}>Check for retraction</button>
+              {lookups && <button onClick={() => setUpdating("lookup")}>Update metadata…</button>}
+              {lookups && source.doi && (
+                <button onClick={() => void lookups.action("metadata.retraction.check", { ids: [sourceId], workspaceId }).then(() => void loadSource())}>Check for retraction</button>
               )}
               <button onClick={reindex}>Re-index</button>
             </div>
@@ -858,7 +905,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
       }
       title={<AutoText className="kx-inspector-title kx-source-page-title kx-note-title" label="Title" value={source.title || ""} placeholder="Untitled" onCommit={(title) => void save({ title })} />}
     >
-        {(source.kind === "image" || source.kind === "video") && <MediaSourceReader workspaceId={workspaceId} sourceId={source.id} />}
+        {(source.kind === "image" || source.kind === "video") && (media ? <media.Reader workspaceId={workspaceId} sourceId={source.id} /> : <MediaOff kind={source.kind} />)}
         {error && <p className="kx-inline-error">{error}</p>}
         {(!source.filePath || (isSavedPage && !hasPdf)) && canFindPdf && (
           <div className="kx-find-pdf" role="group" aria-label="PDF" data-busy={finding === "busy" || inRun || undefined}>
@@ -899,8 +946,8 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
           </div>
         )}
         {!source.filePath && <KeptPageOffer invoke={invoke} workspaceId={workspaceId} sourceId={sourceId} onSaved={() => void loadSource()} onKept={setKeptPage} />}
-        {(savingPage || (pdfMissing && !keptPage && !source.filePath && (source.doi || source.url))) && (
-          <SavePageOffer busy={savingPage} invoke={invoke} onSave={(reader) => void saveWebPage(reader)} />
+        {webReader && (savingPage || (pdfMissing && !keptPage && !source.filePath && (source.doi || source.url))) && (
+          <webReader.SavePageOffer busy={savingPage} invoke={invoke} workspaceId={workspaceId} onSave={(reader) => void saveWebPage(reader)} />
         )}
 
         {highlights.length > 0 && (
@@ -932,7 +979,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
                           <Icon name="book" size={11} /> Show in PDF
                         </button>
                       )}
-                      {isSavedPage && (
+                      {readable && (
                         <button onClick={() => readPage(h.id)}>
                           <Icon name="globe" size={11} /> Show on page
                         </button>
@@ -953,6 +1000,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
           </section>
         )}
 
+        {notesEditing && (
         <div className="kx-page-note" data-part-of="notes">
           {page?.id && (
             <div className="kx-page-note-bar">
@@ -965,7 +1013,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
             </div>
           )}
           {/* One editor for the page's life: creating the note on the first keystroke must not remount it. */}
-          <NoteEditor
+          <notesEditing.NoteEditor
             value={pageNote}
             onChange={(body) => void savePage(body)}
             searchSources={sources.searchSources}
@@ -985,13 +1033,14 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
             placeholder="Write about this source. Type / for blocks, @ to link anything"
           />
         </div>
+        )}
 
         <LinkedFrom invoke={invoke} workspaceId={workspaceId} item={{ kind: "source", id: sourceId }} />
         <RelatedSources invoke={invoke} workspaceId={workspaceId} source={source} />
         {graph && <WorkReferences invoke={invoke} workspaceId={workspaceId} sourceId={sourceId} graph={graph} hasWork={!!source.openalexId} onChanged={() => void loadGraph()} />}
         {(!!graph?.topics.length || !!graph?.people.length || source.tags.length > 0) && <PaperRelations invoke={invoke} workspaceId={workspaceId} sourceId={sourceId} title={source.title || "Untitled"} />}
 
-        {notes.length > 1 && (
+        {notesEditing && notes.length > 1 && (
           <section className="kx-page-section" data-part-of="notes">
             <h3>
               More notes <span className="kx-count">{notes.length - 1}</span>
@@ -1008,7 +1057,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
                     <Icon name="trash" size={11} />
                   </button>
                 </div>
-                <NoteEditor
+                <notesEditing.NoteEditor
                   compact
                   autoFocus={!note.body && note === notes[notes.length - 1]}
                   value={note.body}
@@ -1052,7 +1101,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
 
 /** What OpenAlex knows of a source, as rows among its properties: each value filters the
  * library (topics open their popover), the counts say when they were fetched. */
-function ResearchRows({ source, graph, onEnrich }: { source: Source; graph?: SourceGraph; onEnrich: () => void }) {
+function ResearchRows({ source, graph, onEnrich }: { source: Source; graph?: SourceGraph; onEnrich?: () => void }) {
   const row = (label: string, children: ReactNode) => (
     <div className="kx-field-row kx-page-chips kx-research-row" data-research={label}>
       <span>{label}</span>
@@ -1119,7 +1168,8 @@ function ResearchRows({ source, graph, onEnrich }: { source: Source; graph?: Sou
             </span>
           )),
         )}
-      {row(
+      {/* With Metadata off and nothing found, there is nothing to say or offer here. */}
+      {(onEnrich || looking || source.openalexId || provenance || status === "not_found" || status === "failed") && row(
         "OpenAlex",
         <span className="kx-enrich-line">
           {looking ? (
@@ -1131,13 +1181,13 @@ function ResearchRows({ source, graph, onEnrich }: { source: Source; graph?: Sou
               </a>
               {provenance}
               <span>looked up {fetchedAgo(source.enrichedAt)}</span>
-              <button onClick={onEnrich}>Look up again</button>
+              {onEnrich && <button onClick={onEnrich}>Look up again</button>}
             </>
           ) : (
             <>
               {provenance}
               {status === "not_found" ? <span>Not found</span> : status === "failed" ? <span title={source.enrichError}>Lookup failed</span> : null}
-              <button onClick={onEnrich}>{status ? "Try again" : "Look up"}</button>
+              {onEnrich && <button onClick={onEnrich}>{status ? "Try again" : "Look up"}</button>}
             </>
           )}
         </span>,
