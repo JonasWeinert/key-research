@@ -136,7 +136,7 @@ fn jobs_run_actions_the_plugin_contributes_or_first_party_owns() {
     value["scheduling"]["jobs"][0]["action"] = json!("library.inbox.purge");
     assert!(issues(value.clone()).iter().any(|i| i.contains("jobs run the plugin's own actions")));
     // A first-party plugin owns actions in Key's catalogue: its jobs may run them.
-    let first_party: serde_json::Value = serde_json::from_str(include_str!("../../../plugins/first-party/org.key.library.json")).unwrap();
+    let first_party: serde_json::Value = serde_json::from_str(include_str!("../../../plugins/org.key.library/manifest.json")).unwrap();
     assert_eq!(first_party["scheduling"]["jobs"][0]["action"], "library.inbox.purge");
     assert_eq!(issues(first_party.clone()), Vec::<String>::new());
     let mut elsewhere = first_party;
