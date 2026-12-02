@@ -62,9 +62,8 @@ impl Supersede {
 
 fn main() {
     if let Some(code) = layout_helper::maybe_run_layout_helper()
-        .or_else(backend::maybe_run_interactive_helper)
+        .or_else(backend::maybe_run_package_helper)
         .or_else(backend::maybe_run_semantic_helper)
-        .or_else(backend::maybe_run_preprocess_helper)
     {
         std::process::exit(code)
     }

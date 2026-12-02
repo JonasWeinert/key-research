@@ -1,6 +1,6 @@
 //! Desktop backend orchestration migrated from the Key Tauri shell.
-#[path = "native_process.rs"]
-mod native_process;
+#[path = "pdf_engine.rs"]
+mod pdf_engine;
 #[path = "scholarly_resolver.rs"]
 mod scholarly_resolver;
 #[path = "media_fetch.rs"]
@@ -67,15 +67,9 @@ pub(crate) mod scheduler_host;
 // std-B: citation searching, AI use and audit, conduct checks, extraction pilots, contacts.
 use crate::ipc;
 use crate::ipc::{HostState, Output, arg, json_output};
-use key_pdf_core::{
-    PdfLink, PdfLinkTarget, PixelRect, RasterSize, ScientificAnalysis, ScientificAnalyzer,
-    SearchPageOutcome, SearchQuery, TextBounds, TextChar, TextLayer, TileKey, search_page,
-};
-use key_pdf_runtime::{
-    CancellationSource, CancellationToken, ColorMode, DemandIntent, DemandPriority,
-    DocumentSession, DocumentSessionManager, EngineDocument, PdfEngine, TextDemandPurpose,
-};
-use key_pdfium::{PdfiumDocumentSource, PdfiumEngine, PdfiumEngineDocument, PdfiumLibraryConfig};
+// org.key.pdf's engine, reached through its `pdf_engine` command (pdf_engine.rs).
+use key_store::pdf::{EngineReply as Reply, EngineRequest as Request, *};
+use pdf_engine::NativePdfService;
 use key_reference::{
     ReferenceExecutor, ReferenceExecutorConfig, ScholarlyFetcher, ScholarlyMetadata,
     ScholarlyMetadataState, ScholarlySession, detect_doi,
@@ -84,181 +78,27 @@ pub use key_semantic_search::maybe_run_helper as maybe_run_semantic_helper;
 use key_semantic_search::{
     SemanticDocumentDto, SemanticLibraryDocument, SemanticSearchHitDto, SemanticSearchService,
 };
-pub use native_process::maybe_run_interactive_helper;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::{
-    collections::{HashMap, HashSet, VecDeque},
+    collections::{HashMap, HashSet},
     env,
     fs::File,
-    io::BufWriter,
     path::{Path, PathBuf},
     process::Command,
     sync::{
         Arc, Mutex, OnceLock,
         atomic::{AtomicU64, Ordering},
-        mpsc::{self, Receiver, Sender},
     },
     thread,
     time::{Duration, Instant},
 };
-
-#[derive(Clone, Debug, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-struct PageDto {
-    index: usize,
-    width: f32,
-    height: f32,
-}
-
-#[derive(Clone, Debug, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-struct TocDto {
-    title: String,
-    page: usize,
-    depth: u16,
-    destination_y: Option<f32>,
-}
-
-#[derive(Clone, Debug, Deserialize, Serialize)]
-#[serde(tag = "kind", rename_all = "camelCase")]
-enum LinkTargetDto {
-    Internal {
-        page: usize,
-        x_fraction: Option<f32>,
-        y_fraction: Option<f32>,
-    },
-    External {
-        url: String,
-    },
-}
-
-#[derive(Clone, Debug, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-struct LinkDto {
-    id: usize,
-    page: usize,
-    bounds: BoundsDto,
-    target: LinkTargetDto,
-}
-
-#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
-struct BoundsDto {
-    left: f32,
-    top: f32,
-    right: f32,
-    bottom: f32,
-}
-
-impl From<TextBounds> for BoundsDto {
-    fn from(value: TextBounds) -> Self {
-        Self {
-            left: value.left,
-            top: value.top,
-            right: value.right,
-            bottom: value.bottom,
-        }
-    }
-}
-
-#[derive(Clone, Debug, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-struct DocumentDto {
-    id: String,
-    title: Option<String>,
-    pages: Vec<PageDto>,
-    toc: Vec<TocDto>,
-    links: Vec<LinkDto>,
-    /// The document information values (title, author, subject, keywords …).
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    metadata: Vec<String>,
-}
-
-#[derive(Clone, Debug, Deserialize, Serialize)]
-struct TextCharacterDto {
-    value: String,
-    bounds: Option<BoundsDto>,
-}
-
-#[derive(Clone, Debug, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-struct TextPageDto {
-    page: usize,
-    text: String,
-    characters: Vec<TextCharacterDto>,
-}
-
-#[derive(Clone, Debug, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-struct SearchMatchDto {
-    page: usize,
-    start: usize,
-    end: usize,
-    preview: String,
-    bounds: Vec<BoundsDto>,
-}
-
-#[derive(Clone, Debug, Default, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-struct ScientificSignalsDto {
-    reference_entries: usize,
-    doi_entries: usize,
-    bracket_citations: usize,
-    superscript_citations: usize,
-    #[serde(default)]
-    author_year_citations: usize,
-    concentrated_internal_links: usize,
-}
-
-#[derive(Clone, Debug, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-struct ScientificReferenceDto {
-    number: u32,
-    page: usize,
-    x_fraction: Option<f32>,
-    y_fraction: Option<f32>,
-    text: String,
-    text_runs: Vec<BoundsDto>,
-    metadata: Option<ScholarlyMetadataDto>,
-    metadata_error: Option<String>,
-}
-
-#[derive(Clone, Debug, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-struct ScientificCitationDto {
-    id: String,
-    page: usize,
-    start: usize,
-    end: usize,
-    bounds: BoundsDto,
-    source: String,
-    numbers: Vec<u32>,
-}
-
-#[derive(Clone, Debug, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-struct PaperPreprocessingDto {
-    document: DocumentDto,
-    is_scientific: bool,
-    synthetic_links: Vec<LinkDto>,
-    citations: Vec<ScientificCitationDto>,
-    references: Vec<ScientificReferenceDto>,
-    signals: ScientificSignalsDto,
-    processing_ms: f64,
-}
 
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct BenchmarkFixtureDto {
     name: String,
     bytes: Vec<u8>,
-}
-
-#[derive(Clone, Debug, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-struct DiskPreprocessingSidecar {
-    analysis: PaperPreprocessingDto,
-    text_pages: Vec<TextPageDto>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -686,26 +526,6 @@ fn processing_scheduler() -> &'static key_processing::Scheduler {
     SCHEDULER.get_or_init(|| key_processing::Scheduler::new(2))
 }
 
-#[derive(Clone, Debug, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-struct ScholarlyMetadataDto {
-    source: String,
-    sources: Vec<String>,
-    title: String,
-    abstract_text: Option<String>,
-    tldr_text: Option<String>,
-    authors: Vec<String>,
-    year: Option<u32>,
-    journal: Option<String>,
-    journal_short: Option<String>,
-    journal_url: Option<String>,
-    doi: Option<String>,
-    open_access: Option<bool>,
-    full_text_url: Option<String>,
-    landing_url: Option<String>,
-    certainty: Option<String>,
-}
-
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct BenchmarkSidecarDto {
@@ -716,576 +536,6 @@ struct BenchmarkSidecarDto {
     elapsed_ms: f64,
 }
 
-#[derive(Serialize, Deserialize)]
-enum Request {
-    Preprocess {
-        id: String,
-        bytes: Vec<u8>,
-        #[serde(skip, default = "native_process::discard_reply")]
-        reply: Sender<Result<Reply, String>>,
-    },
-    OpenFile {
-        id: String,
-        path: PathBuf,
-        #[serde(skip, default = "native_process::discard_reply")]
-        reply: Sender<Result<Reply, String>>,
-    },
-    OpenBytes {
-        id: String,
-        bytes: Vec<u8>,
-        #[serde(skip, default = "native_process::discard_reply")]
-        reply: Sender<Result<Reply, String>>,
-    },
-    Render {
-        request_id: u64,
-        id: String,
-        page: usize,
-        width: u32,
-        height: u32,
-        x: u32,
-        y: u32,
-        rect_width: u32,
-        rect_height: u32,
-        #[serde(skip)]
-        cancellation: CancellationSource,
-        #[serde(skip, default = "native_process::discard_reply")]
-        reply: Sender<Result<Reply, String>>,
-    },
-    Text {
-        id: String,
-        page: usize,
-        #[serde(skip, default = "native_process::discard_reply")]
-        reply: Sender<Result<Reply, String>>,
-    },
-    Search {
-        id: String,
-        query: String,
-        #[serde(skip, default = "native_process::discard_reply")]
-        reply: Sender<Result<Reply, String>>,
-    },
-    Hibernate {
-        id: String,
-        #[serde(skip, default = "native_process::discard_reply")]
-        reply: Sender<Result<Reply, String>>,
-    },
-    Close {
-        id: String,
-        #[serde(skip, default = "native_process::discard_reply")]
-        reply: Sender<Result<Reply, String>>,
-    },
-}
-
-#[derive(Serialize, Deserialize)]
-enum Reply {
-    Preprocessing(PaperPreprocessingDto),
-    Document(DocumentDto),
-    Pixels(Vec<u8>),
-    Text(TextPageDto),
-    Search(Vec<SearchMatchDto>),
-    Hibernated,
-    Closed,
-}
-
-struct NativeDocument {
-    document: Option<PdfiumEngineDocument>,
-    page_count: usize,
-    session: DocumentSession,
-    text_cache: HashMap<usize, TextLayer>,
-    text_cache_order: VecDeque<usize>,
-    text_cache_limit: usize,
-}
-
-#[derive(Clone)]
-struct NativePdfService {
-    sender: mpsc::SyncSender<Request>,
-    process_input: native_process::ProcessInput,
-    render_cancellations: Arc<Mutex<HashMap<u64, CancellationSource>>>,
-}
-
-impl NativePdfService {
-    fn start() -> Self {
-        let (sender, receiver) = mpsc::sync_channel(32);
-        let process_input = Arc::new(Mutex::new(None));
-        let worker_input = process_input.clone();
-        let render_cancellations = Arc::new(Mutex::new(HashMap::new()));
-        thread::Builder::new()
-            .name("key-interactive-pdf-bridge".to_owned())
-            .spawn(move || {
-                // It serves the reader's pages; the indexer's requests come one page at a time.
-                key_store::priority::set_thread_class(key_store::priority::Class::Interactive);
-                native_process::run_bridge(receiver, worker_input)
-            })
-            .expect("failed to start the PDFium owner thread");
-        Self {
-            sender,
-            process_input,
-            render_cancellations,
-        }
-    }
-
-    fn request(
-        &self,
-        make: impl FnOnce(Sender<Result<Reply, String>>) -> Request,
-    ) -> Result<Reply, String> {
-        let (reply, receiver) = mpsc::channel();
-        self.sender
-            .send(make(reply))
-            .map_err(|_| "native PDFium owner is unavailable".to_owned())?;
-        receiver
-            .recv()
-            .map_err(|_| "native PDFium owner dropped its reply".to_owned())?
-    }
-
-    fn render_cancellation(&self, request_id: u64) -> CancellationSource {
-        self.render_cancellations
-            .lock()
-            .expect("render cancellation registry is poisoned")
-            .entry(request_id)
-            .or_default()
-            .clone()
-    }
-
-    fn cancel_render(&self, request_id: u64) {
-        self.render_cancellation(request_id).cancel();
-        native_process::cancel(&self.process_input, request_id);
-    }
-
-    fn finish_render(&self, request_id: u64) {
-        self.render_cancellations
-            .lock()
-            .expect("render cancellation registry is poisoned")
-            .remove(&request_id);
-    }
-}
-
-fn pdfium_config() -> PdfiumLibraryConfig {
-    let mut candidates = Vec::new();
-    if let Some(path) = env::var_os("PDFIUM_DYNAMIC_LIB_PATH") {
-        candidates.push(PathBuf::from(path));
-    }
-    if let Ok(executable) = env::current_exe()
-        && let Some(macos_directory) = executable.parent()
-    {
-        candidates.push(macos_directory.join("../Frameworks"));
-    }
-    candidates.push(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../vendor/pdfium/lib"));
-    PdfiumLibraryConfig::new(candidates).with_system_fallback(true)
-}
-
-fn run_pdfium_owner(receiver: Receiver<Request>) {
-    let mut engine = PdfiumEngine::new(pdfium_config());
-    let mut documents: HashMap<String, NativeDocument> = HashMap::new();
-    while let Ok(request) = receiver.recv() {
-        match request {
-            Request::Preprocess { id, bytes, reply } => {
-                let started = Instant::now();
-                let result = open_document(&mut engine, id, bytes).and_then(
-                    |(id, mut document, descriptor)| {
-                        document.text_cache_limit = 12;
-                        let analysis = analyze_paper(&mut document)?;
-                        let output = preprocessing_dto(
-                            descriptor,
-                            analysis,
-                            started.elapsed().as_secs_f64() * 1_000.0,
-                        );
-                        documents.insert(id, document);
-                        Ok(Reply::Preprocessing(output))
-                    },
-                );
-                let _ = reply.send(result);
-            }
-            Request::OpenFile { id, path, reply } => {
-                let result =
-                    open_document_source(&mut engine, id, PdfiumDocumentSource::file(path)).map(
-                        |(id, document, dto)| {
-                            documents.insert(id, document);
-                            Reply::Document(dto)
-                        },
-                    );
-                let _ = reply.send(result);
-            }
-            Request::OpenBytes { id, bytes, reply } => {
-                let result = open_document(&mut engine, id, bytes).map(|(id, document, dto)| {
-                    documents.insert(id, document);
-                    Reply::Document(dto)
-                });
-                let _ = reply.send(result);
-            }
-            Request::Render {
-                request_id,
-                id,
-                page,
-                width,
-                height,
-                x,
-                y,
-                rect_width,
-                rect_height,
-                cancellation,
-                reply,
-            } => {
-                let result = if cancellation.is_cancelled() {
-                    Err(format!("render request {request_id} was cancelled"))
-                } else {
-                    documents
-                        .get_mut(&id)
-                        .ok_or_else(|| format!("document {id} is not open"))
-                        .and_then(|document| {
-                            render(
-                                document,
-                                page,
-                                width,
-                                height,
-                                PixelRect {
-                                    x,
-                                    y,
-                                    width: rect_width,
-                                    height: rect_height,
-                                },
-                                &cancellation.token(),
-                            )
-                        })
-                        .map(Reply::Pixels)
-                };
-                let _ = reply.send(result);
-            }
-            Request::Text { id, page, reply } => {
-                let result = documents
-                    .get_mut(&id)
-                    .ok_or_else(|| format!("document {id} is not open"))
-                    .and_then(|document| text_page(document, page))
-                    .map(Reply::Text);
-                let _ = reply.send(result);
-            }
-            Request::Search { id, query, reply } => {
-                let result = documents
-                    .get_mut(&id)
-                    .ok_or_else(|| format!("document {id} is not open"))
-                    .and_then(|document| search(document, &query))
-                    .map(Reply::Search);
-                let _ = reply.send(result);
-            }
-            Request::Hibernate { id, reply } => {
-                let result = documents
-                    .get_mut(&id)
-                    .ok_or_else(|| format!("document {id} is not open"))
-                    .map(|document| {
-                        document.document = None;
-                        document.text_cache.clear();
-                        document.text_cache_order.clear();
-                        document.session.cancel();
-                        Reply::Hibernated
-                    });
-                let _ = reply.send(result);
-            }
-            Request::Close { id, reply } => {
-                if let Some(document) = documents.remove(&id) {
-                    document.session.cancel();
-                }
-                let _ = reply.send(Ok(Reply::Closed));
-            }
-        }
-    }
-}
-
-fn open_document(
-    engine: &mut PdfiumEngine,
-    id: String,
-    bytes: Vec<u8>,
-) -> Result<(String, NativeDocument, DocumentDto), String> {
-    open_document_source(engine, id, PdfiumDocumentSource::bytes(bytes))
-}
-fn open_document_source(
-    engine: &mut PdfiumEngine,
-    id: String,
-    source: PdfiumDocumentSource,
-) -> Result<(String, NativeDocument, DocumentDto), String> {
-    let mut sessions = DocumentSessionManager::new();
-    let session = sessions.begin().map_err(|error| error.to_string())?;
-    let document = engine
-        .open(source, &session.cancellation())
-        .map_err(|error| error.to_string())?;
-    let descriptor = document.descriptor();
-    let page_count = descriptor.page_count();
-    let dto = DocumentDto {
-        id: id.clone(),
-        title: descriptor.title().map(ToOwned::to_owned),
-        pages: descriptor
-            .pages()
-            .iter()
-            .enumerate()
-            .map(|(index, page)| PageDto {
-                index,
-                width: page.width,
-                height: page.height,
-            })
-            .collect(),
-        toc: descriptor
-            .table_of_contents()
-            .iter()
-            .map(|entry| TocDto {
-                title: entry.title.clone(),
-                page: entry.page,
-                depth: entry.depth,
-                destination_y: entry.destination_y,
-            })
-            .collect(),
-        links: descriptor.links().iter().map(link_dto).collect(),
-        metadata: descriptor.metadata().iter().map(|value| value.to_string()).collect(),
-    };
-    Ok((
-        id,
-        NativeDocument {
-            document: Some(document),
-            page_count,
-            session,
-            text_cache: HashMap::new(),
-            text_cache_order: VecDeque::new(),
-            text_cache_limit: 12,
-        },
-        dto,
-    ))
-}
-
-fn link_dto(link: &PdfLink) -> LinkDto {
-    LinkDto {
-        id: link.id,
-        page: link.page,
-        bounds: link.bounds.into(),
-        target: match &link.target {
-            PdfLinkTarget::Internal {
-                page,
-                x_fraction,
-                y_fraction,
-            } => LinkTargetDto::Internal {
-                page: *page,
-                x_fraction: *x_fraction,
-                y_fraction: *y_fraction,
-            },
-            PdfLinkTarget::External { url } => LinkTargetDto::External { url: url.clone() },
-        },
-    }
-}
-
-fn analyze_paper(document: &mut NativeDocument) -> Result<ScientificAnalysis, String> {
-    let descriptor = document
-        .document
-        .as_ref()
-        .ok_or_else(|| "document is hibernated".to_owned())?
-        .descriptor();
-    let mut analyzer = ScientificAnalyzer::new(descriptor.page_count(), descriptor.links());
-    let page_order = analyzer.page_order().to_vec();
-    for page in page_order {
-        let text = ensure_text(document, page)?.clone();
-        analyzer.ingest_page(page, &text);
-    }
-    Ok(analyzer.finish())
-}
-
-fn preprocessing_dto(
-    document: DocumentDto,
-    analysis: ScientificAnalysis,
-    processing_ms: f64,
-) -> PaperPreprocessingDto {
-    let signals = analysis.signals;
-    PaperPreprocessingDto {
-        document,
-        is_scientific: analysis.is_scientific,
-        synthetic_links: analysis.synthetic_links.iter().map(link_dto).collect(),
-        citations: analysis
-            .citations
-            .into_iter()
-            .enumerate()
-            .map(|(index, citation)| ScientificCitationDto {
-                id: format!(
-                    "{}:{}:{}:{}",
-                    citation.page, citation.start, citation.end, index
-                ),
-                page: citation.page,
-                start: citation.start,
-                end: citation.end,
-                bounds: citation.bounds.into(),
-                source: citation.source,
-                numbers: citation.numbers,
-            })
-            .collect(),
-        references: analysis
-            .references
-            .into_iter()
-            .map(|reference| ScientificReferenceDto {
-                number: reference.number,
-                page: reference.page,
-                x_fraction: reference.x_fraction,
-                y_fraction: reference.y_fraction,
-                // Keep the analyzer's link/reference graph intact. Some
-                // multi-column PDFs place post-reference headings later in
-                // extracted text order, causing only the final preview string
-                // to absorb boilerplate. Trimming at serialization avoids
-                // corrupting classification or valid numbered references.
-                text: trim_reference_preview(&reference.text),
-                text_runs: reference.text_runs.into_iter().map(Into::into).collect(),
-                metadata: None,
-                metadata_error: None,
-            })
-            .collect(),
-        signals: ScientificSignalsDto {
-            reference_entries: signals.reference_entries,
-            doi_entries: signals.doi_entries,
-            bracket_citations: signals.bracket_citations,
-            superscript_citations: signals.superscript_citations,
-            author_year_citations: signals.author_year_citations,
-            concentrated_internal_links: signals.concentrated_internal_links,
-        },
-        processing_ms,
-    }
-}
-
-fn trim_reference_preview(text: &str) -> String {
-    const HEADINGS: &[&str] = &[
-        "acknowledgements",
-        "acknowledgments",
-        "author contributions",
-        "competing interests",
-        "additional information",
-        "publisher’s note",
-        "publisher's note",
-    ];
-    let lower = text.to_ascii_lowercase();
-    let end = HEADINGS
-        .iter()
-        .filter_map(|heading| lower.find(heading))
-        .filter(|index| *index > 24)
-        .min()
-        .unwrap_or(text.len());
-    text[..end].trim().to_owned()
-}
-
-fn render(
-    document: &mut NativeDocument,
-    page: usize,
-    width: u32,
-    height: u32,
-    rect: PixelRect,
-    operation_cancellation: &CancellationToken,
-) -> Result<Vec<u8>, String> {
-    if u64::from(rect.width) * u64::from(rect.height) * 4 > 32 * 1024 * 1024 {
-        return Err("Native render exceeds the 32 MiB tile budget".into());
-    }
-    let demand = document
-        .session
-        .render_demand(
-            TileKey {
-                page,
-                raster: RasterSize { width, height },
-                column: rect.x,
-                row: rect.y,
-            },
-            rect,
-            rect,
-            ColorMode::Original,
-            DemandPriority::INTERACTIVE,
-            DemandIntent::Interactive,
-        )
-        .map_err(|error| error.to_string())?;
-    let image = document
-        .document
-        .as_mut()
-        .ok_or_else(|| "document is hibernated and cannot render".to_owned())?
-        .render(
-            &demand,
-            &document
-                .session
-                .cancellation()
-                .combined(operation_cancellation),
-        )
-        .map_err(|error| error.to_string())?;
-    Ok(image.pixels().to_vec())
-}
-
-fn ensure_text(document: &mut NativeDocument, page: usize) -> Result<&TextLayer, String> {
-    if !document.text_cache.contains_key(&page) {
-        let demand = document
-            .session
-            .text_demand(
-                page,
-                TextDemandPurpose::Search,
-                DemandPriority::INTERACTIVE,
-                DemandIntent::Explicit,
-            )
-            .map_err(|error| error.to_string())?;
-        let layer = document
-            .document
-            .as_mut()
-            .ok_or_else(|| format!("text page {page} was not cached before document hibernation"))?
-            .extract_text(&demand, &document.session.cancellation())
-            .map_err(|error| error.to_string())?;
-        document.text_cache.insert(page, layer);
-        document.text_cache_order.retain(|cached| *cached != page);
-        document.text_cache_order.push_back(page);
-        while document.text_cache.len() > document.text_cache_limit {
-            let Some(evicted) = document.text_cache_order.pop_front() else {
-                break;
-            };
-            if evicted != page {
-                document.text_cache.remove(&evicted);
-            }
-        }
-    } else {
-        document.text_cache_order.retain(|cached| *cached != page);
-        document.text_cache_order.push_back(page);
-    }
-    Ok(document
-        .text_cache
-        .get(&page)
-        .expect("text cache was inserted"))
-}
-
-fn text_page(document: &mut NativeDocument, page: usize) -> Result<TextPageDto, String> {
-    let layer = ensure_text(document, page)?;
-    Ok(TextPageDto {
-        page,
-        text: layer
-            .as_slice()
-            .iter()
-            .map(|character| character.value)
-            .collect(),
-        characters: layer
-            .as_slice()
-            .iter()
-            .map(|character| TextCharacterDto {
-                value: character.value.to_string(),
-                bounds: character.bounds.map(Into::into),
-            })
-            .collect(),
-    })
-}
-
-fn search(document: &mut NativeDocument, query: &str) -> Result<Vec<SearchMatchDto>, String> {
-    let query = SearchQuery::new(query).map_err(|error| error.to_string())?;
-    let page_count = document.page_count;
-    let mut output = Vec::new();
-    for page in 0..page_count {
-        let remaining = 20_000usize.saturating_sub(output.len());
-        if remaining == 0 {
-            break;
-        }
-        let layer = ensure_text(document, page)?;
-        let SearchPageOutcome::Complete(results) =
-            search_page(page, layer.as_slice(), &query, remaining, || false)
-        else {
-            return Err("search was cancelled".to_owned());
-        };
-        output.extend(results.matches.into_iter().map(|result| SearchMatchDto {
-            page: result.id.page,
-            start: result.id.start,
-            end: result.id.end,
-            preview: result.preview,
-            bounds: result.highlight_runs.into_iter().map(Into::into).collect(),
-        }));
-    }
-    Ok(output)
-}
-
 async fn preprocess_paper(
     service: HostState<'_, NativePdfService>,
     id: String,
@@ -1293,7 +543,7 @@ async fn preprocess_paper(
 ) -> Result<PaperPreprocessingDto, String> {
     let service = service.inner().clone();
     tokio::task::spawn_blocking(move || {
-        match service.request(|reply| Request::Preprocess { id, bytes, reply })? {
+        match service.send(Request::Preprocess { id }, bytes)? {
             Reply::Preprocessing(mut analysis) => {
                 let started = Instant::now();
                 enrich_reference_metadata(&mut analysis.references);
@@ -1664,7 +914,7 @@ fn begin_store_companion_analysis(
             Ok(bytes) if bytes.len() <= 64 * 1024 * 1024 => bytes,
             _ => return store.storage.finish(&hash, generation),
         };
-        let analysis = match native.request(|reply| Request::Preprocess { id: format!("analysis:{hash}"), bytes, reply }) {
+        let analysis = match native.send(Request::Preprocess { id: format!("analysis:{hash}") }, bytes) {
             Ok(Reply::Preprocessing(analysis)) => analysis,
             _ => return store.storage.finish(&hash, generation),
         };
@@ -1796,11 +1046,9 @@ async fn begin_pdfjs_companion_managed(
         }
         search.library().verify_source(&hash)?;
         let path = search.library().source_path(&hash)?;
-        let document = match service.request(|reply| Request::OpenFile {
+        let document = match service.request(Request::OpenFile {
             id: hash.clone(),
-            path,
-            reply,
-        })? {
+            path })? {
             Reply::Document(d) => d,
             _ => return Err("Unexpected open reply".into()),
         };
@@ -1876,11 +1124,7 @@ async fn begin_pdfjs_companion(
             return Ok(existing);
         }
         let analysis_bytes = bytes.clone();
-        let document = match service.request(|reply| Request::OpenBytes {
-            id: id.clone(),
-            bytes,
-            reply,
-        })? {
+        let document = match service.send(Request::OpenBytes { id: id.clone() }, bytes)? {
             Reply::Document(document) => document,
             _ => return Err("native PDFium returned an unexpected open reply".to_owned()),
         };
@@ -1983,18 +1227,14 @@ fn resume_library_document(
                 search.library().verify_source(&hash)?;
                 let descriptor_id = format!("descriptor:{hash}");
                 let path = search.library().source_path(&hash)?;
-                let reply = native.request(|reply| Request::OpenFile {
+                let reply = native.request(Request::OpenFile {
                     id: descriptor_id.clone(),
-                    path,
-                    reply,
-                })?;
+                    path })?;
                 let Reply::Document(mut document) = reply else {
                     return Err("Unexpected PDF descriptor response".into());
                 };
-                let _ = native.request(|reply| Request::Close {
-                    id: descriptor_id,
-                    reply,
-                });
+                let _ = native.request(Request::Close {
+                    id: descriptor_id });
                 document.id = hash.clone();
                 search
                     .library()
@@ -2205,26 +1445,6 @@ async fn scholarly_lookup_resource(service: HostState<'_, SemanticSearchService>
         .await.map_err(|error| error.to_string())?
 }
 
-fn text_layer_from_dto(page: &TextPageDto) -> TextLayer {
-    page.characters
-        .iter()
-        .filter_map(|character| {
-            let mut values = character.value.chars();
-            let value = values.next()?;
-            Some(TextChar {
-                value,
-                bounds: character.bounds.map(|bounds| TextBounds {
-                    left: bounds.left,
-                    top: bounds.top,
-                    right: bounds.right,
-                    bottom: bounds.bottom,
-                }),
-            })
-        })
-        .collect::<Vec<_>>()
-        .into()
-}
-
 fn cached_or_repaired_text_page(
     store: &CompanionStore,
     native: &NativePdfService,
@@ -2256,20 +1476,14 @@ fn cached_or_repaired_text_page(
             library.source_path(&hash)?
         }
     };
-    native.request(|reply| Request::OpenFile {
+    native.request(Request::OpenFile {
         id: repair_id.clone(),
-        path,
-        reply,
-    })?;
-    let result = native.request(|reply| Request::Text {
+        path })?;
+    let result = native.request(Request::Text {
         id: repair_id.clone(),
-        page,
-        reply,
-    });
-    let _ = native.request(|reply| Request::Close {
-        id: repair_id,
-        reply,
-    });
+        page });
+    let _ = native.request(Request::Close {
+        id: repair_id });
     let Reply::Text(text) = result? else {
         return Err("Unexpected PDF text response".into());
     };
@@ -2309,30 +1523,15 @@ async fn disposable_search(
     let native = native.inner().clone();
     let library = search.library().clone();
     tokio::task::spawn_blocking(move || {
-        let query = SearchQuery::new(&query).map_err(|error| error.to_string())?;
+        // The reader's pages (kept or read again from its file), searched by org.key.pdf.
         let count = store.storage.snapshot(&id)?.document.pages.len();
-        let mut output = Vec::new();
-        for page_index in 0..count {
-            let page = cached_or_repaired_text_page(&store, &native, &library, linked.as_deref(), &id, page_index)?;
-            let remaining = 20_000usize.saturating_sub(output.len());
-            if remaining == 0 {
-                break;
-            }
-            let layer = text_layer_from_dto(&page);
-            let SearchPageOutcome::Complete(results) =
-                search_page(page.page, layer.as_slice(), &query, remaining, || false)
-            else {
-                return Err("search was cancelled".to_owned());
-            };
-            output.extend(results.matches.into_iter().map(|result| SearchMatchDto {
-                page: result.id.page,
-                start: result.id.start,
-                end: result.id.end,
-                preview: result.preview,
-                bounds: result.highlight_runs.into_iter().map(Into::into).collect(),
-            }));
+        let pages = (0..count)
+            .map(|page| cached_or_repaired_text_page(&store, &native, &library, linked.as_deref(), &id, page))
+            .collect::<Result<Vec<_>, _>>()?;
+        match native.request(Request::SearchPages { pages, query })? {
+            Reply::Search(matches) => Ok(matches),
+            _ => Err("Unexpected PDF search reply".into()),
         }
-        Ok(output)
     })
     .await
     .map_err(|error| error.to_string())?
@@ -2345,9 +1544,9 @@ fn release_disposable_document(store: HostState<'_, CompanionStore>, id: String)
     store.storage.release(&id);
 }
 
-impl From<ScholarlyMetadata> for ScholarlyMetadataDto {
-    fn from(metadata: ScholarlyMetadata) -> Self {
-        Self {
+pub(crate) fn scholarly_dto(metadata: ScholarlyMetadata) -> ScholarlyMetadataDto {
+    {
+        ScholarlyMetadataDto {
             source: metadata.source.label().to_owned(),
             sources: metadata
                 .sources
@@ -2464,7 +1663,7 @@ fn enrich_reference_metadata_pass(references: &mut [ScientificReferenceDto]) {
     for reference in references {
         match session.state(&reference.text) {
             Some(ScholarlyMetadataState::Ready(metadata)) => {
-                reference.metadata = Some(ScholarlyMetadataDto::from((**metadata).clone()));
+                reference.metadata = Some(scholarly_dto((**metadata).clone()));
                 reference.metadata_error = None;
             }
             Some(ScholarlyMetadataState::Failed(error)) => {
@@ -2482,139 +1681,6 @@ fn enrich_reference_metadata_pass(references: &mut [ScientificReferenceDto]) {
             }
         }
     }
-}
-
-async fn native_open_buffer(
-    service: HostState<'_, NativePdfService>,
-    id: String,
-    bytes: Vec<u8>,
-) -> Result<DocumentDto, String> {
-    let service = service.inner().clone();
-    tokio::task::spawn_blocking(move || {
-        match service.request(|reply| Request::OpenBytes { id, bytes, reply })? {
-            Reply::Document(document) => Ok(document),
-            _ => Err("native PDFium returned an unexpected open reply".to_owned()),
-        }
-    })
-    .await
-    .map_err(|error| error.to_string())?
-}
-
-async fn native_render(
-    service: HostState<'_, NativePdfService>,
-    request_id: u64,
-    id: String,
-    page: usize,
-    width: u32,
-    height: u32,
-    x: u32,
-    y: u32,
-    rect_width: u32,
-    rect_height: u32,
-) -> Result<ipc::Response, String> {
-    let service = service.inner().clone();
-    let cancellation = service.render_cancellation(request_id);
-    let worker_service = service.clone();
-    #[cfg(debug_assertions)]
-    eprintln!(
-        "native_render begin request={request_id} page={page} raster={width}x{height} rect={x},{y} {rect_width}x{rect_height}"
-    );
-    let result = tokio::task::spawn_blocking(move || {
-        worker_service.request(|reply| Request::Render {
-            request_id,
-            id,
-            page,
-            width,
-            height,
-            x,
-            y,
-            rect_width,
-            rect_height,
-            cancellation,
-            reply,
-        })
-    })
-    .await
-    .map_err(|error| error.to_string())?;
-    service.finish_render(request_id);
-    #[cfg(debug_assertions)]
-    match &result {
-        Ok(Reply::Pixels(pixels)) => {
-            eprintln!(
-                "native_render end request={request_id} bytes={}",
-                pixels.len()
-            )
-        }
-        Ok(_) => eprintln!("native_render end request={request_id} unexpected reply"),
-        Err(error) => eprintln!("native_render end request={request_id} error={error}"),
-    }
-    match result? {
-        Reply::Pixels(pixels) => Ok(ipc::Response::new(pixels)),
-        _ => Err("native PDFium returned an unexpected render reply".to_owned()),
-    }
-}
-
-fn native_cancel_render(service: HostState<'_, NativePdfService>, request_id: u64) {
-    service.cancel_render(request_id);
-}
-
-async fn native_text(
-    service: HostState<'_, NativePdfService>,
-    id: String,
-    page: usize,
-) -> Result<TextPageDto, String> {
-    let service = service.inner().clone();
-    tokio::task::spawn_blocking(move || {
-        match service.request(|reply| Request::Text { id, page, reply })? {
-            Reply::Text(text) => Ok(text),
-            _ => Err("native PDFium returned an unexpected text reply".to_owned()),
-        }
-    })
-    .await
-    .map_err(|error| error.to_string())?
-}
-
-async fn native_search(
-    service: HostState<'_, NativePdfService>,
-    id: String,
-    query: String,
-) -> Result<Vec<SearchMatchDto>, String> {
-    let service = service.inner().clone();
-    tokio::task::spawn_blocking(move || {
-        match service.request(|reply| Request::Search { id, query, reply })? {
-            Reply::Search(results) => Ok(results),
-            _ => Err("native PDFium returned an unexpected search reply".to_owned()),
-        }
-    })
-    .await
-    .map_err(|error| error.to_string())?
-}
-
-async fn native_hibernate(
-    service: HostState<'_, NativePdfService>,
-    id: String,
-) -> Result<(), String> {
-    let service = service.inner().clone();
-    tokio::task::spawn_blocking(move || {
-        match service.request(|reply| Request::Hibernate { id, reply })? {
-            Reply::Hibernated => Ok(()),
-            _ => Err("native PDFium returned an unexpected hibernate reply".to_owned()),
-        }
-    })
-    .await
-    .map_err(|error| error.to_string())?
-}
-
-async fn native_close(service: HostState<'_, NativePdfService>, id: String) -> Result<(), String> {
-    let service = service.inner().clone();
-    tokio::task::spawn_blocking(move || {
-        match service.request(|reply| Request::Close { id, reply })? {
-            Reply::Closed => Ok(()),
-            _ => Err("native PDFium returned an unexpected close reply".to_owned()),
-        }
-    })
-    .await
-    .map_err(|error| error.to_string())?
 }
 
 fn benchmark_fixture() -> Result<Option<BenchmarkFixtureDto>, String> {
@@ -2650,133 +1716,44 @@ fn load_or_create_native_analysis(
         scholarly_resolver::hydrate(library, &mut analysis.references)?;
         return Ok(analysis);
     }
+    // org.key.pdf's extraction runs in its own helper process (the engine's
+    // `--key-preprocess-helper`) and writes the document's analysis and text; the library
+    // keeps them.
+    let output = tempfile::Builder::new()
+        .prefix("key-native-extraction-")
+        .suffix(".json")
+        .tempfile()
+        .map_err(|e| e.to_string())?
+        .into_temp_path();
     let mut command = Command::new(env::current_exe().map_err(|e| e.to_string())?);
-    command
-        .arg("--key-native-library-helper")
-        .arg(source)
-        .arg(library.root())
-        .arg(hash);
+    command.arg("--key-preprocess-helper").arg(source).arg(&output);
     key_processing::run_helper(command, library, hash, "native-extraction")?;
+    import_native_extraction(library, hash, source, &output)?;
     library
         .get(hash, "analysis", "pdfium-v4", "document")?
         .ok_or("Native extraction produced no analysis".into())
 }
-fn preprocess_file_to_library(input: &Path, root: &Path, hash: &str) -> Result<(), String> {
-    let library = key_library::Library::open(root)?;
+
+/// Keeps an extraction's analysis and pages (the engine's sidecar) in the legacy library, each
+/// page as its own record.
+fn import_native_extraction(library: &key_library::Library, hash: &str, input: &Path, sidecar: &Path) -> Result<(), String> {
     if key_library::file_hash(input)? != hash {
         return Err("PDF content changed before native extraction".into());
     }
-    let mut engine = PdfiumEngine::new(pdfium_config());
-    let started = Instant::now();
-    let (_, mut document, descriptor) = open_document_source(
-        &mut engine,
-        hash.to_owned(),
-        PdfiumDocumentSource::file(input),
-    )?;
-    library.register(
-        hash,
-        descriptor.title.as_deref().unwrap_or("PDF"),
-        document.page_count,
-    )?;
-    let links = document
-        .document
-        .as_ref()
-        .ok_or("Document unavailable")?
-        .descriptor()
-        .links();
-    let mut analyzer = ScientificAnalyzer::new(document.page_count, links);
-    // Persist each page as soon as it is extracted; keep PDFium's bounded cache.
-    for page in analyzer.page_order().to_vec() {
-        let text = ensure_text(&mut document, page)?.clone();
-        analyzer.ingest_page(page, &text);
-        let dto = text_page(&mut document, page)?;
-        library.put(hash, "native-page", "pdfium-v4", &page.to_string(), &dto)?;
+    let file = File::open(sidecar).map_err(|e| e.to_string())?;
+    let DiskPreprocessingSidecar { analysis, text_pages } =
+        serde_json::from_reader(std::io::BufReader::new(file)).map_err(|e| e.to_string())?;
+    library.register(hash, analysis.document.title.as_deref().unwrap_or("PDF"), analysis.document.pages.len())?;
+    for page in &text_pages {
+        library.put(hash, "native-page", "pdfium-v4", &page.page.to_string(), page)?;
     }
-    let analysis = preprocessing_dto(
-        descriptor,
-        analyzer.finish(),
-        started.elapsed().as_secs_f64() * 1000.0,
-    );
     library.put(hash, "analysis", "pdfium-v4", "document", &analysis)
 }
 
-fn preprocess_file_to_sidecar(input: &Path, output: &Path) -> Result<(), String> {
-    let bytes = std::fs::read(input)
-        .map_err(|error| format!("failed to read {}: {error}", input.display()))?;
-    let mut engine = PdfiumEngine::new(pdfium_config());
-    let id = input
-        .file_name()
-        .and_then(|name| name.to_str())
-        .unwrap_or("paper.pdf")
-        .to_owned();
-    let started = Instant::now();
-    let (_, mut document, descriptor) = open_document(&mut engine, id, bytes)?;
-    document.text_cache_limit = 12;
-    let analysis = analyze_paper(&mut document)?;
-    let mut analysis = preprocessing_dto(descriptor, analysis, 0.0);
-    analysis.processing_ms = started.elapsed().as_secs_f64() * 1_000.0;
-    let text_pages = (0..document.page_count)
-        .map(|page| text_page(&mut document, page))
-        .collect::<Result<Vec<_>, _>>()?;
-    if let Some(parent) = output.parent() {
-        std::fs::create_dir_all(parent)
-            .map_err(|error| format!("failed to create {}: {error}", parent.display()))?;
-    }
-    let temporary = output.with_extension("json.partial");
-    let writer = BufWriter::new(
-        File::create(&temporary)
-            .map_err(|error| format!("failed to create {}: {error}", temporary.display()))?,
-    );
-    serde_json::to_writer(
-        writer,
-        &DiskPreprocessingSidecar {
-            analysis,
-            text_pages,
-        },
-    )
-    .map_err(|error| error.to_string())?;
-    std::fs::rename(&temporary, output).map_err(|error| {
-        format!(
-            "failed to move {} to {}: {error}",
-            temporary.display(),
-            output.display()
-        )
-    })?;
-    Ok(())
-}
-
-pub fn maybe_run_preprocess_helper() -> Option<i32> {
-    let mut arguments = env::args_os();
-    let _executable = arguments.next();
-    let command = arguments.next();
-    let canonical = command.as_deref() == Some(std::ffi::OsStr::new("--key-native-library-helper"));
-    if !canonical && command.as_deref() != Some(std::ffi::OsStr::new("--key-preprocess-helper")) {
-        return None;
-    }
-    let Some(input) = arguments.next().map(PathBuf::from) else {
-        eprintln!("missing preprocessing input path");
-        return Some(2);
-    };
-    let Some(output) = arguments.next().map(PathBuf::from) else {
-        eprintln!("missing preprocessing output path");
-        return Some(2);
-    };
-    let result = if canonical {
-        let Some(hash) = arguments.next().and_then(|v| v.into_string().ok()) else {
-            eprintln!("missing PDF hash");
-            return Some(2);
-        };
-        preprocess_file_to_library(&input, &output, &hash)
-    } else {
-        preprocess_file_to_sidecar(&input, &output)
-    };
-    match result {
-        Ok(()) => Some(0),
-        Err(error) => {
-            eprintln!("{error}");
-            Some(1)
-        }
-    }
+/// A helper process a plugin package runs from this executable (org.key.pdf's PDFium
+/// process and extraction), when this process is one.
+pub fn maybe_run_package_helper() -> Option<i32> {
+    plugins::first_party().into_iter().find_map(|plugin| plugin.helper.and_then(|helper| helper()))
 }
 
 fn benchmark_fixture_names() -> Vec<String> {
@@ -3122,48 +2099,6 @@ mod tests {
         assert!(storage.install_local_analysis("paper", current, analysis, Vec::new()));
         assert_eq!(storage.snapshot("paper").unwrap().stage, "ready");
     }
-    #[test]
-    fn canonical_native_pages_are_persisted_without_retaining_whole_document_text() {
-        let root = env::temp_dir().join(format!(
-            "key-host-native-library-test-{}",
-            std::process::id()
-        ));
-        let library = key_library::Library::open(&root).unwrap();
-        let input =
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/interaction.pdf");
-        let bytes = std::fs::read(&input).unwrap();
-        let hash = sha256_hex(&bytes);
-        preprocess_file_to_library(&input, &root, &hash).unwrap();
-        let analysis: PaperPreprocessingDto = library
-            .get(&hash, "analysis", "pdfium-v4", "document")
-            .unwrap()
-            .unwrap();
-        let storage = MemoryCompanionStorage {
-            library: Some(library.clone()),
-            ..Default::default()
-        };
-        let generation = storage.begin(hash.clone(), analysis.document.clone());
-        storage.set_document_hash(&hash, generation, hash.clone());
-        assert!(storage.install_local_analysis(&hash, generation, analysis, Vec::new()));
-        let snapshot = storage.snapshot(&hash).unwrap();
-        assert!(snapshot.has_native_text);
-        assert!(
-            storage
-                .snapshot_since(&hash, Some(snapshot.analysis_revision))
-                .unwrap()
-                .analysis
-                .is_none()
-        );
-        assert!(storage.records.lock().unwrap()[&hash].text_pages.is_empty());
-        assert!(
-            storage
-                .page(&hash, 0)
-                .unwrap()
-                .text
-                .contains("Select this sentence")
-        );
-        std::fs::remove_dir_all(root).unwrap();
-    }
 }
 
 pub struct Host {
@@ -3182,7 +2117,8 @@ pub struct Host {
 impl Host {
     pub fn new(root: PathBuf) -> Result<Self, String> {
         let search = SemanticSearchService::try_start_at(root.clone())?;
-        let native = NativePdfService::start();
+        // org.key.pdf's engine, reached through the packages once they exist (bound below).
+        let native = NativePdfService::default();
         // The workspace library lives in key-store; the legacy pipeline is kept but no
         // longer resumes processing on start.
         let library = Arc::new(library_store::Library::open(&root, native.clone(), search.library().clone())?);
@@ -3210,6 +2146,7 @@ impl Host {
         let plugins = Arc::new(key_plugin::Plugins::new(plugins::first_party(), packages));
         let _ = runs_from.set(Arc::downgrade(&plugins));
         let _ = library.packages.set(Arc::downgrade(&plugins));
+        native.bind(&plugins);
         // org.key.metadata's worker starts with the host (and nothing while it is off).
         library.openalex.wake();
         let pdfs = library.openalex.clone();
@@ -3499,6 +2436,11 @@ impl Host {
     pub fn plugins(&self) -> &key_plugin::Plugins {
         &self.plugins
     }
+    /// org.key.pdf's engine as the host's own code asks it (tests).
+    #[cfg(test)]
+    pub(crate) fn pdf_engine(&self) -> &NativePdfService {
+        &self.native
+    }
     pub fn can_suspend(&self) -> bool {
         !self.library.indexer.is_busy()
             && !self.plugins.busy()
@@ -3528,10 +2470,8 @@ impl Host {
         args: &serde_json::Value,
     ) -> Option<Result<Output, String>> {
         match command {
-            "native_cancel_render" => Some(
-                arg(args, "requestId")
-                    .and_then(|id| json_output(native_cancel_render(HostState(&self.native), id))),
-            ),
+            // org.key.pdf's, answered at once so a page scrolled past stops rendering.
+            "native_cancel_render" => self.plugins.dispatch(command, args).map(|r| r.map(Output::Json)),
             "processing_interaction" => Some(json_output(processing_interaction())),
             // Answered at once, so a search the user moved on from stops while it waits.
             "web_search_cancel" => Some(arg::<String>(args, "requestId").and_then(|id| {
@@ -3601,8 +2541,12 @@ impl Host {
             self.library.openalex.wake();
             return Ok(Output::Json(serde_json::json!({ "disabled": disabled })));
         }
-        if let Some(result) = tokio::task::block_in_place(|| self.plugins.dispatch(command, args)) {
-            return result.map(Output::Json);
+        // A package's command may take the request's bytes or answer with bytes (a PDF's pages).
+        if let Some(result) = tokio::task::block_in_place(|| self.plugins.call(command, args, binary)) {
+            return result.map(|payload| match payload {
+                key_plugin::Payload::Json(json) => Output::Json(json),
+                key_plugin::Payload::Binary(bytes) => Output::Binary(bytes),
+            });
         }
         // The library's undo: a package that keeps its own side of the library's journal (the
         // review's link changes) steps it too, through the `library_journal_step` hook.
@@ -3889,60 +2833,6 @@ impl Host {
                 HostState(&self.store),
                 arg(args, "id")?,
             )),
-            "native_open_buffer" => json_output(
-                native_open_buffer(
-                    HostState(&self.native),
-                    arg(args, "id")?,
-                    if !binary.is_empty() {
-                        binary.to_vec()
-                    } else {
-                        arg(args, "bytes")?
-                    },
-                )
-                .await?,
-            ),
-            "native_render" => Ok(Output::Binary(
-                native_render(
-                    HostState(&self.native),
-                    arg(args, "requestId")?,
-                    arg(args, "id")?,
-                    arg(args, "page")?,
-                    arg(args, "width")?,
-                    arg(args, "height")?,
-                    arg(args, "x")?,
-                    arg(args, "y")?,
-                    arg(args, "rectWidth")?,
-                    arg(args, "rectHeight")?,
-                )
-                .await?
-                .0,
-            )),
-            "native_cancel_render" => json_output(native_cancel_render(
-                HostState(&self.native),
-                arg(args, "requestId")?,
-            )),
-            "native_text" => json_output(
-                native_text(
-                    HostState(&self.native),
-                    arg(args, "id")?,
-                    arg(args, "page")?,
-                )
-                .await?,
-            ),
-            "native_search" => json_output(
-                native_search(
-                    HostState(&self.native),
-                    arg(args, "id")?,
-                    arg(args, "query")?,
-                )
-                .await?,
-            ),
-            "native_hibernate" => {
-                json_output(native_hibernate(HostState(&self.native), arg(args, "id")?).await?)
-            }
-            "native_close" => {
-                json_output(native_close(HostState(&self.native), arg(args, "id")?).await?)
-            }
             "benchmark_fixture" => json_output(benchmark_fixture()?),
             "benchmark_fixture_names" => json_output(benchmark_fixture_names()),
             "benchmark_workspace_mode" => json_output(benchmark_workspace_mode()),

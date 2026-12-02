@@ -48,7 +48,7 @@ const INTERACTIVE: &[&str] = &[
     "store_rename_property_option", "store_property_options", "store_page_chunk", "store_link_related", "store_index_control", "library_annotations",
     "library_apply_annotations", "library_save_annotations", "library_import_annotations", "library_source_info", "library_source_range",
     "library_set_labels", "library_update_metadata", "library_set_property", "library_set_removed", "library_retag", "begin_pdfjs_companion_managed",
-    "resolve_search_target", "native_open_buffer", "native_render", "native_text", "native_search", "native_close", "native_hibernate",
+    "resolve_search_target",
     "workspace_save_entry", "workspace_save_record", "workspace_set_project_membership", "workspace_create_project", "workspace_save_attribute",
     "workspace_rename_attribute", "workspace_delete_attribute", "workspace_apply_property_proposal", "web_add_to_library", "web_library_match", "db_add_to_library", "db_translate", "db_search_start", "db_search_cancel", "db_estimate_cancel", "db_saved_save", "db_saved_delete", "db_parse", "db_query_parse", "db_query_format", "db_strategy", "db_run",
     "web_read_identifiers", "web_filters", "inbox_mark_read", "inbox_set", "inbox_save", "inbox_state",

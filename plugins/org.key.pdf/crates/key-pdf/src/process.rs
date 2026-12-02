@@ -1,12 +1,21 @@
 //! Supervised interactive PDFium process. Only this child owns native handles.
-use super::*;
+use crate::engine::{Reply, Request, run_pdfium_owner};
+use key_pdf_runtime::CancellationSource;
+use serde::{Deserialize, Serialize};
+use std::collections::{HashMap, VecDeque};
+use std::env;
 use std::io::{BufReader, Read, Write};
-use std::process::{ChildStdin, Stdio};
+use std::path::PathBuf;
+use std::process::{ChildStdin, Command, Stdio};
+use std::sync::mpsc::{self, Receiver, Sender};
+use std::sync::{Arc, Mutex};
+use std::thread;
+use std::time::Duration;
 
-pub(super) type ProcessInput = Arc<Mutex<Option<ChildStdin>>>;
+pub(crate) type ProcessInput = Arc<Mutex<Option<ChildStdin>>>;
 const MAX_FRAME: usize = 128 * 1024 * 1024;
 
-pub(super) fn discard_reply() -> Sender<Result<Reply, String>> {
+pub(crate) fn discard_reply() -> Sender<Result<Reply, String>> {
     mpsc::channel().0
 }
 impl Request {
@@ -54,7 +63,7 @@ fn send(input: &ProcessInput, message: &Message) -> Result<(), String> {
     let mut input = input.lock().map_err(|_| "PDF process input poisoned")?;
     write_frame(input.as_mut().ok_or("PDF process unavailable")?, &bytes)
 }
-pub(super) fn cancel(input: &ProcessInput, id: u64) {
+pub(crate) fn cancel(input: &ProcessInput, id: u64) {
     let _ = send(input, &Message::Cancel(id));
 }
 fn response(input: &mut impl Read) -> Result<Result<Reply, String>, String> {
@@ -74,7 +83,7 @@ fn receive(
         .map_err(|e| format!("Interactive PDF response timed out or disconnected: {e}"))?
 }
 
-pub(super) fn run_bridge(receiver: Receiver<Request>, input: ProcessInput) {
+pub(crate) fn run_bridge(receiver: Receiver<Request>, input: ProcessInput) {
     let mut child = None;
     let mut output = None;
     // File paths are sufficient to recover handles after a native crash.

@@ -205,9 +205,6 @@
     "crates/key-desktop-host -> crates/key-index (org.key.kernel -> org.key.search)",
     "crates/key-desktop-host -> crates/key-library (org.key.kernel -> org.key.library)",
     "crates/key-desktop-host -> crates/key-models (org.key.kernel -> org.key.ai)",
-    "crates/key-desktop-host -> crates/key-pdf-core (org.key.kernel -> org.key.pdf)",
-    "crates/key-desktop-host -> crates/key-pdf-runtime (org.key.kernel -> org.key.pdf)",
-    "crates/key-desktop-host -> crates/key-pdfium (org.key.kernel -> org.key.pdf)",
     "crates/key-desktop-host -> crates/key-processing (org.key.kernel -> org.key.search)",
     "crates/key-desktop-host -> crates/key-semantic-search (org.key.kernel -> org.key.search)",
     "crates/key-desktop-host -> crates/opendataloader-pdf-rs (org.key.kernel -> org.key.search)",
@@ -215,7 +212,6 @@
     "crates/key-processing -> crates/key-library (org.key.search -> org.key.library)",
     "crates/key-semantic-search -> crates/key-library (org.key.search -> org.key.library)",
     "crates/key-semantic-search -> crates/key-models (org.key.search -> org.key.ai)",
-    "crates/key-sidecar-store -> crates/key-pdf-core (org.key.kernel -> org.key.pdf)",
     "plugins/org.key.bibtex/crates/key-bibsync -> crates/key-biblio (org.key.bibtex -> org.key.citations)"
   ]
 }

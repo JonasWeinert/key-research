@@ -28,6 +28,9 @@ pub struct NativePlugin {
     /// The host commands the plugin answers: exact names, or prefixes ending in `_`.
     pub commands: &'static [&'static str],
     pub start: fn(&Host) -> Result<Arc<dyn Instance>, String>,
+    /// A helper process the package runs from the host's own executable (its arguments name
+    /// it): `Some(exit code)` when this process is that helper, which then exits.
+    pub helper: Option<fn() -> Option<i32>>,
 }
 
 impl NativePlugin {
@@ -100,12 +103,24 @@ impl Host {
 pub trait Instance: Send + Sync {
     /// Runs one of the plugin's host commands; `None` when the command is not its own.
     fn dispatch(&self, command: &str, args: &Json) -> Option<Result<Json, String>>;
+    /// Runs a command that takes bytes (`input`, the request's binary frame) or answers with
+    /// them (`Payload::Binary`); by default the JSON [`Instance::dispatch`].
+    fn call(&self, command: &str, args: &Json, _input: &[u8]) -> Option<Result<Payload, String>> {
+        self.dispatch(command, args).map(|r| r.map(Payload::Json))
+    }
     /// Work in flight (the host does not suspend while it is).
     fn busy(&self) -> bool {
         false
     }
     /// The plugin was turned off: stop work in flight; the instance is dropped after.
     fn stop(&self) {}
+}
+
+/// What a command answers: JSON, or bytes (a rendered page).
+#[derive(Debug, PartialEq)]
+pub enum Payload {
+    Json(Json),
+    Binary(Vec<u8>),
 }
 
 /// A typed action ready for its host command.
@@ -186,6 +201,15 @@ impl Plugins {
             return Some(Err(turned_off(&entry.specs, entry.plugin.manifest)));
         }
         Some(self.instance(entry).and_then(|instance| instance.dispatch(command, args).unwrap_or_else(|| Err(format!("No such command {command}")))))
+    }
+
+    /// [`Plugins::dispatch`] for a command that takes or answers bytes ([`Instance::call`]).
+    pub fn call(&self, command: &str, args: &Json, input: &[u8]) -> Option<Result<Payload, String>> {
+        let entry = self.entries.iter().find(|e| e.plugin.answers(command))?;
+        if !self.is_enabled(entry.plugin.id) {
+            return Some(Err(turned_off(&entry.specs, entry.plugin.manifest)));
+        }
+        Some(self.instance(entry).and_then(|instance| instance.call(command, args, input).unwrap_or_else(|| Err(format!("No such command {command}")))))
     }
 
     /// Whether a package that is on answers a host command (a hook the host offers packages,
@@ -324,6 +348,9 @@ pub fn arg<T: serde::de::DeserializeOwned>(args: &Json, name: &str) -> Result<T,
 #[macro_export]
 macro_rules! register {
     (id: $id:literal, manifest: $manifest:literal, commands: [$($command:literal),* $(,)?], start: $start:path, actions: { $($action:literal => $runs:literal),* $(,)? } $(,)?) => {
+        $crate::register! { id: $id, manifest: $manifest, commands: [$($command),*], start: $start, actions: { $($action => $runs),* }, helper: None }
+    };
+    (id: $id:literal, manifest: $manifest:literal, commands: [$($command:literal),* $(,)?], start: $start:path, actions: { $($action:literal => $runs:literal),* $(,)? }, helper: $helper:expr $(,)?) => {
         /// This package, for the host's generated registration list.
         pub fn plugin() -> $crate::NativePlugin {
             $crate::NativePlugin {
@@ -332,6 +359,7 @@ macro_rules! register {
                 actions: &[$(($action, $runs)),*],
                 commands: &[$($command),*],
                 start: $start,
+                helper: $helper,
             }
         }
     };
@@ -356,7 +384,7 @@ mod tests {
     fn plugins() -> (tempfile::TempDir, Plugins) {
         let dir = tempfile::tempdir().unwrap();
         let store = Store::open(dir.path()).unwrap();
-        let plugin = NativePlugin { id: "org.key.echo", manifest: MANIFEST, actions: &[("echo.say", "echo_say")], commands: &["echo_"], start };
+        let plugin = NativePlugin { id: "org.key.echo", manifest: MANIFEST, actions: &[("echo.say", "echo_say")], commands: &["echo_"], start, helper: None };
         (dir, Plugins::new(vec![plugin], Host::new(store)))
     }
 
@@ -378,5 +406,9 @@ mod tests {
         plugins.set_disabled(&[]);
         assert_eq!(plugins.dispatch("echo_say", &json!({ "words": "again" })), Some(Ok(json!({ "said": "again" }))));
         assert_eq!(plugins.dispatch("other_x", &json!({})), None);
+        // Bytes in and out go through `call`; a JSON command answers JSON there too.
+        assert_eq!(plugins.call("echo_say", &json!({ "words": "b" }), b"x"), Some(Ok(Payload::Json(json!({ "said": "b" })))));
+        plugins.set_disabled(&["org.key.echo".into()]);
+        assert!(matches!(plugins.call("echo_say", &json!({}), &[]), Some(Err(_))));
     }
 }

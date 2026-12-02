@@ -12,18 +12,18 @@ members = [
     "crates/key-extension-package",
     "crates/key-extension-wasm",
     "crates/key-plugin-host",
-    "crates/key-pdf-core",
-    "crates/key-pdf-runtime",
-    "crates/key-pdfium",
+    "plugins/org.key.pdf/crates/key-pdf-core",
+    "plugins/org.key.pdf/crates/key-pdf-runtime",
+    "plugins/org.key.pdf/crates/key-pdfium",
     "crates/key-safe-http",
     "crates/key-semantic-search",
-    "crates/key-sidecar-store",
+    "plugins/org.key.pdf/crates/key-sidecar-store",
     "extensions/key-reference",
 ]
 default-members = [
-    "crates/key-pdf-core",
-    "crates/key-pdf-runtime",
-    "crates/key-pdfium",
+    "plugins/org.key.pdf/crates/key-pdf-core",
+    "plugins/org.key.pdf/crates/key-pdf-runtime",
+    "plugins/org.key.pdf/crates/key-pdfium",
     "extensions/key-reference",
 ]
 # This patched dependency has its own focused engine-parity test command. Keep
