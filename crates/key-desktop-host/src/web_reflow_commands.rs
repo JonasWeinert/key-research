@@ -1,5 +1,5 @@
 // Reading mode for saved web pages: the article of a `web` source's snapshot as reflowed text
-// (key-index web_reflow.rs), its highlights, and selections and places mapped back to the page.
+// (key-reflow web_reflow.rs), its highlights, and selections and places mapped back to the page.
 //   store_web_reflow_document {id, offset?} → {status: ready|unsupported, document, marks, at, text: {length, hash}}
 //   store_web_reflow_locate {id, item, part?, start, end} → {certain, quote, start?, end?, exact?, prefix?, suffix?}
 //   store_web_reflow_project {id, ranges: [{start, end}]} → [[{item, part?, start, end}]]

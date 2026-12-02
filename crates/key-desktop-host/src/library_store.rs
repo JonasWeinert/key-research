@@ -809,7 +809,7 @@ impl Library {
                 companions.reader_ids.lock().map_err(|_| "Reader registry poisoned")?.insert(hash.to_string());
                 return Ok(snapshot);
             }
-            let Reply::Document(mut document) = native.request(|reply| Request::OpenFile { id: hash.to_string(), path: path.clone(), reply })? else {
+            let Reply::Document(mut document) = native.request(Request::OpenFile { id: hash.to_string(), path: path.clone() })? else {
                 return Err("Unexpected open reply".into());
             };
             if document.title.as_deref().unwrap_or("").is_empty() {

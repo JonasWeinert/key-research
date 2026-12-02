@@ -7,7 +7,7 @@ The real `DocxEditor` in a browser, with Key's tokens and design system, talking
 
 ```sh
 # once: build the host (from the repository root; or any CARGO_TARGET_DIR, see below)
-CARGO_TARGET_DIR=apps/key/src-tauri/target cargo build --manifest-path crates/key-office/Cargo.toml -p key-office-host
+CARGO_TARGET_DIR=target/backend cargo build --manifest-path crates/key-office/Cargo.toml -p key-office-host
 
 cd apps/key-office
 npm install
@@ -20,7 +20,7 @@ debug) and stops it with the server. The page's badge says which host it uses. T
 
 | Variable | Default | |
 |---|---|---|
-| `CARGO_TARGET_DIR` | | where else to look for `key-office-host` (before `apps/key/src-tauri/target`) |
+| `CARGO_TARGET_DIR` | | where else to look for `key-office-host` (before `target/backend`) |
 | `KEY_OFFICE_HOST` | | an explicit host binary |
 | `KEY_DOCX_WS` | | connect to a host you run yourself (`ws://127.0.0.1:8790`) instead of spawning one |
 | `KEY_DOCX_WS_PORT` | `47615` | port for the spawned host |

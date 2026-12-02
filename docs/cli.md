@@ -15,7 +15,7 @@ single binary with no Node dependency).
 - **For development:** `cargo install --path plugins/org.key.cli/crates/key-cli`, or
   `cargo build --manifest-path plugins/org.key.cli/crates/key-cli/Cargo.toml` and use `target/debug/key`.
 - Packaging: `npm run build:backend:release` builds it with the other Rust binaries into
-  `apps/key/src-tauri/target/release/key`; electron-builder copies it to `Resources/bin/key`.
+  `target/backend/release/key`; electron-builder copies it to `Resources/bin/key`.
 
 Shell completion, generated from the live catalogue (run again after Key gains actions):
 

@@ -1,4 +1,4 @@
-// org.key.search (docs/architecture/plugin-packages.md §28): indexing and searching a workspace.
+// org.key.search (docs/architecture/plugin-packages.md §29): indexing and searching a workspace.
 // Its instance runs the indexer (key-index: text, passages with page geometry, layout analysis
 // and its references, identification of added PDFs, EmbeddingGemma vectors through key-embed)
 // and answers the library's search (`store_search`), the search everywhere (`store_find`,

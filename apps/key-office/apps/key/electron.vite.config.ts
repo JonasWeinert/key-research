@@ -19,7 +19,7 @@ export default defineConfig({
     resolve: {
       dedupe: DEDUPE,
       alias: {
-        "@key-reader": resolve(__dirname, "../../../key/src"),
+        "@key-reader": resolve(__dirname, "../../../../plugins/org.key.pdf/ui/reader"),
         // The DOCX editor's UI (apps/key-office/packages/docx-ui), from source, on the app's own
         // React (`dedupe` above).
         "@key/docx-ui": resolve(__dirname, "../../packages/docx-ui/src"),

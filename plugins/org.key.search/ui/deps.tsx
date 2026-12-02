@@ -8,7 +8,7 @@ import type { Invoke } from "../../../apps/key-office/apps/key/src/renderer/libr
 import type { LibraryFilters, LibraryPage } from "../../../apps/key-office/apps/key/src/renderer/plugins/library";
 import type { FilterField } from "../../../apps/key-office/apps/key/src/renderer/filter-fields";
 import type { SourceMover } from "../../../apps/key-office/apps/key/src/renderer/source-move";
-import type { PdfFinder } from "../../../apps/key-office/apps/key/src/renderer/find-pdf";
+import type { PdfFinder } from "../../org.key.pdf/ui/api";
 
 export type { FilterField } from "../../../apps/key-office/apps/key/src/renderer/filter-fields";
 export type { DetectedKind, Detection } from "../../../apps/key-office/apps/key/src/renderer/smart-query";

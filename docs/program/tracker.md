@@ -779,6 +779,33 @@ instance's; main's prelude starts it with each host), the renderer half (`ui/`),
 | Citation tokens (`[@key]`) in review and documents resolve through the document's citation engine (office → `org.key.citations.copy`) and the citation keys key-store keeps; review's risk-of-bias tools write a source's `citationKey` field like any import | done |
 | Tests: `crates/key-citations/tests/lifecycle.rs` (3), `tests/actions.rs` (5), `tests/host.rs` (3, two moved from the host's files tests), `tests/disable.test.tsx` (4); key-cite's `link_priority` reads the manifest's scheduling | done |
 
+## Phase 2b: org.key.pdf (core)
+
+Moved (docs/architecture/plugin-packages.md §28): `plugins/org.key.pdf` with the engine's crates
+(`key-pdf-core`, `key-pdf-runtime`, `key-pdfium`, `key-sidecar-store`, and `key-pdf`: the engine
+owner from `backend.rs` and the helper process from `native_process.rs`), the shared reader
+(`ui/reader`, was `apps/key/src`), the renderer's reader, reading mode, reader panel, rail and Find
+PDF (`ui/`), a PDF tab's page (`ui/window.tsx`) and their tests (`tests/`). New: key-plugin's
+`Plugins::call` (binary in and out) and `NativePlugin.helper`; `key_store::pdf` (the engine's
+shapes); the host's `pdf_engine.rs`; seams `org.key.pdf.find` (extended) and
+`org.key.pdf.reading` (+ the reader), `org.key.library.works` (+ `ReferenceAside`). Tests: key-pdf
+lifecycle 2, host `tests/host.rs` 2 (one ported from backend's tests), `tests/disable.test.tsx` 4;
+the moved crates' tests (61, 35, 5, 25), the host's (261), the Tauri app's (22 files, 105).
+Layer baseline 216 → 212 (Rust) → 209 after merging main → 193 (renderer; none added); after merging main again (174 there) 154: the 20 PDF entries gone, none added.
+
+| Item | Status |
+|---|---|
+| The reader's raw page commands (`native_*`) stay host commands owned by the package, refused by name while off, not typed actions (per frame, binary): recorded in plugin-packages.md §27 (lead's decision) | done |
+| The old Tauri app (`apps/key`) is removed (the user's call). Every Tauri command is served by `key-desktop-host` or `key-pdf`, except the two that opened extra benchmark windows. Reader modules only its window used are gone (App/main, AffineTabs, PdfPane, Comments/References/Search panels, ControlBar, workspace tabs and relations, render-quality, the Tauri engine bridge, the PDF.js stress and isolated-pane pages, the HEPR benchmark), as are its benchmark scripts. The reader's 12 tests of kept modules are `plugins/org.key.pdf/tests/reader/`, its docs `docs/reader/`, its library scripts `crates/key-library/scripts/`, its fixture script `plugins/org.key.pdf/scripts/`, its icon `apps/key-office/apps/key/build/icon.png`. Rust binaries build into `target/backend` | done |
+| The reader's companion, disposable PDFs, reflow and the legacy library's extraction stay the host's orchestration, asking the engine through `pdf_engine`; the extraction helper now writes a sidecar the host imports | done |
+| `scheduler_host.rs` still maps the `native_` command family to org.key.pdf for its ledger (its test uses `native_x`); the commands' classes are the manifest's (lead: fine) | note |
+| `reader-analysis.tsx` (search's), `reader-library-works.ts` and `ReferenceAside.tsx` (the library's), `reader-panel.css` and `web-reader-panel.css` (shared with office's references and the citation card) stay where they are; the reader reaches them through seams (lead: fine) | done |
+| A PDF tab's page now loads the plugin index after its first paint (the reader's seams; web's PDF control, missing from PDF tabs since web moved, is back). It adds the plugins' stylesheet (about 550 kB, no global selectors) to each PDF tab | done |
+| `main/download-pdf.ts` (`library_download_pdf`, adding a PDF from a web address) is the library's (lead's decision): owned by `org.key.library`, it keeps working while PDF is off; its layer baseline entry re-labelled kernel → library | done |
+| Follow-up: `main/find-pdf-pages.ts` (Find PDF's landing pages in Key's browser, woven into about twenty call sites in `main/index.ts`) stays PDF's through `owns.paths`; give it a seam out of `main/index.ts` (a `main/plugin.ts` for org.key.pdf providing it) and move it into the package | todo |
+| Review's reader imports the package's `pdf-reader.css` and `pdf-ui-adapter.css` by path (the layer lint does not see CSS); it should get them with `org.key.pdf.reading` (lead: fine for now) | defer |
+| A PDF tab opened while PDF is off shows "PDF is turned off" from its first paint: main opens it with `?pdf=off` (`NativePluginStates.isOn`), which the page takes until it hears the kernel (`pluginStatesKnown`, new in `contributions/lifecycle.ts`). Workspace Settings' "Find PDFs automatically" is disabled while PDF is off and says so; the choice is kept | done |
+
 ## Verify with the user (signed in, real Chrome or real app)
 
 | Item | Status |

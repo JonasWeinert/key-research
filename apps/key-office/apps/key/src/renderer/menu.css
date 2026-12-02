@@ -1,5 +1,5 @@
 /* One look for every menu, popover and suggestion list in the app, loaded after the
-   surfaces' own stylesheets (index.tsx, pdf.tsx) so it wins over their older values.
+   surfaces' own stylesheets (index.tsx, org.key.pdf's ui/window.tsx) so it wins over their older values.
    An opaque raised panel (text on it is held to WCAG AA) with a hairline edge, 10px corners and the pop shadow; 24px
    rows (28px in suggestion lists) with 5px corners; the accent highlight for hover and the
    keyboard; quiet icons, shortcut hints and section labels; inset hairline separators.

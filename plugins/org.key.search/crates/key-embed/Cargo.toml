@@ -6,7 +6,7 @@ license = "MIT"
 description = "EmbeddingGemma 2 embeddings through a shared llama.cpp server (Metal, CUDA, Vulkan or CPU)"
 publish = false
 
-# org.key.search's (docs/architecture/plugin-packages.md §28): its own workspace, like every
+# org.key.search's (docs/architecture/plugin-packages.md §29): its own workspace, like every
 # package crate.
 [workspace]
 

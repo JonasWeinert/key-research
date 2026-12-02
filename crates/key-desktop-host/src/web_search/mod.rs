@@ -754,7 +754,7 @@ pub fn dispatch(web: &WebSearch, library: &dyn Library, command: &str, args: &Js
             json_output(web.find_pdf_for(args, email.as_deref())?)
         })(),
             // A landing page Find PDF ended on (its live HTML): the PDF links on it, an access
-            // wall, whether it holds the article's text or only its abstract (key-index landing.rs).
+            // wall, whether it holds the article's text or only its abstract (key-reflow landing.rs).
             "web_landing_page" => (|| {
                 let html: String = arg(args, "html")?;
                 let url: String = arg(args, "url")?;

@@ -20,6 +20,7 @@ key-connectors = { path = "../../plugins/org.key.literature/crates/key-connector
 key-media = { path = "../../plugins/org.key.media/crates/key-media" }
 key-metadata = { path = "../../plugins/org.key.metadata/crates/key-metadata" }
 key-notes = { path = "../../plugins/org.key.notes/crates/key-notes" }
+key-pdf = { path = "../../plugins/org.key.pdf/crates/key-pdf" }
 key-reading = { path = "../../plugins/org.key.reading/crates/key-reading" }
 key-review = { path = "../../plugins/org.key.review/crates/key-review" }
 key-search = { path = "../../plugins/org.key.search/crates/key-search" }
@@ -42,9 +43,6 @@ key-safe-http = { path = "../key-safe-http" }
 regex = "1"
 key-processing = { path = "../key-processing" }
 key-library = { path = "../key-library" }
-key-pdf-core = { path = "../key-pdf-core" }
-key-pdf-runtime = { path = "../key-pdf-runtime" }
-key-pdfium = { path = "../key-pdfium" }
 key-semantic-search = { path = "../key-semantic-search" }
 key-store = { path = "../key-store" }
 key-favicons = { path = "../key-favicons" }

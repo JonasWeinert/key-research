@@ -15,7 +15,7 @@ const path = require("node:path");
 const assert = require("node:assert/strict");
 
 const root = path.resolve(__dirname, "../../../../..");
-const host = process.env.KEY_OFFICE_HOST_EXECUTABLE ?? path.join(root, "apps/key/src-tauri/target/debug/key-office-host");
+const host = process.env.KEY_OFFICE_HOST_EXECUTABLE ?? path.join(root, "target/backend/debug/key-office-host");
 const packs = process.env.KEY_DOCX_LANGUAGE_PACKS ?? path.join(root, "vendor/craft-i18n/language-packs");
 if (!existsSync(host)) throw Error(`key-office-host is not built (${host}); run npm run build:backend`);
 if (!existsSync(packs)) throw Error(`no Language packs at ${packs}; run node tools/vendor-update.mjs fetch craft-i18n`);

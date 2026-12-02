@@ -1,9 +1,10 @@
 /** Eight builders using production views. Only their host and enclosing geometry are fixtures. */
-import { useEffect, useState, type ComponentType } from "react";
+import { Suspense, useEffect, useState, type ComponentType } from "react";
+import { useSeam } from "./contributions/seams";
 import ReferenceLibrary from "./ReferenceLibrary";
 import SourcePage, { MediaOff as MediaOffNotice } from "./SourcePage";
 import Inspector from "./Inspector";
-import PdfReader from "./PdfReader";
+import type { PdfReading } from "../../../../../../plugins/org.key.pdf/ui/api";
 import { PlainMarkdown, useNotesEditing } from "./note-editing";
 import { ContributedView } from "./contributions/views";
 import { WebChrome } from "./contributions/hosts";
@@ -33,7 +34,11 @@ function SourceInspector({ host }: Props) {
     <Inspector invoke={host.invoke} workspaceId={specimenWorkspace} items={[{ kind: "source", id: specimenSources[0].id, title: specimenSources[0].title! }]} onClose={noop} />
   </div>;
 }
-function PdfToolbar() { return <PdfReader />; }
+// org.key.pdf's reader, through its seam (loaded with the plugins by shell-specimen's plugin index).
+function PdfToolbar() {
+  const PdfReader = useSeam<PdfReading>("org.key.pdf.reading")?.PdfReader;
+  return PdfReader ? <Suspense fallback={null}><PdfReader /></Suspense> : null;
+}
 function NotesEditor() {
   const [body, setBody] = useState(specimenNote.body);
   // org.key.notes's editor, through its seam (loaded with the plugins by shell-specimen's plugin index).

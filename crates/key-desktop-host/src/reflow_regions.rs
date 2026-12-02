@@ -1,5 +1,5 @@
 // Reading mode's figures and tables for a PDF whose stored structure was made without the
-// layout model: the model runs on its pages in the background while it is read (key-index
+// layout model: the model runs on its pages in the background while it is read (key-reflow
 // reflow_regions.rs puts the regions into the text). The pages near the reader's place go first,
 // at visible priority; the rest follow at background priority, yielding to the user's work and
 // held on battery as the workspace's power setting says. Results are kept, page by page, in the

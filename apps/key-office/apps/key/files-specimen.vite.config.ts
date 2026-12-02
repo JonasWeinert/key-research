@@ -9,6 +9,6 @@ export default defineConfig({
   root: specimen, base: "./", plugins: [react()],
   // The package sits outside this one: its bare imports resolve here. The shell's icons (the
   // file view's banner) come from the reader package.
-  resolve: { alias: { ...PACKAGE_ALIASES, "@key-reader": resolve(__dirname, "../../../key/src") } },
+  resolve: { alias: { ...PACKAGE_ALIASES, "@key-reader": resolve(__dirname, "../../../../plugins/org.key.pdf/ui/reader") } },
   build: { outDir: "/tmp/key-a2-files-specimen", emptyOutDir: true, rollupOptions: { input: resolve(specimen, "files-specimen.html") } },
 });

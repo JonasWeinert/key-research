@@ -2,7 +2,7 @@ import { shellUi } from "./actions-shell";
 import { libraryAction, patchSource } from "./actions-library";
 import type { MediaSources } from "../../../../../../plugins/org.key.media/ui/api";
 import { useNavigation } from "./commands/useNavigation";
-import { cancelFindPdfs, useFindPdfRun } from "./find-pdf";
+import { pdfFinder, useFindPdfRun } from "./pdf-finder";
 import { openFile } from "./office/open";
 import { CreatorLink, TagLink, VenueLink } from "./entity-ui";
 import { ChipRow, OverflowItem, OverflowTabs, OverflowToolbar } from "@key/design-system/overflow";
@@ -425,7 +425,7 @@ export default function ReferenceLibrary({
       ? [{ id: "searchable", label: `${status.counts.ready.toLocaleString()} searchable`, icon: "search", text: true, priority: 30, title: "Sources searchable by their full text" }]
       : []),
   ], (id) => {
-    if (id === "find-pdfs") cancelFindPdfs();
+    if (id === "find-pdfs") pdfFinder()?.cancelFindPdfs();
     if (id === "duplicates") setScope("duplicates");
     if (id === "retractions") {
       setScope("retracted");

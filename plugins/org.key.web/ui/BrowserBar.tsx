@@ -1,4 +1,4 @@
-import type { FindPdfBannerState } from "../../../apps/key-office/apps/key/src/renderer/FindPdfBanner";
+import type { FindPdfBannerState } from "../../org.key.pdf/ui/api";
 import type { CSSProperties } from "react";
 import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { WebSaveButton } from "./WebSaveButton";

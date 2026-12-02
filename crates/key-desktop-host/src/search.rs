@@ -1,5 +1,5 @@
 // The host's bridge to org.key.search (plugins/org.key.search, docs/architecture/plugin-packages.md
-// §28). Indexing is the package's: its instance runs the indexer (key-index) and answers the
+// §29). Indexing is the package's: its instance runs the indexer (key-index) and answers the
 // searches. The library's own areas tell it what changed and what the person opened through
 // this bridge, by command, and read whether it is working; while Search is off every call is a
 // no-op (nothing is read, embedded or analysed, and the index stays on disk, dormant) and the
@@ -137,7 +137,7 @@ pub(super) fn text_seam(native: NativePdfService, request_layout: Arc<dyn Fn() +
             static NEXT: AtomicU64 = AtomicU64::new(1);
             let id = format!("index:{}", NEXT.fetch_add(1, Ordering::Relaxed));
             let path = path_arg(args)?;
-            let Reply::Document(document) = native.request(|reply| Request::OpenFile { id: id.clone(), path, reply }).map_err(ServiceError::from)? else {
+            let Reply::Document(document) = native.request(Request::OpenFile { id: id.clone(), path }).map_err(ServiceError::from)? else {
                 return Err(ServiceError::from("Unexpected PDF open reply".to_string()));
             };
             Ok(json!({ "id": id, "pages": document.pages.len(), "title": document.title, "metadata": document.metadata }))
@@ -145,14 +145,14 @@ pub(super) fn text_seam(native: NativePdfService, request_layout: Arc<dyn Fn() +
         "page" => {
             let id = args["id"].as_str().ok_or_else(|| ServiceError::from("Name the open PDF".to_string()))?.to_string();
             let page = args["page"].as_u64().ok_or_else(|| ServiceError::from("Name a page".to_string()))? as usize;
-            match native.request(|reply| Request::Text { id, page, reply }).map_err(ServiceError::from)? {
+            match native.request(Request::Text { id, page }).map_err(ServiceError::from)? {
                 Reply::Text(text) => Ok(page_text(page, text)),
                 _ => Ok(Json::Null),
             }
         }
         "close" => {
             let id = args["id"].as_str().ok_or_else(|| ServiceError::from("Name the open PDF".to_string()))?.to_string();
-            let _ = native.request(|reply| Request::Close { id, reply });
+            let _ = native.request(Request::Close { id });
             Ok(Json::Null)
         }
         "layout" => {
@@ -183,7 +183,7 @@ pub(super) fn text_seam(native: NativePdfService, request_layout: Arc<dyn Fn() +
             static NEXT: AtomicU64 = AtomicU64::new(1);
             let id = format!("identify:{}", NEXT.fetch_add(1, Ordering::Relaxed));
             let path = path_arg(args)?;
-            let Reply::Document(document) = native.request(|reply| Request::OpenFile { id: id.clone(), path, reply }).map_err(ServiceError::from)? else {
+            let Reply::Document(document) = native.request(Request::OpenFile { id: id.clone(), path }).map_err(ServiceError::from)? else {
                 return Err(ServiceError::from("Unexpected PDF open reply".to_string()));
             };
             let total = document.pages.len();
@@ -191,11 +191,11 @@ pub(super) fn text_seam(native: NativePdfService, request_layout: Arc<dyn Fn() +
             wanted.dedup();
             let mut pages = Vec::new();
             for page in wanted {
-                if let Ok(Reply::Text(text)) = native.request(|reply| Request::Text { id: id.clone(), page, reply }) {
+                if let Ok(Reply::Text(text)) = native.request(Request::Text { id: id.clone(), page }) {
                     pages.push(page_text(page, text));
                 }
             }
-            let _ = native.request(|reply| Request::Close { id, reply });
+            let _ = native.request(Request::Close { id });
             Ok(json!({ "title": document.title, "metadata": document.metadata, "pages": pages, "pageCount": total }))
         }
         "documentText" => {
