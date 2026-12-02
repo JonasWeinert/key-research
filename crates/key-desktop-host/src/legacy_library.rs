@@ -5,8 +5,11 @@
 //! - **Adoption.** Its documents become key-store sources once per workspace (`adopt_all`), and
 //!   any it gains later (a PDF opened by bytes, a project folder's scan) at once (`adopt`): the
 //!   managed copy is linked in place, title, year, authors, tags, collections, properties and
-//!   the Trash carry over, and org.key.search indexes them like any other PDF. An entry whose
-//!   PDF was never restored (`needs_source`) comes over without a file.
+//!   the Trash carry over (a removed document goes to the Trash, so the Library page never
+//!   lists it), and org.key.search indexes them like any other PDF. An entry whose PDF is not
+//!   there (`needs_source`) comes over in the library's own missing-file state: linked to where
+//!   its managed copy belongs, `missing`, "The linked file was moved or deleted"; once the PDF is
+//!   back there (opened again by bytes), it is read like any other.
 //! - **The document list** (`semantic_library_page`, `semantic_library`,
 //!   `library_removed_documents`, the `library.document.list` action) keeps its names and its
 //!   shape, read from key-store's sources: the documents the search hits name.
@@ -22,6 +25,8 @@ use std::collections::{HashMap, HashSet};
 pub const ORIGIN: &str = "legacy-library";
 /// The maintenance event that marks the one-time adoption.
 const ADOPTED: &str = "legacy-documents-adopted";
+/// What the library says of a source whose file is not where it is linked (key-index).
+const MISSING: &str = "The linked file was moved or deleted";
 
 /// The older list's status for a key-store index status.
 pub fn status(source: &Source) -> &'static str {
@@ -96,6 +101,11 @@ fn collection_ids(store: &Store, names: &[String]) -> Result<Vec<String>, String
 /// Brings one older document into key-store (nothing when it is there already): its source.
 pub fn adopt(store: &Store, legacy: &key_library::Library, hash: &str) -> Result<Option<Source>, String> {
     if let Some(existing) = store.source_by_hash(hash)? {
+        // Its PDF is back where it belongs (restored by opening it): read it now.
+        if existing.origin.as_deref() == Some(ORIGIN) && existing.index_status == "missing" && existing.file_path().is_some_and(|p| p.is_file()) {
+            store.set_index_status(&existing.id, "pending", None, 0, 0)?;
+            return store.source(&existing.id);
+        }
         return Ok(Some(existing));
     }
     let Some(doc) = legacy.documents(&Filter { document_hashes: Some(vec![hash.into()]), ..Default::default() })?.into_iter().next().or(
@@ -105,7 +115,9 @@ pub fn adopt(store: &Store, legacy: &key_library::Library, hash: &str) -> Result
     };
     let removed = legacy.documents(&Filter { removed: true, document_hashes: Some(vec![hash.into()]), ..Default::default() })?.iter().any(|d| d.document_hash == hash);
     let details = legacy.metadata_details(hash).unwrap_or_default();
-    let file = legacy.source_path(hash).ok().filter(|p| p.is_file());
+    // Where its managed copy is (or belongs, when it is missing).
+    let path = legacy.root().join("sources").join(format!("{hash}.pdf"));
+    let present = path.is_file();
     let mut fields = Map::new();
     fields.insert("title".into(), json!(if doc.title.trim().is_empty() { "Untitled PDF" } else { doc.title.as_str() }));
     fields.insert("itemType".into(), json!("document"));
@@ -117,9 +129,9 @@ pub fn adopt(store: &Store, legacy: &key_library::Library, hash: &str) -> Result
     if let Some(year) = doc.year {
         fields.insert("year".into(), json!(year));
     }
-    if let Some(path) = &file {
-        fields.insert("filePath".into(), json!(path.to_string_lossy()));
-        fields.insert("fileSize".into(), json!(std::fs::metadata(path).map(|m| m.len()).unwrap_or(0)));
+    fields.insert("filePath".into(), json!(path.to_string_lossy()));
+    if present {
+        fields.insert("fileSize".into(), json!(std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0)));
     }
     let source = store.insert_source(SourceInput {
         kind: "pdf".into(),
@@ -131,9 +143,12 @@ pub fn adopt(store: &Store, legacy: &key_library::Library, hash: &str) -> Result
         origin_key: Some(hash.into()),
         added_at: doc.added_at_ms,
         // Without its PDF there is nothing to read until the person restores it.
-        index_status: Some(if file.is_some() { "pending" } else { "missing" }.into()),
+        index_status: Some(if present { "pending" } else { "missing" }.into()),
         fields,
     })?;
+    if !present {
+        store.set_index_status(&source.id, "missing", Some(MISSING), 0, 0)?;
+    }
     if removed {
         store.trash(std::slice::from_ref(&source.id), true)?;
     }
@@ -341,6 +356,49 @@ mod tests {
         assert_eq!(removed[0].document_hash, gone);
         let attention = list(&store, &legacy, &Filter { statuses: Some(vec!["needs_source".into()]), ..Default::default() }).unwrap();
         assert_eq!(attention[0].document_hash, lost);
+    }
+
+    #[test]
+    fn removed_documents_stay_off_the_library_page_and_missing_pdfs_show_as_missing_files() {
+        let tmp = tempfile::tempdir().unwrap();
+        let legacy = key_library::Library::open(tmp.path()).unwrap();
+        let store = Store::open(tmp.path()).unwrap();
+        let kept = legacy.store_source(b"%PDF-1.4 kept", "Kept paper", 3).unwrap();
+        let gone = legacy.store_source(b"%PDF-1.4 gone", "Removed paper", 1).unwrap();
+        legacy.set_removed(&gone, true).unwrap();
+        let lost = "c".repeat(64);
+        legacy.register(&lost, "Never restored", 2).unwrap();
+        legacy.progress(&lost, "needs_source", 0, 0, None).unwrap();
+        adopt_all(&store, &legacy).unwrap();
+
+        // The Library page (key-store's list, as the library and its home read it).
+        let library = store.list_sources(&ListQuery::default()).unwrap();
+        let hashes: Vec<&str> = library.items.iter().filter_map(|s| s.file_hash()).collect();
+        assert!(hashes.contains(&kept.as_str()) && hashes.contains(&lost.as_str()));
+        assert!(!hashes.contains(&gone.as_str()), "a removed document is in the Trash, not on the page");
+        let trash = store.list_sources(&ListQuery { scope: Some("trashed".into()), ..Default::default() }).unwrap();
+        assert_eq!(trash.items.iter().filter_map(|s| s.file_hash()).collect::<Vec<_>>(), [gone.as_str()]);
+        assert_eq!((library.counts.trashed, library.counts.attention), (1, 1));
+
+        // A missing PDF is the library's missing file: linked where it belongs, not there.
+        let missing = store.source_by_hash(&lost).unwrap().unwrap();
+        assert_eq!((missing.index_status.as_str(), missing.index_error.as_deref()), ("missing", Some(MISSING)));
+        let path = missing.file_path().unwrap();
+        assert_eq!(path, legacy.root().join("sources").join(format!("{lost}.pdf")));
+        assert!(!path.exists());
+        assert_eq!(document(&missing).status, "needs_source");
+        assert!(!document(&missing).has_source);
+
+        // Removing one later sends it to the Trash too; restoring it brings it back.
+        let source = store.source_by_hash(&kept).unwrap().unwrap();
+        store.trash(std::slice::from_ref(&source.id), true).unwrap();
+        assert!(store.list_sources(&ListQuery::default()).unwrap().items.iter().all(|s| s.id != source.id));
+        store.trash(std::slice::from_ref(&source.id), false).unwrap();
+        assert!(store.list_sources(&ListQuery::default()).unwrap().items.iter().any(|s| s.id == source.id));
+
+        // Its PDF back in place (opened again by bytes), it is read like any other.
+        std::fs::write(&path, b"%PDF-1.4 restored").unwrap();
+        assert_eq!(adopt(&store, &legacy, &lost).unwrap().unwrap().index_status, "pending");
     }
 
     #[test]
