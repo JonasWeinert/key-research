@@ -27,7 +27,7 @@ pub enum Route {
 /// Namespaces a workspace's desktop host executes (route by owner, not by caller).
 pub const DESKTOP_NAMESPACES: &[&str] = &[
     "library.", "note.", "database.", "fill.", "metadata.", "search.", "history.", "annotation.", "link.", "scheduler.",
-    "plugin.data.", "workspace.settings.", "workspace.uiState.",
+    "plugin.data.", "workspace.settings.", "workspace.uiState.", "models.",
 ];
 pub const UI_NAMESPACES: &[&str] = &["ui.", "os."];
 

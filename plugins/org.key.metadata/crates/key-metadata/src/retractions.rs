@@ -2,10 +2,10 @@
 // (key-store's refresh.rs and retractions.rs hold what is stored). Moved from the desktop host's
 // hygiene.rs, which keeps the journal and duplicates (the library's).
 //
-// A low-priority background recheck runs only while indexing is idle: DOIs are rechecked for
+// A low-priority recheck (the scheduler's `retractions` job) runs only while indexing is idle: DOIs are rechecked for
 // retractions (OpenAlex `is_retracted` in batches, then Crossref's `updates:` filter, which
 // carries the Retraction Watch data), each DOI about once a week and only while automatic
-// lookups are on (Settings → Library). It ends when the plugin is turned off.
+// lookups are on (Settings → Library). Turned off, the plugin's job leaves the scheduler.
 use crate::lookups::{self as openalex, Lookups, json_output};
 use key_plugin::arg;
 use key_store::refresh::{self, Published, RefreshApply, RefreshProposal};
@@ -101,48 +101,60 @@ fn check_retractions(store: &Store, options: &openalex::Options, due: &[(String,
     Ok(flagged)
 }
 
-/// The background recheck, on a thread of its own until the plugin is turned off.
-pub fn start_recheck(lookups: Lookups) {
-    thread::Builder::new().name("key-retractions".into()).spawn(move || recheck_retractions(lookups)).ok();
+/// The scheduler's job that rechecks retractions (manifest `scheduling.jobs`,
+/// `metadata.retraction.recheck`).
+pub const JOB: &str = "retractions";
+
+/// How long the app settles after opening before the first recheck (seconds; three with
+/// recorded answers, so smokes see it).
+fn settle() -> Duration {
+    Duration::from_secs(if openalex::fixtures().is_some() { 3 } else { 120 })
 }
 
-/// Sleeps `pause` in short steps; false once the plugin was turned off.
-fn rest(lookups: &Lookups, pause: Duration) -> bool {
-    let until = Instant::now() + pause;
-    while Instant::now() < until {
-        if lookups.stopped() {
-            return false;
-        }
-        thread::sleep(until.saturating_duration_since(Instant::now()).min(Duration::from_millis(500)));
-    }
-    !lookups.stopped()
+/// One run of the recheck job: up to 25 due DOIs while automatic lookups are on and indexing is
+/// idle. Answers `{nextRunInMs}` with the pace the old recheck kept: 30 seconds while more are
+/// due, half an hour once none is, five minutes while lookups are off or indexing is busy (and
+/// the rest of the settling time after opening). With nothing due it answers after one query.
+pub fn recheck(openalex: &Lookups) -> Json {
+    let settling = settle().saturating_sub(openalex.age());
+    let pause = if !settling.is_zero() {
+        settling
+    } else {
+        key_store::priority::with_class(key_store::priority::Class::Idle, || {
+            let options = openalex.options();
+            let mut pause = Duration::from_secs(5 * 60);
+            if options.auto && !openalex.stopped() && openalex.seams.indexing_idle() {
+                match openalex.store.retraction_due(WEEK_MS, 25) {
+                    Ok(due) if !due.is_empty() => {
+                        let _ = check_retractions(&openalex.store, &options, &due);
+                        pause = Duration::from_secs(30);
+                    }
+                    Ok(_) => pause = Duration::from_secs(30 * 60),
+                    Err(_) => {}
+                }
+            }
+            pause
+        })
+    };
+    json!({ "nextRunInMs": pause.as_millis() as u64 })
 }
 
-fn recheck_retractions(openalex: Lookups) {
-    let store = openalex.store.clone();
-    key_store::priority::set_thread_class(key_store::priority::Class::Idle);
-    // Let the app settle after opening.
-    if !rest(&openalex, Duration::from_secs(if openalex::fixtures().is_some() { 3 } else { 120 })) {
+/// With recorded answers the first recheck comes once the short settle is over (the job's
+/// period is the real one).
+pub fn ask_early(openalex: &Lookups) {
+    if openalex::fixtures().is_none() {
         return;
     }
-    loop {
-        key_store::priority::yield_if_needed();
-        let options = openalex.options();
-        let mut pause = Duration::from_secs(5 * 60);
-        if options.auto && openalex.seams.indexing_idle() {
-            match store.retraction_due(WEEK_MS, 25) {
-                Ok(due) if !due.is_empty() => {
-                    let _ = check_retractions(&store, &options, &due);
-                    pause = Duration::from_secs(30);
-                }
-                Ok(_) => pause = Duration::from_secs(30 * 60),
-                Err(_) => {}
+    let lookups = openalex.clone();
+    thread::Builder::new()
+        .name("key-retractions".into())
+        .spawn(move || {
+            thread::sleep(settle());
+            if !lookups.stopped() {
+                lookups.seams.run_job_now(JOB);
             }
-        }
-        if !rest(&openalex, pause) {
-            return;
-        }
-    }
+        })
+        .ok();
 }
 
 // ── Update metadata ─────────────────────────────────────────

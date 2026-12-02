@@ -1,6 +1,8 @@
-// The on-device models (key-models) as host commands: list with state and disk use, download
-// (the user asking), remove, add from a file, and the automatic-download setting. Any
-// workspace host answers for the whole machine: the models folder is shared.
+// The kernel's on-device model store (key-models) as host commands, the kernel's `models.*`
+// actions (key-actions `models.rs`): list with state and disk use, download (the person asking),
+// remove, add from a file, and the automatic-download setting. Any workspace host answers for
+// the whole machine: the models folder is shared. The store's automatic downloads run in a
+// background slot of the kernel's ledger, booked to the plugin that needs the model.
 //
 // When a model arrives, the work that waited for it continues: PDFs read without the layout
 // model are analysed again, and passages indexed before the search model get their vectors.
@@ -17,6 +19,11 @@ const LAYOUT_ENGINE: &str = "layout-onnx";
 
 pub fn models() -> key_models::Models {
     key_models::Models::from_env()
+}
+
+/// Sends the store's automatic downloads through the kernel's scheduler (once per process).
+pub fn schedule_downloads() {
+    key_models::set_scheduler(|plugin, step| super::scheduler_host::background(plugin, step));
 }
 
 /// What runs once a model is ready.

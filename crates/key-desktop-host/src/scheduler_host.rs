@@ -147,6 +147,12 @@ fn emit(name: &str, value: Json) -> bool {
     }
     crate::events::emit(name, value)
 }
+/// A plugin package asks to run one of its own manifest jobs now (`scheduler.job.run`, which
+/// main passes to the kernel as that plugin): answers whether it was asked. Not without the
+/// kernel's ledger (a host on its own, tests): the caller runs the work itself then.
+pub fn run_job_now(plugin: &str, job: &str) -> bool {
+    attached() && emit("scheduler.job.run", serde_json::json!({"plugin": plugin, "job": job}))
+}
 fn report(entry: Json) {
     emit("scheduler.report", serde_json::json!({"reports": [entry]}));
 }
@@ -460,7 +466,11 @@ mod tests {
         assert!(reports.iter().any(|r| r["kind"] == "call" && r["plugin"] == "org.key.feeds" && r["usage"]["cpuMs"] == 3));
         assert!(reports.iter().any(|r| r["kind"] == "usage" && r["plugin"] == "org.key.fill" && r["usage"]["tokens"] == 5));
         assert!(reports.iter().any(|r| r["kind"] == "residency" && r["target"] == "remote-db" && r["state"] == "shown"));
+        // A package asks to run its own job now: main passes it to the kernel as that plugin.
+        assert!(run_job_now("org.key.metadata", "lookups"));
+        assert!(sent().iter().any(|(name, value)| name == "scheduler.job.run" && value["plugin"] == "org.key.metadata" && value["job"] == "lookups"));
         call("scheduler_remote", serde_json::json!({"attach": false}));
+        assert!(!run_job_now("org.key.metadata", "lookups"), "without the kernel's ledger the package runs it itself");
         *SENT.lock().unwrap() = None;
     }
 

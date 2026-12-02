@@ -43,7 +43,7 @@ export function DatabaseBoundSheet({ invoke, workspaceId, databaseId, onSave, on
   };
   const commit = useRef<(() => void) | null>(null);
   return <GlobalDrawer presentation="sheet" label="Add from library" onClose={onClose}>
-    {!one ? <div className="key-property-editor key-db-add-sheet">
+    {!one ? <div className="key-property-editor key-db-add-sheet" data-modal-view="pick">
       <SheetHeader title="Add from library" subtitle="Choose items to add as rows. Pick one to add everything like it." onClose={onClose} />
       <div className="key-property-body">
         <DatabaseRelationEditor column={{ id: "subject", name: "library", type: "relation", config: { kinds: PICKABLE } }} value={[]} invoke={invoke} workspaceId={workspaceId} allowAnchors={false} commitOnTab={false} footer={false} commitRef={commit}
@@ -123,7 +123,7 @@ function AddChoices({ invoke, workspaceId, databaseId, item, title, onBack, onCl
       {extra}
     </label>
   );
-  return <form className="key-property-editor key-db-add-sheet key-db-add-choices" data-refine={sources || undefined} onSubmit={event => { event.preventDefault(); void add(); }} onKeyDown={event => { if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) { event.preventDefault(); void add(); } }}>
+  return <form className="key-property-editor key-db-add-sheet key-db-add-choices" data-modal-view="choices" data-refine={sources || undefined} onSubmit={event => { event.preventDefault(); void add(); }} onKeyDown={event => { if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) { event.preventDefault(); void add(); } }}>
     <SheetHeader title={<>Add “{title}”</>} subtitle={`It is one of ${choices ? `${choices.all.count.toLocaleString()} ${kindLabel}` : `your ${kindLabel}`} in this workspace.`} onClose={onClose}>
       <button type="button" className="key-db-add-back" aria-label="Back to search" onClick={onBack}><Icon name="chevronLeft" size={14} /></button>
     </SheetHeader>
