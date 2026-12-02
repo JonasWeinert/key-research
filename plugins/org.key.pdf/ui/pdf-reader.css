@@ -1,13 +1,7 @@
 /* Reader controls use the same beUI foundation as the library. Page/raster and
-   text-layer selectors deliberately stay in the shared reader implementation. */
-html,
-body,
-#root {
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  overflow: hidden;
-}
+   text-layer selectors deliberately stay in the shared reader implementation. The PDF tab's
+   page sizing is pdf-window.css: these styles also load in the main window (review, reading
+   mode) and size nothing outside the reader. */
 .key-pdf-reader {
   height: 100%;
   display: flex;
