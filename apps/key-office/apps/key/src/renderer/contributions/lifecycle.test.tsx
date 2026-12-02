@@ -99,6 +99,24 @@ it("switches a plugin from Settings › Plugins, and its page says what it adds"
   host.remove();
 });
 
+it("lists what a plugin shares on its page, through the shell's share-targets seam", async () => {
+  // As the shell does at start: its share providers, which provide `org.key.shell.share-targets`.
+  (await import("../share/providers")).installShareProviders();
+  const { default: PluginsSettings } = await import("../PluginsSettings");
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  await act(async () => root.render(<PluginsSettings />));
+  // The page comes back on the plugin last opened (Feeds, above): back to the list first.
+  const back = host.querySelector<HTMLButtonElement>(".kx-plugins-back");
+  if (back) await act(async () => back.click());
+  await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="Library: details"]')!.click());
+  const share = [...host.querySelectorAll(".kx-settings-row, [class*='row']")].find((row) => row.textContent?.startsWith("Share"));
+  expect(share?.textContent).toContain("source");
+  await act(async () => root.unmount());
+  host.remove();
+});
+
 it("asks the kernel through main when the window has it, and takes its word for what is off", async () => {
   const calls: unknown[][] = [];
   let off = new Set<string>();

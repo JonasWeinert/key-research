@@ -1,4 +1,4 @@
-import { registerEditorCommands } from "../../../../apps/key-office/apps/key/src/renderer/commands/editor-commands";
+import { registerEditorCommands } from "../../../../apps/key-office/apps/key/src/renderer/commands/registry";
 import { attachNoteVim } from "../../../../apps/key-office/apps/key/src/renderer/vim/prosemirror";
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";

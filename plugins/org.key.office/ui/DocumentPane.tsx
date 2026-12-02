@@ -1,5 +1,5 @@
 import { shellUi } from "../../../apps/key-office/apps/key/src/renderer/actions-shell";
-import { registerEditorCommands } from "../../../apps/key-office/apps/key/src/renderer/commands/editor-commands";
+import { registerEditorCommands } from "../../../apps/key-office/apps/key/src/renderer/commands/registry";
 import { attachOfficeVim } from "../../../apps/key-office/apps/key/src/renderer/vim/office";
 // A document tab: Word, OpenDocument and RTF files in the DOCX editor (@key/docx-ui,
 // plugins/org.key.office/ui/docx-ui), PowerPoint decks in the presentation editor (@key/pptx-ui,

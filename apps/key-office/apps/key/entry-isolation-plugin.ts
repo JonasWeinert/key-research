@@ -20,20 +20,18 @@ export interface ChunkInfo {
 export const SHELL_PAGE = "index";
 
 /**
- * Lazy chunks that import the shell's entry chunk, directly or through the design system's index
- * (Rollup hoists the shell modules they share with it there: the command keys, the palette, share
- * targets, window events, the design system's truncation) and that a page other than the shell
- * can reach only lazily, through plugin-index. Each loads only on the
- * shell's own content, so no other page loads it; the note editor's idle preload runs only on
- * the shell's page (org.key.notes ui/index.tsx) and the shell's start-up only there
- * (index.tsx). Any other chunk, or any static path, fails the build.
+ * Lazy chunks, by name, allowed to reach the shell's entry chunk although another page can load
+ * them, each with why. Empty, and meant to stay so.
+ *
+ * Why a lazy chunk can end up importing the shell's entry: Rollup (4.62) notes a lazy import only
+ * under the first entry whose modules reach it, and its entries are sorted by file name, so the
+ * shell (index.html) finds the plugins' lazy tabs before the PDF tab's lazily loaded plugin-index
+ * does. It then counts those tabs as loaded only after the shell, and a shell module they import
+ * that plugin-index does not goes into the shell's entry chunk. So lazily loaded UI takes from the
+ * shell what plugin-index's modules also hold (the contribution points, the command registry), or
+ * a seam (`org.key.shell.*`, contributions/seams.ts), never a module only the shell imports.
  */
-export const REVIEWED_LAZY = new Map([
-  ["NoteEditor", "a note's tab; preloaded only on the shell's page"],
-  ["CanvasPage", "a canvas tab"],
-  ["DocumentPane", "a document tab (Office)"],
-  ["PluginsSettings", "Settings › Plugins"],
-]);
+export const REVIEWED_LAZY = new Map<string, string>();
 
 /**
  * Which other pages (pdf.html, launcher.html, design-system.html) can reach the shell's entry
@@ -92,7 +90,7 @@ export function entryIsolation(): Plugin {
       const leaks = shellLeaks(chunks);
       if (leaks.length)
         this.error(
-          `Pages other than the shell reach the shell's start-up or its stylesheets. Load what they need through a seam rather than from the shell's modules, or, for a lazy chunk only the shell's own content loads, add it to REVIEWED_LAZY (entry-isolation-plugin.ts) with why:\n  ${leaks.join("\n  ")}`,
+          `Pages other than the shell reach the shell's start-up or its stylesheets. The last lazy chunk on each path imports a module only the shell imports: give it that through a seam (org.key.shell.*, contributions/seams.ts) or from a module plugin-index also loads (see REVIEWED_LAZY in entry-isolation-plugin.ts):\n  ${leaks.join("\n  ")}`,
         );
     },
   };

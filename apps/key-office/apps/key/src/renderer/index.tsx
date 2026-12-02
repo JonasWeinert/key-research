@@ -3,7 +3,6 @@ import { createRoot } from "react-dom/client";
 import "./chrome-tokens.css";
 import { openLayers, trackDetailsMenus } from "@key-reader/ui/dismiss";
 import { anchorDetailsMenus, anchorMenuPanels } from "@key/design-system/anchored";
-import { showFullTextOnHover } from "@key/design-system/truncation";
 import { OverflowTabs, trackPaneTiers } from "@key/design-system/overflow";
 import { provideOverflowTabs } from "@key-reader/ui/SegmentedTabs";
 import App from "./App";
@@ -54,8 +53,10 @@ function start() {
   trackPaneTiers(".key-content-pane");
   // Every segmented tab row puts the tabs that do not fit into a "N more" pop-up.
   provideOverflowTabs(OverflowTabs as never);
-  // Text cut short by an ellipsis or a line clamp shows all of it in a tooltip.
-  showFullTextOnHover();
+  // Text cut short by an ellipsis or a line clamp shows all of it in a tooltip. Loaded on its
+  // own: the design system's index (which lazily loaded editors import) re-exports it, and a
+  // static import here would put it in this entry's chunk for them to import.
+  void import("@key/design-system/truncation").then(({ showFullTextOnHover }) => showFullTextOnHover());
   (window as unknown as { __keyOpenOverlays?: () => number }).__keyOpenOverlays = openLayers;
   createRoot(document.getElementById("root")!).render(
     <React.StrictMode>
