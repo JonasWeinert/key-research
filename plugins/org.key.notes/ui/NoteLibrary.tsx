@@ -6,16 +6,16 @@ import { libraryAction } from "../../../apps/key-office/apps/key/src/renderer/ac
 // link. Rows drag into the note too. The panel stays open while you insert several.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import type { FindKind, FindResult, FindState } from "../../../apps/key-office/apps/key/src/renderer/global-search";
-import type { SearchFind } from "../../../apps/key-office/apps/key/src/renderer/plugins/search";
+import type { FindKind, FindResult, FindState } from "../../org.key.search/ui/global-search";
+import type { SearchFind } from "../../org.key.search/ui/index";
 import { useSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
 import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { describeItem, openItemAt } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
 import { shortCreators, type Invoke, type Source, type SourcePage } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 import { CITE_DRAG_TYPE, QUOTE_DRAG_TYPE, setItemDrag, type DraggedItem, type NoteEditorHandle, type QuoteInsert, type SourceRef } from "./note-editor";
-import type { ItemGroup } from "../../../apps/key-office/apps/key/src/renderer/search-results";
+import type { ItemGroup } from "../../org.key.search/ui/search-results";
 import SearchField from "../../../apps/key-office/apps/key/src/renderer/search-field";
-import type { Found } from "../../../apps/key-office/apps/key/src/renderer/unified-search";
+import type { Found } from "../../org.key.search/ui/unified-search";
 import "../../../apps/key-office/apps/key/src/renderer/search-page.css";
 import "./note-library.css";
 

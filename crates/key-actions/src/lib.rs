@@ -5,7 +5,6 @@ pub use register::{
     ALIASES, DEPRECATED_SINCE, DESTRUCTIVE, PARAMETER_MAPPED, RegisterTable, is_destructive, register_table,
     resolve_alias,
 };
-pub mod analysis;
 // Item 15: source details (canvases and reviews are their packages', plugins/org.key.*).
 pub mod source_details;
 pub mod inbox;

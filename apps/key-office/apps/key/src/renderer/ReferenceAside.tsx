@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { AddToLibraryButton, type CitedWork, type LibraryWorks } from "@key-reader/pdfjs/library-works";
-import type { AnalysisReport } from "./reader-analysis";
+import type { AnalysisReport } from "../../../../../../plugins/org.key.search/ui/reader-analysis";
 import "./reference-aside.css";
 
 type KnownReference = AnalysisReport["references"][number];

@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-vi.mock("./unified-search", () => ({ searchTitles: vi.fn(async () => [{ kind: "note", id: "n" }]) }));
 import { noteHeadingRefs, noteSources } from "./note-sources";
+import { provideSeam } from "./contributions/seams";
+// The search is org.key.search's seam: here, a title search that finds the named note.
+provideSeam("org.key.search", "org.key.search.find", { searchTitles: vi.fn(async () => [{ kind: "note", id: "n" }]) });
 import { refreshStatus, subscribeStatus } from "./status-poll";
 import { specimenSources } from "./action-specimen-model";
 import type { Invoke } from "./library-api";
@@ -25,7 +27,7 @@ function host() {
   const actions: { name: string; params: Record<string, unknown> }[] = [];
   (window as unknown as { key: unknown }).key = { invoke, action: <T,>(name: string, params: Record<string, unknown>): Promise<T> => {
     actions.push(structuredClone({ name, params })); expect(["one", "two"]).toContain(params.workspaceId);
-    const routes: Record<string, string> = { "library.source.get": "store_source", "library.source.list": "store_sources", "library.source.trash": "store_trash", "note.get": "store_note", "search.index.status": "store_status" };
+    const routes: Record<string, string> = { "library.source.get": "store_source", "library.source.list": "store_sources", "library.source.trash": "store_trash", "note.get": "store_note", "search.index.status": "store_status", "library.status.get": "store_status" };
     if (!routes[name]) throw Error(`Unexpected adapter action ${name}`);
     const { workspaceId, ...args } = params; return dispatch<T>(routes[name], args, workspaceId as string);
   } };

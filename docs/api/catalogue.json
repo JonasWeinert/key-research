@@ -1474,12 +1474,12 @@
       "contexts": [
         "workspace"
       ],
-      "description": "Read the workspace's existing model, queue, reference and source indexing activity.",
+      "description": "Read the workspace's status for the status bar, Home and Settings: source counts, reference and lookup activity, the older PDFs' backfill, the power policy, every on-device model and, while Search is on, indexing's model, queue and activity.",
       "kinds": [
         "library"
       ],
       "mutates": false,
-      "name": "search.index.status",
+      "name": "library.status.get",
       "params": {
         "additionalProperties": false,
         "properties": {
@@ -1501,113 +1501,7 @@
         "type": "object"
       },
       "target": "desktop",
-      "title": "Library indexing status"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Pause, resume, retry failed work or queue explicit sources for retry/reindex using the existing indexer.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": true,
-      "name": "search.index.control",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "action": {
-            "enum": [
-              "pause",
-              "resume",
-              "retry_failed",
-              "retry",
-              "reindex"
-            ],
-            "type": "string"
-          },
-          "ids": {
-            "items": {
-              "type": "string"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "action"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": [
-          "boolean",
-          "integer"
-        ]
-      },
-      "target": "desktop",
-      "title": "Control library indexing"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Report explicit visible, selected or opened source ids through the existing indexer.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": true,
-      "name": "search.index.prioritize",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "ids": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "reason": {
-            "enum": [
-              "visible",
-              "selected",
-              "opened"
-            ],
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "ids",
-          "reason"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "const": true,
-        "type": "boolean"
-      },
-      "target": "desktop",
-      "title": "Prioritize sources for indexing"
+      "title": "Library status"
     },
     {
       "contexts": [
@@ -4304,223 +4198,6 @@
       },
       "target": "desktop",
       "title": "Save workspace record"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Read the current layout-engine choice and outdated PDF count; explicit layoutModel changes the existing indexer option and reanalyzeOutdated=true queues outdated PDFs through its existing worker. Omitted/null flags retain current behavior.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": true,
-      "name": "search.analysis.options",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "layoutModel": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "reanalyzeOutdated": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "properties": {
-          "layoutModel": {
-            "type": "boolean"
-          },
-          "outdated": {
-            "minimum": 0,
-            "type": "integer"
-          }
-        },
-        "required": [
-          "layoutModel",
-          "outdated"
-        ],
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "Read or update analysis options"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Read one explicit source's existing analysis, bibliography, citations, sections, layout-model state and indexing job without starting analysis.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": false,
-      "name": "search.analysis.get",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "id"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "properties": {
-          "analysis": {
-            "type": [
-              "object",
-              "null"
-            ]
-          },
-          "citations": {
-            "type": "array"
-          },
-          "indexStatus": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "job": {
-            "type": [
-              "object",
-              "null"
-            ]
-          },
-          "layoutModel": {
-            "type": "boolean"
-          },
-          "layoutModelState": {
-            "type": "string"
-          },
-          "references": {
-            "type": "array"
-          },
-          "sections": {
-            "type": "array"
-          }
-        },
-        "required": [
-          "analysis",
-          "references",
-          "citations",
-          "sections",
-          "layoutModel",
-          "layoutModelState",
-          "indexStatus",
-          "job"
-        ],
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "Read source analysis"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Read one explicit source's stored Markdown; null when analysis has not stored it.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": false,
-      "name": "search.analysis.markdown",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "id"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": [
-          "string",
-          "null"
-        ]
-      },
-      "target": "desktop",
-      "title": "Read analyzed source text"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Clear the explicit source's existing analysis, references and citations, queue it for indexing and focus its reference worker through the existing handler. The legacy handler also returns true for a missing id.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": true,
-      "name": "search.analysis.rerun",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "id"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": "boolean"
-      },
-      "target": "desktop",
-      "title": "Queue source reanalysis"
     },
     {
       "contexts": [
@@ -9631,1216 +9308,6 @@
       "contexts": [
         "workspace"
       ],
-      "description": "Read a bibliography file (path) or pasted text (with an optional file name hinting its format, or an explicit format) and show what importing it would add, update or skip. Nothing is stored.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": false,
-      "name": "library.bibliography.preview",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "fileName": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "format": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "path": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "text": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "Preview a bibliography import"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Import a bibliography file (path) or pasted text with options (duplicates, collection, attachments). Journaled as one import that can be undone; progress is readable while it runs.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": true,
-      "name": "library.bibliography.import",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "fileName": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "format": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "options": {
-            "type": [
-              "object",
-              "null"
-            ]
-          },
-          "path": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "text": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "Import a bibliography"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "The running bibliography import's stage and counts, or null.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": false,
-      "name": "library.bibliography.progress",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": [
-          "object",
-          "null"
-        ]
-      },
-      "target": "desktop",
-      "title": "Read import progress"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "List the workspace's earlier bibliography imports.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": false,
-      "name": "library.bibliography.history",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": "array"
-      },
-      "target": "desktop",
-      "title": "List bibliography imports"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Take back an explicit earlier bibliography import.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": true,
-      "name": "library.bibliography.undo",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "id"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "Undo a bibliography import"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Export a selection, a collection or the library (scope) in a format (bibtex, biblatex, ris, csl-json …) with options, as text or written to an explicit path.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": true,
-      "name": "library.bibliography.export",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "format": {
-            "type": "string"
-          },
-          "options": {
-            "type": [
-              "object",
-              "null"
-            ]
-          },
-          "path": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "scope": {
-            "type": [
-              "object",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "format"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "Export a bibliography"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Explicit library sources (ids), or works outside the library in a source's shape (sources), as text in a quick-copy format (sources wins when both are given): bibtex, biblatex, ris, csl-json, pandoc, latex or keys.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": false,
-      "name": "library.bibliography.copy",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "format": {
-            "type": "string"
-          },
-          "ids": {
-            "items": {
-              "type": "string"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "sources": {
-            "items": {
-              "type": "object"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "format"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": "string"
-      },
-      "target": "desktop",
-      "title": "Copy references"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "The text of an explicit existing .bib file with the entries of another explicit .bib file added or replaced, everything else kept. Nothing is written.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": false,
-      "name": "library.bibliography.upsert",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "existingPath": {
-            "type": "string"
-          },
-          "incomingPath": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "existingPath",
-          "incomingPath"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "Update a .bib file's entries"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "An explicit source's citation key and whether it is pinned.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": false,
-      "name": "library.citationKey.get",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "id"
-        ],
-        "type": "object"
-      },
-      "result": {},
-      "target": "desktop",
-      "title": "Read a citation key"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "The library source holding each explicit citation key (case-insensitive), in the order asked, or null for a key no live source holds; at most 5000 keys.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": false,
-      "name": "library.citationKey.sources",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "keys": {
-            "items": {
-              "type": "string"
-            },
-            "maxItems": 5000,
-            "type": "array"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "keys"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "items": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "type": "array"
-      },
-      "target": "desktop",
-      "title": "Find sources by citation key"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Give an explicit source a citation key, pinned (default) so the pattern no longer changes it.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": true,
-      "name": "library.citationKey.set",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "key": {
-            "type": "string"
-          },
-          "pinned": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "id",
-          "key"
-        ],
-        "type": "object"
-      },
-      "result": {},
-      "target": "desktop",
-      "title": "Set a citation key"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Pin or unpin an explicit source's citation key.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": true,
-      "name": "library.citationKey.pin",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "pinned": {
-            "type": "boolean"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "id",
-          "pinned"
-        ],
-        "type": "object"
-      },
-      "result": {},
-      "target": "desktop",
-      "title": "Pin a citation key"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Make explicit sources' citation keys again from the pattern.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": true,
-      "name": "library.citationKey.regenerate",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "ids": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "ids"
-        ],
-        "type": "object"
-      },
-      "result": {},
-      "target": "desktop",
-      "title": "Regenerate citation keys"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "The workspace's citation key pattern and the default one.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": false,
-      "name": "library.citationKey.pattern",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "Read the citation key pattern"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Save the workspace's citation key pattern and, with regenerate, make unpinned keys again. Returns the pattern, how many keys changed and the default.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": true,
-      "name": "library.citationKey.setPattern",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "pattern": {
-            "type": "string"
-          },
-          "regenerate": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "pattern"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "Set the citation key pattern"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Example keys an explicit pattern makes for the library's sources.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": false,
-      "name": "library.citationKey.preview",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "pattern": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "pattern"
-        ],
-        "type": "object"
-      },
-      "result": {},
-      "target": "desktop",
-      "title": "Preview a key pattern"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Render citations (each a list of items with locators and options) and a bibliography in a style and locale (default the workspace's, then the app's, then APA). ids alone renders their bibliography; sources and cslItems add works outside the library. links adds each citation's public link (hrefs) for this workspace.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": false,
-      "name": "library.cite.render",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "bibliography": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "citations": {
-            "items": {
-              "type": "object"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "cslItems": {
-            "items": {
-              "type": "object"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "ids": {
-            "items": {
-              "type": "string"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "links": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "locale": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "sources": {
-            "items": {
-              "type": "object"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "style": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "Render citations"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Where a quotation from an explicit source is from in the chosen style: the source and an optional page (1-based text) or label.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": false,
-      "name": "library.cite.attribution",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "label": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "locale": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "page": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "style": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "id"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "properties": {
-          "html": {
-            "type": "string"
-          },
-          "rtf": {
-            "type": "string"
-          },
-          "text": {
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "Attribute a quotation"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "What an explicit public citation link (key://cite/… or its web address) points at from this workspace: the source here, or the work to offer adding, with its anchor.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": false,
-      "name": "library.cite.resolve",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "url": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "url"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "Resolve a citation link"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "The public link of each citation (a list of items) from this workspace; cslItems describe works the library lacks.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": false,
-      "name": "library.cite.links",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "citations": {
-            "items": {
-              "type": "object"
-            },
-            "type": "array"
-          },
-          "cslItems": {
-            "items": {
-              "type": "object"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "citations"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "items": {
-          "type": "string"
-        },
-        "type": "array"
-      },
-      "target": "desktop",
-      "title": "Public citation links"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Explicit sources as CSL-JSON items.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": false,
-      "name": "library.cite.items",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "ids": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "ids"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "items": {
-          "type": "object"
-        },
-        "type": "array"
-      },
-      "target": "desktop",
-      "title": "CSL items"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "The installed citation styles and locales, the styles folder, the style and locale in use and the shipped data's state.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": false,
-      "name": "library.cite.styles",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "List citation styles"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Install a citation style from its CSL file contents (xml) or a style id or styles-repository address (url, fetched); a dependent style's parent comes along.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": true,
-      "name": "library.cite.installStyle",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "url": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          },
-          "xml": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "workspaceId"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "Install a citation style"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Remove an explicit installed citation style.",
-      "destructive": true,
-      "kinds": [
-        "library"
-      ],
-      "mutates": true,
-      "name": "library.cite.removeStyle",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "id"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "properties": {
-          "removed": {
-            "type": "boolean"
-          }
-        },
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "Remove a citation style"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Check a note's or document's citations (and its reference list, bibliographyIds) in the chosen style: missing details, missing sources and other issues.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": false,
-      "name": "library.cite.check",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "bibliographyIds": {
-            "items": {
-              "type": "string"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "citations": {
-            "items": {
-              "type": "object"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "locale": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "style": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "Check citations"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "The notes and canvases that cite, quote or mention an explicit source, and how often.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": false,
-      "name": "library.cite.citedIn",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "id"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "Where a source is cited"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
       "description": "Add explicit files (PDFs, documents, media) to the library, into an optional collection, and index them.",
       "kinds": [
         "library"
@@ -11714,142 +10181,6 @@
       },
       "target": "desktop",
       "title": "Remove old Inbox items"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Find notes, sources, highlights, canvases and workspace pages for text: titles and details, passages in the text and by meaning, merged without repeats. kinds narrows what is searched, titlesOnly leaves out the text, filters are the library's filter tokens, item searches one item, show and counted give the search tab's kind counts, and phase \"titles\" answers before the full-text search.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": false,
-      "name": "library.find",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "counted": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "filters": {
-            "items": {
-              "type": "object"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "item": {
-            "type": [
-              "object",
-              "null"
-            ]
-          },
-          "kinds": {
-            "items": {
-              "type": "string"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "limit": {
-            "minimum": 0,
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "phase": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "show": {
-            "items": {
-              "type": "string"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "text": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "titlesOnly": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "properties": {
-          "all": {
-            "type": "integer"
-          },
-          "counts": {
-            "type": "object"
-          },
-          "meaning": {
-            "items": {
-              "type": "object"
-            },
-            "type": "array"
-          },
-          "pending": {
-            "type": "boolean"
-          },
-          "semantic": {
-            "type": "boolean"
-          },
-          "text": {
-            "items": {
-              "type": "object"
-            },
-            "type": "array"
-          },
-          "titles": {
-            "items": {
-              "type": "object"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "titles",
-          "text",
-          "meaning",
-          "pending",
-          "semantic"
-        ],
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "Search everywhere"
     },
     {
       "contexts": [
@@ -15779,6 +14110,1241 @@
       },
       "target": "desktop",
       "title": "Delete a canvas"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Render citations (each a list of items with locators and options) and a bibliography in a style and locale (default the workspace's, then the app's, then APA). ids alone renders their bibliography; sources and cslItems add works outside the library. links adds each citation's public link (hrefs) for this workspace.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "library.cite.render",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "bibliography": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "citations": {
+            "items": {
+              "type": "object"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "cslItems": {
+            "items": {
+              "type": "object"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "links": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "locale": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sources": {
+            "items": {
+              "type": "object"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "style": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Render citations"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Where a quotation from an explicit source is from in the chosen style: the source and an optional page (1-based text) or label.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "library.cite.attribution",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "locale": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "page": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "style": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "html": {
+            "type": "string"
+          },
+          "rtf": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Attribute a quotation"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "What an explicit public citation link (key://cite/… or its web address) points at from this workspace: the source here, or the work to offer adding, with its anchor.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "library.cite.resolve",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "url"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Resolve a citation link"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "The public link of each citation (a list of items) from this workspace; cslItems describe works the library lacks.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "library.cite.links",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "citations": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "cslItems": {
+            "items": {
+              "type": "object"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "citations"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "target": "desktop",
+      "title": "Public citation links"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Explicit sources as CSL-JSON items.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "library.cite.items",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "ids"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "items": {
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "target": "desktop",
+      "title": "CSL items"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "The installed citation styles and locales, the styles folder, the style and locale in use and the shipped data's state.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "library.cite.styles",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "List citation styles"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Install a citation style from its CSL file contents (xml) or a style id or styles-repository address (url, fetched); a dependent style's parent comes along.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "library.cite.installStyle",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "xml": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Install a citation style"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Remove an explicit installed citation style.",
+      "destructive": true,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "library.cite.removeStyle",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "removed": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Remove a citation style"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Check a note's or document's citations (and its reference list, bibliographyIds) in the chosen style: missing details, missing sources and other issues.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "library.cite.check",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "bibliographyIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "citations": {
+            "items": {
+              "type": "object"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "locale": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "style": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Check citations"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "The notes and canvases that cite, quote or mention an explicit source, and how often.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "library.cite.citedIn",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Where a source is cited"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Read a bibliography file (path) or pasted text (with an optional file name hinting its format, or an explicit format) and show what importing it would add, update or skip. Nothing is stored.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "library.bibliography.preview",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "fileName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "format": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Preview a bibliography import"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Import a bibliography file (path) or pasted text with options (duplicates, collection, attachments). Journaled as one import that can be undone; progress is readable while it runs.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "library.bibliography.import",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "fileName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "format": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "options": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Import a bibliography"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "The running bibliography import's stage and counts, or null.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "library.bibliography.progress",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": [
+          "object",
+          "null"
+        ]
+      },
+      "target": "desktop",
+      "title": "Read import progress"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "List the workspace's earlier bibliography imports.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "library.bibliography.history",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "array"
+      },
+      "target": "desktop",
+      "title": "List bibliography imports"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Take back an explicit earlier bibliography import.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "library.bibliography.undo",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Undo a bibliography import"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Export a selection, a collection or the library (scope) in a format (bibtex, biblatex, ris, csl-json …) with options, as text or written to an explicit path.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "library.bibliography.export",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "format": {
+            "type": "string"
+          },
+          "options": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scope": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "format"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Export a bibliography"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Explicit library sources (ids), or works outside the library in a source's shape (sources), as text in a quick-copy format (sources wins when both are given): bibtex, biblatex, ris, csl-json, pandoc, latex or keys.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "library.bibliography.copy",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "format": {
+            "type": "string"
+          },
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "sources": {
+            "items": {
+              "type": "object"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "format"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "string"
+      },
+      "target": "desktop",
+      "title": "Copy references"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "The text of an explicit existing .bib file with the entries of another explicit .bib file added or replaced, everything else kept. Nothing is written.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "library.bibliography.upsert",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "existingPath": {
+            "type": "string"
+          },
+          "incomingPath": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "existingPath",
+          "incomingPath"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Update a .bib file's entries"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "An explicit source's citation key and whether it is pinned.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "library.citationKey.get",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id"
+        ],
+        "type": "object"
+      },
+      "result": {},
+      "target": "desktop",
+      "title": "Read a citation key"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "The library source holding each explicit citation key (case-insensitive), in the order asked, or null for a key no live source holds; at most 5000 keys.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "library.citationKey.sources",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "keys": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 5000,
+            "type": "array"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "keys"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "items": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "type": "array"
+      },
+      "target": "desktop",
+      "title": "Find sources by citation key"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Give an explicit source a citation key, pinned (default) so the pattern no longer changes it.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "library.citationKey.set",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "pinned": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id",
+          "key"
+        ],
+        "type": "object"
+      },
+      "result": {},
+      "target": "desktop",
+      "title": "Set a citation key"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Pin or unpin an explicit source's citation key.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "library.citationKey.pin",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "pinned": {
+            "type": "boolean"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id",
+          "pinned"
+        ],
+        "type": "object"
+      },
+      "result": {},
+      "target": "desktop",
+      "title": "Pin a citation key"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Make explicit sources' citation keys again from the pattern.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "library.citationKey.regenerate",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "ids"
+        ],
+        "type": "object"
+      },
+      "result": {},
+      "target": "desktop",
+      "title": "Regenerate citation keys"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "The workspace's citation key pattern and the default one.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "library.citationKey.pattern",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Read the citation key pattern"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Save the workspace's citation key pattern and, with regenerate, make unpinned keys again. Returns the pattern, how many keys changed and the default.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "library.citationKey.setPattern",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "pattern": {
+            "type": "string"
+          },
+          "regenerate": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "pattern"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Set the citation key pattern"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Example keys an explicit pattern makes for the library's sources.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "library.citationKey.preview",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "pattern": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "pattern"
+        ],
+        "type": "object"
+      },
+      "result": {},
+      "target": "desktop",
+      "title": "Preview a key pattern"
     },
     {
       "contexts": [
@@ -30688,6 +30254,540 @@
       "result": {},
       "target": "desktop",
       "title": "Unfold a duplicate"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Find notes, sources, highlights, canvases and workspace pages for text: titles and details, passages in the text and by meaning, merged without repeats. kinds narrows what is searched, titlesOnly leaves out the text, filters are the library's filter tokens, item searches one item, show and counted give the search tab's kind counts, and phase \"titles\" answers before the full-text search.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "library.find",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "counted": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "filters": {
+            "items": {
+              "type": "object"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "item": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "kinds": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "limit": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "phase": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "show": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "titlesOnly": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "all": {
+            "type": "integer"
+          },
+          "counts": {
+            "type": "object"
+          },
+          "meaning": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "pending": {
+            "type": "boolean"
+          },
+          "semantic": {
+            "type": "boolean"
+          },
+          "text": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "titles": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "titles",
+          "text",
+          "meaning",
+          "pending",
+          "semantic"
+        ],
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Search everywhere"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Read the workspace's existing model, queue, reference and source indexing activity.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "search.index.status",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Library indexing status"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Pause, resume, retry failed work or queue explicit sources for retry/reindex using the existing indexer.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "search.index.control",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "pause",
+              "resume",
+              "retry_failed",
+              "retry",
+              "reindex"
+            ],
+            "type": "string"
+          },
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "action"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": [
+          "boolean",
+          "integer"
+        ]
+      },
+      "target": "desktop",
+      "title": "Control library indexing"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Report explicit visible, selected or opened source ids through the existing indexer.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "search.index.prioritize",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "reason": {
+            "enum": [
+              "visible",
+              "selected",
+              "opened"
+            ],
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "ids",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "const": true,
+        "type": "boolean"
+      },
+      "target": "desktop",
+      "title": "Prioritize sources for indexing"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Read the current layout-engine choice and outdated PDF count; explicit layoutModel changes the existing indexer option and reanalyzeOutdated=true queues outdated PDFs through its existing worker. Omitted/null flags retain current behavior.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "search.analysis.options",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "layoutModel": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "reanalyzeOutdated": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "layoutModel": {
+            "type": "boolean"
+          },
+          "outdated": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "layoutModel",
+          "outdated"
+        ],
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Read or update analysis options"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Read one explicit source's existing analysis, bibliography, citations, sections, layout-model state and indexing job without starting analysis.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "search.analysis.get",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "analysis": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "citations": {
+            "type": "array"
+          },
+          "indexStatus": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "job": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "layoutModel": {
+            "type": "boolean"
+          },
+          "layoutModelState": {
+            "type": "string"
+          },
+          "references": {
+            "type": "array"
+          },
+          "sections": {
+            "type": "array"
+          }
+        },
+        "required": [
+          "analysis",
+          "references",
+          "citations",
+          "sections",
+          "layoutModel",
+          "layoutModelState",
+          "indexStatus",
+          "job"
+        ],
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Read source analysis"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Read one explicit source's stored Markdown; null when analysis has not stored it.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "search.analysis.markdown",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "target": "desktop",
+      "title": "Read analyzed source text"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Clear the explicit source's existing analysis, references and citations, queue it for indexing and focus its reference worker through the existing handler. The legacy handler also returns true for a missing id.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "search.analysis.rerun",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "boolean"
+      },
+      "target": "desktop",
+      "title": "Queue source reanalysis"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Wake the workspace's indexing to read anything new or changed: the kernel's index job runs it, and it is safe to run at any time.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "search.index.run",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "null"
+      },
+      "target": "desktop",
+      "title": "Look for work to index"
     },
     {
       "contexts": [

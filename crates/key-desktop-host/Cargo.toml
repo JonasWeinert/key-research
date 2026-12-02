@@ -24,6 +24,7 @@ key-notes = { path = "../../plugins/org.key.notes/crates/key-notes" }
 key-pdf = { path = "../../plugins/org.key.pdf/crates/key-pdf" }
 key-reading = { path = "../../plugins/org.key.reading/crates/key-reading" }
 key-review = { path = "../../plugins/org.key.review/crates/key-review" }
+key-search = { path = "../../plugins/org.key.search/crates/key-search" }
 key-zotero = { path = "../../plugins/org.key.zotero/crates/key-zotero" }
 # END plugin packages
 key-actions = { path = "../key-actions" }
@@ -49,9 +50,8 @@ key-favicons = { path = "../key-favicons" }
 citationberg = "0.7"
 # Already in the tree through citationberg: reads RSS, Atom and OPML (feeds/).
 quick-xml = "0.38"
-key-embed = { path = "../key-embed" }
 key-models = { path = "../key-models" }
-key-index = { path = "../key-index" }
+key-reflow = { path = "../key-reflow" }
 key-reference = { path = "../../extensions/key-reference" }
 opendataloader-pdf = { path = "../opendataloader-pdf-rs", default-features = false, features = ["onnx"] }
 [dev-dependencies]

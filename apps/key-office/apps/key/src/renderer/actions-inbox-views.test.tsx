@@ -12,8 +12,8 @@ vi.mock("./add-from-source", async (original) => ({ ...(await original<typeof im
 import { InboxSelection, copyWorkBibtex } from "./selection-inbox";
 import { useInboxState } from "./inbox-save";
 import { readerLibraryWorks } from "./reader-library-works";
-import { searchTitles } from "./unified-search";
-import { useFind } from "./global-search";
+import { searchTitles } from "../../../../../../plugins/org.key.search/ui/unified-search";
+import { useFind } from "../../../../../../plugins/org.key.search/ui/global-search";
 import { EntriesList, EntryDetails } from "./EntryTools";
 import type { Invoke } from "./library-api";
 // Citing goes through org.key.citations' seams (its renderer half, as the shell loads it).

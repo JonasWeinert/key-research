@@ -13,6 +13,8 @@ pub(crate) mod media_commands;
 mod browser_preview;
 #[path = "library_store.rs"]
 mod library_store;
+#[path = "search.rs"]
+pub(crate) mod search;
 /// What org.key.media's host tests reach (plugins/org.key.media/tests/host.rs).
 #[cfg(test)]
 pub(crate) use library_store::read_captions;
@@ -2141,12 +2143,17 @@ impl Host {
             .provide("library.records", seams::library_records(search.library().clone()))
             .provide("library.import", seams::library_import(library.store.clone(), root.clone(), library.indexer.clone(), library.openalex.clone()))
             .provide("scheduler.usage", seams::usage())
-            .provide("workspace.settings", seams::workspace_settings(library.store.clone()));
+            .provide("workspace.settings", seams::workspace_settings(library.store.clone()))
+            // org.key.search reads files and finds across the workspace through these (search.rs).
+            .provide("pdf.text", search::text_seam(native.clone(), models_commands::layout_requester(library.store.clone(), library.indexer.clone())))
+            .provide("library.search", search::library_seam(Arc::new(search::LibrarySearch { library: library.clone(), pages: search.library().clone(), databases: databases_from.clone() })));
         let plugins = Arc::new(key_plugin::Plugins::new(plugins::first_party(), packages));
         let _ = runs_from.set(Arc::downgrade(&plugins));
         let _ = databases_from.set(Arc::downgrade(&plugins));
         let _ = library.packages.set(Arc::downgrade(&plugins));
         native.bind(&plugins);
+        // org.key.search's indexing starts with the host (and nothing while it is off).
+        library.indexer.wake();
         // org.key.metadata's worker starts with the host (and nothing while it is off).
         library.openalex.wake();
         let pdfs = library.openalex.clone();
@@ -2187,35 +2194,6 @@ impl Host {
                 let kinds: Option<Vec<String>> = arg(args, "kinds")?;
                 let limit: Option<usize> = arg(args, "limit")?;
                 json_output(databases::link_targets(&self.plugins, &self.library.store, &text.unwrap_or_default(), &kinds.unwrap_or_default(), limit.unwrap_or(8))?)
-            }));
-        }
-        // The search everywhere (key-store find.rs): library items plus the workspace's pages.
-        if command == "store_find" {
-            return Some(tokio::task::block_in_place(|| {
-                let query: key_store::find::FindQuery = serde_json::from_value(args.clone()).map_err(|e| e.to_string())?;
-                let text = query.text.trim().to_string();
-                let pages = query.kinds.as_ref().is_none_or(|k| k.iter().any(|k| k == "record")) && !(query.counted && !query.filters.is_empty());
-                let records: Vec<key_store::find::PageRecord> = if pages {
-                    let limit = query.limit.unwrap_or(10).clamp(1, 200);
-                    self.search
-                        .library()
-                        .records(None, Some(text.as_str()).filter(|t| !t.is_empty()), limit, 0)
-                        .unwrap_or_default()
-                        .into_iter()
-                        .map(|r| key_store::find::PageRecord { id: r.id, kind: r.kind, title: r.title })
-                        .collect()
-                } else {
-                    Vec::new()
-                };
-                let rows = if pages {
-                    databases::find_rows(&self.plugins, &text, query.limit.unwrap_or(if query.counted { 10 } else { 8 }).clamp(1, 200))?
-                } else {
-                    Vec::new()
-                };
-                // One or two letters are still being typed; meaning needs a real word.
-                let full = query.phase.as_deref() != Some("titles") && !query.titles_only;
-                let vector = if full && text.chars().filter(|c| c.is_alphanumeric()).count() >= 3 { self.library.indexer.embed_query(&text) } else { None };
-                json_output(self.library.store.find_with_database_rows(&query, &records, &rows, vector.as_deref())?)
             }));
         }
         if let Some(result) = tokio::task::block_in_place(|| reflow_commands::dispatch(&self.library, &self.native, command, args)) {
@@ -2264,7 +2242,7 @@ impl Host {
                 let root = self.root.clone();
                 let result = tokio::task::block_in_place(|| {
                     if let Some(from) = carry_from.as_ref().filter(|p| p.is_absolute()) {
-                        if let Ok(hash) = key_index::file_hash(&path) {
+                        if let Ok(hash) = key_store::file_hash(&path) {
                             if let Err(error) = library.store.carry_analysis(&hash, from) {
                                 eprintln!("Key: the analysis could not be carried over: {error}");
                             }
@@ -2396,6 +2374,8 @@ impl Host {
             // references' lookups (scholarly_resolver.rs) are its too.
             scholarly_resolver::set_lookups(self.plugins.is_enabled("org.key.metadata"));
             self.library.openalex.wake();
+            // org.key.search's indexing too: turned on, it reads what changed while it was off.
+            self.library.indexer.wake();
             return Ok(Output::Json(serde_json::json!({ "disabled": disabled })));
         }
         // A package's command may take the request's bytes or answer with bytes (a PDF's pages).

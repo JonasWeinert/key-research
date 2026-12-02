@@ -1,6 +1,6 @@
 // Reading mode: a PDF or a saved web page as clean, reflowed text. The host assembles the text:
-// a PDF's from the structure layout analysis stored for it (key-index reflow.rs;
-// store_reflow_document, store_reflow_locate), a web page's from its saved snapshot (key-index
+// a PDF's from the structure layout analysis stored for it (key-reflow reflow.rs;
+// store_reflow_document, store_reflow_locate), a web page's from its saved snapshot (key-reflow
 // web_reflow.rs; store_web_reflow_*), in one document shape. This view only displays it, over
 // the original view, which stays loaded underneath. Highlights show on their words (CSS Custom
 // Highlights, so the text stays the item's own); a selection becomes a highlight stored at its

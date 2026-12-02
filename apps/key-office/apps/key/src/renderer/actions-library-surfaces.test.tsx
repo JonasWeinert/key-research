@@ -24,7 +24,7 @@ import type { Invoke } from "./library-api";
 const strict = !process.env.B1_LEGACY;
 const routes: Record<string, string> = {
   "library.source.list": "store_sources", "note.save": "store_note_save", "note.delete": "store_note_delete",
-  "library.source.trash": "store_trash", "search.index.control": "store_index_control", "search.index.status": "store_status",
+  "library.source.trash": "store_trash", "search.index.control": "store_index_control", "search.index.status": "store_status", "library.status.get": "store_status",
   "library.record.get": "workspace_record", "library.property.list": "workspace_attributes", "library.source.get": "store_source", "note.get": "store_note", "link.get": "store_links",
   "library.person.get": "store_person", "library.venue.get": "store_venue", "library.topic.get": "store_topic", "library.tag.get": "store_tag",
   "library.person.merge.suggestions": "store_merge_suggestions", "library.person.merge": "store_merge_people", "library.person.merge.dismiss": "store_merge_dismiss",

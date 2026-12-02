@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } 
 import { SidePanel } from "@key-reader/ui/SidePanel";
 import { ReferenceList } from "@key-reader/pdfjs/ReferenceList";
 import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
-import type { AnalysisReport } from "../../../apps/key-office/apps/key/src/renderer/reader-analysis";
+import type { AnalysisReport } from "../../org.key.search/ui/api";
 import { AnalysisStatus, ReferenceAside, addFromSource, useReaderLibraryWorks, working } from "./deps";
 import "../../../apps/key-office/apps/key/src/renderer/reader-panel.css";
 import { EmptyState } from "../../../apps/key-office/apps/key/src/renderer/explain";

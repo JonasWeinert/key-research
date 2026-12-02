@@ -4964,7 +4964,8 @@ else
           const w = shellOfView(v.id);
           if (w) tabsChanged(w);
         }
-        return registry.invoke("store_analysis", { id: source.id }, v.workspaceId);
+        // The analysis is org.key.search's: none while it is off (the reader shows no progress).
+        return registry.invoke("store_analysis", { id: source.id }, v.workspaceId).catch(() => null);
       });
       ipcMain.handle("key:reader-reanalyze", async (event) => {
         const { v, source } = await readerSource(event.sender.id);

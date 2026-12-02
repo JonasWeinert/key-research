@@ -83,7 +83,7 @@ it("hides every web surface while it is off and brings them back, in place", asy
 });
 
 it("keeps the search page searching the workspace without its Web pill, and asks nothing of web while off", async () => {
-  const { default: SearchPage } = await import("../../../apps/key-office/apps/key/src/renderer/SearchPage");
+  const { default: SearchPage } = await import("../../org.key.search/ui/SearchPage");
   const page = () => draw(<SearchPage invoke={(async () => null) as never} workspaceId="w1" active />);
   await kernelPlugins.setEnabled({ pluginId: WEB, enabled: false });
   asked.length = 0;
@@ -97,7 +97,7 @@ it("keeps the search page searching the workspace without its Web pill, and asks
 });
 
 it("keeps the search picker's \"Search literature databases\" (literature's) while web is off", async () => {
-  const { SearchPicker } = await import("../../../apps/key-office/apps/key/src/renderer/search-picker/SearchPicker");
+  const { SearchPicker } = await import("../../org.key.search/ui/search-picker/SearchPicker");
   const picker = () => draw(<SearchPicker mode="search" invoke={(async () => []) as never} workspaceId="w1" placeholder="Search" start={{ kinds: [], filters: [] }} onClose={() => {}} />);
   // On: it is on the picker's Online side, which the Library side does not show.
   expect((await picker()).text).not.toContain("Search literature databases");

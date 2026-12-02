@@ -13,6 +13,10 @@ import { provideSeam } from "../contributions/seams";
 import { ItemProperties } from "../ItemPage";
 import { PropertySheet, usePropertyDefinitions } from "../PropertySheets";
 import { FormulaValue, type DatabasesFormula } from "../formula-display";
+import { ItemDetail } from "../item-detail";
+import { parseQuery } from "../smart-query";
+import { fieldNamed, fieldsStarting, filterFields, watchFilterFields } from "../filter-fields";
+import FilterBuilder, { FilterBuilderButton } from "../filter-builder";
 import { inboxSignals, useInboxCounts, type InboxSignals } from "../inbox-events";
 import type { ContentSpec } from "../WorkspaceContent";
 import HomeView from "../HomeView";
@@ -218,11 +222,27 @@ export interface LibraryItems {
 provideSeam<LibraryItems>(OWNER, "org.key.library.items", { hasExternalDrop, hasItemDrag, importDrop, itemLinks, readItemDrag, setItemDrag });
 
 /** `org.key.library.page`: an item page's properties (authors, the bibliographic fields and
- *  user properties), for pages other plugins draw (a note's page). */
+ *  user properties), for pages other plugins draw (a note's page), and an item as Quick Look
+ *  shows it (the search picker's detail pane). */
 export interface LibraryPage {
   ItemProperties: typeof ItemProperties;
+  ItemDetail: typeof ItemDetail;
 }
-provideSeam<LibraryPage>(OWNER, "org.key.library.page", { ItemProperties });
+provideSeam<LibraryPage>(OWNER, "org.key.library.page", { ItemProperties, ItemDetail });
+
+/** `org.key.library.filters`: the library's fields and filters, for a search field's suggestions
+ *  and its filter builder (org.key.search), and the host's reading of a query. */
+export interface LibraryFilters {
+  parseQuery: typeof parseQuery;
+  filterFields: typeof filterFields;
+  watchFilterFields: typeof watchFilterFields;
+  fieldsStarting: typeof fieldsStarting;
+  fieldNamed: typeof fieldNamed;
+  FilterBuilder: typeof FilterBuilder;
+  FilterBuilderButton: typeof FilterBuilderButton;
+}
+provideSeam<LibraryFilters>(OWNER, "org.key.library.filters", { parseQuery, filterFields, watchFilterFields, fieldsStarting, fieldNamed, FilterBuilder, FilterBuilderButton });
+
 /** `org.key.library.properties`: the workspace's property definitions and the sheet that adds
  *  or edits one, for pages other plugins draw (a note's page). Properties are the library's;
  *  they were org.key.databases' seam before databases became a package that can be off. */

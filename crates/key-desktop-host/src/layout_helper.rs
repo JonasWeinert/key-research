@@ -2,7 +2,7 @@
 // outside the host so a crash or a runaway document cannot take the library down.
 // The helper writes the document's blocks (reading order, kind, geometry, sentences)
 // and its Markdown as JSON; the indexer turns them into passages.
-use key_index::{Layout, LayoutBlock, LayoutPage, LayoutSentence};
+use key_reflow::{Layout, LayoutBlock, LayoutPage, LayoutSentence};
 use opendataloader_pdf::{
     ConvertOptions,
     model::{BBox, Block, Page},
@@ -115,7 +115,7 @@ const REGIONS_FLAG: &str = "--key-layout-regions";
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct PageRegions {
     pub page: i64,
-    pub regions: Vec<key_index::reflow_regions::Region>,
+    pub regions: Vec<key_reflow::reflow_regions::Region>,
 }
 
 /// Runs the layout model alone (no text extraction) on `pages` (zero-based, in this order) in a
@@ -182,7 +182,7 @@ fn run_regions(input: &Path, output: &Path, model: &Path, pages: &str) -> Result
             .iter()
             .filter_map(|d| {
                 let role = opendataloader_pdf::onnx_layout::accepted_role(d)?;
-                key_index::reflow_regions::region_of(page, role, [d.bbox.x, d.bbox.y, d.bbox.width, d.bbox.height], found.width, found.height)
+                key_reflow::reflow_regions::region_of(page, role, [d.bbox.x, d.bbox.y, d.bbox.width, d.bbox.height], found.width, found.height)
             })
             .collect();
         let line = serde_json::to_string(&PageRegions { page, regions }).unwrap_or_default();
@@ -206,7 +206,7 @@ pub fn maybe_run_layout_helper() -> Option<i32> {
         if let Some(class) = class {
             key_store::priority::set_thread_class(class);
             if class >= key_store::priority::Class::Background {
-                key_embed::set_process_nice(std::process::id(), 10);
+                set_process_nice(std::process::id(), 10);
             }
         }
         let worker = std::thread::Builder::new().stack_size(64 << 20).spawn(move || {
@@ -244,7 +244,7 @@ pub fn maybe_run_layout_helper() -> Option<i32> {
     if let Some(class) = class {
         key_store::priority::set_thread_class(class);
         if class >= key_store::priority::Class::Background {
-            key_embed::set_process_nice(std::process::id(), 10);
+            set_process_nice(std::process::id(), 10);
         }
     }
     // PDFium gets a thread with a generous stack; deep structure trees recurse.
@@ -369,5 +369,23 @@ fn rotate([x, y, width, height]: [u16; 4], rotation: u16) -> [u16; 4] {
         180 => [u16::MAX - right, u16::MAX - bottom, width, height],
         270 => [y, u16::MAX - right, height, width],
         _ => [x, y, width, height],
+    }
+}
+
+/// Lowers this helper's priority (`setpriority`), so analysis gives way to the person's work.
+fn set_process_nice(pid: u32, nice: i32) -> bool {
+    #[cfg(unix)]
+    {
+        unsafe extern "C" {
+            fn setpriority(which: i32, who: u32, prio: i32) -> i32;
+        }
+        const PRIO_PROCESS: i32 = 0;
+        // SAFETY: plain system call on a process id; no pointers.
+        unsafe { setpriority(PRIO_PROCESS, pid, nice) == 0 }
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = (pid, nice);
+        false
     }
 }

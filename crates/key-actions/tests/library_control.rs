@@ -10,7 +10,7 @@ fn history_and_presentation_actions_preserve_defaults_and_arbitrary_json() {
         ("history.undo", "store_undo"),
         ("history.redo", "store_redo"),
         ("history.list", "store_journal"),
-        ("search.index.status", "store_status"),
+        ("library.status.get", "store_status"),
     ] {
         let p = call(name, json!({}));
         assert_eq!(p.command, command);
@@ -47,39 +47,13 @@ fn history_and_presentation_actions_preserve_defaults_and_arbitrary_json() {
     );
 }
 #[test]
-fn indexing_actions_preserve_operations_empty_ids_and_priority_reasons() {
-    for action in ["pause", "resume", "retry_failed", "retry", "reindex"] {
-        for ids in [None, Some(json!([])), Some(json!(["b", "a", "b"]))] {
-            let mut args = json!({"action":action});
-            if let Some(ids) = ids {
-                args["ids"] = ids;
-            }
-            let p = call("search.index.control", args.clone());
-            assert_eq!(p.command, "store_index_control");
-            assert_eq!(p.args, args);
-        }
-    }
-    for reason in ["visible", "selected", "opened"] {
-        let args = json!({"ids":["b","a"],"reason":reason});
-        let p = call("search.index.prioritize", args.clone());
-        assert_eq!(p.command, "store_index_priority");
-        assert_eq!(p.args, args);
-    }
-}
-#[test]
 fn controls_reject_invalid_input_before_dispatch() {
     for (name, args) in [
         ("history.undo", json!({"id":"s"})),
         ("history.list", json!({"limit":-1})),
-        ("search.index.control", json!({"action":"stop"})),
-        ("search.index.control", json!({"action":"retry","ids":[3]})),
-        (
-            "search.index.prioritize",
-            json!({"ids":[],"reason":"current"}),
-        ),
         ("workspace.uiState.set", json!({"key":"sidebar"})),
         ("workspace.uiState.get", json!({"key":3})),
-        ("search.index.status", json!({"background":true})),
+        ("library.status.get", json!({"background":true})),
     ] {
         let mut params = args;
         params["workspaceId"] = json!("one");

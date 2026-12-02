@@ -11,7 +11,7 @@ import { INBOX_ROUTES, typedHost } from "../../../apps/key-office/apps/key/src/r
 const notice = vi.hoisted(() => vi.fn());
 vi.mock("../../../apps/key-office/apps/key/src/renderer/item-actions", async (original) => ({ ...(await original<typeof import("../../../apps/key-office/apps/key/src/renderer/item-actions")>()), toast: notice }));
 vi.mock("../../../apps/key-office/apps/key/src/renderer/GlobalDrawer", () => ({ GlobalDrawer: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
-vi.mock("../../../apps/key-office/apps/key/src/renderer/search-suggest", () => ({ default: () => <div className="filter-field" />, storeFilters: (filters: unknown[]) => filters }));
+vi.mock("../../org.key.search/ui/search-suggest", () => ({ default: () => <div className="filter-field" />, storeFilters: (filters: unknown[]) => filters }));
 HTMLElement.prototype.scrollIntoView = () => {};
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const host = document.createElement("div"); document.body.appendChild(host); const root = createRoot(host);
