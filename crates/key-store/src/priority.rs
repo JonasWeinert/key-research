@@ -114,7 +114,20 @@ pub fn pressure_above(class: Class) -> bool {
     if class == Class::Interactive {
         return false;
     }
-    active(Class::Interactive) > 0 || (0..class.rank()).any(|r| WAITING[r].load(Ordering::SeqCst) > 0)
+    active(Class::Interactive) > 0 || (0..class.rank()).any(|r| WAITING[r].load(Ordering::SeqCst) > 0) || (class >= Class::Background && reading())
+}
+
+/// Whether the person is reading (scrolling, zooming a PDF) right now: the host's scheduler
+/// knows (key-scheduler's `Live::reading`); background checkpoints give way meanwhile.
+static READING: std::sync::OnceLock<fn() -> bool> = std::sync::OnceLock::new();
+
+/// The host tells the store where to ask whether the person reads; set once.
+pub fn set_reading_signal(signal: fn() -> bool) {
+    let _ = READING.set(signal);
+}
+
+pub fn reading() -> bool {
+    READING.get().is_some_and(|signal| signal())
 }
 
 /// A checkpoint for background loops between small steps: pauses while better work runs or
