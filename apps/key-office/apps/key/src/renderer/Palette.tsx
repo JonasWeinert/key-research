@@ -10,6 +10,8 @@ import type { FindState } from "../../../../../../plugins/org.key.search/ui/glob
 import type { PaletteSearch, PaletteSearchArgs } from "../../../../../../plugins/org.key.search/ui/palette-search";
 import { SEARCH_OFF, useSearchPalette } from "./contributions/search";
 import { fuzzyScore } from "./fuzzy";
+// Its command rows are found rows (.kx-found-*), drawn whether Search is on or off.
+import "./search-sections.css";
 import "./palette.css";
 
 export interface Command {
