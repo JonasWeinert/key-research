@@ -6,6 +6,8 @@ import { describe, expect, it } from "vitest";
 import { citeHref } from "../../../../../../../plugins/org.key.notes/ui/note-editor/citations";
 import { citationProvider, citedItems, importEmbedded, pageOf } from "./integration";
 import { actionHost, ITEM13_ROUTES } from "../test-action-host";
+// Citing goes through org.key.citations' seams (its renderer half, as the shell loads it).
+import "../../../../../../../plugins/org.key.citations/ui/index";
 
 // Item 13: the same handlers answer typed actions, with the workspace in their arguments as
 // the legacy commands that read it there received it.

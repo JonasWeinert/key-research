@@ -6,7 +6,7 @@ import { entityPage } from "./actions-library";
 // through `ItemLayer`, which shows the same popover.
 import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import type { Creator } from "./citation";
+import type { Creator } from "../../../../../../plugins/org.key.citations/ui/citation";
 import { FilterLink, FilterLinks, showInLibrary, sourceFilter } from "./filter-links";
 import { Icon, type IconName } from "./icons";
 import { openItemAt, shellContext } from "./item-actions";

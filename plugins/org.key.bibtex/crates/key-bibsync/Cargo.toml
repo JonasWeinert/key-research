@@ -14,7 +14,7 @@ publish = false
 key-plugin = { path = "../../../../crates/key-plugin" }
 key-store = { path = "../../../../crates/key-store" }
 # The library's import and export (formats, parsing, matching, writing).
-key-biblio = { path = "../../../../crates/key-biblio" }
+key-biblio = { path = "../../../org.key.citations/crates/key-biblio" }
 rusqlite = { version = "0.40.2", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

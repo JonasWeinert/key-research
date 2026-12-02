@@ -12,10 +12,10 @@ import { ItemPage, type AppearancePatch } from "../../../apps/key-office/apps/ke
 import { useSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
 import type { LibraryPage } from "../../../apps/key-office/apps/key/src/renderer/plugins/library";
 import type { DatabaseProperties } from "../../../apps/key-office/apps/key/src/renderer/plugins/databases";
-import type { CitationWorks } from "../../../apps/key-office/apps/key/src/renderer/plugins/citations";
+import type { CitationWorks } from "../../org.key.citations/ui/api";
 import type { PropertyDefinition, PropertySheetState } from "../../../apps/key-office/apps/key/src/renderer/PropertySheets";
 import { shortCreators, type Invoke, type Note, type Source } from "../../../apps/key-office/apps/key/src/renderer/library-api";
-import type { Creator } from "../../../apps/key-office/apps/key/src/renderer/citation";
+import type { Creator } from "../../org.key.citations/ui/api";
 import NoteEditor, { type NoteEditorHandle } from "./note-editor";
 import { NOTE_REVEAL_EVENT, takeNoteReveal } from "../../../apps/key-office/apps/key/src/renderer/note-reveal";
 import { LibraryButton, NoteLibraryPanel, isLibraryShortcut, useFadingButton } from "./NoteLibrary";

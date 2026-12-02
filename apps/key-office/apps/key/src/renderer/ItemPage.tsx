@@ -1,7 +1,7 @@
 // The page frame lives in the shell (item-page-frame.tsx); this module adds the properties
 // block of a page item that is not a source (a note), built from the source fields.
 import { useState } from "react";
-import type { Creator } from "./citation";
+import type { Creator } from "../../../../../../plugins/org.key.citations/ui/citation";
 import { Icon } from "./icons";
 import type { PropertyDefinition } from "./PropertySheets";
 import { Creators, DEFAULT_FIELDS, FIELDS, FieldRow, MORE_FIELDS, TypedProperties, type FieldSpec } from "./SourceInspector";

@@ -3,7 +3,7 @@
 import { Passthrough, useSeam } from "./contributions/seams";
 import type { FillUi } from "../../../../../../plugins/org.key.fill/ui/api";
 import { Fragment, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { Creator } from "./citation";
+import type { Creator } from "../../../../../../plugins/org.key.citations/ui/citation";
 import { FilterButton, FilterLink, FilterLinks, fieldFilter, sourceFilter } from "./filter-links";
 import type { SearchFilter } from "./search-field";
 import { Icon, propertyTypeIcon } from "./icons";

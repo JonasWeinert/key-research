@@ -6,7 +6,7 @@
 // Works only the document has are cited by "doc:" ids; they are never library works.
 import type { LibraryMatch } from "@key/docx-ui";
 import { libraryAction } from "../actions-library";
-import { describeWorks } from "../cite-finder/library";
+import { citationsFinder } from "../contributions/citations";
 import type { InboxWork } from "../inbox-save";
 import { candidateFromCsl, moveSource, type SourceCandidate } from "../source-move";
 import { damagedText, lookedUp } from "./work-details";
@@ -94,7 +94,7 @@ export async function matchWorks(invoke: Invoke, workspaceId: string, items: unk
   if (open.length) {
     const queries = open.map((key, i) => matchQuery((JSON.parse(key) ?? {}) as Csl, String(i)));
     const hits = await invoke<Hit[]>("store_match_identifiers", { works: queries }, workspaceId);
-    const works = new Map((await describeWorks(invoke, workspaceId, hits.map((h) => h.sourceId)).catch(() => [])).map((w) => [w.id, w]));
+    const works = new Map((await (citationsFinder()?.describeWorks(invoke, workspaceId, hits.map((h) => h.sourceId)) ?? Promise.resolve([])).catch(() => [])).map((w) => [w.id, w]));
     const found = new Map(hits.map((h) => [Number(h.key), h]));
     open.forEach((key, i) => {
       const hit = found.get(i);

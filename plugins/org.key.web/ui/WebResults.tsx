@@ -3,7 +3,7 @@
 // shows the work in the preview beside the results (WebPreview); its page opens only when asked.
 import type { WebFilterKey } from "./web-filters";
 import { shortAuthors, snippetOf, type WebHit } from "./web-hits";
-import type { CitableSource } from "../../../apps/key-office/apps/key/src/renderer/citation";
+import type { CitableSource } from "../../org.key.citations/ui/api";
 import { bibliography, rtfDocument, writeRichClipboard } from "./deps";
 import { Icon, type IconName } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { shellContext, toast } from "../../../apps/key-office/apps/key/src/renderer/item-actions";

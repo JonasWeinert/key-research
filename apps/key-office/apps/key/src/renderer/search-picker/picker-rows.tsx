@@ -10,9 +10,13 @@ import { Highlight } from "../search-highlight";
 import { FoundHit, type ItemGroup } from "../search-results";
 import type { Command } from "../Palette";
 import type { WebAdd, WebHit, WebSearchSeam, WebSearchState } from "../../../../../../../plugins/org.key.web/ui/api";
-import type { CitedWork } from "../cite-finder/library";
-import { locatorText } from "../cite-finder/query";
+import type { CitedWork } from "../../../../../../../plugins/org.key.citations/ui/api";
+import { citationsFinder } from "../contributions/citations";
+import type { CitationsFinder } from "../../../../../../../plugins/org.key.citations/ui/api";
 import type { Locator } from "./use-cite";
+
+/** "p. 4": a locator as text (org.key.citations' cite query; nothing while it is off). */
+const locatorText = (locator: Parameters<CitationsFinder["locatorText"]>[0]) => citationsFinder()?.locatorText(locator) ?? "";
 
 export type Row =
   | { type: "command"; key: string; command: Command }

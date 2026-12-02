@@ -13,6 +13,7 @@ import { useDismiss } from "@key-reader/ui/dismiss";
 import { ItemDetail, WorkDetail, previewPath } from "./item-detail";
 import { itemMenuEntries, showMenu, useItemInfo, useSelectedItems } from "./item-ui";
 import { copyCitation, describeItem, openItemAt, shellContext, type ItemInfo } from "./item-actions";
+import { isPluginEnabled } from "./contributions/lifecycle";
 import { itemFromHref } from "./item-link";
 import { openShare, selectionTarget } from "./share/share";
 import { prefetchThumbnail } from "./thumbnails";
@@ -322,7 +323,7 @@ function LookActions({ entry, info, request, onOpen }: { entry: LookEntry; info?
           {action.icon && <Icon name={action.icon} size={13} />} {action.label}
         </button>
       ))}
-      {citable && invoke && workspaceId && (
+      {citable && invoke && workspaceId && isPluginEnabled("org.key.citations") && (
         <button type="button" className="kx-look-action" onMouseDown={keep} onClick={() => void copyCitation(invoke, workspaceId, [item!])} title={withShortcut("Copy reference", "copy-citation")}>
           <Icon name="quote" size={13} /> Copy citation
         </button>

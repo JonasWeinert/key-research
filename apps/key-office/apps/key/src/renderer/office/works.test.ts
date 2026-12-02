@@ -6,6 +6,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { libraryChanged } from "../library-nav";
 import { citationProvider } from "./integration";
 import { addWorks, matchQuery, matchWorks, zoteroUri } from "./works";
+// Citing goes through org.key.citations' seams (its renderer half, as the shell loads it).
+import "../../../../../../../plugins/org.key.citations/ui/index";
 
 const SOURCES: Record<string, Record<string, unknown>> = {
   doi: { id: "doi", title: "Measuring attention in reading", creators: [{ family: "Doe" }], year: 2020 },

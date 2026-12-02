@@ -87,7 +87,7 @@ app plugins ──┼─▶ seams + actions ─▶ core plugins ─▶ shell (co
 | Browser bridge (the paired local connection and its protocol, the review outbox it carries) | `plugins/org.key.browser-bridge` | app (lead, phase 2b) | `org.key.browser-bridge` |
 | Spelling † | `main/spelling.ts`, `renderer/spelling/` | shell | text service |
 | PDF | `key-pdf-*`, `key-pdfium`, `PdfReader.tsx`, `reader-*`, `find-pdf*` | core | `org.key.pdf` |
-| Citation rendering | `key-cite`, `key-biblio`, `citation-*.tsx`, `cite-finder/`, `BiblioSheets.tsx` | core | `org.key.citations` |
+| Citation rendering | `plugins/org.key.citations` (package: `crates/key-cite`, `crates/key-biblio`, `crates/key-citations`, `ui/`, `main/`) | core | `org.key.citations` (provides `org.key.citations.copy`, `.export`, `.works`, `.finder`, `.keys`) |
 | DOCX/PPTX and citation insertion | `crates/key-office`, `packages/office-kit`, `docx-ui`, `pptx-ui`, `renderer/office/`, `main/office-*.ts` | core | `org.key.office` |
 | Databases, properties, formulas | `key-store/src/databases`, `Database*.tsx`, `formula*`, `Property*.tsx` | core | `org.key.databases` |
 | Notes | `plugins/org.key.notes` (package: `crates/key-notes`, `ui/note-editor/`, `NotePage.tsx`, `NoteLibrary.tsx`; `note-sources.ts`, `note-citations.tsx`, `note-reveal.ts` and `heading-anchors.ts` still beside the shell) | core | `org.key.notes` |

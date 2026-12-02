@@ -142,6 +142,8 @@ export default function CommandCenter({
       { id: "selection.inspect", label: "Show selection in inspector", icon: "panelRight", run: () => showInInspector(current()) },
     ];
     const disposers = [...base, ...commands].map(command => commandRegistry.register(commandSpec(command, () => {
+      // Copy reference and Copy in-text citation are org.key.citations' (gone while it is off).
+      if ((command.id === "copy-citation" || command.id === "copy-in-text") && !isPluginEnabled("org.key.citations")) return false;
       if (["copy-link", "copy-citation", "copy-in-text", "send-to"].includes(command.id) || command.id.startsWith("selection."))
         return !!workspaceId && current().length > 0 && (command.id !== "copy-link" || !document.getSelection()?.toString());
       return !!workspaceId || ["settings", "workspace-settings", "shortcuts", "inspector", "sidebar"].includes(command.id);

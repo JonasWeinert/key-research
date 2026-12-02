@@ -11,7 +11,6 @@ import { contributedSettingsPage, contributedSettingsSections, settingsGroups, s
 import { useContributionPoint } from "./contributions/registry";
 import { workspaceSettings, type BatteryMode, type WorkspaceSettingsPatch, type WorkspaceSettingsState } from "./workspace-settings-api";
 import { ADD_MODES } from "./add-from-source";
-import CitationSettings from "./CitationSettings";
 import { MarkdownExportSettings } from "./markdown-export";
 import { FileSettings } from "./file-names";
 import MergeReview from "./MergeReview";
@@ -33,7 +32,9 @@ const BATTERY_MODES: [BatteryMode, string, string][] = [
 const home = (p: string) => p.replace(/^\/Users\/[^/]+/, "~");
 
 /** The workspace's settings from its host, and a way to change them. */
-function useWorkspaceSettings(invoke: Invoke, workspaceId: string) {
+/** A workspace's own settings and the app's, and a way to change its own (org.key.citations'
+ *  Citation style section uses it too). */
+export function useWorkspaceSettings(invoke: Invoke, workspaceId: string) {
   const [state, setState] = useState<WorkspaceSettingsState>();
   const [error, setError] = useState("");
   useEffect(() => {
@@ -142,13 +143,9 @@ export default function WorkspaceSettings({
             others this workspace follows, each showing nothing until one is set up. */}
         {current === "zotero" && contributedSettingsSections("workspace", "zotero").map(({ id: key, render }) => <Fragment key={key}>{render({ workspaces, workspaceId: id, invoke, info, settings, onSettings, onWorkspace, onWorkspacesChanged })}</Fragment>)}
         {current === "indexing" && <Indexing invoke={invoke} workspaceId={id} ws={ws} />}
-        {current === "citations" && (
-          <>
-            <CitationStyle invoke={invoke} workspaceId={id} ws={ws} />
-            {/* Citation keys (org.key.citations), then automatic exports (org.key.bibtex, gone while it is off). */}
-            {contributedSettingsSections("workspace", "citations").map(({ id: key, render }) => <Fragment key={key}>{render({ workspaces, workspaceId: id, invoke, info, settings, onSettings, onWorkspace, onWorkspacesChanged })}</Fragment>)}
-          </>
-        )}
+        {/* The citation style and citation keys (org.key.citations), then automatic exports
+            (org.key.bibtex): each gone while its plugin is off. */}
+        {current === "citations" && contributedSettingsSections("workspace", "citations").map(({ id: key, render }) => <Fragment key={key}>{render({ workspaces, workspaceId: id, invoke, info, settings, onSettings, onWorkspace, onWorkspacesChanged })}</Fragment>)}
         {current === "markdown" && <MarkdownExportSettings invoke={invoke} workspaceId={id} />}
         {current === "files" && <FileSettings invoke={invoke} workspaceId={id} />}
         {/* Pages plugin packages draw (org.key.feeds's Feeds & alerts). */}
@@ -481,52 +478,3 @@ function PossibleDuplicates({ invoke, workspaceId }: { invoke: Invoke; workspace
   );
 }
 
-/** The workspace's citation style: Key Settings' default, or one of its own. */
-function CitationStyle({ invoke, workspaceId, ws }: { invoke: Invoke; workspaceId: string; ws: Ws }) {
-  const [title, setTitle] = useState<string>();
-  const state = ws.state;
-  const own = !!state && (state.own.citationStyle != null || state.own.citationLocale != null);
-  useEffect(() => {
-    if (!state || own) return;
-    void libraryAction("library.cite.styles", { workspaceId })
-      .then((l) => setTitle(l.styles.find((s) => s.id === state.app.citationStyle)?.title ?? state.app.citationStyle))
-      .catch(() => setTitle(state.app.citationStyle));
-  }, [invoke, workspaceId, state, own]);
-  if (!state) return null;
-  if (!own)
-    return (
-      <Group title="Citation style" footer="Citations, bibliographies and quotes in this workspace use Key Settings’ style unless it has its own.">
-        <Row label="Style">
-          <Overridable own={false} fallback={title ?? "…"} onOwn={() => void ws.patch({ citationStyle: state.app.citationStyle, citationLocale: state.app.citationLocale })} onReset={() => {}}>
-            {null}
-          </Overridable>
-        </Row>
-        <Row label="Default style for every workspace">
-          <button className="kx-settings-link" onClick={() => openKeySettings("citations")}>
-            Key Settings › Citations
-          </button>
-        </Row>
-      </Group>
-    );
-  return (
-    <>
-      <CitationSettings
-        invoke={invoke}
-        workspaceId={workspaceId}
-        style={state.effective.citationStyle}
-        locale={state.effective.citationLocale}
-        installed={false}
-        title="Citation style for this workspace"
-        footer="Citations, bibliographies and quotes in this workspace use this style instead of Key Settings’ default."
-        onChange={(patch) => void ws.patch(patch)}
-      />
-      <Group>
-        <Row label="Use Key Settings’ default instead">
-          <button className="kx-settings-button" onClick={() => void ws.patch({ citationStyle: null, citationLocale: null })}>
-            Use app default
-          </button>
-        </Row>
-      </Group>
-    </>
-  );
-}

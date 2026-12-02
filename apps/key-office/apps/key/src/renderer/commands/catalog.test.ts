@@ -2,7 +2,13 @@ import { expect, it, vi } from "vitest";
 import { CommandRegistry } from "./registry";
 import { commandSpec, paletteCommands, COMMAND_DEFAULTS } from "./catalog";
 it("preserves existing shell/menu shortcut identities", () => {
-  for (const [id, key] of Object.entries({ "quick-open": "Mod+p", palette: "Mod+k", search: "Mod+Shift+f", "copy-link": "Mod+l", "copy-citation": "Mod+Shift+c", "copy-in-text": "Mod+Shift+a", "send-to": "Mod+Shift+s", inspector: "Mod+Shift+i", highlights: "Mod+Shift+h", shortcuts: "Mod+/", settings: "Mod+,", split: "Mod+\\" })) expect(COMMAND_DEFAULTS[id].keys?.mac).toContain(key);
+  for (const [id, key] of Object.entries({ "quick-open": "Mod+p", palette: "Mod+k", search: "Mod+Shift+f", "copy-link": "Mod+l", "send-to": "Mod+Shift+s", inspector: "Mod+Shift+i", highlights: "Mod+Shift+h", shortcuts: "Mod+/", settings: "Mod+,", split: "Mod+\\" })) expect(COMMAND_DEFAULTS[id].keys?.mac).toContain(key);
+});
+it("keeps citations' copy keys, now declared in its manifest", () => {
+  const run = vi.fn();
+  expect(commandSpec({ id: "copy-citation", label: "Copy reference", icon: "quote", run }).keys?.mac).toContain("Meta+Shift+c");
+  expect(commandSpec({ id: "copy-in-text", label: "Copy in-text citation", icon: "quote", run }).keys?.mac).toContain("Meta+Shift+a");
+  expect(commandSpec({ id: "copy-citation", label: "Copy reference", icon: "quote", run }).category).toBe("Selection");
 });
 it("feeds current remaps and guarded command callbacks to the palette", () => {
   const registry = new CommandRegistry(), run = vi.fn();
