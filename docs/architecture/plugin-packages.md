@@ -991,7 +991,17 @@ keeps its id, owned by search now).
     filtered as before (project through the `library.search` seam's new `projectHashes`,
     hashes, Trash, years, author, tag, collection, highlights, properties, status, details),
     paged 30 at a time for five minutes, up to 1,000. Refused while Search is off. Quoted text
-    now ranks passages with the phrase as written first (key-store `fts_phrases`).
+    now ranks passages with the phrase as written first (key-store `fts_phrases`), and the
+    keyword index has stems as the older engine did (key-store `stem.rs`, Snowball through
+    `rust-stemmers`, MIT): `chunks_stem` and `sources_stem` beside `chunks_fts` and
+    `sources_fts`, in the source's `language` when known, else the language its text reads as;
+    a query matches in English and in its own language. The words as written and the stems are
+    two keyword lists fused by rank (stems at half weight), so "medics" still beats "medical".
+    A metadata lift is scaled by the share of the query the fields have (squared), and a hit's
+    breadth credit counts its best ten passages. On the 39-query comparison every category
+    matches or beats the older engine with the layout model on and off (MRR 0.96 and 0.95
+    against 0.86; semantic 1.00 as before). Older libraries get the stems from the indexer's
+    idle loop (`Store::backfill_stems`, meta `stemIndex`).
   - *The document list* (`semantic_library`, `semantic_library_page`,
     `library_removed_documents`, `library.document.list`) keeps its names and shape and is the
     host's (`legacy_library.rs`), read from key-store's sources, Search on or off: the status is
@@ -1000,7 +1010,10 @@ keeps its id, owned by search now).
     key-store once per workspace (`legacy-documents-adopted`): the managed PDF linked in place,
     title, year, authors, tags, collections, properties and the Trash carried over, origin
     `legacy-library`. A PDF opened by bytes, a project folder's scan, the companion and
-    processing control adopt theirs at once. Search then indexes them like any PDF.
+    processing control adopt theirs at once. Search then indexes them like any PDF. A removed
+    document goes to the Trash (never on the Library page); one whose PDF is not there comes
+    over in the library's missing-file state (linked where its managed copy belongs, `missing`,
+    "The linked file was moved or deleted") and is read once the PDF is back.
   - *The old index goes* once Search has settled every adopted document (checked every
     minute): Frankensearch's folder, its generations and publications and the passage
     embeddings (key-library `retire.rs`, event `frankensearch-retired`). PDFs, records,
