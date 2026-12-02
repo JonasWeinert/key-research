@@ -417,10 +417,23 @@
     const fullHeight = Math.abs(r.top - c.top) <= 1 && Math.abs(r.bottom - c.bottom) <= 1;
     return flush && fullHeight && r.width < c.width - 24;
   }
+  /** True when neither the element nor any box around it is lifted out of the flow (absolute,
+   *  fixed, or in the top layer). */
+  function inFlow(el) {
+    for (let n = el; n && n !== document.body; n = n.parentElement) {
+      const p = getComputedStyle(n).position;
+      if (p === "absolute" || p === "fixed") return false;
+      try {
+        if (n.matches(":popover-open, dialog[open]")) return false;
+      } catch {}
+    }
+    return true;
+  }
   /** Everything that floats right now: positioned fixed/absolute with a raised z-index or an
    *  overlay role, visible, and not a side panel. Returned as a set of identities. */
   function floating() {
     const found = [];
+    const panels = [];
     for (const el of document.querySelectorAll("body *")) {
       if (!visible(el)) continue;
       const s = getComputedStyle(el);
@@ -428,9 +441,17 @@
       const role = el.matches(OVERLAY);
       if (!positioned && !role) continue;
       if (!positioned && role && !el.matches(POPUP_ROLE)) continue;
+      // A list or menu laid out in the page's flow, or held in a side panel (the note Library
+      // panel's results), is part of the layout, not a pop-up.
+      if (!positioned && (inFlow(el) || el.parentElement?.closest("aside, [role=complementary]"))) continue;
       const r = el.getBoundingClientRect();
       if (r.width < 24 || r.height < 16) continue;
-      if (sidePanel(el, r)) continue;
+      // A side panel and what it holds (its own results list) belong to the layout.
+      if (panels.some((p) => p.contains(el))) continue;
+      if (sidePanel(el, r)) {
+        panels.push(el);
+        continue;
+      }
       // The outermost floating element only.
       if (found.some((f) => f.contains(el))) continue;
       for (let i = found.length - 1; i >= 0; i--) if (el.contains(found[i])) found.splice(i, 1);
