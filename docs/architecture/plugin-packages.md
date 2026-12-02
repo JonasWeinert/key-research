@@ -341,7 +341,7 @@ Moved whole: `crates/key-connectors`, the connector specs, fixtures and trust ro
 everything it draws (`ui/`), Settings' connectors group (through a seam Settings draws), and a
 main half that re-sends `db_options` on enable. It reaches the library through the host's
 `library.add` seam and other plugins' UI through `org.key.library.works`, `org.key.pdf.find`,
-`org.key.files.sourceMove` and `org.key.review.send`; review reaches it through
+`org.key.library.sourceMove` and `org.key.review.send`; review reaches it through
 `org.key.literature.search` and the host's `Plugins`. A package's bare npm imports other than
 React need the app's tsconfig `paths` and Vite `dedupe` (`@tanstack/react-virtual`,
 `@key/design-system`); vitest
@@ -627,7 +627,7 @@ network), the shapes the host answers with (`shared/web-search.ts` is `ui/web-hi
   `org.key.library.annotations` (a highlight's text and uses), `org.key.citations.copy`
   (references and quotes to the clipboard, a cited work's card), `org.key.notes.editing`
   (`openNoteAt`), `org.key.search.text` (lit-up words, a reader's analysis) and
-  `org.key.files.sourceMove` (`addWorkToLibrary`, `webLookEntry`), all through `ui/deps.tsx`,
+  `org.key.library.sourceMove` (`addWorkToLibrary`, `webLookEntry`), all through `ui/deps.tsx`,
   where each part draws or does nothing while its provider is off. The reader specimen loads the
   shell's plugin index for them.
 - **Turned off.** Its actions are refused (`plugin_disabled`), main's handlers go; the search page
@@ -672,7 +672,120 @@ assistant (`AiSetup`, a contributed page after Services & API keys), the on-devi
   buttons. Keys and `ai-settings.json` stay. On again, all of it returns. Tests:
   `tests/disable.test.tsx` (4) and `crates/key-kernel/tests/ai_package.rs` (2).
 
-## 24. org.key.citations
+## 24. org.key.files (core)
+
+Moved: the host's `file_*` commands (text and table reads, the revision-fenced save, run plans and
+runs, environments, the terminals) and the linked folders' `store_linked_*` commands into
+`crates/key-linked-files` (`register!`, same names), whose instance holds the workspace's PTYs and
+run environments (they were the host `Library`'s); its 23 `library.folder.*`, `library.file.*` and
+`library.terminal.*` actions (now the manifest's; schemas unchanged, removed from key-actions and
+its fixture; `library.file.write`, `.text.save` and `library.folder.unlink` destructive); the file
+and terminal tabs, the text and code editor (CodeMirror, `editor-config`), the terminal (xterm),
+runs, Open in, the sidebar's linked folders, a linked file's page and `linked-files` (`ui/`); the
+watcher (`main/watcher.ts`, started and stopped by `main/plugin.ts`); the files specimen
+(`specimen/`, built by `apps/key/files-specimen.vite.config.ts`) and `specimen/shell.ts` for the
+`shell-files` shell specimen; their tests. Following the rule that native OS interfaces are the
+kernel's and the features using them plugins (lead, follow-up): `key-files` keeps storage,
+confinement and the raw PTY (`pty::Pty`: spawn in a folder, write, resize, bounded read, exit, kill
+on drop); the terminal registry (owners, ids, limits, polling: `terminals.rs`), run plans
+(`runner.rs`) and run environments (`environments.rs`) are the package's.
+
+The data is the library's shared rows in key-store (`linked.rs`): search, links, backlinks,
+duplicates and documents read them, so they stay there and the plugin answers the commands over
+them. Documents are the library's and keep working while Files is off: `store_document_*`, the
+Documents folder, a new `store_document_get` (`library.document.get`: a filed document by its
+linked file's id, for the sidebar's filed documents and `[[` links to them) and
+`store_document_listed` (main's workspace drop lists a copied document without the plugin). The
+plugin reaches the indexer through `library.indexer` (`wake`, and a new `prioritize`) and a linked
+PDF's source through `library.files` (`importFile`). All 23 of its commands schedule themselves
+(`scheduling.commands`); `priority.rs` and `scheduler_host.rs` no longer name them, and the
+library's file names, mirror and project-folder scans are declared in its own manifest the same way. Main's half follows the folders a
+command changed through a new `MainPluginContext.onCommand` (the actions' completion hook and the
+Documents folder call `MainPlugins.commandCompleted`) and watches `shownWorkspaces()` (new).
+
+What the old manifest owned but is the library's moved there (`org.key.library`, confirmed by the lead):
+file names and the readable mirror (Settings › Files, "Rename file…"), the Markdown export and its
+status item, the window's file drop, the tracked-file sheet, `actions-files.ts`, `source-move` and
+`source-move-look`, and their actions (`library.fileNames.*`, `.fileMirror.*`, `.entries.*`,
+`.import.*`). The source move's seam is `org.key.library.sourceMove` now (literature and web use
+it), so turning Files off never stops adding works. The layer baseline carries those files'
+existing imports under the library's name.
+
+Seams. The package provides `org.key.files.items` (`ui/api.ts`: `LinkedFolders`, `folders`, `file`,
+`describe`, `open`), drawn by the library's Workspace section, item links and previews (shell
+`item-actions`), the share sheet and Settings › Files. It uses `org.key.notes.editing` (the
+formatted Markdown view, a linked PDF opened as a source), a new `org.key.office.documents`
+(`isDocumentFile`, `isPresentationFile`, `openDocumentFile`) and `org.key.library.items` and a new
+`org.key.library.files` (Finder drags and drops on a folder's rows), all in `ui/others.ts`.
+
+Turned off: its actions and commands are refused and its instance ends every terminal; main's
+watcher stops; the seam, the views and the sidebar's linked folders and "Link a folder…" leave; an
+open file or terminal tab draws "Files and terminal is turned off" with **Turn on Files and
+terminal** (a saved file tab is kept: `library.file.get` in `SAVED_TAB_READS`); file items are not
+found, but a filed document still shows and opens in its editor through `library.document.get`.
+Folder records stay dormant. On again, the watcher syncs each shown workspace's folders in full and
+watches them, and all of it returns. Tests: `crates/key-linked-files/tests/lifecycle.rs` (2),
+`tests/actions.rs` (3), `tests/host.rs` (2), `tests/disable.test.tsx` (5), `tests/watcher.test.ts`
+(3) and the moved renderer tests.
+
+## 25. org.key.metadata
+
+Moved: the OpenAlex worker and its requests (the host's `openalex.rs`, now
+`crates/key-metadata/src/lookups.rs`: lookups on import, on request and of older PDFs, Crossref and
+Semantic Scholar title matches, cached metrics, citations by year, what a source cites, one work's
+abstract, adding a cited work), "Update metadata…" and the retraction and correction notices with
+their weekly recheck (the metadata half of the host's `hygiene.rs`, now `retractions.rs`), site,
+journal and publisher icons for saved and previewed pages (the host's `site_icons.rs`, now
+`icons.rs`), and an article's PDF address (`key-scholar-access`, now `pdf.rs` and `urls.rs`; the
+crate is gone). `register!` answers the same host commands (`store_enrich`, `store_enrich_options`,
+`store_key_usage`, `store_refresh`, `store_openalex_*`, `store_add_work`, `store_refresh_metadata`,
+`store_apply_metadata`, `store_add_published`, `store_retractions`, `store_retractions_seen`,
+`store_retraction_dismiss`, `store_retraction_check`) and the host's own `metadata_*` ways in. Its
+twelve `metadata.*` actions are the manifest's (removed from key-actions; schemas unchanged; the
+metrics actions run `metadata_refresh_source|person|venue`, which name the kind key-actions' adapters
+added), plus `metadata.cited.fill` and `metadata.work.get`, which replace the renderer's last raw
+`store_openalex_cited` and `store_openalex_work` calls. Its commands schedule themselves
+(`scheduling.commands`); `priority.rs` and `scheduler_host.rs` no longer name them.
+
+The data is the library's and stays in key-store behind its seams: what lookups store on sources,
+people, venues and works (`openalex.rs`, `identify.rs`), field proposals and applying them
+(`refresh.rs`), notices (`retractions.rs`) and icons (`icons.rs`, with `key-favicons`' store on disk),
+because the library's lists, filters, sorting, formulas, pages and citations read them. Reading a
+page's own metadata (`web_meta`: citation tags, JSON-LD, microdata) stays key-store's too: saving and
+clipping use what the page provides while the plugin is off.
+
+The host reaches the plugin through `lookups.rs` (`Lookups`: wake, focus, own lookups choice,
+`auto`, `direct_pdf`, icons), which dispatches the plugin's `metadata_*` commands and does nothing
+while it is off. It lends the plugin `web.openalex` (new `request`: one raw OpenAlex request through
+web search's client), `library.events` (new: open views refresh), `library.files` (`wake`),
+`library.indexer` (new `idle`) and `scheduler.jobs`; `metadata.openalex` (review's) and
+`metadata.scholarAccess.directPdf` (access's) now forward to the plugin, and Find PDF's open-access
+chain takes the PDF address through `WebSearch::direct_pdf`, bound by the host. The library's
+pages of people, venues, topics and tags (`entity_commands.rs`) and the duplicate count
+(`hygiene.rs`) stay the host's. The references' resolver (`scholarly_resolver.rs`) asks nothing while
+the plugin is off and answers from its cache.
+
+UI. The package provides `org.key.metadata.lookups` (`ui/api.ts`: `action`, its typed actions).
+The field review sheet (`MetadataUpdateSheet.tsx`), the notices (`source-notices.tsx`), the
+references list (`work-references.tsx`) and `library-hygiene.ts` are the library's: the sheet is also
+the source move's conflict review, and the notices, references and fields show what was found while
+the plugin is off. Through the seam they offer Look up, Look up again, Update metadata…, Check for
+retraction(s), Refresh from OpenAlex, citations by year, filling a reference list's titles, a cited
+work's abstract, the status bar's "N newly retracted" and Dismiss; without it they draw none of
+these. `retractionOf` and `NOTICE_LABEL` moved to `library-api.ts` and `stepJournal` to
+`actions-library.ts` (re-exported from `library-hygiene.ts`), so the citations, notes and databases
+no longer import a plugin's file. Main's half (`main/plugin.ts`) tells running hosts the lookups'
+options (automatic lookups, polite-pool address, the OpenAlex key) when the plugin starts. A Help
+topic (`metadata`, `ui/help.ts`); the sheet's and the notice's explanations stay the shell's.
+
+Turned off: its actions and commands are refused; the worker and the retraction recheck end; no
+icon is fetched; a page preview uses the page alone (no registry lookup, no icon); Find PDF goes
+without the PDF address and access says none; the references' resolver asks nothing; review's
+OpenAlex requests through `metadata.openalex` are refused. Sources keep their fields, flags, notices
+and icons; the source page shows the notice without Dismiss and no OpenAlex row when nothing was
+found. On again, main re-sends the options and the worker starts with the host's next wake.
+
+## 26. org.key.citations
 
 A core package, switchable as §20 sets out. Moved: `key-cite` (the CSL engine, styles, public
 citation links, the reference check) and `key-biblio` (every bibliography format, import and
@@ -693,7 +806,7 @@ citation-link host, the citation finder, a help topic (`ui/help.ts`) and ⌘⇧C
   card), `.export` (the sheets, formats and which dropped files are bibliographies), `.works`,
   `.finder` (the citation finder and the search picker's cite query) and `.keys`. The shell reads
   them through `renderer/contributions/citations.ts`. It uses `org.key.search.picker` (new, the
-  search picker for the finder) and `org.key.files.sourceMove`.
+  search picker for the finder) and `org.key.library.sourceMove`.
 - **Host bridge.** The host's own areas ask the package by command (`crates/key-desktop-host/src/
   citations.rs`): a source's reference and a public link's items for the files area's Markdown
   export (which moved to the host's `file_export`, with file naming and the mirror folder), a

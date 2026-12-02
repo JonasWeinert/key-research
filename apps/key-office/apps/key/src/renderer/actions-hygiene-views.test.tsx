@@ -16,6 +16,11 @@ import type { ActionTransportOptions } from "../shared/actions";
 import { planChange } from "./tag-plan";
 import { RelatedSources } from "./related-sources";
 import { libraryChanged } from "./library-nav";
+import { provideSeam } from "./contributions/seams";
+import { bridge } from "./library-api";
+
+// org.key.metadata's lookups, as its package provides them (plugins/org.key.metadata/ui/index.tsx).
+provideSeam("org.key.metadata", "org.key.metadata.lookups", { action: (name: string, params: Record<string, unknown>) => bridge().action(name, params) });
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root, container: HTMLDivElement;

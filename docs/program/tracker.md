@@ -687,9 +687,79 @@ editor, note page, source page with its notes, the whole-window shells) against 
 | Main's temporary-PDF carry-over and quick capture call `store_note_save` directly (main's own host calls); with notes off the carry-over skips notes (they stay in the scratch workspace) and quick capture keeps the text and says Notes is off | accept |
 | A note's page with databases switched off draws again (its property definitions come from that seam's hook); with the library off it shows no properties | note |
 
+## Phase 2b: org.key.files (core)
+
+Done: Files and terminal is the core package `plugins/org.key.files`
+(docs/architecture/plugin-packages.md §24). Rust: `crates/key-linked-files` answers the eleven
+`file_*` and twelve `store_linked_*` commands (from the host's `file_commands.rs`, `file_run.rs`,
+`file_terminal.rs` and `linked_folders.rs`, same names) as 23 typed actions (the manifest's,
+removed from key-actions and its fixture) and holds the PTYs and run environments; documents'
+commands stay the library's in the host, plus `store_document_get` / `library.document.get` and
+`store_document_listed` (new). UI, main watcher, specimen and tests moved; seams
+`org.key.files.items` (provided), `org.key.office.documents` and `org.key.library.files` (new,
+provided by their areas). Off: actions and commands refused, terminals ended, watcher stopped,
+linked folders, "Link a folder…", file items and the seam gone, open file and terminal tabs drawn
+turned off, filed documents still open; on again, folders resynced and watched.
+
+Tests: `key-linked-files` 3 action, 2 lifecycle; host `tests/host.rs` 2 (moved) and the host's
+files, folders, documents and priority tests (28 passed); key-actions all green with the fixture
+regenerated; vitest: the package's 15 files (`disable.test.tsx` 5, `watcher.test.ts` 3,
+`linked-folders.test.tsx` 2 and `open-in.test.tsx` moved out of shell tests) and the touched shell,
+notes, web, literature and api tests. Pixels: new shell specimen `shell-files` (a linked folder open
+in the sidebar, its text file in a tab) committed first (eef91e79) and captured as the baseline
+with `shell-home`, `shell-library` and the files specimen (32 PNGs, light and dark); after the move
+and the main merges, 0 changed pixels. Settings › Plugins now shows Files and terminal's switch (on
+purpose; not captured). Layer baseline: 341 → 323 before the main merge (39 files entries gone),
+and main's 240 → 231 after it (18 gone, 9 re-labelled; 0 entries name org.key.files).
+
+| Item | Status |
+|---|---|
+| What `org.key.files.json` owned but is the library's (file names and mirror, Settings › Files, Rename file…, Markdown export, window drop, tracked-file sheet, `actions-files.ts`, the source move and its actions) moved to `org.key.library`; the seam is `org.key.library.sourceMove` (literature, web). Layer baseline carries those files' existing imports under the library's name | confirmed |
+| `key-files` split (lead: native OS interfaces are the kernel's, features plugins): the kernel keeps storage, confinement and the raw PTY (`pty.rs`, 3 tests); the terminal registry, run plans and environments moved into `key-linked-files` (`terminals.rs`, `runner.rs`, `environments.rs`, their tests, plus close-all) | done |
+| Scheduling: files' manifest declares all 23 of its commands and the library's manifest its `store_file_*` commands and `workspace_scan_linked_folder`, with the classes and slow flags the host's tables gave them; `priority.rs` and `scheduler_host.rs` dropped those entries (tests in both) | done |
+| The terminal view's icon was `terminal`, which is no glyph: a turned-off terminal tab would have thrown; it is `display` now (no surface drew it before) | done |
+| The linked-file page's "Terminal" was a 26 px icon button holding a word, drawn under "Open in…". The page's actions are an `OverflowToolbar` now (Terminal with an icon, collapsing to it, then Open in and the size line leave for More on a narrow page); pixels: only that region of `shell-files` changed (366/371 px, light and dark), new `shell-files-800` | done |
+| Help topics "Linked folders" and "The terminal" (`ui/help.ts`, manifest `contributes.help`); they leave with the plugin (`disable.test.tsx`) | done |
+
+## Phase 2b: org.key.metadata (core)
+
+Moved (docs/architecture/plugin-packages.md §25): `plugins/org.key.metadata` with
+`crates/key-metadata` (the host's `openalex.rs` as `lookups.rs`, the metadata half of `hygiene.rs`
+as `retractions.rs`, `site_icons.rs` as `icons.rs`, `key-scholar-access` as `pdf.rs`/`urls.rs`; that
+crate is gone), its twelve `metadata.*` actions in the manifest (removed from key-actions; the
+desktop fixture regenerated) plus `metadata.cited.fill` and `metadata.work.get` (the renderer's last
+raw `store_openalex_cited`/`store_openalex_work` calls), `scheduling.commands` for its fifteen
+commands (gone from `priority.rs` and `scheduler_host.rs`), the seam `org.key.metadata.lookups`
+(`ui/`), main's half re-sending the lookups' options on enable (`main/plugin.ts`), a Help topic
+(`metadata`, `ui/help.ts`). The host reaches it through `lookups.rs` (`metadata_*` commands); new
+host seams `library.events` and `web.openalex.request`, `library.indexer.idle`; `metadata.openalex`
+and `metadata.scholarAccess.directPdf` forward to the plugin; Find PDF takes the PDF address through
+`WebSearch::direct_pdf`. Entity pages stay the host's (`entity_commands.rs`). Turned off: actions
+and commands refused, worker and recheck end, no icons fetched, page previews from the page alone,
+no PDF address, the references' resolver answers from its cache only; fields, notices, icons and
+graphs stay. Tests: `key-metadata` 7 unit, 2 action (the cases key-actions' lookups, entities and
+hygiene tests held), 2 lifecycle; host `tests/host.rs` 1 (on, off, on over the real host); access's
+host tests over the plugin's PDF address (+1 off case); `tests/disable.test.tsx` 3; key-actions
+(all), host (all but known), the hygiene and lookup view tests with the seam. Pixels: baseline
+`target/meta-base` at a334eee8 (action and shell specimens, 76 PNGs; `metadata-update` recaptured
+at the base with its final builder, `target/meta-base2`) vs `target/meta-after`: every surface
+identical except `settings-plugins` (Metadata's switch, on purpose); new specimens
+`metadata-update`, `source-retracted`, `source-metadata-off`. Layer baseline 341 → 326 before
+merging main, 231 → 216 after (the fifteen metadata entries; none added).
+
+| Item | Status |
+|---|---|
+| The field review sheet (`MetadataUpdateSheet.tsx`), the notices (`source-notices.tsx`), the references list (`work-references.tsx`) and `library-hygiene.ts` stay the library's (ownership moved from metadata): the sheet is also the source move's conflict review and the notices and references show what was found while Metadata is off. Their lookups go through `org.key.metadata.lookups`. Lead to confirm | decide |
+| key-store's `identify.rs`, `openalex.rs`, `refresh.rs`, `retractions.rs` and `icons.rs` stay key-store's: they hold the library's shared rows (the layer map lists them as Metadata's). Moving their pure parts (title matching, OpenAlex parsing, notice ranking) into the crate needs key-store's own callers (`ingest`, `duplicates`, `normalize`, `web_meta`) to reach them through a seam first | defer |
+| `web_meta` (reading a page's citation tags, JSON-LD, microdata) stays key-store's: saving and clipping use what the page provides while Metadata is off. The `metadata.extractors` chain (WASM extractors) still runs from it | decide |
+| Identifier lookup by DOI, ISBN, arXiv and PMID for adding (`web_add_identifiers`, `web_lookup`, the `web.identifiers` seam) is web search's (`web_search/identifiers.rs`) and stays on while Metadata is off; `library.scholarly.lookup` (owned by Metadata's manifest) is refused, and the add-by-identifier sheet then reports a link it cannot resolve | decide |
+| The references' resolver (`scholarly_resolver.rs`, `scholarly_lookup_resource`) stays in the host (it uses key-library's cache, an app crate a core plugin may not depend on) and asks nothing while Metadata is off | defer |
+| The retraction recheck and the OpenAlex worker stay threads in the plugin's instance (ended on stop) rather than manifest jobs: the worker is a queue woken by imports, the recheck paces itself by what is due | decide |
+| The Update metadata sheet keeps a tall gap under a source with few changes (pre-existing layout, unchanged here) | note |
+
 ## Phase 2b: org.key.citations (core)
 
-Moved into `plugins/org.key.citations` (plugin-packages.md §24): `key-cite` and `key-biblio`
+Moved into `plugins/org.key.citations` (plugin-packages.md §26): `key-cite` and `key-biblio`
 (`crates/`), a new `key-citations` crate with the host's cite, check, bibliography and citation-key
 commands (`register!`, same names) and its 26 typed actions (now the manifest's, removed from
 key-actions with their tests; scheduling in `scheduling.commands`), the citation-key watcher (the
@@ -699,7 +769,7 @@ instance's; main's prelude starts it with each host), the renderer half (`ui/`),
 | Item | Status |
 |---|---|
 | Layer baseline: 246 entries before, 206 after (40 removed: every citations entry in the renderer and `key-desktop-host → key-biblio`, `→ key-cite`). The one left, `key-bibsync → key-biblio`, changed its path with the move (`plugins/org.key.bibtex/crates/key-bibsync -> plugins/org.key.citations/crates/key-biblio`) and is relabelled in the baseline: bibsync edits .bib files span by span with key-biblio's BibTeX reader and writer, which is not a clean JSON seam. Linking it keeps BibTeX files working while Citations is off | decide |
-| The Markdown export, file naming and the mirror folder (`md_export`, `md_region`, `template`, `filenames`, `file_mirror`) left key-biblio for the host (`crates/key-desktop-host/src/file_export`), beside the files area's commands that run them; `library.export.markdown.*` are owned by `org.key.files` now (they were `org.key.citations`' by name). The export asks citations for a source's reference and a public link's items through the host's bridge (`citations.rs`) and goes on without them while it is off | decide |
+| The Markdown export, file naming and the mirror folder (`md_export`, `md_region`, `template`, `filenames`, `file_mirror`) left key-biblio for the host (`crates/key-desktop-host/src/file_export`), beside the library's commands that run them; `library.export.*` are owned by `org.key.library` now (they were `org.key.citations`' by name). The export asks citations for a source's reference and a public link's items through the host's bridge (`citations.rs`) and goes on without them while it is off | decide |
 | The host reaches the package through its bridge for its own areas: the source move's CSL record (a plain reading while off), the `bibtex.records` seam review reads files with (refused with the reason while off), the Markdown export. The package reads the workspace's citation style through a new host seam `workspace.settings` | done |
 | `key-plugin`: `register!` takes `workspace: [...]`, actions whose command also gets the caller's workspace (`callerWorkspaceId`): `library.cite.render` (with `links`), `.resolve`, `.links` | done |
 | The browser bridge (`plugins/org.key.browser-bridge/main/sources.ts`, `document.ts`) still calls citations' host commands by name (`store_cite_render`, `store_cite_links`, `store_biblio_copy`, `store_citation_key`, `store_biblio_upsert`) from main; they are refused while Citations is off, so `/info` answers `canCite: false` and the add-on offers no citing. Moving them to the typed actions is the bridge's follow-up | later |

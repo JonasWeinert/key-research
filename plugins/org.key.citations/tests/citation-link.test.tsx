@@ -12,8 +12,8 @@ vi.mock('../../../apps/key-office/apps/key/src/renderer/library-api',()=>({bridg
 vi.mock('../../../apps/key-office/apps/key/src/renderer/item-actions',()=>({openItemAt:mock.open,toast:mock.toast}));
 vi.mock('../../../apps/key-office/apps/key/src/renderer/GlobalDrawer',()=>({GlobalDrawer:({children}:{children:unknown})=>children}));
 (globalThis as {IS_REACT_ACT_ENVIRONMENT?:boolean}).IS_REACT_ACT_ENVIRONMENT=true;
-// Adding the cited work is the source move's (org.key.files' seam).
-provideSeam('org.key.files','org.key.files.sourceMove',{moveSource});
+// Adding the cited work is the source move's (org.key.library's seam).
+provideSeam('org.key.library','org.key.library.sourceMove',{moveSource});
 const resolution:CitationResolution={sourceId:null,sourceWorkspaceId:'other',publicId:'doi:10.1000/x',title:'A shared work',candidate:{csl:{title:'A shared work',DOI:'10.1000/x'}},canAdd:true};
 test('deep links open existing sources or offer a missing work without writing',async()=> {
   const commands:string[]=[],open=vi.fn(),offer=vi.fn();

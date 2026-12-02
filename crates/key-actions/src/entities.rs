@@ -1,50 +1,24 @@
 //! People, journals, topics and tags as pages, their relation maps, person merges and a
 //! source's highlights. Every action names its entity explicitly and keeps the existing
-//! store handlers, including the OpenAlex worker's cached-metrics rules.
+//! store handlers, reading what lookups stored (the lookups and their cached metrics are org.key.metadata's).
 use crate::desktop::{Definition, input, spec};
-use serde::Deserialize;
 use serde_json::{Value, json};
 
 input!(Person, person, "store_person", { id: String, });
 input!(Venue, venue, "store_venue", { id: String, });
 input!(Topic, topic, "store_topic", { id: String, });
 input!(Tag, tag, "store_tag", { id: String, });
-input!(Refresh, refresh_input, "store_refresh", { id: String, force: Option<bool>, });
 input!(Suggestions, suggestions, "store_merge_suggestions", {});
 input!(Merge, merge, "store_merge_people", { keep: String, other: String, });
 input!(Dismiss, dismiss, "store_merge_dismiss", { person_id: String, other_id: String, });
 input!(RelationMap, relation_map, "store_relation_map", { kind: String, id: String, limit: Option<u32>, });
 input!(Centers, centers, "store_map_centers", { text: String, });
-input!(Extra, extra, "store_openalex_extra", { kind: ExtraKind, id: String, });
 input!(Highlights, highlights, "library_annotations", { hash: String, });
-
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum ExtraKind {
-    Person,
-    Venue,
-    Source,
-}
-
-fn refresh_kind(kind: &'static str) -> impl Fn(Value) -> Result<crate::PreparedCall, String> {
-    move |params| {
-        let mut call = refresh_input(params)?;
-        call.args["kind"] = json!(kind);
-        Ok(call)
-    }
-}
-pub fn refresh_person(params: Value) -> Result<crate::PreparedCall, String> {
-    refresh_kind("person")(params)
-}
-pub fn refresh_venue(params: Value) -> Result<crate::PreparedCall, String> {
-    refresh_kind("venue")(params)
-}
 
 pub(crate) fn definitions() -> Vec<Definition> {
     let string = json!({"type":"string"});
     let id = json!({"id":string});
     let page = json!({"type":["object","null"]});
-    let force = json!({"id":string,"force":{"type":["boolean","null"]}});
     let get = |name: &str,
                title: &str,
                what: &str,
@@ -95,45 +69,6 @@ pub(crate) fn definitions() -> Vec<Definition> {
             "store_tag",
             tag,
         ),
-        Definition {
-            spec: spec(
-                "metadata.person.refresh",
-                "Refresh a person's metrics",
-                "Read an explicit person's page with cached OpenAlex counts, letting the existing worker refresh stale counts in the background when automatic lookups are on or force is true. refreshing reports whether it started.",
-                true,
-                force.clone(),
-                &["id"],
-                page.clone(),
-            ),
-            command: "store_refresh",
-            prepare: refresh_person,
-        },
-        Definition {
-            spec: spec(
-                "metadata.venue.refresh",
-                "Refresh a journal's metrics",
-                "Read an explicit journal's page with cached OpenAlex counts, letting the existing worker refresh stale counts in the background when automatic lookups are on or force is true. refreshing reports whether it started.",
-                true,
-                force,
-                &["id"],
-                page,
-            ),
-            command: "store_refresh",
-            prepare: refresh_venue,
-        },
-        Definition {
-            spec: spec(
-                "metadata.citationsByYear.get",
-                "Read OpenAlex citations by year",
-                "Ask OpenAlex now for an explicit person's, journal's or source's citations by year (and a source's related works). Fails when the entity has no OpenAlex identity yet; nothing is stored.",
-                false,
-                json!({"kind":{"type":"string","enum":["person","venue","source"]},"id":string}),
-                &["kind", "id"],
-                json!({"type":"object","properties":{"countsByYear":{},"related":{"type":"array"}},"required":["countsByYear","related"]}),
-            ),
-            command: "store_openalex_extra",
-            prepare: extra,
-        },
         Definition {
             spec: spec(
                 "library.person.merge.suggestions",

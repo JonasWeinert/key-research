@@ -33,18 +33,16 @@ fn package_class(class: key_scheduler::Class) -> Class {
 
 /// The user's own edits and the reads behind a click or keystroke.
 const INTERACTIVE: &[&str] = &[
-    "file_text_save", "file_terminal_input", "file_terminal_resize", "file_terminal_close",
     "store_database_cell_refs", "store_database_create", "store_database_open", "store_database_row", "store_database_resolve", "store_database_rank_between", "store_database_operators", "store_database_formula_check", "store_database_formula_preview", "store_database_rollup_fields",
     "store_database_apply", "store_database_delete", "store_database_residency", "store_database_row_ids",
     "store_item_view", "store_database_add_choices", "store_database_add_matching", "store_database_auto_add_rules", "store_database_remove_auto_add",
     "store_create", "store_update", "store_edit", "store_trash", "store_delete", "store_bulk_tag", "store_tag_apply", "store_tag_apply_many",
     "store_tag_restore", "store_retag", "store_collection_create", "store_collection_update", "store_collection_reorder", "store_collection_delete",
     "store_membership", "store_canvas_save", "store_canvas_create", "store_canvas_delete", "store_ui_get",
-    "store_ui_set", "store_undo", "store_redo", "store_add_work", "store_add_published", "store_match_identifiers", "store_source", "store_sources",
+    "store_ui_set", "store_undo", "store_redo", "store_match_identifiers", "store_source", "store_sources",
     "store_search", "store_suggest", "store_find", "store_parse_query", "store_filter_fields", "store_facets", "store_tag_index", "store_collections",
     "store_canvas", "store_canvases", "store_links", "store_link_targets", "store_highlight_uses",
-    "store_enrich", "store_note_image_save", "store_merge_sources", "store_merge_exact", "store_mark_distinct", "store_journal",
-    "store_retraction_dismiss",
+    "store_note_image_save", "store_merge_sources", "store_merge_exact", "store_mark_distinct", "store_journal",
     "store_rename_property_option", "store_property_options", "store_page_chunk", "store_link_related", "store_index_control", "library_annotations",
     "library_apply_annotations", "library_save_annotations", "library_import_annotations", "library_source_info", "library_source_range",
     "library_set_labels", "library_update_metadata", "library_set_property", "library_set_removed", "library_retag", "begin_pdfjs_companion_managed",
@@ -92,15 +90,15 @@ const INTERACTIVE: &[&str] = &[
 
 /// Polls behind what is on screen (the status bar, progress): after the user's own work, but
 /// not starved by bulk work, or progress would look frozen.
-const VISIBLE: &[&str] = &["file_terminal_poll", "store_status", "store_reflow_regions", "store_zotero_progress", "store_endnote_progress", "pdfjs_companion_snapshot", "store_formula_status"];
+const VISIBLE: &[&str] = &["store_status", "store_reflow_regions", "store_zotero_progress", "store_endnote_progress", "pdfjs_companion_snapshot", "store_formula_status"];
 
 /// Nobody waits on these: timers, syncs, bulk imports and maintenance.
 const BACKGROUND: &[&str] = &[
     "store_zotero_sync", "store_zotero_status", "store_zotero_plugin_status", "store_zotero_plugin_sync", "store_endnote_sync", "store_bib_sync",
-    "store_linked_sync", "store_index_priority", "store_linked_priority", "store_enrich_options", "store_duplicates_summary", "store_key_usage",
-    "store_import_zotero", "store_md_export_status", "store_autoexport_run", "store_file_mirror_run", "store_md_export_run",
-    "store_retractions_seen", "web_key_usage", "web_options", "db_options", "feeds_refresh", "inbox_counts", "feeds_environment", "feeds_retention", "feeds_purge", "inbox_purge",
-    "workspace_scan_linked_folder", "pdfjs_companion_list", "host_can_suspend", "store_fill_run_next", "store_fill_run_answer", "store_fill_auto_candidates",
+    "store_index_priority", "store_duplicates_summary",
+    "store_import_zotero", "store_md_export_status", "store_autoexport_run", "store_md_export_run",
+    "web_key_usage", "web_options", "db_options", "feeds_refresh", "inbox_counts", "feeds_environment", "feeds_retention", "feeds_purge", "inbox_purge",
+    "pdfjs_companion_list", "host_can_suspend", "store_fill_run_next", "store_fill_run_answer", "store_fill_auto_candidates",
     "store_fill_sync",
     "store_power_state", "store_power_status",
 ];
@@ -109,14 +107,14 @@ const BACKGROUND: &[&str] = &[
 const FOREGROUND: &[&str] = &["store_database_window", "store_database_row_position", "store_database_suggestions"];
 
 /// Network or long work: never interactive, and bounded in flight by the bridge.
-const SLOW_PREFIXES: &[&str] = &["web_clip_", "store_source_import_url", "store_web_clip_import", "store_web_meta_", "db_estimate", "db_connectors_check", "store_model_download", "store_model_import", "web_search", "web_lookup", "web_find_pdf", "web_add_identifiers", "web_merge", "feeds_", "inbox_items", "inbox_added", "store_zotero_", "store_md_export_", "store_autoexport_", "store_file_mirror", "store_file_rename_apply", "store_openalex_", "store_refresh_metadata", "store_retraction_check", "store_reanalyze", "store_web_page_find", "store_web_references_detect", "scholarly_", "global_search", "semantic_library", "preprocess_", "begin_pdfjs_companion", "disposable_", "workspace_scan_linked_folder", "library_import_file", "store_import_files", "store_import_zotero", "store_tag_suggestions", "store_tag_plan", "store_duplicates", "store_find_duplicates_for", "store_merge_suggestions", "benchmark_", "web_read_page", "review_import", "review_link_library", "review_db_runs", "review_search_runs", "store_structure_hint", "web_landing_page", "store_full_text_add", "store_full_text_primary", "store_full_text_capture",
+const SLOW_PREFIXES: &[&str] = &["web_clip_", "store_source_import_url", "store_web_clip_import", "store_web_meta_", "db_estimate", "db_connectors_check", "store_model_download", "store_model_import", "web_search", "web_lookup", "web_find_pdf", "web_add_identifiers", "web_merge", "feeds_", "inbox_items", "inbox_added", "store_zotero_", "store_md_export_", "store_autoexport_", "store_reanalyze", "store_web_page_find", "store_web_references_detect", "scholarly_", "global_search", "semantic_library", "preprocess_", "begin_pdfjs_companion", "disposable_", "library_import_file", "store_import_files", "store_import_zotero", "store_tag_suggestions", "store_tag_plan", "store_duplicates", "store_find_duplicates_for", "store_merge_suggestions", "benchmark_", "web_read_page", "review_import", "review_link_library", "review_db_runs", "review_search_runs", "store_structure_hint", "web_landing_page", "store_full_text_add", "store_full_text_primary", "store_full_text_capture",
     // std-B: importing a citation-searching round; the retraction check of included studies.
     "review_chase_import", "review_conduct_retractions",
     // std-D: the replication bundle, the advanced synthesis and moving a review in.
     "review_bundle", "review_synthesis", "review_migrate"];
 
 /// Exceptions to the prefixes: quick despite their family.
-const QUICK: &[&str] = &["feeds_subscriptions", "feeds_from_library", "feeds_arxiv_categories", "store_zotero_progress", "store_zotero_status", "store_zotero_location", "store_zotero_plugin_status", "begin_pdfjs_companion_managed", "web_search_cancel", "db_estimate_cancel", "store_duplicates_summary", "store_md_export_status", "store_md_export_config", "store_md_export_preview", "store_md_export_restore", "store_file_mirror_config", "store_autoexport_targets"];
+const QUICK: &[&str] = &["feeds_subscriptions", "feeds_from_library", "feeds_arxiv_categories", "store_zotero_progress", "store_zotero_status", "store_zotero_location", "store_zotero_plugin_status", "begin_pdfjs_companion_managed", "web_search_cancel", "db_estimate_cancel", "store_duplicates_summary", "store_md_export_status", "store_md_export_config", "store_md_export_preview", "store_md_export_restore", "store_autoexport_targets"];
 
 pub fn is_slow(command: &str) -> bool {
     let command = crate::backend::inbox_commands::canonical(command);
@@ -268,6 +266,11 @@ mod tests {
         assert!(is_slow("review_import_file") && !is_slow("review_record"));
         // Settings read the mirror's state at once; turning it on syncs.
         assert!(!is_slow("store_file_mirror_config") && is_slow("store_file_mirror") && is_slow("store_file_mirror_run"));
+        // The library's file commands and files' own keep the classes the tables gave them, from
+        // their manifests now.
+        assert!(is_slow("store_file_rename_apply") && is_slow("workspace_scan_linked_folder") && !is_slow("store_file_naming"));
+        assert_eq!((resolve("store_file_mirror_run", None), resolve("workspace_scan_linked_folder", None), resolve("store_file_naming", None)), (Class::Background, Class::Background, Class::Foreground));
+        assert_eq!((resolve("file_text_save", None), resolve("file_terminal_input", None), resolve("file_terminal_poll", None), resolve("store_linked_sync", None), resolve("file_text_read", None)), (Class::Interactive, Class::Interactive, Class::Visible, Class::Background, Class::Foreground));
     }
 
     #[test]

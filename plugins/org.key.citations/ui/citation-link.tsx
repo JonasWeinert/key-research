@@ -31,7 +31,7 @@ export function CitationLinkHost({invoke,workspaceId}:{invoke:Invoke;workspaceId
     const current = generation.current;
     setBusy(true); setError(undefined);
     try {
-      const mover = seam<SourceMover>('org.key.files.sourceMove');
+      const mover = seam<SourceMover>('org.key.library.sourceMove');
       if (!mover) throw new Error('Adding sources is not available');
       const result = await mover.moveSource(workspaceId,resolution.candidate,{kind:'citation-link',label:'A shared citation',url:resolution.publicId});
       if (current !== generation.current) return;

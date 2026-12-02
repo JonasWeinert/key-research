@@ -17,7 +17,7 @@ const WORKS = "org.key.library.works";
 const ANNOTATIONS = "org.key.library.annotations";
 const CITATIONS = "org.key.citations.copy";
 const NOTES = "org.key.notes.editing";
-const FILES = "org.key.files.sourceMove";
+const SOURCE_MOVE = "org.key.library.sourceMove";
 const PDF_FIND = "org.key.pdf.find";
 
 const off = (area: string): never => {
@@ -67,8 +67,8 @@ export function FloatingWorkCard(props: ComponentProps<CitationsCopy["FloatingWo
 export const openNoteAt: NotesEditing["openNoteAt"] = (...args) => need<NotesEditing>(NOTES, "Notes").openNoteAt(...args);
 
 // Files: a web result into the library (the source move), and how it looks as a source.
-export const addWorkToLibrary: SourceMover["addWorkToLibrary"] = (...args) => need<SourceMover>(FILES, "Files").addWorkToLibrary(...args);
-export const webLookEntry: SourceMover["webLookEntry"] = (...args) => need<SourceMover>(FILES, "Files").webLookEntry(...args);
+export const addWorkToLibrary: SourceMover["addWorkToLibrary"] = (...args) => need<SourceMover>(SOURCE_MOVE, "The library").addWorkToLibrary(...args);
+export const webLookEntry: SourceMover["webLookEntry"] = (...args) => need<SourceMover>(SOURCE_MOVE, "The library").webLookEntry(...args);
 
 // PDF: Find PDF for a source just added.
 export const findPdfAfterAdd: PdfFinder["findPdfAfterAdd"] = async (...args) => seam<PdfFinder>(PDF_FIND)?.findPdfAfterAdd(...args);

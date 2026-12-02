@@ -1,9 +1,12 @@
-// Types and small helpers for the library's hygiene commands (key-store journal.rs,
-// duplicates.rs, refresh.rs and retractions.rs through the host's hygiene.rs): undo and
-// redo, batch edits, duplicates and merging, metadata updates and retraction notices.
+// Types and small helpers for the library's hygiene (key-store journal.rs, duplicates.rs,
+// refresh.rs and retractions.rs): undo and redo, batch edits, duplicates and merging, and the
+// field changes and retraction flags lookups store on sources. The lookups, updates and
+// retraction checks themselves are org.key.metadata's (the seam `org.key.metadata.lookups`).
 import { useEffect, useState } from "react";
 import type { Invoke, Source } from "./library-api";
 import { libraryAction } from "./actions-library";
+import { useSeam } from "./contributions/seams";
+import type { MetadataLookups } from "../../../../../../plugins/org.key.metadata/ui/api";
 
 export interface JournalEntry {
   seq: number;
@@ -91,31 +94,10 @@ export interface RetractionSummary {
   items: { id: string; title: string; kind: string; notice?: string | null; flaggedAt?: number | null; retracted: boolean }[];
 }
 
-/** A source flagged as retracted (or under an expression of concern) the user has not dismissed. */
-export function retractionOf(source: Pick<Source, "retracted"> & { retractionKind?: string | null; retractionDismissed?: number | null }) {
-  if (source.retractionDismissed) return undefined;
-  if (source.retracted === 1) return source.retractionKind === "withdrawal" ? "Withdrawn" : "Retracted";
-  if (source.retractionKind === "withdrawal") return "Withdrawn";
-  if (source.retractionKind === "expression_of_concern") return "Expression of concern";
-  return undefined;
-}
-
-export const NOTICE_LABEL: Record<string, string> = {
-  retraction: "Retraction notice",
-  withdrawal: "Withdrawal notice",
-  expression_of_concern: "Expression of concern",
-  correction: "Correction",
-  erratum: "Erratum",
-  corrigendum: "Corrigendum",
-  partial_retraction: "Partial retraction",
-};
-
-/** Undo or redo the latest library operation; answers the toast text ("Undo: Tag 14 sources"). */
-export async function stepJournal(invoke: Invoke, workspaceId: string, undo: boolean): Promise<string | undefined> {
-  const result = await libraryAction(undo ? "history.undo" : "history.redo", { workspaceId });
-  if (!result.entry) return undo ? "Nothing to undo" : "Nothing to redo";
-  return `${undo ? "Undo" : "Redo"}: ${result.entry.label}`;
-}
+// Shown wherever a source is (lists, citations, notes): the shell's (library-api.ts).
+export { NOTICE_LABEL, retractionOf } from "./library-api";
+// The journal's step is the library actions' (actions-library.ts).
+export { stepJournal } from "./actions-library";
 
 /** A field value as one line of text. */
 export function valueText(value: unknown): string {
@@ -131,11 +113,14 @@ export function valueText(value: unknown): string {
   return String(value);
 }
 
-/** Duplicate and retraction counts for the status bar, polled gently while the library shows. */
+/** Duplicate and retraction counts for the status bar, polled gently while the library shows
+ *  (retraction counts only while org.key.metadata is on). */
 export function useHygiene(invoke: Invoke, workspaceId: string, active: boolean, refreshKey: unknown) {
   const [duplicates, setDuplicates] = useState<{ count: number; exactGroups?: number; exactRemovable?: number }>();
   const [retractions, setRetractions] = useState<RetractionSummary>();
+  const lookups = useSeam<MetadataLookups>("org.key.metadata.lookups");
   useEffect(() => {
+    if (!lookups) setRetractions(undefined);
     if (!active) return;
     let live = true;
     let soon: ReturnType<typeof setTimeout> | undefined;
@@ -148,7 +133,7 @@ export function useHygiene(invoke: Invoke, workspaceId: string, active: boolean,
           if (d.pending) soon = setTimeout(load, 3000);
         })
         .catch(() => {});
-      void libraryAction("metadata.retraction.list", { workspaceId }).then((r) => live && setRetractions(r)).catch(() => {});
+      void lookups?.action("metadata.retraction.list", { workspaceId }).then((r) => live && setRetractions(r)).catch(() => {});
     };
     load();
     const timer = setInterval(load, 20_000);
@@ -157,6 +142,7 @@ export function useHygiene(invoke: Invoke, workspaceId: string, active: boolean,
       clearInterval(timer);
       clearTimeout(soon);
     };
-  }, [invoke, workspaceId, active, refreshKey]);
-  return { duplicates, retractions, reload: () => void libraryAction("metadata.retraction.list", { workspaceId }).then(setRetractions).catch(() => {}) };
+  }, [invoke, workspaceId, active, refreshKey, lookups]);
+  const reload = () => void lookups?.action("metadata.retraction.list", { workspaceId }).then(setRetractions).catch(() => {});
+  return { duplicates, retractions, reload, markSeen: () => void lookups?.action("metadata.retraction.markSeen", { workspaceId }).then(reload) };
 }

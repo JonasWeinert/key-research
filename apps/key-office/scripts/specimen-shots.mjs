@@ -17,7 +17,7 @@ const builds = [
   ['action-specimen.vite.config.ts', '/tmp/key-action-specimen'],
 ];
 const runners = [
-  resolve(repo, 'plugins/org.key.media/specimen/media-specimen.cjs'), resolve(electron, 'scripts/check-files-specimen.cjs'), resolve(office, 'scripts/keyboard-specimen.cjs'),
+  resolve(repo, 'plugins/org.key.media/specimen/media-specimen.cjs'), resolve(repo, 'plugins/org.key.files/specimen/files-specimen.cjs'), resolve(office, 'scripts/keyboard-specimen.cjs'),
   resolve(office, 'scripts/citation-specimen.cjs'), resolve(office, 'scripts/web-specimen.cjs'), resolve(repo, 'sites/cite/specimen.mjs'),
   resolve(office, 'extensions/key-browser/test/specimen.mjs'), resolve(office, 'extensions/key-browser/test/extension-insert.test.mjs'),
   resolve(office, 'scripts/action-specimen.cjs'),

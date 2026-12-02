@@ -16,6 +16,7 @@ import { ITEM_TYPES, type Collection, type Facet, type Invoke, type Source } fro
 import type { PropertyDefinition } from "./PropertySheets";
 import { stepJournal, type BatchEdit } from "./library-hygiene";
 import type { ReadingStatus, ReadingUi } from "../../../../../../plugins/org.key.reading/ui/api";
+import type { MetadataLookups } from "../../../../../../plugins/org.key.metadata/ui/api";
 import { libraryChanged, onLibraryChanged } from "./library-nav";
 import { findPdfs, useFindPdfRun, cancelFindPdfs, wantsPdf } from "./find-pdf";
 import { FindPdfResultsList } from "./find-pdf-results";
@@ -189,6 +190,8 @@ function LibrarySelection({
   const allStarred = !!overview && overview.starred === total;
   // The reading status control is the reading list's (org.key.reading; none while it is off).
   const reading = useSeam<ReadingUi>("org.key.reading.status");
+  // Look up, Refresh metadata… and Check retractions are org.key.metadata's.
+  const lookups = useSeam<MetadataLookups>("org.key.metadata.lookups");
   const status: ReadingStatus | undefined = overview ? (overview.unread === total ? "unread" : overview.reading === total ? "reading" : overview.read === total ? "read" : undefined) : undefined;
   const editable = definitions.filter((d) => d.type === "text" || d.type === "number" || d.type === "select" || d.type === "boolean");
   // Sources Find PDFs works on: no file, or a saved web page without its PDF yet.
@@ -370,29 +373,29 @@ function LibrarySelection({
                   disabled={!withoutFile || !!pdfRun?.running}
                   onClick={() => void findPdfsHere()}
                 />
-                <ActionButton icon="sync" label="Refresh metadata…" title="Compare with the sources' identifiers and choose what to update" onClick={() => onMetadata(ids)} />
-                <ActionButton
+                {lookups && <ActionButton icon="sync" label="Refresh metadata…" title="Compare with the sources' identifiers and choose what to update" onClick={() => onMetadata(ids)} />}
+                {lookups && <ActionButton
                   icon="globe"
                   label="Look up"
                   title="Look the selection up in OpenAlex: authors, journal, topics, funding and citations"
                   onClick={() =>
                     void attempt("Looking up…", async () => {
-                      const count = await libraryAction("metadata.enrich", { ids, workspaceId });
+                      const count = await lookups.action("metadata.enrich", { ids, workspaceId });
                       return `Looking up ${plural(count, "source")} in OpenAlex`;
                     })
                   }
-                />
-                <ActionButton
+                />}
+                {lookups && <ActionButton
                   icon="warning"
                   label="Check retractions"
                   onClick={() =>
                     void attempt("Checking for retractions…", async () => {
-                      const r = await libraryAction("metadata.retraction.check", { workspaceId, ids });
+                      const r = await lookups.action("metadata.retraction.check", { workspaceId, ids });
                       onRetractionsChecked();
                       return r.flagged ? `${r.flagged} of ${r.checked} flagged as retracted` : `Checked ${r.checked}: no retractions`;
                     })
                   }
-                />
+                />}
                 {actionButtons("metadata")}
               </div>
               <FindPdfResultsList invoke={invoke} workspaceId={workspaceId} />

@@ -100,7 +100,7 @@ it("leaves Home and previews working without notes, and links to notes read as t
 });
 
 it("keeps a Markdown file editable as Markdown while notes is off, its text unchanged", async () => {
-  const { default: MarkdownFileEditor } = await import("../../../apps/key-office/apps/key/src/renderer/files/MarkdownFileEditor");
+  const { default: MarkdownFileEditor } = await import("../../../plugins/org.key.files/ui/MarkdownFileEditor");
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);

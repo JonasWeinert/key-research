@@ -99,7 +99,7 @@ page("org.key.search", "workspace", 1, { id: "indexing", label: "Indexing & look
 // org.key.bibtex's (automatic exports); it hides only while both are off.
 page("org.key.library", "workspace", 2, { id: "citations", label: "Citations & export", icon: "upload", keywords: "citation style override bibtex biblatex ris csl json csv citekey citation keys pattern auto-export overleaf latex pandoc" }, undefined, true);
 page("org.key.library", "workspace", 2, { id: "markdown", label: "Markdown export", icon: "fileMarkdown", keywords: "obsidian logseq vault highlights annotations notes template front matter yaml sync pandoc" });
-page("org.key.files", "workspace", 2, { id: "files", label: "Files", icon: "doc", keywords: "file names rename rules template mirror folder hard links finder devonthink ipad drag" });
+page("org.key.library", "workspace", 2, { id: "files", label: "Files", icon: "doc", keywords: "file names rename rules template mirror folder hard links finder devonthink ipad drag" });
 // Packages add their own pages (plugins/<id>/ui): org.key.citations' "Citations" (after Workspaces),
 // org.key.feeds's "Feeds & alerts", org.key.web's
 // "Web & browser" (after Privacy & network), org.key.ai's "AI assistant" (after Services & API keys).

@@ -2,7 +2,7 @@
 import { expect, it, vi } from "vitest";
 import { CommandRegistry } from "./registry";
 import { activeSurface, registerSurfaceCommands } from "./surface-commands";
-import { fileCommands } from "../files/commands";
+import { fileCommands } from "../../../../../../../plugins/org.key.files/ui/commands";
 it("shares command ids across tabs, inherits parent actions and retains the palette target", async () => {
   const registry = new CommandRegistry(), first = document.createElement("section"), second = document.createElement("section"), inner = document.createElement("div"), palette = document.createElement("div");
   first.tabIndex = second.tabIndex = inner.tabIndex = palette.tabIndex = 0; palette.className = "kx-palette";

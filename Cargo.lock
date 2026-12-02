@@ -2600,13 +2600,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "key-scholar-access"
-version = "0.1.0"
-dependencies = [
- "url",
-]
-
-[[package]]
 name = "key-semantic-search"
 version = "0.1.0"
 dependencies = [

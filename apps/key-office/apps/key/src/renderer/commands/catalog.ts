@@ -6,14 +6,15 @@ import type { Command } from "../Palette";
 import { manifestDefaults } from "../contributions/keybindings";
 const platformKeys = (...keys: string[]) => ({ mac: keys, windows: keys, linux: keys });
 /** The shell's own default keys; plugins declare theirs in their manifests
- *  (`contributes.keybindings`, contributions/keybindings.ts): canvas's New canvas is ⌘⌥C there, notes' New note ⌘⌥N. */
+ *  (`contributes.keybindings`, contributions/keybindings.ts): canvas's New canvas is ⌘⌥C there, notes' New note ⌘⌥N,
+ *  citations' Copy reference ⌘⇧C and Copy in-text citation ⌘⇧A. */
 export const COMMAND_DEFAULTS: Record<string, Partial<CommandSpec>> = {
   "quick-open": { category: "Find", keys: platformKeys("Mod+p"), allowInInput: true },
   palette: { category: "Find", keys: platformKeys("Mod+k"), allowInInput: true },
   search: { category: "Find", keys: platformKeys("Mod+Shift+f"), allowInInput: true },
   "copy-link": { category: "Selection", keys: platformKeys("Mod+l") },
-  "copy-citation": { category: "Selection", keys: platformKeys("Mod+Shift+c") },
-  "copy-in-text": { category: "Selection", keys: platformKeys("Mod+Shift+a") },
+  "copy-citation": { category: "Selection" },
+  "copy-in-text": { category: "Selection" },
   "send-to": { category: "Selection", keys: platformKeys("Mod+Shift+s") },
   "selection.inspect": { category: "Selection" },
   "selection.open-beside": { category: "Selection", keys: platformKeys("Alt+Enter") },

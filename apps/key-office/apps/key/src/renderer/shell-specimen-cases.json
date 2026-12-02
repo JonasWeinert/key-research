@@ -135,6 +135,28 @@
     "selector": "[data-content-view=\"v1\"]",
     "text": "Recently read"
   },
+  "shell-files-800": {
+    "selector": "[data-content-view=\"v1\"]",
+    "text": "Participants: 48 adults",
+    "width": 800,
+    "steps": [
+      {
+        "waitText": "README.md"
+      },
+      {
+        "settle": 300
+      }
+    ]
+  },
+  "shell-files": {
+    "selector": "[data-content-view=\"v1\"]",
+    "text": "Participants: 48 adults",
+    "steps": [
+      {
+        "waitText": "README.md"
+      }
+    ]
+  },
   "shell-activity-bar": {
     "selector": ".kx-activity-bar",
     "text": "",

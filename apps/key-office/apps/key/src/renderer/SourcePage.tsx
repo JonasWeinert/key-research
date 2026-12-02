@@ -30,6 +30,7 @@ import { RelatedSources } from "./related-sources";
 import type { ReadingUi } from "../../../../../../plugins/org.key.reading/ui/api";
 import { Passthrough, useSeam } from "./contributions/seams";
 import type { FeedsFollow } from "../../../../../../plugins/org.key.feeds/ui/api";
+import type { MetadataLookups } from "../../../../../../plugins/org.key.metadata/ui/api";
 import { setItemDrag } from "./item-links";
 import { itemAttrs } from "./item-ui";
 import { readAppearance } from "./page-appearance";
@@ -119,6 +120,8 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
   // shows the source plainly with "Open with Media".
   const media = useSeam<MediaSources>("org.key.media.sources");
   const feeds = useSeam<FeedsFollow>("org.key.feeds.follow");
+  // Lookups are org.key.metadata's: while it is off the page shows what was found, asks nothing.
+  const lookups = useSeam<MetadataLookups>("org.key.metadata.lookups");
   const [source, setSource] = useState<Source>();
   const [notes, setNotes] = useState<Note[]>([]);
   const [highlights, setHighlights] = useState<Highlight[]>([]);
@@ -237,7 +240,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
     void loadSource();
     void loadGraph();
     // Cached counts (citations, FWCI) are fetched again when old; the host decides.
-    void libraryAction("metadata.metrics.get", { id: sourceId, workspaceId })
+    void lookups?.action("metadata.metrics.get", { id: sourceId, workspaceId })
       .then((s) => {
         if (!s) return;
         setSource(s);
@@ -248,7 +251,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
     void loadHighlights();
     void libraryAction("library.collection.list", { workspaceId }).then(setCollections).catch(() => {});
     void libraryAction("library.source.facets", { workspaceId }).then((f) => setTagSuggestions(f.tags)).catch(() => {});
-  }, [invoke, workspaceId, sourceId, loadSource, loadGraph, loadHighlights]);
+  }, [invoke, workspaceId, sourceId, loadSource, loadGraph, loadHighlights, lookups]);
   // While OpenAlex is being asked, the page follows the lookup.
   const looking = source?.enrichStatus === "requested" || source?.enrichStatus === "pending";
   useEffect(() => {
@@ -459,7 +462,8 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
   const enrich = async () => {
     setError("");
     try {
-      await libraryAction("metadata.enrich", { ids: [sourceId], workspaceId });
+      if (!lookups) return;
+      await lookups.action("metadata.enrich", { ids: [sourceId], workspaceId });
       await loadSource();
     } catch (e) {
       setError(String(e));
@@ -553,7 +557,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
               icon={(key === "containerTitle" || key === "publisher") && source[key] && venueIcon(source, key === "publisher" ? "publisher" : "container") ? <ContainerIcon source={source} role={key === "publisher" ? "publisher" : "container"} /> : undefined}
               onCommit={(value) => void save({ [key]: kind === "number" ? (value === "" ? null : Number(value)) : value })} />
           ))}
-          <ResearchRows source={source} graph={graph} onEnrich={() => void enrich()} />
+          <ResearchRows source={source} graph={graph} onEnrich={lookups ? () => void enrich() : undefined} />
           {zoteroMarks && isZoteroSource(source) && (
             <div className="kx-field-row kx-page-chips kx-research-row" data-research="Zotero">
               <span>Zotero</span>
@@ -846,13 +850,13 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
               {!hasPdf && canFindPdf && <button onClick={() => void findPdf()}>Find PDF</button>}
               {!source.filePath && (source.doi || source.url) && <button onClick={() => void saveWebPage()}>Save web page</button>}
               {source.filePath && <button onClick={() => void shellUi.revealPath(source.filePath!)}>Show in Finder</button>}
-              <button onClick={() => void enrich()}>Look up in OpenAlex</button>
+              {lookups && <button onClick={() => void enrich()}>Look up in OpenAlex</button>}
               {source.openalexId && feeds && (
                 <button onClick={() => void feeds.follow(workspaceId, "citing", `Citing “${(source.title || "Untitled").slice(0, 80)}”`, { sourceId }).catch((e) => setError(String(e)))}>Alert me to new citations</button>
               )}
-              <button onClick={() => setUpdating("lookup")}>Update metadata…</button>
-              {source.doi && (
-                <button onClick={() => void libraryAction("metadata.retraction.check", { ids: [sourceId], workspaceId }).then(() => void loadSource())}>Check for retraction</button>
+              {lookups && <button onClick={() => setUpdating("lookup")}>Update metadata…</button>}
+              {lookups && source.doi && (
+                <button onClick={() => void lookups.action("metadata.retraction.check", { ids: [sourceId], workspaceId }).then(() => void loadSource())}>Check for retraction</button>
               )}
               <button onClick={reindex}>Re-index</button>
             </div>
@@ -1101,7 +1105,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
 
 /** What OpenAlex knows of a source, as rows among its properties: each value filters the
  * library (topics open their popover), the counts say when they were fetched. */
-function ResearchRows({ source, graph, onEnrich }: { source: Source; graph?: SourceGraph; onEnrich: () => void }) {
+function ResearchRows({ source, graph, onEnrich }: { source: Source; graph?: SourceGraph; onEnrich?: () => void }) {
   const row = (label: string, children: ReactNode) => (
     <div className="kx-field-row kx-page-chips kx-research-row" data-research={label}>
       <span>{label}</span>
@@ -1168,7 +1172,8 @@ function ResearchRows({ source, graph, onEnrich }: { source: Source; graph?: Sou
             </span>
           )),
         )}
-      {row(
+      {/* With Metadata off and nothing found, there is nothing to say or offer here. */}
+      {(onEnrich || looking || source.openalexId || provenance || status === "not_found" || status === "failed") && row(
         "OpenAlex",
         <span className="kx-enrich-line">
           {looking ? (
@@ -1180,13 +1185,13 @@ function ResearchRows({ source, graph, onEnrich }: { source: Source; graph?: Sou
               </a>
               {provenance}
               <span>looked up {fetchedAgo(source.enrichedAt)}</span>
-              <button onClick={onEnrich}>Look up again</button>
+              {onEnrich && <button onClick={onEnrich}>Look up again</button>}
             </>
           ) : (
             <>
               {provenance}
               {status === "not_found" ? <span>Not found</span> : status === "failed" ? <span title={source.enrichError}>Lookup failed</span> : null}
-              <button onClick={onEnrich}>{status ? "Try again" : "Look up"}</button>
+              {onEnrich && <button onClick={onEnrich}>{status ? "Try again" : "Look up"}</button>}
             </>
           )}
         </span>,
