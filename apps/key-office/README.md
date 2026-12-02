@@ -6,10 +6,13 @@ The npm workspace Key's desktop app builds in. It holds:
 |---|---|
 | `apps/key` (`@key/electron`) | The Key app: Electron main process, preload, React interface and smokes. See its [README](apps/key/README.md). |
 | `packages/design-system` (`@key/design-system`) | Key's controls and `--key-ui-*` variables, adapted from beUI (MIT). |
-| `packages/docx-ui` (`@key/docx-ui`) | The DOCX editor's UI: canvas, ribbon, dialogs, panes, citations. Its engine is `key-office-host` (`crates/key-office`); `npm run dev -w @key/docx-ui` runs it in a browser harness ([dev/README.md](packages/docx-ui/dev/README.md)). |
 | `tools/` | `gen-third-party-notices.mjs` (the app's acknowledgements) and `check-theme-colors.mjs`. |
 
 The PDF reader the app hosts lives in `../../plugins/org.key.pdf/ui/reader` and is aliased as `@key-reader`.
+The document editors are org.key.office's: `@key/docx-ui`, `@key/pptx-ui` and `@key/office-kit` live in
+`../../plugins/org.key.office/ui` (aliased like the reader; their engine is `key-office-host`,
+`plugins/org.key.office/crates/key-office`); `npm run dev:docx -w @key/electron` and `dev:pptx` run
+them in a browser harness ([dev/README.md](../../plugins/org.key.office/ui/docx-ui/dev/README.md)).
 
 ```sh
 npm install

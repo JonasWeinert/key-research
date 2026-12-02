@@ -5,7 +5,7 @@ documents it works on, JSON Schema for its parameters and its result. The editor
 headless CLI runs them now, and an MCP server or Key's local API can expose them later without
 logic of their own: every surface lists the same catalogue and runs the same code.
 
-- **Rust** (`crates/key-office/actions`, crate `key-office-actions`): the document actions. They
+- **Rust** (`plugins/org.key.office/crates/key-office/actions`, crate `key-office-actions`): the document actions. They
   are composed from the office host's protocol (docs/office/host-protocol.md) — `doc.*`,
   `cmd.run`/`cmd.runSteps` on WordCraft's and DeckCraft's registries, `query`, `slides.*`,
   `cite.*` — through the router's in-process `Client`, so an action does exactly what the
@@ -13,7 +13,7 @@ logic of their own: every surface lists the same catalogue and runs the same cod
   goes to the app as a `doc.patch` event, before the action's own answer. Actions don't depend on
   UI state: they name their places (anchors, slides, shapes) and put the selection there
   themselves (an action that edits leaves the caret where it edited, as an edit by hand would).
-- **Key's main process** (`apps/key/src/main/office-actions.ts`): the actions that need Key's
+- **Key's main process** (`plugins/org.key.office/main/office-actions.ts`): the actions that need Key's
   library — formatting is Key's job (key-cite in key-desktop-host) — composed from the host's and
   `store_cite_render`, in the same shape. The UI calls the whole registry through
   `bridge().officeAction(name, params)` / `bridge().officeActions(kind?)`
@@ -137,7 +137,7 @@ Notes on some:
 - `document.info` names both kinds' properties alike (`title`, `subject`, `author`, `keywords`,
   `category`, `comments`, `created`, `modified`, `lastModifiedBy`; a Word document's `creator` and
   `description` are `author` and `comments`), and counts a deck's words on its slides and in its
-  notes as Key's Info does (`count_words`). The inspector's Info (renderer/office/DocumentInfo.tsx)
+  notes as Key's Info does (`count_words`). The inspector's Info (plugins/org.key.office/ui/DocumentInfo.tsx)
   reads and writes through `document.info` and `document.setProperties`.
 - `document.export` writes the copy itself (atomically) and refuses the document's own file: a
   Word document's PDF is WordCraft's PDF writer, other copies the engines' encoders; decks take
@@ -178,7 +178,7 @@ back-end as a host command or query (as `anchor.select`, `anchor.resolve`, `text
 `query.text` were for DOCX), not to the action. `lib.rs`'s test checks every spec's shape;
 `tests/actions.rs` runs the actions on real engines (a Word document made in the test, the PPTX
 back-end's `basic.pptx`, the DOCX citation fixtures), and `host/tests/cli.rs` the CLI. An action
-that needs Key's library goes in `main/office-actions.ts` instead, in the same shape
+that needs Key's library goes in Office's `main/office-actions.ts` instead, in the same shape
 (`office-actions.test.ts`).
 
 ## Later: MCP and the local API
