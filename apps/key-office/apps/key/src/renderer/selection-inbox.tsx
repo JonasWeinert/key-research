@@ -12,7 +12,7 @@ import { Icon } from "./icons";
 import type { Invoke } from "./library-api";
 import { bridge } from "./library-api";
 import { chooseCollections } from "./add-from-source";
-import { cancelFindPdfs, findPdfs, useFindPdfRun } from "./find-pdf";
+import { pdfFinder, useFindPdfRun, usePdfFinder } from "./pdf-finder";
 import { inboxChanged as feedsChanged } from "./inbox-events";
 import type { InboxItem } from "./inbox-events";
 import { libraryChanged } from "./library-nav";
@@ -61,6 +61,8 @@ export function InboxSelection({ invoke, workspaceId, ids, loaded, onTriage, onD
   const { notice, setNotice, say, attempt } = useNotice();
   const [findAfter, setFindAfter] = useState(false);
   const pdfRun = useFindPdfRun();
+  // Find PDFs is org.key.pdf's: no button while it is off.
+  const finder = usePdfFinder();
   const stopped = useRef(false);
   const findingHere = useRef(false);
   const addButton = useRef<HTMLDivElement>(null);
@@ -71,8 +73,8 @@ export function InboxSelection({ invoke, workspaceId, ids, loaded, onTriage, onD
       .catch(() => {});
   }, [invoke, workspaceId]);
   useEffect(() => {
-    if (findingHere.current && pdfRun?.running) setNotice({ text: `Finding PDFs ${pdfRun.done} of ${pdfRun.total} · ${pdfRun.found} found`, tone: "busy", stop: cancelFindPdfs });
-  }, [pdfRun]);
+    if (findingHere.current && pdfRun?.running) setNotice({ text: `Finding PDFs ${pdfRun.done} of ${pdfRun.total} · ${pdfRun.found} found`, tone: "busy", stop: finder?.cancelFindPdfs });
+  }, [pdfRun]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const n = ids.length;
   const total = overview?.total ?? n;
@@ -158,11 +160,12 @@ export function InboxSelection({ invoke, workspaceId, ids, loaded, onTriage, onD
             .catch((e) => say(errorText(e), "error"))
       : undefined;
     say(text, "done", undo);
-    if (findAfter && added.length) {
+    const find = pdfFinder();
+    if (find && findAfter && added.length) {
       findingHere.current = true;
       try {
         const byItem = new Map(loaded.map((i) => [i.id, i.work.title]));
-        const result = await findPdfs(invoke, workspaceId, added.map((a) => ({ id: a.sourceId, title: byItem.get(a.itemId) ?? "", filePath: undefined })));
+        const result = await find.findPdfs(invoke, workspaceId, added.map((a) => ({ id: a.sourceId, title: byItem.get(a.itemId) ?? "", filePath: undefined })));
         if (result) say(`${text} · found ${plural(result.found, "PDF")}`, "done", undo);
       } catch (e) {
         say(errorText(e), "error");
@@ -175,7 +178,7 @@ export function InboxSelection({ invoke, workspaceId, ids, loaded, onTriage, onD
   const findPdfsHere = async () => {
     findingHere.current = true;
     try {
-      const result = await findPdfs(invoke, workspaceId, sources.map((s) => ({ ...s, filePath: undefined })));
+      const result = await pdfFinder()?.findPdfs(invoke, workspaceId, sources.map((s) => ({ ...s, filePath: undefined })));
       if (result) say(`Found ${plural(result.found, "PDF")} for ${plural(result.total, "work")}`);
       else setNotice(undefined);
     } catch (e) {
@@ -294,18 +297,18 @@ export function InboxSelection({ invoke, workspaceId, ids, loaded, onTriage, onD
             disabled={!overview || !toAdd.length || notice?.tone === "busy"}
             onClick={() => void addAll()}
           />
-          <ActionButton
+          {finder && <ActionButton
             icon="filePdf"
             label={sources.length ? `Find PDFs (${sources.length.toLocaleString()})` : "Find PDFs"}
             title={sources.length ? "Look for open-access PDFs for those in your library" : "Add them to the library first"}
             disabled={!sources.length || !!pdfRun?.running}
             onClick={() => void findPdfsHere()}
-          />
+          />}
         </div>
-        <label className="kx-selection-check">
+        {finder && <label className="kx-selection-check">
           <input type="checkbox" checked={findAfter} onChange={(e) => setFindAfter(e.target.checked)} />
           Find PDFs after adding
-        </label>
+        </label>}
         {overview && overview.possiblyInLibrary > 0 && (
           <p className="kx-selection-note">
             {plural(overview.possiblyInLibrary, "work")} {overview.possiblyInLibrary === 1 ? "looks" : "look"} like something in your library by title, year and author; {overview.possiblyInLibrary === 1 ? "it is" : "they are"} added too.

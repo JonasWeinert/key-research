@@ -38,6 +38,7 @@ import { SourceListItem, type LibraryWorks } from "../source-list";
 import { AddToInboxButton } from "../inbox-save";
 import { matchLibrary } from "../library-match";
 import { readerLibraryWorks } from "../reader-library-works";
+import { ReferenceAside } from "../ReferenceAside";
 import { addFromSource } from "../add-from-source";
 import { AnnotationText } from "../annotation-text";
 import { highlightUsage } from "../highlight-usage";
@@ -192,7 +193,7 @@ contributeMenu<PaletteContext>(OWNER, { menu: "palette", action: "highlights", t
   run: ({ workspaceId }) => open({ section: "highlights", workspaceId }),
 });
 // Works found elsewhere (database search) are shown and saved with the library's own parts.
-provideSeam<LibraryWorks>(OWNER, "org.key.library.works", { SourceListItem, inboxCollection, AddToInboxButton, matchLibrary, readerLibraryWorks, addFromSource });
+provideSeam<LibraryWorks>(OWNER, "org.key.library.works", { SourceListItem, inboxCollection, AddToInboxButton, matchLibrary, readerLibraryWorks, addFromSource, ReferenceAside });
 
 // `org.key.library.annotations`: a highlight's text and comment, and where it is used, for readers
 // other plugins draw (a saved web page's).

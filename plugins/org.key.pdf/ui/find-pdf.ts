@@ -4,14 +4,14 @@
 // PDF and attaches it. When none can be had that way, the landing page opens in the in-app
 // browser (through the library's proxy when one covers the site), where a PDF captured is
 // attached to the same source.
-import { useEffect, useState, useSyncExternalStore } from "react";
-import { toast } from "./item-actions";
-import { bridge, type Invoke, type Source } from "./library-api";
-import { libraryChanged } from "./library-nav";
-import { openKeySettings } from "./settings-catalog";
-import { workspaceSettings } from "./workspace-settings-api";
+import { useSyncExternalStore } from "react";
+import { toast } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
+import { bridge, type Invoke, type Source } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import { libraryChanged } from "../../../apps/key-office/apps/key/src/renderer/library-nav";
+import { openKeySettings } from "../../../apps/key-office/apps/key/src/renderer/settings-catalog";
+import { workspaceSettings } from "../../../apps/key-office/apps/key/src/renderer/workspace-settings-api";
 import "./find-pdf.css";
-import { shellUi } from "./actions-shell";
+import { shellUi } from "../../../apps/key-office/apps/key/src/renderer/actions-shell";
 
 export interface FindPdfResult {
   status: "attached" | "hasFile" | "browser" | "notFound";
@@ -41,24 +41,20 @@ export const extensionAction = { label: "Set up…", run: () => openKeySettings(
 
 /** The browser Find PDF goes through when the open-access chain has no copy (its name), if one
  * with Key's extension is connected: org.key.access's status action, none while it is off. */
-export function useAccessBrowser(workspaceId: string) {
-  const [browser, setBrowser] = useState<string>();
-  useEffect(() => {
-    const api = bridge();
-    let live = true;
-    const read = () =>
-      void api
-        .action<{ available?: boolean; browsers?: { name: string; connected: boolean }[] }>("access.status.get", { workspaceId })
-        .then((status) => live && setBrowser(status?.available ? status.browsers?.find((b) => b.connected)?.name : undefined))
-        .catch(() => live && setBrowser(undefined));
-    read();
-    const off = api.on("access-changed", read);
-    return () => {
-      live = false;
-      off();
-    };
-  }, [workspaceId]);
-  return browser;
+export function watchAccessBrowser(workspaceId: string, changed: (browser: string | undefined) => void) {
+  const api = bridge();
+  let live = true;
+  const read = () =>
+    void api
+      .action<{ available?: boolean; browsers?: { name: string; connected: boolean }[] }>("access.status.get", { workspaceId })
+      .then((status) => live && changed(status?.available ? status.browsers?.find((b) => b.connected)?.name : undefined))
+      .catch(() => live && changed(undefined));
+  read();
+  const off = api.on("access-changed", read);
+  return () => {
+    live = false;
+    off();
+  };
 }
 /** What Find PDF is doing, for the line shown while it runs. */
 export const findingPdfLabel = (browser?: string) => (browser ? `Looking for the PDF: open access first, then through ${browser} with your library’s access…` : "Looking for a free, legal (open-access) PDF…");
@@ -148,11 +144,8 @@ const set = (next: FindPdfRun | undefined) => {
   emitAll();
 };
 let cancelled = false;
-const subscribe = (l: () => void) => (listeners.add(l), () => void listeners.delete(l));
-
-export function useFindPdfRun() {
-  return useSyncExternalStore(subscribe, () => run);
-}
+export const subscribe = (l: () => void) => (listeners.add(l), () => void listeners.delete(l));
+export const currentRun = () => run;
 /** What the last bulk run left to do: the sources whose publisher's page it landed on. */
 export function useFindPdfResults() {
   return useSyncExternalStore(subscribe, () => results);
@@ -171,13 +164,6 @@ export const wantsPdf = (s: Pick<Source, "filePath"> & { kind?: string }) => !s.
 
 /** Find PDF for each source without a PDF, one after another; never opens the browser. Those
  * that end on their publisher's page are listed (useFindPdfResults) to open one by one. */
-/** `org.key.pdf.find`: finding PDFs for sources, for other plugins (a database search's results). */
-export interface PdfFinder {
-  findPdfs: typeof findPdfs;
-  /** Find PDF for a source just added (a web result's), as the library does after adding. */
-  findPdfAfterAdd: typeof findPdfAfterAdd;
-}
-
 export async function findPdfs(invoke: Invoke, workspaceId: string, sources: (Pick<Source, "id" | "title" | "filePath"> & { kind?: string })[]) {
   if (run?.running) return toast("Finding PDFs already");
   const wanted = sources.filter(wantsPdf);

@@ -758,6 +758,29 @@ merging main, 231 → 216 after (the fifteen metadata entries; none added).
 | The Update metadata sheet is as tall as its content (`.key-ui-root` gave its frame the window's height, capped); "Published in <venue>" instead of "Published since in"; specimen `metadata-update` changed on purpose. Other sheets carry the same full height (`.key-ui-root`); left as they are | done |
 | `docs/api` lacks the package's newer actions (`metadata.cited.fill`, `metadata.work.get`, the two job actions); regenerate with the API reference generator | note |
 
+## Phase 2b: org.key.pdf (core)
+
+Moved (docs/architecture/plugin-packages.md §27): `plugins/org.key.pdf` with the engine's crates
+(`key-pdf-core`, `key-pdf-runtime`, `key-pdfium`, `key-sidecar-store`, and `key-pdf`: the engine
+owner from `backend.rs` and the helper process from `native_process.rs`), the shared reader
+(`ui/reader`, was `apps/key/src`), the renderer's reader, reading mode, reader panel, rail and Find
+PDF (`ui/`), a PDF tab's page (`ui/window.tsx`) and their tests (`tests/`). New: key-plugin's
+`Plugins::call` (binary in and out) and `NativePlugin.helper`; `key_store::pdf` (the engine's
+shapes); the host's `pdf_engine.rs`; seams `org.key.pdf.find` (extended) and
+`org.key.pdf.reading` (+ the reader), `org.key.library.works` (+ `ReferenceAside`). Tests: key-pdf
+lifecycle 2, host `tests/host.rs` 2 (one ported from backend's tests), `tests/disable.test.tsx` 4;
+the moved crates' tests (61, 35, 5, 25), the host's (261), the Tauri app's (22 files, 105).
+Layer baseline 216 → 212 (Rust) → 209 after merging main → 193 (renderer; none added).
+
+| Item | Status |
+|---|---|
+| The reader's raw page commands (`native_*`) stay host commands owned by the package, refused by name while off, not typed actions (per frame, binary): recorded in plugin-packages.md §27 (lead's decision) | done |
+| The old Tauri app (`apps/key`) now builds its source from `plugins/org.key.pdf/ui/reader` (`apps/key/reader-source.ts`, tsconfig paths); it typechecks, builds and passes its tests. Candidate for removal (deleting needs the user's OK) | decide |
+| The reader's companion, disposable PDFs, reflow and the legacy library's extraction stay the host's orchestration, asking the engine through `pdf_engine`; the extraction helper now writes a sidecar the host imports | done |
+| `scheduler_host.rs` still maps the `native_` command family to org.key.pdf for its ledger (its test uses `native_x`); the commands' classes are the manifest's | note |
+| `reader-analysis.tsx` (search's), `reader-library-works.ts` and `ReferenceAside.tsx` (the library's), `reader-panel.css` and `web-reader-panel.css` (shared with office's references and the citation card) stay where they are; the reader reaches them through seams | decide |
+| A PDF tab's page now loads the plugin index after its first paint (the reader's seams; web's PDF control, missing from PDF tabs since web moved, is back) | done |
+
 ## Verify with the user (signed in, real Chrome or real app)
 
 | Item | Status |

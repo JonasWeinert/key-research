@@ -1,8 +1,8 @@
 import type { CSSProperties, MouseEvent } from "react";
-import { Icon } from "./icons";
-import { Explain } from "./explain";
-import { hintText } from "./help-content";
-import { FIND_PDF_BANNER_HEIGHT } from "../shared/browser-layout";
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
+import { Explain } from "../../../apps/key-office/apps/key/src/renderer/explain";
+import { hintText } from "../../../apps/key-office/apps/key/src/renderer/help-content";
+import { FIND_PDF_BANNER_HEIGHT } from "../../../apps/key-office/apps/key/src/shared/browser-layout";
 import "./find-pdf-banner.css";
 
 /** Main's banner state for a tab Find PDF opened on a publisher's page (main/find-pdf-pages.ts). */

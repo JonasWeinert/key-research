@@ -17,7 +17,7 @@ import { useAnchoredOverlay, type Anchor } from "@key/design-system/anchored";
 import { SegmentedTabs } from "@key-reader/ui/SegmentedTabs";
 import { SelectionMenu, type ReaderMark, type ReaderMarkMenu, type ReaderPassage, type ReaderSelectionActions, type ReaderSelectionMode } from "@key-reader/ui/SelectionMenu";
 import { markAt, paintTextMarks } from "@key-reader/ui/text-marks";
-import { Icon } from "./icons";
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import "./reading-mode.css";
 
 type Rect = number[];

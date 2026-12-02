@@ -822,3 +822,60 @@ and read its progress; nothing of it belongs to a plugin that can be turned off.
   choice, and the sidebar's model line, contributed by search (`renderer/plugins/search.tsx`).
   Their help texts (`model.download`, `model.sources`) are the shell's. All of it stays with AI
   providers off (`settings-search-ai-off` specimen).
+
+## 27. org.key.pdf (core)
+
+Moved: the PDF engine and its libraries into `plugins/org.key.pdf/crates/`: `key-pdf-core`,
+`key-pdf-runtime`, `key-pdfium`, `key-sidecar-store` (`git mv`, still members of the root
+workspace) and the new runtime crate `key-pdf` (`register!`): the engine owner that was in the
+host's `backend.rs` (`engine.rs`) and its supervised helper process (`process.rs`, the host's
+`native_process.rs`). The shared reader (the old Tauri app's `apps/key/src`) is the package's
+`ui/reader` (`@key-reader` points there; the Tauri app builds and tests it from there through
+`apps/key/reader-source.ts`). The renderer's reader (`PdfReader`, `ReadingMode`, `ReaderPanel`,
+`PdfRail`, `reader-chrome`, `reading-preference`), Find PDF (`find-pdf`, `find-pdf-results`,
+`FindPdfBanner`) with their stylesheets are `ui/`; `renderer/plugins/pdf.tsx` is `ui/index.tsx`; a
+PDF tab's page is `ui/window.tsx` (`renderer/pdf.html`, the shell's native view, loads it); their
+tests are `tests/`.
+
+**The split.** The OS's native interfaces stay the kernel's (the window, the native view a PDF tab
+draws in and its frame, `ui.content.setFrame`; files, dialogs, printing). The engine is a library
+(PDFium and Key's code over it) and lives in the package. It runs as before in a helper process
+(`--key-interactive-pdf-helper`, started by the host binary: `NativePlugin.helper`, new in
+key-plugin, lets a package claim its own helper argument) and the extraction helper
+(`--key-preprocess-helper INPUT OUTPUT`) now writes a sidecar that the host imports into the
+library (`import_native_extraction`), instead of writing the library itself.
+
+**Seams.** The engine's shapes are key-store's (`key_store::pdf`: the page, text, search and
+analysis DTOs, `EngineRequest`/`EngineReply` and their frame). The host reaches the engine through
+the package's `pdf_engine` command (`key_plugin::Plugins::call`, new: bytes in, JSON or bytes out;
+`crates/key-desktop-host/src/pdf_engine.rs`): the reader's companion (references, analysis),
+disposable and web PDFs, reflow, the legacy library's extraction and search's fallback text all
+ask it. Search indexes PDFs with its own layout analysis and asks the engine only for that
+fallback; review's full texts and marks, metadata's PDF address, access, the reading list's page
+progress, media and notes embeds and the extension's PDF capture reach PDF through the library's
+rows (annotations stay in key-store's shared `annotations` table, `library_*_annotations` stay the
+library's) or the shell's native view, never the package's files. Renderer: `org.key.pdf.find`
+(`ui/api.ts`: Find PDF for one source or many, the bulk run as a store, the extension hint, the
+results list; the library's pages reach it through the shell's `renderer/pdf-finder.ts`) and
+`org.key.pdf.reading` (reading mode, the Find PDF banner, the reader itself, lazily). The reader
+reaches the library (`org.key.library.works`: the cited works, `ReferenceAside` (new), adding a
+cited work; `org.key.library.annotations`: a highlight's uses) and search
+(`org.key.search.text`: the analysis status) through `ui/deps.tsx`. A PDF tab's page loads the
+plugin index after its first paint, so those seams (and web's PDF control, which the tab never had
+since web moved) are there as in the main window.
+
+**The per-frame exception.** The reader's raw page commands (`native_open_buffer`,
+`native_render`, `native_text`, `native_search`, `native_hibernate`, `native_close`,
+`native_cancel_render`) stay host commands, owned and answered by the package
+(`scheduling.commands`: interactive), not typed actions: they run per frame with pixels as binary
+replies, and a typed action's JSON round trip and policy check would cost every frame. They are
+refused by name while PDF is off, like every package command.
+
+Turned off: the engine stops and every page command and `pdf_engine` answer "PDF is turned off in
+Settings › Plugins"; a PDF tab keeps its place and shows "PDF is turned off" with **Open with PDF**
+(turns it on; the reader comes back and reopens the document); PDF sources stay in the library
+with their highlights and annotations, which stay listed and found where search indexed them;
+every Find PDF button, the bulk run, "Find PDFs after adding" and the reader's docked panel go.
+On again, all of it returns. Tests: `crates/key-pdf/tests/lifecycle.rs` (kernel and host),
+`tests/host.rs` (over the real host: page commands through the package, refused while off, the
+extraction sidecar), `tests/disable.test.tsx` (renderer).

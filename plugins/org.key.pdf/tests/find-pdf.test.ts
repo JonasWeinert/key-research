@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EXTENSION_HINT, findPdfMessage, findingPdfLabel, needsExtension, type FindPdfResult } from "./find-pdf";
+import { EXTENSION_HINT, findPdfMessage, findingPdfLabel, needsExtension, type FindPdfResult } from "../ui/find-pdf";
 
 describe("Find PDF's wording", () => {
   it("says the open-access chain alone runs when no browser is connected", () => {

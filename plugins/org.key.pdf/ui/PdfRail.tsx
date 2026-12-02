@@ -4,9 +4,9 @@ import type {
   PdfReaderRailMark,
   PdfReaderRailPosition,
 } from "@key-reader/pdfjs/PdfJsBenchmarkApp";
-import { PreviewRail, type PreviewRailItem } from "./motion/PreviewRail";
+import { PreviewRail, type PreviewRailItem } from "../../../apps/key-office/apps/key/src/renderer/motion/PreviewRail";
 import { useDismiss } from "@key-reader/ui/dismiss";
-import { Icon } from "./icons";
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import "./pdf-rail.css";
 
 interface Stop {

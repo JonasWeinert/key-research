@@ -1,15 +1,13 @@
-import { shellUi } from "./actions-shell";
+import { shellUi } from "../../../apps/key-office/apps/key/src/renderer/actions-shell";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { SidePanel } from "@key-reader/ui/SidePanel";
 import { ReferenceList } from "@key-reader/pdfjs/ReferenceList";
-import { Icon } from "./icons";
-import { AnalysisStatus, working, type AnalysisReport } from "./reader-analysis";
-import { readerLibraryWorks } from "./reader-library-works";
-import { addFromSource } from "./add-from-source";
-import { ReferenceAside } from "./ReferenceAside";
-import "./reader-panel.css";
-import { EmptyState } from "./explain";
-import { FirstUseTip } from "./explain";
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
+import type { AnalysisReport } from "../../../apps/key-office/apps/key/src/renderer/reader-analysis";
+import { AnalysisStatus, ReferenceAside, addFromSource, useReaderLibraryWorks, working } from "./deps";
+import "../../../apps/key-office/apps/key/src/renderer/reader-panel.css";
+import { EmptyState } from "../../../apps/key-office/apps/key/src/renderer/explain";
+import { FirstUseTip } from "../../../apps/key-office/apps/key/src/renderer/explain";
 
 type Invoke = <T>(command: string, args?: Record<string, unknown>, workspaceId?: string) => Promise<T>;
 const shellApi = () =>
@@ -97,9 +95,11 @@ function ReaderReferences({ workspaceId, documentHash, onCount }: { workspaceId:
   // Add to library beside this PDF, in its collections (read when adding).
   const collectionsRef = useLatest(collections);
   const sourceIdRef = useLatest(sourceId);
+  // The library's (org.key.library.works): none while it is off.
+  const readerLibraryWorks = useReaderLibraryWorks();
   const works = useMemo(
     () =>
-      readerLibraryWorks({
+      readerLibraryWorks?.({
         invoke: <T,>(command: string, args?: Record<string, unknown>) => shellApi().invoke<T>(command, args, workspaceId),
         workspaceId,
         open,
@@ -107,7 +107,7 @@ function ReaderReferences({ workspaceId, documentHash, onCount }: { workspaceId:
         addFrom: (work) => addFromSource((command, args, ws) => shellApi().invoke(command, args, ws ?? workspaceId), { workspaceId, sourceId: sourceIdRef.current ?? null }, work),
         origin: async () => ({ sourceId: sourceIdRef.current ?? null, kind: "reader" }),
       }),
-    [workspaceId, open, collectionsRef, sourceIdRef],
+    [readerLibraryWorks, workspaceId, open, collectionsRef, sourceIdRef],
   );
   const references = report
     ? report.references

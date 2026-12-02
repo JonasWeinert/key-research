@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chromeAfterScroll, type ChromeScroll } from "./reader-chrome";
+import { chromeAfterScroll, type ChromeScroll } from "../ui/reader-chrome";
 
 const run = (tops: number[]) => tops.reduce<ChromeScroll>((state, top) => chromeAfterScroll(state, top), { away: false, lastTop: null });
 

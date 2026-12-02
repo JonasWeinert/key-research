@@ -45,6 +45,8 @@ export interface LibraryWorks {
   readerLibraryWorks: typeof import("./reader-library-works").readerLibraryWorks;
   /** Add a work cited in a source, as the library's chooser does. */
   addFromSource: typeof import("./add-from-source").addFromSource;
+  /** What the library has of a reference a reader lists (the PDF reader's references). */
+  ReferenceAside: typeof import("./ReferenceAside").ReferenceAside;
 }
 
 export function SourceListItem({

@@ -2,12 +2,12 @@
 // (no tabs were opened for them), each to open (the tab then shows the Find PDF banner) or to
 // keep as a saved page for its full text.
 import { useState } from "react";
-import { Icon } from "./icons";
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { browseForPdf, clearFindPdfResults, settleFindPdfRow, useFindPdfResults } from "./find-pdf";
-import type { WebReaderSeam } from "../../../../../../plugins/org.key.web/ui/api";
-import { seam } from "./contributions/seams";
-import { hintText } from "./help-content";
-import type { Invoke } from "./library-api";
+import type { WebReaderSeam } from "../../org.key.web/ui/api";
+import { seam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
+import { hintText } from "../../../apps/key-office/apps/key/src/renderer/help-content";
+import type { Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 import "./find-pdf.css";
 
 export function FindPdfResultsList({ invoke, workspaceId }: { invoke: Invoke; workspaceId: string }) {

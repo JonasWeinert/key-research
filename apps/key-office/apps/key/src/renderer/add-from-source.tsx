@@ -19,7 +19,7 @@ import { Icon } from "./icons";
 import { toast } from "./item-actions";
 import { bridge, type AppSettings, type Collection, type Invoke, type Source } from "./library-api";
 import { libraryChanged } from "./library-nav";
-import { findPdfAfterAdd } from "./find-pdf";
+import { pdfFinder } from "./pdf-finder";
 import { workspaceSettings } from "./workspace-settings-api";
 import { cleanCandidate, moveSource, type SourceCandidate, type SourceOrigin } from "./source-move";
 import "./add-from-source.css";
@@ -139,7 +139,7 @@ async function insertWork(invoke: Invoke, workspaceId: string, work: AddWork, co
   // and first author) is that source, filled in from what the context showed; else a new one.
   const out = await moveSource(workspaceId, workCandidate(work), work.from ?? { kind: "reader", label: "a cited work" }, { to: "library", collections });
   const source = out.source ?? (await invoke<Source>("store_source", { id: out.sourceId }, workspaceId));
-  if (out.created && !source.filePath) void findPdfAfterAdd(invoke, workspaceId, source.id);
+  if (out.created && !source.filePath) void pdfFinder()?.findPdfAfterAdd(invoke, workspaceId, source.id);
   return source;
 }
 

@@ -10,7 +10,7 @@ import type { LibraryWorks } from "../../../apps/key-office/apps/key/src/rendere
 import type { CitationsCopy } from "../../../apps/key-office/apps/key/src/renderer/plugins/citations";
 import type { NotesEditing } from "../../org.key.notes/ui/api";
 import type { SourceMover } from "../../../apps/key-office/apps/key/src/renderer/source-move";
-import type { PdfFinder } from "../../../apps/key-office/apps/key/src/renderer/find-pdf";
+import type { PdfFinder } from "../../org.key.pdf/ui/api";
 
 const SEARCH = "org.key.search.text";
 const WORKS = "org.key.library.works";

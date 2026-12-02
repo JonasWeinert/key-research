@@ -1,16 +1,16 @@
-import { useCommands } from "./commands/useCommands";
-import { commandRegistry } from "./commands/registry";
-import { installShortcuts } from "./commands/dispatcher";
-import { currentPlatform } from "./commands/keys";
-import ShortcutHints from "./commands/ShortcutHints";
-import { bridge as appBridge } from "./library-api";
-import { libraryAction } from "./actions-library";
-import { useNavigation } from "./commands/useNavigation";
-import { readerNavigation } from "./commands/reader-navigation";
-import { installVim } from "./commands/navigation";
-import { useKeyboardPreferences } from "./commands/useKeyboardPreferences";
+import { useCommands } from "../../../apps/key-office/apps/key/src/renderer/commands/useCommands";
+import { commandRegistry } from "../../../apps/key-office/apps/key/src/renderer/commands/registry";
+import { installShortcuts } from "../../../apps/key-office/apps/key/src/renderer/commands/dispatcher";
+import { currentPlatform } from "../../../apps/key-office/apps/key/src/renderer/commands/keys";
+import ShortcutHints from "../../../apps/key-office/apps/key/src/renderer/commands/ShortcutHints";
+import { bridge as appBridge } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import { libraryAction } from "../../../apps/key-office/apps/key/src/renderer/actions-library";
+import { useNavigation } from "../../../apps/key-office/apps/key/src/renderer/commands/useNavigation";
+import { readerNavigation } from "../../../apps/key-office/apps/key/src/renderer/commands/reader-navigation";
+import { installVim } from "../../../apps/key-office/apps/key/src/renderer/commands/navigation";
+import { useKeyboardPreferences } from "../../../apps/key-office/apps/key/src/renderer/commands/useKeyboardPreferences";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useSeam } from "./contributions/seams";
+import { useSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
 import PdfJsBenchmarkApp, {
   type PdfJsViewState,
   type PdfReaderChromeState,
@@ -24,20 +24,18 @@ import {
 import "@key-reader/styles.css";
 import "./pdf-reader.css";
 import "./pdf-ui-adapter.css";
-import { Icon } from "./icons";
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { PdfRail } from "./PdfRail";
-import { AnalysisStatus, working, type AnalysisReport } from "./reader-analysis";
-import { writeQuoteClipboard } from "./quote-clipboard";
+import type { AnalysisReport } from "../../../apps/key-office/apps/key/src/renderer/reader-analysis";
+import { AnalysisStatus, ReferenceAside, highlightUsage, useReaderLibraryWorks, working } from "./deps";
+import { writeQuoteClipboard } from "../../../apps/key-office/apps/key/src/renderer/quote-clipboard";
 import { useFloatingChrome } from "./reader-chrome";
-import type { WebPdfInfo, WebReaderSeam } from "../../../../../../plugins/org.key.web/ui/api";
-import { readerLibraryWorks } from "./reader-library-works";
-import { ReferenceAside } from "./ReferenceAside";
-import { highlightUsage } from "./highlight-usage";
+import type { WebPdfInfo, WebReaderSeam } from "../../org.key.web/ui/api";
 import type { HighlightUsage } from "@key-reader/pdfjs/HighlightInfo";
-import { FirstUseTip } from "./explain";
+import { FirstUseTip } from "../../../apps/key-office/apps/key/src/renderer/explain";
 import ReadingMode, { ContentsPopover, TypographyPopover, useTypography, type ReadingModeHandle, type ReadingModeState } from "./ReadingMode";
 import { opensInReadingMode, rememberReadingMode } from "./reading-preference";
-import { couldNot, plainError } from "../shared/plain-error";
+import { couldNot, plainError } from "../../../apps/key-office/apps/key/src/shared/plain-error";
 
 
 type Target = {
@@ -251,10 +249,12 @@ export default function PdfReader() {
   );
   // Add to library from a citation card or a reference: into this window's library, beside
   // this PDF in its collections. A PDF from the web is not in the library, so it offers none.
+  // The library's (org.key.library.works): none while it is off.
+  const readerLibraryWorks = useReaderLibraryWorks();
   const libraryWorks = useMemo(() => {
     const initial = document?.initial;
     const call = bridge().invoke;
-    if (!initial || (initial.web && "url" in initial.web) || !call || !bridge().readerOpenSource) return undefined;
+    if (!readerLibraryWorks || !initial || (initial.web && "url" in initial.web) || !call || !bridge().readerOpenSource) return undefined;
     const sourceId = () =>
       call<{ items: { id: string }[] }>("store_sources", { ids: [initial.source.hash], limit: 1, scope: "all" }).then((found) => found.items[0]?.id ?? null);
     const workspaceId = initial.workspaceId;
@@ -278,7 +278,7 @@ export default function PdfReader() {
           : undefined,
       origin: async () => ({ sourceId: await sourceId(), kind: "reader" }),
     });
-  }, [document]);
+  }, [document, readerLibraryWorks]);
   // A highlight's info card: the notes and canvases that use it, each opening there.
   const usage = useMemo(() => {
     const initial = document?.initial;

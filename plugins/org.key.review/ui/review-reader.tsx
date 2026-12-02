@@ -10,10 +10,10 @@ import PdfJsBenchmarkApp, { type PdfReaderHandle, type ReaderFollowUp, type Read
 import { SelectionMenu } from "@key-reader/ui/SelectionMenu";
 import { findQuote, markAt, paintTextMarks, textMarkStyles } from "@key-reader/ui/text-marks";
 import "@key-reader/styles.css";
-import "../../../apps/key-office/apps/key/src/renderer/pdf-reader.css";
-import "../../../apps/key-office/apps/key/src/renderer/pdf-ui-adapter.css";
-import type { ReadingModeHandle } from "../../../apps/key-office/apps/key/src/renderer/ReadingMode";
-import type { PdfReading } from "../../../apps/key-office/apps/key/src/renderer/plugins/pdf";
+import "../../org.key.pdf/ui/pdf-reader.css";
+import "../../org.key.pdf/ui/pdf-ui-adapter.css";
+import type { ReadingModeHandle } from "../../org.key.pdf/ui/api";
+import type { PdfReading } from "../../org.key.pdf/ui/api";
 import { useSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
 import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import type { ReviewApi } from "./review-api";

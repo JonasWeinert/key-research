@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { railStops } from "./PdfRail";
+import { railStops } from "../ui/PdfRail";
 
 const section = (title: string, page: number, depth = 0) => ({ title, page, depth, top: 0 });
 
