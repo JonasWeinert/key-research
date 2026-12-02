@@ -403,7 +403,12 @@
    *  right edge over that container's full height. Part of the layout, not an overlay. */
   function sidePanel(el, r) {
     if (el.matches(POPUP_ROLE)) return false;
-    if (el.matches(".kx-dock, .kx-dock-inspector, .kx-edge-dock, .kx-agent-dock, [class*=side-panel], [class*=sidepanel]")) return true;
+    if (el.matches(".kx-dock, .kx-dock-inspector, .kx-edge-dock, .kx-agent-dock, [class*=side-panel], [class*=sidepanel], [role=contentinfo], .kx-status-bar")) return true;
+    // Docked to the window: a bar across its whole width at its top or bottom (the status bar
+    // as it reappears), or a panel down its whole height at its left or right.
+    const across = r.left <= 1 && r.right >= innerWidth - 1 && (r.top <= 1 || r.bottom >= innerHeight - 1) && r.height < innerHeight / 3;
+    const down = r.top <= 1 && r.bottom >= innerHeight - 1 && (r.left <= 1 || r.right >= innerWidth - 1) && r.width < innerWidth / 2;
+    if (across || down) return true;
     const host = el.offsetParent;
     if (!host || host === document.body || host === document.documentElement) return false;
     const c = host.getBoundingClientRect();
