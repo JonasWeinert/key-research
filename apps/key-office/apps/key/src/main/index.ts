@@ -3919,12 +3919,12 @@ else
       const secretsChoice = await preferredBackend({ env: process.env, platform: process.platform, isPackaged: app.isPackaged, bundlePath: process.platform === "darwin" ? resolve(app.getPath("exe"), "../../..") : undefined });
       // Key's own WASM plugins (plugins/packages, K8): declared to the kernel, run by key-plugin-host.
       const wasmPackages = app.isPackaged ? join(process.resourcesPath, "plugin-packages") : join(root, "plugins/packages");
-      const wasmHostExecutable = process.env.KEY_PLUGIN_HOST_EXECUTABLE ?? (app.isPackaged ? join(process.resourcesPath, "backend/key-plugin-host") : join(root, "apps/key/src-tauri/target/debug/key-plugin-host"));
+      const wasmHostExecutable = process.env.KEY_PLUGIN_HOST_EXECUTABLE ?? (app.isPackaged ? join(process.resourcesPath, "backend/key-plugin-host") : join(root, "target/backend/debug/key-plugin-host"));
       // Workspace hosts reach the `metadata.extractors` seam on the plugin host's socket.
       if (existsSync(wasmHostExecutable)) process.env.KEY_PLUGIN_HOST_SOCKET ??= join(app.getPath("userData"), "plugin-host", "extract.sock");
       kernelClient = new KernelClient({
         firstPartyPackages: packageFolders(wasmPackages),
-        executable: process.env.KEY_KERNEL_EXECUTABLE ?? (app.isPackaged ? join(process.resourcesPath, "backend/key-kernel-host") : join(root, "apps/key/src-tauri/target/debug/key-kernel-host")),
+        executable: process.env.KEY_KERNEL_EXECUTABLE ?? (app.isPackaged ? join(process.resourcesPath, "backend/key-kernel-host") : join(root, "target/backend/debug/key-kernel-host")),
         dataDir: join(app.getPath("userData"), "kernel"),
         // The first-party manifests; the packages' (plugins/org.key.*/manifest.json) sit beside them.
         plugins: join(app.isPackaged ? join(process.resourcesPath, "plugins") : join(root, "plugins"), "first-party"),
@@ -3981,7 +3981,7 @@ else
       process.env.KEY_APP_SETTINGS_FILE = join(app.getPath("userData"), "app-settings.json");
       // The DOCX editor's engine; library hosts run it too, to read documents for search
       // (`key-office-host --extract`, key-index).
-      process.env.KEY_OFFICE_HOST_EXECUTABLE ??= app.isPackaged ? join(process.resourcesPath, "backend/key-office-host") : join(root, "apps/key/src-tauri/target/debug/key-office-host");
+      process.env.KEY_OFFICE_HOST_EXECUTABLE ??= app.isPackaged ? join(process.resourcesPath, "backend/key-office-host") : join(root, "target/backend/debug/key-office-host");
       process.env.KEY_CITATION_STYLES_DIR = join(app.getPath("userData"), "citation-styles");
       // Site icons, shared by every workspace and stored once per icon (key-favicons).
       process.env.KEY_ICON_DIR ??= join(app.getPath("userData"), "icons");
@@ -3997,7 +3997,7 @@ else
           process.env.KEY_HOST_EXECUTABLE ??
           (app.isPackaged
             ? join(process.resourcesPath, "backend/key-desktop-host")
-            : join(root, "apps/key/src-tauri/target/debug/key-desktop-host")),
+            : join(root, "target/backend/debug/key-desktop-host")),
         pdfiumPath:
           process.env.PDFIUM_DYNAMIC_LIB_PATH ??
           (app.isPackaged

@@ -707,7 +707,7 @@
 
 /* ── source quote ────────────────────────────────────────────────────────── */
 
-/* The reader's highlight colours (apps/key/src/styles.css, --annotation-color), exactly:
+/* The reader's highlight colours (org.key.pdf's ui/reader/styles.css, --annotation-color), exactly:
    document data, so the same in light and dark. "yellow" and "red" are older names. */
 :root {
   --kx-hl-orange: rgb(255 185 60);

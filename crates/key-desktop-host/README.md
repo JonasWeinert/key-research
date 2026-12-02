@@ -9,7 +9,7 @@ changes should move into shared crates rather than diverging between shells.
 Build from the repository root:
 
 ```sh
-CARGO_TARGET_DIR=apps/key/src-tauri/target cargo build --manifest-path crates/key-desktop-host/Cargo.toml
+CARGO_TARGET_DIR=target/backend cargo build --manifest-path crates/key-desktop-host/Cargo.toml
 ```
 
 Launch `key-desktop-host --library /absolute/workspace/.key`. Each workspace has
@@ -50,6 +50,6 @@ paths from its owning main process; file selection authorization belongs there.
 Verification:
 
 ```sh
-CARGO_TARGET_DIR=apps/key/src-tauri/target cargo test --manifest-path crates/key-desktop-host/Cargo.toml
-python3 crates/key-desktop-host/tests/smoke.py apps/key/src-tauri/target/debug/key-desktop-host
+CARGO_TARGET_DIR=target/backend cargo test --manifest-path crates/key-desktop-host/Cargo.toml
+python3 crates/key-desktop-host/tests/smoke.py target/backend/debug/key-desktop-host
 ```

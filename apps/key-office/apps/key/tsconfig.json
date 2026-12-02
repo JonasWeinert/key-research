@@ -50,7 +50,6 @@
   },
   // Plugin packages' ui/, main/ and tests/ (docs/architecture/plugin-packages.md).
   "include": ["src", "electron.vite.config.ts", "../../../../plugins/org.key.*/ui", "../../../../plugins/org.key.*/main", "../../../../plugins/org.key.*/tests"],
-  // org.key.pdf's shared reader (ui/reader) is also the old Tauri app's source; only what the
-  // app imports through @key-reader is checked here, as before it moved.
+  // org.key.pdf's reader (ui/reader) is checked through what the app imports from @key-reader.
   "exclude": ["../../../../plugins/org.key.pdf/ui/reader"]
 }

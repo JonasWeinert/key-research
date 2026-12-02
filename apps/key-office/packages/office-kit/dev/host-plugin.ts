@@ -13,9 +13,9 @@ export function hostPlugin(): Plugin {
     name: "key-office-host",
     configureServer(server) {
       const external = process.env.KEY_DOCX_WS;
-      // Where npm run build:backend puts it (apps/key/src-tauri/target), or CARGO_TARGET_DIR.
+      // Where npm run build:backend puts it (target/backend), or CARGO_TARGET_DIR.
       const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../../../../..");
-      const targets = [process.env.CARGO_TARGET_DIR, resolve(repo, "apps/key/src-tauri/target")].filter((t): t is string => !!t);
+      const targets = [process.env.CARGO_TARGET_DIR, resolve(repo, "target/backend")].filter((t): t is string => !!t);
       const binary =
         process.env.KEY_OFFICE_HOST ?? targets.flatMap((t) => [resolve(t, "release/key-office-host"), resolve(t, "debug/key-office-host")]).find((p) => existsSync(p)) ?? null;
       const port = Number(process.env.KEY_DOCX_WS_PORT ?? 47615);

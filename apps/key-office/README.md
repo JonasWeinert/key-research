@@ -9,7 +9,7 @@ The npm workspace Key's desktop app builds in. It holds:
 | `packages/docx-ui` (`@key/docx-ui`) | The DOCX editor's UI: canvas, ribbon, dialogs, panes, citations. Its engine is `key-office-host` (`crates/key-office`); `npm run dev -w @key/docx-ui` runs it in a browser harness ([dev/README.md](packages/docx-ui/dev/README.md)). |
 | `tools/` | `gen-third-party-notices.mjs` (the app's acknowledgements) and `check-theme-colors.mjs`. |
 
-The PDF reader the app hosts lives in `../key/src` and is aliased as `@key-reader`.
+The PDF reader the app hosts lives in `../../plugins/org.key.pdf/ui/reader` and is aliased as `@key-reader`.
 
 ```sh
 npm install

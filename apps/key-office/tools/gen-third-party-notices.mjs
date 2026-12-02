@@ -50,7 +50,7 @@ function packageOf(specifier) {
 
 /** Where a package is installed: hoisted at the root, or in a workspace's own node_modules. */
 function packageDir(name) {
-  for (const base of [MODULES, join(ROOT, "apps/key/node_modules"), join(REPO, "apps/key/node_modules")]) {
+  for (const base of [MODULES, join(ROOT, "apps/key/node_modules")]) {
     const dir = join(base, name);
     if (existsSync(join(dir, "package.json"))) return dir;
   }
@@ -256,7 +256,7 @@ if (existsSync(join(REPO, "vendor/key-pptx/LICENSE-MIT")))
 out += section("4. Native binaries");
 out += entry("PDFium (Chromium build 7763, via bblanchon/pdfium-binaries)") + readRepo("vendor/pdfium/LICENSE") + "\n";
 for (const f of readdirSync(join(REPO, "vendor/pdfium/licenses")).sort()) out += `\n--- Bundled in PDFium: ${f}\n` + readRepo(`vendor/pdfium/licenses/${f}`) + "\n";
-const llama = ["release", "debug"].map((p) => join(REPO, "apps/key/src-tauri/target", p, "llama/LICENSE")).find(existsSync);
+const llama = ["release", "debug"].map((p) => join(REPO, "target/backend", p, "llama/LICENSE")).find(existsSync);
 out +=
   entry("llama.cpp server (ggml-org/llama.cpp release build): MIT") +
   "https://github.com/ggml-org/llama.cpp\n" +

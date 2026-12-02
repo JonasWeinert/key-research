@@ -28,7 +28,7 @@ const plugin: MainPlugin = {
     let parts: { core: AgentHost; runtime: AgentRuntime; service: AgentService } | undefined;
     const agent = () => {
       if (parts) return parts.service;
-      const core = new AgentHost(app.isPackaged ? join(process.resourcesPath, "backend/key-agent-host") : join(repo, "apps/key/src-tauri/target/debug/key-agent-host"), context.directory);
+      const core = new AgentHost(app.isPackaged ? join(process.resourcesPath, "backend/key-agent-host") : join(repo, "target/backend/debug/key-agent-host"), context.directory);
       const runtime = new AgentRuntime(runtimeScript(app.isPackaged, process.resourcesPath, repo), { onEvent: (event) => void parts?.service.onRuntimeEvent(event) });
       // Thread events reach every window (the agent window too) as a live event on the bus.
       const service = new AgentService(core, runtime, (message) => context.events.emit("agent-event", message, "all"));

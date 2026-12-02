@@ -872,9 +872,12 @@ Moved: the PDF engine and its libraries into `plugins/org.key.pdf/crates/`: `key
 `key-pdf-runtime`, `key-pdfium`, `key-sidecar-store` (`git mv`, still members of the root
 workspace) and the new runtime crate `key-pdf` (`register!`): the engine owner that was in the
 host's `backend.rs` (`engine.rs`) and its supervised helper process (`process.rs`, the host's
-`native_process.rs`). The shared reader (the old Tauri app's `apps/key/src`) is the package's
-`ui/reader` (`@key-reader` points there; the Tauri app builds and tests it from there through
-`apps/key/reader-source.ts`). The renderer's reader (`PdfReader`, `ReadingMode`, `ReaderPanel`,
+`native_process.rs`). The reader (the old Tauri app's `apps/key/src`) is the package's
+`ui/reader` (`@key-reader` points there). The Tauri app itself is gone (2026-12-02, the user's
+call): every command it served is the desktop host's or the engine's, the reader modules only its
+own window used (its tab bar, panels, stress pages, the HEPR benchmark, the Tauri engine bridge) went
+with it, the reader's tests are `tests/reader/`, its records are `docs/reader/`, and the Rust
+binaries build into `target/backend` (was `apps/key/src-tauri/target`). The renderer's reader (`PdfReader`, `ReadingMode`, `ReaderPanel`,
 `PdfRail`, `reader-chrome`, `reading-preference`), Find PDF (`find-pdf`, `find-pdf-results`,
 `FindPdfBanner`) with their stylesheets are `ui/`; `renderer/plugins/pdf.tsx` is `ui/index.tsx`; a
 PDF tab's page is `ui/window.tsx` (`renderer/pdf.html`, the shell's native view, loads it); their

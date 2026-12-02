@@ -94,23 +94,23 @@
     "npmRebuild": false,
     "extraResources": [
       {
-        "from": "../../../key/src-tauri/target/release/key-desktop-host",
+        "from": "../../../../target/backend/release/key-desktop-host",
         "to": "backend/key-desktop-host"
       },
       {
-        "from": "../../../key/src-tauri/target/release/key-office-host",
+        "from": "../../../../target/backend/release/key-office-host",
         "to": "backend/key-office-host"
       },
       {
-        "from": "../../../key/src-tauri/target/release/key-agent-host",
+        "from": "../../../../target/backend/release/key-agent-host",
         "to": "backend/key-agent-host"
       },
       {
-        "from": "../../../key/src-tauri/target/release/key-kernel-host",
+        "from": "../../../../target/backend/release/key-kernel-host",
         "to": "backend/key-kernel-host"
       },
       {
-        "from": "../../../key/src-tauri/target/release/key-plugin-host",
+        "from": "../../../../target/backend/release/key-plugin-host",
         "to": "backend/key-plugin-host"
       },
       {
@@ -140,11 +140,11 @@
         "to": "browser-extension"
       },
       {
-        "from": "../../../key/src-tauri/target/release/key",
+        "from": "../../../../target/backend/release/key",
         "to": "bin/key"
       },
       {
-        "from": "../../../key/src-tauri/target/release/llama",
+        "from": "../../../../target/backend/release/llama",
         "to": "backend/llama"
       },
       {
@@ -206,7 +206,7 @@
       "target": "dir",
       "identity": null,
       "category": "public.app-category.productivity",
-      "icon": "../../../key/src-tauri/icons/icon.png",
+      "icon": "build/icon.png",
       "extendInfo": {
         "CFBundleDocumentTypes": [
           {

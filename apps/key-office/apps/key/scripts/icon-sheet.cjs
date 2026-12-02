@@ -9,7 +9,7 @@ const { tmpdir } = require("node:os");
 const temp = mkdtempSync(path.join(tmpdir(), "key-icon-sheet-"));
 const out = path.resolve(process.argv[2] || path.join(temp, "key-icon-sheet.png"));
 const bundle = path.join(temp, "glyphs.cjs");
-buildSync({ entryPoints: [path.resolve(__dirname, "../../../../key/src/ui/glyphs.ts")], bundle: true, format: "cjs", platform: "node", outfile: bundle, logLevel: "silent" });
+buildSync({ entryPoints: [path.resolve(__dirname, "../../../../../plugins/org.key.pdf/ui/reader/ui/glyphs.ts")], bundle: true, format: "cjs", platform: "node", outfile: bundle, logLevel: "silent" });
 const { glyphs } = require(bundle);
 const stroke = (size) => Math.min(2, Math.max(1.05, 1.4 * Math.sqrt(16 / size)));
 const svg = (g, size, filled) => {

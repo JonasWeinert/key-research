@@ -14,8 +14,7 @@ Settings › About Key › Acknowledgements), plus `NOTICE` and `licenses/` in i
 | Component | Licence | Licence text | Shipped |
 |---|---|---|---|
 | Rust crates `crates/key-*` (all 27, including `key-desktop-host`, `key-cite`, `key-zotero`) | MIT | `LICENSE` | yes (host binary) |
-| `apps/key` reader UI (`@key/desktop`) | MIT | `LICENSE` | yes (bundled into the Electron `pdf.html` view) |
-| `apps/key/src-tauri` (legacy Tauri shell) | MIT | `LICENSE` | no |
+| `plugins/org.key.pdf/ui/reader` reader UI | MIT | `LICENSE` | yes (bundled into the Electron `pdf.html` view) |
 | `apps/key-office/apps/key` Electron app (`@key/electron`) | MIT | `LICENSE` | yes |
 | `apps/key-office` workspace root (`package.json`, `tools/gen-third-party-notices.mjs`, `tools/check-theme-colors.mjs`) | MIT | `LICENSE` | no |
 | `apps/key-office/packages/design-system` | MIT (adapts beUI, MIT, see below) | `LICENSE`, `src/BEUI-LICENSE.txt` | yes |
@@ -54,7 +53,7 @@ history keeps the removed editors' provenance and licence files.
 | CSL styles (61) and locales (63) in `data/citation` | **CC BY-SA 3.0**, unmodified data files | `data/citation/NOTICE`; per-file authors listed in `THIRD-PARTY-NOTICES.txt` | yes, shipped as separate data files (`Resources/citation`), read at run time, not compiled in |
 | Citation fallback style and locale (`crates/key-cite/src/fallback`) | MIT (written for Key) | `LICENSE` | yes (in the host) |
 | Fonts: Geist and Geist Mono (`@fontsource-variable/geist*`) | SIL OFL 1.1 | the packages' `LICENSE`, in `THIRD-PARTY-NOTICES.txt` §1 | yes |
-| Icons | Key's own glyph set (`apps/key/src/ui/glyphs.ts`) | `LICENSE` | yes |
+| Icons | Key's own glyph set (`plugins/org.key.pdf/ui/reader/ui/glyphs.ts`) | `LICENSE` | yes |
 | Reporting checklist structure (`crates/key-review`: `checklist.rs`, `protocol_doc.rs`, `search_report.rs`): item numbers, topics and order of PRISMA 2020 and its abstracts checklist (Page et al., BMJ 2021;372:n71), PRISMA-P 2015 (Moher et al., Syst Rev 2015;4:1) and PRISMA-S (Rethlefsen et al., Syst Rev 2021;10:39); PRISMA-ScR's item order (Tricco et al., Ann Intern Med 2018) | **CC BY 4.0** (PRISMA 2020, PRISMA-P, PRISMA-S); item descriptions are Key's own paraphrases, credited in every export | https://creativecommons.org/licenses/by/4.0/ | yes (in the host) |
 
 ## Spelling and hyphenation data (craft-i18n)
