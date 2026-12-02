@@ -69,7 +69,6 @@ fn read_only(command: &str) -> bool {
             | "store_links"
             | "store_link_targets"
             | "store_journal"
-            | "store_property_options"
             | "store_page_chunk"
             | "workspace_records"
             | "workspace_record"

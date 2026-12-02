@@ -100,16 +100,10 @@ pub(crate) fn spec(
     }
 }
 fn definitions() -> Vec<Definition> {
-    // The library's own actions are its package's (plugins/org.key.library).
-    let mut definitions = crate::queries::definitions();
-    definitions.extend(crate::control::definitions());
-    definitions.extend(crate::hygiene::definitions());
-    definitions.extend(crate::tags::definitions());
-    definitions.extend(crate::reading::definitions());
+    // The library's own actions are its package's (plugins/org.key.library): sources, tags,
+    // collections, the Inbox, entities, relations, duplicates, merges, properties, formulas.
+    let mut definitions = crate::control::definitions();
     definitions.extend(crate::models::definitions());
-    definitions.extend(crate::properties::definitions());
-    definitions.extend(crate::formulas::definitions());
-    definitions.extend(crate::lookups::definitions());
     definitions.extend(crate::links::definitions());
     definitions.extend(crate::projects::definitions());
     definitions.extend(crate::records::definitions());
@@ -120,13 +114,9 @@ fn definitions() -> Vec<Definition> {
     definitions.extend(crate::databases::definitions());
     // Item 13: files, terminal, media, import and citations.
     definitions.extend(crate::folders::definitions());
-    definitions.extend(crate::export::definitions());
     definitions.extend(crate::media::definitions());
     definitions.extend(crate::managers::definitions());
-    // Item 15: source details (canvases and reviews are their packages' manifest actions).
-    definitions.extend(crate::source_details::definitions());
-    // Item 12: the selection inbox, search everywhere and scholarly lookups.
-    definitions.extend(crate::inbox::definitions());
+    // Item 12: search everywhere and scholarly lookups (the Inbox is the library's).
     definitions.extend(crate::find::definitions());
     definitions.extend(crate::scheduler::definitions());
     // K2: plugin data, owned by the kernel.

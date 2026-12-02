@@ -34,25 +34,19 @@ fn package_class(class: key_scheduler::Class) -> Class {
 /// The user's own edits and the reads behind a click or keystroke.
 const INTERACTIVE: &[&str] = &[
     // The library's own (store_sources, store_create, store_collection_*, …) are in its manifest.
-    "store_edit", "store_canvas_save", "store_canvas_create", "store_canvas_delete", "store_ui_get",
+    "store_canvas_save", "store_canvas_create", "store_canvas_delete", "store_ui_get",
     "store_ui_set", "store_undo", "store_redo",
     "store_suggest", "store_parse_query", "store_filter_fields",
     "store_canvas", "store_canvases", "store_links", "store_link_targets",
-    "store_note_image_save", "store_merge_sources", "store_merge_exact", "store_mark_distinct", "store_journal",
-    "store_rename_property_option", "store_property_options", "store_page_chunk", "store_link_related", "library_annotations",
+    "store_note_image_save", "store_journal",
+    "store_page_chunk", "library_annotations",
     "library_apply_annotations", "library_save_annotations", "library_import_annotations", "library_source_info", "library_source_range",
-    "library_set_labels", "library_update_metadata", "library_set_property", "library_set_removed", "library_retag", "begin_pdfjs_companion_managed",
+    "library_set_labels", "library_update_metadata", "library_set_removed", "library_retag", "begin_pdfjs_companion_managed",
     "resolve_search_target",
-    "workspace_save_entry", "workspace_save_record", "workspace_set_project_membership", "workspace_create_project", "workspace_save_attribute",
-    "workspace_rename_attribute", "workspace_delete_attribute", "workspace_apply_property_proposal", "web_add_to_library", "web_library_match", "db_add_to_library", "db_translate", "db_search_start", "db_search_cancel", "db_estimate_cancel", "db_saved_save", "db_saved_delete", "db_parse", "db_query_parse", "db_query_format", "db_strategy", "db_run",
-    "web_read_identifiers", "web_filters", "inbox_mark_read", "inbox_set", "inbox_save", "inbox_state",
+    "workspace_save_record", "workspace_set_project_membership", "workspace_create_project",     "workspace_apply_property_proposal", "web_add_to_library", "web_library_match", "db_add_to_library", "db_translate", "db_search_start", "db_search_cancel", "db_estimate_cancel", "db_saved_save", "db_saved_delete", "db_parse", "db_query_parse", "db_query_format", "db_strategy", "db_run",
+    "web_read_identifiers", "web_filters",
     // The source move (source_move.rs): "add to library / Inbox" from anywhere, and taking a conflict.
-    "source_ingest", "source_conflicts_resolve",
-    // The Inbox's selection panel: its overview, Add to library (later batches are sent as
-    // background and pause for the user's own work) and its undo, citations of the works.
-    "inbox_selection_overview", "inbox_add", "inbox_add_undo", "inbox_works",
-    "store_formula_evaluate", "store_formula_catalog", "store_formula_analyze", "store_formula_preview", "store_formula_print", "store_formula_prompt",
-    "store_formula_from_answer", "store_fill_recipes", "store_fill_starters", "store_fill_recipe_save", "store_fill_recipe_delete", "store_fill_recipe_export",
+        "store_fill_recipes", "store_fill_starters", "store_fill_recipe_save", "store_fill_recipe_delete", "store_fill_recipe_export",
     "store_fill_recipe_import", "store_fill_validate", "store_fill_estimate", "store_fill_run_create", "store_fill_run_status", "store_fill_runs", "store_fill_run",
     "store_fill_run_passages", "store_fill_review", "store_fill_run_undo", "store_fill_run_delete",
     "store_fill_cell", "store_fill_cell_use_answer", "store_fill_cell_keep", "store_fill_again_ids", "store_fill_source_cells",
@@ -85,14 +79,14 @@ const INTERACTIVE: &[&str] = &[
 
 /// Polls behind what is on screen (the status bar, progress): after the user's own work, but
 /// not starved by bulk work, or progress would look frozen.
-const VISIBLE: &[&str] = &["store_status", "store_reflow_regions", "store_zotero_progress", "store_endnote_progress", "pdfjs_companion_snapshot", "store_formula_status"];
+const VISIBLE: &[&str] = &["store_status", "store_reflow_regions", "store_zotero_progress", "store_endnote_progress", "pdfjs_companion_snapshot"];
 
 /// Nobody waits on these: timers, syncs, bulk imports and maintenance.
 const BACKGROUND: &[&str] = &[
     "store_zotero_sync", "store_zotero_status", "store_zotero_plugin_status", "store_zotero_plugin_sync", "store_endnote_sync", "store_bib_sync",
-    "store_duplicates_summary",
-    "store_import_zotero", "store_md_export_status", "store_autoexport_run", "store_md_export_run",
-    "web_key_usage", "web_options", "db_options", "feeds_refresh", "inbox_counts", "feeds_environment", "feeds_retention", "feeds_purge", "inbox_purge",
+    "store_import_zotero", "store_autoexport_run",     "web_key_usage", "web_options", "db_options", "feeds_refresh", "feeds_environment", "feeds_retention", "feeds_purge",
+    // Scanning a project folder imports its PDFs (the kernel's legacy pipeline).
+    "workspace_scan_linked_folder",
     "pdfjs_companion_list", "host_can_suspend", "store_fill_run_next", "store_fill_run_answer", "store_fill_auto_candidates",
     "store_fill_sync",
     "store_power_state", "store_power_status",
@@ -102,24 +96,21 @@ const BACKGROUND: &[&str] = &[
 const FOREGROUND: &[&str] = &[];
 
 /// Network or long work: never interactive, and bounded in flight by the bridge.
-const SLOW_PREFIXES: &[&str] = &["web_clip_", "store_source_import_url", "store_web_clip_import", "store_web_meta_", "db_estimate", "db_connectors_check", "store_model_download", "store_model_import", "web_search", "web_lookup", "web_find_pdf", "web_add_identifiers", "web_merge", "feeds_", "inbox_items", "inbox_added", "store_zotero_", "store_md_export_", "store_autoexport_", "store_web_page_find", "store_web_references_detect", "scholarly_", "global_search", "semantic_library", "preprocess_", "begin_pdfjs_companion", "disposable_", "library_import_file", "store_import_files", "store_import_zotero", "store_tag_suggestions", "store_tag_plan", "store_duplicates", "store_find_duplicates_for", "store_merge_suggestions", "benchmark_", "web_read_page", "review_import", "review_link_library", "review_db_runs", "review_search_runs", "store_structure_hint", "web_landing_page", "store_full_text_add", "store_full_text_primary", "store_full_text_capture",
+const SLOW_PREFIXES: &[&str] = &["web_clip_", "store_source_import_url", "store_web_clip_import", "store_web_meta_", "db_estimate", "db_connectors_check", "store_model_download", "store_model_import", "web_search", "web_lookup", "web_find_pdf", "web_add_identifiers", "web_merge", "feeds_find", "feeds_subscribe", "feeds_update", "feeds_unsubscribe", "feeds_refresh", "feeds_suggest", "feeds_preview", "feeds_discover", "feeds_opml_", "feeds_environment", "feeds_retention", "feeds_purge", "feeds_poll", "workspace_scan_linked_folder", "store_zotero_", "store_autoexport_", "store_web_page_find", "store_web_references_detect", "scholarly_", "global_search", "semantic_library", "preprocess_", "begin_pdfjs_companion", "disposable_", "library_import_file", "store_import_files", "store_import_zotero", "benchmark_", "web_read_page", "review_import", "review_link_library", "review_db_runs", "review_search_runs", "store_structure_hint", "web_landing_page", "store_full_text_add", "store_full_text_primary", "store_full_text_capture",
     // std-B: importing a citation-searching round; the retraction check of included studies.
     "review_chase_import", "review_conduct_retractions",
     // std-D: the replication bundle, the advanced synthesis and moving a review in.
     "review_bundle", "review_synthesis", "review_migrate"];
 
 /// Exceptions to the prefixes: quick despite their family.
-const QUICK: &[&str] = &["feeds_subscriptions", "feeds_from_library", "feeds_arxiv_categories", "store_zotero_progress", "store_zotero_status", "store_zotero_location", "store_zotero_plugin_status", "begin_pdfjs_companion_managed", "web_search_cancel", "db_estimate_cancel", "store_duplicates_summary", "store_md_export_status", "store_md_export_config", "store_md_export_preview", "store_md_export_restore", "store_autoexport_targets"];
+const QUICK: &[&str] = &["store_zotero_progress", "store_zotero_status", "store_zotero_location", "store_zotero_plugin_status", "begin_pdfjs_companion_managed", "web_search_cancel", "db_estimate_cancel", "store_autoexport_targets"];
 
 pub fn is_slow(command: &str) -> bool {
-    let command = crate::backend::inbox_commands::canonical(command);
     !QUICK.contains(&command) && (SLOW_PREFIXES.iter().any(|p| command.starts_with(p)) || package_command(command).is_some_and(|(_, c)| c.slow))
 }
 
 /// The command's own class.
 pub fn class_of(command: &str) -> Class {
-    // The Inbox's old `feeds_*` item commands run as the commands they became.
-    let command = crate::backend::inbox_commands::canonical(command);
     if INTERACTIVE.contains(&command) {
         Class::Interactive
     } else if VISIBLE.contains(&command) {
@@ -140,11 +131,7 @@ pub fn class_of(command: &str) -> Class {
 /// `library-changed` event (events.rs).
 const SOURCE_EDITS: &[&str] = &[
     // The library's own (store_update, store_trash, store_bulk_tag, …) say so in its manifest.
-    "store_edit", "store_undo",
-    "store_redo", "store_merge_sources", "store_merge_exact",
-    "source_ingest", "source_conflicts_resolve",
-    "library_update_metadata", "library_set_labels", "library_set_property",
-    "store_fill_cell_use_answer", "store_fill_cell_keep", "store_fill_review", "store_fill_run_undo",
+    "store_undo", "store_redo",     "library_update_metadata", "library_set_labels",     "store_fill_cell_use_answer", "store_fill_cell_keep", "store_fill_review", "store_fill_run_undo",
 ];
 
 pub fn changes_sources(command: &str) -> bool {
@@ -154,6 +141,18 @@ pub fn changes_sources(command: &str) -> bool {
 pub fn resolve(command: &str, hint: Option<&str>) -> Class {
     let class = hint.and_then(Class::parse).unwrap_or_else(|| class_of(command));
     if class == Class::Interactive && is_slow(command) { Class::Foreground } else { class }
+}
+
+/// Each typed action and the host command it runs, for main's bridge to schedule `actions_run` by
+/// its command: key-actions' own and every first-party package's (their manifests' actions).
+pub fn action_routes() -> std::collections::BTreeMap<String, &'static str> {
+    let mut routes = key_actions::desktop_routes();
+    for plugin in crate::backend::plugins::first_party() {
+        for (action, command) in plugin.actions {
+            routes.entry((*action).to_string()).or_insert(*command);
+        }
+    }
+    routes
 }
 
 /// The table for the Electron bridge.
@@ -184,7 +183,7 @@ pub fn table() -> serde_json::Value {
         "classes": classes,
         "slowPrefixes": slow,
         "quick": QUICK,
-        "actionRoutes": key_actions::desktop_routes(),
+        "actionRoutes": action_routes(),
     })
 }
 
@@ -194,11 +193,14 @@ mod tests {
     #[test]
     fn actions_publish_their_existing_commands_for_bridge_scheduling() {
         let table = table();
-        for (action, command) in key_actions::desktop_routes() {
+        for (action, command) in action_routes() {
             assert_eq!(table["actionRoutes"][&action], command);
             assert_eq!(class_of(table["actionRoutes"][&action].as_str().unwrap()), class_of(command));
         }
         assert_eq!(table["classes"][table["actionRoutes"]["library.source.update"].as_str().unwrap()], "interactive");
+        // Packages' actions are scheduled by their commands too (the library's, among them).
+        assert_eq!(table["actionRoutes"]["library.inbox.items"], "inbox_items");
+        assert!(is_slow(table["actionRoutes"]["library.inbox.items"].as_str().unwrap()));
     }
 
     #[test]
@@ -248,7 +250,7 @@ mod tests {
         // names still run as them.
         assert_eq!((resolve("inbox_set", None), resolve("inbox_counts", None)), (Class::Interactive, Class::Background));
         assert!(is_slow("inbox_items") && is_slow("inbox_added") && !is_slow("inbox_counts"));
-        for (old, new) in crate::backend::inbox_commands::OLD_NAMES {
+        for (old, new) in [("feeds_items", "inbox_items"), ("feeds_set", "inbox_set"), ("feeds_added", "inbox_added"), ("feeds_mark_read", "inbox_mark_read"), ("feeds_counts", "inbox_counts")] {
             assert_eq!((resolve(old, None), is_slow(old)), (resolve(new, None), is_slow(new)), "{old}");
         }
         // Saving a work to the Inbox is a click; finding what to follow asks the network.

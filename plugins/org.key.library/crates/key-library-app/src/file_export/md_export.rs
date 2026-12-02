@@ -661,7 +661,8 @@ fn collection_names(store: &Store) -> Result<HashMap<String, String>, String> {
 }
 
 /// The highlights template rendered for one source (no markers, no front matter): the
-/// one-shot "Export highlights" and the template preview.
+/// one-shot "Export highlights" and the template preview (the tests' reading of it).
+#[cfg(test)]
 pub fn render_source(store: &Store, source: &Source, config: &Config, cite: Cite) -> Result<String, String> {
     let template = Template::parse(config.template_text())?;
     let context = source_context(store, source, &collection_names(store)?, cite, config, None)?;

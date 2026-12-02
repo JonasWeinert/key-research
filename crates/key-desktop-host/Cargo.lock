@@ -2709,10 +2709,12 @@ dependencies = [
 name = "key-library-app"
 version = "0.1.0"
 dependencies = [
+ "key-library",
  "key-plugin",
  "key-store",
  "serde",
  "serde_json",
+ "unicode-normalization",
 ]
 
 [[package]]

@@ -61,7 +61,8 @@ impl Template {
     }
 }
 
-/// Parses and renders in one go.
+/// Parses and renders in one go (the tests').
+#[cfg(test)]
 pub fn render(source: &str, data: &Json) -> Result<String, String> {
     Ok(Template::parse(source)?.render(data))
 }

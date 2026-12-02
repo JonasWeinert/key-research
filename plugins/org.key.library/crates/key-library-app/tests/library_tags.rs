@@ -1,6 +1,9 @@
-use key_actions::{ErrorCode, prepare};
+// The library's typed actions, moved with their commands from key-actions (whose tests these
+// were): each is prepared against this package's manifest.
+mod common;
+use common::{ErrorCode, prepare};
 use serde_json::{Value, json};
-fn call(name: &str, mut args: Value) -> key_actions::PreparedCall {
+fn call(name: &str, mut args: Value) -> common::Prepared {
     args["workspaceId"] = json!("one");
     prepare(name, args).unwrap()
 }

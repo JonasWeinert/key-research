@@ -88,11 +88,20 @@ fn library_actions_reject_missing_wrong_extra_and_aggregate_inputs_before_dispat
 #[test]
 fn library_specs_close_the_workspace_envelope_and_mark_what_destroys() {
     let specs = key_library_app::plugin().specs();
-    assert_eq!(specs.len(), 13);
+    assert_eq!(specs.len(), 96);
     for spec in &specs {
         assert_eq!(spec["params"]["additionalProperties"], false, "{}", spec["name"]);
         assert!(spec["params"]["required"].as_array().unwrap().contains(&json!("workspaceId")), "{}", spec["name"]);
-        let destroys = ["library.source.delete", "library.collection.delete"].contains(&spec["name"].as_str().unwrap());
+        let destroys = [
+            "library.source.delete",
+            "library.collection.delete",
+            "library.person.merge",
+            "library.merge.apply",
+            "library.merge.exact",
+            "library.property.delete",
+            "library.fileNames.renameApply",
+        ]
+        .contains(&spec["name"].as_str().unwrap());
         assert_eq!(spec["destructive"], destroys, "{}", spec["name"]);
     }
     for read in ["library.source.get", "library.summary.get", "library.source.selection", "library.collection.list", "link.highlightUses"] {

@@ -1,3 +1,5 @@
+// The library's typed actions, moved with their commands from key-actions (whose tests these
+// were): each is prepared against this package's manifest.
 mod common;
 use common::{exact, rejected};
 use serde_json::json;
