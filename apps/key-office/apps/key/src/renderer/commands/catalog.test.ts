@@ -17,7 +17,7 @@ it("keeps citations' copy keys, now declared in its manifest", () => {
 });
 it("keeps the library's Library ⌘⌥L and Highlights ⌘⇧H, now declared in its manifest", () => {
   const run = vi.fn();
-  expect(commandSpec({ id: "library", label: "Library", icon: "library", run }).keys?.mac).toContain("Meta+Alt+l");
+  expect(commandSpec({ id: "library", label: "Library", icon: "folder", run }).keys?.mac).toContain("Meta+Alt+l");
   expect(commandSpec({ id: "highlights", label: "All Highlights", icon: "highlight", run }).keys?.mac).toContain("Meta+Shift+h");
 });
 it("feeds current remaps and guarded command callbacks to the palette", () => {
