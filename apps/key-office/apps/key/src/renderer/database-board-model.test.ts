@@ -39,9 +39,11 @@ it("maps checkbox and relation group values without parsing reference ids", () =
   expect(boardCellValue(relation, groups[0], [other, ref])).toEqual([ref, other]);
   expect(() => boardCellValue(relation, { key: "bad", value: null, label: "Bad", count: 0 })).toThrow();
 });
-it("shows the first three visible fields after the title on a card until the view picks its own", () => {
+it("shows three visible fields on a card until the view picks its own: options and dates first", () => {
   const col = (id: string, type = "text") => ({ id, name: id, type, config: {} });
   const columns = [col("t", "title"), col("status", "select"), col("year", "number"), col("hidden"), col("authors"), col("venue"), col("notes")];
   expect(boardDefaultProperties(columns, "t", "status", ["hidden"])).toEqual(["year", "authors", "venue"]);
+  const mixed = [col("t", "title"), col("n", "number"), col("due", "date"), col("design", "select"), col("coder"), col("field", "multiSelect")];
+  expect(boardDefaultProperties(mixed, "t", undefined)).toEqual(["design", "field", "due"]);
   expect(boardDefaultProperties(columns.slice(0, 2), "t", "status")).toEqual([]);
 });
