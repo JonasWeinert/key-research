@@ -4,7 +4,7 @@
 // Each part draws nothing (or does nothing) while its provider is turned off.
 import type { ComponentProps } from "react";
 import { seam, useSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
-import type { SearchText } from "../../../apps/key-office/apps/key/src/renderer/plugins/search";
+import type { SearchText } from "../../org.key.search/ui/index";
 import type { LibraryAnnotations } from "../../../apps/key-office/apps/key/src/renderer/plugins/library";
 import type { LibraryWorks } from "../../../apps/key-office/apps/key/src/renderer/source-list";
 import type { CitationsCopy } from "../../org.key.citations/ui/api";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EMPTY_FIND, itemFilter, sidebarFilter, type FindState } from "./global-search";
+import { EMPTY_FIND, itemFilter, sidebarFilter, type FindState } from "../ui/global-search";
 
 const tag = { field: "tag", op: "is" as const, value: "covid", label: "covid" };
 

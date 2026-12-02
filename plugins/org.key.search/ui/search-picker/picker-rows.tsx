@@ -4,15 +4,15 @@
 // commands and recent searches. Each row shows its actions on the highlighted row and on
 // hover; in the one-column layout a click opens the row's details instead of acting.
 import type { MouseEvent, ReactNode } from "react";
-import { Icon, type IconName } from "../icons";
-import { SiteIcon } from "../source-icon";
+import { Icon, type IconName } from "../../../../apps/key-office/apps/key/src/renderer/icons";
+import { SiteIcon } from "../../../../apps/key-office/apps/key/src/renderer/source-icon";
 import { Highlight } from "../search-highlight";
 import { FoundHit, type ItemGroup } from "../search-results";
-import type { Command } from "../Palette";
-import type { WebAdd, WebHit, WebSearchSeam, WebSearchState } from "../../../../../../../plugins/org.key.web/ui/api";
-import type { CitedWork } from "../../../../../../../plugins/org.key.citations/ui/api";
-import { citationsFinder } from "../contributions/citations";
-import type { CitationsFinder } from "../../../../../../../plugins/org.key.citations/ui/api";
+import type { Command } from "../../../../apps/key-office/apps/key/src/renderer/Palette";
+import type { WebAdd, WebHit, WebSearchSeam, WebSearchState } from "../../../org.key.web/ui/api";
+import type { CitedWork } from "../../../org.key.citations/ui/api";
+import { citationsFinder } from "../../../../apps/key-office/apps/key/src/renderer/contributions/citations";
+import type { CitationsFinder } from "../../../org.key.citations/ui/api";
 import type { Locator } from "./use-cite";
 
 /** "p. 4": a locator as text (org.key.citations' cite query; nothing while it is off). */

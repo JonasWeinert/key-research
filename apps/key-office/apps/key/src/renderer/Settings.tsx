@@ -11,7 +11,7 @@ import { bridge, type AppInfo, type AppSettings, type Invoke, type Theme, type W
 import "./entity.css";
 import "./settings.css";
 import { LocalModels, type ModelsListing } from "./models-ui";
-import { useLibraryStatus } from "./index-activity";
+import { useLibraryStatus } from "./status-poll";
 import ServiceKeys from "./ServiceKeys";
 import { useSeam } from "./contributions/seams";
 import type { MetadataLookups } from "../../../../../../plugins/org.key.metadata/ui/api";
@@ -451,7 +451,7 @@ function Workspaces({
   const [counts, setCounts] = useState<Record<string, number>>({});
   useEffect(() => {
     for (const w of workspaces)
-      void libraryAction("search.index.status", { workspaceId: w.id })
+      void libraryAction("library.status.get", { workspaceId: w.id })
         .then((s) => setCounts((c) => ({ ...c, [w.id]: s.counts.all })))
         .catch(() => {});
   }, [invoke, workspaces]);

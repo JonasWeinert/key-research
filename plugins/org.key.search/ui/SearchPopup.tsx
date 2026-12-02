@@ -1,9 +1,9 @@
 // The search window (⌘P Open quickly, ⌘⇧F Search, ⌘K Commands): the search picker
 // (search-picker/SearchPicker.tsx) in search mode, in a window over the app sized to it.
-import { GlobalDialog } from "./GlobalDrawer";
-import type { Invoke } from "./library-api";
+import { GlobalDialog } from "../../../apps/key-office/apps/key/src/renderer/GlobalDrawer";
+import type { Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 import type { FindState } from "./global-search";
-import type { Command } from "./Palette";
+import type { Command } from "../../../apps/key-office/apps/key/src/renderer/Palette";
 import { SearchPicker } from "./search-picker/SearchPicker";
 
 export interface SearchPopupProps {

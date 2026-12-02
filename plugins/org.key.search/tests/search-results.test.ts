@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { byItem, shownMatch } from "./search-results";
-import type { Found } from "./unified-search";
+import { byItem, shownMatch } from "../ui/search-results";
+import type { Found } from "../ui/unified-search";
 
 const found = (over: Partial<Found>): Found => ({ kind: "note", id: "n1", title: "Reading notes", group: "titles", ...over }) as Found;
 

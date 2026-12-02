@@ -1,46 +1,38 @@
-// org.key.search in the renderer: the search tab, the status bar's background-work item and the
-// sidebar's line while the on-device search model downloads.
-import { contributeActivityItem } from "../contributions/activity";
-import { contributeHost, type AppHostContext } from "../contributions/hosts";
-import { ModelProgressPill, useModelProgress } from "../model-progress";
-import { contributeView } from "../contributions/views";
-import SearchPage from "../SearchPage";
-import { contributeStatusItem } from "../contributions/status";
-import { useWorkStatus } from "../work-status";
-import { provideSeam } from "../contributions/seams";
-import { lazy, type ComponentType } from "react";
-import type { SearchPickerProps } from "../search-picker/SearchPicker";
-import { Highlight } from "../search-highlight";
-import { AnalysisStatus, working } from "../reader-analysis";
-import { KindChips } from "../SearchPage";
-import { EMPTY_FIND, kindOf, useFind } from "../global-search";
-import { filterTerms, queryPattern } from "../search-highlight";
-import { FoundHit, byItem } from "../search-results";
-import { SectionHeader, Snippet, useCollapsedGroups } from "../search-sections";
+// org.key.search in the renderer: the search tab, the search window, the status bar's
+// background-work item, the sidebar's line while the on-device search model downloads and the
+// seams the shell and other plugins draw search with (ui/api.ts). All of it leaves while Search
+// is off.
+import { contributeActivityItem } from "../../../apps/key-office/apps/key/src/renderer/contributions/activity";
+import { contributeHost, type AppHostContext } from "../../../apps/key-office/apps/key/src/renderer/contributions/hosts";
+import { ModelProgressPill, useModelProgress } from "../../../apps/key-office/apps/key/src/renderer/model-progress";
+import { contributeView } from "../../../apps/key-office/apps/key/src/renderer/contributions/views";
+import SearchPage from "./SearchPage";
+import { contributeStatusItem } from "../../../apps/key-office/apps/key/src/renderer/contributions/status";
+import { useWorkStatus } from "./work-status";
+import { provideSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
+import { lazy } from "react";
+import { Highlight, Snippet as TextSnippet, filterTerms, hasMatch, queryPattern } from "./search-highlight";
+import { AnalysisStatus, working } from "./reader-analysis";
+import { KindChips } from "./SearchPage";
+import { EMPTY_FIND, kindOf, openSearchTab, useFind } from "./global-search";
+import { FoundHit, byItem } from "./search-results";
+import { SectionHeader, Snippet, collapsedGroups, useCollapsedGroups } from "./search-sections";
+import { GROUPS, searchAll, searchTitles } from "./unified-search";
+import { ActivityBanner, ActivityPanel, isActive, jobProgress, olderSources, referencesProgress } from "./index-activity";
+import { watchSourceProgress } from "./source-progress";
+import { usePaletteSearch } from "./palette-search";
+import SearchPopup from "./SearchPopup";
+import SearchSourceMetadata from "./SearchSourceMetadata";
+import "./help";
+import { SEARCH, type SearchActivity, type SearchFind, type SearchPalette, type SearchPickerSeam, type SearchPopupSeam, type SearchText } from "./api";
 
-/** `org.key.search.find`: the workspace search and its result pieces, for views that search
- *  inside themselves (a note's library panel, the note editor's @ menu). */
-export interface SearchFind {
-  useFind: typeof useFind;
-  EMPTY_FIND: typeof EMPTY_FIND;
-  kindOf: typeof kindOf;
-  filterTerms: typeof filterTerms;
-  queryPattern: typeof queryPattern;
-  byItem: typeof byItem;
-  KindChips: typeof KindChips;
-  FoundHit: typeof FoundHit;
-  /** The grouped sections (titles, text, meaning): their headers, snippets and folding. */
-  SectionHeader: typeof SectionHeader;
-  Snippet: typeof Snippet;
-  useCollapsedGroups: typeof useCollapsedGroups;
-}
-/** `org.key.search.picker`: the search picker, for the citation finder (org.key.citations), which
- *  shows it in cite mode. Loaded the first time a finder opens. */
-export interface SearchPickerSeam {
-  SearchPicker: ComponentType<SearchPickerProps>;
-}
-provideSeam<SearchPickerSeam>("org.key.search", "org.key.search.picker", { SearchPicker: lazy(() => import("../search-picker/SearchPicker").then((m) => ({ default: m.SearchPicker }))) });
-provideSeam<SearchFind>("org.key.search", "org.key.search.find", { useFind, EMPTY_FIND, kindOf, filterTerms, queryPattern, byItem, KindChips, FoundHit, SectionHeader, Snippet, useCollapsedGroups });
+export type { SearchActivity, SearchFind, SearchPalette, SearchPickerSeam, SearchPopupSeam, SearchText } from "./api";
+
+provideSeam<SearchPickerSeam>(SEARCH, "org.key.search.picker", { SearchPicker: lazy(() => import("./search-picker/SearchPicker").then((m) => ({ default: m.SearchPicker }))) });
+provideSeam<SearchFind>(SEARCH, "org.key.search.find", { useFind, EMPTY_FIND, kindOf, filterTerms, queryPattern, byItem, KindChips, FoundHit, SectionHeader, Snippet, useCollapsedGroups, collapsedGroups, GROUPS, searchTitles, searchAll });
+provideSeam<SearchActivity>(SEARCH, "org.key.search.activity", { ActivityBanner, ActivityPanel, isActive, jobProgress, referencesProgress, olderSources, watchSourceProgress, SourceMetadata: SearchSourceMetadata });
+provideSeam<SearchPalette>(SEARCH, "org.key.search.palette", { usePaletteSearch });
+provideSeam<SearchPopupSeam>(SEARCH, "org.key.search.popup", { SearchPopup, openSearchTab });
 
 contributeView("org.key.search", { id: "search", title: "Search", icon: "search", opens: [], ui: { kind: "native", component: "search" } }, ({ invoke, workspaceId, viewId, active }) => (
   <SearchPage invoke={invoke} workspaceId={workspaceId} active={active} viewId={viewId} />
@@ -55,14 +47,7 @@ contributeActivityItem("org.key.search", { id: "search", title: "Search", icon: 
   run: () => window.dispatchEvent(new Event("key:search")),
 });
 
-/** `org.key.search.text`: search terms lit up in a text, and a reader's analysis state, for other
- *  plugins' UI (web results, a saved web page's reader). */
-export interface SearchText {
-  Highlight: typeof Highlight;
-  AnalysisStatus: typeof AnalysisStatus;
-  working: typeof working;
-}
-provideSeam<SearchText>("org.key.search", "org.key.search.text", { Highlight, AnalysisStatus, working });
+provideSeam<SearchText>(SEARCH, "org.key.search.text", { Highlight, Snippet: TextSnippet, queryPattern, filterTerms, hasMatch, AnalysisStatus, working });
 
 /** The model is shared by every workspace (the kernel's model store), so any host can report it.
  *  It is search's, not AI providers': it stays while that plugin is off. */

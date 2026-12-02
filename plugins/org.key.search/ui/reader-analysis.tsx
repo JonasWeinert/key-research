@@ -1,7 +1,7 @@
 import { classifyLookupError } from "@key-reader/pdfjs/remote-retry";
 import { jobFraction, stageLabel } from "./analysis-progress";
-import type { IndexJob } from "./library-api";
-import "./reader-analysis.css";
+import type { IndexJob } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import "../../../apps/key-office/apps/key/src/renderer/reader-analysis.css";
 
 /** What the library knows about this PDF's analysis (key-store). */
 export interface AnalysisReport {

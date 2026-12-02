@@ -1,14 +1,14 @@
 // A search box over the window for Open Quickly (⌘P), Commands (⌘K), Send to… (⌘⇧S)
-// and adding to a canvas: the shared search in its sections, with commands on top.
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+// and adding to a canvas: the shared search in its sections, with commands on top. The search is
+// org.key.search's (`org.key.search.palette`): while it is off the palette lists commands only.
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { GlobalDialog } from "./GlobalDrawer";
 import { Icon, type IconName } from "./icons";
 import type { Invoke } from "./library-api";
-import { queryPattern } from "./search-highlight";
-import { FoundList, foundKeys, useCollapsedGroups, visibleFound } from "./search-sections";
-import { useUnifiedSearch, type Found, type SearchOptions } from "./unified-search";
-import { EMPTY_FIND, useFind, type FindState } from "./global-search";
-import { KindChips } from "./SearchPage";
+import type { Found, SearchOptions } from "../../../../../../plugins/org.key.search/ui/unified-search";
+import type { FindState } from "../../../../../../plugins/org.key.search/ui/global-search";
+import type { PaletteSearch, PaletteSearchArgs } from "../../../../../../plugins/org.key.search/ui/palette-search";
+import { SEARCH_OFF, useSearchPalette } from "./contributions/search";
 import { fuzzyScore } from "./fuzzy";
 import "./palette.css";
 
@@ -40,24 +40,32 @@ export interface PaletteProps {
   onExpand?: (state: FindState) => void;
 }
 
-export default function Palette({ invoke, workspaceId, label, placeholder, options, commands = [], onPick, onClose, footer, initialQuery = "", find, onExpand }: PaletteProps) {
+/** While Search is off: no results, only the commands. */
+function useNoSearch(): PaletteSearch {
+  return { visible: [], keys: () => false, chips: null, list: ({ empty }) => (empty === null ? null : <div className="kx-found-empty">{empty}</div>) };
+}
+
+export default function Palette(props: PaletteProps) {
+  const search = useSearchPalette();
+  // The search's hooks are the plugin's: the body is drawn again when it comes or goes.
+  return <PaletteBody key={search ? "search" : "commands"} {...props} useSearch={search?.usePaletteSearch ?? useNoSearch} />;
+}
+
+function PaletteBody({ invoke, workspaceId, label, placeholder, options, commands = [], onPick, onClose, footer, initialQuery = "", find, onExpand, useSearch }: PaletteProps & { useSearch: (args: PaletteSearchArgs) => PaletteSearch }) {
+  const searching = useSearch !== useNoSearch;
   const [query, setQuery] = useState(initialQuery);
   const [active, setActive] = useState(0);
   const [narrowed, setNarrowed] = useState(find);
   const findState: FindState | undefined = narrowed && { ...narrowed, text: query };
-  const plain = useUnifiedSearch(narrowed ? undefined : invoke, workspaceId, query, options);
-  const everything = useFind(narrowed ? invoke : undefined, workspaceId, findState ?? EMPTY_FIND);
-  const found = narrowed ? everything.found : plain;
-  const expand = onExpand && findState && (() => {
+  const search = useSearch({ invoke, workspaceId, query, options, narrowed, onNarrowed: setNarrowed });
+  const expand = searching && onExpand && findState && (() => {
     onClose();
     onExpand(findState);
   });
-  const { collapsed, toggle } = useCollapsedGroups();
   const list = useRef<HTMLDivElement>(null);
   const q = query.trim();
-  const pattern = useMemo(() => queryPattern(q), [q]);
   const shownCommands = (q ? commands.map((c) => [c, fuzzyScore(q, `${c.label} ${c.keywords ?? ""}`)] as const).filter(([, s]) => s > 0).sort((a, b) => b[1] - a[1]).map(([c]) => c) : commands).slice(0, q ? 6 : 12);
-  const visible = visibleFound(found, collapsed);
+  const visible = search.visible;
   const total = shownCommands.length + visible.length;
   useEffect(() => setActive(0), [query]);
   useEffect(() => {
@@ -100,13 +108,13 @@ export default function Palette({ invoke, workspaceId, label, placeholder, optio
                 setActive((i) => (e.key === "ArrowDown" ? (i + 1) % total : (i - 1 + total) % total));
                 return;
               }
-              if (inFound >= 0 && foundKeys(e, found, collapsed, inFound, (i) => setActive(i + shownCommands.length), toggle)) e.preventDefault();
+              if (inFound >= 0 && search.keys(e, inFound, (i) => setActive(i + shownCommands.length))) e.preventDefault();
             }}
           />
         </div>
-        {narrowed && (
+        {narrowed && searching && (
           <div className="kx-palette-chips">
-            <KindChips result={everything} kinds={narrowed.kinds} onKinds={(kinds) => setNarrowed({ ...narrowed, kinds })} />
+            {search.chips}
             {expand && (
               <button type="button" className="kx-palette-expand" title="Open this search in its own tab (⌘↩)" onMouseDown={(e) => e.preventDefault()} onClick={expand}>
                 <Icon name="detach" size={12} /> Open in tab
@@ -137,16 +145,14 @@ export default function Palette({ invoke, workspaceId, label, placeholder, optio
               ))}
             </section>
           )}
-          <FoundList
-            found={found}
-            active={active - shownCommands.length}
-            onActive={(i) => setActive(i + shownCommands.length)}
-            onPick={(entry, e) => {
+          {search.list({
+            active: active - shownCommands.length,
+            onActive: (i) => setActive(i + shownCommands.length),
+            onPick: (entry, e) => {
               if (!onPick(entry, { alt: e.altKey, meta: e.metaKey, shift: e.shiftKey })) onClose();
-            }}
-            empty={shownCommands.length ? null : q ? `Nothing matches “${q}”` : "Type to search notes, sources, highlights, canvases and pages"}
-            pattern={pattern}
-          />
+            },
+            empty: shownCommands.length ? null : !searching ? (q ? `No command matches “${q}”` : SEARCH_OFF) : q ? `Nothing matches “${q}”` : "Type to search notes, sources, highlights, canvases and pages",
+          })}
         </div>
         <footer className="kx-palette-foot">
           {footer ??

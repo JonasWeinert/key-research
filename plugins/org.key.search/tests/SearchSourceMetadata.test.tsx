@@ -5,9 +5,9 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import SearchSourceMetadata from "./SearchSourceMetadata";
-import type { Invoke } from "./library-api";
-import { TEST_WINDOW_ID } from "./test-action-host";
+import SearchSourceMetadata from "../ui/SearchSourceMetadata";
+import type { Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import { TEST_WINDOW_ID } from "../../../apps/key-office/apps/key/src/renderer/test-action-host";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const strict = !process.env.B1_LEGACY;

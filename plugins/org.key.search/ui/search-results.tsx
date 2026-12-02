@@ -2,9 +2,9 @@
 // compact rows of the note's library panel. What a click does is up to the caller.
 import type { DragEvent, MouseEvent, ReactNode } from "react";
 import { kindOf, type FindKind } from "./global-search";
-import { Icon } from "./icons";
-import { SourceIcon } from "./source-icon";
-import { itemAttrs } from "./item-ui";
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
+import { SourceIcon } from "../../../apps/key-office/apps/key/src/renderer/source-icon";
+import { itemAttrs } from "../../../apps/key-office/apps/key/src/renderer/item-ui";
 import { Highlight, Snippet } from "./search-highlight";
 import { foundIcon } from "./search-sections";
 import type { Found } from "./unified-search";

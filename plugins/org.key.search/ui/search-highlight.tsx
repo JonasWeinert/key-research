@@ -2,7 +2,7 @@
 // ignoring case and accents (the store's unicode61 tokens, no stemming), a "quoted phrase"
 // as its words in a row, and the last word also as a prefix while typing.
 import type { ReactNode } from "react";
-import { snippetParts } from "./library-api";
+import { snippetParts } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 
 // Same function words the store ignores (key-store `words`).
 const STOP = new Set(["a", "an", "and", "are", "as", "at", "be", "by", "can", "did", "do", "does", "for", "from", "has", "have", "how", "i", "in", "is", "it", "its", "of", "on", "or", "than", "that", "the", "their", "there", "these", "they", "this", "to", "was", "we", "were", "what", "when", "where", "which", "who", "why", "with"]);

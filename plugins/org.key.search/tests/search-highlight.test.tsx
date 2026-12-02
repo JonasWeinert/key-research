@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { Highlight, filterTerms, hasMatch, queryPattern } from "./search-highlight";
+import { Highlight, filterTerms, hasMatch, queryPattern } from "../ui/search-highlight";
 
 const marked = (text: string, ...queries: string[]) => renderToStaticMarkup(<Highlight text={text} pattern={queryPattern(...queries)} />);
 

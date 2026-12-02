@@ -4,9 +4,9 @@
 // by meaning. The host finds, ranks and merges (key-store find.rs, `store_find`); title
 // matches come back at once, the full-text search follows in a second call.
 import { useEffect, useRef, useState } from "react";
-import type { Invoke } from "./library-api";
-import { libraryAction, type LibraryActionContract } from "./actions-library";
-import type { DraggedItem, ItemKind } from "./item-link";
+import type { Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import { libraryAction, type LibraryActionContract } from "../../../apps/key-office/apps/key/src/renderer/actions-library";
+import type { DraggedItem, ItemKind } from "../../../apps/key-office/apps/key/src/renderer/item-link";
 // Loading search provides every search field (search-field.tsx) with its suggestions.
 import "./search-suggest";
 

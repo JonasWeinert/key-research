@@ -1,6 +1,6 @@
 // Stage and count labels for indexing and reference analysis, shared by the shell
 // (rows, source page, status bar) and the PDF reader's analysis line. No React here.
-import type { IndexActivity, IndexJob, ReferencesActivity } from "./library-api";
+import type { IndexActivity, IndexJob, ReferencesActivity } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 
 /** 0–1 progress of one source: reading pages is the first half, embedding the second. */
 export function jobProgress(activity: IndexActivity | undefined, id: string): { fraction: number; label: string } | undefined {

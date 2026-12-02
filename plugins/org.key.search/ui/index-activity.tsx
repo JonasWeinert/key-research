@@ -1,21 +1,10 @@
 // Live indexing progress: what is being read and indexed now, what comes next and why,
 // and how long the batch has left. Shared by the Sources footer, its banner, rows,
 // the inspector and Home.
-import { useEffect, useState } from "react";
-import { Icon } from "./icons";
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { jobProgress, referencesProgress, stageLabel } from "./analysis-progress";
-import { KIND_ICON, type IndexActivity, type IndexJob, type Invoke, type LibraryStatus } from "./library-api";
-import { subscribeStatus } from "./status-poll";
-
-/** The host's library status: quickly while indexing, gently otherwise (one shared poller). */
-export function useLibraryStatus(invoke: Invoke, workspaceId: string | undefined, active = true) {
-  const [status, setStatus] = useState<LibraryStatus>();
-  useEffect(() => {
-    if (!workspaceId || !active) return;
-    return subscribeStatus(invoke, workspaceId, (next) => setStatus(next as LibraryStatus));
-  }, [invoke, workspaceId, active]);
-  return status;
-}
+import { KIND_ICON, type IndexActivity, type IndexJob, type LibraryStatus } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+export { useLibraryStatus } from "../../../apps/key-office/apps/key/src/renderer/status-poll";
 
 export { jobProgress, referencesProgress, stageLabel } from "./analysis-progress";
 
@@ -34,8 +23,8 @@ function timeLeft(seconds?: number) {
 }
 export const isActive = (a?: IndexActivity) => !!a && (a.batchTotal > a.batchDone || !!a.reading || !!a.embedding);
 
-export { ProgressRing } from "./progress-ring";
-import { ProgressRing } from "./progress-ring";
+export { ProgressRing } from "../../../apps/key-office/apps/key/src/renderer/progress-ring";
+import { ProgressRing } from "../../../apps/key-office/apps/key/src/renderer/progress-ring";
 
 function JobRow({ job, activity }: { job: IndexJob; activity: IndexActivity }) {
   const progress = jobProgress(activity, job.id);

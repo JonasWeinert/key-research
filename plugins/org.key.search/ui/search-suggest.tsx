@@ -2,15 +2,13 @@
 // you type (people, journals, tags, collections, years, property values, then "… contains"),
 // readings of the query and the filter builder.
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { IconName } from "./icons";
+import type { IconName } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { Highlight, prefixPattern } from "./search-highlight";
-import { parseQuery, type DetectedKind, type Detection } from "./smart-query";
-import { fieldNamed, fieldsStarting, useFilterFields, type FilterField } from "./filter-fields";
-import FilterBuilder, { FilterBuilderButton } from "./filter-builder";
-import SearchField, { FIELD, filterKey, provideSearchField, storeFilters, tokenScope, type SearchFieldItem, type SearchFieldSource, type SearchFieldSuggestArgs, type SearchFilter } from "./search-field";
+import { FilterBuilder, FilterBuilderButton, fieldNamed, fieldsStarting, parseQuery, useFilterFields, type DetectedKind, type Detection, type FilterField } from "./deps";
+import SearchField, { FIELD, filterKey, provideSearchField, storeFilters, tokenScope, type SearchFieldItem, type SearchFieldSource, type SearchFieldSuggestArgs, type SearchFilter } from "../../../apps/key-office/apps/key/src/renderer/search-field";
 
 export default SearchField;
-export { filterKey, restAfterPick, storeFilters, type SearchFilter } from "./search-field";
+export { filterKey, restAfterPick, storeFilters, type SearchFilter } from "../../../apps/key-office/apps/key/src/renderer/search-field";
 
 interface Suggestion {
   filter: Omit<SearchFilter, "label">;

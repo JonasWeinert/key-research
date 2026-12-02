@@ -1,10 +1,10 @@
-import { shellUi } from "./actions-shell";
+import { shellUi } from "../../../apps/key-office/apps/key/src/renderer/actions-shell";
 // Search across everything (sources, notes, pages, canvases and highlights) for the
 // search popup and the search tab: the same three sections as everywhere, counted and
 // narrowed by kind, by the library's filter tokens and by one item picked in the sidebar.
 import { useEffect, useRef, useState } from "react";
-import { bridge, type Invoke } from "./library-api";
-import type { SidebarTarget } from "./sidebar-intent";
+import { bridge, type Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import type { SidebarTarget } from "../../../apps/key-office/apps/key/src/renderer/sidebar-intent";
 import { storeFilters, type SearchFilter } from "./search-suggest";
 import { EMPTY_FOUND, findOnHost, type Found, type Found3, type HostFind } from "./unified-search";
 

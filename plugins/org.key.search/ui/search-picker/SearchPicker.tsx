@@ -19,31 +19,31 @@
 // Mac; nothing goes online until Online is chosen.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { SegmentedTabs } from "@key-reader/ui/SegmentedTabs";
-import { Icon } from "../icons";
-import type { Invoke } from "../library-api";
+import { Icon } from "../../../../apps/key-office/apps/key/src/renderer/icons";
+import type { Invoke } from "../../../../apps/key-office/apps/key/src/renderer/library-api";
 import { FIND_KINDS, KIND_LABEL, kindOf, useFind, type FindKind, type FindState } from "../global-search";
 import SearchField, { type SearchFilter } from "../search-suggest";
 import { filterTerms, queryPattern } from "../search-highlight";
 import { byItem } from "../search-results";
 import type { Found } from "../unified-search";
-import type { Command } from "../Palette";
-import { fuzzyScore } from "../fuzzy";
-import { copyCitation as copyItemCitation, openItemAt, shellContext } from "../item-actions";
-import { followQuickLook, lookEntry, quickLookEntry, toggleQuickLookEntry, type LookAction, type LookEntry } from "../item-ui";
-import { webLookEntry } from "../source-move-look";
-import type { WebReaderSeam, WebSearchSeam, WebSearchState } from "../../../../../../../plugins/org.key.web/ui/api";
-import { useSeam } from "../contributions/seams";
-import type { LiteratureEntry } from "../../../../../../../plugins/org.key.literature/ui/api";
-import { citationsFinder } from "../contributions/citations";
-import type { CitationsFinder, LocatorLabel } from "../../../../../../../plugins/org.key.citations/ui/api";
+import type { Command } from "../../../../apps/key-office/apps/key/src/renderer/Palette";
+import { fuzzyScore } from "../../../../apps/key-office/apps/key/src/renderer/fuzzy";
+import { copyCitation as copyItemCitation, openItemAt, shellContext } from "../../../../apps/key-office/apps/key/src/renderer/item-actions";
+import { followQuickLook, lookEntry, quickLookEntry, toggleQuickLookEntry, type LookAction, type LookEntry } from "../../../../apps/key-office/apps/key/src/renderer/item-ui";
+import { webLookEntry } from "../deps";
+import type { WebReaderSeam, WebSearchSeam, WebSearchState } from "../../../org.key.web/ui/api";
+import { useSeam } from "../../../../apps/key-office/apps/key/src/renderer/contributions/seams";
+import type { LiteratureEntry } from "../../../org.key.literature/ui/api";
+import { citationsFinder } from "../../../../apps/key-office/apps/key/src/renderer/contributions/citations";
+import type { CitationsFinder, LocatorLabel } from "../../../org.key.citations/ui/api";
 import { useCite, useDescribedWorks, type CiteOptions, type Locator } from "./use-cite";
 import { CiteTray } from "./CiteTray";
 import { RowView, hasDetail, webLink, type Group, type Row, type RowContext, type RowHandlers } from "./picker-rows";
 import { PickerDetail } from "./PickerDetail";
 import { KeyHints, pickerHints } from "./KeyHints";
-import "../palette.css";
-import "../search-popup.css";
-import "../../../../../../../plugins/org.key.citations/ui/cite-finder/cite-finder.css";
+import "../../../../apps/key-office/apps/key/src/renderer/palette.css";
+import "../../../../apps/key-office/apps/key/src/renderer/search-popup.css";
+import "../../../org.key.citations/ui/cite-finder/cite-finder.css";
 import "./search-picker.css";
 
 /** "p. 4": a locator as text (org.key.citations' cite query; nothing while it is off). */

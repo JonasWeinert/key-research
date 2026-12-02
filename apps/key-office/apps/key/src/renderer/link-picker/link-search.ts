@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import { databaseCommands, type DatabaseRef } from "../database-client";
 import { libraryAction } from "../actions-library";
-import type { Found } from "../unified-search";
+import type { Found } from "../../../../../../../plugins/org.key.search/ui/unified-search";
 import type { Invoke } from "../library-api";
 
 /** Everything a database cell can link to. */

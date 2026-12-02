@@ -2,10 +2,10 @@
 // (←→ move between them, ⌥←→ reorder, ⌫ removes, a click opens the locator, prefix and
 // suffix), the citation as the document will show it, and Cancel · Insert.
 import { useId, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode, type RefObject } from "react";
-import { Icon } from "../icons";
-import { citationsFinder } from "../contributions/citations";
-import type { CitationsFinder, LocatorLabel } from "../../../../../../../plugins/org.key.citations/ui/api";
-import type { CitedWork } from "../../../../../../../plugins/org.key.citations/ui/api";
+import { Icon } from "../../../../apps/key-office/apps/key/src/renderer/icons";
+import { citationsFinder } from "../../../../apps/key-office/apps/key/src/renderer/contributions/citations";
+import type { CitationsFinder, LocatorLabel } from "../../../org.key.citations/ui/api";
+import type { CitedWork } from "../../../org.key.citations/ui/api";
 import type { CiteOptions, CiteState } from "./use-cite";
 import { typeIcon } from "./picker-rows";
 

@@ -1,11 +1,11 @@
-import { libraryAction } from "./actions-library";
+import { libraryAction } from "../../../apps/key-office/apps/key/src/renderer/actions-library";
 import { Button } from "@key/design-system";
 import { useEffect, useState } from "react";
-import { Icon } from "./icons";
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import type {
   LibrarySource,
   LibraryHit,
-} from "./LibraryHome";
+} from "../../../apps/key-office/apps/key/src/renderer/LibraryHome";
 export default function SearchSourceMetadata({
   hit,
   workspaceId,

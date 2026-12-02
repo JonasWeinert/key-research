@@ -4,7 +4,8 @@
 // (citation style, lookups) the workspace uses it until it chooses its own.
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { Icon } from "./icons";
-import { ActivityPanel, olderSources, useLibraryStatus } from "./index-activity";
+import { useLibraryStatus } from "./status-poll";
+import { ActivityPanel, olderSources } from "./contributions/search";
 import { bridge, type AppInfo, type AppSettings, type Invoke, type MergeSuggestion, type WorkspaceSummary } from "./library-api";
 import { Group, Overridable, Row, SettingsFrame } from "./Settings";
 import { contributedSettingsPage, contributedSettingsSections, settingsGroups, settingsSections, settingsSectionsPoint, openKeySettings, type WorkspaceSettingsSection } from "./settings-catalog";

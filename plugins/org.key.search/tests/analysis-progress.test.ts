@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { jobFraction, referencesProgress, stageLabel } from "./analysis-progress";
-import type { IndexJob } from "./library-api";
+import { jobFraction, referencesProgress, stageLabel } from "../ui/analysis-progress";
+import type { IndexJob } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 
 const job = (patch: Partial<IndexJob>): IndexJob => ({ id: "s", title: "Paper", kind: "pdf", stage: "queued", done: 0, total: 0, ...patch });
 

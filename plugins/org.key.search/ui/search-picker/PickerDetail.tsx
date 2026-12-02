@@ -5,16 +5,16 @@
 // the mode: Open · Beside · Copy citation when searching, Add to citation · Cite here when
 // citing.
 import type { ReactNode } from "react";
-import { Icon } from "../icons";
-import type { Invoke } from "../library-api";
+import { Icon } from "../../../../apps/key-office/apps/key/src/renderer/icons";
+import type { Invoke } from "../../../../apps/key-office/apps/key/src/renderer/library-api";
 import { Highlight, Snippet } from "../search-highlight";
 import { kindOf } from "../global-search";
-import { quickLook } from "../item-ui";
-import { ItemDetail, type DetailItem } from "../item-detail";
-import type { WebSearchState } from "../../../../../../../plugins/org.key.web/ui/api";
+import { quickLook } from "../../../../apps/key-office/apps/key/src/renderer/item-ui";
+import { ItemDetail, type DetailItem } from "../deps";
+import type { WebSearchState } from "../../../org.key.web/ui/api";
 import type { Found } from "../unified-search";
-import { citationsFinder } from "../contributions/citations";
-import type { CitationsFinder } from "../../../../../../../plugins/org.key.citations/ui/api";
+import { citationsFinder } from "../../../../apps/key-office/apps/key/src/renderer/contributions/citations";
+import type { CitationsFinder } from "../../../org.key.citations/ui/api";
 import { displayUrl, FLAG_HINT, FLAG_LABEL, foundByLabel, webLink, webTypeLabel, type Row, type RowContext, type RowHandlers } from "./picker-rows";
 
 /** "p. 4": a locator as text (org.key.citations' cite query; nothing while it is off). */

@@ -1,12 +1,12 @@
 // The status bar's background-work item (org.key.search): indexing with its progress, a pause, a
 // model downloading for search, a PDF's references being found, or OpenAlex lookups. A click
 // shows the indexing activity above it, or the library when there is none.
-import { libraryAction } from "./actions-library";
+import { libraryAction } from "../../../apps/key-office/apps/key/src/renderer/actions-library";
 import { ActivityPanel, activityLabel, isActive, olderSources, referencesProgress, useLibraryStatus } from "./index-activity";
-import type { LibraryStatus } from "./library-api";
-import type { ModelsListing } from "./models-ui";
-import type { StatusItem } from "../shared/status-items";
-import type { ContributedStatus, StatusContext } from "./contributions/status";
+import type { LibraryStatus } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import type { ModelsListing } from "../../../apps/key-office/apps/key/src/renderer/models-ui";
+import type { StatusItem } from "../../../apps/key-office/apps/key/src/shared/status-items";
+import type { ContributedStatus, StatusContext } from "../../../apps/key-office/apps/key/src/renderer/contributions/status";
 
 const megabytes = (bytes: number) => (bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(bytes / 1e6)).toLocaleString()} MB`);
 

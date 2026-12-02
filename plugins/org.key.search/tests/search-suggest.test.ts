@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { restAfterPick } from "./search-suggest";
+import { restAfterPick } from "../ui/search-suggest";
 
 describe("picking a reading of the query while typing on", () => {
   it("keeps what was typed after the reading was made", () => {

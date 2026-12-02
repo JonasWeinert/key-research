@@ -11,7 +11,7 @@ import { INBOX_ROUTES, typedHost } from "./test-action-host";
 const notice = vi.hoisted(() => vi.fn());
 vi.mock("./item-actions", async (original) => ({ ...(await original<typeof import("./item-actions")>()), toast: notice }));
 vi.mock("./GlobalDrawer", () => ({ GlobalDrawer: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
-vi.mock("./search-suggest", () => ({ default: () => <div className="filter-field" />, storeFilters: (filters: unknown[]) => filters }));
+vi.mock("../../../../../../plugins/org.key.search/ui/search-suggest", () => ({ default: () => <div className="filter-field" />, storeFilters: (filters: unknown[]) => filters }));
 HTMLElement.prototype.scrollIntoView = () => {};
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const host = document.createElement("div"); document.body.appendChild(host); const root = createRoot(host);

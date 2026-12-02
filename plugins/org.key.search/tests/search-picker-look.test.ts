@@ -1,8 +1,13 @@
 // What the picker's Quick Look steps through: its results that have something to show.
 import { describe, expect, it } from "vitest";
-import { lookEntryOfRow } from "./SearchPicker";
-import { pickerHints } from "./KeyHints";
-import type { Row } from "./picker-rows";
+import { lookEntryOfRow } from "../ui/search-picker/SearchPicker";
+import { pickerHints } from "../ui/search-picker/KeyHints";
+import type { Row } from "../ui/search-picker/picker-rows";
+import { provideSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
+import { webLookEntry } from "../../../apps/key-office/apps/key/src/renderer/source-move-look";
+
+// How a web result looks as a source is the library's (`org.key.library.sourceMove`).
+provideSeam("org.key.library", "org.key.library.sourceMove", { webLookEntry });
 
 const item = (kind: string, id: string, title = id): Row => ({ type: "item", key: `${kind}:${id}`, group: { item: { kind, id, title }, matches: [] } } as unknown as Row);
 const hit = { key: "doi:10.1/x", title: "A web work", authors: ["Ada Okafor"], year: 2024, venue: "Nature", abstract: "Bednets.", doi: "10.1/x", landingUrl: "https://example.org/x" };

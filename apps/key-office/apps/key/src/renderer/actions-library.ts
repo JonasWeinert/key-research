@@ -1,5 +1,6 @@
 /** Typed renderer calls into the Rust catalogue. No data logic or legacy fallback. */
 import { bridge, type Collection, type Invoke, type Facets, type LibraryStatus, type Note, type SearchResult, type Source, type SourceGraph, type SourcePage } from "./library-api";
+import type { AnalysisReport, HostFind } from "../../../../../../plugins/org.key.search/ui/api";
 import type { ActionTransportOptions } from "../shared/actions";
 import type { BatchEdit, DuplicateReport, JournalEntry, MergePreview, Operation, Published, RefreshProposal, RetractionSummary } from "./library-hygiene";
 import type { SelectionOverview } from "./SelectionPanel";
@@ -44,7 +45,7 @@ export interface LibraryActionContract {
   "workspace.settings.get": [Empty, import("./workspace-settings-api").WorkspaceSettingsState];
   "workspace.settings.update": [{ patch: Partial<Record<"citationStyle" | "citationLocale" | "lookups" | "findPdfOnAdd" | "addFromSource" | "battery", unknown>> }, import("./workspace-settings-api").WorkspaceSettingsState];
   "search.analysis.options": [{ layoutModel?: boolean | null; reanalyzeOutdated?: boolean | null }, { layoutModel: boolean; outdated: number }];
-  "search.analysis.get": [Id, import("./reader-analysis").AnalysisReport & { layoutModelState: string; citations: { seq: number; page: number; start: number; end: number; rect: number[]; text: string; numbers: number[] }[] }];
+  "search.analysis.get": [Id, AnalysisReport & { layoutModelState: string; citations: { seq: number; page: number; start: number; end: number; rect: number[]; text: string; numbers: number[] }[] }];
   "search.analysis.markdown": [Id, string | null];
   "search.analysis.rerun": [Id, boolean];
   "library.record.get": [{ id: string }, WorkspaceRecord | null];
@@ -180,6 +181,7 @@ export interface LibraryActionContract {
   "workspace.uiState.get": [{ key: string }, unknown];
   "workspace.uiState.set": [{ key: string; value: unknown }, boolean];
   "search.index.status": [Empty, LibraryStatus];
+  "library.status.get": [Empty, LibraryStatus];
   "search.index.control": [{ action: "pause" | "resume" | "retry_failed" | "retry" | "reindex"; ids?: string[] | null }, boolean | number];
   "search.index.prioritize": [Ids & { reason: "visible" | "selected" | "opened" }, boolean];
   // Item 15: canvases and source details.
@@ -201,7 +203,7 @@ export interface LibraryActionContract {
   "library.inbox.added": [{ id: string; sourceId: string }, boolean];
   "library.inbox.markRead": [InboxQuery, number];
   "library.inbox.counts": [{ since?: number | null }, InboxCounts];
-  "library.find": [{ text?: string | null; kinds?: string[] | null; titlesOnly?: boolean | null; limit?: number | null; filters?: object[] | null; item?: object | null; show?: string[] | null; counted?: boolean | null; phase?: string | null }, import("./unified-search").HostFind];
+  "library.find": [{ text?: string | null; kinds?: string[] | null; titlesOnly?: boolean | null; limit?: number | null; filters?: object[] | null; item?: object | null; show?: string[] | null; counted?: boolean | null; phase?: string | null }, HostFind];
   "library.scholarly.lookup": [{ resource: string }, import("@key-reader/engines/types").ScholarlyMetadata];
 }
 /** A work's place: in the Inbox (its item), in the library (its source) or neither. */

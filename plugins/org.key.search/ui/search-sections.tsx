@@ -2,11 +2,11 @@
 // matches and related-by-meaning matches, each of which can be collapsed on its own (and
 // stays so, in every search, until opened again).
 import { useEffect, useState, type ReactNode } from "react";
-import { Icon, type IconName } from "./icons";
-import { snippetParts } from "./library-api";
+import { Icon, type IconName } from "../../../apps/key-office/apps/key/src/renderer/icons";
+import { snippetParts } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 import { Highlight } from "./search-highlight";
 import { GROUP_LABEL, GROUPS, type Found, type Found3, type SearchGroup } from "./unified-search";
-import "./search-sections.css";
+import "../../../apps/key-office/apps/key/src/renderer/search-sections.css";
 
 const STORAGE = "key.search.collapsed";
 const listeners = new Set<(collapsed: SearchGroup[]) => void>();
@@ -17,16 +17,16 @@ const read = (): SearchGroup[] => {
     return [];
   }
 };
-/** Which sections are collapsed, shared by every search in the window. */
-export function useCollapsedGroups() {
-  const [collapsed, setCollapsed] = useState<SearchGroup[]>(read);
-  useEffect(() => {
-    listeners.add(setCollapsed);
+/** Which sections are collapsed, without a hook: read, follow and fold or open one. */
+export const collapsedGroups = {
+  read,
+  subscribe(listener: (collapsed: SearchGroup[]) => void) {
+    listeners.add(listener);
     return () => {
-      listeners.delete(setCollapsed);
+      listeners.delete(listener);
     };
-  }, []);
-  const toggle = (group: SearchGroup, open?: boolean) => {
+  },
+  toggle(group: SearchGroup, open?: boolean) {
     const now = read();
     const isOpen = !now.includes(group);
     const next = (open ?? !isOpen) ? now.filter((g) => g !== group) : [...now, group];
@@ -36,8 +36,14 @@ export function useCollapsedGroups() {
       /* private storage: the toggle still applies for now */
     }
     listeners.forEach((listener) => listener(next));
-  };
-  return { collapsed, toggle };
+  },
+};
+
+/** Which sections are collapsed, shared by every search in the window. */
+export function useCollapsedGroups() {
+  const [collapsed, setCollapsed] = useState<SearchGroup[]>(read);
+  useEffect(() => collapsedGroups.subscribe(setCollapsed), []);
+  return { collapsed, toggle: collapsedGroups.toggle };
 }
 
 export function SectionHeader({ group, count, collapsed, onToggle, pending, extra }: { group: SearchGroup; count: number; collapsed: boolean; onToggle: () => void; pending?: boolean; extra?: ReactNode }) {

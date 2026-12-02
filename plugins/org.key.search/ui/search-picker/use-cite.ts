@@ -3,12 +3,12 @@
 // show, what the empty field offers (the document's works, what is open, what was cited
 // lately) and the citation as the document will show it.
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { Invoke } from "../library-api";
-import type { CiteItem, CitedWork, CiteQuery } from "../../../../../../../plugins/org.key.citations/ui/api";
-import { CITATIONS_OFF, citationsFinder } from "../contributions/citations";
-import type { WebHit, WebSearchState } from "../../../../../../../plugins/org.key.web/ui/api";
-import { plainError as errorText } from "../../shared/plain-error";
-import { toast } from "../item-actions";
+import type { Invoke } from "../../../../apps/key-office/apps/key/src/renderer/library-api";
+import type { CiteItem, CitedWork, CiteQuery } from "../../../org.key.citations/ui/api";
+import { CITATIONS_OFF, citationsFinder } from "../../../../apps/key-office/apps/key/src/renderer/contributions/citations";
+import type { WebHit, WebSearchState } from "../../../org.key.web/ui/api";
+import { plainError as errorText } from "../../../../apps/key-office/apps/key/src/shared/plain-error";
+import { toast } from "../../../../apps/key-office/apps/key/src/renderer/item-actions";
 import { addWork } from "./add-work";
 
 /** What the picker cites for: a new citation or one being edited, in a document or note. */

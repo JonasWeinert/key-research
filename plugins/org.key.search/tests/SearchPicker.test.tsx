@@ -6,12 +6,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as React from "react";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { SearchPicker } from "./SearchPicker";
-import { actionHost, INBOX_ROUTES, type ActionHost } from "../test-action-host";
-import { provideSeam } from "../contributions/seams";
+import { SearchPicker } from "../ui/search-picker/SearchPicker";
+import { actionHost, INBOX_ROUTES, type ActionHost } from "../../../apps/key-office/apps/key/src/renderer/test-action-host";
+import { provideSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
 
 // Web search (org.key.web) lends the picker its Online tab, through its seams.
-import "../../../../../../../plugins/org.key.web/ui/index";
+import "../../org.key.web/ui/index";
 const WEB_ROUTES = { "web.providers": "web_providers", "web.search": "web_search", "web.searchCancel": "web_search_cancel", "web.merge": "web_merge", "web.filters": "web_filters" };
 
 // Database search (org.key.literature) lends the picker its way in.

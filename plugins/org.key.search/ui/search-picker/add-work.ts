@@ -2,10 +2,9 @@
 // cite"): the source move (source-move.ts) takes the work whole (abstract, links, identifiers),
 // fills in a source the library has rather than adding it again, and its PDF follows in the
 // background. Search mode adds through useWebAdd (WebAddButton.tsx), the same source move.
-import type { Invoke, Source } from "../library-api";
-import type { WebHit } from "../../../../../../../plugins/org.key.web/ui/api";
-import { findPdfAfterAdd } from "../find-pdf";
-import { addWorkToLibrary } from "../source-move";
+import type { Invoke, Source } from "../../../../apps/key-office/apps/key/src/renderer/library-api";
+import type { WebHit } from "../../../org.key.web/ui/api";
+import { addWorkToLibrary, findPdfAfterAdd } from "../deps";
 
 export interface AddedWork {
   sourceId: string;

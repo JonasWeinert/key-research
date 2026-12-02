@@ -3,24 +3,24 @@
 // sidebar narrows the search (a collection, the library, a note …) instead of leaving;
 // clicking the same thing again opens it.
 import { ChipRow, OverflowItem, OverflowToolbar } from "@key/design-system/overflow";
-import { shellUi } from "./actions-shell";
+import { shellUi } from "../../../apps/key-office/apps/key/src/renderer/actions-shell";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { EMPTY_FIND, FIND_KINDS, KIND_LABEL, kindOf, onPendingFind, sidebarFilter, takePendingFind, useFind, type FindKind, type FindResult, type FindState } from "./global-search";
-import { Icon } from "./icons";
-import { openItemAt } from "./item-actions";
-import { bridge, type Invoke } from "./library-api";
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
+import { openItemAt } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
+import { bridge, type Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 import SearchField from "./search-suggest";
 import { FoundHit, byItem, type ItemGroup } from "./search-results";
 import { SectionHeader, useCollapsedGroups } from "./search-sections";
-import { claimSidebar } from "./sidebar-intent";
+import { claimSidebar } from "../../../apps/key-office/apps/key/src/renderer/sidebar-intent";
 import { GROUPS, GROUP_LABEL, type Found } from "./unified-search";
 import { filterTerms, queryPattern } from "./search-highlight";
-import type { WebReaderSeam, WebSearchSeam, WebSearchState } from "../../../../../../plugins/org.key.web/ui/api";
-import { useSeam } from "./contributions/seams";
-import type { LiteratureEntry } from "../../../../../../plugins/org.key.literature/ui/api";
-import "./reference-library.css";
-import "./search-page.css";
-import { Explain } from "./explain";
+import type { WebReaderSeam, WebSearchSeam, WebSearchState } from "../../org.key.web/ui/api";
+import { useSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
+import type { LiteratureEntry } from "../../org.key.literature/ui/api";
+import "../../../apps/key-office/apps/key/src/renderer/reference-library.css";
+import "../../../apps/key-office/apps/key/src/renderer/search-page.css";
+import { Explain } from "../../../apps/key-office/apps/key/src/renderer/explain";
 
 /** All · Sources · Notes …, each with its count; a click shows only that kind (⌘-click adds it).
  *  `only` limits the chips to some kinds (the note's library panel). */

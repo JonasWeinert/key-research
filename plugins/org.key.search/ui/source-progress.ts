@@ -1,8 +1,7 @@
 // A source's analysis as it runs, for its page: indexing (stage, pages, passages), then
 // finding and looking up its references. Polls `store_analysis` only while work is left.
-import { useEffect, useState } from "react";
 import { jobFraction, stageLabel } from "./analysis-progress";
-import type { Invoke } from "./library-api";
+import type { Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 import { working, type AnalysisReport } from "./reader-analysis";
 
 export interface StageProgress {
@@ -34,35 +33,43 @@ export function referencesSummary(report: AnalysisReport | null | undefined): st
     .join(" · ");
 }
 
-export function useSourceProgress(invoke: Invoke, workspaceId: string, sourceId: string, kind: string | undefined, indexStatus: string | undefined) {
-  const [report, setReport] = useState<AnalysisReport | null>();
-  useEffect(() => {
-    if (kind !== "pdf") return setReport(undefined);
-    let stopped = false;
-    let timer: ReturnType<typeof setTimeout>;
-    const poll = async () => {
-      let next: AnalysisReport | null = null;
-      try {
-        next = await invoke<AnalysisReport>("store_analysis", { id: sourceId }, workspaceId);
-      } catch {}
-      if (stopped) return;
-      setReport(next);
-      if (working(next)) timer = setTimeout(poll, 1000);
-    };
-    void poll();
-    return () => {
-      stopped = true;
-      clearTimeout(timer);
-    };
-    // indexStatus: a re-run or a new file starts polling again.
-  }, [invoke, workspaceId, sourceId, kind, indexStatus]);
+export interface SourceProgress {
+  index?: { label: string; fraction: number };
+  references?: StageProgress;
+  summary?: string;
+  /** The live index status, to refresh a source loaded before indexing moved on. */
+  indexStatus?: string;
+}
+
+/** A PDF source's progress, as `store_analysis` reports it: `onChange` gets each reading, and it
+ *  polls again each second while work is left. The page's hook (`useSourceProgress`, the shell's
+ *  `contributions/search.ts`) calls it through `org.key.search.activity`. Returns a stop. */
+export function watchSourceProgress(invoke: Invoke, workspaceId: string, sourceId: string, onChange: (progress: SourceProgress) => void): () => void {
+  let stopped = false;
+  let timer: ReturnType<typeof setTimeout>;
+  const poll = async () => {
+    let next: AnalysisReport | null = null;
+    try {
+      next = await invoke<AnalysisReport>("store_analysis", { id: sourceId }, workspaceId);
+    } catch {}
+    if (stopped) return;
+    onChange(sourceProgress(next));
+    if (working(next)) timer = setTimeout(poll, 1000);
+  };
+  void poll();
+  return () => {
+    stopped = true;
+    clearTimeout(timer);
+  };
+}
+
+export function sourceProgress(report: AnalysisReport | null | undefined): SourceProgress {
   const indexing = ["pending", "indexing"].includes(report?.indexStatus ?? "");
   const job = indexing && report?.job && report.job.stage !== "queued" ? report.job : undefined;
   return {
     index: job ? ({ label: stageLabel(job), fraction: jobFraction(job) } satisfies StageProgress) : undefined,
     references: indexing ? undefined : referencesStage(report),
     summary: referencesSummary(report),
-    /** The live index status, to refresh a source loaded before indexing moved on. */
     indexStatus: report?.indexStatus ?? undefined,
   };
 }
