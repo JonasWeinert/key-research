@@ -8273,6 +8273,46 @@
       "target": "desktop"
     },
     {
+      "name": "library.document.get",
+      "title": "Read a filed document",
+      "description": "Read an explicit document's linked file (a Word or presentation file filed in the workspace's folders, its Documents folder among them) by its id, or null. Works while linked folders are turned off.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": [
+          "object",
+          "null"
+        ]
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
       "name": "library.document.file",
       "title": "Find a document's linked file",
       "description": "The linked file at an explicit absolute document path, or null outside every linked folder.",

@@ -8276,827 +8276,12 @@
       "contexts": [
         "workspace"
       ],
-      "description": "Read a window of an explicit linked file's text from offset (default 0) with at most limit bytes (default 65536), its encoding, revision and whether it is complete and editable. A later window passes the expected revision and fails when the file changed.",
+      "description": "Read an explicit document's linked file (a Word or presentation file filed in the workspace's folders, its Documents folder among them) by its id, or null. Works while linked folders are turned off.",
       "kinds": [
         "library"
       ],
       "mutates": false,
-      "name": "library.file.text.read",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "expected": {
-            "type": [
-              "object",
-              "null"
-            ]
-          },
-          "id": {
-            "type": "string"
-          },
-          "limit": {
-            "minimum": 0,
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "offset": {
-            "minimum": 0,
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "id"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "Read a connected text file"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Atomically replace an explicit linked file's text in its encoding when the disk still has the expected revision, then sync and index it. Returns the new revision; a file changed in another app fails.",
-      "destructive": true,
-      "kinds": [
-        "library"
-      ],
-      "mutates": true,
-      "name": "library.file.text.save",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "encoding": {
-            "enum": [
-              "utf8",
-              "utf8-bom",
-              "utf16-le",
-              "utf16-be"
-            ],
-            "type": "string"
-          },
-          "expected": {
-            "type": "object"
-          },
-          "id": {
-            "type": "string"
-          },
-          "text": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "id",
-          "text",
-          "encoding",
-          "expected"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "Save a connected text file"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Read an explicit linked CSV or TSV file as rows (delimiter csv or tsv), with its column count and whether rows were cut off.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": false,
-      "name": "library.file.table.read",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "delimiter": {
-            "enum": [
-              "csv",
-              "tsv"
-            ],
-            "type": "string"
-          },
-          "id": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "id",
-          "delimiter"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "Read a delimited table"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Read how an explicit linked file would run: whether it is supported, the plan (or the error) in the chosen or remembered environment, the environments for its language and whether they are being refreshed. refresh looks for environments again.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": false,
-      "name": "library.file.run.plan",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "environmentId": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "id": {
-            "type": "string"
-          },
-          "refresh": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "id"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "Plan a file run"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Run an explicit linked file in the chosen or remembered environment in a new terminal session, remembering the environment. Returns the session and the plan.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": true,
-      "name": "library.file.run",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "environmentId": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "id": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "id"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "Run a file"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "List the run environments found for a directory (dir, relative, default the root) of an explicit connected folder. refresh looks again.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": false,
-      "name": "library.file.environments",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "dir": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "folderId": {
-            "type": "string"
-          },
-          "refresh": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "folderId"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "List run environments"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Open the user's shell in a new terminal session in a directory (dir, relative, default the root) of an explicit connected folder, cols × rows (default 80 × 24). Returns the session.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": true,
-      "name": "library.terminal.open",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "cols": {
-            "maximum": 65535,
-            "minimum": 0,
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "dir": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "folderId": {
-            "type": "string"
-          },
-          "rows": {
-            "maximum": 65535,
-            "minimum": 0,
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "folderId"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "properties": {
-          "session": {
-            "minimum": 0,
-            "type": "integer"
-          }
-        },
-        "required": [
-          "session"
-        ],
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "Open a terminal"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Send text to an explicit terminal session of this workspace.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": true,
-      "name": "library.terminal.input",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "session": {
-            "minimum": 0,
-            "type": "integer"
-          },
-          "text": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "session",
-          "text"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": "null"
-      },
-      "target": "desktop",
-      "title": "Type into a terminal"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Resize an explicit terminal session of this workspace to cols × rows.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": true,
-      "name": "library.terminal.resize",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "cols": {
-            "maximum": 65535,
-            "minimum": 0,
-            "type": "integer"
-          },
-          "rows": {
-            "maximum": 65535,
-            "minimum": 0,
-            "type": "integer"
-          },
-          "session": {
-            "minimum": 0,
-            "type": "integer"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "session",
-          "cols",
-          "rows"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": "null"
-      },
-      "target": "desktop",
-      "title": "Resize a terminal"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Take the output an explicit terminal session of this workspace produced since the last poll (bytes), how much was dropped, its exit code and whether it ended. Polling takes the output, so it counts as a change.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": true,
-      "name": "library.terminal.poll",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "session": {
-            "minimum": 0,
-            "type": "integer"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "session"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "Read terminal output"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "End an explicit terminal session of this workspace and its process.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": true,
-      "name": "library.terminal.close",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "session": {
-            "minimum": 0,
-            "type": "integer"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "session"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": "null"
-      },
-      "target": "desktop",
-      "title": "Close a terminal"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "List the workspace's linked folders: path, name, whether they are tracked, indexed or missing, and their file counts.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": false,
-      "name": "library.folder.list",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "items": {
-          "properties": {
-            "id": {
-              "type": "string"
-            },
-            "path": {
-              "type": "string"
-            },
-            "tracked": {
-              "type": "boolean"
-            }
-          },
-          "type": "object"
-        },
-        "type": "array"
-      },
-      "target": "desktop",
-      "title": "List linked folders"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Link an explicit folder path outside the workspace and list its files. The window's watcher follows it.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": true,
-      "name": "library.folder.link",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "path": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "path"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "path": {
-            "type": "string"
-          },
-          "tracked": {
-            "type": "boolean"
-          }
-        },
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "Link a folder"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Turn tracking or indexing of an explicit linked folder on or off (omitted: unchanged). Turning either on lists the folder again; indexing runs in the background.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": true,
-      "name": "library.folder.set",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "indexed": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "tracked": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "id"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "path": {
-            "type": "string"
-          },
-          "tracked": {
-            "type": "boolean"
-          }
-        },
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "Track or index a folder"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Unlink an explicit linked folder. Its files stay on disk.",
-      "destructive": true,
-      "kinds": [
-        "library"
-      ],
-      "mutates": true,
-      "name": "library.folder.unlink",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "id"
-        ],
-        "type": "object"
-      },
-      "result": {},
-      "target": "desktop",
-      "title": "Unlink a folder"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Read the changes in an explicit linked folder: the relative paths given, or the whole folder. Returns what was added, changed and removed.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": true,
-      "name": "library.folder.sync",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "paths": {
-            "items": {
-              "type": "string"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "id"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "Sync a linked folder"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "List the subfolders and files of a directory (dir, relative, default the root) of an explicit linked folder.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": false,
-      "name": "library.folder.entries",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "dir": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "folderId": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "folderId"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "List a folder's files"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Read an explicit linked file's details, or null.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": false,
-      "name": "library.file.get",
+      "name": "library.document.get",
       "params": {
         "additionalProperties": false,
         "properties": {
@@ -9125,207 +8310,7 @@
         ]
       },
       "target": "desktop",
-      "title": "Read a linked file"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "The linked file at an explicit relative path of a linked folder, giving it an id first when its folder is not tracked.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": true,
-      "name": "library.file.at",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "folderId": {
-            "type": "string"
-          },
-          "path": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "folderId",
-          "path"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "Find a linked file by path"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Read an explicit linked text or Markdown file whole: the file and its text.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": false,
-      "name": "library.file.read",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "id"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "Read a linked file's text"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Replace an explicit linked file's text when its modification time is still expectedMtime (omitted: unchecked), then index it first.",
-      "destructive": true,
-      "kinds": [
-        "library"
-      ],
-      "mutates": true,
-      "name": "library.file.write",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "expectedMtime": {
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "id": {
-            "type": "string"
-          },
-          "text": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "id",
-          "text"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "Write a linked file's text"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Index an explicit linked file before others (it was opened).",
-      "kinds": [
-        "library"
-      ],
-      "mutates": true,
-      "name": "library.file.prioritize",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "id"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": "boolean"
-      },
-      "target": "desktop",
-      "title": "Index a linked file first"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Make an explicit linked PDF a library source that points at the file in place, and return that source.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": true,
-      "name": "library.file.openPdf",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "id"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "Open a linked PDF as a source"
+      "title": "Read a filed document"
     },
     {
       "contexts": [
@@ -18397,6 +17382,1081 @@
       },
       "target": "desktop",
       "title": "Check due feeds"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "List the workspace's linked folders: path, name, whether they are tracked, indexed or missing, and their file counts.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "library.folder.list",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "items": {
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            },
+            "tracked": {
+              "type": "boolean"
+            }
+          },
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "target": "desktop",
+      "title": "List linked folders"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Link an explicit folder path outside the workspace and list its files. The window's watcher follows it.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "library.folder.link",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "path"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "tracked": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Link a folder"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Turn tracking or indexing of an explicit linked folder on or off (omitted: unchanged). Turning either on lists the folder again; indexing runs in the background.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "library.folder.set",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "indexed": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "tracked": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "tracked": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Track or index a folder"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Unlink an explicit linked folder. Its files stay on disk.",
+      "destructive": true,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "library.folder.unlink",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id"
+        ],
+        "type": "object"
+      },
+      "result": {},
+      "target": "desktop",
+      "title": "Unlink a folder"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Read the changes in an explicit linked folder: the relative paths given, or the whole folder. Returns what was added, changed and removed.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "library.folder.sync",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "paths": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Sync a linked folder"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "List the subfolders and files of a directory (dir, relative, default the root) of an explicit linked folder.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "library.folder.entries",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "dir": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "folderId": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "folderId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "List a folder's files"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Read an explicit linked file's details, or null.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "library.file.get",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": [
+          "object",
+          "null"
+        ]
+      },
+      "target": "desktop",
+      "title": "Read a linked file"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "The linked file at an explicit relative path of a linked folder, giving it an id first when its folder is not tracked.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "library.file.at",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "folderId": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "folderId",
+          "path"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Find a linked file by path"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Read an explicit linked text or Markdown file whole: the file and its text.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "library.file.read",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Read a linked file's text"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Replace an explicit linked file's text when its modification time is still expectedMtime (omitted: unchecked), then index it first.",
+      "destructive": true,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "library.file.write",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "expectedMtime": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id",
+          "text"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Write a linked file's text"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Index an explicit linked file before others (it was opened).",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "library.file.prioritize",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "boolean"
+      },
+      "target": "desktop",
+      "title": "Index a linked file first"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Make an explicit linked PDF a library source that points at the file in place, and return that source.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "library.file.openPdf",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Open a linked PDF as a source"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Read a window of an explicit linked file's text from offset (default 0) with at most limit bytes (default 65536), its encoding, revision and whether it is complete and editable. A later window passes the expected revision and fails when the file changed.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "library.file.text.read",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "expected": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "limit": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "offset": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Read a connected text file"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Atomically replace an explicit linked file's text in its encoding when the disk still has the expected revision, then sync and index it. Returns the new revision; a file changed in another app fails.",
+      "destructive": true,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "library.file.text.save",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "encoding": {
+            "enum": [
+              "utf8",
+              "utf8-bom",
+              "utf16-le",
+              "utf16-be"
+            ],
+            "type": "string"
+          },
+          "expected": {
+            "type": "object"
+          },
+          "id": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id",
+          "text",
+          "encoding",
+          "expected"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Save a connected text file"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Read an explicit linked CSV or TSV file as rows (delimiter csv or tsv), with its column count and whether rows were cut off.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "library.file.table.read",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "delimiter": {
+            "enum": [
+              "csv",
+              "tsv"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id",
+          "delimiter"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Read a delimited table"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Read how an explicit linked file would run: whether it is supported, the plan (or the error) in the chosen or remembered environment, the environments for its language and whether they are being refreshed. refresh looks for environments again.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "library.file.run.plan",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "environmentId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "refresh": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Plan a file run"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Run an explicit linked file in the chosen or remembered environment in a new terminal session, remembering the environment. Returns the session and the plan.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "library.file.run",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "environmentId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Run a file"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "List the run environments found for a directory (dir, relative, default the root) of an explicit connected folder. refresh looks again.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "library.file.environments",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "dir": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "folderId": {
+            "type": "string"
+          },
+          "refresh": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "folderId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "List run environments"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Open the user's shell in a new terminal session in a directory (dir, relative, default the root) of an explicit connected folder, cols × rows (default 80 × 24). Returns the session.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "library.terminal.open",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "cols": {
+            "maximum": 65535,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "dir": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "folderId": {
+            "type": "string"
+          },
+          "rows": {
+            "maximum": 65535,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "folderId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "session": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "session"
+        ],
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Open a terminal"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Send text to an explicit terminal session of this workspace.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "library.terminal.input",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "session": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "text": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "session",
+          "text"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "null"
+      },
+      "target": "desktop",
+      "title": "Type into a terminal"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Resize an explicit terminal session of this workspace to cols × rows.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "library.terminal.resize",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "cols": {
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "rows": {
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "session": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "session",
+          "cols",
+          "rows"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "null"
+      },
+      "target": "desktop",
+      "title": "Resize a terminal"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Take the output an explicit terminal session of this workspace produced since the last poll (bytes), how much was dropped, its exit code and whether it ended. Polling takes the output, so it counts as a change.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "library.terminal.poll",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "session": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "session"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Read terminal output"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "End an explicit terminal session of this workspace and its process.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "library.terminal.close",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "session": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "session"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "null"
+      },
+      "target": "desktop",
+      "title": "Close a terminal"
     },
     {
       "contexts": [
