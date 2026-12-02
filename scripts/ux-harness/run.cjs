@@ -193,7 +193,7 @@ async function overlayPass(ctx, s, view, config, shots) {
       if (!found.length && page !== ctx.shell) found = (await probe(ctx.shell, "measureOverlay", null, null).catch(() => [])).map((f) => ({ ...f, inShellFromNative: true }));
       const rec = { surface: s.id, config, trigger: t.label, haspopup: t.haspopup, anchor, nativeMenu: menusAfter > menusBefore ? await ctx.app.evaluate(() => globalThis.__keyTest.menus.at(-1).labels.slice(0, 12)) : null, overlays: found };
       // When nothing opened: what the click landed on and whether the trigger says it is open.
-      if (!found.length) rec.missed = await el.evaluate((e, p) => { const at = document.elementFromPoint(p.x, p.y); return { expanded: e.getAttribute("aria-expanded"), at: at ? `${at.tagName.toLowerCase()}.${at.className}` : null, onTrigger: !!at && e.contains(at), connected: e.isConnected }; }, hit).catch(() => null);
+      if (!found.length) rec.missed = await el.evaluate((e, p) => { const at = document.elementFromPoint(p.x, p.y); return { expanded: e.getAttribute("aria-expanded"), at: at ? `${at.tagName.toLowerCase()}.${at.className}` : null, atPath: at && window.__ux ? window.__ux.describe(at).path : null, atLabel: at?.closest("button, [role=button]")?.getAttribute("aria-label") ?? null, onTrigger: !!at && e.contains(at), connected: e.isConnected }; }, hit).catch(() => null);
       if (found.length) {
         const shot = path.join(OUT, "overlays", `${s.id}--${config}--${t.label.replace(/[^a-z0-9]+/gi, "-").slice(0, 40)}.png`);
         await capture(ctx, shot).catch(() => {});
