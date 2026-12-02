@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { CitationCardBody } from "@key-reader/pdfjs/CitationCard";
 import type { ScholarlyMetadata, ScientificCitation, ScientificReference } from "@key-reader/engines/types";
 import type { ScholarlyEntry } from "@key-reader/pdfjs/scholarly-metadata";
-import type { AnalysisReport } from "../../../apps/key-office/apps/key/src/renderer/reader-analysis";
+import type { AnalysisReport } from "../../org.key.search/ui/reader-analysis";
 import { working } from "./deps";
 import type { Invoke, Source } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 import { bridge } from "../../../apps/key-office/apps/key/src/renderer/library-api";

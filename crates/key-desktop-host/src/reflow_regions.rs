@@ -1,12 +1,12 @@
 // Reading mode's figures and tables for a PDF whose stored structure was made without the
-// layout model: the model runs on its pages in the background while it is read (key-index
+// layout model: the model runs on its pages in the background while it is read (key-reflow
 // reflow_regions.rs puts the regions into the text). The pages near the reader's place go first,
 // at visible priority; the rest follow at background priority, yielding to the user's work and
 // held on battery as the workspace's power setting says. Results are kept, page by page, in the
 // workspace's cache of the 20 PDFs read last, so a second opening is instant.
 //   store_reflow_regions {hash, page?} → {status: stored|missing|unavailable|running|held|ready|failed, version, analysed, pageCount}
 use super::library_store::Library;
-use key_index::reflow_regions::{CACHE_SIZE, PageRegions, RegionCache, needs_regions};
+use key_reflow::reflow_regions::{CACHE_SIZE, PageRegions, RegionCache, needs_regions};
 use key_store::priority::{self, Class};
 use serde_json::{Value as Json, json};
 use std::collections::HashMap;
@@ -51,7 +51,7 @@ fn key(library: &Library, hash: &str) -> String {
 
 /// The regions to show now for a PDF: the running job's, else the cache's. None when its stored
 /// structure has its own (made by the model).
-pub fn current(library: &Library, hash: &str, layout: &key_index::Layout) -> Option<PageRegions> {
+pub fn current(library: &Library, hash: &str, layout: &key_reflow::Layout) -> Option<PageRegions> {
     if !needs_regions(layout) {
         return None;
     }
@@ -67,7 +67,7 @@ pub fn poll(library: &Library, hash: &str, page: Option<i64>) -> Result<Json, St
     let source = library.store.source_by_hash(hash)?.ok_or("This PDF is not in the library")?;
     let stored = library.store.structure(&source.id)?.filter(|s| source.file_hash().is_none_or(|h| h == s.file_hash));
     let Some(stored) = stored else { return Ok(json!({ "status": "missing" })) };
-    let layout: key_index::Layout = serde_json::from_str(&stored.layout).map_err(|e| e.to_string())?;
+    let layout: key_reflow::Layout = serde_json::from_str(&stored.layout).map_err(|e| e.to_string())?;
     if !needs_regions(&layout) {
         return Ok(json!({ "status": "stored" }));
     }

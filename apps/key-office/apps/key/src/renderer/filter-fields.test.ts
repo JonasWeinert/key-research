@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fieldNamed, fieldsStarting, typedFilter, type FilterField } from "./filter-fields";
-import { filterKey, storeFilters, type SearchFilter } from "./search-suggest";
+import { filterKey, storeFilters, type SearchFilter } from "../../../../../../plugins/org.key.search/ui/search-suggest";
 
 const field = (f: Partial<FilterField>): FilterField => ({ id: "x", field: "x", label: "X", group: "publication", type: "text", ops: ["contains"], names: [], examples: [], help: "", ...f });
 const fields: FilterField[] = [

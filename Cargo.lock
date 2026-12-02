@@ -2436,16 +2436,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "key-embed"
-version = "0.1.0"
-dependencies = [
- "key-models",
- "serde",
- "serde_json",
- "zed-reqwest",
-]
-
-[[package]]
 name = "key-extension-package"
 version = "0.1.0"
 dependencies = [
@@ -2473,22 +2463,6 @@ dependencies = [
  "resvg",
  "sha2 0.10.9",
  "tempfile",
-]
-
-[[package]]
-name = "key-index"
-version = "0.1.0"
-dependencies = [
- "html5ever",
- "key-embed",
- "key-store",
- "markup5ever_rcdom",
- "rusqlite",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "tempfile",
- "url",
 ]
 
 [[package]]
@@ -2587,6 +2561,19 @@ dependencies = [
  "image",
  "key-safe-http",
  "serde_json",
+ "url",
+]
+
+[[package]]
+name = "key-reflow"
+version = "0.1.0"
+dependencies = [
+ "html5ever",
+ "key-store",
+ "markup5ever_rcdom",
+ "serde",
+ "serde_json",
+ "tempfile",
  "url",
 ]
 

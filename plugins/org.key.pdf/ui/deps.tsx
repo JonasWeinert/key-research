@@ -4,7 +4,7 @@
 // nothing) while its provider is turned off; the reader itself keeps working.
 import type { ComponentProps } from "react";
 import { seam, useSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
-import type { SearchText } from "../../../apps/key-office/apps/key/src/renderer/plugins/search";
+import type { SearchText } from "../../org.key.search/ui/api";
 import type { LibraryAnnotations } from "../../../apps/key-office/apps/key/src/renderer/plugins/library";
 import type { LibraryWorks } from "../../../apps/key-office/apps/key/src/renderer/source-list";
 

@@ -1,4 +1,6 @@
+import { useEffect, useState } from "react";
 import { libraryAction } from "./actions-library";
+import type { LibraryStatus } from "./library-api";
 // One `store_status` poller per workspace, shared by every view that shows library or
 // search-model status (Home, Sources, the status bar, the sidebar pill, Settings), instead
 // of one timer each. It polls quickly only while something is moving, and not at all while
@@ -44,7 +46,7 @@ async function poll(id: string, poller: Poller) {
   poller.inFlight = true;
   let next: PolledStatus | undefined;
   try {
-    next = await libraryAction("search.index.status", { workspaceId: id });
+    next = await libraryAction("library.status.get", { workspaceId: id });
   } catch {}
   poller.inFlight = false;
   if (pollers.get(id) !== poller) return;
@@ -85,6 +87,17 @@ export function subscribeStatus(invoke: Invoke, workspaceId: string, listener: L
       pollers.delete(workspaceId);
     }
   };
+}
+
+/** The library's status (`library.status.get`): quickly while indexing, gently otherwise (one
+ *  shared poller). Its indexing parts are org.key.search's and read as idle while it is off. */
+export function useLibraryStatus(invoke: Invoke, workspaceId: string | undefined, active = true) {
+  const [status, setStatus] = useState<LibraryStatus>();
+  useEffect(() => {
+    if (!workspaceId || !active) return;
+    return subscribeStatus(invoke, workspaceId, (next) => setStatus(next as LibraryStatus));
+  }, [invoke, workspaceId, active]);
+  return status;
 }
 
 /** Asks again now (after an import, a pause or anything that changes the status). */

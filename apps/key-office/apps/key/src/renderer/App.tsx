@@ -8,7 +8,7 @@ import { lazyComponent } from "./lazy";
 import { settingsTarget, type SettingsSection, type SettingsTarget, type WorkspaceSettingsSection } from "./settings-catalog";
 import { bridge, type AppInfo, type AppSettings, type Note } from "./library-api";
 import { GlobalDrawerHost, GlobalDialog } from "./GlobalDrawer";
-import type { SearchPreviewState } from "./search-preview";
+import type { SearchPreviewState } from "../../../../../../plugins/org.key.search/ui/search-preview";
 import { TabSwitcher } from "./TabSwitcher";
 import { GroupTabStrip, type DropTarget, type TabDrop, type TabSummary, type TabsApi } from "./tab-strip";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";

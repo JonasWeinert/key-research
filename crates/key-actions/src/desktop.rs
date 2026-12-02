@@ -114,7 +114,6 @@ fn definitions() -> Vec<Definition> {
     definitions.extend(crate::links::definitions());
     definitions.extend(crate::projects::definitions());
     definitions.extend(crate::records::definitions());
-    definitions.extend(crate::analysis::definitions());
     definitions.extend(crate::settings::definitions());
     definitions.extend(crate::property_fill::definitions());
     definitions.extend(crate::entities::definitions());

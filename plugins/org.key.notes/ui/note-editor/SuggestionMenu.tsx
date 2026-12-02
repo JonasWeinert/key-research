@@ -7,7 +7,7 @@ import { SLASH_GROUPS } from "./menus";
 import type { MenuState, SlashItem } from "./menus";
 import type { SourceRef } from "./types";
 import { useSeam } from "../../../../apps/key-office/apps/key/src/renderer/contributions/seams";
-import type { SearchFind } from "../../../../apps/key-office/apps/key/src/renderer/plugins/search";
+import type { SearchFind } from "../../../org.key.search/ui/index";
 
 // The search's section headers, snippets and folding are org.key.search's (`org.key.search.find`);
 // without it the sections show open, with plain headers and snippets. Same hooks in both, so the

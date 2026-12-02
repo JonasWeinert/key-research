@@ -1,6 +1,6 @@
 // The document structure layout analysis found for a source (blocks in reading order with
 // their sentences and geometry, page sizes, pictures), kept as the indexer's JSON so reading
-// mode can show the document as text (key-index reflow.rs). One row per source; analysing the
+// mode can show the document as text (key-reflow reflow.rs). One row per source; analysing the
 // source again replaces it, and a source read without layout analysis has none.
 use crate::{Result, Store, e, now_ms};
 use rusqlite::{Connection, OptionalExtension, params};
@@ -24,7 +24,7 @@ pub(crate) fn ensure_schema(db: &Connection) -> Result<()> {
 pub struct StoredStructure {
     pub file_hash: String,
     pub engine: String,
-    /// key-index's `Layout` as JSON.
+    /// key-reflow's `Layout` as JSON.
     pub layout: String,
     pub stored_at: i64,
 }

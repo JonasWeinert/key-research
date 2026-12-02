@@ -1,12 +1,12 @@
 // Reading mode for saved web pages: the article of a `web` source's snapshot as reflowed text
-// (key-index web_reflow.rs), its highlights, and selections and places mapped back to the page.
+// (key-reflow web_reflow.rs), its highlights, and selections and places mapped back to the page.
 //   store_web_reflow_document {id, offset?} → {status: ready|unsupported, document, marks, at, text: {length, hash}}
 //   store_web_reflow_locate {id, item, part?, start, end} → {certain, quote, start?, end?, exact?, prefix?, suffix?}
 //   store_web_reflow_project {id, ranges: [{start, end}]} → [[{item, part?, start, end}]]
 //   store_web_reflow_resource {id, resource} → {src}  (a picture's own inlined copy: data: only)
 use super::library_store::Library;
 use crate::ipc::{Output, arg, json_output};
-use key_index::web_reflow::{self, WebDocument};
+use key_reflow::web_reflow::{self, WebDocument};
 use serde_json::{Value as Json, json};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};

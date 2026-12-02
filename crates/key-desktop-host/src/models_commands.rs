@@ -5,9 +5,10 @@
 // background slot of the kernel's ledger, booked to the plugin that needs the model.
 //
 // When a model arrives, the work that waited for it continues: PDFs read without the layout
-// model are analysed again, and passages indexed before the search model get their vectors.
+// model are analysed again, and passages indexed before the search model get their vectors. Both are
+// org.key.search's work, so they wait while it is off and its next start picks them up.
 use crate::ipc::{Output, arg};
-use key_index::Indexer;
+use super::search::SearchIndex as Indexer;
 use key_store::Store;
 use serde_json::{Value as Json, json};
 use std::path::PathBuf;
@@ -36,17 +37,14 @@ fn after_ready(store: &Store, indexer: &Indexer, id: &str) -> Option<Box<dyn FnO
             }
             indexer.wake();
         })),
-        key_models::EMBEDDINGS => Some(Box::new(move || {
-            let _ = indexer.embedder();
-            indexer.wake();
-        })),
+        key_models::EMBEDDINGS => Some(Box::new(move || indexer.model_ready(key_models::EMBEDDINGS))),
         _ => None,
     }
 }
 
-/// Asks for the layout model in the background (the indexer calls it on first need).
-pub fn layout_requester(store: Store, indexer: Indexer) -> Box<dyn Fn() + Send + Sync> {
-    Box::new(move || {
+/// Asks for the layout model in the background (Search's indexing asks on first need).
+pub fn layout_requester(store: Store, indexer: Indexer) -> std::sync::Arc<dyn Fn() + Send + Sync> {
+    std::sync::Arc::new(move || {
         models().request(key_models::LAYOUT, false, after_ready(&store, &indexer, key_models::LAYOUT));
     })
 }
@@ -77,7 +75,7 @@ pub fn dispatch(store: &Store, indexer: &Indexer, command: &str, args: &Json) ->
             let models = models();
             models.remove(&id)?;
             if id == key_models::EMBEDDINGS {
-                indexer.unload_embedder();
+                indexer.model_removed(&id);
             }
             json_output(models.list())
         })(),

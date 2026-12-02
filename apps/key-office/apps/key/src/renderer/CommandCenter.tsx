@@ -25,8 +25,7 @@ import type { CanvasItems } from "../../../../../../plugins/org.key.canvas/ui/ap
 import { onSendTo, quickLook, selectedItems, showInInspector } from "./item-ui";
 import { bridge, type Invoke, type Note } from "./library-api";
 import Palette, { type Command } from "./Palette";
-import SearchPopup from "./SearchPopup";
-import { openSearchTab } from "./global-search";
+import { useSearchPopup } from "./contributions/search";
 import type { DraggedItem } from "./item-link";
 import { notesChanged } from "./note-events";
 
@@ -51,6 +50,8 @@ export default function CommandCenter({
 }) {
   const [open, setOpen] = useState<Open>();
   const [mode, setMode] = useState<InsertMode>("link");
+  // The search window is org.key.search's (`org.key.search.popup`).
+  const search = useSearchPopup();
   const close = () => setOpen(undefined);
   const current = () => selectedItems();
   useSyncExternalStore(commandRegistry.subscribe, commandRegistry.snapshot, commandRegistry.snapshot);
@@ -144,6 +145,8 @@ export default function CommandCenter({
     const disposers = [...base, ...commands].map(command => commandRegistry.register(commandSpec(command, () => {
       // Copy reference and Copy in-text citation are org.key.citations' (gone while it is off).
       if ((command.id === "copy-citation" || command.id === "copy-in-text") && !isPluginEnabled("org.key.citations")) return false;
+      // Open quickly and Search everything are org.key.search's; ⌘K still lists the commands.
+      if ((command.id === "quick-open" || command.id === "search") && !isPluginEnabled("org.key.search")) return false;
       if (["copy-link", "copy-citation", "copy-in-text", "send-to"].includes(command.id) || command.id.startsWith("selection."))
         return !!workspaceId && current().length > 0 && (command.id !== "copy-link" || !document.getSelection()?.toString());
       return !!workspaceId || ["settings", "workspace-settings", "shortcuts", "inspector", "sidebar"].includes(command.id);
@@ -162,6 +165,8 @@ export default function CommandCenter({
     };
   }, [invoke, workspaceId, commands, viewId]);
   if (!open || !workspaceId) return <ShortcutHints keymap={keyboard?.keymap ?? {}} context={context} />;
+  const SearchPopup = search?.SearchPopup;
+  const openSearchTab = search?.openSearchTab;
   const registered = paletteCommands(commandRegistry, context(), keyboard?.keymap ?? {}, currentPlatform(), error => toast(String(error)));
   if (open.mode === "send") {
     const items = open.items;
@@ -216,6 +221,9 @@ export default function CommandCenter({
       />
     );
   }
+  // Search is turned off: the palette lists the commands, and a command still runs.
+  if (!SearchPopup || !openSearchTab)
+    return <Palette invoke={invoke} workspaceId={workspaceId} label="Commands" placeholder="Type a command…" commands={registered} onPick={() => {}} onClose={close} />;
   if (open.mode === "search")
     return (
       <SearchPopup

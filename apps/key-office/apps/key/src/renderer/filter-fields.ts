@@ -68,6 +68,14 @@ export function filterFieldsChanged() {
   listeners.forEach((l) => l());
 }
 
+/** Calls `listener` when a property was defined, renamed or removed; returns a stop. */
+export function watchFilterFields(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
 export function useFilterFields(invoke: Invoke | undefined, workspaceId: string | undefined): FilterField[] {
   const [fields, setFields] = useState<FilterField[]>([]);
   const [version, setVersion] = useState(0);
