@@ -48,8 +48,8 @@ pub(crate) mod inbox_commands;
 pub(crate) mod seams;
 #[path = "plugins.rs"]
 mod plugins;
-#[path = "user_database.rs"]
-mod user_database;
+#[path = "databases.rs"]
+pub(crate) mod databases;
 #[path = "models_commands.rs"]
 mod models_commands;
 #[path = "formula_worker.rs"]
@@ -2112,7 +2112,6 @@ pub struct Host {
     web: Arc<web_search::WebSearch>,
     /// The plugin packages this host links (plugins.rs, written from their manifests).
     plugins: Arc<key_plugin::Plugins>,
-    user_databases: user_database::Lifecycle,
 }
 impl Host {
     pub fn new(root: PathBuf) -> Result<Self, String> {
@@ -2122,12 +2121,12 @@ impl Host {
         // The workspace library lives in key-store; the legacy pipeline is kept but no
         // longer resumes processing on start.
         let library = Arc::new(library_store::Library::open(&root, native.clone(), search.library().clone())?);
-        let user_databases = user_database::Lifecycle::default();
-        user_databases.schedule_sweep(library.store.clone(), search.library().clone())?;
         let web: Arc<web_search::WebSearch> = Arc::default();
         // Review reads database search runs through the host's packages (org.key.literature's
         // commands), bound once the packages exist.
         let runs_from: Arc<std::sync::OnceLock<std::sync::Weak<key_plugin::Plugins>>> = Arc::default();
+        // The review writes its databases through org.key.databases, bound once the packages exist.
+        let databases_from: databases::Packages = Arc::default();
         let packages = key_plugin::Host::new(library.store.clone())
             .provide("web.openalex", seams::openalex(web.clone()))
             .provide("web.identifiers", seams::web_identifiers(web.clone()))
@@ -2140,15 +2139,17 @@ impl Host {
             .provide("literature.runs", seams::literature_runs(runs_from.clone()))
             .provide("bibtex.records", seams::bibtex_records(library.packages.clone()))
             .provide("scheduler.jobs", seams::scheduler_jobs())
-            .provide("library.databases", seams::library_databases(user_databases.clone(), library.store.clone(), search.library().clone()))
+            .provide("library.databases", databases::seam(databases_from.clone()))
+            .provide("library.records", seams::library_records(search.library().clone()))
             .provide("library.import", seams::library_import(library.store.clone(), root.clone(), library.indexer.clone(), library.openalex.clone()))
             .provide("scheduler.usage", seams::usage())
             .provide("workspace.settings", seams::workspace_settings(library.store.clone()))
             // org.key.search reads files and finds across the workspace through these (search.rs).
             .provide("pdf.text", search::text_seam(native.clone(), models_commands::layout_requester(library.store.clone(), library.indexer.clone())))
-            .provide("library.search", search::library_seam(Arc::new(search::LibrarySearch { library: library.clone(), pages: search.library().clone() })));
+            .provide("library.search", search::library_seam(Arc::new(search::LibrarySearch { library: library.clone(), pages: search.library().clone(), databases: databases_from.clone() })));
         let plugins = Arc::new(key_plugin::Plugins::new(plugins::first_party(), packages));
         let _ = runs_from.set(Arc::downgrade(&plugins));
+        let _ = databases_from.set(Arc::downgrade(&plugins));
         let _ = library.packages.set(Arc::downgrade(&plugins));
         native.bind(&plugins);
         // org.key.search's indexing starts with the host (and nothing while it is off).
@@ -2173,157 +2174,17 @@ impl Host {
             sessions: Arc::default(),
             web,
             plugins,
-            user_databases,
         };
-        host.user_databases.start_auto_add(host.library.store.clone(), host.search.library().clone());
         scholarly_resolver::start_retry_worker(host.search.library().clone());
         Ok(host)
     }
     /// Workspace-library commands and reader commands for sources that live in key-store.
     async fn library_dispatch(&self, command: &str, args: &serde_json::Value) -> Option<Result<Output, String>> {
-        if matches!(command, "store_database_cell_refs" | "store_database_create" | "store_database_open" | "store_database_delete" | "store_database_row" | "store_database_row_position" | "store_database_row_ids" | "store_database_window" | "store_database_suggestions" | "store_database_residency" | "store_database_apply" | "store_database_rank_between" | "store_database_operators" | "store_database_formula_check" | "store_database_formula_preview" | "store_database_rollup_fields") {
-            return Some(tokio::task::block_in_place(|| {
-                let store = &self.library.store;
-                let library = self.search.library();
-                match command {
-                    "store_database_formula_check" => {
-                        let id: String = arg(args, "databaseId")?;
-                        let formula: String = arg(args, "formula")?;
-                        let column_id: Option<String> = arg(args, "columnId")?;
-                        let schema = self.user_databases.open(store, library, &id)?.schema;
-                        json_output(key_store::databases::RowFormulaPlan::check(&schema, &formula, column_id.as_deref()))
-                    }
-                    "store_database_formula_preview" => {
-                        let id: String = arg(args, "databaseId")?;
-                        let formula: String = arg(args, "formula")?;
-                        let rows: Option<Vec<String>> = arg(args, "rowIds")?;
-                        let limit: Option<usize> = arg(args, "limit")?;
-                        json_output(self.user_databases.formula_preview(store, library, &id, &formula, &rows.unwrap_or_default(), limit.unwrap_or(5))?)
-                    }
-                    "store_database_rollup_fields" => {
-                        let id: String = arg(args, "databaseId")?;
-                        let relation: String = arg(args, "relation")?;
-                        json_output(self.user_databases.rollup_fields(store, library, &id, &relation)?)
-                    }
-                    "store_database_suggestions" => {
-                        let id: String = arg(args, "databaseId")?;
-                        let search: String = arg(args, "search")?;
-                        json_output(self.user_databases.suggestions(store, library, &id, &search)?)
-                    }
-                    "store_database_operators" => {
-                        let types: Vec<String> = arg(args, "types")?;
-                        let mut result = serde_json::Map::new();
-                        for kind in types {
-                            let ty = key_store::databases::column_type(&kind).ok_or("Unknown database column type")?;
-                            result.insert(kind, serde_json::json!(ty.operators()));
-                        }
-                        json_output(result)
-                    }
-                    "store_database_rank_between" => {
-                        let left: Option<String> = arg(args, "left")?;
-                        let right: Option<String> = arg(args, "right")?;
-                        json_output(key_store::databases::rank_between(left.as_deref(), right.as_deref())?)
-                    }
-                    "store_database_create" => json_output(self.user_databases.create(store, library, &arg::<String>(args, "title")?)?),
-                    "store_database_open" => {
-                        let opened = self.user_databases.open(store, library, &arg::<String>(args, "databaseId")?)?;
-                        let types = key_store::databases::RowFormulaPlan::result_types(&opened.schema);
-                        let mut result = serde_json::to_value(opened).map_err(|e| e.to_string())?;
-                        for column in result["schema"]["columns"].as_array_mut().unwrap() {
-                            if let Some(ty) = column["id"].as_str().and_then(|id| types.get(id)) {
-                                if matches!(*ty, "text" | "number" | "date" | "boolean") {
-                                    column["resultType"] = serde_json::json!(ty);
-                                }
-                            }
-                        }
-                        json_output(result)
-                    }
-                    "store_database_row_position" => {
-                        let id: String = arg(args, "databaseId")?;
-                        let view: key_store::databases::ViewSpec = arg(args, "view")?;
-                        let row_id: String = arg(args, "rowId")?;
-                        json_output(self.user_databases.row_position(store, library, &id, &view, &row_id)?)
-                    }
-                    "store_database_row_ids" => {
-                        let id: String = arg(args, "databaseId")?;
-                        let view: key_store::databases::ViewSpec = arg(args, "view")?;
-                        let offset: usize = arg(args, "offset")?;
-                        let limit: usize = arg(args, "limit")?;
-                        let (revision, ids) = self.user_databases.row_ids(store, library, &id, &view, offset, limit)?;
-                        json_output(serde_json::json!({"revision": revision, "ids": ids}))
-                    }
-                    "store_database_cell_refs" => {
-                        let id: String = arg(args, "databaseId")?;
-                        let row: String = arg(args, "rowId")?;
-                        let column: String = arg(args, "columnId")?;
-                        let offset: usize = arg(args, "offset")?;
-                        let limit: usize = arg(args, "limit")?;
-                        json_output(self.user_databases.cell_refs(store, library, &id, &row, &column, offset, limit)?)
-                    }
-                    "store_database_window" => {
-                        let id: String = arg(args, "databaseId")?;
-                        let view: key_store::databases::ViewSpec = arg(args, "view")?;
-                        let offset: usize = arg(args, "offset")?;
-                        let limit: usize = arg(args, "limit")?;
-                        let group: Option<String> = arg(args, "group")?;
-                        let window = if let Some(group) = group {
-                            self.user_databases.group_window(store, library, &id, &view, &group, offset, limit)?
-                        } else {
-                            self.user_databases.window(store, library, &id, &view, offset, limit)?
-                        };
-                        json_output(window)
-                    }
-                    "store_database_apply" => {
-                        let id: String = arg(args, "databaseId")?;
-                        let base: i64 = arg(args, "baseRevision")?;
-                        let ops: Vec<key_store::databases::DatabaseOp> = arg(args, "ops")?;
-                        json_output(self.user_databases.apply(store, library, &id, base, &ops)?)
-                    }
-                    "store_database_residency" => {
-                        let id: String = arg(args, "databaseId")?;
-                        let state: user_database::Residency = arg(args, "state")?;
-                        self.user_databases.set_residency(library, &id, state)?;
-                        scheduler_host::database_residency(&id, arg::<String>(args, "state")?.as_str());
-                        json_output(())
-                    }
-                    "store_database_delete" => json_output(self.user_databases.delete(store, library, &arg::<String>(args, "databaseId")?)?),
-                    "store_database_row" => {
-                        let id: String = arg(args, "databaseId")?;
-                        json_output(self.user_databases.row(store, library, &id, &arg::<String>(args, "rowId")?, arg::<Option<String>>(args, "viewer")?.as_deref())?)
-                    }
-                    _ => unreachable!(),
-                }
-            }));
-        }
-        if matches!(command, "store_item_view" | "store_database_add_choices" | "store_database_add_matching" | "store_database_auto_add_rules" | "store_database_remove_auto_add") {
-            return Some(tokio::task::block_in_place(|| {
-                let store = &self.library.store;
-                let library = self.search.library();
-                match command {
-                    "store_item_view" => json_output(user_database::item_view(store, library, &arg::<key_store::ItemRef>(args, "item")?)?),
-                    "store_database_add_choices" => json_output(self.user_databases.add_choices(store, library, &arg::<String>(args, "databaseId")?, &arg::<key_store::ItemRef>(args, "item")?)?),
-                    "store_database_add_matching" => {
-                        let filters: Option<Vec<key_store::Filter>> = arg(args, "filters")?;
-                        let keep: Option<String> = arg(args, "keepAdding")?;
-                        json_output(self.user_databases.add_matching(store, library, &arg::<String>(args, "databaseId")?, &arg::<String>(args, "kind")?, &filters.unwrap_or_default(), keep.as_deref())?)
-                    }
-                    "store_database_auto_add_rules" => json_output(self.user_databases.auto_add_rules(store, &arg::<String>(args, "databaseId")?)?),
-                    "store_database_remove_auto_add" => json_output(self.user_databases.remove_auto_add_rule(store, &arg::<String>(args, "databaseId")?, &arg::<String>(args, "ruleId")?)?),
-                    _ => unreachable!(),
-                }
-            }));
-        }
-        if command == "store_database_resolve" {
-            return Some(tokio::task::block_in_place(|| {
-                let refs: Vec<key_store::ItemRef> = arg(args, "refs")?;
-                json_output(user_database::resolve(&self.library.store, self.search.library(), &refs)?)
-            }));
-        }
         if command == "store_links" {
             return Some(tokio::task::block_in_place(|| {
                 let kind: String = arg(args, "kind")?;
                 let id: String = arg(args, "id")?;
-                json_output(user_database::item_links(&self.library.store, self.search.library(), &kind, &id)?)
+                json_output(databases::item_links(&self.plugins, &self.library.store, &kind, &id)?)
             }));
         }
         // The link picker also needs workspace metadata for indexed database rows.
@@ -2332,10 +2193,7 @@ impl Host {
                 let text: Option<String> = arg(args, "text")?;
                 let kinds: Option<Vec<String>> = arg(args, "kinds")?;
                 let limit: Option<usize> = arg(args, "limit")?;
-                json_output(user_database::link_targets_with_rows(
-                    &self.library.store, self.search.library(), &text.unwrap_or_default(),
-                    &kinds.unwrap_or_default(), limit.unwrap_or(8),
-                )?)
+                json_output(databases::link_targets(&self.plugins, &self.library.store, &text.unwrap_or_default(), &kinds.unwrap_or_default(), limit.unwrap_or(8))?)
             }));
         }
         if let Some(result) = tokio::task::block_in_place(|| reflow_commands::dispatch(&self.library, &self.native, command, args)) {
@@ -2532,7 +2390,7 @@ impl Host {
         if command == "store_undo" || command == "store_redo" {
             let undo = command == "store_undo";
             return tokio::task::block_in_place(|| {
-                self.user_databases.journal_step(|| {
+                let result = (|| {
                     if self.plugins.answers("library_journal_step") {
                         if let Some(result) = self.plugins.dispatch("library_journal_step", &serde_json::json!({ "undo": undo })) {
                             return result.map(Output::Json);
@@ -2542,7 +2400,10 @@ impl Host {
                     self.library.indexer.wake();
                     self.library.hygiene.wake();
                     json_output(serde_json::json!({ "entry": entry, "state": self.library.store.journal_state(1)? }))
-                })
+                })();
+                // Replay may restore rows in any database, even when it failed part way.
+                databases::journal_stepped(&self.plugins);
+                result
             });
         }
         if let Some(result) = self.library_dispatch(command, args).await {

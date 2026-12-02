@@ -2894,6 +2894,10 @@
         "changesSources": {
           "type": "boolean",
           "description": "Changes sources' details: open views of them refresh after it."
+        },
+        "keepsGeneration": {
+          "type": "boolean",
+          "description": "Leaves the host's change generation as it is: it changes nothing views read, or it\nannounces its own changes (`database-changed`). Commands without it count as writes."
         }
       },
       "required": [

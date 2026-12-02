@@ -33,9 +33,6 @@ fn package_class(class: key_scheduler::Class) -> Class {
 
 /// The user's own edits and the reads behind a click or keystroke.
 const INTERACTIVE: &[&str] = &[
-    "store_database_cell_refs", "store_database_create", "store_database_open", "store_database_row", "store_database_resolve", "store_database_rank_between", "store_database_operators", "store_database_formula_check", "store_database_formula_preview", "store_database_rollup_fields",
-    "store_database_apply", "store_database_delete", "store_database_residency", "store_database_row_ids",
-    "store_item_view", "store_database_add_choices", "store_database_add_matching", "store_database_auto_add_rules", "store_database_remove_auto_add",
     "store_create", "store_update", "store_edit", "store_trash", "store_delete", "store_bulk_tag", "store_tag_apply", "store_tag_apply_many",
     "store_tag_restore", "store_retag", "store_collection_create", "store_collection_update", "store_collection_reorder", "store_collection_delete",
     "store_membership", "store_canvas_save", "store_canvas_create", "store_canvas_delete", "store_ui_get",
@@ -103,8 +100,8 @@ const BACKGROUND: &[&str] = &[
     "store_power_state", "store_power_status",
 ];
 
-/// Focused database windows run at foreground; the bridge can request visible for an unfocused tab.
-const FOREGROUND: &[&str] = &["store_database_window", "store_database_row_position", "store_database_suggestions"];
+/// Focused database windows run at foreground (org.key.databases' manifest says so); the bridge can request visible for an unfocused tab.
+const FOREGROUND: &[&str] = &[];
 
 /// Network or long work: never interactive, and bounded in flight by the bridge.
 const SLOW_PREFIXES: &[&str] = &["web_clip_", "store_source_import_url", "store_web_clip_import", "store_web_meta_", "db_estimate", "db_connectors_check", "store_model_download", "store_model_import", "web_search", "web_lookup", "web_find_pdf", "web_add_identifiers", "web_merge", "feeds_", "inbox_items", "inbox_added", "store_zotero_", "store_md_export_", "store_autoexport_", "store_web_page_find", "store_web_references_detect", "scholarly_", "global_search", "semantic_library", "preprocess_", "begin_pdfjs_companion", "disposable_", "library_import_file", "store_import_files", "store_import_zotero", "store_tag_suggestions", "store_tag_plan", "store_duplicates", "store_find_duplicates_for", "store_merge_suggestions", "benchmark_", "web_read_page", "review_import", "review_link_library", "review_db_runs", "review_search_runs", "store_structure_hint", "web_landing_page", "store_full_text_add", "store_full_text_primary", "store_full_text_capture",
@@ -207,6 +204,7 @@ mod tests {
 
     #[test]
     fn database_commands_have_explicit_priorities() {
+        // Declared in org.key.databases' manifest (`scheduling.commands`).
         let table = table();
         for command in ["store_database_cell_refs", "store_database_create", "store_database_open", "store_database_row", "store_database_resolve", "store_database_rank_between", "store_database_operators", "store_database_formula_check", "store_database_formula_preview", "store_database_rollup_fields", "store_database_apply", "store_database_delete", "store_database_residency", "store_database_row_ids"] {
             assert_eq!(class_of(command), Class::Interactive);

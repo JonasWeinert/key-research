@@ -2,8 +2,9 @@ import React, { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Input } from "@key/design-system";
 import { ItemPage } from "./item-page-frame";
-import UserDatabasePage from "./UserDatabasePage";
+import UserDatabasePage from "../../../../../../plugins/org.key.databases/ui/UserDatabasePage";
 import { GlobalDrawerHost } from "./GlobalDrawer";
+import { PluginOffView } from "./contributions/views";
 import { createDatabaseSpecimen } from "./database-specimen-model";
 import { databaseActionRunner } from "./database-specimen-actions";
 import "./chrome-tokens.css";
@@ -41,6 +42,13 @@ function Specimen() {
   const [title, setTitle] = useState(record.title);
   const theme = new URLSearchParams(location.search).get("theme") === "dark" ? "dark" : "light";
   document.documentElement.dataset.theme = theme;
+  // `?off`: the database's tab while Databases is turned off (contributions/views.tsx).
+  if (new URLSearchParams(location.search).has("off"))
+    return (
+      <main className="key-shell key-ui-root" style={{ height: "100vh", display: "flex", flexDirection: "column" }}>
+        <PluginOffView pluginId="org.key.databases" icon="database" />
+      </main>
+    );
   return (
     <main className="key-shell key-ui-root" style={{ height: "100vh", display: "flex", flexDirection: "column" }}>
       <ItemPage

@@ -3,43 +3,61 @@
 // `library-changed` frame (id 0, see rust-bridge.ts) so open views refresh instead of polling.
 use std::io::Write;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, OnceLock, mpsc};
+use std::sync::{Arc, Condvar, Mutex, OnceLock, mpsc};
 use std::time::{Duration, Instant};
 
 const THROTTLE: Duration = Duration::from_millis(1500);
 static LIBRARY_CHANGED: AtomicBool = AtomicBool::new(false);
 static GENERATION: AtomicU64 = AtomicU64::new(1);
 static EVENTS: OnceLock<mpsc::Sender<(String, serde_json::Value)>> = OnceLock::new();
+/// Wakes those waiting for the next change (`wait_for_change`): the generation, and a count of
+/// releases (a package that stops wakes its own waiter so it can end).
+static CHANGES: (Mutex<(u64, u64)>, Condvar) = (Mutex::new((1, 0)), Condvar::new());
 
 pub fn generation() -> u64 {
     GENERATION.load(Ordering::Acquire)
 }
 fn advance_generation() {
-    GENERATION.fetch_add(1, Ordering::AcqRel);
+    let now = GENERATION.fetch_add(1, Ordering::AcqRel) + 1;
+    let (lock, changed) = &CHANGES;
+    if let Ok(mut state) = lock.lock() {
+        state.0 = state.0.max(now);
+    }
+    changed.notify_all();
+}
+
+/// Blocks until the generation passes `after` (something changed) or `release` is called;
+/// answers the generation then. Packages follow changes with it instead of polling
+/// (org.key.databases' auto-add asks the scheduler to run its job after each change).
+pub fn wait_for_change(after: u64) -> u64 {
+    let (lock, changed) = &CHANGES;
+    let Ok(mut state) = lock.lock() else { return generation() };
+    let released = state.1;
+    while state.0 <= after && state.1 == released {
+        state = match changed.wait(state) {
+            Ok(state) => state,
+            Err(_) => return generation(),
+        };
+    }
+    generation()
+}
+
+/// Wakes every `wait_for_change` (a package stopping ends its waiter).
+pub fn release_waiters() {
+    let (lock, changed) = &CHANGES;
+    if let Ok(mut state) = lock.lock() {
+        state.1 = state.1.wrapping_add(1);
+    }
+    changed.notify_all();
 }
 
 // Default to treating a command as a write: newly added commands must opt into
 // this list when they cannot change data used by database views.
+// Packages' commands say so in their manifests (`scheduling.commands`, `keepsGeneration`).
 fn read_only(command: &str) -> bool {
-    matches!(
+    crate::priority::package_command(command).is_some_and(|(_, c)| c.keeps_generation) || matches!(
         command,
-        "store_database_cell_refs"
-            | "store_item_view"
-            | "store_database_add_choices"
-            | "store_database_auto_add_rules"
-            | "store_database_open"
-            | "store_database_window"
-            | "store_database_row_position"
-            | "store_database_row_ids"
-            | "store_database_row"
-            | "store_database_resolve"
-            | "store_database_residency"
-            | "store_database_rank_between"
-            | "store_database_operators"
-            | "store_database_formula_check"
-            | "store_database_formula_preview"
-            | "store_database_rollup_fields"
-            | "store_source"
+        "store_source"
             | "store_sources"
             | "store_search"
             | "store_suggest"
@@ -189,6 +207,18 @@ mod tests {
         assert!(after_write > before);
         super::library_changed();
         assert!(super::generation() > after_write);
+    }
+    #[test]
+    fn a_waiter_wakes_on_a_change_and_on_a_release() {
+        let now = super::generation();
+        let waiter = std::thread::spawn(move || super::wait_for_change(now));
+        super::library_changed();
+        assert!(waiter.join().unwrap() > now);
+        let now = super::generation();
+        let waiter = std::thread::spawn(move || super::wait_for_change(now + 1_000_000));
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        super::release_waiters();
+        assert!(waiter.join().unwrap() < now + 1_000_000);
     }
     #[test]
     fn database_event_is_delivered_without_waiting_for_library_throttle() {

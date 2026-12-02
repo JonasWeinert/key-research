@@ -895,6 +895,46 @@ Layer baseline 126 → 105: 21 removed, which is every office entry (the 20 rend
 | The workspace host's `store_document_*` commands (the Documents folder, a document's linked file and source, a rename) stay the library's and answer while Office is off (`tests/host.rs`) | done |
 | Two engine tests (`actions/tests/actions.rs`: `a_deck_is_read_and_edited_by_slide`, `a_deck_cites_on_its_slides_…`) timed out ("no answer from the engine") under load. Rerun with `--no-fail-fast`: 126 passed, 0 failed | done |
 
+## Phase 2b: org.key.databases (core)
+
+Moved (docs/architecture/plugin-packages.md §31): `plugins/org.key.databases` with a new runtime
+crate `key-databases` (the engine from `user_database.rs` and its tests, `register!`, same command
+names, the auto-add watcher and the orphan sweep as its instance's), its 21 typed actions (the
+manifest's, removed from key-actions with their tests; new `database.sweep` and the daily `sweep`
+job), the commands' classes (from `priority.rs`), a help topic, the renderer half (`ui/`, 50 files
+and five stylesheets), its tests (`tests/`, 56 files) and a `main/plugin.ts`. New: the host's
+bridge `databases.rs`, seam `library.records`, `library.events` methods `generation` and
+`databaseChanged`, `scheduler.jobs` method `residency`; the library's `org.key.library.properties`
+and `.formula` (were databases'); key-plugin's schema check gains `const`, `not`, `oneOf` and
+`anyOf`; `key_store::find::Found` deserializes. Tests: key-databases unit 51, `actions.rs` 5,
+`lifecycle.rs` 2, `tests/host.rs` 1, `tests/disable.test.tsx` 5; the moved renderer tests (57
+files, 194 tests); host database, plugins, link, review, priority, undo, scheduler and find tests.
+Pixels: 46 database UX shots against the baseline at e97ece38: 42 identical; the selected view
+tab's pill at 1680px differs in 4 (a different 7 on a second run of the same code: its slide
+animation, run-to-run). New `off-1280-{light,dark}`. Nothing lost: the 21 actions' specs are
+identical, 110 of 111 moved files differ only in import paths (the control sweep test reads the
+package's `ui/`), the old plugin module's views, menu, activity item and seams are all kept.
+Layer baseline 154 → 140 (18 removed, 4 re-labelled for the kit's new owner: `PropertySheets →
+TagManagerDialog` shell → library, `actions-library → FormulaBuilder`, `→ database-client`,
+`→ formula` kernel → shell); after merging main (126 there) 112.
+
+| Item | Status |
+|---|---|
+| key-store keeps the database tables and `key_store::databases` (review, links, find and item views read them), as PDF and media keep theirs | done |
+| The crate reaches key-library through the host's `library.records` seam (key-library is the library's app crate; dev-dependency only) | done |
+| The review requires Databases (manifest `dependencies`): off turns the review off; turning the review on turns Databases on | done (lead: agreed) |
+| `library.property.*` and the eight generic `database.formula.*` actions are the library's, so properties and formula columns work while Databases is off | done (lead: agreed) |
+| The table, property and formula kit stays in the renderer, owned by `org.key.shell` (re-labels 4 baseline entries) | done (lead: agreed) |
+| Pages go with Databases: the `record` view (pages, filtered and table databases) and `records` (All items) are the package's, so page tabs show the placeholder while off; a source's page stays the library's | done (lead: agreed) |
+| The Explain popover (`explain.tsx`, the shell's) and the entity popovers (`entity-ui.tsx`, the library's) are not databases'; the group, sort and columns popovers are the kit's `DatabaseView.tsx`. All stay | done |
+| Auto-add runs through the kernel's scheduler (lead): no poll. The instance's waiter sleeps in `library.events` `wait` (new, a condvar on the host's change generation) and on each change asks to run the `autoAdd` job (`scheduler.jobs` `runNow`); changes merge while a run is asked for; the job (`database.autoAdd.run`, idle, a day apart as a fallback) runs the rules. Without a kernel the waiter runs them itself. The orphan sweep is unchanged (instance start and the daily `sweep` job). Test: `lifecycle.rs` `a_change_asks_the_scheduler_to_run_auto_add_and_changes_merge_until_it_runs` | done |
+| The host's read-only list (`events.rs`) names no database command: `scheduling.commands` entries carry `keepsGeneration` (new in key-plugin-api, the schema and the TS types), which the host reads. The rest of the list is the host's own commands, which have no manifest yet | done |
+| `main/database-row-reveal.ts` (tab-spec plumbing) stays in the app, owned by the package (lead: leave it); it could be the kernel's | defer |
+| The database specimen (`DatabaseSpecimen.tsx`, `database-specimen-*.ts`) stays in the renderer owned by the package. The review specimen gets the database page through `org.key.databases.page` (it loads the package's renderer half, as the app does) | done |
+| The review specimen did not build on main (bare imports of packages under `plugins/` such as `@xterm/xterm`, and the moved database views' `@tanstack/react-virtual`): `package-dedupe.ts` gains `packageDependencies()`, a Vite resolver for a specimen rooted in a package, which resolves them as the app does (subpaths included) | done |
+| The database specimen's add step failed on main: Add from library opened with focus on the sheet's close button (the sheet focuses `[data-autofocus]`, else its first button), so typing went nowhere, and the step looked for the picker's own footer, which a sheet replaces. The picker's search field is marked `data-autofocus` (the sheet now opens ready to type) and the step clicks the sheet's Add. The step runs again: `add-picker`, `add-choices`, `add-filter`, `rules` in light and dark | done |
+| `contributions/lifecycle.test.tsx`: with Office switchable too, every core plugin is a package; the refusal test uses the kernel and the shell, and a new test checks that no core plugin lacks a switch | done |
+
 ## Verify with the user (signed in, real Chrome or real app)
 
 | Item | Status |

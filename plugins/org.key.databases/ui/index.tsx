@@ -1,0 +1,51 @@
+// org.key.databases in the renderer (docs/architecture/plugin-packages.md §31): record pages (a
+// page, a filtered database, a table database), "All items & linked files", the palette's New
+// database, the activity bar's Databases, its help topic and the `org.key.databases.page` seam
+// (ui/api.ts) through which other plugins embed a database (the review's records and forms).
+// Turned off, all of it leaves at once: a database or page tab shows "Databases is turned off"
+// with "Turn on Databases" (contributions/views.tsx), and every table stays on disk, dormant.
+//
+// The table, property and formula kit the library draws with too (DatabaseView, PropertySheets,
+// FormulaBuilder, formula-display, database-client and their models) stays the shell's, beside
+// it in the renderer: the library's lists and a source's properties keep working while this is off.
+import { contributeActivityItem } from "../../../apps/key-office/apps/key/src/renderer/contributions/activity";
+import { contributeView } from "../../../apps/key-office/apps/key/src/renderer/contributions/views";
+import { contributeMenu, type PaletteContext } from "../../../apps/key-office/apps/key/src/renderer/contributions/menus";
+import { RecordPage, RecordsPage } from "./RecordPage";
+import { createTableDatabase } from "./database-record-model";
+import { shellUi } from "../../../apps/key-office/apps/key/src/renderer/actions-shell";
+import type { ContentSpec } from "../../../apps/key-office/apps/key/src/renderer/WorkspaceContent";
+import { provideSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
+import { lazyComponent } from "../../../apps/key-office/apps/key/src/renderer/lazy";
+import type { DatabasePages } from "./api";
+import "./help";
+
+const OWNER = "org.key.databases";
+const isSourceRecord = (spec: ContentSpec) => !!spec.record?.properties.sourceType && !(spec.record.kind === "database" && spec.record.properties.table === true);
+
+contributeView<ContentSpec>(OWNER, { id: "record", title: "Page", icon: "doc", opens: ["record"], ui: { kind: "native", component: "record" } }, (cx) => cx.spec.record && <RecordPage cx={cx} />, {
+  accepts: (spec) => !isSourceRecord(spec),
+});
+contributeView<ContentSpec>(OWNER, { id: "records", title: "All items", icon: "database", opens: [], ui: { kind: "native", component: "records" } }, (cx) => <RecordsPage cx={cx} />);
+
+contributeMenu<PaletteContext>(OWNER, { action: "database.new", menu: "palette", title: "New database", icon: "database" }, {
+  keywords: "table grid spreadsheet",
+  run: async ({ workspaceId, projectId }) => {
+    if (!workspaceId) return;
+    const record = await createTableDatabase(workspaceId, projectId);
+    window.dispatchEvent(new Event("key:records-changed"));
+    await shellUi.openContent({ section: "record", workspaceId, projectId, record });
+  },
+});
+
+// What databases lend other plugins' UI (contributions/seams.ts): a database's page, to embed
+// (a systematic review shows its extraction forms with it).
+const UserDatabasePage = lazyComponent(() => import("./UserDatabasePage").then((m) => m.default));
+export type { DatabasePages };
+provideSeam<DatabasePages>(OWNER, "org.key.databases.page", { UserDatabasePage });
+
+// The activity bar's Databases: every database and page of the workspace.
+contributeActivityItem(OWNER, { id: "databases", title: "Databases", icon: "database", order: 400, when: "workspace.open" }, {
+  current: (cx) => cx.section === "records" || cx.section === "record",
+  run: (cx) => cx.openContent({ section: "records", workspaceId: cx.workspaceId }),
+});

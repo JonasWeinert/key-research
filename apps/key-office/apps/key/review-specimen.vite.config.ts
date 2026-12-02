@@ -1,6 +1,7 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { resolve } from "node:path";
+import { packageDependencies } from "./package-dedupe";
 
 // Development-only review specimen (plugins/org.key.review/specimen): the review tab over a
 // fixture, for scripts/review-specimen.cjs. It does not launch Electron or contact the host.
@@ -8,7 +9,8 @@ const specimen = resolve(__dirname, "../../../../plugins/org.key.review/specimen
 export default defineConfig({
   root: specimen,
   base: "./",
-  plugins: [react()],
+  // Its root is inside a plugin package: the packages' dependencies resolve from this one.
+  plugins: [react(), packageDependencies()],
   resolve: {
     dedupe: ["react", "react-dom", "pdfjs-dist"],
     alias: {

@@ -10,7 +10,7 @@ import type { FillUi } from "../../../../../../plugins/org.key.fill/ui/api";
 import { createActionControlsHost, controlRun, controlWorkspace, controlRecord } from "./action-controls-specimen-model";
 import WorkspaceContent from "./WorkspaceContent";
 // Record pages are the databases and library plugins' views.
-import "./plugins/databases";
+import "../../../../../../plugins/org.key.databases/ui/index";
 import "./plugins/library";
 import { specimenInfo, specimenSettings, specimenWorkspace } from "./action-specimen-model";
 

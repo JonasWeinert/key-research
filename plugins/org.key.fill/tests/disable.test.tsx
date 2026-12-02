@@ -47,7 +47,7 @@ it("hides every fill surface while it is off and brings them back", async () => 
   expect(isPluginEnabled(FILL)).toBe(false);
   expect(surfaces()).toEqual({ status: [], ui: false });
   // Other plugins' seams are untouched.
-  expect(seam("org.key.databases.formula")).toBeDefined();
+  expect(seam("org.key.library.formula")).toBeDefined();
   await kernelPlugins.setEnabled({ pluginId: FILL, enabled: true });
   expect(surfaces()).toEqual({ status: ["fill"], ui: true });
 });

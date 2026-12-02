@@ -211,8 +211,10 @@ pub(super) fn text_seam(native: NativePdfService, request_layout: Arc<dyn Fn() +
 /// The pieces of the search everywhere and of indexing that are the library's.
 pub struct LibrarySearch {
     pub library: Arc<super::library_store::Library>,
-    /// The workspace's pages and database rows (key-library).
+    /// The workspace's pages (key-library).
     pub pages: key_library::Library,
+    /// org.key.databases, for the rows that match (none while it is off; databases.rs).
+    pub databases: super::databases::Packages,
 }
 
 impl LibrarySearch {
@@ -233,7 +235,10 @@ impl LibrarySearch {
             Vec::new()
         };
         let rows = if pages {
-            super::user_database::find_rows(&self.library.store, &self.pages, &text, query.limit.unwrap_or(if query.counted { 10 } else { 8 }).clamp(1, 200))?
+            match self.databases.get().and_then(std::sync::Weak::upgrade) {
+                Some(plugins) => super::databases::find_rows(&plugins, &text, query.limit.unwrap_or(if query.counted { 10 } else { 8 }).clamp(1, 200))?,
+                None => Vec::new(),
+            }
         } else {
             Vec::new()
         };

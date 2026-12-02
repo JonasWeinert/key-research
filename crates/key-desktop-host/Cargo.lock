@@ -2547,6 +2547,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "key-databases"
+version = "0.1.0"
+dependencies = [
+ "key-plugin",
+ "key-store",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "key-desktop-host"
 version = "0.1.0"
 dependencies = [
@@ -2559,6 +2569,7 @@ dependencies = [
  "key-canvas",
  "key-citations",
  "key-connectors",
+ "key-databases",
  "key-endnote",
  "key-favicons",
  "key-feeds",

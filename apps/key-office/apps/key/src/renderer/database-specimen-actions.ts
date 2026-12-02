@@ -1,13 +1,16 @@
 /** Tests and the database specimen only: serve typed `database.*` actions from an
  * in-memory host that answers the existing `store_database_*` commands. Every call is
- * checked against the schema Rust publishes (crates/key-actions/fixtures/desktop.json), so
- * a control sending a field the catalogue refuses fails here as it would in the app. */
+ * checked against the schema the app checks it with (the databases package's manifest, and
+ * crates/key-actions/fixtures/desktop.json for the kernel's residency action), so a control
+ * sending a field the catalogue refuses fails here as it would in the app. */
 import desktop from "../../../../../../crates/key-actions/fixtures/desktop.json";
+import databases from "../../../../../../plugins/org.key.databases/manifest.json";
 import type { ActionTransportOptions } from "../shared/actions";
 import type { Invoke } from "./library-api";
 
 type Schema = Record<string, unknown>;
-const specs = new Map((desktop as { actions: { name: string; params: Schema }[] }).actions.map(spec => [spec.name, spec.params]));
+type Spec = { name: string; params: Schema };
+const specs = new Map([...(desktop as { actions: Spec[] }).actions, ...((databases as unknown as { contributes: { actions: Spec[] } }).contributes.actions)].map(spec => [spec.name, spec.params]));
 
 function typeOf(value: unknown): string {
   if (value === null) return "null";

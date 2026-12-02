@@ -12,6 +12,7 @@ key-access = { path = "../../plugins/org.key.access/crates/key-access" }
 key-bibsync = { path = "../../plugins/org.key.bibtex/crates/key-bibsync" }
 key-canvas = { path = "../../plugins/org.key.canvas/crates/key-canvas" }
 key-citations = { path = "../../plugins/org.key.citations/crates/key-citations" }
+key-databases = { path = "../../plugins/org.key.databases/crates/key-databases" }
 key-endnote = { path = "../../plugins/org.key.endnote/crates/key-endnote" }
 key-feeds = { path = "../../plugins/org.key.feeds/crates/key-feeds" }
 key-linked-files = { path = "../../plugins/org.key.files/crates/key-linked-files" }

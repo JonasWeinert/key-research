@@ -36,7 +36,7 @@ host ledger's build script (`key-scheduler/build.rs`), the renderer
 | `owns.actions` | `["<namespace>.*"]`, so the kernel refuses them by name while the plugin is off |
 | `owns.crates` | the package's crates |
 | `scheduling.jobs` | anything that ran on a timer: `{id, action, everySecs, class}` running one of its own actions (first-party plugins may name an action they own in Key's catalogue, `owns.actions`). Needs the `background` permission. Main asks the ledger again when the next job is due. While the person uses the Mac a due job waits a grace (half its period, at least a minute); `grace: "period"` opts in to one period (a job under a minute that keeps its pace) and, first party only, `grace: "none"` runs it when due like a timer. `scope: "app"` runs it once (a main-side action that looks after every workspace) instead of in each running workspace. A job's action may answer `{ nextRunInMs }` to set its own pace for the next run (1 s to a week), and the plugin may ask to run its own job now (`scheduler.job.run {job}`, for example when a window gets focus). The activity monitor shows each job's cadence, last run and next run |
-| `scheduling.commands` | first party: how the desktop host schedules the host commands the crate answers, `{command, class?, slow?, changesSources?}` by exact name (class default foreground). The host's priority table, the bridge's slow lane (and its fallback before the table arrives), source-change refreshes and the ledger's booking read these (`key_scheduler::first_party::commands`), so no host table names the package's commands. Used by org.key.access, org.key.reading and org.key.notes; feeds, review and the others still sit in the host's tables |
+| `scheduling.commands` | first party: how the desktop host schedules the host commands the crate answers, `{command, class?, slow?, changesSources?, keepsGeneration?}` by exact name (class default foreground). The host's priority table, the bridge's slow lane (and its fallback before the table arrives), source-change refreshes, the change generation (`keepsGeneration`: a command that changes nothing views read, or announces its own changes, leaves it as it is) and the ledger's booking read these (`key_scheduler::first_party::commands`), so no host table names the package's commands. Used by org.key.access, org.key.reading and org.key.notes; feeds, review and the others still sit in the host's tables |
 | `permissions` | what it asks for, each with a reason (`background` for jobs) |
 
 ## 3. Rust
@@ -1111,3 +1111,71 @@ Tests:
   app, a note's citations, the port);
 - the document tab in `contributions/plugin-off-view.test.tsx`;
 - the default-app fallback in `actions-shell-tail.test.tsx`.
+
+## 31. org.key.databases (core)
+
+A core package, switchable as §20 sets out. Moved: the engine (`crates/key-desktop-host/src/user_database.rs`
+with its fan-out and paging tests) into a new runtime crate `plugins/org.key.databases/crates/key-databases`
+(`register!`, its own workspace: `engine.rs`, `lib.rs`, `events.rs`), answering the host's
+`store_database_*` and `store_item_view` commands (same names) and new ones the host's bridge asks
+(`_create_with_schema`, `_apply_as`, `_links`, `_link_targets`, `_find_rows`, `_journal_stepped`,
+`_watch`, `_sweep`). Its 21 typed actions are the manifest's, schemas, titles and results unchanged,
+removed from key-actions with their tests (now `tests/actions.rs`); new `database.sweep` (the daily
+`sweep` job, `scheduling.jobs`, idle) and `database.autoAdd.run` (the `autoAdd` job). The command
+classes the host's `priority.rs` had for them are the manifest's `scheduling.commands`, and which
+of them leave the host's change generation as it is (`keepsGeneration`) too: the host's
+`events.rs` names no database command any more. A help topic (Databases, `ui/help.ts`). The renderer half
+(`ui/`, 50 files with `link-picker/` and five stylesheets) and its tests (`tests/`, 56 files);
+`renderer/plugins/databases.tsx` is `ui/index.tsx`. A `main/plugin.ts` starts each host's instance
+(host prelude `store_database_watch`, as citations does).
+
+- **What stays shared.** key-store keeps the tables, migrations and `key_store::databases`: links,
+  backlinks, find, item views and the review read them. key-library stays the library's: the crate
+  reaches the library's records through a new host seam `library.records` (`get`, `save`, `byId`,
+  `fullById`, `titles`, `deleteTable`), behind the crate's `Records` trait (key-library is a
+  dev-dependency for its tests only).
+- **The kit.** The table, property and formula pieces the library draws with too (`DatabaseView`,
+  `FormulaBuilder`, `PropertyEditor`, `PropertyManager`, `PropertySheets`, `database-client`,
+  `database-range-model`, `database-row-projection`, `database-view-model`, `formula-display`,
+  `formula`, `property-columns`, `property-draft`) stay in the renderer, owned by `org.key.shell`, so
+  the library's lists, a source's properties and formula columns work while Databases is off.
+  `library.property.*` and the eight generic `database.formula.*` actions (catalog, status,
+  evaluate, analyze, preview, format, prompt, parseAnswer) are `org.key.library`'s. The database
+  specimen and `main/database-row-reveal.ts` stay in the app, owned by the package (`owns.paths`).
+- **Auto-add follows changes through the scheduler.** Nothing polls. The instance's waiter sleeps
+  in `library.events` `wait` until the change generation moves, then asks the kernel's scheduler
+  to run the `autoAdd` job (`scheduler.jobs` `runNow`, as metadata does); changes while a run is
+  asked for merge into it, and the run (`store_database_auto_add`, idle) takes the next change
+  again. The job's day-long period is only a fallback. Auto-add's own rows announce themselves
+  (`database-changed`) and keep the generation, so a run never asks for another. With no kernel
+  attached (tests) the waiter runs the rules itself, at idle. Turned off, `release` wakes the
+  waiter and it ends. The orphan sweep stays: at the instance's start, and the daily `sweep` job.
+- **Seams it uses.** `library.records` and `library.events` (`generation`, `databaseChanged`,
+  `wait`, `release`, new methods; `changed`), `scheduler.jobs` (`residency`, new; `runNow`). `scheduler.residency.set` stays the
+  kernel's action; its command is the package's.
+- **Seams it provides.** Host: `library.databases` (`create`, `apply`) now goes through the
+  package (the review makes and writes its databases with it). The host's bridge
+  (`crates/key-desktop-host/src/databases.rs`) asks the package for rows in search everywhere (the
+  search package's `library.search` seam), the link picker and an item's links, and drops the
+  package's snapshots after the library's undo or redo; each asks only while Databases is on.
+  Renderer: `org.key.databases.page` (`ui/api.ts`: a database's page, embedded by the review).
+  The properties and formula seams are the library's now: `org.key.library.properties` (was
+  `org.key.databases.properties`, notes' page) and `org.key.library.formula` (was
+  `org.key.databases.formula`, fill's review and cells).
+- **The review needs it.** `org.key.review` declares `dependencies: {"org.key.databases": "^0.1"}`:
+  turning Databases off turns the review off first (Settings says so), turning the review on turns
+  Databases on. Review keeps its records, forms and risk-of-bias tables in databases, so a review
+  without them would be a shell.
+- **Turned off.** Its actions and commands are refused ("Databases is turned off in Settings ›
+  Plugins"); auto-add and the sweep stop. A page or database tab and All items keep their place and
+  show "Databases is turned off" with **Turn on Databases**; the activity bar's Databases, the
+  palette's New database and the Workspace sidebar's New page and New database leave; pages stay
+  listed in the sidebar (they open to the placeholder). Search everywhere, the link picker and an
+  item's links answer without rows (links fall back to the store's plain ends). A source's page,
+  the library's lists, properties and formula columns are unchanged. Every table stays on disk,
+  dormant; on again, all of it returns as it was. Tests: `crates/key-databases/tests/lifecycle.rs`
+  (3: kernel, host, auto-add asked for on changes and merged), `tests/actions.rs` (5), the crate's 51 unit tests, `tests/host.rs` (1, over the
+  real host: commands, find, link targets and links on, off and on again), `tests/disable.test.tsx`
+  (5), `tests/sidebar.test.tsx` (New page and New database leave the create menu while off),
+  `contributions/lifecycle.test.tsx` (the kernel and the shell are what cannot be switched off;
+  every core plugin is a package now, and a test checks that none lacks a switch). Pixels: `scripts/database-ux-specimen.cjs --only off` (the off tab).
