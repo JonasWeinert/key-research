@@ -19,7 +19,7 @@ import { panels } from "./contributions/panels";
 import { sidebar } from "./contributions/sidebar";
 import { statusItems } from "./contributions/status";
 import { inspectorSections } from "./contributions/inspector";
-import { shareTargets } from "./share/registry";
+import { seam, SHELL_SHARE_TARGETS, type ShellShareTargets } from "./contributions/seams";
 import "./plugins-settings.css";
 
 const LAYER_LABEL: Record<string, string> = { core: "Core plugin", app: "App plugin", user: "Installed plugin" };
@@ -31,6 +31,7 @@ function contributions(id: string): { label: string; items: string[] }[] {
   const of = <D extends object>(point: { registered(): readonly { owner: string; data: D }[] }, name: (d: D) => string) =>
     point.registered().filter((c) => c.owner === id).map((c) => name(c.data));
   const pages = settingsPages.registered().filter((c) => c.owner === id && (c.native.window === "app" || c.native.window === "workspace"));
+  const shareTargets = seam<ShellShareTargets>(SHELL_SHARE_TARGETS)?.shareTargets;
   const groups = [
     { label: "Tabs", items: of(views, (d) => d.title) },
     { label: "Sidebar", items: of(sidebar, (d) => d.title) },
@@ -39,7 +40,7 @@ function contributions(id: string): { label: string; items: string[] }[] {
     { label: "Inspector", items: of(inspectorSections, (d) => d.title) },
     { label: "Settings", items: pages.map((c) => `${c.native.window === "workspace" ? "Workspace Settings" : "Key Settings"} › ${c.data.title}`) },
     { label: "Commands and menus", items: [...new Set(of(menus, (d) => d.title ?? d.action))] },
-    { label: "Share", items: of(shareTargets, (d) => d.title) },
+    { label: "Share", items: shareTargets ? of(shareTargets, (d) => d.title) : [] },
   ];
   return groups.filter((g) => g.items.length);
 }

@@ -25,4 +25,4 @@ export function onDocumentEditors(listener: () => void): () => void {
 }
 
 /** Show a document's Info (its properties and statistics) in the inspector. */
-export { SHOW_DOCUMENT_INFO } from "../../../apps/key-office/apps/key/src/renderer/shell-events";
+export { SHOW_DOCUMENT_INFO } from "../../../apps/key-office/apps/key/src/renderer/contributions/inspector";

@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { expect, it, vi } from "vitest";
-import { CommandRegistry } from "./registry";
-import { registerEditorCommands, activeEditorKind, engineBindings } from "./editor-commands";
+import { CommandRegistry, registerEditorCommands, activeEditorKind, engineBindings } from "./registry";
 import { dispatchShortcut } from "./dispatcher";
 import { SLASH_ITEMS } from "../../../../../../../plugins/org.key.notes/ui/note-editor/menus";
 it("registers all note block actions with stable unique ids", () => {

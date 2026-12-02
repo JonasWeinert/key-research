@@ -125,7 +125,7 @@ describe("NoteEditor", () => {
 });
 
 it("registers citation insertion through the focused note command catalogue", async () => {
-  const { commandRegistry } = await import("../../../apps/key-office/apps/key/src/renderer/commands/registry"), { activeEditorKind } = await import("../../../apps/key-office/apps/key/src/renderer/commands/editor-commands");
+  const { commandRegistry, activeEditorKind } = await import("../../../apps/key-office/apps/key/src/renderer/commands/registry");
   const { dom } = await mount(props()); dom.focus();
   const spec = commandRegistry.get("note.block.cite-source")!;
   expect(spec.keys?.mac).toEqual(["Meta+Ctrl+c"]); expect(spec.when).toEqual({ editor: "note" });

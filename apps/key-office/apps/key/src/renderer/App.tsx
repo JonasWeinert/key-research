@@ -27,7 +27,7 @@ import CommandCenter from "./CommandCenter";
 import type { DraggedItem } from "./item-link";
 import WorkspaceContent, { type ContentSpec } from "./WorkspaceContent";
 import { useRendererActions } from "./actions-react";
-import { SHOW_DOCUMENT_INFO } from "./shell-events";
+import { SHOW_DOCUMENT_INFO } from "./contributions/inspector";
 import type { ReaderPanelTab } from "../../../../../../plugins/org.key.pdf/ui/api";
 import type { WebBarState } from "../../../../../../plugins/org.key.web/ui/BrowserBar";
 import { ShareButton, ShareHost } from "./share/SharePopover";

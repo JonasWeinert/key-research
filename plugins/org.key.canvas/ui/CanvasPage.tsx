@@ -13,11 +13,10 @@ import { coverBackground, readAppearance } from "../../../apps/key-office/apps/k
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from "react";
 import { Icon, type IconName } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import type { DraggedItem, LinkEnd } from "../../org.key.library/ui/item-links";
-import { NoteEditor, hasExternalDrop, hasItemDrag, importDrop, itemHref, itemLinks, markdownToPlainText, readItemDrag, setItemDrag, useNoteSources, type NoteSources } from "./seams";
+import { NoteEditor, Palette, hasExternalDrop, hasItemDrag, importDrop, itemHref, itemLinks, markdownToPlainText, readItemDrag, setItemDrag, useNoteSources, type NoteSources } from "./seams";
 import { libraryAction } from "../../../apps/key-office/apps/key/src/renderer/actions-library";
 import { registerSurfaceCommands, type SurfaceCommand } from "../../../apps/key-office/apps/key/src/renderer/commands/surface-commands";
 import { bridge as libraryBridge, shortCreators, type Invoke, type Note, type Source } from "../../../apps/key-office/apps/key/src/renderer/library-api";
-import Palette from "../../../apps/key-office/apps/key/src/renderer/Palette";
 import { CanvasMinimap, HighlightQuote, itemMenuEntries, lookEntry, quickLookOpen, selectItems, showMenu, toggleQuickLook, type MenuEntry } from "../../../apps/key-office/apps/key/src/renderer/item-ui";
 import { copyItemLink, describeCount, describeItem, itemsFromHrefs, openItemAt, toast, type Highlight, type ItemInfo } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
 import { registerCanvasTarget } from "./canvases";
