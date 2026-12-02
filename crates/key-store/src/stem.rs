@@ -115,6 +115,29 @@ pub fn query(text: &str) -> Option<String> {
     (!terms.is_empty()).then(|| terms.into_iter().collect::<Vec<_>>().join(" OR "))
 }
 
+/// The share of the query's words the text has (0 to 1): as written, as a stem (in English or
+/// the query's language), or for the last word, as the start of a word (typing).
+pub fn coverage(text: &str, query: &str) -> f64 {
+    let words = crate::words(query);
+    if words.is_empty() {
+        return 0.0;
+    }
+    let detected = detect(query);
+    let languages: Vec<&str> = if detected == "en" { vec!["en"] } else { vec!["en", detected] };
+    let present: Vec<String> = tokens(text).collect();
+    let stems: BTreeSet<String> = present.iter().flat_map(|t| languages.iter().map(move |l| stemmer(l).stem(t).into_owned())).collect();
+    let last = words.len() - 1;
+    let found = words
+        .iter()
+        .enumerate()
+        .filter(|(i, word)| {
+            let word = word.to_lowercase();
+            languages.iter().any(|l| stems.contains(stemmer(l).stem(&word).as_ref())) || (*i == last && present.iter().any(|t| t.starts_with(&word)))
+        })
+        .count();
+    found as f64 / words.len() as f64
+}
+
 /// A passage's excerpt with the words whose stems the query has marked `[[` `]]`, around the
 /// first of them (for passages found by their stems only).
 pub fn snippet(text: &str, query: &str) -> String {
@@ -239,5 +262,9 @@ mod tests {
         assert_eq!(known("xx"), None);
         assert_eq!(query("predicting which ICU patients"), Some("\"icu\" OR \"patient\" OR \"predict\"".into()));
         assert!(snippet("The prediction of mortality in the ICU", "predicting").contains("[[prediction]]"));
+        // Words as stems; the last one also as typed so far.
+        assert_eq!(coverage("Predicted mortality in intensive care", "predicting ICU mortality"), 2.0 / 3.0);
+        assert_eq!(coverage("Palma, Marco. Social Science", "palm soc"), 0.5);
+        assert_eq!(coverage("anything", "the of"), 0.0);
     }
 }

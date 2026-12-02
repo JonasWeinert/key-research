@@ -14,6 +14,10 @@ const RRF_K: f64 = 60.0;
 const MAX_SEMANTIC_DISTANCE: f64 = 0.27;
 /// What a passage with a quoted phrase as written gains: more than any fused rank gives.
 const PHRASE_LIFT: f64 = 0.05;
+/// The stem list's weight beside the words as written (both reciprocal ranks).
+const STEM_WEIGHT: f64 = 0.5;
+/// How many of a hit's passages count towards its breadth credit.
+const BREADTH_PASSAGES: usize = 10;
 /// sources_fts columns shown as field matches, by index. The title is always on screen.
 const FIELDS: [(usize, &str); 6] = [(1, "creators"), (2, "container"), (3, "abstract"), (4, "tags"), (5, "notes"), (6, "identifiers")];
 
@@ -197,9 +201,11 @@ pub(crate) fn run(db: &Connection, query: &SearchQuery, vector: Option<&[f32]>) 
                 chunks.insert(id, Candidate { owner, score: PHRASE_LIFT + 1.0 / (RRF_K + rank as f64 + 1.0), snippet: Some(snippet), unembedded: !embedded });
             }
         }
-        // A passage's keyword rank is the better of its words as written (which also takes the
-        // last word as a prefix while typing) and their stems ("predicting" finds "prediction").
-        let mut found: HashMap<i64, (usize, Owner, Option<String>, bool)> = HashMap::new();
+        // Two keyword lists fused: the words as written (which also takes the last word as a
+        // prefix while typing) and their stems ("predicting" finds "prediction"). A passage with
+        // the words as written has both credits, so a stem shared by other words ("medics",
+        // "medical") does not outrank the word itself.
+        let mut found: HashMap<i64, (f64, Owner, Option<String>, bool)> = HashMap::new();
         if let Some(phrase) = fts_any(&query.text) {
             let mut args: Vec<Value> = vec![Value::Text(phrase)];
             args.extend(values.iter().cloned());
@@ -218,7 +224,7 @@ pub(crate) fn run(db: &Connection, query: &SearchQuery, vector: Option<&[f32]>) 
                 .map_err(e)?;
             for (rank, row) in rows.enumerate() {
                 let (id, owner, snippet, embedded) = row.map_err(e)?;
-                found.insert(id, (rank, owner, Some(snippet), embedded));
+                found.insert(id, (1.0 / (RRF_K + rank as f64 + 1.0), owner, Some(snippet), embedded));
             }
         }
         if let Some(stems) = crate::stem::query(&query.text) {
@@ -237,12 +243,12 @@ pub(crate) fn run(db: &Connection, query: &SearchQuery, vector: Option<&[f32]>) 
                 .map_err(e)?;
             for (rank, row) in rows.enumerate() {
                 let (id, owner, embedded) = row.map_err(e)?;
-                found.entry(id).and_modify(|f| f.0 = f.0.min(rank)).or_insert((rank, owner, None, embedded));
+                let score = STEM_WEIGHT / (RRF_K + rank as f64 + 1.0);
+                found.entry(id).and_modify(|f| f.0 += score).or_insert((score, owner, None, embedded));
             }
         }
-        for (id, (rank, owner, snippet, embedded)) in found {
+        for (id, (score, owner, snippet, embedded)) in found {
             keyword_passages += 1;
-            let score = 1.0 / (RRF_K + rank as f64 + 1.0);
             // Found by its stems only: marked here, from its text.
             let snippet = match snippet.filter(|s| s.contains("[[")) {
                 Some(snippet) => snippet,
@@ -308,6 +314,9 @@ pub(crate) fn run(db: &Connection, query: &SearchQuery, vector: Option<&[f32]>) 
     let wanted = normalized(&query.text);
     // The fields as written (with the typing prefix) and as stems; a source keeps its better rank.
     let metadata_stems = crate::stem::query(&query.text);
+    let mut fields_text = db
+        .prepare("SELECT concat_ws(' ', title, creators, container, abstract, tags, notes, identifiers) FROM sources_fts WHERE rowid = (SELECT rowid FROM sources WHERE id = ?)")
+        .map_err(e)?;
     for (table, phrase) in [("sources_fts", metadata_phrase.clone()), ("sources_stem", metadata_stems)] {
         let Some(phrase) = phrase else { continue };
         let mut args: Vec<Value> = vec![Value::Text(phrase)];
@@ -328,7 +337,14 @@ pub(crate) fn run(db: &Connection, query: &SearchQuery, vector: Option<&[f32]>) 
             if closeness > 0.0 {
                 title_matches.insert(id.clone(), closeness);
             }
-            let lift = 2.0 / (RRF_K + rank as f64 + 1.0);
+            // Scaled by how much of the query the fields have (squared): a title or an author
+            // that is the query lifts fully, an abstract sharing one word of a sentence barely.
+            let fields: String = fields_text
+                .query_row([&id], |r| r.get(0))
+                .optional()
+                .map_err(e)?
+                .unwrap_or_default();
+            let lift = 2.0 / (RRF_K + rank as f64 + 1.0) * crate::stem::coverage(&fields, &query.text).powi(2);
             metadata.entry(id).and_modify(|m| *m = f64::max(*m, lift)).or_insert(lift);
         }
     }
@@ -358,7 +374,11 @@ pub(crate) fn run(db: &Connection, query: &SearchQuery, vector: Option<&[f32]>) 
         .map(|(owner, list)| {
             let best = list.iter().map(|(_, c)| c.score).fold(0.0, f64::max);
             // A little credit for several matching passages, without letting long documents dominate.
-            let breadth = list.iter().map(|(_, c)| c.score).sum::<f64>() * 0.15;
+            // Its best ten only, so a long document's many weak matches do not add up past a
+            // passage that answers the query.
+            let mut scores: Vec<f64> = list.iter().map(|(_, c)| c.score).collect();
+            scores.sort_by(|a, b| b.total_cmp(a));
+            let breadth = scores.iter().take(BREADTH_PASSAGES).sum::<f64>() * 0.15;
             let lift = match owner {
                 Owner::Source(id) => metadata.get(id).copied().unwrap_or(0.0) + title_matches.get(id).copied().unwrap_or(0.0),
                 Owner::File(id) => file_names.get(id).copied().unwrap_or(0.0),
