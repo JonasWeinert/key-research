@@ -41,8 +41,8 @@ provideSeam<NotesEditing>("org.key.notes", "org.key.notes.editing", { NoteEditor
 
 // The note editor is out of the startup bundle; fetch it once the shell has settled so the first
 // note or source page shows its editor at once, without shifting the page (not in the quick
-// capture, the slide show or a view's own window, nor under test).
-if (typeof window !== "undefined" && location.hash !== "#capture" && location.hash !== "#show" && !location.hash.startsWith("#view/") && !import.meta.env?.VITEST) preloadNoteEditorWhenIdle();
+// capture, the slide show, a view's own window or a PDF tab's page, nor under test).
+if (typeof window !== "undefined" && document.getElementById("root")?.dataset.page === "shell" && location.hash !== "#capture" && location.hash !== "#show" && !location.hash.startsWith("#view/") && !import.meta.env?.VITEST) preloadNoteEditorWhenIdle();
 
 // The activity bar's Notes is the library's Pages (renderer/plugins/library.tsx), shown as Notes
 // while this plugin is on, so the sidebar's canvases and pages keep their shortcut without it.
