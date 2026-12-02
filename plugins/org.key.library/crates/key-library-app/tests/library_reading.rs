@@ -1,8 +1,9 @@
 //! Related sources' actions (reading status moved to org.key.reading's manifest:
 //! plugins/org.key.reading/crates/key-reading/tests/actions.rs).
-use key_actions::{ErrorCode, prepare};
+mod common;
+use common::{ErrorCode, prepare};
 use serde_json::{Value, json};
-fn call(name: &str, mut args: Value) -> key_actions::PreparedCall {
+fn call(name: &str, mut args: Value) -> common::Prepared {
     args["workspaceId"] = json!("one");
     prepare(name, args).unwrap()
 }

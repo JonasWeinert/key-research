@@ -13,6 +13,9 @@ import { seam } from "../../../apps/key-office/apps/key/src/renderer/contributio
 import { ContributedView, offViewFor, views, type ViewContext } from "../../../apps/key-office/apps/key/src/renderer/contributions/views";
 import { menus } from "../../../apps/key-office/apps/key/src/renderer/contributions/menus";
 import { inspectorSections } from "../../../apps/key-office/apps/key/src/renderer/contributions/inspector";
+import { hosts } from "../../../apps/key-office/apps/key/src/renderer/contributions/hosts";
+import { statusItems } from "../../../apps/key-office/apps/key/src/renderer/contributions/status";
+import { activityItems } from "../../../apps/key-office/apps/key/src/renderer/contributions/activity";
 import { contributedSettingsPage, contributedSettingsSections, settingsPages, settingsSectionsPoint } from "../../../apps/key-office/apps/key/src/renderer/settings-catalog";
 
 // The library list needs a host; here it is a stand-in that says it was drawn.
@@ -102,4 +105,27 @@ it("draws the library tab as turned off while the library is off, and turning it
   expect(host.querySelector("[data-plugin-off]")).toBeNull();
   expect(host.querySelector("[data-library]")).not.toBeNull();
   await done();
+});
+
+it("takes the Inbox, the Markdown export and file renaming away while off, and brings them back", async () => {
+  const ids = (point: { all(): readonly { owner: string; data: { id: string } }[] }) => point.all().filter((c) => c.owner === LIBRARY).map((c) => c.data.id);
+  // The Inbox's activity item, the export's status item and its and the file renamer's hosts.
+  expect(ids(activityItems)).toEqual(expect.arrayContaining(["inbox"]));
+  expect(ids(statusItems)).toContain("md-export");
+  expect(ids(hosts)).toEqual(expect.arrayContaining(["md-export", "file-rename"]));
+  expect(offViewFor("inbox", { section: "inbox" })).toBeUndefined();
+
+  await kernelPlugins.setEnabled({ pluginId: LIBRARY, enabled: false });
+  expect([ids(activityItems), ids(statusItems), ids(hosts)]).toEqual([[], [], []]);
+  // An open Inbox tab keeps its place and says the library is off.
+  expect(offViewFor("inbox", { section: "inbox" })?.owner).toBe(LIBRARY);
+  expect(contributedSettingsPage("workspace", "files")).toBeUndefined();
+  expect(contributedSettingsSections("workspace", "indexing").map((s) => s.id)).not.toContain("workspace.indexing.duplicates");
+
+  await kernelPlugins.setEnabled({ pluginId: LIBRARY, enabled: true });
+  expect(ids(activityItems)).toEqual(expect.arrayContaining(["inbox"]));
+  expect(ids(statusItems)).toContain("md-export");
+  expect(ids(hosts)).toEqual(expect.arrayContaining(["md-export", "file-rename"]));
+  expect(offViewFor("inbox", { section: "inbox" })).toBeUndefined();
+  expect(contributedSettingsPage("workspace", "files")).toBeDefined();
 });

@@ -17,6 +17,7 @@
   "owns": {
     "actions": [
       "library.web.*",
+      "library.source.importUrl",
       "web.*"
     ],
     "paths": [

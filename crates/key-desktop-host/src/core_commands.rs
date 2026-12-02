@@ -1,9 +1,8 @@
-// Analysis the shell used to do in TypeScript, served from key-store: the tag manager's
-// suggestions and plans, the search field's reading of a query, and a saved web page's
-// reference list (read from its HTML, stored as a PDF analysis' are).
+// Analysis the shell used to do in TypeScript, served from key-store: the search field's reading
+// of a query and a saved web page's reference list (read from its HTML, stored as a PDF
+// analysis' are). The tag manager's suggestions and plans are org.key.library's.
 use super::{json_output, library_store::Library};
 use crate::ipc::{Output, arg};
-use key_store::tag_plan::TagPlan;
 use key_store::web_references::{WebReferenceScan, detect_web_references, reference_inputs};
 use serde_json::{Value as Json, json};
 
@@ -12,15 +11,6 @@ const MAX_PAGE_BYTES: u64 = 80 * 1024 * 1024;
 pub fn dispatch(library: &Library, command: &str, args: &Json) -> Option<Result<Output, String>> {
     let store = &library.store;
     let result = match command {
-        // Suggestions with each one's planned change; `dismissed` defaults to the stored list.
-        "store_tag_suggestions" => (|| {
-            let dismissed: Option<Vec<String>> = arg(args, "dismissed")?;
-            let max_themes: Option<usize> = arg(args, "maxThemes")?;
-            json_output(store.tag_suggestions(dismissed, max_themes)?)
-        })(),
-        // A plan as the operation `store_tag_apply` takes, with its preview.
-        "store_tag_convert_defaults" => arg::<Vec<String>>(args, "tags").and_then(|tags| json_output(key_store::tag_analysis::convert_defaults(&tags))),
-        "store_tag_plan" => arg::<TagPlan>(args, "plan").and_then(|plan| json_output(store.tag_plan(&plan)?)),
         // Readings of a search query (identifiers, years, citations, kinds, tag and collection names).
         "store_parse_query" => (|| {
             let text: String = arg(args, "text")?;

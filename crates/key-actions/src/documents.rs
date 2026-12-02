@@ -14,7 +14,6 @@ input!(Purge, purge, "library_purge", { hash: String, });
 input!(Removed, removed, "library_set_removed", { hash: String, removed: bool, });
 input!(Labels, labels, "library_set_labels", { hash: String, tags: Vec<String>, collections: Vec<String>, });
 input!(Metadata, metadata, "library_update_metadata", { hash: String, title: String, year: Option<i64>, authors: Vec<String>, });
-input!(Property, property, "library_set_property", { hash: String, name: String, value: Value, });
 
 pub(crate) fn definitions() -> Vec<Definition> {
     let string = json!({"type":"string"});
@@ -107,19 +106,6 @@ pub(crate) fn definitions() -> Vec<Definition> {
             ),
             command: "library_update_metadata",
             prepare: metadata,
-        },
-        Definition {
-            spec: spec(
-                "library.property.setValue",
-                "Set a document property",
-                "Set one named workspace property value on the source or document an explicit source id or hash names. A key-store source saves it as a source edit; other values go to the semantic library.",
-                true,
-                with_hash(json!({"name":string,"value":{}})),
-                &["hash", "name", "value"],
-                done,
-            ),
-            command: "library_set_property",
-            prepare: property,
         },
     ]
 }

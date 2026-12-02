@@ -1,6 +1,7 @@
 // The lookups themselves (metadata.enrich, metadata.metrics.get) are org.key.metadata's: its
 // tests/actions.rs.
-use key_actions::{ErrorCode, prepare};
+mod common;
+use common::{ErrorCode, prepare};
 use serde_json::json;
 #[test]
 fn the_source_graph_prepares_its_exact_command() {

@@ -13,11 +13,13 @@
 //   attachFile {id, path} → the source with the file linked (a download is copied into the
 //     workspace) and queued for indexing
 //   imported → null; sources were added or changed: indexing and OpenAlex lookups start
+//   focus {id} → null; that source's lookup goes first (the library's graph around a source)
 //
 // `library.files`: the library's files (library_store.rs):
 //   importFile {path, expectedHash?, collection?} → the import's answer
 //   attachKeeping {id, path} → the source, its new file attached keeping the one it had
-//   wake {what: "indexer" | "hygiene"} → null
+//   wake {what: "indexer" | "hygiene"} → null (the duplicate count is org.key.library's: asked
+//     to count again, nothing while it is off)
 //
 // `metadata.openalex`: the library's paced, keyed OpenAlex requests (openalex.rs) and Crossref:
 //   get {path, params: [[name, value]…]} → {body} or {notFound: true}
@@ -44,6 +46,14 @@
 //   add {work, collectionId?, lookup?, more?, origin?} → the source move's answer ({source,
 //     existed, …}): a work the library has is reconciled with it, never duplicated
 //   tag {id, tag} → the tagged source
+//   candidate {work} → the work as a source-move candidate (Key's fields, creators, its PDF),
+//     web search's reading of it (the library's `source_ingest`)
+//
+// `citations.text`: what the library asks org.key.citations (citations.rs), each null while
+// Citations is off:
+//   referenceMarkdown {id} → a source's bibliography entry in the chosen style, as Markdown
+//   linkItems {url} → the items a public citation link names
+//   readCsl {item} → a CSL-JSON item as a library record ({source, files})
 //
 // `library.indexer`: the library's indexer, told that values changed (wake → null), or given a
 // note just saved to index at once with the links it makes (indexNote {id} → null).
@@ -139,7 +149,7 @@ pub fn library_files(library: Arc<Library>, root: PathBuf) -> Service {
         }
         "wake" => {
             match args["what"].as_str() {
-                Some("hygiene") => library.hygiene.wake(),
+                Some("hygiene") => library.recount_duplicates(),
                 _ => library.indexer.wake(),
             }
             Ok(Json::Null)
@@ -271,6 +281,10 @@ pub fn library_import(store: key_store::Store, root: std::path::PathBuf, indexer
             lookups.wake();
             Ok(Json::Null)
         }
+        "focus" => {
+            lookups.focus(text(args, "id")?);
+            Ok(Json::Null)
+        }
         other => Err(ServiceError::from(format!("library.import has no method {other}"))),
     })
 }
@@ -373,6 +387,15 @@ pub fn indexer(indexer: super::search::SearchIndex, store: key_store::Store) -> 
     })
 }
 
+pub fn citations_text(packages: super::citations::Packages) -> Service {
+    Arc::new(move |method: &str, args: &Json| match method {
+        "referenceMarkdown" => Ok(super::citations::reference_markdown(&packages, text(args, "id")?).map_or(Json::Null, Json::String)),
+        "linkItems" => Ok(super::citations::link_items(&packages, text(args, "url")?).unwrap_or(Json::Null)),
+        "readCsl" => Ok(super::citations::read_csl(&packages, &args["item"]).unwrap_or(Json::Null)),
+        other => Err(missing("citations.text", other)),
+    })
+}
+
 pub fn usage() -> Service {
     Arc::new(move |method: &str, args: &Json| match method {
         "record" => {
@@ -409,6 +432,10 @@ pub(super) fn library_add(web: Arc<WebSearch>, library: Arc<Library>, root: Path
             "tag" => {
                 let (Some(id), Some(tag)) = (args["id"].as_str(), args["tag"].as_str()) else { return Err(ServiceError::from("Name a source and a tag".to_string())) };
                 web_search::Library::tag(&store, id, tag).map_err(ServiceError::from)
+            }
+            "candidate" => {
+                let candidate = super::source_move::work_candidate(&args["work"]).map_err(ServiceError::from)?;
+                serde_json::to_value(candidate).map_err(|e| ServiceError::from(e.to_string()))
             }
             other => Err(ServiceError::from(format!("library.add has no method {other}"))),
         }

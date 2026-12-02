@@ -968,6 +968,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "key-citation-links"
+version = "0.1.0"
+dependencies = [
+ "base64",
+ "serde",
+ "serde_json",
+ "url",
+]
+
+[[package]]
 name = "key-citations"
 version = "0.1.0"
 dependencies = [
@@ -990,6 +1000,7 @@ dependencies = [
  "base64",
  "citationberg",
  "hayagriva",
+ "key-citation-links",
  "key-store",
  "serde",
  "serde_json",

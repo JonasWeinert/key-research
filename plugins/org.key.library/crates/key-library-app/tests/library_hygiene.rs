@@ -1,7 +1,10 @@
-use key_actions::{ErrorCode, prepare};
+// The library's typed actions, moved with their commands from key-actions (whose tests these
+// were): each is prepared against this package's manifest.
+mod common;
+use common::{ErrorCode, prepare};
 use serde_json::{Value, json};
 
-fn call(name: &str, mut args: Value) -> key_actions::PreparedCall {
+fn call(name: &str, mut args: Value) -> common::Prepared {
     args["workspaceId"] = json!("one");
     prepare(name, args).unwrap()
 }
@@ -126,19 +129,13 @@ fn hygiene_rejects_unknown_and_malformed_nested_inputs_before_dispatch() {
             "{name}"
         );
     }
-    for spec in key_actions::desktop_catalogue()
-        .actions
-        .into_iter()
-        .filter(|s| {
-            s.name.starts_with("library.merge.")
-        })
-    {
+    for spec in common::specs().into_iter().filter(|s| s["name"].as_str().unwrap().starts_with("library.merge.")) {
         assert_eq!(
-            prepare(&spec.name, json!({"workspaceId":"all"}))
+            prepare(spec["name"].as_str().unwrap(), json!({"workspaceId":"all"}))
                 .unwrap_err()
                 .code,
             ErrorCode::InvalidParams
         );
-        assert_eq!(spec.params["additionalProperties"], false);
+        assert_eq!(spec["params"]["additionalProperties"], false);
     }
 }

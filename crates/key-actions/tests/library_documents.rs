@@ -1,3 +1,5 @@
+// The kernel's documents (the pipeline's). Setting a property value by hash is org.key.library's
+// (plugins/org.key.library/crates/key-library-app/tests/library_property_values.rs).
 use key_actions::{ErrorCode, prepare};
 use serde_json::json;
 
@@ -36,16 +38,6 @@ fn document_actions_keep_exact_arguments_including_null_and_false() {
             "library_update_metadata",
             json!({"hash":"h","title":"T","year":null,"authors":["A","B"]}),
         ),
-        (
-            "library.property.setValue",
-            "library_set_property",
-            json!({"hash":"h","name":"Done","value":false}),
-        ),
-        (
-            "library.property.setValue",
-            "library_set_property",
-            json!({"hash":"h","name":"Score","value":{"nested":[1]}}),
-        ),
     ] {
         let mut params = args.clone();
         params["workspaceId"] = json!("one");
@@ -70,10 +62,6 @@ fn document_actions_reject_missing_and_unknown_fields() {
         (
             "library.document.update",
             json!({"hash":"h","title":"T","authors":"A"}),
-        ),
-        (
-            "library.property.setValue",
-            json!({"hash":"h","name":"Done"}),
         ),
     ] {
         params["workspaceId"] = json!("one");

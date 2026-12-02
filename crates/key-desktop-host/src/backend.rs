@@ -24,14 +24,8 @@ mod linked_folders;
 mod citations;
 #[path = "core_commands.rs"]
 mod core_commands;
-#[path = "file_export/mod.rs"]
-mod file_export;
-#[path = "export_commands.rs"]
-mod export_commands;
-#[path = "entity_commands.rs"]
-mod entity_commands;
-#[path = "hygiene.rs"]
-mod hygiene;
+#[path = "history.rs"]
+mod history;
 #[path = "workspace_settings.rs"]
 mod workspace_settings;
 #[path = "plugin_data_commands.rs"]
@@ -42,12 +36,10 @@ mod reference_worker;
 mod web_search;
 #[path = "source_move.rs"]
 mod source_move;
-#[path = "inbox_commands.rs"]
-pub(crate) mod inbox_commands;
 #[path = "seams.rs"]
 pub(crate) mod seams;
 #[path = "plugins.rs"]
-mod plugins;
+pub(crate) mod plugins;
 #[path = "databases.rs"]
 pub(crate) mod databases;
 #[path = "models_commands.rs"]
@@ -1318,12 +1310,6 @@ fn library_set_removed(
 ) -> Result<(), String> {
     search.library().set_removed(&hash, removed)
 }
-fn library_metadata_details(
-    search: HostState<'_, SemanticSearchService>,
-    hash: String,
-) -> Result<key_library::MetadataDetails, String> {
-    search.library().metadata_details(&hash)
-}
 fn library_set_labels(
     search: HostState<'_, SemanticSearchService>,
     hash: String,
@@ -1343,15 +1329,6 @@ fn library_update_metadata(
         .library()
         .update_metadata(&hash, &title, year, &authors)
 }
-fn library_set_property(
-    service: HostState<'_, SemanticSearchService>,
-    hash: String,
-    name: String,
-    value: serde_json::Value,
-) -> Result<(), String> {
-    service.library().set_property(&hash, &name, &value)
-}
-
 fn library_annotations(
     service: HostState<'_, SemanticSearchService>,
     hash: String,
@@ -2141,6 +2118,8 @@ impl Host {
             .provide("scheduler.jobs", seams::scheduler_jobs())
             .provide("library.databases", databases::seam(databases_from.clone()))
             .provide("library.records", seams::library_records(search.library().clone()))
+            // What the library's Markdown export and source move ask org.key.citations.
+            .provide("citations.text", seams::citations_text(library.packages.clone()))
             .provide("library.import", seams::library_import(library.store.clone(), root.clone(), library.indexer.clone(), library.openalex.clone()))
             .provide("scheduler.usage", seams::usage())
             .provide("workspace.settings", seams::workspace_settings(library.store.clone()))
@@ -2362,11 +2341,7 @@ impl Host {
             return tokio::task::block_in_place(|| web_search::dispatch(&self.web, &library, command, args))
                 .unwrap_or_else(|| Err(format!("Unknown Key command: {command}")));
         }
-        // The Inbox's own commands (the library's), then the plugin packages' (plugins.rs).
-        if inbox_commands::answers(command) {
-            return tokio::task::block_in_place(|| inbox_commands::dispatch(&self.library.store, command, args))
-                .unwrap_or_else(|| Err(format!("Unknown Key command: {command}")));
-        }
+        // The plugin packages' commands (plugins.rs); the Inbox's are the library's.
         if command == "plugins_state" {
             let disabled: Vec<String> = serde_json::from_value(args.get("disabled").cloned().unwrap_or_default()).map_err(|e| e.to_string())?;
             self.plugins.set_disabled(&disabled);
@@ -2398,7 +2373,7 @@ impl Host {
                     }
                     let entry = if undo { self.library.store.undo()? } else { self.library.store.redo()? };
                     self.library.indexer.wake();
-                    self.library.hygiene.wake();
+                    self.library.recount_duplicates();
                     json_output(serde_json::json!({ "entry": entry, "state": self.library.store.journal_state(1)? }))
                 })();
                 // Replay may restore rows in any database, even when it failed part way.
@@ -2574,10 +2549,6 @@ impl Host {
             )?),
             "library_tags" => json_output(self.search.library().library_tags(arg::<Option<usize>>(args,"offset")?.unwrap_or(0),arg::<Option<usize>>(args,"limit")?.unwrap_or(200))?),
             "library_retag" => json_output(self.search.library().library_retag(&arg::<Vec<String>>(args,"from")?,arg::<Option<String>>(args,"to")?.as_deref())?),
-            "library_metadata_details" => json_output(library_metadata_details(
-                HostState(&self.search),
-                arg(args, "hash")?,
-            )?),
             "library_set_labels" => json_output(library_set_labels(
                 HostState(&self.search),
                 arg(args, "hash")?,
@@ -2590,12 +2561,6 @@ impl Host {
                 arg(args, "title")?,
                 arg(args, "year")?,
                 arg(args, "authors")?,
-            )?),
-            "library_set_property" => json_output(library_set_property(
-                HostState(&self.search),
-                arg(args, "hash")?,
-                arg(args, "name")?,
-                arg(args, "value")?,
             )?),
             "library_annotations" => json_output(library_annotations(
                 HostState(&self.search),
@@ -2683,13 +2648,6 @@ impl Host {
             "benchmark_fixture_at" => json_output(benchmark_fixture_at(arg(args, "index")?)?),
             "benchmark_phase" => json_output(benchmark_phase(arg(args, "name")?)),
             "benchmark_report" => json_output(benchmark_report(arg(args, "payload")?)),
-            "workspace_save_entry" => json_output(self.search.library().save_source_entry(arg::<Option<String>>(args,"id")?.as_deref(), &arg::<String>(args,"sourceType")?, &arg::<String>(args,"title")?, arg::<Option<String>>(args,"url")?.as_deref(), &arg::<Option<String>>(args,"content")?.unwrap_or_default(), &arg::<Option<serde_json::Value>>(args,"properties")?.unwrap_or(serde_json::json!({})), arg(args,"expectedRevision")?, arg::<Option<String>>(args,"projectId")?.as_deref())?),
-            "workspace_entries" => json_output(self.search.library().source_entries(arg::<Option<String>>(args,"projectId")?.as_deref(),arg::<Option<String>>(args,"query")?.as_deref(),arg::<Option<usize>>(args,"limit")?.unwrap_or(50),arg::<Option<usize>>(args,"offset")?.unwrap_or(0))?),
-            "workspace_entry" => json_output(self.search.library().source_entry(&arg::<String>(args,"id")?)?),
-            "workspace_attributes" => json_output(self.search.library().workspace_attributes()?),
-            "workspace_save_attribute" => json_output(self.search.library().save_workspace_attribute(&arg::<String>(args,"name")?,&arg::<serde_json::Value>(args,"config")?)?),
-            "workspace_rename_attribute" => json_output(self.search.library().rename_workspace_attribute(&arg::<String>(args,"name")?,&arg::<String>(args,"newName")?)?),
-            "workspace_delete_attribute" => json_output(self.search.library().delete_workspace_attribute(&arg::<String>(args,"name")?,arg::<Option<bool>>(args,"deleteValues")?.unwrap_or(false))?),
             "workspace_agent_property" => json_output(self.search.library().agent_property(&arg::<String>(args,"name")?)?),
             "workspace_save_agent_property" => json_output(self.search.library().save_agent_property(&arg::<String>(args,"name")?,&arg::<serde_json::Value>(args,"config")?)?),
             "workspace_fill_known_property" => json_output(self.search.library().fill_known_property(&arg::<Vec<String>>(args,"hashes")?,&arg::<String>(args,"name")?,&arg::<String>(args,"input")?)?),

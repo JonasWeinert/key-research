@@ -1,9 +1,11 @@
+// The library's typed actions, moved with their commands from key-actions (whose tests these
+// were): each is prepared against this package's manifest.
 mod common;
 use common::{exact, rejected};
 use serde_json::json;
 
 #[test]
-fn inbox_find_and_lookup_actions_prepare_exact_existing_commands() {
+fn inbox_actions_prepare_exact_existing_commands() {
     let work = json!({"title":"Attention","doi":"10.7/long","authors":["A B"],"landingUrl":null});
     exact(&[
         ("library.inbox.state", "inbox_state", json!({"works":[work]})),
@@ -29,12 +31,11 @@ fn inbox_find_and_lookup_actions_prepare_exact_existing_commands() {
         ("library.inbox.counts", "inbox_counts", json!({"since":1764500000000_i64})),
         ("library.inbox.counts", "inbox_counts", json!({})),
         ("library.inbox.purge", "inbox_purge", json!({})),
-        ("library.scholarly.lookup", "scholarly_lookup_resource", json!({"resource":"10.7/long"})),
     ]);
 }
 
 #[test]
-fn inbox_find_and_lookup_actions_reject_open_inputs() {
+fn inbox_actions_reject_open_inputs() {
     rejected(&[
         ("library.inbox.state", json!({})),
         ("library.inbox.state", json!({"works":{"title":"x"}})),
@@ -55,10 +56,6 @@ fn inbox_find_and_lookup_actions_reject_open_inputs() {
         ("library.inbox.markRead", json!({"view":"unread"})),
         ("library.inbox.counts", json!({"since":"today"})),
         ("library.inbox.purge", json!({"days":1})),
-        ("library.scholarly.lookup", json!({})),
-        ("library.scholarly.lookup", json!({"resource":"x","$priority":"background"})),
     ]);
-    for name in ["library.inbox.state", "library.scholarly.lookup"] {
-        assert!(key_actions::prepare(name, json!({"workspaceId":"all"})).is_err(), "{name}");
-    }
+    assert!(common::prepare("library.inbox.state", json!({"workspaceId":"all"})).is_err());
 }

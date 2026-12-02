@@ -1225,13 +1225,79 @@ Moved:
   an edit by hand (`library.files` `wake`). Their classes and facts (`interactive`,
   `changesSources`, `keepsGeneration`) are the manifest's `scheduling.commands`; the host's
   `priority.rs` and `events.rs` no longer name them.
-- **Actions.** 13 typed actions are the manifest's, schemas, titles and results unchanged:
+- **Actions (first pass).** 13 typed actions are the manifest's, schemas, titles and results unchanged:
   `library.source.get`, `.summary.get`, `.source.selection`, `.source.trash`, `.source.delete`,
   `.source.tag`, `library.collection.list/create/update/reorder/delete/setMembership`,
   `link.highlightUses`, removed from key-actions (`library.rs`'s and `links.rs`'s definitions,
   `mutations.rs`) with their tests (now `tests/actions.rs`). The typed adapters only stripped
   `workspaceId` and dropped a `null` flag; the manifest passes `null` through, which the commands
   read as missing, as before (tested).
+- **The rest of the library (second pass).** No `library.*` action is left deferred. Each area was
+  decided on who uses it; 83 more actions and about 75 commands are the package's, with their
+  scheduling facts in `scheduling.commands`. All were pure pass-throughs (arguments are the
+  parameters less `workspaceId`; checked for every one), so the manifest's schemas, titles and
+  results are key-actions' unchanged, and their property order is the WIT's, so the WASM host's
+  generated interface did not change.
+  - *The Inbox* (`library.inbox.*`, `inbox_*` and the old `feeds_items/_set/_added/_mark_read/
+    _counts` names, `src/inbox.rs`, from the host's `inbox_commands.rs`): saving a work to read
+    later and adding it to the library is the library's way of working with sources; feeds only
+    fill it (org.key.feeds' own commands stay feeds').
+  - *Entities and relations* (`library.person/venue/topic/tag.get`, merges of people,
+    `library.relation.*`, `store_source_graph`, `src/entities.rs`, from `entity_commands.rs`) and
+    *tag analysis* (`library.tag.suggest/previewConversion/plan`): pages over the library's own
+    sources.
+  - *Hygiene* (`library.source.update` = `store_edit`, `library.duplicate.*`, `library.merge.*`,
+    `library.version.*`, `src/hygiene.rs`, from the host's `hygiene.rs`): the duplicate counter is
+    the package instance's now; it waits for the indexer (`library.indexer` `idle`), stops with the
+    package, and is woken by an edit by hand, by undo (the host asks `store_duplicates_recount`)
+    and by the files seam.
+  - *Formulas* (`database.formula.*`, `store_formula_*`): already the library's by the lead's
+    decision (§31); databases and AI ask them. While the library is off, AI's formula prompt and
+    answer reading and the database formula builder are refused: a database's formula column
+    keeps its stored values and shows them; it cannot be edited until the library is on.
+  - *Properties* (`library.property.list/save/rename/delete/options/option.rename`,
+    `.setValue`, `library.source.details`, `src/properties.rs`, `src/entries.rs`): the source's
+    own fields. By content hash, a store source answers first and the older PDF library's records
+    second (key-library, opened over the same folder), as the host did.
+  - *Export, file names and the mirror* (`library.export.markdown.*`, `library.fileNames.*`,
+    `library.fileMirror.*`, `src/export.rs` and `src/file_export/`, moved from the host with
+    their 25 unit tests): the library's writing of its sources to disk, with the export watcher
+    in the instance. What it needs from citations goes through a new host seam,
+    `citations.text` (`referenceMarkdown`, `linkItems`, `readCsl`), null while Citations is off.
+  - *The source move* (`library.source.ingest/origins/conflicts/conflictCounts/
+    resolveConflicts`, `src/source_move.rs`): "add to library or Inbox" from anywhere. Reading a
+    web search result as a candidate stays web search's (`library.add` `candidate`).
+  - *Entries* (`library.entries.*`: a link, quote or page of notes kept as a source).
+  - *Names onto commands it already had*: `library.source.list/facets/create`,
+    `library.tag.list/apply`, and `library.source.search` onto search's `store_search`.
+
+  What is not the library's and why:
+  - *The kernel's* (`owns` moved to `org.key.kernel`; the commands stay in the host):
+    `link.get`, `link.targets` (the shared link graph notes and databases draw), `annotation.*`
+    (the reader's highlights, for the PDF and web readers and reviews), `library.status.get` (the
+    status bar's indexing, models and power), `library.record.*` and `library.project.*`
+    (workspace records and projects: pages, databases, main's windows and the `library.records`
+    bridge), `library.projectFolders.*` (the legacy pipeline;
+    `workspace_scan_linked_folder` went back to the host's tables, background and slow),
+    `library.document.*` and `library.documents.*` (pipeline and linked documents that Office,
+    Files, search and main reach whatever is on), `library.import.*`,
+    `library.source.attachFile` and `.addFullText` (workspace file storage the web clipper, the
+    browser bridge and find-PDF use), and `store_ui_get/_set`, `store_suggest`,
+    `store_parse_query`, `store_filter_fields` (the store's query language, which search and
+    databases use), `store_page_chunk` (the reader's), `store_journal` (`history.rs`).
+    `library.workspace.*` and `history.*` were already the kernel's.
+  - *Other packages'*: `library.source.importUrl` is org.key.web's (the clipper's code path, with
+    `library.web.*`), `library.scholarly.lookup` org.key.metadata's and `fill.property.*` fill's,
+    as their definitions already said.
+
+  Found on the way and fixed: `key_plugin::check` learned `prefixItems`, `minItems` and
+  `maxItems` (a tag-to-property pair was not checked as a pair) besides `$ref`, so no
+  rejection key-actions' typed inputs made was lost; main's bridge schedules every package's
+  typed action by its command (`priority::action_routes`, was key-actions' routes only); the
+  `feeds_` slow family became feeds' slow commands by name, so the library's old Inbox names keep
+  their own facts; the ownership check picks the most specific pattern, as the kernel does
+  (`library.source.*` is the library's, `library.source.attachFile` the kernel's); and the API
+  reference generator imports Office's actions from its package again.
 - **Keybindings and help.** Library ⌘⌥L and Highlights ⌘⇧H are the manifest's
   `contributes.keybindings` (were `commands/catalog.ts`'s); a Library help topic (`ui/help.ts`).
 - **Seams it provides (renderer, `ui/api.ts`).** New: `org.key.library.entities` (entity links and
@@ -1251,19 +1317,21 @@ What stays:
   and `store_link_targets` (databases' bridge), `store_ui_get/_set` (the sidebar's), `store_suggest`
   (search's booking), `store_page_chunk` (the reader's), notes', undo and redo, and the host
   bridges `library.records`, `.files`, `.import`, `.add`, `.events`, `.indexer`, `library.search`.
-  The other `library.*` actions (inbox, entities, hygiene, properties, formulas, projects, records,
-  documents, export, the source list and its search) stay key-actions' definitions for now; their
-  commands are the host's (see the tracker for what is left).
+  Which of the other `library.*` actions are the kernel's, and why, is listed above.
 - **Shell helpers.** `annotation-text.tsx/.css` (a highlight's text, drawn by the inspector, item
   previews and notes) and `thumbnails.ts` (Quick Look's OS thumbnails) moved back to the shell;
   `note-sources.ts` and `heading-anchors.ts` are the shell's (were notes'), so the shell's
   item actions and a source's page do not reach into notes.
 
 **Turned off.** Its actions and commands are refused ("Library is turned off in Settings ›
-Plugins"). The library, a source's, highlights, Inbox and entity tabs keep their place and show
+Plugins"), the Inbox, entities, hygiene and formulas, properties, export and the source move
+among them; the duplicate counter and the export watcher stop with the instance. The kernel's
+links, highlights, records, documents and file storage keep working. The library, a source's,
+highlights, Inbox and entity tabs keep their place and show
 "Library is turned off" with **Turn on Library**; its sidebar parts, menu entries, inspector
 sections, Workspace Settings groups and pages, Quick Look's detail pane and entity popovers leave;
 the main half stops. Other packages draw nothing of its seams. Tests:
-`crates/key-library-app/tests/lifecycle.rs` (2: kernel, host), `tests/actions.rs` (4),
-`tests/disable.test.tsx` (3), `contributions/lifecycle.test.tsx` (unchanged: the kernel and the
+`crates/key-library-app/tests/lifecycle.rs` (2: kernel, host; with the moved areas' actions and
+commands and the kernel's that stay on), `tests/actions.rs` (4) and 14 more action test files
+moved from key-actions (`tests/library_*.rs`, on `tests/common`), `tests/disable.test.tsx` (4), `contributions/lifecycle.test.tsx` (unchanged: the kernel and the
 shell are what cannot be switched off; the library is app-layer, so switchable).

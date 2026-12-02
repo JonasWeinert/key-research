@@ -11,7 +11,7 @@ fn host_reply(host: &crate::backend::Host, runtime: &tokio::runtime::Runtime, ac
         args["$plugin"] = json!(plugin);
     }
     let mut request = Envelope { id: 9, command: "actions_run".into(), args, binary_length: 0, headers: Default::default() };
-    let name = match normalize(&mut request, &[], &key_plugin::Plugins::none()) {
+    let name = match normalize(&mut request, &[], host.plugins()) {
         Ok(name) => name,
         Err(error) => return json!({"ok":false,"error":error}),
     };

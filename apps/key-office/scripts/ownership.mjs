@@ -107,8 +107,17 @@ export async function inventoried(root = repo) {
   };
 }
 
+/** The plugins owning a value. Action and command names go to the most specific matching pattern
+ *  (longest, an exact name over a `.*` family of the same length), as the kernel's register
+ *  decides an action's owner (crates/key-kernel/src/register.rs `owner`): the library owns
+ *  `library.source.*`, the kernel `library.source.attachFile`. Two equally specific patterns are
+ *  still two owners. */
 function owners(manifests, kind, value, matches) {
-  return manifests.filter((m) => (m.owns?.[kind] ?? []).some((p) => matches(p, value))).map((m) => m.id);
+  const specificity = (p) => p.length * 2 + (p.endsWith('.*') ? 0 : 1);
+  const found = manifests.flatMap((m) => (m.owns?.[kind] ?? []).filter((p) => matches(p, value)).map((p) => [m.id, specificity(p)]));
+  if (kind !== 'actions' && kind !== 'commands') return [...new Set(found.map(([id]) => id))];
+  const best = Math.max(...found.map(([, s]) => s));
+  return [...new Set(found.filter(([, s]) => s === best).map(([id]) => id))];
 }
 
 /** Every unowned or doubly owned action, command, file and crate. */

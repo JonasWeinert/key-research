@@ -1,4 +1,7 @@
-use key_actions::{ErrorCode, prepare};
+// The library's typed actions, moved with their commands from key-actions (whose tests these
+// were): each is prepared against this package's manifest.
+mod common;
+use common::{ErrorCode, prepare};
 use serde_json::json;
 
 #[test]
@@ -60,12 +63,6 @@ fn entity_actions_prepare_exact_existing_commands_and_arguments() {
             json!({"text":""}),
             None,
         ),
-        (
-            "annotation.highlight.list",
-            "library_annotations",
-            json!({"hash":"source-or-file-hash"}),
-            None,
-        ),
     ] {
         let mut params = args.clone();
         params["workspaceId"] = json!("one");
@@ -92,7 +89,6 @@ fn entity_actions_reject_hidden_kinds_and_open_envelopes() {
             json!({"kind":"person","id":"p","limit":-1}),
         ),
         ("library.relation.centers", json!({"text":3})),
-        ("annotation.highlight.list", json!({"id":"s"})),
     ] {
         params["workspaceId"] = json!("one");
         assert_eq!(
