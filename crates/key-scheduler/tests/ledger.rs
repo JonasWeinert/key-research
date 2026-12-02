@@ -506,3 +506,28 @@ fn live_permits_wait_for_a_slot_and_book_cpu() {
     std::thread::sleep(std::time::Duration::from_millis(1_050));
     assert_eq!(live.with(|s, _| s.class_limit(Class::Background)), 0);
 }
+
+#[test]
+fn background_gives_way_while_the_person_reads_and_comes_back_when_they_pause() {
+    let mut s = ledger(4, 2, &[("org.key.search", 100), ("org.key.pdf", 100)]);
+    let running = s.submit("org.key.search", Class::Background, Kind::Work, 0).unwrap();
+    assert_eq!(s.dispatch(0), vec![running]);
+    // A scroll in the reader: the running background work is asked to yield, nothing new starts.
+    s.mark_interaction(1_000);
+    assert!(s.reading(1_100));
+    assert_eq!(s.preemptions(1_100), vec![running]);
+    s.requeue(running, Usage::default(), 1_100).unwrap();
+    assert!(s.dispatch(1_200).is_empty(), "background waits while the person reads");
+    // What the person asks for runs as before.
+    let asked = s.submit("org.key.pdf", Class::Interactive, Kind::Action, 1_200).unwrap();
+    assert_eq!(s.dispatch(1_200), vec![asked]);
+    // Half a second without input: background work starts again.
+    assert!(!s.reading(1_600));
+    assert_eq!(s.dispatch(1_600), vec![running]);
+    // A long, continuous scroll does not starve it: after five seconds of one burst it runs.
+    for t in (2_000..=7_500).step_by(250) {
+        s.mark_interaction(t);
+    }
+    assert!(!s.reading(7_500), "a five-second burst no longer holds background work");
+    assert_eq!(s.background_limit(7_500), 2);
+}
