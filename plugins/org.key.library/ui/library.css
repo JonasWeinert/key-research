@@ -746,7 +746,7 @@
   color: var(--text-secondary, #606366);
 }
 
-.key-library-hit.preview-active { background:var(--accent-bg,#eaf0ff); box-shadow:inset 3px 0 var(--accent,#4776cc); }
+.key-library-hit.preview-active { background:var(--kx-accent-soft); box-shadow:inset 3px 0 var(--kx-accent); }
 .key-search-metadata { flex-basis:240px; width:240px; box-sizing:border-box; }
 .key-search-metadata dl { display:flex; flex-direction:column; gap:12px; font-size:var(--kx-font-size-small); }
 .key-search-metadata dl > div { display:grid; grid-template-columns:70px minmax(0,1fr); gap:8px; }
