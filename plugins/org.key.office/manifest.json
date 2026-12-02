@@ -7,7 +7,7 @@
     "id": "org.key",
     "name": "Key"
   },
-  "description": "Word documents and PowerPoint decks: DOCX and PPTX editing, slide shows and citation insertion.",
+  "description": "DOCX and PPTX editing, slide shows and citation insertion.",
   "license": "LicenseRef-Key",
   "layer": "core",
   "keyApi": "^0.1",

@@ -891,9 +891,9 @@ Layer baseline 126 → 105: 21 removed, which is every office entry (the 20 rend
 | Office's action schemas stay in the engine's own catalogue (`actions.list`), not the manifest. The manifest owns them by pattern (`owns.actions`), and the kernel refuses them while Office is off. `office.engine.*`, `office.batch.run` and `office.host.capabilities` stay the kernel's, and main answers them that Office is off | decide |
 | `main/index.ts` keeps documents' tabs, windows and the File menu, and reaches the engine through facades over `org.key.office.main`. A later step could move the document IPC (`key:docx-*`, `key:office-action*`), the File menu's document entries and `openDocument`/`saveDocumentReporting` into the package (needs a menu contribution point in main) | todo |
 | key-index still runs `key-office-host --extract` to index documents by heading while Office is off. It is a read-only use of the engine binary, kept so search and `[[` links keep finding documents | decide |
-| While Office is off, the File menu's New Document, New Presentation, Open Document… and the document Print and Export entries leave, and so does the workspace's create menu entries. Save, Save As and Share stay | done |
+| While Office is off, the File menu's New Document, New Presentation, Open Document… and the document Print and Export entries leave, and so do the workspace's create-menu entries. Save, Save As and Share stay | done |
 | The workspace host's `store_document_*` commands (the Documents folder, a document's linked file and source, a rename) stay the library's and answer while Office is off (`tests/host.rs`) | done |
-| Two engine tests (`actions/tests/actions.rs`: `a_deck_is_read_and_edited_by_slide`, `a_deck_cites_on_its_slides_…`) timed out ("no answer from the engine") under load; rerun when idle | see report |
+| Two engine tests (`actions/tests/actions.rs`: `a_deck_is_read_and_edited_by_slide`, `a_deck_cites_on_its_slides_…`) timed out ("no answer from the engine") under load. Rerun with `--no-fail-fast`: 126 passed, 0 failed | done |
 
 ## Verify with the user (signed in, real Chrome or real app)
 
