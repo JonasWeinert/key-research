@@ -800,7 +800,10 @@ Layer baseline 216 → 212 (Rust) → 209 after merging main → 193 (renderer; 
 | The reader's companion, disposable PDFs, reflow and the legacy library's extraction stay the host's orchestration, asking the engine through `pdf_engine`; the extraction helper now writes a sidecar the host imports | done |
 | `scheduler_host.rs` still maps the `native_` command family to org.key.pdf for its ledger (its test uses `native_x`); the commands' classes are the manifest's | note |
 | `reader-analysis.tsx` (search's), `reader-library-works.ts` and `ReferenceAside.tsx` (the library's), `reader-panel.css` and `web-reader-panel.css` (shared with office's references and the citation card) stay where they are; the reader reaches them through seams | decide |
-| A PDF tab's page now loads the plugin index after its first paint (the reader's seams; web's PDF control, missing from PDF tabs since web moved, is back) | done |
+| A PDF tab's page now loads the plugin index after its first paint (the reader's seams; web's PDF control, missing from PDF tabs since web moved, is back). It adds the plugins' stylesheet (about 550 kB, no global selectors) to each PDF tab | done |
+| Main's half not moved: `main/download-pdf.ts` (`library_download_pdf`, adding a PDF from an address: the library's or PDF's?) and `main/find-pdf-pages.ts` (Find PDF's landing pages in Key's browser, woven into twenty browser call sites in `main/index.ts`) stay owned by the package through `owns.paths`; moving them needs a `main/plugin.ts` seam for each, and the first a decision whether adding a PDF by address works while PDF is off | decide |
+| Review's reader imports the package's `pdf-reader.css` and `pdf-ui-adapter.css` by path (the layer lint does not see CSS); it should get them with `org.key.pdf.reading` | defer |
+| A PDF tab opened while PDF is off draws the reader until the window hears the kernel's state (an instant), then "PDF is turned off"; Workspace Settings' "Find PDF after adding" stays shown while PDF is off (it does nothing then) | note |
 
 ## Verify with the user (signed in, real Chrome or real app)
 
