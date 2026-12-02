@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { OfficeActions } from "../apps/key/src/main/office-actions";
+import { OfficeActions } from "../../../plugins/org.key.office/main/office-actions";
 import { ACTION_ALIASES, mergeCatalogues, officeRegisterName } from "../apps/key/src/main/actions";
 import { uiActionSpecs } from "../apps/key/src/shared/actions-ui";
 import { externalSpec } from "../../../plugins/org.key.api/main/approval";
