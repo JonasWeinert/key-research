@@ -1,4 +1,5 @@
 import { resolve } from "node:path";
+import type { Plugin } from "vite";
 
 // Bare imports Vite resolves from this package for every importer (`resolve.dedupe`): one copy of
 // React and the kit, and the dependencies of plugin packages (plugins/<id>, outside this package,
@@ -28,3 +29,19 @@ export const PACKAGE_ALIASES: Record<string, string> = {
   "@key/design-system": resolve(__dirname, "../../packages/design-system/src"),
   "pdfjs-dist": resolve(__dirname, "node_modules/pdfjs-dist"),
 };
+
+/** For a build whose root is inside a plugin package (a specimen): the packages above, subpaths
+ *  included (`@tiptap/react/menus`), resolved as if this package imported them, so their
+ *  `exports` maps apply (an alias points a subpath at a folder that is not there). */
+export function resolveFromApp(): Plugin {
+  const names = DEDUPE.filter((name) => name !== "@key/design-system" && name !== "pdfjs-dist");
+  const here = resolve(__dirname, "package.json");
+  return {
+    name: "key-resolve-from-app",
+    enforce: "pre",
+    async resolveId(id, importer, options) {
+      if (importer === here || !names.some((name) => id === name || id.startsWith(`${name}/`))) return null;
+      return this.resolve(id, here, { ...options, skipSelf: true });
+    },
+  };
+}
