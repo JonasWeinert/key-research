@@ -1,4 +1,5 @@
 import { resolve } from "node:path";
+import type { Plugin } from "vite";
 
 // Bare imports Vite resolves from this package for every importer (`resolve.dedupe`): one copy of
 // React and the kit, and the dependencies of plugin packages (plugins/<id>, outside this package,
@@ -28,3 +29,18 @@ export const PACKAGE_ALIASES: Record<string, string> = {
   "@key/design-system": resolve(__dirname, "../../packages/design-system/src"),
   "pdfjs-dist": resolve(__dirname, "node_modules/pdfjs-dist"),
 };
+
+/** For a build whose root is inside a plugin package (the review specimen): the packages'
+ *  dependencies resolve as if this package imported them, subpaths and export maps included
+ *  (`@tiptap/react/menus`), which directory aliases cannot do. */
+export function packageDependencies(): Plugin {
+  const importer = resolve(__dirname, "src/renderer/index.tsx");
+  return {
+    name: "key-package-dependencies",
+    enforce: "pre",
+    resolveId(source, from, options) {
+      if (!from || from.startsWith(__dirname) || !DEDUPE.some((name) => source === name || source.startsWith(`${name}/`))) return null;
+      return this.resolve(source, importer, { ...options, skipSelf: true });
+    },
+  };
+}

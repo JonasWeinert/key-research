@@ -867,16 +867,17 @@ TagManagerDialog` shell → library, `actions-library → FormulaBuilder`, `→ 
 |---|---|
 | key-store keeps the database tables and `key_store::databases` (review, links, find and item views read them), as PDF and media keep theirs | done |
 | The crate reaches key-library through the host's `library.records` seam (key-library is the library's app crate; dev-dependency only) | done |
-| The review requires Databases (manifest `dependencies`): off turns the review off; turning the review on turns Databases on | done (lead to confirm) |
-| `library.property.*` and the eight generic `database.formula.*` actions are the library's, so properties and formula columns work while Databases is off | done (lead to confirm) |
-| The table, property and formula kit stays in the renderer, owned by `org.key.shell` (re-labels 4 baseline entries) | done (lead to confirm) |
-| Pages go with Databases: the `record` view (pages, filtered and table databases) and `records` (All items) are the package's, so page tabs show the placeholder while off; a source's page stays the library's | done (lead to confirm) |
+| The review requires Databases (manifest `dependencies`): off turns the review off; turning the review on turns Databases on | done (lead: agreed) |
+| `library.property.*` and the eight generic `database.formula.*` actions are the library's, so properties and formula columns work while Databases is off | done (lead: agreed) |
+| The table, property and formula kit stays in the renderer, owned by `org.key.shell` (re-labels 4 baseline entries) | done (lead: agreed) |
+| Pages go with Databases: the `record` view (pages, filtered and table databases) and `records` (All items) are the package's, so page tabs show the placeholder while off; a source's page stays the library's | done (lead: agreed) |
 | The Explain popover (`explain.tsx`, the shell's) and the entity popovers (`entity-ui.tsx`, the library's) are not databases'; the group, sort and columns popovers are the kit's `DatabaseView.tsx`. All stay | done |
-| Auto-add stays a watcher in the instance (a 2 s generation poll) started by main's host prelude; the orphan sweep runs at the instance's start and as a daily manifest job | done |
-| `main/database-row-reveal.ts` (tab-spec plumbing) stays in the app owned by the package; it could be the kernel's | todo |
-| `events.rs` in the host still names the `store_database_*` commands in its read-only list | todo |
-| The database specimen (`DatabaseSpecimen.tsx`, `database-specimen-*.ts`) stays in the renderer owned by the package; the review specimen imports `UserDatabasePage` by path | defer |
-| The specimen's "add" step fails on main already (it waits for `.key-link-picker`); left out of the before and after runs | todo |
+| Auto-add runs through the kernel's scheduler (lead): no poll. The instance's waiter sleeps in `library.events` `wait` (new, a condvar on the host's change generation) and on each change asks to run the `autoAdd` job (`scheduler.jobs` `runNow`); changes merge while a run is asked for; the job (`database.autoAdd.run`, idle, a day apart as a fallback) runs the rules. Without a kernel the waiter runs them itself. The orphan sweep is unchanged (instance start and the daily `sweep` job). Test: `lifecycle.rs` `a_change_asks_the_scheduler_to_run_auto_add_and_changes_merge_until_it_runs` | done |
+| The host's read-only list (`events.rs`) names no database command: `scheduling.commands` entries carry `keepsGeneration` (new in key-plugin-api, the schema and the TS types), which the host reads. The rest of the list is the host's own commands, which have no manifest yet | done |
+| `main/database-row-reveal.ts` (tab-spec plumbing) stays in the app, owned by the package (lead: leave it); it could be the kernel's | defer |
+| The database specimen (`DatabaseSpecimen.tsx`, `database-specimen-*.ts`) stays in the renderer owned by the package. The review specimen gets the database page through `org.key.databases.page` (it loads the package's renderer half, as the app does) | done |
+| The review specimen did not build on main (bare imports of packages under `plugins/` such as `@xterm/xterm`, and the moved database views' `@tanstack/react-virtual`): `package-dedupe.ts` gains `packageDependencies()`, a Vite resolver for a specimen rooted in a package, which resolves them as the app does (subpaths included) | done |
+| The database specimen's add step failed on main: Add from library opened with focus on the sheet's close button (the sheet focuses `[data-autofocus]`, else its first button), so typing went nowhere, and the step looked for the picker's own footer, which a sheet replaces. The picker's search field is marked `data-autofocus` (the sheet now opens ready to type) and the step clicks the sheet's Add. The step runs again: `add-picker`, `add-choices`, `add-filter`, `rules` in light and dark | done |
 
 ## Verify with the user (signed in, real Chrome or real app)
 

@@ -186,7 +186,7 @@ export function LinkPicker(props: LinkPickerProps) {
         </div>}
         <span className="key-link-picker-input">
           <Icon name="search" size={14} />
-          <input ref={input} value={query} disabled={busy} aria-label={label} placeholder={props.placeholder ?? (targetDatabase ? "Find a row" : "Find anything in Key")}
+          <input ref={input} data-autofocus value={query} disabled={busy} aria-label={label} placeholder={props.placeholder ?? (targetDatabase ? "Find a row" : "Find anything in Key")}
             role="combobox" aria-expanded aria-controls="key-link-picker-results" aria-activedescendant={activeOption ? `key-link-option-${active}` : undefined}
             onChange={event => setQuery(event.target.value)} />
           {loading && <span className="key-link-picker-spinner" aria-hidden />}

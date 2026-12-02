@@ -1011,8 +1011,10 @@ with its fan-out and paging tests) into a new runtime crate `plugins/org.key.dat
 (`_create_with_schema`, `_apply_as`, `_links`, `_link_targets`, `_find_rows`, `_journal_stepped`,
 `_watch`, `_sweep`). Its 21 typed actions are the manifest's, schemas, titles and results unchanged,
 removed from key-actions with their tests (now `tests/actions.rs`); new `database.sweep` (the daily
-`sweep` job, `scheduling.jobs`, idle). The command classes the host's `priority.rs` had for them are
-the manifest's `scheduling.commands`. A help topic (Databases, `ui/help.ts`). The renderer half
+`sweep` job, `scheduling.jobs`, idle) and `database.autoAdd.run` (the `autoAdd` job). The command
+classes the host's `priority.rs` had for them are the manifest's `scheduling.commands`, and which
+of them leave the host's change generation as it is (`keepsGeneration`) too: the host's
+`events.rs` names no database command any more. A help topic (Databases, `ui/help.ts`). The renderer half
 (`ui/`, 50 files with `link-picker/` and five stylesheets) and its tests (`tests/`, 56 files);
 `renderer/plugins/databases.tsx` is `ui/index.tsx`. A `main/plugin.ts` starts each host's instance
 (host prelude `store_database_watch`, as citations does).
@@ -1030,8 +1032,16 @@ the manifest's `scheduling.commands`. A help topic (Databases, `ui/help.ts`). Th
   `library.property.*` and the eight generic `database.formula.*` actions (catalog, status,
   evaluate, analyze, preview, format, prompt, parseAnswer) are `org.key.library`'s. The database
   specimen and `main/database-row-reveal.ts` stay in the app, owned by the package (`owns.paths`).
-- **Seams it uses.** `library.records` and `library.events` (`generation`, `databaseChanged`, new
-  methods; `changed`), `scheduler.jobs` (`residency`, new). `scheduler.residency.set` stays the
+- **Auto-add follows changes through the scheduler.** Nothing polls. The instance's waiter sleeps
+  in `library.events` `wait` until the change generation moves, then asks the kernel's scheduler
+  to run the `autoAdd` job (`scheduler.jobs` `runNow`, as metadata does); changes while a run is
+  asked for merge into it, and the run (`store_database_auto_add`, idle) takes the next change
+  again. The job's day-long period is only a fallback. Auto-add's own rows announce themselves
+  (`database-changed`) and keep the generation, so a run never asks for another. With no kernel
+  attached (tests) the waiter runs the rules itself, at idle. Turned off, `release` wakes the
+  waiter and it ends. The orphan sweep stays: at the instance's start, and the daily `sweep` job.
+- **Seams it uses.** `library.records` and `library.events` (`generation`, `databaseChanged`,
+  `wait`, `release`, new methods; `changed`), `scheduler.jobs` (`residency`, new; `runNow`). `scheduler.residency.set` stays the
   kernel's action; its command is the package's.
 - **Seams it provides.** Host: `library.databases` (`create`, `apply`) now goes through the
   package (the review makes and writes its databases with it). The host's bridge
@@ -1054,7 +1064,8 @@ the manifest's `scheduling.commands`. A help topic (Databases, `ui/help.ts`). Th
   item's links answer without rows (links fall back to the store's plain ends). A source's page,
   the library's lists, properties and formula columns are unchanged. Every table stays on disk,
   dormant; on again, all of it returns as it was. Tests: `crates/key-databases/tests/lifecycle.rs`
-  (2: kernel, host), `tests/actions.rs` (5), the crate's 51 unit tests, `tests/host.rs` (1, over the
+  (3: kernel, host, auto-add asked for on changes and merged), `tests/actions.rs` (5), the crate's 51 unit tests, `tests/host.rs` (1, over the
   real host: commands, find, link targets and links on, off and on again), `tests/disable.test.tsx`
-  (5), `contributions/lifecycle.test.tsx` (org.key.office is now its example of a core plugin that
+  (5), `tests/sidebar.test.tsx` (New page and New database leave the create menu while off),
+  `contributions/lifecycle.test.tsx` (org.key.office is now its example of a core plugin that
   cannot be switched off). Pixels: `scripts/database-ux-specimen.cjs --only off` (the off tab).

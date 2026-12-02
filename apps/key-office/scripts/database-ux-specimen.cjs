@@ -188,12 +188,15 @@ async function main() {
         await page.getByRole("tab", { name: "Research", exact: true }).click();
         await page.getByRole("button", { name: "Add from library" }).click();
         await page.locator(".key-link-picker").waitFor();
+        // The sheet opens with its search field focused: typing goes there.
+        await page.locator(".key-link-picker input:focus").waitFor();
         await page.keyboard.type("mal");
         await page.locator(".key-link-picker-row").first().waitFor();
         await page.waitForTimeout(400);
         await shoot("add-picker-1280");
         await page.keyboard.press("Enter");
-        await page.locator(".key-link-picker-footer").getByRole("button", { name: "Add", exact: true }).click();
+        // The sheet's footer holds Cancel and Add (the picker draws none of its own in a sheet).
+        await page.locator(".key-db-add-sheet footer").getByRole("button", { name: "Add", exact: true }).click();
         await page.locator(".key-db-add-choice").first().waitFor();
         await page.waitForTimeout(400);
         for (const p of await page.evaluate(geometry, [".key-db-add-choice", ".key-db-add-choice > *", ".key-db-add-sheet footer > *"])) failures.push(`add ${theme}: ${p}`);

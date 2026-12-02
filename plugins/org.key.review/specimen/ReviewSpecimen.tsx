@@ -11,8 +11,9 @@ import { GlobalDrawerHost } from "../../../apps/key-office/apps/key/src/renderer
 import { createDatabaseSpecimen } from "../../../apps/key-office/apps/key/src/renderer/database-specimen-model";
 import { databaseActionRunner } from "../../../apps/key-office/apps/key/src/renderer/database-specimen-actions";
 import { reviewActions, spec } from "./fixture";
-import UserDatabasePage from "../../org.key.databases/ui/UserDatabasePage";
-import { provideSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
+// The databases plugin lends its page to the review through its seam (org.key.databases.page),
+// as in the app: its renderer half provides it.
+import "../../org.key.databases/ui/index";
 import "../../../apps/key-office/apps/key/src/renderer/chrome-tokens.css";
 import "../../../apps/key-office/packages/design-system/src/styles.css";
 import "../../../apps/key-office/apps/key/src/renderer/design-shell.css";
@@ -28,8 +29,6 @@ const databases = databaseActionRunner(invoke, [], async () => ({}) as never);
 const actions = reviewActions((name, p) => databases(name, p));
 const shell = async (name: string, params: Record<string, unknown>) => (name === "ui.overlay.open" ? { frames: [] } : name.startsWith("ui.") || name.startsWith("os.") ? null : actions(name, params));
 (window as unknown as { key: unknown }).key = { on: () => () => {}, tabAction: async () => null, nativeEditHistory: () => {}, actionWindowId: () => 1, action: shell };
-// The databases plugin lends its page to the review (seam org.key.databases.page).
-provideSeam("org.key.databases", "org.key.databases.page", { UserDatabasePage });
 document.documentElement.dataset.theme = q.get("theme") === "dark" ? "dark" : "light";
 if (q.get("mode") === "dense") document.documentElement.dataset.kxMode = "dense";
 saveActor(spec.id, q.get("actor") ?? "p_ana");
