@@ -124,8 +124,6 @@ fn definitions() -> Vec<Definition> {
     definitions.extend(crate::folders::definitions());
     definitions.extend(crate::export::definitions());
     definitions.extend(crate::media::definitions());
-    definitions.extend(crate::biblio::definitions());
-    definitions.extend(crate::cite::definitions());
     definitions.extend(crate::managers::definitions());
     // Item 15: source details (canvases and reviews are their packages' manifest actions).
     definitions.extend(crate::source_details::definitions());

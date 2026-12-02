@@ -4,7 +4,7 @@ import { shellUi } from "./actions-shell";
 // the search as a filter token; anywhere else it opens the library filtered by it.
 import { createContext, useContext, type ReactNode } from "react";
 import { Icon } from "./icons";
-import type { Creator } from "./citation";
+import type { Creator } from "../../../../../../plugins/org.key.citations/ui/citation";
 import { OA_LABEL, bridge, creatorName, itemTypeLabel } from "./library-api";
 import { selectLibrary } from "./library-nav";
 import "./search-page.css";

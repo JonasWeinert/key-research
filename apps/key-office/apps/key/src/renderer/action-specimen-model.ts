@@ -130,7 +130,18 @@ export function createActionSpecimenHost(options: { sources?: Source[]; counts?:
       case "store_endnote_preview": result = { path: args?.path, name: "Thesis", references: 412, files: 236, groups: [{ id: "1", name: "Chapter 2 · Sleep", references: 58 }, { id: "2", name: "Methods", references: 31 }] }; break;
       case "store_bib_links": result = { links: [] }; break;
       // Workspace Settings › Citations & export: the style, the key pattern and one file kept exported.
-      case "store_cite_styles": result = { styles: [{ id: "apa", title: "APA 7th edition" }], locales: [{ code: "en-GB", name: "English (UK)" }], style: "apa", locale: "en-GB" }; break;
+      case "store_cite_styles": result = { styles: [
+        { id: "apa", title: "American Psychological Association 7th edition", shortTitle: "APA", format: "author-date", class: "in-text", bundled: true, fields: ["psychology", "generic-base"] },
+        { id: "chicago-author-date", title: "Chicago Manual of Style 17th edition (author-date)", format: "author-date", class: "in-text", bundled: true, fields: ["generic-base"] },
+        { id: "nature", title: "Nature", format: "numeric", class: "in-text", bundled: true, fields: ["science"] },
+        { id: "vancouver", title: "Vancouver", format: "numeric", class: "in-text", bundled: true, fields: ["medicine"] },
+        { id: "journal-of-sleep-research", title: "Journal of Sleep Research", format: "author-date", class: "in-text", bundled: false, parent: "apa", fields: ["medicine"] },
+      ], locales: [{ code: "en-GB", name: "English (UK)" }, { code: "en-US", name: "English (US)" }], folder: "/fixture/Citation Styles", style: "apa", locale: "en-GB", data: { available: true, styles: 4, locales: 2 } }; break;
+      case "store_cite_render": {
+        const entry = "Rivera, M., &amp; Okafor, T. (2024). Memory, sleep and learning. <i>Journal of Sleep Research</i>, <i>33</i>(2), 112–130.";
+        result = { citations: [{ text: "(Rivera & Okafor, 2024)", html: "(Rivera &amp; Okafor, 2024)", rtf: "" }], bibliography: { entries: [{ id: specimenSources[0].id, text: "", html: entry, rtf: "" }], text: "", html: entry, rtf: "", hangingIndent: true }, noteStyle: false, missing: [] };
+        break;
+      }
       case "store_citation_key_pattern": result = { pattern: "auth.lower + year", default: "auth.lower + year" }; break;
       case "store_citation_key_preview": result = { valid: true, examples: [["Memory, sleep and learning", "rivera2024"], ["Spaced practice in the classroom", "okafor2023"]] }; break;
       case "store_autoexport_targets": result = [{ id: "t1", collectionId: null, format: "bibtex", path: "/fixture/Thesis/references.bib", options: {}, lastWritten: specimenTime, lastChecked: specimenTime, lastError: null, count: 248 }]; break;

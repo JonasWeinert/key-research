@@ -6,7 +6,7 @@ use key_store::{Source, Store};
 use serde_json::{Value as Json, json};
 use std::path::{Path, PathBuf};
 
-const NASTY: &str = include_str!("../../../../../crates/key-biblio/tests/fixtures/nasty.bib");
+const NASTY: &str = include_str!("../../../../org.key.citations/crates/key-biblio/tests/fixtures/nasty.bib");
 const JABREF: &str = include_str!("fixtures/jabref.bib");
 const BIBDESK: &str = include_str!("fixtures/bibdesk.bib");
 const SMALL: &str = "@article{doe2001,\n  author = {Doe, Jane},\n  title = {Tea and sleep},\n  journal = {Journal of Tests},\n  year = {2001},\n  volume = {1},\n  doi = {10.1000/tea},\n  keywords = {tea, sleep},\n}\n\n@book{roe2002,\n  author = {Roe, Richard},\n  title = {A book about coffee},\n  publisher = {Beans},\n  year = {2002},\n}\n";

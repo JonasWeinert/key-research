@@ -28,6 +28,9 @@ pub struct NativePlugin {
     /// The host commands the plugin answers: exact names, or prefixes ending in `_`.
     pub commands: &'static [&'static str],
     pub start: fn(&Host) -> Result<Arc<dyn Instance>, String>,
+    /// Actions whose command also gets the caller's workspace, as `callerWorkspaceId` (what
+    /// they make names it: a public citation link).
+    pub keep_workspace: &'static [&'static str],
 }
 
 impl NativePlugin {
@@ -240,6 +243,9 @@ fn prepare_with(plugin: &NativePlugin, specs: &[Json], name: &str, params: Json)
             Some(Json::String(id)) if !id.trim().is_empty() && id != "all" => id,
             _ => return Err(PrepareError::Invalid("workspaceId must name one workspace".into())),
         };
+        if plugin.keep_workspace.contains(&name) {
+            args.insert("callerWorkspaceId".into(), Json::String(workspace_id.clone()));
+        }
         Ok(Prepared { workspace_id, command, args: Json::Object(args) })
     })())
 }
@@ -321,9 +327,12 @@ pub fn arg<T: serde::de::DeserializeOwned>(args: &Json, name: &str) -> Result<T,
 ///     actions: { "feeds.poll" => "feeds_poll" },
 /// }
 /// ```
+///
+/// An optional `workspace: ["<action>", …]` after `actions` lists the actions whose command also
+/// gets the caller's workspace (`callerWorkspaceId`).
 #[macro_export]
 macro_rules! register {
-    (id: $id:literal, manifest: $manifest:literal, commands: [$($command:literal),* $(,)?], start: $start:path, actions: { $($action:literal => $runs:literal),* $(,)? } $(,)?) => {
+    (id: $id:literal, manifest: $manifest:literal, commands: [$($command:literal),* $(,)?], start: $start:path, actions: { $($action:literal => $runs:literal),* $(,)? } $(, workspace: [$($keep:literal),* $(,)?])? $(,)?) => {
         /// This package, for the host's generated registration list.
         pub fn plugin() -> $crate::NativePlugin {
             $crate::NativePlugin {
@@ -332,6 +341,7 @@ macro_rules! register {
                 actions: &[$(($action, $runs)),*],
                 commands: &[$($command),*],
                 start: $start,
+                keep_workspace: &[$($($keep),*)?],
             }
         }
     };
@@ -356,7 +366,7 @@ mod tests {
     fn plugins() -> (tempfile::TempDir, Plugins) {
         let dir = tempfile::tempdir().unwrap();
         let store = Store::open(dir.path()).unwrap();
-        let plugin = NativePlugin { id: "org.key.echo", manifest: MANIFEST, actions: &[("echo.say", "echo_say")], commands: &["echo_"], start };
+        let plugin = NativePlugin { id: "org.key.echo", manifest: MANIFEST, actions: &[("echo.say", "echo_say")], commands: &["echo_"], start, keep_workspace: &[] };
         (dir, Plugins::new(vec![plugin], Host::new(store)))
     }
 

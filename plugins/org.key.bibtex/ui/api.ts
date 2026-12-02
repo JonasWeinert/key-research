@@ -1,7 +1,7 @@
 // org.key.bibtex's host actions: linking a .bib file (JabRef, BibDesk; both ways).
 import { libraryAction } from "../../../apps/key-office/apps/key/src/renderer/actions-library";
 import { plural, type SyncConflict } from "../../../apps/key-office/apps/key/src/renderer/reference-managers-api";
-import type { AutoExportTarget } from "../../../apps/key-office/apps/key/src/renderer/BiblioSheets";
+import type { AutoExportTarget } from "../../org.key.citations/ui/api";
 
 // ── Linked .bib files (JabRef, BibDesk) ───────────────────────────────────────
 

@@ -29,6 +29,6 @@ resvg = { version = "0.45", default-features = false, features = ["text", "syste
 tempfile = "3"
 # Tests read records files with the real parsers; at run time the host's `bibtex.records`
 # seam reads them (src/port/import.rs).
-key-biblio = { path = "../../../../crates/key-biblio" }
+key-biblio = { path = "../../../org.key.citations/crates/key-biblio" }
 # The disable test runs the real kernel over the real manifests (tests/lifecycle.rs).
 key-kernel = { path = "../../../../crates/key-kernel" }

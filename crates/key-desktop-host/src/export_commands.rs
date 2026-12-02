@@ -1,14 +1,15 @@
-// Markdown export of highlights and notes (key-biblio md_export.rs), file naming rules,
+// Markdown export of highlights and notes (file_export/md_export.rs), file naming rules,
 // renaming linked files and the readable mirror folder (filenames.rs, file_mirror.rs).
 // A background thread runs the automatic Markdown export a moment after highlights or
 // details change, and keeps the mirror folder current.
 use super::{json_output, library_store::Library};
 use crate::ipc::{Output, arg};
-use key_biblio::export::Scope;
-use key_biblio::file_mirror::{self, MirrorConfig, Rename};
-use key_biblio::filenames::{self, NamingRules};
-use key_biblio::md_export::{self, Config, Mode, Request};
-use key_biblio::template::Template;
+use super::citations::Packages;
+use super::file_export::export::Scope;
+use super::file_export::file_mirror::{self, MirrorConfig, Rename};
+use super::file_export::filenames::{self, NamingRules};
+use super::file_export::md_export::{self, Cite, Config, Mode, Request};
+use super::file_export::template::Template;
 use key_store::{ListQuery, Store};
 use serde_json::{Value as Json, json};
 use std::path::{Path, PathBuf};
@@ -17,8 +18,11 @@ use std::time::{Duration, Instant};
 const POLL: Duration = Duration::from_millis(2000);
 const SETTLE: Duration = Duration::from_millis(1500);
 
-fn cite(store: &Store) -> impl Fn(&key_store::Source) -> Option<String> + '_ {
-    move |source| super::cite_commands::reference_markdown(store, source)
+/// Runs `run` with what the export asks org.key.citations: nothing while it is off.
+fn with_cite<T>(packages: &Packages, run: impl FnOnce(Cite) -> T) -> T {
+    let reference = |source: &key_store::Source| super::citations::reference_markdown(packages, &source.id);
+    let link_items = |href: &str| super::citations::link_items(packages, href);
+    run(Cite { reference: &reference, link_items: &link_items })
 }
 
 fn status(store: &Store) -> Result<Json, String> {
@@ -71,24 +75,24 @@ pub fn dispatch(library: &Library, command: &str, args: &Json, root: &Path) -> O
         "store_md_export_preview" => (|| {
             let config = arg::<Option<Config>>(args, "config")?.map_or_else(|| md_export::config(store), Ok)?;
             let id: Option<String> = arg(args, "sourceId")?;
-            json_output(md_export::preview(store, &config, id.as_deref(), &cite(store))?)
+            json_output(with_cite(&library.packages, |cite| md_export::preview(store, &config, id.as_deref(), cite))?)
         })(),
         // To the folder: { ids?, collectionId?, force?, notes?, changedOnly? } -> summary.
         "store_md_export_run" => (|| {
             let request: Request = serde_json::from_value(args.clone()).map_err(|e| e.to_string())?;
-            json_output(md_export::sync(store, &request, &cite(store))?)
+            json_output(with_cite(&library.packages, |cite| md_export::sync(store, &request, cite))?)
         })(),
         // One-shot: the highlights of a selection or collection as text, or into `path`.
         "store_md_export_render" => (|| {
             let scope = Scope { ids: arg(args, "ids")?, collection_id: arg(args, "collectionId")? };
             let config = md_export::config(store)?;
-            let (text, count) = md_export::render_text(store, &scope, &config, &cite(store))?;
+            let (text, count) = with_cite(&library.packages, |cite| md_export::render_text(store, &scope, &config, cite))?;
             if count == 0 {
                 return Err("No highlights to export".into());
             }
             match arg::<Option<PathBuf>>(args, "path")? {
                 Some(path) => {
-                    key_biblio::export::write_atomic(&path, &text)?;
+                    super::file_export::export::write_atomic(&path, &text)?;
                     json_output(json!({ "count": count, "path": path }))
                 }
                 None => json_output(json!({ "count": count, "text": text })),
@@ -147,7 +151,7 @@ pub fn dispatch(library: &Library, command: &str, args: &Json, root: &Path) -> O
 
 /// Runs the automatic Markdown export and the mirror when what they depend on has changed
 /// and then stayed still for a moment.
-pub fn start_watcher(store: Store) {
+pub fn start_watcher(store: Store, packages: Packages) {
     let _ = std::thread::Builder::new().name("key-export-watch".into()).spawn(move || {
         key_store::priority::set_thread_class(key_store::priority::Class::Background);
         let mut seen: (Option<u64>, Option<String>) = (None, None);
@@ -175,7 +179,7 @@ pub fn start_watcher(store: Store) {
             }
             if changed_at[0].is_some_and(|at| at.elapsed() >= SETTLE) && markdown.is_some() {
                 changed_at[0] = None;
-                let _ = md_export::sync(&store, &Request { changed_only: true, notes: true, ..Default::default() }, &cite(&store));
+                let _ = with_cite(&packages, |cite| md_export::sync(&store, &Request { changed_only: true, notes: true, ..Default::default() }, cite));
                 seen.0 = md_export::change_digest(&store).ok();
             }
             if changed_at[1].is_some_and(|at| at.elapsed() >= SETTLE) && mirror.is_some() {

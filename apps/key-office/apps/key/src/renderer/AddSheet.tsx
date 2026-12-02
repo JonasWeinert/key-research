@@ -11,7 +11,7 @@ import { GlobalDrawer } from "./GlobalDrawer";
 import { IdentifierField, type IdentifierFieldHandle } from "./add-identifiers";
 import { ManagerPanel } from "./add-manager-panels";
 import { useAddManagers } from "./contributions/add-managers";
-import { openBibImport } from "./BiblioSheets";
+import { CITATIONS_OFF, citationsExport } from "./contributions/citations";
 import { Icon } from "./icons";
 import { SheetFooter, SheetHeader } from "./sheet";
 import { toast } from "./item-actions";
@@ -87,8 +87,11 @@ export function AddSheetBody({ invoke, workspaceId, collectionId, collectionName
   };
 
   const importFile = (path?: string) => {
+    // Importing a library file is org.key.citations' (its import sheet).
+    const sheets = citationsExport();
+    if (!sheets) return setNote({ text: `Importing library files needs Citations. ${CITATIONS_OFF}.`, tone: "error" });
     onClose();
-    openBibImport({ workspaceId, collectionId, ...(path ? { paths: [path] } : {}) });
+    sheets.openImport({ workspaceId, collectionId, ...(path ? { paths: [path] } : {}) });
   };
 
   /** Files and folders, dropped or chosen: each kind to the flow that takes it. */

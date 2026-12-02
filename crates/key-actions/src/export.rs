@@ -1,6 +1,6 @@
 //! File naming, the readable file mirror and Markdown export. Reads and saves of the same
 //! settings are separate actions over the one existing command; each names its workspace and
-//! sources explicitly, and key-biblio/key-store keep templates, journaling and file writes.
+//! sources explicitly, and the host (its file_export) and key-store keep templates, journaling and file writes.
 use crate::desktop::{Definition, input};
 use crate::files::def;
 use serde_json::{Value, json};

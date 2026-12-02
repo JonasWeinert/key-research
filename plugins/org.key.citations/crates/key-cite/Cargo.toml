@@ -1,0 +1,25 @@
+[package]
+name = "key-cite"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Citation engine: Key sources as CSL-JSON, citations and bibliographies rendered with CSL styles"
+publish = false
+
+# org.key.citations' engine (docs/architecture/plugin-packages.md), linked by the package's
+# key-citations crate.
+[workspace]
+
+[dependencies]
+# Patched by the vendored copy ([patch.crates-io] below and in the host's manifest; the
+# patches are vendor/patches/hayagriva). tools/vendor-update.mjs keeps this pin.
+hayagriva = { version = "=0.10.1", default-features = false, features = ["csl-json"] }
+citationberg = { version = "0.7", features = ["json"] }
+key-store = { path = "../../../../crates/key-store" }
+serde = { version = "1.0.228", features = ["derive"] }
+serde_json = "1.0.150"
+base64 = "0.22.1"
+url = "2.5.8"
+
+[patch.crates-io]
+hayagriva = { path = "../../../../vendor/hayagriva" }

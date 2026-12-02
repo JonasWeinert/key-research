@@ -44,6 +44,9 @@ fn save(store: &Store, own: &Own) -> Result<(), String> {
 }
 
 /// The app's settings file (absent in tests and on a fresh profile).
+/// The app's citation style before anyone chose one (org.key.citations' default, APA).
+const DEFAULT_STYLE: &str = "apa";
+
 pub fn app_file() -> Json {
     std::env::var_os("KEY_APP_SETTINGS_FILE")
         .and_then(|path| std::fs::read(path).ok())
@@ -80,7 +83,7 @@ pub fn citation_override(store: &Store) -> (Option<String>, Option<String>) {
 fn resolved(store: &Store) -> Result<Json, String> {
     let app = app_file();
     let own = migrated(store, &app)?;
-    let app_style = text(app.get("citationStyle")).unwrap_or_else(|| key_cite::DEFAULT_STYLE.into());
+    let app_style = text(app.get("citationStyle")).unwrap_or_else(|| DEFAULT_STYLE.into());
     let app_locale = text(app.get("citationLocale")).unwrap_or_else(|| "en-US".into());
     let app_lookups = app.get("openalex").and_then(Json::as_bool).unwrap_or(true);
     Ok(json!({
