@@ -55,4 +55,7 @@ export interface PdfReading {
   /** The whole reader, as a PDF tab draws it (the specimens show its toolbar); loaded when
    *  drawn, so it needs a Suspense boundary. */
   PdfReader: LazyExoticComponent<typeof PdfReader>;
+  /** Loads the reader's stylesheets (their root rules scoped to the reader), for a view that
+   *  shows the reader itself (a review's full text): resolves once they apply. */
+  loadReaderStyles(): Promise<void>;
 }

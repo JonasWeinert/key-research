@@ -21,9 +21,7 @@ import {
   registerManagedSource,
   type ManagedSource,
 } from "@key-reader/pdfjs/reader-model";
-import "@key-reader/styles.css";
-import "./pdf-reader.css";
-import "./pdf-ui-adapter.css";
+import "./reader-styles";
 import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { PdfRail } from "./PdfRail";
 import type { AnalysisReport } from "../../../apps/key-office/apps/key/src/renderer/reader-analysis";

@@ -9,9 +9,6 @@ import { forwardRef, useCallback, type ComponentPropsWithoutRef, useEffect, useI
 import PdfJsBenchmarkApp, { type PdfReaderHandle, type ReaderFollowUp, type ReaderMark, type ReaderMarkMenu, type ReaderPassage, type ReaderSelectionAction, type ReaderSelectionActions, type ReaderSelectionMode } from "@key-reader/pdfjs/PdfJsBenchmarkApp";
 import { SelectionMenu } from "@key-reader/ui/SelectionMenu";
 import { findQuote, markAt, paintTextMarks, textMarkStyles } from "@key-reader/ui/text-marks";
-import "@key-reader/styles.css";
-import "../../org.key.pdf/ui/pdf-reader.css";
-import "../../org.key.pdf/ui/pdf-ui-adapter.css";
 import type { ReadingModeHandle } from "../../org.key.pdf/ui/api";
 import type { PdfReading } from "../../org.key.pdf/ui/api";
 import { useSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
@@ -71,6 +68,17 @@ export const ReviewReader = forwardRef<ReviewReaderHandle, Props>(function Revie
   const page = useRef<SavedPageHandle>(null);
   const [readingAt, setReadingAt] = useState<{ page: number; fraction: number } | null>(null);
   const pdf = useSeam<PdfReading>("org.key.pdf.reading");
+  // The reader's look is org.key.pdf's, lent through its seam like reading mode: loaded before
+  // the reader is drawn, so it never shows unstyled.
+  const [styled, setStyled] = useState(false);
+  useEffect(() => {
+    let live = true;
+    if (!pdf) return setStyled(false);
+    void pdf.loadReaderStyles().then(() => live && setStyled(true), () => live && setStyled(true));
+    return () => {
+      live = false;
+    };
+  }, [pdf]);
   const [notice, setNotice] = useState("");
   const canRead = !!sourceId && !!invoke && !mime.includes("html") && !!pdf;
   // A library source's highlights are the library's: made here, they are there too. On a
@@ -134,7 +142,8 @@ export const ReviewReader = forwardRef<ReviewReaderHandle, Props>(function Revie
       </div>
     );
   }
-  if (!file) return <div className="kx-rv-reader" aria-busy="true" />;
+  if (!pdf) return <div className="kx-rv-reader-empty"><p>Turn on PDF in Settings › Plugins to read this full text here.</p></div>;
+  if (!file || !styled) return <div className="kx-rv-reader" aria-busy="true" />;
   return (
     <div className="kx-rv-reader" data-kind="pdf" data-reading={readingAt ? true : undefined}>
       <div className="key-pdf-reader kx-rv-pdf">
