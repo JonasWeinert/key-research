@@ -1,0 +1,26 @@
+[package]
+name = "key-search"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "org.key.search: indexing (text, passages, vectors, analysis), the library's search and the search everywhere"
+publish = false
+
+# A plugin package's crate (docs/architecture/plugin-packages.md); hosts link it through
+# their generated registration list.
+[workspace]
+
+[dependencies]
+key-plugin = { path = "../../../../crates/key-plugin" }
+key-store = { path = "../../../../crates/key-store" }
+key-models = { path = "../../../../crates/key-models" }
+key-reflow = { path = "../../../../crates/key-reflow" }
+key-index = { path = "../key-index" }
+key-embed = { path = "../key-embed" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[dev-dependencies]
+# The disable test runs the real kernel over the real manifests (tests/lifecycle.rs).
+key-kernel = { path = "../../../../crates/key-kernel" }
+tempfile = "3"

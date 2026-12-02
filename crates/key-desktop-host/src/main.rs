@@ -227,6 +227,7 @@ fn run() -> Result<(), String> {
         });
     }
     // Electron owns this process. EOF must also end helper ownership promptly.
-    key_embed::shutdown();
+    // Every package's instance stops: search's embedding servers end with it.
+    host.plugins().stop_all();
     std::process::exit(0)
 }

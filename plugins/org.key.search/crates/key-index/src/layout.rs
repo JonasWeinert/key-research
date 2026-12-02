@@ -3,71 +3,12 @@
 // sentence geometry; here they become passages that stay inside one page and one
 // section, skip page furniture and the bibliography, and keep their rectangles.
 use key_store::ChunkInput;
-use serde::{Deserialize, Serialize};
+pub use key_reflow::{Layout, LayoutBlock, LayoutPage, LayoutSentence};
 
 /// Merging stops once a passage reaches this size.
 const TARGET_CHARS: usize = 1400;
 /// Blocks longer than this are split at sentences.
 const MAX_CHARS: usize = 2400;
-
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct LayoutSentence {
-    pub text: String,
-    /// [x, y, width, height] on a 0..65535 page scale.
-    pub rects: Vec<[u16; 4]>,
-}
-
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct LayoutBlock {
-    /// Zero-based page.
-    pub page: i64,
-    /// paragraph | heading | list | table | equation | algorithm | header | footer |
-    /// page_number | reference_list | footnote | endnote_list
-    pub kind: String,
-    pub text: String,
-    pub bounds: [u16; 4],
-    pub sentences: Vec<LayoutSentence>,
-    /// A heading's level as the analyser saw it (1 the largest); None for older analyses.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub level: Option<u8>,
-    /// What labelled the block when not the analyser: "html" (the article's web page, html_align.rs).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub origin: Option<String>,
-    /// The block is a figure's or a table's caption ("figure" | "table"), as the web page shows.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub caption: Option<String>,
-    /// A reference list's lines where each entry starts (from the web page's list).
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub entries: Vec<u32>,
-}
-
-/// A page's geometry: its size in points and where it shows pictures (figures).
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct LayoutPage {
-    pub page: i64,
-    pub width: f32,
-    pub height: f32,
-    /// Picture regions, [x, y, width, height] on the 0..65535 page scale.
-    #[serde(default)]
-    pub images: Vec<[u16; 4]>,
-}
-
-/// A document as layout analysis sees it.
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Layout {
-    /// layout-onnx when the layout model ran, layout for geometry and structure only.
-    pub engine: String,
-    pub page_count: usize,
-    pub markdown: String,
-    pub blocks: Vec<LayoutBlock>,
-    /// Page sizes and pictures (reading mode); empty for older analyses.
-    #[serde(default)]
-    pub pages: Vec<LayoutPage>,
-}
 
 fn indexed(kind: &str) -> bool {
     !matches!(kind, "header" | "footer" | "page_number" | "reference_list" | "heading")

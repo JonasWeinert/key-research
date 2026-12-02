@@ -2224,7 +2224,7 @@ pub(crate) mod tests {
     }
     // Item 12: the selection inbox, search everywhere and the scholarly lookup.
     #[test]
-    fn actions_inbox_find_and_lookup_answer_like_the_legacy_commands_on_the_real_host() {
+    fn actions_inbox_and_lookup_answer_like_the_legacy_commands_on_the_real_host() {
         with_workspace_action_host(false, |_, legacy, reply| {
             let run = |action: &str, params: Value| {
                 let result = reply(action, params);
@@ -2270,20 +2270,7 @@ pub(crate) mod tests {
             let legacy_added = legacy("inbox_add", json!({"ids":[ids[1]]}));
             assert_eq!(legacy_added["added"].as_array().unwrap().len(), 1);
             assert_eq!(run("library.inbox.add", json!({"ids":[ids[1]],"collections":[]}))["skipped"][0]["reason"], legacy("inbox_add", json!({"ids":[ids[1]]}))["skipped"][0]["reason"]);
-            // Search everywhere: every caller's shape answers as the legacy command does.
-            run("note.save", json!({"title":"Sleep spindles","body":"Spindles and recall"}));
-            run("library.source.create", json!({"source":{"kind":"reference","title":"Sleep and memory","indexStatus":"metadata"}}));
-            for args in [
-                json!({"text":"sleep","kinds":null,"titlesOnly":false,"limit":null,"filters":[],"phase":"titles"}),
-                json!({"text":"sleep","kinds":["note"],"titlesOnly":true,"limit":4,"filters":[]}),
-                json!({"text":"sleep","counted":true,"limit":30,"filters":[],"item":null,"show":[]}),
-                json!({"text":"row","kinds":["record"],"phase":"titles","limit":60}),
-                json!({}),
-            ] {
-                let found = both("library.find", "store_find", args.clone());
-                assert!(found["titles"].is_array(), "{found}");
-            }
-            assert!(both("library.find", "store_find", json!({"text":"sleep","phase":"titles"}))["titles"].to_string().contains("Sleep spindles"));
+            // Search everywhere is org.key.search's: plugins/org.key.search/tests/host.rs.
             // The lookup fails as the legacy command does for a resource it cannot use.
             let failed = reply("library.scholarly.lookup", json!({"resource":""}));
             assert_eq!(failed["error"]["code"], "execution_failed");

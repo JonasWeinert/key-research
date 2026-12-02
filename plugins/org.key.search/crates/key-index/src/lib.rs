@@ -19,17 +19,12 @@
 // passages whose text did not change keep their vectors, so an edit re-embeds only the
 // passages of the sections it touched.
 mod chunk;
-pub mod html_align;
-pub mod landing;
 mod layout;
-mod links;
 mod note;
-pub mod reflow;
-pub mod reflow_regions;
-pub mod web_reflow;
+use key_reflow::html_align;
 pub use chunk::{PageText, TextChar, chunk_pages, page_lines};
 pub use layout::{Layout, LayoutBlock, LayoutPage, LayoutSentence, chunk_layout};
-pub use links::{note_links, parse_href};
+pub use key_store::note_links::{note_links, parse_href};
 pub use note::chunk_note;
 
 use key_embed::{Embedder, ModelDir};
@@ -280,6 +275,8 @@ pub struct Indexer {
     /// one is indexed at once beside it instead of after it.
     opened_lane: Arc<AtomicBool>,
     pdf: Arc<Mutex<Option<Arc<dyn PdfText>>>>,
+    /// Search was turned off: the workers end after the step they are on.
+    stopped: Arc<AtomicBool>,
 }
 
 impl Indexer {
@@ -300,6 +297,7 @@ impl Indexer {
             priorities: Arc::default(),
             layout_model: Arc::new(AtomicBool::new(true)),
             embeddings: Arc::new(AtomicBool::new(std::env::var("KEY_INDEX_EMBEDDINGS").map_or(true, |v| v != "0"))),
+            stopped: Arc::default(),
         };
         let worker = indexer.clone();
         thread::Builder::new()
@@ -307,6 +305,19 @@ impl Indexer {
             .spawn(move || worker.run(pdf))
             .expect("spawn indexer");
         indexer
+    }
+
+    /// Ends indexing (Search turned off, or the host exiting): the workers stop after the step
+    /// they are on, the search model is let go and its servers end. What was indexed stays.
+    pub fn stop(&self) {
+        self.stopped.store(true, Ordering::SeqCst);
+        self.wake();
+        self.unload_embedder();
+        key_embed::shutdown();
+    }
+
+    pub fn is_stopped(&self) -> bool {
+        self.stopped.load(Ordering::SeqCst)
     }
 
     pub fn wake(&self) {
@@ -615,6 +626,9 @@ impl Indexer {
             .expect("spawn embedder");
         let mut in_flight: Vec<String> = Vec::new();
         loop {
+            if self.is_stopped() {
+                return;
+            }
             // Between documents: bulk indexing makes way for what the user is doing.
             priority::set_thread_class(Class::Background);
             priority::yield_if_needed();
@@ -690,7 +704,7 @@ impl Indexer {
                 Err(mpsc::RecvTimeoutError::Timeout) => {
                     // Idle: give chunks indexed before the model was ready their vectors, one
                     // batch at a time so newly prepared documents are never kept waiting.
-                    while !self.paused.load(Ordering::SeqCst) && !self.is_held() && self.backfill_vectors() {
+                    while !self.is_stopped() && !self.paused.load(Ordering::SeqCst) && !self.is_held() && self.backfill_vectors() {
                         if let Ok(prepared) = receiver.try_recv() {
                             let id = prepared.id.clone();
                             if let Err(error) = self.embed(prepared) {
@@ -701,6 +715,9 @@ impl Indexer {
                     }
                 }
                 Err(mpsc::RecvTimeoutError::Disconnected) => return,
+            }
+            if self.is_stopped() {
+                return;
             }
         }
     }
@@ -1271,6 +1288,7 @@ mod tests {
             working: Arc::default(),
             opened_lane: Arc::default(),
             pdf: Arc::default(),
+            stopped: Arc::default(),
         }
     }
 

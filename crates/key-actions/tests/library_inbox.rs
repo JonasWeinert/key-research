@@ -29,13 +29,6 @@ fn inbox_find_and_lookup_actions_prepare_exact_existing_commands() {
         ("library.inbox.counts", "inbox_counts", json!({"since":1764500000000_i64})),
         ("library.inbox.counts", "inbox_counts", json!({})),
         ("library.inbox.purge", "inbox_purge", json!({})),
-        // Search everywhere: each caller's exact shape, with null, false and omitted fields.
-        ("library.find", "store_find", json!({"text":"sleep","kinds":null,"titlesOnly":false,"limit":null,"filters":[],"phase":"titles"})),
-        ("library.find", "store_find", json!({"text":"sleep","kinds":["note"],"titlesOnly":true,"limit":4,"filters":[]})),
-        ("library.find", "store_find", json!({"text":"","counted":true,"limit":30,"filters":[{"field":"tag","op":"is","value":"x"}],"item":null,"show":[]})),
-        ("library.find", "store_find", json!({"text":"x","counted":true,"limit":10,"filters":[],"item":{"kind":"note","id":"n","label":"Note"},"show":["source"],"phase":"titles"})),
-        ("library.find", "store_find", json!({"text":"row","kinds":["record"],"phase":"titles","limit":60})),
-        ("library.find", "store_find", json!({})),
         ("library.scholarly.lookup", "scholarly_lookup_resource", json!({"resource":"10.7/long"})),
     ]);
 }
@@ -62,14 +55,10 @@ fn inbox_find_and_lookup_actions_reject_open_inputs() {
         ("library.inbox.markRead", json!({"view":"unread"})),
         ("library.inbox.counts", json!({"since":"today"})),
         ("library.inbox.purge", json!({"days":1})),
-        ("library.find", json!({"text":"x","query":"x"})),
-        ("library.find", json!({"text":"x","limit":-1})),
-        ("library.find", json!({"text":"x","$supersede":"find"})),
-        ("library.find", json!({"kinds":"note"})),
         ("library.scholarly.lookup", json!({})),
         ("library.scholarly.lookup", json!({"resource":"x","$priority":"background"})),
     ]);
-    for name in ["library.inbox.state", "library.find", "library.scholarly.lookup"] {
+    for name in ["library.inbox.state", "library.scholarly.lookup"] {
         assert!(key_actions::prepare(name, json!({"workspaceId":"all"})).is_err(), "{name}");
     }
 }

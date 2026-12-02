@@ -1,8 +1,9 @@
 // Links in a note's Markdown: `[label](key://<kind>/<id>#<anchor>)` mentions, the editor's
 // ```source cards and ```quote blocks. Each becomes a row in key-store's links table with
-// the sentence around it, so backlinks can show where an item was mentioned.
-use crate::note::{NOTE_FENCES, attribute, fence, inline};
-use key_store::{ItemRef, LinkInput};
+// the sentence around it, so backlinks can show where an item was mentioned. The library records
+// them whenever a note is saved (search's indexing need not be on); search reads the same
+// Markdown helpers to cut a note into passages.
+use crate::{ItemRef, LinkInput};
 
 pub const LINK_SCHEME: &str = "key://";
 const KINDS: [&str; 5] = ["source", "note", "canvas", "record", "file"];
@@ -147,6 +148,60 @@ fn clip(text: &str) -> String {
         return text;
     }
     format!("{}…", text.chars().take(CONTEXT_CHARS - 1).collect::<String>().trim_end())
+}
+
+/// The note editor's own fenced blocks; their bodies are Markdown (a video's title or link,
+/// an image's caption), other fences are code.
+pub const NOTE_FENCES: [&str; 6] = ["callout", "toggle", "source", "quote", "video", "image"];
+
+/// A fence line: its marker (``` or ~~~, three or more) and the info after it.
+pub fn fence(line: &str) -> Option<(&str, &str)> {
+    let trimmed = line.trim_start();
+    if line.len() - trimmed.len() > 3 {
+        return None;
+    }
+    let mark = trimmed.chars().next().filter(|c| matches!(c, '`' | '~'))?;
+    let length = trimmed.chars().take_while(|c| *c == mark).count();
+    (length >= 3).then(|| (&trimmed[..length], trimmed[length..].trim()))
+}
+
+pub fn attribute(info: &str, name: &str) -> Option<String> {
+    let rest = &info[info.find(&format!("{name}=\""))? + name.len() + 2..];
+    let mut value = String::new();
+    let mut chars = rest.chars();
+    while let Some(c) = chars.next() {
+        match c {
+            '\\' => value.extend(chars.next()),
+            '"' => return Some(value),
+            _ => value.push(c),
+        }
+    }
+    None
+}
+
+/// Inline Markdown to plain text: links keep their label, emphasis and code marks go.
+pub fn inline(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(start) = rest.find('[') {
+        let label_end = rest[start..].find("](").map(|i| start + i);
+        let link_end = label_end.and_then(|l| rest[l..].find(')').map(|i| l + i));
+        match (label_end, link_end) {
+            (Some(label), Some(end)) => {
+                // An image keeps its alt text the same way.
+                out.push_str(rest[..start].strip_suffix('!').unwrap_or(&rest[..start]));
+                out.push_str(&rest[start + 1..label]);
+                rest = &rest[end + 1..];
+            }
+            _ => break,
+        }
+    }
+    out.push_str(rest);
+    let mut clean = out;
+    for mark in ["**", "__", "~~", "`"] {
+        clean = clean.replace(mark, "");
+    }
+    clean.replace("&nbsp;", " ").replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
 }
 
 #[cfg(test)]

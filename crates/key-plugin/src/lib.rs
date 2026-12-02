@@ -203,6 +203,15 @@ impl Plugins {
         self.entries.iter().any(|e| e.plugin.answers(command))
     }
 
+    /// The host is exiting: every running instance stops (helper processes it started end).
+    pub fn stop_all(&self) {
+        for entry in &self.entries {
+            if let Some(instance) = entry.instance.lock().unwrap_or_else(|e| e.into_inner()).take() {
+                instance.stop();
+            }
+        }
+    }
+
     /// Whether a running instance has work in flight.
     pub fn busy(&self) -> bool {
         self.entries.iter().any(|e| e.instance.lock().unwrap_or_else(|e| e.into_inner()).as_ref().is_some_and(|i| i.busy()))

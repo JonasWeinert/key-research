@@ -25,42 +25,6 @@ pub struct UiSet {
     pub key: String,
     pub value: Value,
 }
-#[derive(Debug, Deserialize, Serialize)]
-pub enum IndexOperation {
-    #[serde(rename = "pause")]
-    Pause,
-    #[serde(rename = "resume")]
-    Resume,
-    #[serde(rename = "retry_failed")]
-    RetryFailed,
-    #[serde(rename = "retry")]
-    Retry,
-    #[serde(rename = "reindex")]
-    Reindex,
-}
-#[derive(Debug, Deserialize, Serialize)]
-pub enum IndexReason {
-    #[serde(rename = "visible")]
-    Visible,
-    #[serde(rename = "selected")]
-    Selected,
-    #[serde(rename = "opened")]
-    Opened,
-}
-#[derive(Debug, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct IndexControl {
-    pub workspace_id: WorkspaceId,
-    pub action: IndexOperation,
-    pub ids: Option<Vec<String>>,
-}
-#[derive(Debug, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct IndexPriority {
-    pub workspace_id: WorkspaceId,
-    pub ids: Vec<String>,
-    pub reason: IndexReason,
-}
 pub fn undo(p: WorkspaceParams) -> PreparedCall {
     PreparedCall::new(p.workspace_id, "store_undo", json!({}))
 }
@@ -86,20 +50,6 @@ pub fn ui_set(p: UiSet) -> PreparedCall {
 }
 pub fn status(p: WorkspaceParams) -> PreparedCall {
     PreparedCall::new(p.workspace_id, "store_status", json!({}))
-}
-pub fn index_control(p: IndexControl) -> PreparedCall {
-    let mut args = json!({"action":p.action});
-    if let Some(ids) = p.ids {
-        args["ids"] = json!(ids);
-    }
-    PreparedCall::new(p.workspace_id, "store_index_control", args)
-}
-pub fn index_priority(p: IndexPriority) -> PreparedCall {
-    PreparedCall::new(
-        p.workspace_id,
-        "store_index_priority",
-        json!({"ids":p.ids,"reason":p.reason}),
-    )
 }
 pub(crate) fn definitions() -> Vec<Definition> {
     let step = json!({"type":"object","properties":{"entry":{"type":["object","null"]},"state":{"type":"object"}},"required":["entry","state"]});
@@ -176,9 +126,9 @@ pub(crate) fn definitions() -> Vec<Definition> {
         },
         Definition {
             spec: spec(
-                "search.index.status",
-                "Library indexing status",
-                "Read the workspace's existing model, queue, reference and source indexing activity.",
+                "library.status.get",
+                "Library status",
+                "Read the workspace's status for the status bar, Home and Settings: source counts, reference and lookup activity, the older PDFs' backfill, the power policy, every on-device model and, while Search is on, indexing's model, queue and activity.",
                 false,
                 json!({}),
                 &[],
@@ -186,32 +136,6 @@ pub(crate) fn definitions() -> Vec<Definition> {
             ),
             command: "store_status",
             prepare: |p| typed(p, status),
-        },
-        Definition {
-            spec: spec(
-                "search.index.control",
-                "Control library indexing",
-                "Pause, resume, retry failed work or queue explicit sources for retry/reindex using the existing indexer.",
-                true,
-                json!({"action":{"type":"string","enum":["pause","resume","retry_failed","retry","reindex"]},"ids":{"type":["array","null"],"items":{"type":"string"}}}),
-                &["action"],
-                json!({"type":["boolean","integer"]}),
-            ),
-            command: "store_index_control",
-            prepare: |p| typed(p, index_control),
-        },
-        Definition {
-            spec: spec(
-                "search.index.prioritize",
-                "Prioritize sources for indexing",
-                "Report explicit visible, selected or opened source ids through the existing indexer.",
-                true,
-                json!({"ids":{"type":"array","items":{"type":"string"}},"reason":{"type":"string","enum":["visible","selected","opened"]}}),
-                &["ids", "reason"],
-                json!({"type":"boolean","const":true}),
-            ),
-            command: "store_index_priority",
-            prepare: |p| typed(p, index_priority),
         },
     ]
 }

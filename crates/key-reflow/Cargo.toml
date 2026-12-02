@@ -1,0 +1,17 @@
+[package]
+name = "key-reflow"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Reading mode's text: layout analysis reflowed, saved web pages and landing pages read, web structure laid over a PDF"
+
+[dependencies]
+key-store = { path = "../key-store" }
+serde.workspace = true
+serde_json.workspace = true
+url.workspace = true
+html5ever = "0.27"
+markup5ever_rcdom = "0.3"
+
+[dev-dependencies]
+tempfile.workspace = true

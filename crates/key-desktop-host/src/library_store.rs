@@ -1,22 +1,20 @@
 // Host side of the workspace library (key-store). Serves the `store_*` commands,
-// gives the indexer page text through the PDFium owner, and lets the PDF reader
+// tells org.key.search what changed (search.rs), and lets the PDF reader
 // open, highlight and annotate sources that live in key-store.
-use super::{
-    CompanionStore, NativePdfService, Reply, Request, TextPageDto, json_output,
-};
+use super::{CompanionStore, NativePdfService, Reply, Request, json_output};
 use crate::ipc::{Output, arg};
-use key_index::{Indexer, PageText, PdfText, TextChar};
-use key_store::{ListQuery, SearchQuery, Source, SourceInput, Store};
+use key_store::{ListQuery, Source, SourceInput, Store};
 use serde_json::{Map, Value as Json, json};
 use std::{
     io::{Read, Seek, SeekFrom},
     path::{Path, PathBuf},
-    sync::atomic::{AtomicU64, Ordering},
 };
 
 pub struct Library {
     pub store: Store,
-    pub indexer: Indexer,
+    /// Indexing is org.key.search's (search.rs): the library tells it what changed and what
+    /// the person opened; nothing while Search is off.
+    pub indexer: super::search::SearchIndex,
     pub references: super::reference_worker::ReferenceWorker,
     /// org.key.metadata's lookups, icons and PDF addresses (lookups.rs); nothing while it is off.
     pub openalex: super::lookups::Lookups,
@@ -35,73 +33,9 @@ pub fn read_captions(packages: &std::sync::OnceLock<std::sync::Weak<key_plugin::
     serde_json::from_value(cues).map_err(|e| e.to_string())
 }
 
-struct HostPdfText(NativePdfService, std::sync::Arc<std::sync::OnceLock<Box<dyn Fn() + Send + Sync>>>);
-
-impl PdfText for HostPdfText {
-    fn pages(&self, path: &Path, _hash: &str, progress: &dyn Fn(usize, usize)) -> Result<Vec<PageText>, String> {
-        static NEXT: AtomicU64 = AtomicU64::new(1);
-        let id = format!("index:{}", NEXT.fetch_add(1, Ordering::Relaxed));
-        let Reply::Document(document) = self.0.request(|reply| Request::OpenFile { id: id.clone(), path: path.to_path_buf(), reply })? else {
-            return Err("Unexpected PDF open reply".into());
-        };
-        let mut pages = Vec::with_capacity(document.pages.len());
-        let mut result = Ok(());
-        let total = document.pages.len();
-        for page in 0..total {
-            key_index::checkpoint();
-            progress(page, total);
-            match self.0.request(|reply| Request::Text { id: id.clone(), page, reply }) {
-                Ok(Reply::Text(text)) => pages.push(page_text(page, text)),
-                Ok(_) => {}
-                Err(error) => {
-                    result = Err(error);
-                    break;
-                }
-            }
-        }
-        let _ = self.0.request(|reply| Request::Close { id, reply });
-        result.map(|()| pages)
-    }
-    fn layout(&self, path: &Path, _hash: &str, model: bool) -> Result<Option<key_index::Layout>, String> {
-        crate::layout_helper::analyze(path, model).map(Some)
-    }
-    fn layout_with_progress(&self, path: &Path, _hash: &str, model: bool, progress: &dyn Fn(&str, usize, usize)) -> Result<Option<key_index::Layout>, String> {
-        // First need of the layout model: this PDF is read without it now and analysed
-        // again once it has downloaded.
-        if model && crate::layout_helper::model_path().is_none() {
-            if let Some(request) = self.1.get() {
-                request();
-            }
-        }
-        crate::layout_helper::analyze_with_progress(path, model, progress).map(Some)
-    }
-    fn document_info(&self, path: &Path) -> Result<Option<key_index::DocumentInfo>, String> {
-        static NEXT: AtomicU64 = AtomicU64::new(1);
-        let id = format!("identify:{}", NEXT.fetch_add(1, Ordering::Relaxed));
-        let Reply::Document(document) = self.0.request(|reply| Request::OpenFile { id: id.clone(), path: path.to_path_buf(), reply })? else {
-            return Err("Unexpected PDF open reply".into());
-        };
-        let total = document.pages.len();
-        let mut wanted: Vec<usize> = [0, 1, total.saturating_sub(1)].into_iter().filter(|p| *p < total).collect();
-        wanted.dedup();
-        let mut pages = Vec::new();
-        for page in wanted {
-            if let Ok(Reply::Text(text)) = self.0.request(|reply| Request::Text { id: id.clone(), page, reply }) {
-                pages.push(page_text(page, text));
-            }
-        }
-        let _ = self.0.request(|reply| Request::Close { id, reply });
-        Ok(Some(key_index::DocumentInfo { title: document.title, metadata: document.metadata, pages, page_count: total }))
-    }
-    fn document_text(&self, path: &Path) -> Result<Option<key_index::DocumentText>, String> {
-        let Some(executable) = docx_host() else { return Ok(None) };
-        extract_document(&executable, path, std::time::Duration::from_secs(120)).map(Some)
-    }
-}
-
 /// The office editors' engine (crates/key-office), which reads documents for the indexer:
 /// `KEY_OFFICE_HOST_EXECUTABLE` (Key's main process sets it), else beside this host.
-fn docx_host() -> Option<PathBuf> {
+pub fn docx_host() -> Option<PathBuf> {
     let named = std::env::var_os("KEY_OFFICE_HOST_EXECUTABLE").map(PathBuf::from);
     let beside = || std::env::current_exe().ok().and_then(|exe| exe.parent().map(|dir| dir.join("key-office-host")));
     named.filter(|p| p.is_file()).or_else(|| beside().filter(|p| p.is_file()))
@@ -110,7 +44,7 @@ fn docx_host() -> Option<PathBuf> {
 /// `key-office-host --extract <path>`: the document's text by heading. Runs as its own process
 /// (at a lower priority, which it sets itself), so a document that trips the reader never
 /// takes the library down; one that takes longer than `timeout` is stopped.
-pub fn extract_document(executable: &Path, path: &Path, timeout: std::time::Duration) -> Result<key_index::DocumentText, String> {
+pub fn extract_document(executable: &Path, path: &Path, timeout: std::time::Duration) -> Result<Json, String> {
     use std::process::{Command, Stdio};
     let mut child = Command::new(executable)
         .arg("--extract")
@@ -143,7 +77,7 @@ pub fn extract_document(executable: &Path, path: &Path, timeout: std::time::Dura
             let _ = child.wait();
             return Err("The document took too long to read".into());
         }
-        key_index::checkpoint();
+        key_store::priority::yield_if_needed();
         std::thread::sleep(std::time::Duration::from_millis(20));
     };
     let bytes = out.join().unwrap_or_default();
@@ -155,31 +89,18 @@ pub fn extract_document(executable: &Path, path: &Path, timeout: std::time::Dura
     serde_json::from_slice(&bytes).map_err(|e| format!("The document reader's answer could not be read: {e}"))
 }
 
-fn page_text(page: usize, text: TextPageDto) -> PageText {
-    PageText {
-        page: Some(page as i64),
-        chars: text
-            .characters
-            .into_iter()
-            .map(|c| TextChar { bounds: c.bounds.map(|b| [b.left, b.top, b.right, b.bottom]), value: c.value })
-            .collect(),
-    }
-}
-
 impl Library {
     pub fn open(root: &Path, native: NativePdfService, cache: key_library::Library) -> Result<Self, String> {
         let store = Store::open(root)?;
-        let request_layout = std::sync::Arc::new(std::sync::OnceLock::<Box<dyn Fn() + Send + Sync>>::new());
-        let indexer = Indexer::start(store.clone(), key_embed::ModelDir::from_env(), std::sync::Arc::new(HostPdfText(native.clone(), request_layout.clone())));
-        // The app turns the layout model off through the environment (Settings).
-        indexer.set_layout_model(std::env::var("KEY_LAYOUT_MODEL_ENABLED").map_or(true, |v| v != "0"));
-        let _ = request_layout.set(super::models_commands::layout_requester(store.clone(), indexer.clone()));
+        // Indexing is org.key.search's: its instance starts with the host once the packages are
+        // bound (backend.rs) and reads files through the host's `pdf.text` seam (search.rs).
+        // Lookups are org.key.metadata's: its worker starts with the plugin the same way, and
+        // reads this workspace's own lookups choice itself.
+        let packages: std::sync::Arc<std::sync::OnceLock<std::sync::Weak<key_plugin::Plugins>>> = Default::default();
+        let indexer = super::search::SearchIndex::new(packages.clone());
         super::models_commands::schedule_downloads();
         super::models_commands::resume(&store, &indexer);
         let references = super::reference_worker::ReferenceWorker::start(store.clone(), native, cache);
-        // Lookups are org.key.metadata's: its worker starts with the plugin, once the packages
-        // are bound (backend.rs), and reads this workspace's own lookups choice itself.
-        let packages: std::sync::Arc<std::sync::OnceLock<std::sync::Weak<key_plugin::Plugins>>> = Default::default();
         let openalex = super::lookups::Lookups::new(packages.clone());
         // Citation keys for new sources are org.key.citations' (its instance's watcher).
         super::export_commands::start_watcher(store.clone(), packages.clone());
@@ -187,6 +108,36 @@ impl Library {
         let idle = indexer.clone();
         let hygiene = super::hygiene::Hygiene::start(store.clone(), move || !idle.is_paused() && !idle.is_busy());
         Ok(Self { store, indexer, references, openalex, hygiene, packages })
+    }
+
+    /// The library's part of the status (`library.search` `status`): counts, references,
+    /// lookups, the older PDFs' backfill, the power policy and every on-device model.
+    pub fn status_parts(&self) -> Result<Json, String> {
+        let counts = self.store.list_sources(&ListQuery { limit: Some(0), ..Default::default() })?.counts;
+        Ok(json!({
+            // Every on-device model (layout, search), for progress in the status bar.
+            "models": super::models_commands::models().list(),
+            "references": self.store.references_activity()?,
+            "enrichment": self.store.enrichment_queue(self.openalex.auto())?,
+            // Older PDFs identified and looked up in the background.
+            "backfill": self.store.backfill_status()?,
+            "counts": counts,
+            // Bulk indexing held on battery (power.rs).
+            "power": super::power::status(self),
+        }))
+    }
+
+    /// `store_status`: the library's part and, while Search is on, indexing's (`model`, `busy`,
+    /// `activity`, `vectors`). Off, nothing is busy and the vectors on disk are counted as kept.
+    pub fn status(&self) -> Result<Json, String> {
+        let mut status = self.status_parts()?;
+        let index = self.indexer.status().unwrap_or_else(|| {
+            json!({ "model": null, "busy": false, "activity": null, "vectors": self.store.vector_count().unwrap_or(0) })
+        });
+        if let (Some(out), Some(index)) = (status.as_object_mut(), index.as_object()) {
+            out.extend(index.clone());
+        }
+        Ok(status)
     }
 
     /// Caption text read as cues by org.key.media; refused while it is off or not yet bound.
@@ -348,60 +299,9 @@ impl Library {
                 let view: ListQuery = self.parse(args)?;
                 json_output(self.store.suggest(&text, &view, per_group.unwrap_or(5))?)
             })(),
-            "store_search" => self.parse::<SearchQuery>(args).and_then(|query| {
-                // One or two letters are still being typed; meaning needs a real word.
-                let letters = query.text.chars().filter(|c| c.is_alphanumeric()).count();
-                let wants_vector = query.mode.as_deref() != Some("keyword") && letters >= 3;
-                let vector = if wants_vector { self.indexer.embed_query(&query.text) } else { None };
-                json_output(self.store.search(&query, vector.as_deref())?)
-            }),
-            "store_status" => (|| {
-                let counts = self.store.list_sources(&ListQuery { limit: Some(0), ..Default::default() })?.counts;
-                json_output(json!({
-                    "model": self.indexer.model_status(),
-                    // Every on-device model (layout, search), for progress in the status bar.
-                    "models": super::models_commands::models().list(),
-                    "busy": self.indexer.is_busy(),
-                    "activity": self.indexer.activity(),
-                    "references": self.store.references_activity()?,
-                    "enrichment": self.store.enrichment_queue(self.openalex.auto())?,
-                    // Older PDFs identified and looked up in the background.
-                    "backfill": self.store.backfill_status()?,
-                    "vectors": self.store.vector_count()?,
-                    "counts": counts,
-                    // Bulk indexing held on battery (power.rs).
-                    "power": super::power::status(self),
-                }))
-            })(),
-            // The renderer reports what the user is working with, so indexing follows them.
-            "store_index_priority" => (|| {
-                let ids: Vec<String> = arg(args, "ids")?;
-                let reason: String = arg(args, "reason")?;
-                let priority = key_index::Priority::parse(&reason).ok_or_else(|| format!("Unknown priority {reason}"))?;
-                self.indexer.prioritize(&ids, priority);
-                json_output(true)
-            })(),
-            "store_index_control" => (|| {
-                let action: String = arg(args, "action")?;
-                let ids: Option<Vec<String>> = arg(args, "ids")?;
-                match action.as_str() {
-                    "pause" => self.indexer.set_paused(true),
-                    "resume" => self.indexer.set_paused(false),
-                    "retry_failed" => {
-                        let count = self.store.retry_failed()?;
-                        self.indexer.wake();
-                        return json_output(count);
-                    }
-                    "retry" | "reindex" => {
-                        for id in ids.unwrap_or_default() {
-                            self.store.set_index_status(&id, "pending", None, 0, 0)?;
-                        }
-                        self.indexer.wake();
-                    }
-                    other => return Err(format!("Unknown indexing action {other}")),
-                }
-                json_output(true)
-            })(),
+            // The library's status for the status bar, Home and Settings, with indexing's part
+            // while Search is on (search.rs).
+            "store_status" => self.status().and_then(json_output),
             "store_import_files" => (|| {
                 let paths: Vec<PathBuf> = arg(args, "paths")?;
                 let collection: Option<String> = arg(args, "collectionId")?;
@@ -419,7 +319,7 @@ impl Library {
                 // when its PDF comes); `carryFrom`: the browser's scratch library analysed it already.
                 let keep: bool = arg::<Option<bool>>(args, "keepPrevious")?.unwrap_or(false);
                 if let Some(from) = arg::<Option<PathBuf>>(args, "carryFrom")?.filter(|p| p.is_absolute()) {
-                    if let Ok(hash) = key_index::file_hash(&path) {
+                    if let Ok(hash) = key_store::file_hash(&path) {
                         if let Err(error) = self.store.carry_analysis(&hash, &from) {
                             eprintln!("Key: the analysis could not be carried over: {error}");
                         }
@@ -439,7 +339,7 @@ impl Library {
                 let result = if source.file_path().is_none() || primary {
                     self.attach_keeping(&id, &path, root)?
                 } else {
-                    let hash = key_index::file_hash(&path)?;
+                    let hash = key_store::file_hash(&path)?;
                     let stored = self.stored_path(&path, &hash, root)?;
                     let (_, _, mime) = classify(&stored);
                     let size = std::fs::metadata(&stored).map(|m| m.len() as i64).ok();
@@ -505,7 +405,7 @@ impl Library {
                 let result = if source.file_path().is_none() || (kind == "pdf" && primary_is_page) {
                     self.attach_keeping(&id, &path, root)?
                 } else {
-                    let hash = key_index::file_hash(&path)?;
+                    let hash = key_store::file_hash(&path)?;
                     let stored = self.stored_path(&path, &hash, root)?;
                     let (_, _, mime) = classify(&stored);
                     let size = std::fs::metadata(&stored).map(|m| m.len() as i64).ok();
@@ -539,7 +439,7 @@ impl Library {
                 json_output(json!({ "fullTexts": self.store.full_texts(&id)? }))
             })(),
             // The publisher's page Find PDF landed on: its structure folds into the PDF's layout
-            // now when the PDF's is stored, else when the indexer has stored it (key-index html_align.rs).
+            // now when the PDF's is stored, else when the indexer has stored it (key-reflow html_align.rs).
             "store_structure_hint" => (|| {
                 let id: String = arg(args, "id")?;
                 let html: String = arg(args, "html")?;
@@ -548,7 +448,7 @@ impl Library {
                     return Err("The page is too large".into());
                 }
                 self.store.set_html_hint(&id, &html, url.as_deref())?;
-                let applied = key_index::html_align::apply_html_hint(&self.store, &id)?;
+                let applied = key_reflow::html_align::apply_html_hint(&self.store, &id)?;
                 json_output(json!({ "applied": applied.is_some(), "pending": applied.is_none(), "alignment": applied }))
             })(),
             "store_structure_alignment" => arg::<String>(args, "id").and_then(|id| {
@@ -559,21 +459,6 @@ impl Library {
                         labels.truncate(50);
                     }
                     json!({ "fileHash": a.file_hash, "url": a.url, "accepted": a.accepted, "confidence": a.confidence, "alignedAt": a.aligned_at, "report": report })
-                }))
-            }),
-            // Document analysis: how a source was read, its Markdown and its bibliography.
-            "store_analysis" => arg::<String>(args, "id").and_then(|id| {
-                json_output(json!({
-                    "analysis": self.store.analysis(&id)?,
-                    "references": self.store.references(&id)?,
-                    "citations": self.store.citations(&id)?,
-                    "sections": self.store.sections(&id)?,
-                    "layoutModel": self.indexer.layout_model(),
-                    // missing | downloading | ready | failed: the model may still be on its way.
-                    "layoutModelState": super::models_commands::models().status(key_models::LAYOUT).map(|s| s.state).unwrap_or_default(),
-                    "indexStatus": self.store.source(&id)?.map(|s| s.index_status),
-                    // Where indexing has got with it, while it runs (stage, pages, passages).
-                    "job": self.indexer.job(&id),
                 }))
             }),
             // A saved web page's reference list, found in its HTML by the shell: stored as the
@@ -614,24 +499,6 @@ impl Library {
                 self.references.focus(&id);
                 json_output(self.store.analysis(&id)?)
             })(),
-            "store_markdown" => arg::<String>(args, "id").and_then(|id| json_output(self.store.markdown(&id)?)),
-            "store_reanalyze" => arg::<String>(args, "id").and_then(|id| {
-                self.store.reanalyze(&id)?;
-                self.indexer.prioritize(std::slice::from_ref(&id), key_index::Priority::Opened);
-                self.references.focus(&id);
-                json_output(true)
-            }),
-            "store_analysis_options" => (|| {
-                if let Some(model) = arg::<Option<bool>>(args, "layoutModel")? {
-                    self.indexer.set_layout_model(model);
-                }
-                let engine = if self.indexer.layout_model() { "layout-onnx" } else { "layout" };
-                if arg::<Option<bool>>(args, "reanalyzeOutdated")?.unwrap_or(false) {
-                    self.store.reanalyze_outdated(engine)?;
-                    self.indexer.wake();
-                }
-                json_output(json!({ "layoutModel": self.indexer.layout_model(), "outdated": self.store.outdated_analyses(engine)? }))
-            })(),
             "store_provenance" => arg::<String>(args, "id").and_then(|id| json_output(self.store.property_provenance(&id)?)),
             // Reading status and history are org.key.reading's (plugins/org.key.reading).
             // Related items: linked by hand (journaled), and what the library knows on its own.
@@ -669,7 +536,7 @@ impl Library {
             if let Some(collection)=collection {self.store.set_membership(collection,std::slice::from_ref(&source.id),true)?;}
             return Ok(json!({"id":source.id,"hash":source.file_hash(),"title":source.title()}));
         }
-        let hash = key_index::file_hash(path)?;
+        let hash = key_store::file_hash(path)?;
         if let Some(expected) = expected_hash {
             if expected != hash {
                 return Err("That file's content differs from the original".into());
@@ -935,7 +802,7 @@ impl Library {
     ) -> Option<Result<super::CompanionSnapshotDto, String>> {
         let (source, path) = self.reader_source(hash)?;
         // An open document's analysis goes first.
-        self.indexer.prioritize(std::slice::from_ref(&source.id), key_index::Priority::Opened);
+        self.indexer.prioritize(std::slice::from_ref(&source.id), "opened");
         self.references.focus(&source.id);
         Some((|| {
             if let Ok(snapshot) = companions.storage.snapshot(hash) {
@@ -1018,7 +885,7 @@ fn scopeguard_dir(path: &Path) -> ScratchDir {
 /// library's attach, also lent to plugin packages through the `library.import` seam.
 pub fn attach_file(store: &Store, id: &str, path: &Path, root: &Path) -> Result<Source, String> {
     let source = store.source(id)?.ok_or("Source not found")?;
-    let hash = key_index::file_hash(path)?;
+    let hash = key_store::file_hash(path)?;
     let stored = stored_path(path, &hash, root)?;
     let (kind, _, mime) = classify(&stored);
     let mut patch = Map::new();

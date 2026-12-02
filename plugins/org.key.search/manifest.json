@@ -1,0 +1,578 @@
+{
+  "manifestVersion": 1,
+  "id": "org.key.search",
+  "name": "Search",
+  "version": "0.1.0",
+  "publisher": {
+    "id": "org.key",
+    "name": "Key"
+  },
+  "description": "Search everywhere, the library search, indexing and on-device embeddings, and document analysis.",
+  "license": "LicenseRef-Key",
+  "layer": "core",
+  "keyApi": "^0.1",
+  "runtime": {
+    "kind": "rust",
+    "crate": "key-search"
+  },
+  "scheduling": {
+    "jobs": [
+      {
+        "id": "index",
+        "action": "search.index.run",
+        "everySecs": 60,
+        "class": "background"
+      }
+    ],
+    "commands": [
+      {
+        "command": "store_search",
+        "class": "interactive"
+      },
+      {
+        "command": "store_find",
+        "class": "interactive"
+      },
+      {
+        "command": "store_index_priority",
+        "class": "background"
+      },
+      {
+        "command": "store_index_control",
+        "class": "interactive"
+      },
+      {
+        "command": "store_analysis"
+      },
+      {
+        "command": "store_analysis_options"
+      },
+      {
+        "command": "store_markdown"
+      },
+      {
+        "command": "store_reanalyze",
+        "slow": true
+      },
+      {
+        "command": "search_index_status",
+        "class": "visible"
+      },
+      {
+        "command": "search_index_run",
+        "class": "background"
+      }
+    ]
+  },
+  "permissions": [
+    {
+      "permission": {
+        "kind": "background"
+      },
+      "reason": "Reads the files you add (text, layout and their references) and makes them searchable by meaning on this Mac, while Key is open."
+    }
+  ],
+  "contributes": {
+    "actions": [
+      {
+        "name": "library.find",
+        "title": "Search everywhere",
+        "description": "Find notes, sources, highlights, canvases and workspace pages for text: titles and details, passages in the text and by meaning, merged without repeats. kinds narrows what is searched, titlesOnly leaves out the text, filters are the library's filter tokens, item searches one item, show and counted give the search tab's kind counts, and phase \"titles\" answers before the full-text search.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "counted": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "filters": {
+              "items": {
+                "type": "object"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "item": {
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "kinds": {
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "limit": {
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "phase": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "show": {
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "text": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "titlesOnly": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "properties": {
+            "all": {
+              "type": "integer"
+            },
+            "counts": {
+              "type": "object"
+            },
+            "meaning": {
+              "items": {
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "pending": {
+              "type": "boolean"
+            },
+            "semantic": {
+              "type": "boolean"
+            },
+            "text": {
+              "items": {
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "titles": {
+              "items": {
+                "type": "object"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "titles",
+            "text",
+            "meaning",
+            "pending",
+            "semantic"
+          ],
+          "type": "object"
+        }
+      },
+      {
+        "name": "search.index.status",
+        "title": "Library indexing status",
+        "description": "Read the workspace's existing model, queue, reference and source indexing activity.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "search.index.control",
+        "title": "Control library indexing",
+        "description": "Pause, resume, retry failed work or queue explicit sources for retry/reindex using the existing indexer.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "action": {
+              "enum": [
+                "pause",
+                "resume",
+                "retry_failed",
+                "retry",
+                "reindex"
+              ],
+              "type": "string"
+            },
+            "ids": {
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "action"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": [
+            "boolean",
+            "integer"
+          ]
+        }
+      },
+      {
+        "name": "search.index.prioritize",
+        "title": "Prioritize sources for indexing",
+        "description": "Report explicit visible, selected or opened source ids through the existing indexer.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "ids": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "reason": {
+              "enum": [
+                "visible",
+                "selected",
+                "opened"
+              ],
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "ids",
+            "reason"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "const": true,
+          "type": "boolean"
+        }
+      },
+      {
+        "name": "search.analysis.options",
+        "title": "Read or update analysis options",
+        "description": "Read the current layout-engine choice and outdated PDF count; explicit layoutModel changes the existing indexer option and reanalyzeOutdated=true queues outdated PDFs through its existing worker. Omitted/null flags retain current behavior.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "layoutModel": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "reanalyzeOutdated": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "properties": {
+            "layoutModel": {
+              "type": "boolean"
+            },
+            "outdated": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "layoutModel",
+            "outdated"
+          ],
+          "type": "object"
+        }
+      },
+      {
+        "name": "search.analysis.get",
+        "title": "Read source analysis",
+        "description": "Read one explicit source's existing analysis, bibliography, citations, sections, layout-model state and indexing job without starting analysis.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "properties": {
+            "analysis": {
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "citations": {
+              "type": "array"
+            },
+            "indexStatus": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "job": {
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "layoutModel": {
+              "type": "boolean"
+            },
+            "layoutModelState": {
+              "type": "string"
+            },
+            "references": {
+              "type": "array"
+            },
+            "sections": {
+              "type": "array"
+            }
+          },
+          "required": [
+            "analysis",
+            "references",
+            "citations",
+            "sections",
+            "layoutModel",
+            "layoutModelState",
+            "indexStatus",
+            "job"
+          ],
+          "type": "object"
+        }
+      },
+      {
+        "name": "search.analysis.markdown",
+        "title": "Read analyzed source text",
+        "description": "Read one explicit source's stored Markdown; null when analysis has not stored it.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      {
+        "name": "search.analysis.rerun",
+        "title": "Queue source reanalysis",
+        "description": "Clear the explicit source's existing analysis, references and citations, queue it for indexing and focus its reference worker through the existing handler. The legacy handler also returns true for a missing id.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "boolean"
+        }
+      },
+      {
+        "name": "search.index.run",
+        "title": "Look for work to index",
+        "description": "Wake the workspace's indexing to read anything new or changed: the kernel's index job runs it, and it is safe to run at any time.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "null"
+        }
+      }
+    ],
+    "keybindings": [
+      {
+        "action": "search",
+        "mac": "cmd+shift+f",
+        "other": "ctrl+shift+f"
+      }
+    ],
+    "help": [
+      {
+        "id": "search",
+        "title": "Search",
+        "summary": "Searching everything, the search syntax and filters, indexing and the on-device search model, and what happens when Search is off.",
+        "explain": "search.what",
+        "keywords": "search find everywhere index indexing meaning semantic syntax filters model embeddings analysis",
+        "order": 20
+      }
+    ]
+  },
+  "owns": {
+    "actions": [
+      "search.*",
+      "library.find"
+    ],
+    "paths": [
+      "apps/key-office/apps/key/src/shared/search-preview-model.ts"
+    ],
+    "crates": [
+      "key-search",
+      "key-index",
+      "key-embed",
+      "key-processing",
+      "key-semantic-search",
+      "opendataloader-pdf-rs"
+    ],
+    "commands": [
+      "search"
+    ]
+  }
+}

@@ -5,7 +5,7 @@
 //
 // Also kept here, for Find PDF on a publisher's page: the page's HTML waiting for its PDF to be
 // analysed (`source_html_hints`), so the indexer can fold the page's structure into the PDF's
-// layout (key-index html_align.rs), what that alignment found (`source_structure_alignment`), and
+// layout (key-reflow html_align.rs), what that alignment found (`source_structure_alignment`), and
 // a PDF's stored structure carried over from the browser's scratch library with its analysis.
 use crate::{Result, Store, e, now_ms};
 use rusqlite::{Connection, OptionalExtension, params};

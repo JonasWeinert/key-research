@@ -761,7 +761,7 @@ pub fn dispatch(web: &WebSearch, library: &dyn Library, command: &str, args: &Js
                 if html.len() > 40 * 1024 * 1024 {
                     return Err("The page is too large".into());
                 }
-                json_output(key_index::landing::read_landing(&html, &url))
+                json_output(key_reflow::landing::read_landing(&html, &url))
             })(),
         // Add by identifier: DOIs, ISBNs, PMIDs, PMCIDs and arXiv ids, many at once (identifiers.rs).
         "web_add_identifiers" => (|| {

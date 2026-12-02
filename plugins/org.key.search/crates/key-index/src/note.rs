@@ -5,10 +5,7 @@
 use crate::chunk::sentences;
 use crate::layout::{LayoutBlock, LayoutSentence, chunk_blocks};
 use key_store::ChunkInput;
-
-/// The note editor's own fenced blocks; their bodies are Markdown (a video's title or link,
-/// an image's caption), other fences are code.
-pub(crate) const NOTE_FENCES: [&str; 6] = ["callout", "toggle", "source", "quote", "video", "image"];
+use key_store::note_links::{NOTE_FENCES, attribute, fence, inline};
 
 pub fn chunk_note(markdown: &str) -> Vec<ChunkInput> {
     let mut chunks = chunk_blocks(&note_blocks(markdown), false);
@@ -89,31 +86,6 @@ fn block(kind: &str, text: String) -> LayoutBlock {
     LayoutBlock { page: 0, kind: kind.into(), sentences, text, bounds: [0; 4], level: None, ..Default::default() }
 }
 
-/// A fence line: its marker (``` or ~~~, three or more) and the info after it.
-pub(crate) fn fence(line: &str) -> Option<(&str, &str)> {
-    let trimmed = line.trim_start();
-    if line.len() - trimmed.len() > 3 {
-        return None;
-    }
-    let mark = trimmed.chars().next().filter(|c| matches!(c, '`' | '~'))?;
-    let length = trimmed.chars().take_while(|c| *c == mark).count();
-    (length >= 3).then(|| (&trimmed[..length], trimmed[length..].trim()))
-}
-
-pub(crate) fn attribute(info: &str, name: &str) -> Option<String> {
-    let rest = &info[info.find(&format!("{name}=\""))? + name.len() + 2..];
-    let mut value = String::new();
-    let mut chars = rest.chars();
-    while let Some(c) = chars.next() {
-        match c {
-            '\\' => value.extend(chars.next()),
-            '"' => return Some(value),
-            _ => value.push(c),
-        }
-    }
-    None
-}
-
 /// A thematic break (---, ***, ___).
 fn is_rule(line: &str) -> bool {
     let marks: String = line.chars().filter(|c| !c.is_whitespace()).collect();
@@ -145,31 +117,6 @@ fn block_line(line: &str) -> (&'static str, String) {
         return ("table", cells.join(" "));
     }
     (kind, text.to_string())
-}
-
-/// Inline Markdown to plain text: links keep their label, emphasis and code marks go.
-pub(crate) fn inline(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    let mut rest = text;
-    while let Some(start) = rest.find('[') {
-        let label_end = rest[start..].find("](").map(|i| start + i);
-        let link_end = label_end.and_then(|l| rest[l..].find(')').map(|i| l + i));
-        match (label_end, link_end) {
-            (Some(label), Some(end)) => {
-                // An image keeps its alt text the same way.
-                out.push_str(rest[..start].strip_suffix('!').unwrap_or(&rest[..start]));
-                out.push_str(&rest[start + 1..label]);
-                rest = &rest[end + 1..];
-            }
-            _ => break,
-        }
-    }
-    out.push_str(rest);
-    let mut clean = out;
-    for mark in ["**", "__", "~~", "`"] {
-        clean = clean.replace(mark, "");
-    }
-    clean.replace("&nbsp;", " ").replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
 }
 
 #[cfg(test)]

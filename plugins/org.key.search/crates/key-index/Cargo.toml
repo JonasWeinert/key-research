@@ -1,0 +1,23 @@
+[package]
+name = "key-index"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Background indexing for key-store: text extraction, chunking with page geometry and EmbeddingGemma vectors"
+publish = false
+
+# org.key.search's (docs/architecture/plugin-packages.md §28): its own workspace, like every
+# package crate.
+[workspace]
+
+[dependencies]
+key-store = { path = "../../../../crates/key-store" }
+key-reflow = { path = "../../../../crates/key-reflow" }
+key-embed = { path = "../key-embed" }
+serde = { version = "1.0.228", features = ["derive"] }
+serde_json = "1.0.150"
+sha2 = "0.10.9"
+
+[dev-dependencies]
+rusqlite = { version = "0.40", features = ["bundled"] }
+tempfile = "3.24.0"

@@ -239,7 +239,7 @@ pub fn bibtex_records(packages: super::citations::Packages) -> Service {
     })
 }
 
-pub fn library_import(store: key_store::Store, root: std::path::PathBuf, indexer: key_index::Indexer, lookups: super::lookups::Lookups) -> Service {
+pub fn library_import(store: key_store::Store, root: std::path::PathBuf, indexer: super::search::SearchIndex, lookups: super::lookups::Lookups) -> Service {
     Arc::new(move |method: &str, args: &Json| match method {
         "attachFile" => {
             let id = args["id"].as_str().ok_or_else(|| ServiceError::from("Name a source".to_string()))?;
@@ -315,7 +315,9 @@ pub fn scheduler_jobs() -> Service {
     })
 }
 
-pub fn indexer(indexer: key_index::Indexer, store: key_store::Store) -> Service {
+/// `library.indexer`: the library's word to indexing (org.key.search, through search.rs). A saved
+/// note's links are recorded here whether Search is on or off; its passages are Search's.
+pub fn indexer(indexer: super::search::SearchIndex, store: key_store::Store) -> Service {
     Arc::new(move |method: &str, args: &Json| match method {
         "wake" => {
             indexer.wake();
@@ -327,13 +329,14 @@ pub fn indexer(indexer: key_index::Indexer, store: key_store::Store) -> Service 
         "indexNote" => {
             let id = args["id"].as_str().ok_or_else(|| ServiceError::from("Name the note".to_string()))?;
             let note = store.note(id).map_err(ServiceError::from)?.ok_or_else(|| ServiceError::from(format!("No note {id}")))?;
-            indexer.index_note(&note).map_err(|e| ServiceError::from(e.to_string()))?;
+            super::search::index_note_links(&store, &note).map_err(ServiceError::from)?;
+            indexer.index_note(&note.id);
             Ok(Json::Null)
         }
         // What the person opened is indexed first (`keys`: `file:<id>`, `source:<id>`).
         "prioritize" => {
             let keys: Vec<String> = serde_json::from_value(args["keys"].clone()).map_err(|e| ServiceError::from(e.to_string()))?;
-            indexer.prioritize(&keys, key_index::Priority::Opened);
+            indexer.prioritize(&keys, "opened");
             Ok(Json::Null)
         }
         other => Err(ServiceError::from(format!("library.indexer has no method {other}"))),

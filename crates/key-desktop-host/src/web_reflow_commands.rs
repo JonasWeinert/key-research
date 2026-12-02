@@ -6,7 +6,7 @@
 //   store_web_reflow_resource {id, resource} → {src}  (a picture's own inlined copy: data: only)
 use super::library_store::Library;
 use crate::ipc::{Output, arg, json_output};
-use key_index::web_reflow::{self, WebDocument};
+use key_reflow::web_reflow::{self, WebDocument};
 use serde_json::{Value as Json, json};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
