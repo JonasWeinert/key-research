@@ -174,6 +174,16 @@ async function main() {
         await shoot("picker-1280");
         await page.keyboard.press("Escape");
       }
+      if (!only?.length || only.includes("off")) {
+        // A database tab while Databases is turned off (plugin-packages.md §30).
+        await page.goto(`https://specimen.test/database-specimen.html?theme=${theme}&off`);
+        await page.locator('[data-plugin-off="org.key.databases"]').waitFor();
+        await page.evaluate(() => document.fonts.ready);
+        if (!(await page.getByRole("button", { name: "Turn on Databases" }).isVisible())) failures.push(`off ${theme}: no Turn on Databases`);
+        await shoot("off-1280");
+        await page.goto(`https://specimen.test/database-specimen.html?theme=${theme}`);
+        await page.locator('[aria-label="Database rows"] [role="option"]').first().waitFor();
+      }
       if (!only?.length || only.includes("add")) {
         await page.getByRole("tab", { name: "Research", exact: true }).click();
         await page.getByRole("button", { name: "Add from library" }).click();
