@@ -37,7 +37,8 @@ import { readAppearance } from "./page-appearance";
 import type { WebReaderSeam } from "../../../../../../plugins/org.key.web/ui/api";
 import { FullTextList, KeptPageOffer, ReviewLinks, useFullTexts } from "./source-full-texts";
 import { toast } from "./item-actions";
-import { EXTENSION_HINT, browseForPdf, extensionAction, findPdf as findPdfFor, findPdfMessage, findingPdfLabel, needsExtension, useAccessBrowser, useFindPdfRun, type FindPdfResult } from "./find-pdf";
+import { pdfFinder, useAccessBrowser, useFindPdfRun, usePdfFinder } from "./pdf-finder";
+import type { FindPdfResult } from "../../../../../../plugins/org.key.pdf/ui/api";
 import { PropertySheet, usePropertyDefinitions, type PropertySheetState } from "./PropertySheets";
 import { ZoteroMark, ZoteroSourceLine, isZoteroCollection, isZoteroSource, useZoteroMarks, useZoteroSync } from "./zotero-marks";
 import type { FillUi } from "../../../../../../plugins/org.key.fill/ui/api";
@@ -385,6 +386,8 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
   const [offerExtension, setOfferExtension] = useState(false);
   // The publisher's page the search ended on: opened when the person asks, not by itself.
   const [landingPage, setLandingPage] = useState("");
+  // Find PDF is org.key.pdf's: while it is off the page offers none.
+  const finder = usePdfFinder();
   const accessBrowser = useAccessBrowser(workspaceId);
   // A run over many sources is at this one now: its bar shows the search like its own.
   const inRun = useFindPdfRun()?.current === sourceId;
@@ -400,10 +403,12 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
       if (state.busy) return setFinding("busy");
       const result = state.result;
       if (result?.source) setSource(result.source);
-      setFinding(!result || result.status === "attached" ? "" : findPdfMessage(result, !!state.opened));
+      const find = pdfFinder();
+      if (!find) return setFinding("");
+      setFinding(!result || result.status === "attached" ? "" : find.findPdfMessage(result, !!state.opened));
       // The PDF is here; that the browser also saved a copy to Downloads is worth a notice.
-      if (result?.status === "attached" && result.alsoInDownloads) toast(findPdfMessage(result));
-      setOfferExtension(needsExtension(result));
+      if (result?.status === "attached" && result.alsoInDownloads) toast(find.findPdfMessage(result));
+      setOfferExtension(find.needsExtension(result));
       setLandingPage(result?.status === "browser" && result.url ? result.url : "");
       if (result && result.status !== "attached" && result.status !== "hasFile") setPdfMissing(true);
     });
@@ -413,23 +418,25 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [workspaceId, sourceId]);
-  const canFindPdf = !!(source?.doi || source?.url || source?.arxivId || source?.pmcid || source?.oaUrl);
+  const canFindPdf = !!finder && !!(source?.doi || source?.url || source?.arxivId || source?.pmcid || source?.oaUrl);
   const findPdf = async () => {
+    const find = pdfFinder();
+    if (!find) return;
     setError("");
     setFinding("busy");
     setOfferExtension(false);
     setLandingPage("");
     try {
-      const result = await findPdfFor(invoke, workspaceId, source!, { quiet: true });
-      setOfferExtension(needsExtension(result));
+      const result = await find.findPdf(invoke, workspaceId, source!, { quiet: true });
+      setOfferExtension(find.needsExtension(result));
       setLandingPage(result.status === "browser" && result.url ? result.url : "");
       if (result.source) {
         setSource(result.source);
         side?.onChanged(result.source);
       }
-      setFinding(result.status === "attached" ? "" : findPdfMessage(result));
+      setFinding(result.status === "attached" ? "" : find.findPdfMessage(result));
       // The PDF is here; that the browser also saved a copy to Downloads is worth a notice.
-      if (result?.status === "attached" && result.alsoInDownloads) toast(findPdfMessage(result));
+      if (result?.status === "attached" && result.alsoInDownloads) toast(find.findPdfMessage(result));
       if (result.status !== "attached" && result.status !== "hasFile") setPdfMissing(true);
     } catch (e) {
       setFinding("");
@@ -914,10 +921,10 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
         {(!source.filePath || (isSavedPage && !hasPdf)) && canFindPdf && (
           <div className="kx-find-pdf" role="group" aria-label="PDF" data-busy={finding === "busy" || inRun || undefined}>
             {finding === "busy" || inRun ? <span className="kx-search-spinner" aria-hidden="true" /> : <Icon name="filePdf" size={14} />}
-            <span role="status">{finding === "busy" || inRun ? findingPdfLabel(accessBrowser) : finding || (isSavedPage ? "The saved page is the full text. No PDF yet." : "No PDF yet.")}</span>
+            <span role="status">{finding === "busy" || inRun ? finder?.findingPdfLabel(accessBrowser) : finding || (isSavedPage ? "The saved page is the full text. No PDF yet." : "No PDF yet.")}</span>
             <Explain help="findpdf.where" />
             {landingPage && finding !== "busy" && (
-              <button className="kx-page-action" onClick={() => void browseForPdf(landingPage, workspaceId, source)}>
+              <button className="kx-page-action" onClick={() => void finder?.browseForPdf(landingPage, workspaceId, source)}>
                 <Icon name="globe" size={12} /> Open page
               </button>
             )}
@@ -937,12 +944,12 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
             </div>
           </div>
         )}
-                {offerExtension && !accessBrowser && !hasPdf && (
+                {offerExtension && finder && !accessBrowser && !hasPdf && (
           <div className="kx-find-pdf kx-find-pdf-extension" role="group" aria-label="Browser extension">
             <Icon name="globe" size={14} />
-            <span>{EXTENSION_HINT}</span>
-            <button className="kx-page-action" onClick={extensionAction.run}>
-              {extensionAction.label}
+            <span>{finder.EXTENSION_HINT}</span>
+            <button className="kx-page-action" onClick={finder.extensionAction.run}>
+              {finder.extensionAction.label}
             </button>
             <button className="kx-icon-button" aria-label="Dismiss" title="Dismiss" onClick={() => setOfferExtension(false)}>
               <Icon name="close" size={10} />

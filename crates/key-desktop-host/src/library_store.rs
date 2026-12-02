@@ -41,7 +41,7 @@ impl PdfText for HostPdfText {
     fn pages(&self, path: &Path, _hash: &str, progress: &dyn Fn(usize, usize)) -> Result<Vec<PageText>, String> {
         static NEXT: AtomicU64 = AtomicU64::new(1);
         let id = format!("index:{}", NEXT.fetch_add(1, Ordering::Relaxed));
-        let Reply::Document(document) = self.0.request(|reply| Request::OpenFile { id: id.clone(), path: path.to_path_buf(), reply })? else {
+        let Reply::Document(document) = self.0.request(Request::OpenFile { id: id.clone(), path: path.to_path_buf() })? else {
             return Err("Unexpected PDF open reply".into());
         };
         let mut pages = Vec::with_capacity(document.pages.len());
@@ -50,7 +50,7 @@ impl PdfText for HostPdfText {
         for page in 0..total {
             key_index::checkpoint();
             progress(page, total);
-            match self.0.request(|reply| Request::Text { id: id.clone(), page, reply }) {
+            match self.0.request(Request::Text { id: id.clone(), page }) {
                 Ok(Reply::Text(text)) => pages.push(page_text(page, text)),
                 Ok(_) => {}
                 Err(error) => {
@@ -59,7 +59,7 @@ impl PdfText for HostPdfText {
                 }
             }
         }
-        let _ = self.0.request(|reply| Request::Close { id, reply });
+        let _ = self.0.request(Request::Close { id });
         result.map(|()| pages)
     }
     fn layout(&self, path: &Path, _hash: &str, model: bool) -> Result<Option<key_index::Layout>, String> {
@@ -78,7 +78,7 @@ impl PdfText for HostPdfText {
     fn document_info(&self, path: &Path) -> Result<Option<key_index::DocumentInfo>, String> {
         static NEXT: AtomicU64 = AtomicU64::new(1);
         let id = format!("identify:{}", NEXT.fetch_add(1, Ordering::Relaxed));
-        let Reply::Document(document) = self.0.request(|reply| Request::OpenFile { id: id.clone(), path: path.to_path_buf(), reply })? else {
+        let Reply::Document(document) = self.0.request(Request::OpenFile { id: id.clone(), path: path.to_path_buf() })? else {
             return Err("Unexpected PDF open reply".into());
         };
         let total = document.pages.len();
@@ -86,11 +86,11 @@ impl PdfText for HostPdfText {
         wanted.dedup();
         let mut pages = Vec::new();
         for page in wanted {
-            if let Ok(Reply::Text(text)) = self.0.request(|reply| Request::Text { id: id.clone(), page, reply }) {
+            if let Ok(Reply::Text(text)) = self.0.request(Request::Text { id: id.clone(), page }) {
                 pages.push(page_text(page, text));
             }
         }
-        let _ = self.0.request(|reply| Request::Close { id, reply });
+        let _ = self.0.request(Request::Close { id });
         Ok(Some(key_index::DocumentInfo { title: document.title, metadata: document.metadata, pages, page_count: total }))
     }
     fn document_text(&self, path: &Path) -> Result<Option<key_index::DocumentText>, String> {
@@ -942,7 +942,7 @@ impl Library {
                 companions.reader_ids.lock().map_err(|_| "Reader registry poisoned")?.insert(hash.to_string());
                 return Ok(snapshot);
             }
-            let Reply::Document(mut document) = native.request(|reply| Request::OpenFile { id: hash.to_string(), path: path.clone(), reply })? else {
+            let Reply::Document(mut document) = native.request(Request::OpenFile { id: hash.to_string(), path: path.clone() })? else {
                 return Err("Unexpected open reply".into());
             };
             if document.title.as_deref().unwrap_or("").is_empty() {

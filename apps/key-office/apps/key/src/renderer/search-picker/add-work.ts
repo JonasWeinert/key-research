@@ -4,7 +4,7 @@
 // background. Search mode adds through useWebAdd (WebAddButton.tsx), the same source move.
 import type { Invoke, Source } from "../library-api";
 import type { WebHit } from "../../../../../../../plugins/org.key.web/ui/api";
-import { findPdfAfterAdd } from "../find-pdf";
+import { pdfFinder } from "../pdf-finder";
 import { addWorkToLibrary } from "../source-move";
 
 export interface AddedWork {
@@ -28,7 +28,7 @@ export async function addWork(invoke: Invoke, workspaceId: string, hit: WebHit, 
   if (!sourceId) throw Error("The work could not be added");
   if (!existed && source) {
     if (hit.pdfUrl) void invoke("library_download_pdf", { url: hit.pdfUrl, sourceId: source.id }, workspaceId).catch(() => {});
-    else void findPdfAfterAdd(invoke, workspaceId, source.id).catch(() => {});
+    else void pdfFinder()?.findPdfAfterAdd(invoke, workspaceId, source.id).catch(() => {});
   }
   return { sourceId, source, existed };
 }

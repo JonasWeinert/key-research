@@ -12,7 +12,7 @@ execFileSync(
   {
     cwd: root,
     stdio: "inherit",
-    env: { ...process.env, CARGO_TARGET_DIR: "apps/key/src-tauri/target" },
+    env: { ...process.env, CARGO_TARGET_DIR: "target/backend" },
   },
 );
 
@@ -21,7 +21,7 @@ execFileSync(
 execFileSync(
   "cargo",
   ["build", ...(release ? ["--release"] : []), "--manifest-path", "crates/key-kernel/Cargo.toml", "--bin", "key-kernel-host"],
-  { cwd: root, stdio: "inherit", env: { ...process.env, CARGO_TARGET_DIR: "apps/key/src-tauri/target" } },
+  { cwd: root, stdio: "inherit", env: { ...process.env, CARGO_TARGET_DIR: "target/backend" } },
 );
 
 // The WASM plugin host (crates/key-plugin-host, K8): main supervises it; it runs the plugin
@@ -29,7 +29,7 @@ execFileSync(
 execFileSync(
   "cargo",
   ["build", ...(release ? ["--release"] : []), "-p", "key-plugin-host", "--bin", "key-plugin-host"],
-  { cwd: root, stdio: "inherit", env: { ...process.env, CARGO_TARGET_DIR: "apps/key/src-tauri/target" } },
+  { cwd: root, stdio: "inherit", env: { ...process.env, CARGO_TARGET_DIR: "target/backend" } },
 );
 
 // The `key` command-line tool (plugins/org.key.cli/crates/key-cli, its own workspace): Key.app ships it as
@@ -37,7 +37,7 @@ execFileSync(
 execFileSync(
   "cargo",
   ["build", ...(release ? ["--release"] : []), "--manifest-path", "plugins/org.key.cli/crates/key-cli/Cargo.toml"],
-  { cwd: root, stdio: "inherit", env: { ...process.env, CARGO_TARGET_DIR: "apps/key/src-tauri/target" } },
+  { cwd: root, stdio: "inherit", env: { ...process.env, CARGO_TARGET_DIR: "target/backend" } },
 );
 
 // The office editors' host (crates/key-office: DOCX through vendor/key-docx, Key's WordCraft fork,
@@ -68,7 +68,7 @@ if (!missing.length) {
       stdio: "inherit",
       env: {
         ...process.env,
-        CARGO_TARGET_DIR: "apps/key/src-tauri/target",
+        CARGO_TARGET_DIR: "target/backend",
         ...(haveLanguageData ? { CRAFT_I18N_DIR: languageData } : {}),
         ...(release ? { CRAFT_I18N_REQUIRED: "1" } : {}),
       },
@@ -81,8 +81,8 @@ if (!missing.length) {
 execFileSync("cargo", ["build", ...(release ? ["--release"] : []), "--manifest-path", "plugins/org.key.agent/crates/key-agent-core/Cargo.toml"], {
   cwd: root,
   stdio: "inherit",
-  env: { ...process.env, CARGO_TARGET_DIR: "apps/key/src-tauri/target" },
+  env: { ...process.env, CARGO_TARGET_DIR: "target/backend" },
 });
 execFileSync(process.execPath, [`${root}tools/key-agent/runtime-build.mjs`, `${root}target/key-agent-runtime`], { cwd: root, stdio: "inherit" });
 
-await fetchLlama(`${root}apps/key/src-tauri/target/${release ? "release" : "debug"}`);
+await fetchLlama(`${root}target/backend/${release ? "release" : "debug"}`);

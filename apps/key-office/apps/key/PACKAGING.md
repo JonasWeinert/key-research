@@ -3,7 +3,7 @@
 From `apps/key-office`, build the Key shell with `npm run build`. Then run `npm run dist:mac -w @key/electron`: it builds
 the shared PDF/search host with the release profile first
 (`npm run build:backend:release`, about 5 minutes from clean on an M-series Mac,
-seconds when nothing changed) into `apps/key/src-tauri/target/release`.
+seconds when nothing changed) into `target/backend/release`.
 Development runs keep using the debug host (`npm run build:backend`).
 
 The release host is 55 MB instead of 145 MB and much faster: on a 1,000-source

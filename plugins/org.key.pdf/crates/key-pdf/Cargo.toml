@@ -1,0 +1,28 @@
+[package]
+name = "key-pdf"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "org.key.pdf: the PDF engine (PDFium in its own process, rendering, text, search, paper analysis) and the reader's page commands"
+publish = false
+
+# A plugin package's crate (docs/architecture/plugin-packages.md); hosts link it through
+# their generated registration list.
+[workspace]
+
+[dependencies]
+key-plugin = { path = "../../../../crates/key-plugin" }
+key-store = { path = "../../../../crates/key-store" }
+key-pdf-core = { path = "../key-pdf-core" }
+key-pdf-runtime = { path = "../key-pdf-runtime" }
+key-pdfium = { path = "../key-pdfium" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tempfile = "3"
+
+[dev-dependencies]
+# The disable test runs the real kernel over the real manifests (tests/lifecycle.rs).
+key-kernel = { path = "../../../../crates/key-kernel" }
+
+[patch.crates-io]
+pdfium-render = { path = "../../../../vendor/pdfium-render-tile" }

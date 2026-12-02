@@ -8,7 +8,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import * as host from "./test-action-host";
 import { openWebLink } from "../../../../../../plugins/org.key.web/ui/web-search";
-import { browseForPdf } from "./find-pdf";
+import { browseForPdf } from "../../../../../../plugins/org.key.pdf/ui/find-pdf";
 import { openMediaSource } from "../../../../../../plugins/org.key.media/ui/media-open";
 import { toggleWebPanel } from "../../../../../../plugins/org.key.web/ui/web-page-open";
 import { openDocumentFile, openFile } from "./office/open";

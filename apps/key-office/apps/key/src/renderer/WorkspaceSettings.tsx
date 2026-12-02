@@ -20,6 +20,7 @@ import { libraryAction } from "./actions-library";
 import { workspaceAction } from "./actions-workspace";
 import { shellUi } from "./actions-shell";
 import { useSeam } from "./contributions/seams";
+import { usePdfFinder } from "./pdf-finder";
 import type { MetadataLookups } from "../../../../../../plugins/org.key.metadata/ui/api";
 
 /** Bulk indexing on battery: what each choice does, in plain words. */
@@ -326,6 +327,8 @@ function Indexing({ invoke, workspaceId, ws }: { invoke: Invoke; workspaceId: st
   const ownLookups = ws.state?.own.lookups;
   // Looking sources up is org.key.metadata's: its row leaves with it, its choice is kept.
   const metadata = useSeam<MetadataLookups>("org.key.metadata.lookups");
+  // Find PDF is org.key.pdf's: while it is off the switch is off limits and says why.
+  const pdfFinder = usePdfFinder();
   return (
     <>
       <Group title="Indexing" help="settings.search.indexing" footer={message || "Indexing reads each source once so search can find it. Sources you open or scroll to go first."}>
@@ -431,12 +434,16 @@ function Indexing({ invoke, workspaceId, ws }: { invoke: Invoke; workspaceId: st
             </Overridable>
           )}
         </Row>}
-        <Row label="Find PDFs automatically" help="settings.libraries.find-pdf" detail="Look for a free, legal (open-access) PDF when a reference without one is added.">
+        <Row
+          label="Find PDFs automatically"
+          help="settings.libraries.find-pdf"
+          detail={pdfFinder ? "Look for a free, legal (open-access) PDF when a reference without one is added." : "PDF is turned off in Settings › Plugins. Your choice is kept for when it is on again."}
+        >
           <input
             type="checkbox"
             className="kx-switch"
             aria-label="Find PDFs automatically when adding"
-            disabled={!ws.state}
+            disabled={!ws.state || !pdfFinder}
             checked={ws.state?.effective.findPdfOnAdd === true}
             onChange={(e) => void ws.patch({ findPdfOnAdd: e.target.checked })}
           />

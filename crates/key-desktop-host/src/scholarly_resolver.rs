@@ -207,7 +207,7 @@ fn fetch(resource: &str, interactive: bool) -> Result<Value, String> {
     );
     match session.state(resource) {
         Some(ScholarlyMetadataState::Ready(metadata)) => {
-            serde_json::to_value(ScholarlyMetadataDto::from((**metadata).clone()))
+            serde_json::to_value(scholarly_dto((**metadata).clone()))
                 .map_err(|e| e.to_string())
         }
         Some(ScholarlyMetadataState::Failed(error)) => Err(error.clone()),

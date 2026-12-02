@@ -1,0 +1,64 @@
+{
+  "manifestVersion": 1,
+  "id": "org.key.pdf",
+  "name": "PDF",
+  "version": "0.1.0",
+  "publisher": {
+    "id": "org.key",
+    "name": "Key"
+  },
+  "description": "Reads PDFs: rendering, text, find, reading mode and the reader chrome.",
+  "license": "LicenseRef-Key",
+  "layer": "core",
+  "keyApi": "^0.1",
+  "runtime": {
+    "kind": "rust",
+    "crate": "key-pdf"
+  },
+  "scheduling": {
+    "commands": [
+      {
+        "command": "native_open_buffer",
+        "class": "interactive"
+      },
+      {
+        "command": "native_render",
+        "class": "interactive"
+      },
+      {
+        "command": "native_text",
+        "class": "interactive"
+      },
+      {
+        "command": "native_search",
+        "class": "interactive"
+      },
+      {
+        "command": "native_close",
+        "class": "interactive"
+      },
+      {
+        "command": "native_hibernate",
+        "class": "interactive"
+      },
+      {
+        "command": "native_cancel_render"
+      }
+    ]
+  },
+  "owns": {
+    "commands": [
+      "pdf.*"
+    ],
+    "paths": [
+      "apps/key-office/apps/key/src/main/find-pdf-pages.ts"
+    ],
+    "crates": [
+      "key-pdf",
+      "key-pdf-core",
+      "key-pdf-runtime",
+      "key-pdfium",
+      "key-sidecar-store"
+    ]
+  }
+}

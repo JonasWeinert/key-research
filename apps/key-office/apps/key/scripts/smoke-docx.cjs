@@ -32,7 +32,7 @@ const documentXml = (file) => execFileSync("unzip", ["-p", file, "word/document.
 
 (async () => {
   const root = path.resolve(__dirname, "../../../../..");
-  const host = process.env.KEY_OFFICE_HOST_EXECUTABLE ?? path.join(root, "apps/key/src-tauri/target/debug/key-office-host");
+  const host = process.env.KEY_OFFICE_HOST_EXECUTABLE ?? path.join(root, "target/backend/debug/key-office-host");
   if (!existsSync(host)) throw Error(`key-office-host is not built (${host}); run npm run build:backend`);
   const temp = mkdtempSync(path.join(tmpdir(), "key-docx-"));
   const file = path.join(temp, "Essay.docx");

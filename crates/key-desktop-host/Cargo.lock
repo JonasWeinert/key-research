@@ -2561,9 +2561,7 @@ dependencies = [
  "key-metadata",
  "key-models",
  "key-notes",
- "key-pdf-core",
- "key-pdf-runtime",
- "key-pdfium",
+ "key-pdf",
  "key-plugin",
  "key-processing",
  "key-reading",
@@ -2741,6 +2739,20 @@ dependencies = [
  "key-store",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "key-pdf"
+version = "0.1.0"
+dependencies = [
+ "key-pdf-core",
+ "key-pdf-runtime",
+ "key-pdfium",
+ "key-plugin",
+ "key-store",
+ "serde",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

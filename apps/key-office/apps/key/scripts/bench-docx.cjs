@@ -28,7 +28,7 @@ const DECK = opt("--deck", process.env.KEY_DOCX_BENCH_DECK ?? "");
 const ONLY = opt("--only", "");
 const want = (stage) => !ONLY || ONLY.split(",").includes(stage);
 const root = path.resolve(__dirname, "../../../../..");
-const target = path.join(root, "apps/key/src-tauri/target");
+const target = path.join(root, "target/backend");
 const host = process.env.KEY_OFFICE_HOST_EXECUTABLE ?? [path.join(target, "release/key-office-host"), path.join(target, "debug/key-office-host")].find(existsSync);
 if (!host) throw Error("key-office-host is not built (npm run build:backend)");
 

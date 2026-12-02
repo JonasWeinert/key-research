@@ -18,8 +18,7 @@ import { stepJournal, type BatchEdit } from "./library-hygiene";
 import type { ReadingStatus, ReadingUi } from "../../../../../../plugins/org.key.reading/ui/api";
 import type { MetadataLookups } from "../../../../../../plugins/org.key.metadata/ui/api";
 import { libraryChanged, onLibraryChanged } from "./library-nav";
-import { findPdfs, useFindPdfRun, cancelFindPdfs, wantsPdf } from "./find-pdf";
-import { FindPdfResultsList } from "./find-pdf-results";
+import { useFindPdfRun, usePdfFinder } from "./pdf-finder";
 import { copyCitation, copyInTextCitation } from "./item-actions";
 import { useCitationsExport } from "./contributions/citations";
 import { selectionActionsFor, useSelectionActions, type SelectionGroup } from "./selection-actions";
@@ -141,6 +140,8 @@ function LibrarySelection({
   const { notice, setNotice, say, attempt } = useNotice();
   const [newTag, setNewTag] = useState("");
   const pdfRun = useFindPdfRun();
+  // Find PDFs is org.key.pdf's: no button while it is off.
+  const finder = usePdfFinder();
   useSelectionActions();
   const n = ids.length;
   const total = overview?.total ?? n;
@@ -170,12 +171,12 @@ function LibrarySelection({
   // Find PDFs reports its progress here while it runs for this panel.
   const findingHere = useRef(false);
   useEffect(() => {
-    if (findingHere.current && pdfRun?.running) setNotice({ text: `Finding PDFs ${pdfRun.done} of ${pdfRun.total} · ${pdfRun.found} found`, tone: "busy", stop: cancelFindPdfs });
-  }, [pdfRun]);
+    if (findingHere.current && pdfRun?.running) setNotice({ text: `Finding PDFs ${pdfRun.done} of ${pdfRun.total} · ${pdfRun.found} found`, tone: "busy", stop: finder?.cancelFindPdfs });
+  }, [pdfRun]); // eslint-disable-line react-hooks/exhaustive-deps
   const findPdfsHere = async () => {
     findingHere.current = true;
     try {
-      const result = await findPdfs(invoke, workspaceId, loaded);
+      const result = await finder?.findPdfs(invoke, workspaceId, loaded);
       if (result) say(`Found ${plural(result.found, "PDF")} for ${plural(result.total, "source")}`);
       else setNotice(undefined);
     } catch (e) {
@@ -195,6 +196,7 @@ function LibrarySelection({
   const status: ReadingStatus | undefined = overview ? (overview.unread === total ? "unread" : overview.reading === total ? "reading" : overview.read === total ? "read" : undefined) : undefined;
   const editable = definitions.filter((d) => d.type === "text" || d.type === "number" || d.type === "select" || d.type === "boolean");
   // Sources Find PDFs works on: no file, or a saved web page without its PDF yet.
+  const wantsPdf = finder?.wantsPdf ?? (() => false);
   const withoutFile = loaded.length >= total ? loaded.filter(wantsPdf).length : overview ? total - overview.withFile : loaded.filter(wantsPdf).length;
   const registered = (group: SelectionGroup) => selectionActionsFor(ctx, group);
   const actionButtons = (group: SelectionGroup) => selectionActionButtons(ctx, group, attempt);
@@ -366,13 +368,13 @@ function LibrarySelection({
             <section className="kx-selection-section kx-selection-actions" aria-label="Actions">
               <h3>Find and update</h3>
               <div className="kx-selection-buttons">
-                <ActionButton
+                {finder && <ActionButton
                   icon="filePdf"
                   label={withoutFile ? `Find PDFs (${withoutFile.toLocaleString()})` : "Find PDFs"}
                   title={withoutFile ? `Look for open-access PDFs for the ${plural(withoutFile, "source")} without a file` : "Every selected source has its file"}
                   disabled={!withoutFile || !!pdfRun?.running}
                   onClick={() => void findPdfsHere()}
-                />
+                />}
                 {lookups && <ActionButton icon="sync" label="Refresh metadata…" title="Compare with the sources' identifiers and choose what to update" onClick={() => onMetadata(ids)} />}
                 {lookups && <ActionButton
                   icon="globe"
@@ -398,7 +400,7 @@ function LibrarySelection({
                 />}
                 {actionButtons("metadata")}
               </div>
-              <FindPdfResultsList invoke={invoke} workspaceId={workspaceId} />
+              {finder && <finder.FindPdfResultsList invoke={invoke} workspaceId={workspaceId} />}
               <h3>AI</h3>
               <div className="kx-selection-buttons">
                 {registered("ai").length ? actionButtons("ai") : <ActionButton icon="sparkle" label="Fill with AI…" title="Fill a property with AI or a rule" onClick={() => onFill(loaded)} />}
