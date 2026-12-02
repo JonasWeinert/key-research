@@ -808,8 +808,8 @@ pause there. The Update metadata sheet is as tall as what it lists (its frame ha
 
 The models search and PDF analysis run on this Mac (the search, reader search and PDF layout
 models) are kept by a kernel service, as safe HTTP is: `crates/key-models`, owned by
-`org.key.kernel` (`owns.crates`). Search (`key-embed`, `key-semantic-search`) and PDF analysis
-(the host's layout helper and indexer) find, request, download and load their models through it
+`org.key.kernel` (`owns.crates`). Search (`key-embed`) and PDF analysis
+(org.key.pdf's layout helper and the indexer) find, request, download and load their models through it
 and read its progress; nothing of it belongs to a plugin that can be turned off.
 
 - **Scheduling.** A download the store starts by itself (on first need, or a retry) runs through
@@ -894,15 +894,22 @@ tests are `tests/`.
 draws in and its frame, `ui.content.setFrame`; files, dialogs, printing). The engine is a library
 (PDFium and Key's code over it) and lives in the package. It runs as before in a helper process
 (`--key-interactive-pdf-helper`, started by the host binary: `NativePlugin.helper`, new in
-key-plugin, lets a package claim its own helper argument) and the extraction helper
-(`--key-preprocess-helper INPUT OUTPUT`) now writes a sidecar that the host imports into the
-library (`import_native_extraction`), instead of writing the library itself.
+key-plugin, lets a package claim its own helper argument). The layout helper is the package's
+too (2026-12-02): `crates/key-pdf/src/layout.rs` answers `--key-layout-helper INPUT OUTPUT
+[--model PATH]` (a document's blocks, pages and Markdown as key-reflow's `Layout`) and
+`--key-layout-regions` (the layout model alone on some pages, for reading mode), over
+`crates/opendataloader-pdf-rs` (moved from `crates/`, still its own workspace, excluded from the
+root; the layout model's ONNX runtime is its `onnx` feature). The host starts it from its own
+executable and supervises it (`crates/key-desktop-host/src/layout_helper.rs`, key-scheduler's
+`helper::supervise`: a stall or the 10-minute limit ends it, background analysis is frozen while
+the person reads); search reaches it through the `pdf.text` seam. The older extraction helper
+(`--key-preprocess-helper`, `import_native_extraction`) went with key-processing (§29).
 
 **Seams.** The engine's shapes are key-store's (`key_store::pdf`: the page, text, search and
 analysis DTOs, `EngineRequest`/`EngineReply` and their frame). The host reaches the engine through
 the package's `pdf_engine` command (`key_plugin::Plugins::call`, new: bytes in, JSON or bytes out;
 `crates/key-desktop-host/src/pdf_engine.rs`): the reader's companion (references, analysis),
-disposable and web PDFs, reflow, the legacy library's extraction and search's fallback text all
+disposable and web PDFs, reflow and search's fallback text all
 ask it. Search indexes PDFs with its own layout analysis and asks the engine only for that
 fallback; review's full texts and marks, metadata's PDF address, access, the reading list's page
 progress, media and notes embeds and the extension's PDF capture reach PDF through the library's
@@ -936,7 +943,7 @@ off. Main's Find PDF pages (`main/find-pdf-pages.ts`) stay in the app, owned by 
 (`owns.paths`), until a seam takes them out of `main/index.ts` (tracker.md).
 Tests: `crates/key-pdf/tests/lifecycle.rs` (kernel and host),
 `tests/host.rs` (over the real host: page commands through the package, refused while off, the
-extraction sidecar), `tests/disable.test.tsx` (renderer).
+stored analysis read back), `tests/disable.test.tsx` (renderer).
 
 ## 29. org.key.search (core)
 
@@ -972,9 +979,54 @@ keeps its id, owned by search now).
   `crates/key-reflow` (with the `Layout` shapes), because reading mode and saved web pages need them
   while Search is off. A note's links (`note_links`, `parse_href`, the note fences) moved to
   key-store (`note_links.rs`), so links and backlinks are recorded while Search is off.
-  `key-processing`, `opendataloader-pdf-rs` and `key-semantic-search` (the older native semantic
-  pipeline behind `semantic_*`, `preprocess_*` and `global_search`) stay in `crates/`, still owned
-  by search (`owns.crates`).
+- **The older pipeline, retired (2026-12-02, the user's call).** `key-semantic-search`
+  (Frankensearch keyword and vector index, its own chunking, embedder and native analysis) and
+  `key-processing` (its job runner, helper processes and memory-pressure limits) are deleted;
+  `opendataloader-pdf-rs` moved to org.key.pdf (§28). Where each part lives now:
+  - *The library's passage search* (`global_search`, `global_search_page`, LibraryHome's and
+    Search everything's hits in `main/workspaces.ts`) is this package's
+    (`crates/key-search/src/library_search.rs`): key-store's keyword and vector passages ranked
+    together (`Store::search`), flattened into the older hit shape (`id`, `documentId`,
+    `documentHash`, `documentTitle`, `page`, `text`, `targetText`, `score`, plus `snippet`),
+    filtered as before (project through the `library.search` seam's new `projectHashes`,
+    hashes, Trash, years, author, tag, collection, highlights, properties, status, details),
+    paged 30 at a time for five minutes, up to 1,000. Refused while Search is off. Quoted text
+    now ranks passages with the phrase as written first (key-store `fts_phrases`), and the
+    keyword index has stems as the older engine did (key-store `stem.rs`, Snowball through
+    `rust-stemmers`, MIT): `chunks_stem` and `sources_stem` beside `chunks_fts` and
+    `sources_fts`, in the source's `language` when known, else the language its text reads as;
+    a query matches in English and in its own language. The words as written and the stems are
+    two keyword lists fused by rank (stems at half weight), so "medics" still beats "medical".
+    A metadata lift is scaled by the share of the query the fields have (squared), and a hit's
+    breadth credit counts its best ten passages. On the 39-query comparison every category
+    matches or beats the older engine with the layout model on and off (MRR 0.96 and 0.95
+    against 0.86; semantic 1.00 as before). Older libraries get the stems from the indexer's
+    idle loop (`Store::backfill_stems`, meta `stemIndex`).
+  - *The document list* (`semantic_library`, `semantic_library_page`,
+    `library_removed_documents`, `library.document.list`) keeps its names and shape and is the
+    host's (`legacy_library.rs`), read from key-store's sources, Search on or off: the status is
+    key-store's index status (`ready` → `indexed`, `missing` → `needs_source`, and so on).
+  - *Older documents* (key-library's `library.sqlite3` and `sources/`) are adopted into
+    key-store once per workspace (`legacy-documents-adopted`): the managed PDF linked in place,
+    title, year, authors, tags, collections, properties and the Trash carried over, origin
+    `legacy-library`. A PDF opened by bytes, a project folder's scan, the companion and
+    processing control adopt theirs at once. Search then indexes them like any PDF. A removed
+    document goes to the Trash (never on the Library page); one whose PDF is not there comes
+    over in the library's missing-file state (linked where its managed copy belongs, `missing`,
+    "The linked file was moved or deleted") and is read once the PDF is back.
+  - *The old index goes* once Search has settled every adopted document (checked every
+    minute): Frankensearch's folder, its generations and publications and the passage
+    embeddings (key-library `retire.rs`, event `frankensearch-retired`). PDFs, records,
+    annotations, passages and blocks stay.
+  - *Background work* is the kernel scheduler's: the companion analysis and the reference
+    lookups run on `key_scheduler::queue::WorkQueue` (a cap, dedupe by document and stage, the
+    document the person opened first, aging, a panic caught per job), each job in a ledger slot
+    (`scheduler_host::background`: memory and thermal pressure, a paused plugin). Reading
+    (`processing_interaction`, kept) holds background queues back and freezes background
+    layout helpers (`Live::reading`, `key_store::priority::reading`). The old 384 MB-per-worker
+    and CPU-load limits are replaced by the ledger's pressure policy.
+  - *Gone with no caller:* `preprocess_paper`, `preprocess_paper_disposable` and the
+    `semanticOnnx` flag. `library_prioritize` and `processing_interaction` stay as names.
 - **Seams it uses.** The host lends it `pdf.text` (`crates/key-desktop-host/src/search.rs`: a PDF's
   page text and document info from the engine (`pdf_engine`), the layout helper with its live
   progress, a document's text from the office engine) and `library.search` (`find`: the search

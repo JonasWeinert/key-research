@@ -20,12 +20,13 @@ use key_store::{SearchQuery, Store};
 use serde_json::{Value as Json, json};
 use std::sync::Arc;
 
+mod library_search;
 mod text;
 
 key_plugin::register! {
     id: "org.key.search",
     manifest: "../../../manifest.json",
-    commands: ["store_search", "store_find", "store_index_", "store_analysis", "store_analysis_options", "store_markdown", "store_reanalyze", "search_"],
+    commands: ["store_search", "store_find", "store_index_", "store_analysis", "store_analysis_options", "store_markdown", "store_reanalyze", "search_", "global_search", "global_search_page"],
     start: Search::start,
     actions: {
         "library.find" => "store_find",
@@ -49,6 +50,8 @@ pub struct Search {
     indexer: Indexer,
     /// The host's `library.search` seam.
     library: Option<Service>,
+    /// `global_search_page`'s kept searches.
+    sessions: library_search::Sessions,
 }
 
 impl Search {
@@ -62,7 +65,7 @@ impl Search {
         let indexer = Indexer::start(store.clone(), key_embed::ModelDir::from_env(), Arc::new(text::SeamText(text)));
         // The app turns the layout model off through the environment (Settings).
         indexer.set_layout_model(std::env::var("KEY_LAYOUT_MODEL_ENABLED").map_or(true, |v| v != "0"));
-        Self { store, indexer, library }
+        Self { store, indexer, library, sessions: Default::default() }
     }
 
     fn library(&self, method: &str, args: &Json) -> Result<Json, String> {
@@ -100,6 +103,21 @@ impl Search {
                 let full = query.phase.as_deref() != Some("titles") && !query.titles_only;
                 let vector = if full { self.vector(query.text.trim()) } else { None };
                 self.library("find", &json!({ "query": args, "vector": vector }))
+            })(),
+            // The library's passage search under its older names (library_search.rs).
+            "global_search" | "global_search_page" => (|| {
+                let text: String = arg(args, "query")?;
+                let filter: library_search::Filter = arg::<Option<library_search::Filter>>(args, "filter")?.unwrap_or_default();
+                let projects = |project: &str| -> Result<Vec<String>, String> {
+                    serde_json::from_value(self.library("projectHashes", &json!({ "projectId": project }))?).map_err(|e| e.to_string())
+                };
+                let run = |limit: usize| library_search::search(&self.store, &text, &filter, limit, self.vector(text.trim()).as_deref(), &projects);
+                if command == "global_search" {
+                    let limit = arg::<Option<usize>>(args, "limit")?.unwrap_or(20).clamp(1, 100);
+                    return json(run(limit)?);
+                }
+                let cursor: Option<String> = arg(args, "cursor")?;
+                json(self.sessions.page(cursor.as_deref(), || run(library_search::PAGED_LIMIT))?)
             })(),
             "search_index_status" => (|| {
                 let mut status = self.library("status", &Json::Null)?;

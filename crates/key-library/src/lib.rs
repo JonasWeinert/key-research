@@ -17,6 +17,8 @@ pub use metadata::*;
 mod scholarly;
 pub use scholarly::ScholarlyCacheEntry;
 mod import;
+mod retire;
+pub use retire::{RETIRED, Retired};
 pub use import::{Imports, SourceInfo, file_hash};
 // Canonical, content-addressed library. Search indexes are derived artifacts.
 use rusqlite::{Connection, OptionalExtension, params};

@@ -18,8 +18,10 @@
 //! signals and blocking background permits.
 pub mod activity;
 pub mod first_party;
+pub mod helper;
 pub mod lifecycle;
 pub mod live;
+pub mod queue;
 pub mod signals;
 pub mod tasks;
 pub mod usage;
@@ -152,11 +154,21 @@ pub struct Scheduler {
     pub(crate) virtual_time: u64,
     /// Test mode's cadence (`set_test_cadence`), else none.
     pub(crate) test_cadence: Option<Ms>,
+    /// The person's last burst of reading (first and last input in it), from
+    /// [`Scheduler::mark_interaction`].
+    pub(crate) interaction: Option<(Ms, Ms)>,
 }
+
+/// Input this close together is one burst of reading.
+pub const INTERACTION_GAP_MS: Ms = 750;
+/// Background work waits until the reader has been still this long…
+pub const INTERACTION_QUIET_MS: Ms = 500;
+/// …or has kept going this long (a long scroll does not starve indexing).
+pub const INTERACTION_BURST_MS: Ms = 5_000;
 
 impl Scheduler {
     pub fn new(policy: Policy) -> Self {
-        Self { policy, signals: Signals::default(), accounts: BTreeMap::new(), tasks: BTreeMap::new(), next_task: 1, virtual_time: 0, test_cadence: None }
+        Self { policy, signals: Signals::default(), accounts: BTreeMap::new(), tasks: BTreeMap::new(), next_task: 1, virtual_time: 0, test_cadence: None, interaction: None }
     }
 
     /// For test mode only (the kernel takes it only there, `KEY_SCHEDULER_TEST_CADENCE_MS`):
@@ -225,6 +237,20 @@ impl Scheduler {
     /// background work over the new limit.
     pub fn set_signals(&mut self, signals: Signals) {
         self.signals = signals;
+    }
+
+    /// The person scrolled, zoomed or turned a page in a reader. While they keep at it (input
+    /// less than [`INTERACTION_QUIET_MS`] ago, in a burst shorter than [`INTERACTION_BURST_MS`])
+    /// no background or idle work starts and running work is asked to yield
+    /// ([`Scheduler::preemptions`]); what the user asked for runs as before.
+    pub fn mark_interaction(&mut self, now: Ms) {
+        let first = self.interaction.filter(|(_, last)| now.saturating_sub(*last) < INTERACTION_GAP_MS).map_or(now, |(first, _)| first);
+        self.interaction = Some((first, now));
+    }
+
+    /// Whether the person is reading now (see [`Scheduler::mark_interaction`]).
+    pub fn reading(&self, now: Ms) -> bool {
+        self.interaction.is_some_and(|(first, last)| now.saturating_sub(last) < INTERACTION_QUIET_MS && now.saturating_sub(first) < INTERACTION_BURST_MS)
     }
 
     /// The plugin a call to `action` belongs to.

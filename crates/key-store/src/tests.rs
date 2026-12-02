@@ -50,6 +50,68 @@ fn stores_bibliographic_fields_properties_and_collections() {
 }
 
 #[test]
+fn quoted_phrases_rank_passages_that_have_them_as_written_first() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    let unit_text = store.insert_source(input(json!({"kind": "pdf", "title": "Ward outcomes"}))).unwrap();
+    let scattered = store.insert_source(input(json!({"kind": "pdf", "title": "Care homes"}))).unwrap();
+    store
+        .replace_chunks(&unit_text.id, &[ChunkInput { page: Some(1), text: "Patients in the intensive care unit were followed.".into(), embedding: Some(unit(0)), ..Default::default() }])
+        .unwrap();
+    store
+        .replace_chunks(&scattered.id, &[ChunkInput { page: Some(1), text: "Intensive training helps every care home unit.".into(), embedding: Some(unit(1)), ..Default::default() }])
+        .unwrap();
+    // Unquoted, the query vector next to the scattered words wins; quoted, the passage with
+    // the phrase comes first, and the other still follows.
+    let loose = store.search(&SearchQuery { text: "intensive care unit".into(), ..Default::default() }, Some(&unit(1))).unwrap();
+    assert_eq!(loose.hits[0].source_id, scattered.id);
+    for vector in [None, Some(unit(1))] {
+        let exact = store.search(&SearchQuery { text: "\"intensive care unit\"".into(), ..Default::default() }, vector.as_deref()).unwrap();
+        assert_eq!(exact.hits.iter().map(|h| h.source_id.as_str()).collect::<Vec<_>>(), [unit_text.id.as_str(), scattered.id.as_str()]);
+    }
+    // Function words count inside quotes; an unclosed quote is plain words.
+    assert_eq!(fts_phrases("\"time on the ground\" gait"), Some("\"time on the ground\"".into()));
+    assert_eq!(fts_phrases("\"a\" and \"b c\""), Some("\"a\" AND \"b c\"".into()));
+    assert_eq!(fts_phrases("open \"quote"), None);
+}
+
+#[test]
+fn words_find_their_other_forms_in_the_passages_language() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    let icu = store.insert_source(input(json!({"kind": "pdf", "title": "Intensive care outcomes"}))).unwrap();
+    let falls = store.insert_source(input(json!({"kind": "pdf", "title": "Stürze im Pflegeheim", "language": "de"}))).unwrap();
+    store
+        .replace_chunks(&icu.id, &[ChunkInput { page: Some(1), text: "The prediction of mortality in an intensive care unit.".into(), ..Default::default() }])
+        .unwrap();
+    store
+        .replace_chunks(&falls.id, &[ChunkInput { page: Some(1), text: "Die Bewohnerinnen der Pflegeheime stürzten häufiger.".into(), ..Default::default() }])
+        .unwrap();
+    // "predicting" meets "prediction"; the snippet marks the word as written.
+    let found = store.search(&SearchQuery { text: "predicting deaths".into(), ..Default::default() }, None).unwrap();
+    assert_eq!(found.hits[0].source_id, icu.id);
+    assert!(found.hits[0].passages[0].snippet.contains("[[prediction]]"), "{}", found.hits[0].passages[0].snippet);
+    // German forms meet under German stems ("Pflegeheim" and "Pflegeheime", "stürzten" and "stürzen").
+    let found = store.search(&SearchQuery { text: "stürzen im Pflegeheim".into(), ..Default::default() }, None).unwrap();
+    assert_eq!(found.hits[0].source_id, falls.id);
+    assert!(!found.hits[0].passages.is_empty());
+
+    // A library from before the stems finds them once they are filled in.
+    store
+        .plugin_tables(|db| db.execute_batch("DELETE FROM chunks_stem; DELETE FROM sources_stem; DELETE FROM meta WHERE key = 'stemIndex';").map_err(e))
+        .unwrap();
+    let before = store.search(&SearchQuery { text: "predicting".into(), ..Default::default() }, None).unwrap();
+    assert!(before.hits.is_empty());
+    while !store.backfill_stems(1).unwrap() {}
+    assert!(store.backfill_stems(1).unwrap());
+    let after = store.search(&SearchQuery { text: "predicting".into(), ..Default::default() }, None).unwrap();
+    assert_eq!(after.hits[0].source_id, icu.id);
+    // Removing passages removes their stems.
+    store.replace_chunks(&icu.id, &[]).unwrap();
+    assert!(store.search(&SearchQuery { text: "predicting".into(), ..Default::default() }, None).unwrap().hits.is_empty());
+}
+
+#[test]
 fn hybrid_search_fuses_keyword_and_vector_passages() {
     let dir = tempfile::tempdir().unwrap();
     let store = Store::open(dir.path()).unwrap();

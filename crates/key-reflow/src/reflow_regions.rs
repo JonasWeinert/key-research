@@ -19,6 +19,14 @@ pub struct Region {
     pub rect: [u16; 4],
 }
 
+/// One page's figures and tables as the layout helper hands them over (one JSON line per page,
+/// zero-based page; org.key.pdf's `--key-layout-regions`).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct FoundRegions {
+    pub page: i64,
+    pub regions: Vec<Region>,
+}
+
 /// The regions found so far for one PDF, and which pages were analysed.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

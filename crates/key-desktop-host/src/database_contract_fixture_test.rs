@@ -23,7 +23,7 @@ fn database_contract_fixtures_match_dispatch() {
     };
     let created = call("store_database_create", serde_json::json!({"title":"Fixture"}));
     let id = created["id"].as_str().unwrap();
-    let page = host.search.library().save_record(None, "page", "Subject", &serde_json::json!({}), "", None).unwrap();
+    let page = host.legacy.save_record(None, "page", "Subject", &serde_json::json!({}), "", None).unwrap();
     host.library.store.save_property_definition("Score", &serde_json::json!({"type":"number"})).unwrap();
     let open = call("store_database_open", serde_json::json!({"databaseId":id}));
     let setup = call("store_database_apply", serde_json::json!({"databaseId":id,"baseRevision":open["revision"],"ops":[

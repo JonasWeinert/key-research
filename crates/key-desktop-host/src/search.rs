@@ -258,6 +258,13 @@ pub fn library_seam(search: Arc<LibrarySearch>) -> Service {
             search.find(&query, vector.as_deref()).map_err(ServiceError::from)
         }
         "status" => search.library.status_parts().map_err(ServiceError::from),
+        // A project's documents by content hash (the older library keeps project membership),
+        // for the library's search narrowed to a project (`global_search*`).
+        "projectHashes" => {
+            let project = args["projectId"].as_str().ok_or_else(|| ServiceError::from("Name a project".to_string()))?;
+            let hashes = super::legacy_library::project_hashes(&search.pages, project).map_err(ServiceError::from)?;
+            Ok(Json::from(hashes.into_iter().collect::<Vec<_>>()))
+        }
         "focusReferences" => {
             let id = args["id"].as_str().ok_or_else(|| ServiceError::from("Name a source".to_string()))?;
             search.library.references.focus(id);

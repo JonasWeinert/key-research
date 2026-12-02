@@ -159,9 +159,11 @@ fn parse_marker(text: &str) -> Option<Marker> {
 
 fn alpha_ordinal(value: &str) -> Option<usize> {
     if value.len() == 1 {
+        // Only a letter is an alphabetic ordinal (a digit or a bracket underflowed here).
         return value
             .bytes()
             .next()
+            .filter(u8::is_ascii_alphabetic)
             .map(|b| (b.to_ascii_lowercase() - b'a' + 1) as usize);
     }
     None

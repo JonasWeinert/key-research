@@ -66,8 +66,11 @@ impl PdfText for SeamText {
             return Ok(None);
         }
         // The helper reports per page to the host; its progress is read here while it runs.
+        // The call keeps this job's priority class (bulk indexing is background work: its helper
+        // is lowered, and frozen while the person reads); a new thread would be foreground.
+        let class = key_store::priority::current();
         let layout = std::thread::scope(|scope| {
-            let running = scope.spawn(|| self.call("layout", json!({ "path": path, "model": model })));
+            let running = scope.spawn(|| key_store::priority::with_class(class, || self.call("layout", json!({ "path": path, "model": model }))));
             while !running.is_finished() {
                 std::thread::sleep(Duration::from_millis(200));
                 if let Ok(found) = self.call("layoutProgress", json!({ "path": path }))
@@ -107,5 +110,31 @@ impl PdfText for SeamText {
             return Ok(None);
         }
         serde_json::from_value(text).map(Some).map_err(|e| e.to_string())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use key_store::priority::{Class, current, with_class};
+    use std::sync::{Arc, Mutex};
+
+    #[test]
+    fn the_layout_call_keeps_the_jobs_priority_class() {
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let record = seen.clone();
+        let seam: Service = Arc::new(move |method: &str, _: &Json| {
+            if method == "layout" {
+                record.lock().unwrap().push(current());
+                return Ok(Json::Null);
+            }
+            Ok(json!({}))
+        });
+        let text = SeamText(Some(seam));
+        for class in [Class::Background, Class::Foreground] {
+            with_class(class, || text.layout(Path::new("/x.pdf"), "h", true)).unwrap();
+        }
+        // Bulk indexing's helper stays background (lowered, frozen while the person reads).
+        assert_eq!(*seen.lock().unwrap(), [Class::Background, Class::Foreground]);
     }
 }

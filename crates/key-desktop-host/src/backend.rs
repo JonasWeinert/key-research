@@ -56,6 +56,8 @@ mod web_reflow_commands;
 mod power;
 #[path = "scheduler_host.rs"]
 pub(crate) mod scheduler_host;
+#[path = "legacy_library.rs"]
+pub(crate) mod legacy_library;
 // std-B: citation searching, AI use and audit, conduct checks, extraction pilots, contacts.
 use crate::ipc;
 use crate::ipc::{HostState, Output, arg, json_output};
@@ -63,19 +65,14 @@ use crate::ipc::{HostState, Output, arg, json_output};
 use key_store::pdf::{EngineReply as Reply, EngineRequest as Request, *};
 use pdf_engine::NativePdfService;
 use key_reference::{
-    ReferenceExecutor, ReferenceExecutorConfig, ScholarlyFetcher, ScholarlyMetadata,
-    ScholarlyMetadataState, ScholarlySession, detect_doi,
-};
-pub use key_semantic_search::maybe_run_helper as maybe_run_semantic_helper;
-use key_semantic_search::{
-    SemanticDocumentDto, SemanticLibraryDocument, SemanticSearchHitDto, SemanticSearchService,
+    ScholarlyFetcher, ScholarlyMetadata,
+    ScholarlyMetadataState, ScholarlySession,
 };
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::{
-    collections::{HashMap, HashSet},
+    collections::HashMap,
     env,
-    fs::File,
     path::{Path, PathBuf},
     process::Command,
     sync::{
@@ -102,7 +99,8 @@ struct CompanionSnapshotDto {
     stage: String,
     document: DocumentDto,
     analysis: Option<PaperPreprocessingDto>,
-    semantic: Option<SemanticDocumentDto>,
+    /// Always empty: the native semantic pipeline that filled it was retired (§29).
+    semantic: Option<serde_json::Value>,
     document_hash: String,
     semantic_status: String,
     semantic_completed: usize,
@@ -122,7 +120,8 @@ struct CompanionRecord {
     stage: String,
     document: DocumentDto,
     analysis: Option<PaperPreprocessingDto>,
-    semantic: Option<SemanticDocumentDto>,
+    /// Always empty: the native semantic pipeline that filled it was retired (§29).
+    semantic: Option<serde_json::Value>,
     document_hash: String,
     semantic_status: String,
     semantic_completed: usize,
@@ -197,7 +196,6 @@ trait CompanionStorage: Send + Sync {
         analysis: PaperPreprocessingDto,
         text_pages: Vec<TextPageDto>,
     ) -> bool;
-    fn install_semantic_analysis(&self, id: &str, generation: u64) -> bool;
     fn update_reference(
         &self,
         id: &str,
@@ -385,25 +383,6 @@ impl CompanionStorage for MemoryCompanionStorage {
         true
     }
 
-    fn install_semantic_analysis(&self, id: &str, generation: u64) -> bool {
-        let Ok(mut records) = self.records.lock() else {
-            return false;
-        };
-        let Some(record) = records
-            .get_mut(id)
-            .filter(|record| record.generation == generation)
-        else {
-            return false;
-        };
-        // Search passages and geometry are persisted once, never copied into progress polls.
-        record.semantic = None;
-        record.semantic_status = "ready".to_owned();
-        record.semantic_completed = record.semantic_total;
-        record.semantic_error = None;
-        record.revision += 1;
-        true
-    }
-
     fn update_reference(
         &self,
         id: &str,
@@ -508,14 +487,42 @@ impl Default for CompanionStore {
     }
 }
 
-fn enrichment_scheduler() -> &'static key_processing::Scheduler {
-    static SCHEDULER: OnceLock<key_processing::Scheduler> = OnceLock::new();
-    SCHEDULER.get_or_init(|| key_processing::Scheduler::new(1))
+/// A work queue in the kernel scheduler's ledger, its background jobs booked to `plugin`
+/// (key-scheduler's `queue`): a cap, one job per document and stage, the opened document first,
+/// background work waiting while the person reads and under memory or thermal pressure.
+pub(crate) struct Booked {
+    queue: key_scheduler::queue::WorkQueue,
+    plugin: &'static str,
+}
+impl Booked {
+    fn new(name: &str, workers: usize, plugin: &'static str) -> Self {
+        let gate: key_scheduler::queue::Gate = Arc::new(|| !scheduler_host::reading());
+        let slot: key_scheduler::queue::Slot = Arc::new(|plugin: &str, task| scheduler_host::background(plugin, task));
+        Self { queue: key_scheduler::queue::WorkQueue::new(name, workers, gate, slot), plugin }
+    }
+    pub(crate) fn submit(&self, document: String, stage: &str, priority: i64, task: impl FnOnce() + Send + 'static) {
+        self.queue.submit(self.plugin, &document, stage, priority, task);
+    }
+    pub(crate) fn prioritize(&self, document: &str) {
+        self.queue.prioritize(document);
+    }
+    fn is_idle(&self) -> bool {
+        self.queue.is_idle()
+    }
 }
 
-fn processing_scheduler() -> &'static key_processing::Scheduler {
-    static SCHEDULER: OnceLock<key_processing::Scheduler> = OnceLock::new();
-    SCHEDULER.get_or_init(|| key_processing::Scheduler::new(2))
+/// Reference lookups for a reader's analysis and the scholarly cache's refreshes
+/// (org.key.metadata's), one at a time.
+fn enrichment_scheduler() -> &'static Booked {
+    static QUEUE: OnceLock<Booked> = OnceLock::new();
+    QUEUE.get_or_init(|| Booked::new("key-reference-lookups", 1, "org.key.metadata"))
+}
+
+/// The reader's analysis of an opened PDF (references and citations, org.key.pdf's engine in
+/// its own helper process), at most two at once.
+fn analysis_scheduler() -> &'static Booked {
+    static QUEUE: OnceLock<Booked> = OnceLock::new();
+    QUEUE.get_or_init(|| Booked::new("key-reader-analysis", 2, "org.key.pdf"))
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -528,366 +535,10 @@ struct BenchmarkSidecarDto {
     elapsed_ms: f64,
 }
 
-async fn preprocess_paper(
-    service: HostState<'_, NativePdfService>,
-    id: String,
-    bytes: Vec<u8>,
-) -> Result<PaperPreprocessingDto, String> {
-    let service = service.inner().clone();
-    tokio::task::spawn_blocking(move || {
-        match service.send(Request::Preprocess { id }, bytes)? {
-            Reply::Preprocessing(mut analysis) => {
-                let started = Instant::now();
-                enrich_reference_metadata(&mut analysis.references);
-                analysis.processing_ms += started.elapsed().as_secs_f64() * 1_000.0;
-                Ok(analysis)
-            }
-            _ => Err("paper preprocessor returned an unexpected reply".to_owned()),
-        }
-    })
-    .await
-    .map_err(|error| error.to_string())?
-}
-
-async fn preprocess_paper_disposable(
-    search: HostState<'_, SemanticSearchService>,
-    store: HostState<'_, CompanionStore>,
-    id: String,
-    bytes: Vec<u8>,
-    include_text: Option<bool>,
-) -> Result<serde_json::Value, String> {
-    let library = search.library().clone();
-    let store = store.inner().clone();
-    tokio::task::spawn_blocking(move || {
-        let hash = sha256_hex(&bytes);
-        let mut sidecar = load_or_create_disposable_sidecar(&id, bytes)?;
-        library.register(
-            &hash,
-            sidecar.analysis.document.title.as_deref().unwrap_or("PDF"),
-            sidecar.analysis.document.pages.len(),
-        )?;
-        enrich_reference_metadata(&mut sidecar.analysis.references);
-        let text_pages = sidecar.text_pages;
-        let has_native_text = !text_pages.is_empty();
-        let generation = store
-            .storage
-            .begin(id.clone(), sidecar.analysis.document.clone());
-        store.storage.set_document_hash(&id, generation, hash);
-        store.storage.install_local_analysis(
-            &id,
-            generation,
-            sidecar.analysis.clone(),
-            text_pages.clone(),
-        );
-        store.storage.finish(&id, generation);
-        Ok(serde_json::json!({
-            "analysis": sidecar.analysis,
-            "textPages": if include_text == Some(false) {
-                Vec::<TextPageDto>::new()
-            } else {
-                text_pages
-            },
-            "hasNativeText": has_native_text,
-        }))
-    })
-    .await
-    .map_err(|error| error.to_string())?
-}
-
-fn load_or_create_disposable_sidecar(
-    _id: &str,
-    bytes: Vec<u8>,
-) -> Result<DiskPreprocessingSidecar, String> {
-    let cache_key = format!("pdfium-v4-{}", sha256_hex(&bytes));
-    let directory = env::temp_dir().join("key-sidecars").join("interactive");
-    std::fs::create_dir_all(&directory)
-        .map_err(|error| format!("failed to create {}: {error}", directory.display()))?;
-    let input = directory.join(format!("{cache_key}.pdf"));
-    let output = directory.join(format!("{cache_key}.json"));
-
-    if !output.exists() {
-        std::fs::write(&input, bytes)
-            .map_err(|error| format!("failed to write {}: {error}", input.display()))?;
-        let helper = Command::new(env::current_exe().map_err(|error| error.to_string())?)
-            .arg("--key-preprocess-helper")
-            .arg(&input)
-            .arg(&output)
-            .output()
-            .map_err(|error| format!("failed to launch preprocessing helper: {error}"))?;
-        let _ = std::fs::remove_file(&input);
-        if !helper.status.success() {
-            let detail = String::from_utf8_lossy(&helper.stderr).trim().to_owned();
-            return Err(if detail.is_empty() {
-                format!("preprocessing helper exited with {}", helper.status)
-            } else {
-                format!(
-                    "preprocessing helper exited with {}: {detail}",
-                    helper.status
-                )
-            });
-        }
-    }
-
-    let sidecar = std::fs::read(&output)
-        .map_err(|error| format!("failed to read {}: {error}", output.display()))?;
-    serde_json::from_slice(&sidecar)
-        .map_err(|error| format!("invalid PDFium preprocessing sidecar: {error}"))
-}
-
-fn load_or_create_semantic_sidecar(
-    search: &SemanticSearchService,
-    document_hash: &str,
-    input: &Path,
-    onnx_enabled: bool,
-) -> Result<key_semantic_search::PreparedChunks, String> {
-    if let Some(chunks) =
-        search.prepare_cached_chunks(document_hash, document_hash, onnx_enabled)?
-    {
-        return Ok(chunks);
-    }
-    search.library().verify_source(document_hash)?;
-    let output = tempfile::NamedTempFile::new().map_err(|e| e.to_string())?;
-    let mut helper = Command::new(env::current_exe().map_err(|e| e.to_string())?);
-    helper
-        .arg("--key-semantic-helper")
-        .arg(input)
-        .arg(output.path())
-        .arg("--hash")
-        .arg(document_hash)
-        .arg("--library")
-        .arg(search.library().root())
-        .arg("--canonical");
-    if onnx_enabled {
-        helper.arg("--onnx");
-    }
-    key_processing::run_helper(
-        helper,
-        search.library(),
-        document_hash,
-        "semantic-extraction",
-    )?;
-    search
-        .prepare_cached_chunks(document_hash, document_hash, onnx_enabled)?
-        .ok_or_else(|| "Semantic helper did not publish all pages".into())
-}
-
 fn sha256_hex(bytes: &[u8]) -> String {
     let mut hasher = Sha256::new();
     hasher.update(bytes);
     format!("{:x}", hasher.finalize())
-}
-
-fn schedule_semantic_analysis(
-    semantic_store: CompanionStore,
-    search: SemanticSearchService,
-    semantic_id: String,
-    generation: u64,
-    semantic_source: PathBuf,
-    onnx_enabled: bool,
-) {
-    processing_scheduler().submit(semantic_id.clone(), "semantic", 0, move || {
-            if !matches!(
-                semantic_store.storage.snapshot(&semantic_id),
-                Ok(snapshot) if snapshot.generation == generation
-            ) {
-                return;
-            }
-            let document_hash = semantic_id.clone();
-            if search.library().is_paused(&document_hash).unwrap_or(true) { return; }
-            let _ = search.set_document_progress(&document_hash,"processing",0,0,None);
-            semantic_store.storage.set_semantic_progress(
-                &semantic_id,
-                generation,
-                "processing",
-                0,
-                0,
-            );
-            let extraction=load_or_create_semantic_sidecar(&search,&document_hash,&semantic_source,onnx_enabled);
-            match extraction {
-                Ok(chunks) => {
-                    if !matches!(semantic_store.storage.snapshot(&semantic_id),Ok(s) if s.generation==generation) {return;}
-                    if chunks.is_empty() {
-                        let _=search.set_document_progress(&document_hash,"no_text",0,0,None);
-                        semantic_store.storage.set_semantic_progress(&semantic_id,generation,"no_text",0,0);
-                        return;
-                    }
-                    semantic_store.storage.set_semantic_progress(
-                        &semantic_id,
-                        generation,
-                        "indexing",
-                        0,
-                        chunks.len(),
-                    );
-                    let progress_store = semantic_store.storage.clone();
-                    let progress_id = semantic_id.clone();
-                    let progress = std::sync::Arc::new(move |completed, total| {
-                        progress_store.set_semantic_progress(
-                            &progress_id,
-                            generation,
-                            "indexing",
-                            completed,
-                            total,
-                        );
-                    });
-                    match search.index_document(chunks, progress) {
-                        Ok(stats) => {
-                            if let Ok(stats) = serde_json::to_string(&stats) {
-                                eprintln!("[key-semantic-index-stats] {stats}");
-                            }
-                        }
-                        Err(error) => {
-                            if error == key_processing::YIELDED_TO_READER {
-                                let _ = search.set_document_progress(&document_hash, "queued", 0, 0, None);
-                                semantic_store.storage.set_semantic_progress(&semantic_id, generation, "queued", 0, 0);
-                                schedule_semantic_analysis(semantic_store, search, semantic_id, generation, semantic_source, onnx_enabled);
-                                return;
-                            }
-                            semantic_store.storage.set_semantic_progress(
-                                &semantic_id,
-                                generation,
-                                "failed",
-                                0,
-                                0,
-                            );
-                            if search.library().is_paused(&document_hash).unwrap_or(false) {semantic_store.storage.set_semantic_progress(&semantic_id,generation,"paused",0,0);}
-                            eprintln!("semantic indexing for {semantic_id} failed: {error}");
-                            return;
-                        }
-                    }
-                    semantic_store.storage.set_semantic_progress(
-                        &semantic_id,
-                        generation,
-                        "indexed",
-                        semantic_store
-                            .storage
-                            .snapshot(&semantic_id)
-                            .map(|snapshot| snapshot.semantic_total)
-                            .unwrap_or(0),
-                        semantic_store
-                            .storage
-                            .snapshot(&semantic_id)
-                            .map(|snapshot| snapshot.semantic_total)
-                            .unwrap_or(0),
-                    );
-                    let _ = semantic_store.storage.install_semantic_analysis(
-                        &semantic_id,
-                        generation,
-                    );
-                }
-                Err(error) => {
-                    if error == key_processing::YIELDED_TO_READER {
-                                let _ = search.set_document_progress(&document_hash, "queued", 0, 0, None);
-                                semantic_store.storage.set_semantic_progress(&semantic_id, generation, "queued", 0, 0);
-                                schedule_semantic_analysis(semantic_store, search, semantic_id, generation, semantic_source, onnx_enabled);
-                                return;
-                            }
-                            semantic_store.storage.set_semantic_progress(
-                        &semantic_id,
-                        generation,
-                        "failed",
-                        0,
-                        0,
-                    );
-                    let _ = search.set_document_progress(
-                        &document_hash,
-                        "failed",
-                        0,
-                        0,
-                        Some(error.clone()),
-                    );
-                    eprintln!("semantic analysis for {semantic_id} failed: {error}");
-                }
-            }
-        });
-}
-
-fn begin_background_companion_analysis(
-    store: CompanionStore,
-    search: SemanticSearchService,
-    id: String,
-    generation: u64,
-    bytes: Vec<u8>,
-    onnx_enabled: bool,
-) {
-    let semantic_store = store.clone();
-    let semantic_id = id.clone();
-    // Queued work retains paths, not PDF byte buffers.
-    drop(bytes);
-    let source = match search.library().source_path(&id) {
-        Ok(path) => path,
-        Err(error) => {
-            store.storage.fail(&id, generation, error);
-            return;
-        }
-    };
-    let semantic_source = source.clone();
-    let native_library = search.library().clone();
-    schedule_semantic_analysis(
-        semantic_store,
-        search,
-        semantic_id,
-        generation,
-        semantic_source,
-        onnx_enabled,
-    );
-
-    processing_scheduler().submit(id.clone(), "native", 10, move || {
-        if !matches!(
-            store.storage.snapshot(&id),
-            Ok(snapshot) if snapshot.generation == generation
-        ) {
-            return;
-        }
-        let analysis = match load_or_create_native_analysis(&native_library, &id, &source) {
-            Ok(analysis) => analysis,
-            Err(error) => {
-                store.storage.fail(&id, generation, error);
-                return;
-            }
-        };
-        if let Err(error) = native_library
-            .store_relations(&id, "citation", &analysis.citations)
-            .and_then(|_| native_library.store_relations(&id, "reference", &analysis.references))
-        {
-            store.storage.fail(&id, generation, error);
-            return;
-        }
-        let mut references = analysis.references.clone();
-        if !store
-            .storage
-            .install_local_analysis(&id, generation, analysis, Vec::new())
-        {
-            return;
-        }
-        if references.is_empty() {
-            match native_library.put(&id, "native-complete", "pdfium-v4", "document", &true) {
-                Ok(()) => store.storage.finish(&id, generation),
-                Err(error) => store.storage.fail(&id, generation, error),
-            }
-            return;
-        }
-        enrichment_scheduler().submit(id.clone(), "references", 0, move || {
-            enrich_reference_metadata_streaming(&store, &native_library, &id, generation, &mut references, true);
-            let Ok(snapshot) = store.storage.snapshot(&id) else {
-                return;
-            };
-            if snapshot.generation != generation || snapshot.stage == "failed" {
-                return;
-            }
-            let Some(analysis) = snapshot.analysis else {
-                return;
-            };
-            let result = (|| {
-                native_library.store_relations(&id, "reference", &analysis.references)?;
-                native_library.put(&id, "analysis", "pdfium-v4", "document", &analysis)?;
-                native_library.put(&id, "native-complete", "pdfium-v4", "document", &true)
-            })();
-            match result {
-                Ok(()) => store.storage.finish(&id, generation),
-                Err(error) => store.storage.fail(&id, generation, error),
-            }
-        });
-    });
 }
 
 /// Reader analysis (references, citations, metadata enrichment) for a PDF that lives in
@@ -901,7 +552,8 @@ fn begin_store_companion_analysis(
     path: PathBuf,
     generation: u64,
 ) {
-    thread::spawn(move || {
+    // The opened document's: it runs while the person reads (priority above zero).
+    analysis_scheduler().submit(hash.clone(), "analysis", 10, move || {
         let bytes = match std::fs::read(&path) {
             Ok(bytes) if bytes.len() <= 64 * 1024 * 1024 => bytes,
             _ => return store.storage.finish(&hash, generation),
@@ -949,12 +601,12 @@ fn install_stored_companion_analysis(
 }
 
 fn library_import_begin(
-    search: HostState<'_, SemanticSearchService>,
+    legacy: HostState<'_, key_library::Library>,
     imports: HostState<'_, key_library::Imports>,
     title: String,
     length: u64,
 ) -> Result<String, String> {
-    imports.begin(search.library(), title, length)
+    imports.begin(&legacy, title, length)
 }
 fn library_import_chunk(
     imports: HostState<'_, key_library::Imports>,
@@ -977,11 +629,11 @@ fn library_import_chunk(
     }
 }
 fn library_import_finish(
-    search: HostState<'_, SemanticSearchService>,
+    legacy: HostState<'_, key_library::Library>,
     imports: HostState<'_, key_library::Imports>,
     id: String,
 ) -> Result<key_library::SourceInfo, String> {
-    imports.finish(search.library(), &id)
+    imports.finish(&legacy, &id)
 }
 fn library_import_cancel(
     imports: HostState<'_, key_library::Imports>,
@@ -990,10 +642,10 @@ fn library_import_cancel(
     imports.cancel(&id)
 }
 async fn library_source_info(
-    search: HostState<'_, SemanticSearchService>,
+    legacy: HostState<'_, key_library::Library>,
     hash: String,
 ) -> Result<key_library::SourceInfo, String> {
-    let library = search.library().clone();
+    let library = legacy.inner().clone();
     tokio::task::spawn_blocking(move || {
         library.verify_source(&hash)?;
         library.source_info(&hash)
@@ -1002,12 +654,12 @@ async fn library_source_info(
     .map_err(|e| e.to_string())?
 }
 async fn library_source_range(
-    search: HostState<'_, SemanticSearchService>,
+    legacy: HostState<'_, key_library::Library>,
     hash: String,
     offset: u64,
     length: usize,
 ) -> Result<ipc::Response, String> {
-    let library = search.library().clone();
+    let library = legacy.inner().clone();
     tokio::task::spawn_blocking(move || {
         library
             .source_range(&hash, offset, length)
@@ -1016,278 +668,25 @@ async fn library_source_range(
     .await
     .map_err(|e| e.to_string())?
 }
-async fn begin_pdfjs_companion_managed(
-    service: HostState<'_, NativePdfService>,
-    store: HostState<'_, CompanionStore>,
-    search: HostState<'_, SemanticSearchService>,
-    hash: String,
-) -> Result<CompanionSnapshotDto, String> {
-    let service = service.inner().clone();
-    let store = store.inner().clone();
-    let search = search.inner().clone();
-    tokio::task::spawn_blocking(move || {
-        processing_scheduler().prioritize(&hash);
-        enrichment_scheduler().prioritize(&hash);
-        if let Ok(snapshot) = store.storage.snapshot(&hash) {
-            store
-                .reader_ids
-                .lock()
-                .map_err(|_| "Reader registry poisoned")?
-                .insert(hash.clone());
-            return Ok(snapshot);
-        }
-        search.library().verify_source(&hash)?;
-        let path = search.library().source_path(&hash)?;
-        let document = match service.request(Request::OpenFile {
-            id: hash.clone(),
-            path })? {
-            Reply::Document(d) => d,
-            _ => return Err("Unexpected open reply".into()),
-        };
-        let title = search.library().source_info(&hash)?.title;
-        search.register_document(hash.clone(), hash.clone(), title, document.pages.len())?;
-        search
-            .library()
-            .put(&hash, "document", "v1", "descriptor", &document)?;
-        let generation = store.storage.begin(hash.clone(), document);
-        store
-            .storage
-            .set_document_hash(&hash, generation, hash.clone());
-        let snapshot = store.storage.snapshot(&hash)?;
-        store
-            .reader_ids
-            .lock()
-            .map_err(|_| "Reader registry poisoned")?
-            .insert(hash.clone());
-        begin_background_companion_analysis(store, search, hash, generation, Vec::new(), false);
-        Ok(snapshot)
-    })
-    .await
-    .map_err(|e| e.to_string())?
-}
-
-async fn begin_pdfjs_companion_binary(
-    service: HostState<'_, NativePdfService>,
-    store: HostState<'_, CompanionStore>,
-    search: HostState<'_, SemanticSearchService>,
-    request: ipc::Request<'_>,
-) -> Result<CompanionSnapshotDto, String> {
-    let bytes = match request.body() {
-        ipc::InvokeBody::Raw(bytes) => bytes.clone(),
-        _ => return Err("PDF upload must be binary".into()),
-    };
-    let id = request
-        .headers()
-        .get("x-key-hash")
-        .and_then(|v| v.to_str().ok())
-        .ok_or("missing PDF hash")?
-        .to_owned();
-    let name = request
-        .headers()
-        .get("x-key-name")
-        .and_then(|v| v.to_str().ok())
-        .and_then(|v| serde_json::from_str::<String>(v).ok());
-    begin_pdfjs_companion(service, store, search, id, name, bytes, Some(false)).await
-}
-
-async fn begin_pdfjs_companion(
-    service: HostState<'_, NativePdfService>,
-    store: HostState<'_, CompanionStore>,
-    search: HostState<'_, SemanticSearchService>,
-    id: String,
-    file_name: Option<String>,
-    bytes: Vec<u8>,
-    semantic_onnx: Option<bool>,
-) -> Result<CompanionSnapshotDto, String> {
-    let service = service.inner().clone();
-    let store = store.inner().clone();
-    let search = search.inner().clone();
-    tokio::task::spawn_blocking(move || {
-        let document_hash = sha256_hex(&bytes);
-        if id != document_hash {
-            return Err("PDF identity does not match its bytes".into());
-        }
-        if let Ok(existing) = store.storage.snapshot(&id) {
-            store
-                .reader_ids
-                .lock()
-                .map_err(|_| "Reader registry poisoned")?
-                .insert(id.clone());
-            return Ok(existing);
-        }
-        let analysis_bytes = bytes.clone();
-        let document = match service.send(Request::OpenBytes { id: id.clone() }, bytes)? {
-            Reply::Document(document) => document,
-            _ => return Err("native PDFium returned an unexpected open reply".to_owned()),
-        };
-        let document_hash = sha256_hex(&analysis_bytes);
-        let title = document
-            .title
-            .clone()
-            .or(file_name)
-            .unwrap_or_else(|| "Untitled PDF".to_owned());
-        let page_count = document.pages.len();
-        search
-            .library()
-            .store_source(&analysis_bytes, &title, page_count)?;
-        search
-            .library()
-            .put(&id, "document", "v1", "descriptor", &document)?;
-        let generation = store.storage.begin(id.clone(), document);
-        store
-            .storage
-            .set_document_hash(&id, generation, document_hash.clone());
-        search.register_document(document_hash, id.clone(), title, page_count)?;
-        let snapshot = store.storage.snapshot(&id)?;
-        store
-            .reader_ids
-            .lock()
-            .map_err(|_| "Reader registry poisoned")?
-            .insert(id.clone());
-        begin_background_companion_analysis(
-            store,
-            search,
-            id,
-            generation,
-            analysis_bytes,
-            semantic_onnx.unwrap_or(false),
-        );
-        Ok(snapshot)
-    })
-    .await
-    .map_err(|error| error.to_string())?
-}
-
 fn pdfjs_companion_snapshot(
-    search: HostState<'_, SemanticSearchService>,
     store: HostState<'_, CompanionStore>,
     id: String,
     after_analysis_revision: Option<u64>,
 ) -> Result<CompanionSnapshotDto, String> {
-    let snapshot = store.storage.snapshot_since(&id, after_analysis_revision)?;
-    if snapshot.semantic_status == "processing" {
-        if let Some((completed, total)) = search
-            .library()
-            .extraction_progress(&snapshot.document_hash)?
-        {
-            if completed != snapshot.semantic_completed || total != snapshot.semantic_total {
-                store.storage.set_semantic_progress(
-                    &id,
-                    snapshot.generation,
-                    "processing",
-                    completed,
-                    total,
-                );
-                return store.storage.snapshot_since(&id, after_analysis_revision);
-            }
-        }
-    }
-    Ok(snapshot)
+    store.storage.snapshot_since(&id, after_analysis_revision)
 }
 
 fn pdfjs_companion_list(store: HostState<'_, CompanionStore>) -> Vec<CompanionSnapshotDto> {
     store.storage.list()
 }
 
-fn processing_interaction() {
-    key_processing::mark_interaction();
-}
-
-fn library_prioritize(hash: String) {
-    processing_scheduler().prioritize(&hash);
-}
-
-fn semantic_library(
-    service: HostState<'_, SemanticSearchService>,
-) -> Result<Vec<SemanticLibraryDocument>, String> {
-    service.library_documents()
-}
-
-fn resume_library_document(
-    store: CompanionStore,
-    search: SemanticSearchService,
-    native: NativePdfService,
-    hash: String,
-) -> Result<(), String> {
-    let document =
-        match search
-            .library()
-            .get::<DocumentDto>(&hash, "document", "v1", "descriptor")?
-        {
-            Some(document) => document,
-            None => {
-                search.library().verify_source(&hash)?;
-                let descriptor_id = format!("descriptor:{hash}");
-                let path = search.library().source_path(&hash)?;
-                let reply = native.request(Request::OpenFile {
-                    id: descriptor_id.clone(),
-                    path })?;
-                let Reply::Document(mut document) = reply else {
-                    return Err("Unexpected PDF descriptor response".into());
-                };
-                let _ = native.request(Request::Close {
-                    id: descriptor_id });
-                document.id = hash.clone();
-                search
-                    .library()
-                    .put(&hash, "document", "v1", "descriptor", &document)?;
-                document
-            }
-        };
-    let generation = store.storage.begin(hash.clone(), document);
-    store
-        .storage
-        .set_document_hash(&hash, generation, hash.clone());
-    begin_background_companion_analysis(store, search, hash, generation, Vec::new(), false);
-    Ok(())
-}
-fn library_processing_control(
-    native: HostState<'_, NativePdfService>,
-    store: HostState<'_, CompanionStore>,
-    search: HostState<'_, SemanticSearchService>,
-    hash: String,
-    action: String,
-) -> Result<(), String> {
-    match action.as_str() {
-        "pause" => {
-            search.library().pause(&hash, true)?;
-            if let Ok(snapshot) = store.storage.snapshot(&hash) {
-                store.storage.set_semantic_progress(
-                    &hash,
-                    snapshot.generation,
-                    "paused",
-                    snapshot.semantic_completed,
-                    snapshot.semantic_total,
-                );
-            }
-            Ok(())
-        }
-        "resume" | "retry" => {
-            search.library().pause(&hash, false)?;
-            resume_library_document(
-                store.inner().clone(),
-                search.inner().clone(),
-                native.inner().clone(),
-                hash,
-            )
-        }
-        _ => Err("Unknown processing action".into()),
-    }
-}
-fn library_removed_documents(
-    search: HostState<'_, SemanticSearchService>,
-) -> Result<Vec<key_library::Document>, String> {
-    search.library().documents(&key_library::Filter {
-        removed: true,
-        ..Default::default()
-    })
-}
 async fn library_purge(
-    search: HostState<'_, SemanticSearchService>,
+    legacy: HostState<'_, key_library::Library>,
     store: HostState<'_, CompanionStore>,
+    sources: key_store::Store,
     hash: String,
 ) -> Result<(), String> {
-    let library = search.library().clone();
+    let library = legacy.inner().clone();
     let readers = store.reader_ids.clone();
     tokio::task::spawn_blocking(move || {
         if readers
@@ -1297,127 +696,109 @@ async fn library_purge(
         {
             return Err("Close this PDF in every pane before permanently deleting it".into());
         }
-        library.purge_document(&hash)
+        let older = library.purge_document(&hash);
+        match sources.source_by_hash(&hash)? {
+            Some(source) => sources.delete(std::slice::from_ref(&source.id)).map(|_| ()),
+            None => older,
+        }
     })
     .await
     .map_err(|e| e.to_string())?
 }
 
-fn library_set_removed(
-    search: HostState<'_, SemanticSearchService>,
-    hash: String,
-    removed: bool,
+/// An edit of the older list's: applied to the key-store source the list shows, and to the
+/// older library's row; a hash neither knows fails as the older library says.
+fn edit_document(
+    legacy: &key_library::Library,
+    sources: &key_store::Store,
+    hash: &str,
+    older: impl FnOnce(&key_library::Library) -> Result<(), String>,
+    newer: impl FnOnce(&key_store::Store, &key_store::Source) -> Result<(), String>,
 ) -> Result<(), String> {
-    search.library().set_removed(&hash, removed)
+    let result = older(legacy);
+    match sources.source_by_hash(hash)? {
+        Some(source) => newer(sources, &source),
+        None => result,
+    }
 }
-fn library_set_labels(
-    search: HostState<'_, SemanticSearchService>,
-    hash: String,
-    tags: Vec<String>,
-    collections: Vec<String>,
-) -> Result<(), String> {
-    search.library().set_labels(&hash, &tags, &collections)
+
+fn library_set_removed(legacy: &key_library::Library, sources: &key_store::Store, hash: String, removed: bool) -> Result<(), String> {
+    edit_document(legacy, sources, &hash, |l| l.set_removed(&hash, removed), |s, source| s.trash(std::slice::from_ref(&source.id), removed).map(|_| ()))
 }
-fn library_update_metadata(
-    service: HostState<'_, SemanticSearchService>,
-    hash: String,
-    title: String,
-    year: Option<i64>,
-    authors: Vec<String>,
-) -> Result<(), String> {
-    service
-        .library()
-        .update_metadata(&hash, &title, year, &authors)
+fn library_set_labels(legacy: &key_library::Library, sources: &key_store::Store, hash: String, tags: Vec<String>, collections: Vec<String>) -> Result<(), String> {
+    edit_document(legacy, sources, &hash, |l| l.set_labels(&hash, &tags, &collections), |s, source| {
+        s.set_tags(&source.id, &tags)?;
+        for collection in s.collections()? {
+            let wanted = collections.iter().any(|name| name.eq_ignore_ascii_case(&collection.name));
+            if wanted != source.collections.contains(&collection.id) {
+                s.set_membership(&collection.id, std::slice::from_ref(&source.id), wanted)?;
+            }
+        }
+        Ok(())
+    })
+}
+fn library_update_metadata(legacy: &key_library::Library, sources: &key_store::Store, hash: String, title: String, year: Option<i64>, authors: Vec<String>) -> Result<(), String> {
+    edit_document(legacy, sources, &hash, |l| l.update_metadata(&hash, &title, year, &authors), |s, source| {
+        let mut patch = serde_json::Map::new();
+        patch.insert("title".into(), serde_json::json!(title));
+        patch.insert("year".into(), serde_json::json!(year));
+        patch.insert("creators".into(), serde_json::to_value(authors.iter().map(|a| legacy_library::creator(a)).collect::<Vec<_>>()).map_err(|e| e.to_string())?);
+        s.update_source(&source.id, &patch).map(|_| ())
+    })
 }
 fn library_annotations(
-    service: HostState<'_, SemanticSearchService>,
+    legacy: HostState<'_, key_library::Library>,
     hash: String,
 ) -> Result<Vec<serde_json::Value>, String> {
-    service.library().annotations(&hash)
+    legacy.annotations(&hash)
 }
 fn library_apply_annotations(
-    service: HostState<'_, SemanticSearchService>,
+    legacy: HostState<'_, key_library::Library>,
     hash: String,
     upserts: Vec<serde_json::Value>,
     deleted: Vec<String>,
 ) -> Result<(), String> {
-    service
-        .library()
+    legacy
         .apply_annotations(&hash, &upserts, &deleted)
 }
 fn library_save_annotations(
-    service: HostState<'_, SemanticSearchService>,
+    legacy: HostState<'_, key_library::Library>,
     hash: String,
     annotations: Vec<serde_json::Value>,
 ) -> Result<(), String> {
-    service.library().save_annotations(&hash, &annotations)
+    legacy.save_annotations(&hash, &annotations)
 }
 fn library_import_annotations(
-    service: HostState<'_, SemanticSearchService>,
+    legacy: HostState<'_, key_library::Library>,
     hash: String,
     legacy_id: String,
     annotations: Vec<serde_json::Value>,
 ) -> Result<(), String> {
-    service
-        .library()
+    legacy
         .import_annotations(&hash, &legacy_id, &annotations)
 }
 fn resolve_search_target(
-    service: HostState<'_, SemanticSearchService>,
+    legacy: HostState<'_, key_library::Library>,
     id: String,
 ) -> Result<key_library::Passage, String> {
-    service
-        .library()
+    legacy
         .passage(&id)?
         .ok_or_else(|| "This search passage is no longer available. Search again.".into())
 }
 
 fn library_source(
-    service: HostState<'_, SemanticSearchService>,
+    legacy: HostState<'_, key_library::Library>,
     hash: String,
 ) -> Result<ipc::Response, String> {
-    let bytes = std::fs::read(service.library().source_path(&hash)?).map_err(|e| e.to_string())?;
+    let bytes = std::fs::read(legacy.source_path(&hash)?).map_err(|e| e.to_string())?;
     if sha256_hex(&bytes) != hash {
         return Err("The saved PDF failed its content hash check".into());
     }
     Ok(ipc::Response::new(bytes))
 }
 
-async fn global_search_page(
-    service: HostState<'_, SemanticSearchService>,
-    sessions: HostState<'_, Arc<key_semantic_search::SearchSessions>>,
-    query: String,
-    filter: Option<key_library::Filter>,
-    cursor: Option<String>,
-) -> Result<key_semantic_search::SearchPage, String> {
-    let service = service.inner().clone();
-    let sessions = sessions.inner().clone();
-    tokio::task::spawn_blocking(move || {
-        sessions.search(&service, query, filter.unwrap_or_default(), cursor)
-    })
-    .await
-    .map_err(|e| e.to_string())?
-}
-async fn global_search(
-    service: HostState<'_, SemanticSearchService>,
-    query: String,
-    limit: Option<usize>,
-    filter: Option<key_library::Filter>,
-) -> Result<Vec<SemanticSearchHitDto>, String> {
-    let service = service.inner().clone();
-    tokio::task::spawn_blocking(move || {
-        service.search(
-            query,
-            limit.unwrap_or(20).clamp(1, 100),
-            filter.unwrap_or_default(),
-        )
-    })
-    .await
-    .map_err(|error| error.to_string())?
-}
-
-async fn scholarly_lookup_resource(service: HostState<'_, SemanticSearchService>, resource: String) -> Result<ScholarlyMetadataDto, String> {
-    let library = service.library().clone();
+async fn scholarly_lookup_resource(legacy: HostState<'_, key_library::Library>, resource: String) -> Result<ScholarlyMetadataDto, String> {
+    let library = legacy.inner().clone();
     tokio::task::spawn_blocking(move || scholarly_resolver::resolve(&library, &resource, true))
         .await.map_err(|error| error.to_string())?
 }
@@ -1473,14 +854,14 @@ fn cached_or_repaired_text_page(
 async fn disposable_text_page(
     store: HostState<'_, CompanionStore>,
     native: HostState<'_, NativePdfService>,
-    search: HostState<'_, SemanticSearchService>,
+    legacy: HostState<'_, key_library::Library>,
     linked: Option<PathBuf>,
     id: String,
     page: usize,
 ) -> Result<TextPageDto, String> {
     let store = store.inner().clone();
     let native = native.inner().clone();
-    let library = search.library().clone();
+    let library = legacy.inner().clone();
     tokio::task::spawn_blocking(move || {
         cached_or_repaired_text_page(&store, &native, &library, linked.as_deref(), &id, page)
     })
@@ -1491,14 +872,14 @@ async fn disposable_text_page(
 async fn disposable_search(
     store: HostState<'_, CompanionStore>,
     native: HostState<'_, NativePdfService>,
-    search: HostState<'_, SemanticSearchService>,
+    legacy: HostState<'_, key_library::Library>,
     linked: Option<PathBuf>,
     id: String,
     query: String,
 ) -> Result<Vec<SearchMatchDto>, String> {
     let store = store.inner().clone();
     let native = native.inner().clone();
-    let library = search.library().clone();
+    let library = legacy.inner().clone();
     tokio::task::spawn_blocking(move || {
         // The reader's pages (kept or read again from its file), searched by org.key.pdf.
         let count = store.storage.snapshot(&id)?.document.pages.len();
@@ -1594,72 +975,6 @@ fn enrich_reference_metadata_streaming(
     }
 }
 
-fn enrich_reference_metadata(references: &mut [ScientificReferenceDto]) {
-    if references.is_empty() {
-        return;
-    }
-    enrich_reference_metadata_pass(references);
-}
-
-fn enrich_reference_metadata_pass(references: &mut [ScientificReferenceDto]) {
-    if references.is_empty() {
-        return;
-    }
-    let queue_capacity = references.len().clamp(64, 4_096);
-    let executor = match ReferenceExecutor::new(ReferenceExecutorConfig {
-        queue_capacity,
-        ..ReferenceExecutorConfig::default()
-    }) {
-        Ok(executor) => executor,
-        Err(error) => {
-            for reference in references {
-                reference.metadata_error =
-                    Some(format!("could not start scholarly preprocessing: {error}"));
-            }
-            return;
-        }
-    };
-    let (fetcher, events) = ScholarlyFetcher::with_executor(executor);
-    let mut session = ScholarlySession::default();
-    fetcher.begin_document(1);
-    let mut lookup_order = (0..references.len()).collect::<Vec<_>>();
-    lookup_order.sort_by_key(|index| detect_doi(&references[*index].text).is_some());
-    let requested = lookup_order
-        .into_iter()
-        .filter(|index| session.request(&fetcher, 1, &references[*index].text))
-        .count();
-    for _ in 0..requested {
-        match events.recv_timeout(Duration::from_secs(20)) {
-            Ok(event) => {
-                session.apply(event);
-            }
-            Err(_) => break,
-        }
-    }
-
-    for reference in references {
-        match session.state(&reference.text) {
-            Some(ScholarlyMetadataState::Ready(metadata)) => {
-                reference.metadata = Some(scholarly_dto((**metadata).clone()));
-                reference.metadata_error = None;
-            }
-            Some(ScholarlyMetadataState::Failed(error)) => {
-                reference.metadata = None;
-                reference.metadata_error = Some(error.clone());
-            }
-            Some(ScholarlyMetadataState::Loading) => {
-                reference.metadata = None;
-                reference.metadata_error = Some("scholarly preprocessing timed out".to_owned());
-            }
-            None => {
-                reference.metadata = None;
-                reference.metadata_error =
-                    Some("the reference did not contain a usable DOI or title".to_owned());
-            }
-        }
-    }
-}
-
 fn benchmark_fixture() -> Result<Option<BenchmarkFixtureDto>, String> {
     let Some(path) = env::var_os("KEY_BENCHMARK_PDF").map(PathBuf::from) else {
         return Ok(None);
@@ -1684,51 +999,6 @@ fn benchmark_fixture_paths() -> Vec<PathBuf> {
         .unwrap_or_default()
 }
 
-fn load_or_create_native_analysis(
-    library: &key_library::Library,
-    hash: &str,
-    source: &Path,
-) -> Result<PaperPreprocessingDto, String> {
-    if let Some(mut analysis) = library.get::<PaperPreprocessingDto>(hash, "analysis", "pdfium-v4", "document")? {
-        scholarly_resolver::hydrate(library, &mut analysis.references)?;
-        return Ok(analysis);
-    }
-    // org.key.pdf's extraction runs in its own helper process (the engine's
-    // `--key-preprocess-helper`) and writes the document's analysis and text; the library
-    // keeps them.
-    let output = tempfile::Builder::new()
-        .prefix("key-native-extraction-")
-        .suffix(".json")
-        .tempfile()
-        .map_err(|e| e.to_string())?
-        .into_temp_path();
-    let mut command = Command::new(env::current_exe().map_err(|e| e.to_string())?);
-    command.arg("--key-preprocess-helper").arg(source).arg(&output);
-    key_processing::run_helper(command, library, hash, "native-extraction")?;
-    import_native_extraction(library, hash, source, &output)?;
-    library
-        .get(hash, "analysis", "pdfium-v4", "document")?
-        .ok_or("Native extraction produced no analysis".into())
-}
-
-/// Keeps an extraction's analysis and pages (the engine's sidecar) in the legacy library, each
-/// page as its own record.
-fn import_native_extraction(library: &key_library::Library, hash: &str, input: &Path, sidecar: &Path) -> Result<(), String> {
-    if key_library::file_hash(input)? != hash {
-        return Err("PDF content changed before native extraction".into());
-    }
-    let file = File::open(sidecar).map_err(|e| e.to_string())?;
-    let DiskPreprocessingSidecar { analysis, text_pages } =
-        serde_json::from_reader(std::io::BufReader::new(file)).map_err(|e| e.to_string())?;
-    library.register(hash, analysis.document.title.as_deref().unwrap_or("PDF"), analysis.document.pages.len())?;
-    for page in &text_pages {
-        library.put(hash, "native-page", "pdfium-v4", &page.page.to_string(), page)?;
-    }
-    library.put(hash, "analysis", "pdfium-v4", "document", &analysis)
-}
-
-/// A helper process a plugin package runs from this executable (org.key.pdf's PDFium
-/// process and extraction), when this process is one.
 pub fn maybe_run_package_helper() -> Option<i32> {
     plugins::first_party().into_iter().find_map(|plugin| plugin.helper.and_then(|helper| helper()))
 }
@@ -2083,21 +1353,29 @@ pub struct Host {
     library: Arc<library_store::Library>,
     native: NativePdfService,
     store: CompanionStore,
-    search: SemanticSearchService,
+    /// The older PDF library (key-library): its records, project folders, the scholarly
+    /// cache and the documents it brings into key-store (legacy_library.rs).
+    legacy: key_library::Library,
     imports: key_library::Imports,
-    sessions: Arc<key_semantic_search::SearchSessions>,
     web: Arc<web_search::WebSearch>,
     /// The plugin packages this host links (plugins.rs, written from their manifests).
     plugins: Arc<key_plugin::Plugins>,
 }
 impl Host {
     pub fn new(root: PathBuf) -> Result<Self, String> {
-        let search = SemanticSearchService::try_start_at(root.clone())?;
+        let legacy = key_library::Library::open(&root)?;
+        if let Err(error) = legacy.finish_purges() {
+            legacy.record_maintenance("pending-purge", &error)?;
+        }
+        // The oldest libraries' manifests become entries waiting for their PDF.
+        legacy.adopt_legacy_manifests()?;
+        // Background checkpoints (the indexer's, key_store::priority) give way while the person reads.
+        key_store::priority::set_reading_signal(scheduler_host::reading);
         // org.key.pdf's engine, reached through the packages once they exist (bound below).
         let native = NativePdfService::default();
         // The workspace library lives in key-store; the legacy pipeline is kept but no
         // longer resumes processing on start.
-        let library = Arc::new(library_store::Library::open(&root, native.clone(), search.library().clone())?);
+        let library = Arc::new(library_store::Library::open(&root, native.clone(), legacy.clone())?);
         let web: Arc<web_search::WebSearch> = Arc::default();
         // Review reads database search runs through the host's packages (org.key.literature's
         // commands), bound once the packages exist.
@@ -2117,7 +1395,7 @@ impl Host {
             .provide("bibtex.records", seams::bibtex_records(library.packages.clone()))
             .provide("scheduler.jobs", seams::scheduler_jobs())
             .provide("library.databases", databases::seam(databases_from.clone()))
-            .provide("library.records", seams::library_records(search.library().clone()))
+            .provide("library.records", seams::library_records(legacy.clone()))
             // What the library's Markdown export and source move ask org.key.citations.
             .provide("citations.text", seams::citations_text(library.packages.clone()))
             .provide("library.import", seams::library_import(library.store.clone(), root.clone(), library.indexer.clone(), library.openalex.clone()))
@@ -2125,7 +1403,7 @@ impl Host {
             .provide("workspace.settings", seams::workspace_settings(library.store.clone()))
             // org.key.search reads files and finds across the workspace through these (search.rs).
             .provide("pdf.text", search::text_seam(native.clone(), models_commands::layout_requester(library.store.clone(), library.indexer.clone())))
-            .provide("library.search", search::library_seam(Arc::new(search::LibrarySearch { library: library.clone(), pages: search.library().clone(), databases: databases_from.clone() })));
+            .provide("library.search", search::library_seam(Arc::new(search::LibrarySearch { library: library.clone(), pages: legacy.clone(), databases: databases_from.clone() })));
         let plugins = Arc::new(key_plugin::Plugins::new(plugins::first_party(), packages));
         let _ = runs_from.set(Arc::downgrade(&plugins));
         let _ = databases_from.set(Arc::downgrade(&plugins));
@@ -2144,18 +1422,42 @@ impl Host {
             store: CompanionStore {
                 reader_ids: Arc::default(),
                 storage: Arc::new(MemoryCompanionStorage {
-                    library: Some(search.library().clone()),
+                    library: Some(legacy.clone()),
                     ..Default::default()
                 }),
             },
-            search,
+            legacy,
             imports: Default::default(),
-            sessions: Arc::default(),
             web,
             plugins,
         };
-        scholarly_resolver::start_retry_worker(host.search.library().clone());
+        scholarly_resolver::start_retry_worker(host.legacy.clone());
+        host.start_legacy_migration();
         Ok(host)
+    }
+    /// The older library's documents come into key-store once, and its search index goes once
+    /// Search has read them all (legacy_library.rs); checked every minute until it is gone.
+    fn start_legacy_migration(&self) {
+        let (store, legacy, indexer) = (self.library.store.clone(), self.legacy.clone(), self.library.indexer.clone());
+        let _ = thread::Builder::new().name("key-legacy-library".into()).spawn(move || {
+            key_store::priority::set_thread_class(key_store::priority::Class::Background);
+            match legacy_library::adopt_all(&store, &legacy) {
+                Ok(0) => {}
+                Ok(adopted) => {
+                    eprintln!("Key: {adopted} documents of the older library are in the workspace library now");
+                    indexer.wake();
+                }
+                Err(error) => eprintln!("Key: the older library's documents could not be brought over: {error}"),
+            }
+            loop {
+                match legacy_library::retire_when_indexed(&store, &legacy) {
+                    Ok(true) => return,
+                    Ok(false) => {}
+                    Err(error) => eprintln!("Key: the older search index stays for now: {error}"),
+                }
+                thread::sleep(Duration::from_secs(60));
+            }
+        });
     }
     /// Workspace-library commands and reader commands for sources that live in key-store.
     async fn library_dispatch(&self, command: &str, args: &serde_json::Value) -> Option<Result<Output, String>> {
@@ -2202,10 +1504,7 @@ impl Host {
             }
             "begin_pdfjs_companion_managed" => {
                 let hash = hash()?;
-                let library = &self.library;
-                let legacy = self.search.library().clone();
-                tokio::task::block_in_place(|| library.begin_companion(&hash, &self.native, &self.store, legacy))
-                    .map(|r| r.and_then(json_output))
+                Some(tokio::task::block_in_place(|| self.open_companion(&hash)).and_then(json_output))
             }
             "library_annotations" | "library_apply_annotations" | "library_save_annotations" | "library_import_annotations" => {
                 self.library.annotations(command, args)
@@ -2233,7 +1532,10 @@ impl Host {
                 Some(result.and_then(json_output))
             }
             "library_processing_control" => {
-                let source = self.library.store.source_by_hash(&hash()?).ok()??;
+                let source = match legacy_library::source(&self.library.store, &self.legacy, &hash()?) {
+                    Ok(source) => source,
+                    Err(error) => return Some(Err(error)),
+                };
                 let action: String = arg(args, "action").ok()?;
                 let mapped = match action.as_str() {
                     "pause" => "pause",
@@ -2255,6 +1557,33 @@ impl Host {
     pub(crate) fn pdf_engine(&self) -> &NativePdfService {
         &self.native
     }
+    /// Opens a library PDF in the reader companion (key-store's analysis); an older library's
+    /// document is brought into key-store first.
+    fn open_companion(&self, hash: &str) -> Result<CompanionSnapshotDto, String> {
+        if self.library.reader_source(hash).is_none() {
+            if legacy_library::adopt(&self.library.store, &self.legacy, hash)?.is_none() {
+                return Err("This PDF is not in the library".into());
+            }
+            self.library.indexer.wake();
+        }
+        self.library
+            .begin_companion(hash, &self.native, &self.store, self.legacy.clone())
+            .unwrap_or_else(|| Err("The PDF's file is unavailable".into()))
+    }
+    /// A PDF the reader sends by its bytes: kept by the older library's managed copy, brought into
+    /// key-store and opened from there.
+    fn open_companion_bytes(&self, id: &str, file_name: Option<String>, bytes: &[u8]) -> Result<CompanionSnapshotDto, String> {
+        if id != sha256_hex(bytes) {
+            return Err("PDF identity does not match its bytes".into());
+        }
+        if let Ok(existing) = self.store.storage.snapshot(id) {
+            self.store.reader_ids.lock().map_err(|_| "Reader registry poisoned")?.insert(id.to_string());
+            return Ok(existing);
+        }
+        let title = file_name.as_deref().map(|n| n.trim_end_matches(".pdf").to_string()).unwrap_or_else(|| "Untitled PDF".into());
+        self.legacy.store_source(bytes, &title, 0)?;
+        self.open_companion(id)
+    }
     pub fn can_suspend(&self) -> bool {
         !self.library.indexer.is_busy()
             && !self.plugins.busy()
@@ -2265,18 +1594,8 @@ impl Host {
                 .lock()
                 .map(|ids| ids.is_empty())
                 .unwrap_or(false)
-            && self
-                .search
-                .library_documents()
-                .map(|documents| {
-                    !documents.iter().any(|document| {
-                        matches!(
-                            document.status.as_str(),
-                            "queued" | "processing" | "indexing"
-                        )
-                    })
-                })
-                .unwrap_or(false)
+            && analysis_scheduler().is_idle()
+            && enrichment_scheduler().is_idle()
     }
     pub fn immediate(
         &self,
@@ -2286,7 +1605,8 @@ impl Host {
         match command {
             // org.key.pdf's, answered at once so a page scrolled past stops rendering.
             "native_cancel_render" => self.plugins.dispatch(command, args).map(|r| r.map(Output::Json)),
-            "processing_interaction" => Some(json_output(processing_interaction())),
+            // The person scrolls or zooms a PDF: background work gives way meanwhile.
+            "processing_interaction" => Some(json_output(scheduler_host::mark_interaction())),
             // Answered at once, so a search the user moved on from stops while it waits.
             "web_search_cancel" => Some(arg::<String>(args, "requestId").and_then(|id| {
                 self.web.cancel(&id);
@@ -2294,10 +1614,16 @@ impl Host {
             })),
             // org.key.literature's (plugins.rs), answered at once for the same reason.
             "db_search_cancel" | "db_estimate_cancel" => self.plugins.dispatch(command, args).map(|r| r.map(Output::Json)),
-            "library_prioritize" => {
-                Some(arg(args, "hash").and_then(|hash| json_output(library_prioritize(hash))))
-            }
+            "library_prioritize" => Some(arg::<String>(args, "hash").and_then(|hash| json_output(self.prioritize(&hash)))),
             _ => None,
+        }
+    }
+    /// The document the reader shows goes first: its analysis, its lookups and its indexing.
+    fn prioritize(&self, hash: &str) {
+        analysis_scheduler().prioritize(hash);
+        enrichment_scheduler().prioritize(hash);
+        if let Ok(Some(source)) = self.library.store.source_by_hash(hash) {
+            self.library.indexer.prioritize(std::slice::from_ref(&source.id), "opened");
         }
     }
     pub async fn dispatch(
@@ -2385,34 +1711,8 @@ impl Host {
             return result;
         }
         match command {
-            "preprocess_paper" => json_output(
-                preprocess_paper(
-                    HostState(&self.native),
-                    arg(args, "id")?,
-                    if !binary.is_empty() {
-                        binary.to_vec()
-                    } else {
-                        arg(args, "bytes")?
-                    },
-                )
-                .await?,
-            ),
-            "preprocess_paper_disposable" => json_output(
-                preprocess_paper_disposable(
-                    HostState(&self.search),
-                    HostState(&self.store),
-                    arg(args, "id")?,
-                    if !binary.is_empty() {
-                        binary.to_vec()
-                    } else {
-                        arg(args, "bytes")?
-                    },
-                    arg(args, "includeText")?,
-                )
-                .await?,
-            ),
             "library_import_begin" => json_output(library_import_begin(
-                HostState(&self.search),
+                HostState(&self.legacy),
                 HostState(&self.imports),
                 arg(args, "title")?,
                 arg(args, "length")?,
@@ -2421,7 +1721,7 @@ impl Host {
                 json_output(library_import_chunk(HostState(&self.imports), request)?)
             }
             "library_import_finish" => json_output(library_import_finish(
-                HostState(&self.search),
+                HostState(&self.legacy),
                 HostState(&self.imports),
                 arg(args, "id")?,
             )?),
@@ -2430,11 +1730,11 @@ impl Host {
                 arg(args, "id")?,
             )?),
             "library_source_info" => {
-                json_output(library_source_info(HostState(&self.search), arg(args, "hash")?).await?)
+                json_output(library_source_info(HostState(&self.legacy), arg(args, "hash")?).await?)
             }
             "library_source_range" => Ok(Output::Binary(
                 library_source_range(
-                    HostState(&self.search),
+                    HostState(&self.legacy),
                     arg(args, "hash")?,
                     arg(args, "offset")?,
                     arg(args, "length")?,
@@ -2442,181 +1742,111 @@ impl Host {
                 .await?
                 .0,
             )),
-            "begin_pdfjs_companion_managed" => json_output(
-                begin_pdfjs_companion_managed(
-                    HostState(&self.native),
-                    HostState(&self.store),
-                    HostState(&self.search),
-                    arg(args, "hash")?,
-                )
-                .await?,
-            ),
-            "begin_pdfjs_companion_binary" => json_output(
-                begin_pdfjs_companion_binary(
-                    HostState(&self.native),
-                    HostState(&self.store),
-                    HostState(&self.search),
-                    request,
-                )
-                .await?,
-            ),
-            "begin_pdfjs_companion" => json_output(
-                begin_pdfjs_companion(
-                    HostState(&self.native),
-                    HostState(&self.store),
-                    HostState(&self.search),
-                    arg(args, "id")?,
-                    arg(args, "fileName")?,
-                    if !binary.is_empty() {
-                        binary.to_vec()
-                    } else {
-                        arg(args, "bytes")?
-                    },
-                    arg(args, "semanticOnnx")?,
-                )
-                .await?,
-            ),
+            "begin_pdfjs_companion_managed" => {
+                let hash: String = arg(args, "hash")?;
+                json_output(tokio::task::block_in_place(|| self.open_companion(&hash))?)
+            }
+            "begin_pdfjs_companion_binary" => {
+                let id = headers.get("x-key-hash").and_then(|v| v.to_str().ok()).ok_or("missing PDF hash")?.to_owned();
+                let name = headers.get("x-key-name").and_then(|v| v.to_str().ok()).and_then(|v| serde_json::from_str::<String>(v).ok());
+                json_output(tokio::task::block_in_place(|| self.open_companion_bytes(&id, name, binary))?)
+            }
+            "begin_pdfjs_companion" => {
+                let bytes: Vec<u8> = if !binary.is_empty() { binary.to_vec() } else { arg(args, "bytes")? };
+                // `semanticOnnx` asked the retired pipeline for its layout model; the layout model
+                // is org.key.search's setting now (Settings › Search).
+                json_output(tokio::task::block_in_place(|| self.open_companion_bytes(&arg::<String>(args, "id")?, arg(args, "fileName")?, &bytes))?)
+            }
             "pdfjs_companion_snapshot" => json_output(pdfjs_companion_snapshot(
-                HostState(&self.search),
                 HostState(&self.store),
                 arg(args, "id")?,
                 arg(args, "afterAnalysisRevision")?,
             )?),
             "pdfjs_companion_list" => json_output(pdfjs_companion_list(HostState(&self.store))),
-            "processing_interaction" => json_output(processing_interaction()),
-            "library_prioritize" => json_output(library_prioritize(arg(args, "hash")?)),
-            "semantic_library_page" => {
-                let mut filter: key_library::Filter = arg::<Option<key_library::Filter>>(args, "filter")?.unwrap_or_default();
-                if filter.project_id.is_none() { filter.project_id = arg(args,"projectId")?; }
-                filter.removed = arg::<Option<bool>>(args,"removed")?.unwrap_or(filter.removed);
-                filter.sort = arg::<Option<String>>(args,"sort")?.or(filter.sort);
-                filter.statuses = arg::<Option<Vec<String>>>(args,"statuses")?.or(filter.statuses);
-                filter.document_hashes = arg::<Option<Vec<String>>>(args,"documentHashes")?.or(filter.document_hashes);
-                let counts = self.search.library().document_status_counts(filter.project_id.as_deref())?;
-                let limit = arg::<Option<usize>>(args,"limit")?.unwrap_or(100).clamp(1,500);
-                let offset = arg::<Option<usize>>(args,"offset")?.unwrap_or(0);
-                let (documents,total) = self.search.library().documents_page(&filter,limit,offset)?;
-                let next_offset = offset.saturating_add(documents.len());
-                json_output(serde_json::json!({"documents":documents,"total":total,"counts":counts,"nextOffset":if next_offset<total {Some(next_offset)}else{None}}))
+            "processing_interaction" => json_output(scheduler_host::mark_interaction()),
+            "library_prioritize" => json_output(self.prioritize(&arg::<String>(args, "hash")?)),
+            // The older list of documents, read from key-store's sources (legacy_library.rs).
+            "semantic_library_page" => json_output(tokio::task::block_in_place(|| legacy_library::page(&self.library.store, &self.legacy, args))?),
+            "semantic_library" => json_output(tokio::task::block_in_place(|| legacy_library::list(&self.library.store, &self.legacy, &legacy_library::filter(args)?))?),
+            "library_processing_control" => {
+                let source = legacy_library::source(&self.library.store, &self.legacy, &arg::<String>(args, "hash")?)?;
+                let action: String = arg(args, "action")?;
+                let mapped = if action == "pause" || action == "resume" { action.as_str() } else { "retry" };
+                self.library.dispatch("store_index_control", &serde_json::json!({"action": mapped, "ids": [source.id]}), &self.root).unwrap_or_else(|| Err("Search is not available".into()))
             }
-            "semantic_library" => {
-                let mut filter: key_library::Filter =
-                    arg::<Option<key_library::Filter>>(args, "filter")?.unwrap_or_default();
-                if filter.project_id.is_none() {
-                    filter.project_id = arg(args, "projectId")?;
-                }
-                let eligible: HashSet<String> = self
-                    .search
-                    .library()
-                    .documents(&filter)?
-                    .into_iter()
-                    .map(|doc| doc.document_hash)
-                    .collect();
-                let documents = semantic_library(HostState(&self.search))?
-                    .into_iter()
-                    .filter(|doc| eligible.contains(&doc.document_hash))
-                    .collect::<Vec<_>>();
-                json_output(documents)
-            }
-            "library_processing_control" => json_output(library_processing_control(
-                HostState(&self.native),
-                HostState(&self.store),
-                HostState(&self.search),
-                arg(args, "hash")?,
-                arg(args, "action")?,
-            )?),
             "library_removed_documents" => {
-                let mut filter: key_library::Filter =
-                    arg::<Option<key_library::Filter>>(args, "filter")?.unwrap_or_default();
+                let mut filter = legacy_library::filter(args)?;
                 filter.removed = true;
-                if filter.project_id.is_none() {
-                    filter.project_id = arg(args, "projectId")?;
-                }
-                json_output(self.search.library().documents(&filter)?)
+                json_output(tokio::task::block_in_place(|| legacy_library::list(&self.library.store, &self.legacy, &filter))?)
             }
             "library_purge" => json_output(
                 library_purge(
-                    HostState(&self.search),
+                    HostState(&self.legacy),
                     HostState(&self.store),
+                    self.library.store.clone(),
                     arg(args, "hash")?,
                 )
                 .await?,
             ),
             "library_set_removed" => json_output(library_set_removed(
-                HostState(&self.search),
+                &self.legacy,
+                &self.library.store,
                 arg(args, "hash")?,
                 arg(args, "removed")?,
             )?),
-            "library_tags" => json_output(self.search.library().library_tags(arg::<Option<usize>>(args,"offset")?.unwrap_or(0),arg::<Option<usize>>(args,"limit")?.unwrap_or(200))?),
-            "library_retag" => json_output(self.search.library().library_retag(&arg::<Vec<String>>(args,"from")?,arg::<Option<String>>(args,"to")?.as_deref())?),
+            "library_tags" => json_output(self.legacy.library_tags(arg::<Option<usize>>(args,"offset")?.unwrap_or(0),arg::<Option<usize>>(args,"limit")?.unwrap_or(200))?),
+            "library_retag" => json_output(self.legacy.library_retag(&arg::<Vec<String>>(args,"from")?,arg::<Option<String>>(args,"to")?.as_deref())?),
             "library_set_labels" => json_output(library_set_labels(
-                HostState(&self.search),
+                &self.legacy,
+                &self.library.store,
                 arg(args, "hash")?,
                 arg(args, "tags")?,
                 arg(args, "collections")?,
             )?),
             "library_update_metadata" => json_output(library_update_metadata(
-                HostState(&self.search),
+                &self.legacy,
+                &self.library.store,
                 arg(args, "hash")?,
                 arg(args, "title")?,
                 arg(args, "year")?,
                 arg(args, "authors")?,
             )?),
             "library_annotations" => json_output(library_annotations(
-                HostState(&self.search),
+                HostState(&self.legacy),
                 arg(args, "hash")?,
             )?),
             "library_apply_annotations" => json_output(library_apply_annotations(
-                HostState(&self.search),
+                HostState(&self.legacy),
                 arg(args, "hash")?,
                 arg(args, "upserts")?,
                 arg(args, "deleted")?,
             )?),
             "library_save_annotations" => json_output(library_save_annotations(
-                HostState(&self.search),
+                HostState(&self.legacy),
                 arg(args, "hash")?,
                 arg(args, "annotations")?,
             )?),
             "library_import_annotations" => json_output(library_import_annotations(
-                HostState(&self.search),
+                HostState(&self.legacy),
                 arg(args, "hash")?,
                 arg(args, "legacyId")?,
                 arg(args, "annotations")?,
             )?),
             "resolve_search_target" => json_output(resolve_search_target(
-                HostState(&self.search),
+                HostState(&self.legacy),
                 arg(args, "id")?,
             )?),
             "library_source" => Ok(Output::Binary(
-                library_source(HostState(&self.search), arg(args, "hash")?)?.0,
+                library_source(HostState(&self.legacy), arg(args, "hash")?)?.0,
             )),
-            "global_search_page" => json_output(
-                global_search_page(
-                    HostState(&self.search),
-                    HostState(&self.sessions),
-                    arg(args, "query")?,
-                    arg(args, "filter")?,
-                    arg(args, "cursor")?,
-                )
-                .await?,
-            ),
-            "global_search" => json_output(
-                global_search(
-                    HostState(&self.search),
-                    arg(args, "query")?,
-                    arg(args, "limit")?,
-                    arg(args, "filter")?,
-                )
-                .await?,
-            ),
             "scholarly_lookup_resource" => {
-                json_output(scholarly_lookup_resource(HostState(&self.search), arg(args, "resource")?).await?)
+                json_output(scholarly_lookup_resource(HostState(&self.legacy), arg(args, "resource")?).await?)
             }
             "disposable_text_page" => json_output(
                 disposable_text_page(
                     HostState(&self.store),
                     HostState(&self.native),
-                    HostState(&self.search),
+                    HostState(&self.legacy),
                     arg::<String>(args, "id").ok().and_then(|id| self.library.page_path(&id)),
                     arg(args, "id")?,
                     arg(args, "page")?,
@@ -2627,7 +1857,7 @@ impl Host {
                 disposable_search(
                     HostState(&self.store),
                     HostState(&self.native),
-                    HostState(&self.search),
+                    HostState(&self.legacy),
                     arg::<String>(args, "id").ok().and_then(|id| self.library.page_path(&id)),
                     arg(args, "id")?,
                     arg(args, "query")?,
@@ -2648,32 +1878,31 @@ impl Host {
             "benchmark_fixture_at" => json_output(benchmark_fixture_at(arg(args, "index")?)?),
             "benchmark_phase" => json_output(benchmark_phase(arg(args, "name")?)),
             "benchmark_report" => json_output(benchmark_report(arg(args, "payload")?)),
-            "workspace_agent_property" => json_output(self.search.library().agent_property(&arg::<String>(args,"name")?)?),
-            "workspace_save_agent_property" => json_output(self.search.library().save_agent_property(&arg::<String>(args,"name")?,&arg::<serde_json::Value>(args,"config")?)?),
-            "workspace_fill_known_property" => json_output(self.search.library().fill_known_property(&arg::<Vec<String>>(args,"hashes")?,&arg::<String>(args,"name")?,&arg::<String>(args,"input")?)?),
-            "workspace_agent_context" => json_output(self.search.library().agent_context(&arg::<String>(args,"hash")?,&arg::<Vec<String>>(args,"inputs")?)?),
-            "workspace_apply_property_proposal" => json_output(self.search.library().apply_property_proposal(&arg::<String>(args,"hash")?,&arg::<String>(args,"name")?,&arg::<serde_json::Value>(args,"value")?,&arg::<serde_json::Value>(args,"expectedValue")?,&arg::<serde_json::Value>(args,"provenance")?)?),
-            "workspace_initialize" => json_output(self.search.library().initialize_workspace(
+            "workspace_agent_property" => json_output(self.legacy.agent_property(&arg::<String>(args,"name")?)?),
+            "workspace_save_agent_property" => json_output(self.legacy.save_agent_property(&arg::<String>(args,"name")?,&arg::<serde_json::Value>(args,"config")?)?),
+            "workspace_fill_known_property" => json_output(self.legacy.fill_known_property(&arg::<Vec<String>>(args,"hashes")?,&arg::<String>(args,"name")?,&arg::<String>(args,"input")?)?),
+            "workspace_agent_context" => json_output(self.legacy.agent_context(&arg::<String>(args,"hash")?,&arg::<Vec<String>>(args,"inputs")?)?),
+            "workspace_apply_property_proposal" => json_output(self.legacy.apply_property_proposal(&arg::<String>(args,"hash")?,&arg::<String>(args,"name")?,&arg::<serde_json::Value>(args,"value")?,&arg::<serde_json::Value>(args,"expectedValue")?,&arg::<serde_json::Value>(args,"provenance")?)?),
+            "workspace_initialize" => json_output(self.legacy.initialize_workspace(
                 &arg::<String>(args, "name")?,
                 &arg::<PathBuf>(args, "workspaceRoot")?,
             )?),
-            "workspace_set_appearance" => json_output(self.search.library().set_workspace_appearance(&arg::<String>(args,"icon")?,&arg::<String>(args,"color")?)?),
-            "workspace_rename" => json_output(self.search.library().rename_workspace(&arg::<String>(args,"name")?)?),
-            "workspace_info" => json_output(self.search.library().workspace_info()?),
-            "workspace_projects" => json_output(self.search.library().projects()?),
+            "workspace_set_appearance" => json_output(self.legacy.set_workspace_appearance(&arg::<String>(args,"icon")?,&arg::<String>(args,"color")?)?),
+            "workspace_rename" => json_output(self.legacy.rename_workspace(&arg::<String>(args,"name")?)?),
+            "workspace_info" => json_output(self.legacy.workspace_info()?),
+            "workspace_projects" => json_output(self.legacy.projects()?),
             "workspace_create_project" => json_output(
-                self.search
-                    .library()
+                self.legacy
                     .create_project(&arg::<String>(args, "name")?)?,
             ),
-            "workspace_record" => json_output(self.search.library().workspace_record(&arg::<String>(args, "id")?)?),
-            "workspace_records" => json_output(self.search.library().records(
+            "workspace_record" => json_output(self.legacy.workspace_record(&arg::<String>(args, "id")?)?),
+            "workspace_records" => json_output(self.legacy.records(
                 arg::<Option<String>>(args, "projectId")?.as_deref(),
                 arg::<Option<String>>(args, "query")?.as_deref(),
                 arg::<Option<usize>>(args, "limit")?.unwrap_or(100),
                 arg::<Option<usize>>(args, "offset")?.unwrap_or(0),
             )?),
-            "workspace_save_record" => json_output(self.search.library().save_record(
+            "workspace_save_record" => json_output(self.legacy.save_record(
                 arg::<Option<String>>(args, "id")?.as_deref(),
                 &arg::<String>(args, "kind")?,
                 &arg::<String>(args, "title")?,
@@ -2681,75 +1910,34 @@ impl Host {
                 &arg::<String>(args, "body")?,
                 arg(args, "expectedRevision")?,
             )?),
-            "workspace_register_file" => json_output(self.search.library().register_workspace_file(
+            "workspace_register_file" => json_output(self.legacy.register_workspace_file(
                 &arg::<PathBuf>(args, "path")?, &arg::<String>(args, "editor")?, &arg::<String>(args, "title")?
             )?),
             "workspace_set_project_membership" => {
-                json_output(self.search.library().set_project_membership(
+                json_output(self.legacy.set_project_membership(
                     &arg::<String>(args, "projectId")?,
                     &arg::<String>(args, "recordId")?,
                     arg(args, "present")?,
                 )?)
             }
-            "workspace_link_folder" => json_output(self.search.library().link_folder(
+            "workspace_link_folder" => json_output(self.legacy.link_folder(
                 &arg::<String>(args, "projectId")?,
                 &arg::<PathBuf>(args, "path")?,
             )?),
-            "workspace_linked_folders" => json_output(self.search.library().linked_folders()?),
+            "workspace_linked_folders" => json_output(self.legacy.linked_folders()?),
             "workspace_scan_linked_folder" => {
-                let report = self.search.library().scan_linked_folder(
+                let report = self.legacy.scan_linked_folder(
                     &arg::<String>(args, "id")?,
                     arg::<Option<usize>>(args, "maxEntries")?.unwrap_or(10000),
                 )?;
+                // A project folder's PDFs are the workspace library's: Search reads them there.
                 for hash in &report.pdf_hashes {
-                    let (store, search, native, hash) = (
-                        self.store.clone(),
-                        self.search.clone(),
-                        self.native.clone(),
-                        hash.clone(),
-                    );
-                    processing_scheduler().submit(hash.clone(), "linked-import", 10, move || {
-                        if let Err(error) =
-                            resume_library_document(store, search.clone(), native, hash.clone())
-                        {
-                            let _ =
-                                search.set_document_progress(&hash, "failed", 0, 0, Some(error));
-                        }
-                    });
-                }
-                json_output(report)
-            }
-            "library_import_file" => {
-                use std::io::Read;
-                let expected: Option<String> = arg(args, "expectedHash")?;
-                let path: PathBuf = arg(args, "path")?;
-                let mut file = File::open(&path).map_err(|e| e.to_string())?;
-                if !file.metadata().map_err(|e| e.to_string())?.is_file() {
-                    return Err("Import requires a regular PDF file".into());
-                }
-                let title = path
-                    .file_name()
-                    .and_then(|n| n.to_str())
-                    .unwrap_or("Document.pdf")
-                    .to_owned();
-                let length = file.metadata().map_err(|e| e.to_string())?.len();
-                let id = self.imports.begin(self.search.library(), title, length)?;
-                let result = (|| {
-                    let mut buffer = vec![0; 1024 * 1024];
-                    let mut offset = 0;
-                    loop {
-                        let count = file.read(&mut buffer).map_err(|e| e.to_string())?;
-                        if count == 0 {
-                            break;
-                        }
-                        offset = self.imports.append(&id, offset, &buffer[..count])?;
+                    if let Err(error) = legacy_library::adopt(&self.library.store, &self.legacy, hash) {
+                        eprintln!("Key: a project folder's PDF could not be added: {error}");
                     }
-                    self.imports.finish_expected(self.search.library(), &id, expected.as_deref())
-                })();
-                if result.is_err() {
-                    let _ = self.imports.cancel(&id);
                 }
-                json_output(result?)
+                self.library.indexer.wake();
+                json_output(report)
             }
             "host_info" => json_output(
                 serde_json::json!({"protocol":1,"backend":"key-rust","binaryLimit":33554432}),

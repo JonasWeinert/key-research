@@ -108,6 +108,17 @@ impl Live {
         Some(Permit { live: self.clone(), id, meter: Meter::start(), ok: true })
     }
 
+    /// The person is reading (a reader's scroll, zoom or page turn): background work waits
+    /// and running work yields until they pause ([`Scheduler::mark_interaction`]).
+    pub fn mark_interaction(&self) {
+        self.with(|s, now| s.mark_interaction(now));
+    }
+
+    /// Whether the person is reading now.
+    pub fn reading(&self) -> bool {
+        self.with(|s, now| s.reading(now))
+    }
+
     /// Checks the signals and the queue: what should yield, which jobs are due, which plugins
     /// unload. The host calls this about once a second.
     pub fn tick(&self) -> Tick {

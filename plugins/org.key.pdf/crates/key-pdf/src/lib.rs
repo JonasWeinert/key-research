@@ -9,6 +9,7 @@
 //! off. The host's indexer, reference worker and the reader's companion reach the engine through
 //! `pdf_engine` (key_store::pdf's shapes).
 mod engine;
+mod layout;
 mod process;
 
 use engine::{NativePdfService, Reply, Request};
@@ -30,9 +31,10 @@ key_plugin::register! {
 }
 
 /// The helper processes the engine runs from the host's executable: the interactive PDFium
-/// process and the whole-document extraction (`--key-preprocess-helper INPUT OUTPUT`).
+/// process, the whole-document extraction (`--key-preprocess-helper INPUT OUTPUT`) and the
+/// layout helper (`--key-layout-helper`, `--key-layout-regions`: layout.rs).
 fn helper() -> Option<i32> {
-    process::maybe_run_interactive_helper().or_else(run_extraction_helper)
+    process::maybe_run_interactive_helper().or_else(run_extraction_helper).or_else(layout::maybe_run)
 }
 
 fn run_extraction_helper() -> Option<i32> {

@@ -34,7 +34,7 @@ Notable components:
   editor's engine, used under MIT, with Key's changes under the same terms.
 - hayagriva (vendor/hayagriva) and pdfium-render (vendor/pdfium-render-tile), used
   under MIT, with Key's patches under the same terms.
-- opendataloader-pdf (crates/opendataloader-pdf-rs, a Rust port of version 2.0 or later),
+- opendataloader-pdf (plugins/org.key.pdf/crates/opendataloader-pdf-rs, a Rust port of version 2.0 or later),
   Apache License 2.0.
 - PP-DocLayoutV3 and Snowflake Arctic Embed XS models, Apache License 2.0.
 - Systematic reviews' conduct checks and AI audit (crates/key-review conduct.rs,

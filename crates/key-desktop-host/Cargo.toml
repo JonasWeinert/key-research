@@ -43,9 +43,7 @@ url = "2"
 unicode-normalization = "0.1"
 key-safe-http = { path = "../key-safe-http" }
 regex = "1"
-key-processing = { path = "../key-processing" }
 key-library = { path = "../key-library" }
-key-semantic-search = { path = "../key-semantic-search" }
 key-store = { path = "../key-store" }
 key-favicons = { path = "../key-favicons" }
 citationberg = "0.7"
@@ -54,11 +52,8 @@ quick-xml = "0.38"
 key-models = { path = "../key-models" }
 key-reflow = { path = "../key-reflow" }
 key-reference = { path = "../../extensions/key-reference" }
-opendataloader-pdf = { path = "../opendataloader-pdf-rs", default-features = false, features = ["onnx"] }
 [dev-dependencies]
 rusqlite = { version = "0.40.2", features = ["bundled"] }
-[features]
-semantic-onnx = ["key-semantic-search/semantic-onnx"]
 [patch.crates-io]
 pdfium-render = { path = "../../vendor/pdfium-render-tile" }
 hayagriva = { path = "../../vendor/hayagriva" }

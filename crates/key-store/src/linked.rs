@@ -805,12 +805,15 @@ impl Store {
             let mut insert = tx.prepare("INSERT INTO chunks(file_id, seq, page, text, rects, kind, section, embedded) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)").map_err(e)?;
             let mut vector = tx.prepare("INSERT INTO chunk_vectors(rowid, embedding) VALUES (?1, ?2)").map_err(e)?;
             let mut reuse = tx.prepare("UPDATE chunks SET seq = ?2, page = ?3, kind = ?4, section = ?5 WHERE id = ?1").map_err(e)?;
+            let sample: String = chunks.iter().take(8).map(|c| c.text.as_str()).collect::<Vec<_>>().join(" ");
+            let language = crate::stem::detect(&sample);
             for (seq, chunk) in chunks.iter().enumerate() {
                 match kept.get_mut(&chunk.text).and_then(Vec::pop) {
                     Some(id) => reuse.execute(params![id, seq as i64, chunk.page, chunk.kind, chunk.section]).map_err(e)?,
                     None => {
                         let rects = (!chunk.rects.is_empty()).then(|| serde_json::to_string(&chunk.rects).unwrap_or_default());
                         insert.execute(params![file_id, seq as i64, chunk.page, chunk.text, rects, chunk.kind, chunk.section, chunk.embedding.is_some()]).map_err(e)?;
+                        crate::stem::index_chunk(&tx, tx.last_insert_rowid(), &chunk.text, language)?;
                         if let Some(embedding) = &chunk.embedding {
                             vector.execute(params![tx.last_insert_rowid(), super::vector_blob(embedding)?]).map_err(e)?;
                         }

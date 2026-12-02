@@ -187,10 +187,12 @@ impl Store {
         .map_err(e)?;
         {
             let mut insert = tx.prepare("INSERT INTO chunks(source_id,seq,start_seconds,text,kind,embedded) VALUES (?1,?2,?3,?4,'caption',0)").map_err(e)?;
+            let language = crate::stem::source_language(&tx, id)?;
             for (seq, cue) in media.captions.iter().enumerate() {
                 insert
                     .execute(params![id, seq as i64, cue.start, cue.text])
                     .map_err(e)?;
+                crate::stem::index_chunk(&tx, tx.last_insert_rowid(), &cue.text, language)?;
             }
         }
         tx.commit().map_err(e)
@@ -309,6 +311,8 @@ impl Store {
                     _ => None,
                 };
                 tx.execute("INSERT INTO chunks(source_id,seq,start_seconds,text,kind,section,embedded) VALUES (?1,?2,?3,?4,'media-annotation',?5,0)",params![id,seq as i64,start,text,annotation.anchor.fragment()?]).map_err(e)?;
+                let language = crate::stem::source_language(&tx, id)?;
+                crate::stem::index_chunk(&tx, tx.last_insert_rowid(), &text, language)?;
             }
         }
         crate::links::sync_highlight_links(&tx, id)?;

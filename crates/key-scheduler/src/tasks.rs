@@ -93,6 +93,12 @@ impl Scheduler {
         }
     }
 
+    /// Background and idle work that may run at `now`: the class limit, or none while the
+    /// person is reading.
+    pub fn background_limit(&self, now: Ms) -> usize {
+        if self.reading(now) { 0 } else { self.class_limit(Class::Background) }
+    }
+
     fn running(&self, low_only: bool) -> usize {
         self.tasks.values().filter(|t| t.state == State::Running && (!low_only || low(t.class))).count()
     }
@@ -148,7 +154,7 @@ impl Scheduler {
         self.tasks
             .iter()
             .filter(|(_, t)| t.state == State::Queued && !self.held(&t.plugin, t.class))
-            .filter(|(_, t)| !low(t.class) || (low_running < self.class_limit(Class::Background) && self.running_of(t.class) < self.class_limit(t.class)))
+            .filter(|(_, t)| !low(t.class) || (low_running < self.background_limit(now) && self.running_of(t.class) < self.class_limit(t.class)))
             .min_by_key(|(_, t)| (self.effective(t, now), self.accounts.get(&t.plugin).map_or(u64::MAX, |a| a.pass), t.seq))
             .map(|(id, _)| *id)
     }
@@ -163,11 +169,11 @@ impl Scheduler {
         running.sort_by_key(|(id, class, started, _)| (std::cmp::Reverse(*class), std::cmp::Reverse(*started), std::cmp::Reverse(*id)));
         let mut out: Vec<crate::TaskId> = running.iter().filter(|r| r.3).map(|r| r.0).collect();
         let mut low_count = self.tasks.values().filter(|t| t.state == State::Running && low(t.class) && !t.yield_requested).count() - out.len();
-        let limit = self.class_limit(Class::Background);
+        let limit = self.background_limit(now);
         for class in [Class::Idle, Class::Background] {
             let mut of_class = running.iter().filter(|r| r.1 == class && !r.3).count();
             for r in running.iter().filter(|r| r.1 == class && !r.3) {
-                if (low_count > limit || of_class > self.class_limit(class)) && !out.contains(&r.0) {
+                if (low_count > limit || of_class > self.class_limit(class).min(limit)) && !out.contains(&r.0) {
                     out.push(r.0);
                     low_count -= 1;
                     of_class -= 1;
@@ -187,7 +193,6 @@ impl Scheduler {
                 need -= 1;
             }
         }
-        let _ = now;
         for id in &out {
             if let Some(task) = self.tasks.get_mut(id) {
                 task.yield_requested = true;

@@ -5,9 +5,9 @@
 // are refused while the rest of the host answers. The host compiles this file under cfg(test)
 // from its generated registration list (plugins.rs).
 mod tests {
-    use crate::backend::{Host, MemoryCompanionStorage, CompanionStorage, import_native_extraction, sha256_hex};
+    use crate::backend::{Host, MemoryCompanionStorage, CompanionStorage, sha256_hex};
     use crate::ipc::Output;
-    use key_store::pdf::{DiskPreprocessingSidecar, EngineReply, EngineRequest, PaperPreprocessingDto};
+    use key_store::pdf::{EngineReply, EngineRequest, PaperPreprocessingDto, TextPageDto};
     use serde_json::{Value, json};
     use std::path::Path;
 
@@ -76,20 +76,19 @@ mod tests {
         with_host(|host, _| {
             let root = tempfile::tempdir().unwrap();
             let library = key_library::Library::open(root.path()).unwrap();
-            let (input, bytes) = fixture();
+            let (_, bytes) = fixture();
             let hash = sha256_hex(&bytes);
-            // What the engine's extraction helper writes: the analysis and every page's text.
+            // What the older library keeps of a PDF: the engine's analysis and each page's text,
+            // every page its own record (the reader's repaired pages are kept the same way).
             let engine = host.pdf_engine();
             let Ok(EngineReply::Preprocessing(analysis)) = engine.send(EngineRequest::Preprocess { id: hash.clone() }, bytes.clone()) else { panic!("analysis") };
-            let text_pages = (0..analysis.document.pages.len())
-                .map(|page| match engine.request(EngineRequest::Text { id: hash.clone(), page }) {
-                    Ok(EngineReply::Text(text)) => text,
-                    _ => panic!("text"),
-                })
-                .collect();
-            let sidecar = root.path().join("extraction.json");
-            std::fs::write(&sidecar, serde_json::to_vec(&DiskPreprocessingSidecar { analysis, text_pages }).unwrap()).unwrap();
-            import_native_extraction(&library, &hash, &input, &sidecar).unwrap();
+            library.register(&hash, "Interaction", analysis.document.pages.len()).unwrap();
+            for page in 0..analysis.document.pages.len() {
+                let Ok(EngineReply::Text(text)) = engine.request(EngineRequest::Text { id: hash.clone(), page }) else { panic!("text") };
+                let text: TextPageDto = text;
+                library.put(&hash, "native-page", "pdfium-v4", &page.to_string(), &text).unwrap();
+            }
+            library.put(&hash, "analysis", "pdfium-v4", "document", &analysis).unwrap();
 
             let analysis: PaperPreprocessingDto = library.get(&hash, "analysis", "pdfium-v4", "document").unwrap().unwrap();
             let storage = MemoryCompanionStorage { library: Some(library.clone()), ..Default::default() };

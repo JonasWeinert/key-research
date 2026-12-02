@@ -17,7 +17,10 @@ with tempfile.TemporaryDirectory(prefix='key-host-smoke-') as directory:
   global sequence
   sequence+=1; request={'id':sequence,'command':command,'args':args,'binaryLength':len(data)}
   header=json.dumps(request).encode();process.stdin.write(struct.pack('<I',len(header))+header+data);process.stdin.flush()
-  reply=json.loads(exact(struct.unpack('<I',exact(4))[0]));payload=exact(reply['binaryLength'])
+  while True:
+   reply=json.loads(exact(struct.unpack('<I',exact(4))[0]));payload=exact(reply['binaryLength'])
+   # Events (`library-changed`, progress) arrive between replies with id 0.
+   if not reply.get('event'): break
   assert reply['id']==sequence,reply
   assert reply['ok'],reply
   return payload if payload else reply.get('result')
@@ -34,7 +37,9 @@ with tempfile.TemporaryDirectory(prefix='key-host-smoke-') as directory:
   assert call('workspace_record',{'id':note['id']})['body']=='Kept outside pagination'
   assert call('workspace_record',{'id':'missing-record'}) is None
   pdf=root/'tests/fixtures/interaction.pdf';pdf_bytes=pdf.read_bytes();hash_=hashlib.sha256(pdf_bytes).hexdigest()
-  source=call('library_import_file',{'path':str(pdf)})
+  # Opened by its bytes (the reader's companion): kept in the workspace's older library, where
+  # projects list it, and adopted into the library's sources, which the document list reads.
+  source=call('begin_pdfjs_companion',{'id':hash_,'fileName':'interaction.pdf'},pdf_bytes)['stage']
   assert call('library_source_range',{'hash':hash_,'offset':0,'length':128})==pdf_bytes[:128]
   call('library_update_metadata',{'hash':hash_,'title':'Smoke paper','year':2026,'authors':['Ada Lovelace']})
   call('workspace_set_project_membership',{'projectId':project['id'],'recordId':'source:'+hash_,'present':True})
