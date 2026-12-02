@@ -59,6 +59,8 @@ import { contributeLibrarySettings } from "./settings";
 import "./item-menu";
 import "./inspector-sections";
 import "./source-move-look";
+// Its help topic (manifest `contributes.help`).
+import "./help";
 import { hasExternalDrop, hasItemDrag, importDrop, inboxCollection, itemLinks, readItemDrag, setItemDrag } from "./item-links";
 
 const OWNER = "org.key.library";
