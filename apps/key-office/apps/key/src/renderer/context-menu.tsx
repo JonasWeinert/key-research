@@ -7,7 +7,7 @@ import { useDismiss } from "@key-reader/ui/dismiss";
 import { useAnchoredOverlay } from "@key/design-system/anchored";
 
 /** The menu button whose bottom-left corner a menu was opened at, if any. */
-function buttonAbove(x: number, y: number): Element | null {
+export function buttonAbove(x: number, y: number): Element | null {
   if (typeof document.elementsFromPoint !== "function") return null;
   for (const el of document.elementsFromPoint(x + 2, y - 6)) {
     const control = el.closest("button, [role='button'], summary");
@@ -27,9 +27,11 @@ export function ContextMenu({
   onClose,
   children,
 }: {
-  x: number;
-  y: number;
-  /** The control it drops from (a menu button); without one it opens at the point. */
+  /** The point it opens at (the pointer, for a context menu); not needed with `anchor`. */
+  x?: number;
+  y?: number;
+  /** The control it drops from (a menu button): it hangs from it, flips and follows it.
+   *  Without one it opens at the point. */
   anchor?: Element | null;
   label: string;
   onClose: () => void;
@@ -38,8 +40,8 @@ export function ContextMenu({
   const ref = useRef<HTMLDivElement>(null);
   // Menu buttons open it at their bottom-left corner (x = left, y = bottom + 4): hang from that
   // button, so it lines up with it, flips and follows it.
-  const [trigger] = useState(() => anchor ?? buttonAbove(x, y));
-  useAnchoredOverlay(true, ref, trigger ?? { x, y }, { gap: trigger ? 4 : 2 });
+  const [trigger] = useState(() => anchor ?? (x !== undefined && y !== undefined ? buttonAbove(x, y) : null));
+  useAnchoredOverlay(true, ref, trigger ?? { x: x ?? 0, y: y ?? 0 }, { gap: trigger ? 4 : 2 });
   useDismiss(true, { refs: [ref], onDismiss: onClose, anchor: () => trigger ?? null });
   useEffect(() => {
     ref.current?.querySelector<HTMLElement>("button:not(:disabled)")?.focus();

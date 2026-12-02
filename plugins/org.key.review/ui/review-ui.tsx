@@ -28,10 +28,10 @@ export interface MenuItem {
 
 /** A button that opens a menu of commands; `null` entries are separators. */
 export function MenuButton({ label, icon = "more", items, title, children, width = 240 }: { label: string; icon?: IconName; items: (MenuItem | null)[]; title?: string; children?: ReactNode; width?: number }) {
-  const [anchor, setAnchor] = useState<DOMRect>();
+  const [anchor, setAnchor] = useState<HTMLElement>();
   return (
     <>
-      <button type="button" className={children ? "kx-rv-btn" : "kx-rv-icon"} aria-label={label} title={title ?? label} aria-haspopup="menu" aria-expanded={!!anchor} onClick={(e) => setAnchor(anchor ? undefined : e.currentTarget.getBoundingClientRect())}>
+      <button type="button" className={children ? "kx-rv-btn" : "kx-rv-icon"} aria-label={label} title={title ?? label} aria-haspopup="menu" aria-expanded={!!anchor} onClick={(e) => setAnchor(anchor ? undefined : e.currentTarget)}>
         {(!children || icon !== "more") && <Icon name={icon} size={children ? 13 : 15} />}
         {children}
       </button>

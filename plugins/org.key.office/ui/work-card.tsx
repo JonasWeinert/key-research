@@ -232,7 +232,7 @@ function WorkCard({ shown, cards, invoke, workspaceId }: { shown: ShownCard; car
                 title={`Make it a Key citation (${citation.originName} keeps it as it is until then)`}
                 onClick={(e) => {
                   const r = e.currentTarget.getBoundingClientRect();
-                  showMenu({ x: r.left, y: r.bottom + 4, entries: convertEntries(api, snap.canAdd, [citation.id], close) });
+                  showMenu({ x: r.left, y: r.bottom + 4, entries: convertEntries(api, snap.canAdd, [citation.id], close), anchor: e.currentTarget });
                 }}
               >
                 Convert

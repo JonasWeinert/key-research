@@ -125,14 +125,13 @@ function SharePopover({ request, invoke, viewTitle, onClose }: { request: ShareR
     if (!el) return;
     const width = el.offsetWidth;
     const height = el.offsetHeight;
-    if (request.anchor) return;
-    {
-      const at = request.at ?? { x: innerWidth / 2 - width / 2, y: 80 };
-      setPlace({ left: Math.max(8, Math.min(at.x, innerWidth - width - 8)), top: Math.max(8, Math.min(at.y, innerHeight - height - 8)), origin: "top left" });
-    }
+    if (request.anchor || request.at) return;
+    // Nothing to hang from (a keyboard shortcut): centred near the window's top.
+    setPlace({ left: Math.max(8, Math.round(innerWidth / 2 - width / 2)), top: Math.max(8, Math.min(80, innerHeight - height - 8)), origin: "top center" });
   }, [request, sections, expanded]);
-  // Under the button, its trailing edge on the button's (it sits at the strip's end).
-  useAnchoredOverlay(!!request.anchor, box, request.anchor, { placement: "bottom-end", gap: 6 });
+  // Under the button, its trailing edge on the button's (it sits at the strip's end); or at the
+  // pointer, flipped and kept inside the window.
+  useAnchoredOverlay(!!(request.anchor ?? request.at), box, request.anchor ?? request.at, request.anchor ? { placement: "bottom-end", gap: 6 } : { gap: 2 });
   // The first action takes the focus, so the keyboard can go straight on.
   useEffect(() => {
     if (resolved) box.current?.querySelector<HTMLButtonElement>("button[data-share-action]:not(:disabled)")?.focus();
@@ -174,7 +173,7 @@ function SharePopover({ request, invoke, viewTitle, onClose }: { request: ShareR
         aria-label={`Share “${title}”`}
         data-share-kind={target.kind}
         data-share-ready={resolved ? "" : undefined}
-        style={request.anchor ? undefined : { left: place?.left ?? -9999, top: place?.top ?? -9999, transformOrigin: place?.origin }}
+        style={request.anchor || request.at ? undefined : { left: place?.left ?? -9999, top: place?.top ?? -9999, transformOrigin: place?.origin }}
         onKeyDown={onKeyDown}
       >
         <header className="kx-share-head">

@@ -5,6 +5,7 @@
 import { createRoot } from "react-dom/client";
 import { PdfWindow } from "./PdfWindow";
 import "@key/design-system/styles.css";
+import "./pdf-window.css";
 import "../../../apps/key-office/apps/key/src/renderer/menu.css";
 import "../../../apps/key-office/apps/key/src/renderer/reduced-effects";
 import { startThemeSync } from "../../../apps/key-office/apps/key/src/renderer/theme/apply-theme";

@@ -54,4 +54,6 @@ provideSeam<PdfFinder>(OWNER, PDF_FIND, {
 });
 
 // The Find PDF banner and reading mode, for a full text shown inside another view.
-provideSeam<PdfReading>(OWNER, PDF_READING, { FindPdfBanner, ReadingMode, useTypography, ContentsPopover, TypographyPopover, opensInReadingMode, rememberReadingMode, PdfReader });
+// The reader's stylesheets load with the first view that shows it, not with the package.
+const loadReaderStyles = () => import("./reader-styles").then(() => undefined);
+provideSeam<PdfReading>(OWNER, PDF_READING, { FindPdfBanner, ReadingMode, useTypography, ContentsPopover, TypographyPopover, opensInReadingMode, rememberReadingMode, PdfReader, loadReaderStyles });

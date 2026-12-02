@@ -23,7 +23,7 @@ export function DatabaseCalendar({ anchor, mode, dateColumn, titleColumn, rows, 
   const [slots, setSlots] = useState(mode === "week" ? 8 : 4);
   // One lane per card: the mode's small control height plus a 2 px gap (24 px by default).
   const lane = useTokenPx("--kx-control-h-sm", 22) + 2;
-  const [more, setMore] = useState<{ day: string; rows: DatabaseWindowRow[]; anchor: DOMRect }>();
+  const [more, setMore] = useState<{ day: string; rows: DatabaseWindowRow[]; anchor: HTMLElement }>();
   const range = calendarRange(anchor, mode);
   const first = dayNumber(range.start)!, last = dayNumber(range.end)!;
   const days = Array.from({ length: last - first + 1 }, (_, index) => new Date((first + index) * 86_400_000).toISOString().slice(0, 10));
@@ -62,7 +62,7 @@ export function DatabaseCalendar({ anchor, mode, dateColumn, titleColumn, rows, 
               onDragOver={event => { if (dragging.current) { event.preventDefault(); event.dataTransfer.dropEffect = "move"; } }}
               onDrop={event => { if (!dragging.current) return; event.preventDefault(); const { row, day: source } = dragging.current; dragging.current = null; if (source !== day) onMove(row, day, source); }}>
               <div className="key-db-calendar-day-header"><time dateTime={day} aria-current={day === today ? "date" : undefined}>{dateLabel(day, { day: "numeric" })}</time><Button type="button" aria-label={`Add row on ${day}`} onClick={() => onAdd(day)}>+</Button></div>
-              {!!hidden.length && <Button type="button" className="key-db-calendar-more" onClick={event => setMore({ day, rows: segments.filter(segment => segment.start <= index && segment.end >= index).map(segment => segment.row), anchor: event.currentTarget.getBoundingClientRect() })}>+{hidden.length} more</Button>}
+              {!!hidden.length && <Button type="button" className="key-db-calendar-more" onClick={event => setMore({ day, rows: segments.filter(segment => segment.start <= index && segment.end >= index).map(segment => segment.row), anchor: event.currentTarget })}>+{hidden.length} more</Button>}
             </div>;
           })}
           <div className="key-db-calendar-segments">{segments.filter(segment => segment.lane < slots).map(segment => <div key={segment.row.id} className="key-db-calendar-segment" style={{ gridColumn: `${segment.start + 1} / ${segment.end + 2}`, top: 30 + segment.lane * lane }}>

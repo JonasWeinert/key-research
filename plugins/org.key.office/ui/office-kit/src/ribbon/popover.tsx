@@ -1,8 +1,10 @@
 // A popover anchored to an element or a point: Key's raised menu panel, portalled to the body,
-// flipped to stay in the window, closed by Escape or a press outside. Focus returns to where it
-// was (the document's input sink) when it closes.
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+// placed by the shared anchored hook (flipped and kept in the window, following its anchor as
+// anything scrolls), closed by Escape or a press outside. Focus returns to where it was (the
+// document's input sink) when it closes.
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { useAnchoredOverlay, type Placement as Side } from "@key/design-system/anchored";
 
 export type Placement = "below" | "right" | "above";
 
@@ -22,66 +24,32 @@ export interface PopoverProps {
   label?: string;
 }
 
-const GAP = 4;
-
-function rectOf(anchor: PopoverProps["anchor"]): DOMRect {
-  if (!anchor) return new DOMRect(0, 0, 0, 0);
-  if (anchor instanceof HTMLElement) return anchor.getBoundingClientRect();
-  return new DOMRect(anchor.x, anchor.y, 0, 0);
-}
+const SIDE: Record<Placement, Side> = { below: "bottom-start", above: "top-start", right: "right-start" };
 
 /** All open popovers, innermost last: Escape and outside presses close the innermost only. */
 const stack: HTMLElement[] = [];
 
 export function Popover({ anchor, placement = "below", onClose, children, className, keepFocus, onKeyDown, inside, label }: PopoverProps) {
   const ref = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState<{ left: number; top: number; maxHeight: number } | null>(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
-
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const place = () => {
-      const a = rectOf(anchor);
-      const w = el.offsetWidth;
-      // The content's own height: the max-height set below mustn't feed back into the placement
-      // (a tall menu would flip between below and above on every resize).
-      const h = Math.max(el.offsetHeight, el.scrollHeight);
-      const vw = window.innerWidth;
-      const vh = window.innerHeight;
-      let left: number;
-      let top: number;
-      if (placement === "right") {
-        left = a.right + 2;
-        top = a.top - 5;
-        if (left + w > vw - 8) left = Math.max(8, a.left - w - 2);
-      } else {
-        left = a.left;
-        top = placement === "above" ? a.top - h - GAP : a.bottom + GAP;
-        if (placement !== "above" && top + h > vh - 8 && a.top - h - GAP > 8) top = a.top - h - GAP;
-      }
-      left = Math.max(8, Math.min(left, vw - w - 8));
-      const maxHeight = Math.max(120, vh - Math.max(8, top) - 8);
-      top = Math.max(8, Math.min(top, vh - Math.min(h, maxHeight) - 8));
-      setPos({ left, top, maxHeight });
-    };
-    place();
-    const ro = new ResizeObserver(place);
-    ro.observe(el);
-    window.addEventListener("resize", place);
-    return () => {
-      ro.disconnect();
-      window.removeEventListener("resize", place);
-    };
-  }, [anchor, placement]);
+  // Focus moves in once it is placed: a popover still hidden for placing takes no focus.
+  const focused = useRef(false);
+  useAnchoredOverlay(!!anchor, ref, anchor, {
+    placement: SIDE[placement],
+    gap: placement === "right" ? 2 : 4,
+    onPlace: () => {
+      if (focused.current) return;
+      focused.current = true;
+      if (!keepFocus) ref.current?.focus({ preventScroll: true });
+    },
+  });
 
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     stack.push(el);
     const before = document.activeElement as HTMLElement | null;
-    if (!keepFocus) el.focus({ preventScroll: true });
     const onDown = (e: PointerEvent) => {
       if (stack[stack.length - 1] !== el) return;
       const t = e.target as Node;
@@ -117,7 +85,6 @@ export function Popover({ anchor, placement = "below", onClose, children, classN
       role="dialog"
       aria-label={label}
       tabIndex={-1}
-      style={pos ? { left: pos.left, top: pos.top, maxHeight: pos.maxHeight } : { left: -9999, top: -9999 }}
       onKeyDown={onKeyDown}
       onMouseDown={(e) => {
         // Presses on rows keep the document's selection; fields inside still take focus.

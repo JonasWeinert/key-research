@@ -118,8 +118,15 @@ export function ItemPage({
       if (!frame) frame = requestAnimationFrame(check);
     };
     page.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    // A pane that is resized, or content that shrinks, can put the page back at the top
+    // without a scroll event; a pinned title left showing would then cover the page's own bar.
+    const resized = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(onScroll);
+    resized?.observe(page);
+    const body = page.querySelector(":scope > .kx-item-page-body");
+    if (body) resized?.observe(body);
     return () => {
       page.removeEventListener("scroll", onScroll, { capture: true });
+      resized?.disconnect();
       cancelAnimationFrame(frame);
     };
   }, [scroller]);

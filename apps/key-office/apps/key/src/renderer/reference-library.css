@@ -273,9 +273,13 @@
   font: inherit;
   outline: none;
 }
+/* A facet bar that is a `ChipRow` keeps to one line ("+N", then a Filters pop-up); only an
+   older plain facet bar wraps. Not left to which stylesheet happens to load last. */
+.kx-facet-bar:not(.kui-chiprow) {
+  flex-wrap: wrap;
+}
 .kx-facet-bar {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
 }

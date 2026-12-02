@@ -358,7 +358,7 @@ function LookActions({ entry, info, request, onOpen }: { entry: LookEntry; info?
           onClick={(e) => {
             const rect = e.currentTarget.getBoundingClientRect();
             const entries = itemMenuEntries([{ item, title }]).filter((m) => m === "-" || m.label !== "Quick Look");
-            showMenu({ x: rect.left, y: rect.bottom + 4, entries });
+            showMenu({ x: rect.left, y: rect.bottom + 4, entries, anchor: e.currentTarget });
           }}
         >
           <Icon name="more" size={13} />

@@ -325,6 +325,11 @@
 }
 /* Pinned once the title has scrolled away: a compact copy at the top of the page, which
    goes back up when clicked. Takes no room of its own. */
+/* What scrolls into view (a focused control, a find, a jump) lands below the pinned title,
+   not under it, where a press would reach the title instead. */
+.kx-item-page:has(> .kx-page-pinned) {
+  scroll-padding-top: 46px;
+}
 .kx-page-pinned {
   position: sticky;
   top: 0;

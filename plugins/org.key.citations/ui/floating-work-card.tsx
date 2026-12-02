@@ -2,9 +2,10 @@
 // document's citations): placed by its anchor like the PDF reader's, kept while the pointer is
 // over it, and — pinned — closed by a press outside, Escape or the window's dismiss-overlays.
 // The card's content is the reader's (WorkCardView / CitationCardBody in @key-reader).
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { anchoredFloatingCardPosition, type FloatingCardAnchor } from "@key-reader/pdfjs/floating-card";
+import { type FloatingCardAnchor } from "@key-reader/pdfjs/floating-card";
+import { useAnchoredOverlay } from "@key/design-system/anchored";
 import { useDismiss } from "@key-reader/ui/dismiss";
 import { bridge } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 import "../../../apps/key-office/apps/key/src/renderer/web-reader-panel.css";
@@ -36,25 +37,11 @@ export function FloatingWorkCard({
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [position, setPosition] = useState<{ left: number; top: number } | null>(null);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    const at = anchor();
-    if (!el || !at) {
-      if (position) setPosition(null);
-      return;
-    }
-    const size = el.getBoundingClientRect();
-    const view = { width: window.innerWidth, height: window.innerHeight };
-    const next =
-      placement === "below"
-        ? anchoredFloatingCardPosition(at, view, { width: size.width, height: size.height }, 8)
-        : {
-            left: Math.max(12, Math.min(view.width - size.width - 12, placement === "before" ? at.left - size.width - 10 : at.right + 10)),
-            top: Math.max(12, Math.min(view.height - size.height - 12, at.top)),
-          };
-    if (!position || next.left !== position.left || next.top !== position.top) setPosition(next);
-  });
+  // On the anchored hook: below the anchor (above when there is no room), or beside it, kept
+  // inside the window. The anchor is read on every render; a moved anchor moves the card.
+  const at = anchor();
+  const rect = at ? new DOMRect(at.left, at.top, at.right - at.left, at.bottom - at.top) : null;
+  useAnchoredOverlay(!!rect, ref, rect, { placement: placement === "below" ? "bottom-start" : placement === "before" ? "left-start" : "right-start", gap: placement === "below" ? 8 : 10, margin: 12 });
   useDismiss(pinned, { refs: [ref], kind: "passive", scroll: false, onDismiss: onClose });
   const latest = useRef({ pinned, onClose });
   latest.current = { pinned, onClose };
@@ -66,13 +53,14 @@ export function FloatingWorkCard({
       data-expanded={expanded || undefined}
       role="dialog"
       aria-label={label}
-      style={{ left: position?.left ?? -9999, top: position?.top ?? -9999 }}
+      // Nothing to hang from (the anchor scrolled away): kept out of sight until there is.
+      style={rect ? undefined : { visibility: "hidden" }}
       onPointerEnter={onPointerEnter}
       onPointerLeave={onPointerLeave}
     >
       {children}
     </div>,
-    // Above the panes (a pane clips what it holds), placed in the window's coordinates.
+    // Above the panes (a pane clips what it holds), in the window's coordinates.
     document.body,
   );
 }

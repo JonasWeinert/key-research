@@ -397,19 +397,61 @@
 
   // ── Overlays ──
   const OVERLAY = "[role=menu], [role=listbox], [role=dialog], [role=tooltip], [role=alertdialog], .kx-menu, .kx-popover, [class*=popover], [class*=Popover], [class*=-menu]:not(.kx-menu-heading), [class*=picker], [class*=dropdown], [class*=tooltip], [class*=sheet], [class*=hover-card], [class*=peek]";
+  const POPUP_ROLE = "[role=menu], [role=listbox], [role=dialog], [role=tooltip], [role=alertdialog]";
+  /** A side panel or docked pane, laid over a narrow pane rather than hanging from a control
+   *  (the note's Library panel): a docked panel, or a box flush with its container's left or
+   *  right edge over that container's full height. Part of the layout, not an overlay. */
+  function sidePanel(el, r) {
+    if (el.matches(POPUP_ROLE)) return false;
+    if (el.matches(".kx-dock, .kx-dock-inspector, .kx-edge-dock, .kx-agent-dock, [class*=side-panel], [class*=sidepanel], [role=contentinfo], .kx-status-bar")) return true;
+    // Docked to the window: a bar across its whole width at its top or bottom (the status bar
+    // as it reappears), or a panel down its whole height at its left or right.
+    const across = r.left <= 1 && r.right >= innerWidth - 1 && (r.top <= 1 || r.bottom >= innerHeight - 1) && r.height < innerHeight / 3;
+    const down = r.top <= 1 && r.bottom >= innerHeight - 1 && (r.left <= 1 || r.right >= innerWidth - 1) && r.width < innerWidth / 2;
+    if (across || down) return true;
+    const host = el.offsetParent;
+    if (!host || host === document.body || host === document.documentElement) return false;
+    const c = host.getBoundingClientRect();
+    if (c.height < 120) return false;
+    const flush = Math.abs(r.left - c.left) <= 1 || Math.abs(r.right - c.right) <= 1;
+    const fullHeight = Math.abs(r.top - c.top) <= 1 && Math.abs(r.bottom - c.bottom) <= 1;
+    return flush && fullHeight && r.width < c.width - 24;
+  }
+  /** True when neither the element nor any box around it is lifted out of the flow (absolute,
+   *  fixed, or in the top layer). */
+  function inFlow(el) {
+    for (let n = el; n && n !== document.body; n = n.parentElement) {
+      const p = getComputedStyle(n).position;
+      if (p === "absolute" || p === "fixed") return false;
+      try {
+        if (n.matches(":popover-open, dialog[open]")) return false;
+      } catch {}
+    }
+    return true;
+  }
   /** Everything that floats right now: positioned fixed/absolute with a raised z-index or an
-   *  overlay role, visible. Returned as a set of identities. */
+   *  overlay role, visible, and not a side panel. Returned as a set of identities. */
   function floating() {
     const found = [];
+    const panels = [];
     for (const el of document.querySelectorAll("body *")) {
       if (!visible(el)) continue;
       const s = getComputedStyle(el);
       const positioned = s.position === "fixed" || (s.position === "absolute" && (parseInt(s.zIndex) || 0) >= 10);
       const role = el.matches(OVERLAY);
       if (!positioned && !role) continue;
-      if (!positioned && role && !el.matches("[role=menu], [role=listbox], [role=dialog], [role=tooltip], [role=alertdialog]")) continue;
+      if (!positioned && role && !el.matches(POPUP_ROLE)) continue;
+      // A list or menu laid out in the page's flow, or held in a side panel (the note Library
+      // panel's results), is part of the layout, not a pop-up.
+      if (!positioned && (inFlow(el) || el.parentElement?.closest("aside, [role=complementary]"))) continue;
       const r = el.getBoundingClientRect();
       if (r.width < 24 || r.height < 16) continue;
+      // A side panel and what it holds (its own results list) belong to the layout.
+      if (panels.some((p) => p.contains(el))) continue;
+      if (sidePanel(el, r)) {
+        panels.push(el);
+        continue;
+      }
       // The outermost floating element only.
       if (found.some((f) => f.contains(el))) continue;
       for (let i = found.length - 1; i >= 0; i--) if (el.contains(found[i])) found.splice(i, 1);

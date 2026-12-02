@@ -8,6 +8,7 @@ import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, useSyncEx
 import { coverBackground, readAppearance } from "./page-appearance";
 import { useDismiss } from "@key-reader/ui/dismiss";
 import { liveAnchor, useAnchoredOverlay } from "@key/design-system/anchored";
+import { buttonAbove } from "./context-menu";
 import { Icon, type IconName } from "./icons";
 import {
   describeItem,
@@ -343,7 +344,14 @@ function HoverCard({ target, onEnter, onLeave, onDismiss }: { target: { rect: DO
 // ── Context menu ─────────────────────────────────────────────────────────────
 
 export type { MenuEntry } from "./contributions/menus";
-type MenuRequest = { x: number; y: number; entries: (MenuEntry | "-")[] };
+type MenuRequest = {
+  x: number;
+  y: number;
+  entries: (MenuEntry | "-")[];
+  /** The menu button it drops from: the menu hangs from it and follows it. Without one it
+   *  opens at the point (the pointer), or under the button whose corner the point is. */
+  anchor?: Element | null;
+};
 const menuListeners = new Set<(request: MenuRequest | undefined) => void>();
 /** Shows a menu of actions at a point (views add their own entries to an item's). */
 export function showMenu(request: MenuRequest) {
@@ -358,10 +366,12 @@ function ContextMenu({ request, onClose }: { request: MenuRequest; onClose: () =
   const [index, setIndex] = useState(-1);
   const entries = request.entries;
   const actionable = entries.map((e, i) => (e !== "-" && !e.disabled ? i : -1)).filter((i) => i >= 0);
-  // At the pointer, opening leftward or upward where the window ends (as NSMenu does).
-  useAnchoredOverlay(true, box, { x: request.x, y: request.y }, { gap: 2, onPlace: () => box.current?.focus({ preventScroll: true }) });
+  // At the pointer, opening leftward or upward where the window ends (as NSMenu does); or
+  // hanging from its menu button, following it as the page scrolls.
+  const [trigger] = useState(() => request.anchor ?? buttonAbove(request.x, request.y));
+  useAnchoredOverlay(true, box, trigger ?? { x: request.x, y: request.y }, { gap: trigger ? 4 : 2, onPlace: () => box.current?.focus({ preventScroll: true }) });
   // Outside presses (here or in another view), scrolling away and Escape: ui/dismiss.
-  useDismiss(true, { refs: [box], onDismiss: onClose });
+  useDismiss(true, { refs: [box], onDismiss: onClose, anchor: () => trigger });
   // Moving to another tab or pane, or resizing the window, closes it too.
   useEffect(() => {
     window.addEventListener("resize", onClose);

@@ -75,7 +75,8 @@ export function ReadingStatusControl({
   /** Several sources with different statuses (batch edit). */
   mixed?: boolean;
 }) {
-  const [menu, setMenu] = useState<{ x: number; y: number }>();
+  // The button it was opened from: the menu hangs from it in any pane and follows it.
+  const [menu, setMenu] = useState<HTMLElement>();
   const label = mixed || !status ? "Mixed" : STATUS_LABEL[status];
   return (
     <>
@@ -84,12 +85,13 @@ export function ReadingStatusControl({
         data-status={mixed ? "mixed" : status}
         data-compact={compact || undefined}
         aria-haspopup="menu"
+        aria-expanded={!!menu}
         aria-label={`Reading status: ${label}`}
         title={`${label}${manual ? " (set by you)" : mixed ? "" : " · follows your reading"}. ${hintText("reading.status")} Click to change.`}
         onClick={(e) => {
           e.stopPropagation();
-          const r = e.currentTarget.getBoundingClientRect();
-          setMenu({ x: r.left, y: r.bottom + 4 });
+          const button = e.currentTarget;
+          setMenu((open) => (open ? undefined : button));
         }}
         onDoubleClick={(e) => e.stopPropagation()}
       >
@@ -97,7 +99,7 @@ export function ReadingStatusControl({
         {!compact && <span>{label}</span>}
       </button>
       {menu && (
-        <ContextMenu x={menu.x} y={menu.y} label="Reading status" onClose={() => setMenu(undefined)}>
+        <ContextMenu anchor={menu} label="Reading status" onClose={() => setMenu(undefined)}>
           {(close) => [
             ...(["unread", "reading", "read"] as ReadingStatus[]).map((s) => (
               <button

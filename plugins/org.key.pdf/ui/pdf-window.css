@@ -1,0 +1,10 @@
+/* A PDF tab's own page (pdf.html): the reader fills the view and the page never scrolls. Only
+   this page loads it; the reader's stylesheets size nothing outside its own root. */
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}

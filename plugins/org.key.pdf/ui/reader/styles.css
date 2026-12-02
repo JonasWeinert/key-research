@@ -53,7 +53,9 @@
   white-space: nowrap !important;
   border: 0 !important;
 }
-html, body, #root, .key-ui-root { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+/* The reader's own root only: the page around it is sized by pdf-window.css, and every sheet in
+   the main window is a .key-ui-root too, which this must not stretch to full height. */
+.key-ui-root:is(.key-pdf-reader, .key-pdf-error, .key-pdf-loading) { width: 100%; height: 100%; margin: 0; overflow: hidden; }
 button, input { font: inherit; }
 /* Zero specificity: a button's own class (a design-system primary's ink) must win. */
 :where(button) { color: inherit; }
@@ -96,7 +98,7 @@ button, input { font: inherit; }
   }
 }
 
-.key-ui-root {
+.key-ui-root:is(.key-pdf-reader, .key-pdf-error, .key-pdf-loading) {
   color: var(--key-text);
   background: var(--key-window);
   font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;

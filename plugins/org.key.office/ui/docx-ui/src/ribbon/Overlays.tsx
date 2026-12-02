@@ -4,6 +4,7 @@
 // objects and tables (crates/ui-egui/src/canvas/context_menu.rs, mini_toolbar.rs).
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useAnchoredOverlay } from "@key/design-system/anchored";
 import { useEditor, useEditorState, type EditorController, type EditorSnapshot } from "../state/editor";
 import { ColorButton, CommandButton, FontBox, MenuButton, SizeBox, SplitButton } from "@key/office-kit/ribbon/controls";
 import { MenuPopover } from "@key/office-kit/ribbon/Menu";
@@ -59,17 +60,10 @@ function selectionAnchor(editor: EditorController, s: EditorSnapshot): DOMRect |
 function MiniToolbar({ at, menuOpen }: { at: { x: number; y: number } | null; menuOpen: boolean }) {
   const editor = useEditor();
   const ref = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || !at) return;
-    const w = el.offsetWidth;
-    const h = el.offsetHeight;
-    const left = Math.max(8, Math.min(at.x, window.innerWidth - w - 8));
-    // Above the selection (or above the context menu's point), below it when there is no room.
-    const top = at.y - h - 10 < 8 ? at.y + 24 : at.y - h - 10;
-    setPos({ left, top });
-  }, [at, menuOpen]);
+  // Above the selection's first line (or above the context menu's point), below that line when
+  // there is no room: the anchor is the line, 14px tall from the point.
+  const line = at ? new DOMRect(at.x, at.y, 0, 14) : null;
+  useAnchoredOverlay(!!at, ref, line, { placement: "top-start", gap: 10 });
   if (!at) return null;
   return createPortal(
     <div
@@ -77,7 +71,6 @@ function MiniToolbar({ at, menuOpen }: { at: { x: number; y: number } | null; me
       className={`kr-mini${menuOpen ? " is-companion" : ""}`}
       role="toolbar"
       aria-label="Formatting"
-      style={pos ? { left: pos.left, top: pos.top } : { left: -9999, top: -9999 }}
       onMouseDown={(e) => {
         if (!(e.target as HTMLElement).closest("input")) e.preventDefault();
       }}

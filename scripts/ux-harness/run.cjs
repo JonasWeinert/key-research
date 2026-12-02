@@ -168,6 +168,13 @@ async function overlayPass(ctx, s, view, config, shots) {
       await el.scrollIntoViewIfNeeded({ timeout: 1000 }).catch(() => {});
       // Click where the trigger is drawn: a link cut by its row's ellipsis is pressed on its
       // visible part, as a person would (its box centre can lie past the ellipsis, on the row).
+      // A control under a sticky bar (a page's pinned title) is not where a person can press
+      // it: they scroll it out from under first. So does the harness, to the pane's middle.
+      await el.evaluate((e) => {
+        const r = e.getBoundingClientRect();
+        const at = document.elementFromPoint(r.left + Math.min(r.width, 40) / 2, r.top + r.height / 2);
+        if (at && !e.contains(at) && !at.contains(e)) e.scrollIntoView({ block: "center", inline: "nearest" });
+      }).catch(() => {});
       const hit = await el.evaluate((e) => {
         const r = e.getBoundingClientRect();
         let { left, top, right, bottom } = r;
@@ -193,7 +200,7 @@ async function overlayPass(ctx, s, view, config, shots) {
       if (!found.length && page !== ctx.shell) found = (await probe(ctx.shell, "measureOverlay", null, null).catch(() => [])).map((f) => ({ ...f, inShellFromNative: true }));
       const rec = { surface: s.id, config, trigger: t.label, haspopup: t.haspopup, anchor, nativeMenu: menusAfter > menusBefore ? await ctx.app.evaluate(() => globalThis.__keyTest.menus.at(-1).labels.slice(0, 12)) : null, overlays: found };
       // When nothing opened: what the click landed on and whether the trigger says it is open.
-      if (!found.length) rec.missed = await el.evaluate((e, p) => { const at = document.elementFromPoint(p.x, p.y); return { expanded: e.getAttribute("aria-expanded"), at: at ? `${at.tagName.toLowerCase()}.${at.className}` : null, onTrigger: !!at && e.contains(at), connected: e.isConnected }; }, hit).catch(() => null);
+      if (!found.length) rec.missed = await el.evaluate((e, p) => { const at = document.elementFromPoint(p.x, p.y); return { expanded: e.getAttribute("aria-expanded"), at: at ? `${at.tagName.toLowerCase()}.${at.className}` : null, atPath: at && window.__ux ? window.__ux.describe(at).path : null, atLabel: at?.closest("button, [role=button]")?.getAttribute("aria-label") ?? null, onTrigger: !!at && e.contains(at), connected: e.isConnected }; }, hit).catch(() => null);
       if (found.length) {
         const shot = path.join(OUT, "overlays", `${s.id}--${config}--${t.label.replace(/[^a-z0-9]+/gi, "-").slice(0, 40)}.png`);
         await capture(ctx, shot).catch(() => {});
@@ -216,7 +223,11 @@ async function overlayPass(ctx, s, view, config, shots) {
           const f2 = await probe(page, "floating").catch(() => []);
           const o = found[0];
           const same = f2.find((x) => x.path === o.path);
-          rec.onScroll = !same ? "closed" : a2 && Math.abs(same.rect.y - o.rect.y - (a2.y - anchorNow.y)) <= 2 ? "follows" : `stays (anchor moved ${Math.round(a2.y - anchorNow.y)}px, overlay moved ${same.rect.y - o.rect.y}px)`;
+          // Moving with the anchor follows; so does flipping to its other side when the scroll made
+          // room there (the overlay still hangs from the anchor's new edge).
+          const hangs = (r, a) => Math.abs(r.y - (a.y + a.height)) <= 16 || Math.abs(r.y + r.h - a.y) <= 16;
+          const follows = same && a2 && (Math.abs(same.rect.y - o.rect.y - (a2.y - anchorNow.y)) <= 2 || (hangs(o.rect, anchorNow) && hangs(same.rect, a2)));
+          rec.onScroll = !same ? "closed" : follows ? "follows" : `stays (anchor moved ${Math.round(a2.y - anchorNow.y)}px, overlay moved ${same.rect.y - o.rect.y}px)`;
           await el.evaluate((e) => {
             for (let n = e.parentElement; n; n = n.parentElement) {
               const s = getComputedStyle(n);
