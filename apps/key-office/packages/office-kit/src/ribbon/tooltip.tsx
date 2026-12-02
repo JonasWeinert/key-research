@@ -1,8 +1,9 @@
 // Ribbon tooltips (Word's "super tooltips" in Key's look): the command's name and shortcut, a
 // line on what it does, and why it is unavailable when it is. One shared tooltip at a time;
 // moving between controls swaps it without a second delay.
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { useAnchoredOverlay } from "@key/design-system/anchored";
 
 export interface Tip {
   title: string;
@@ -11,7 +12,7 @@ export interface Tip {
   disabled?: string;
 }
 
-let current: { tip: Tip; rect: DOMRect } | null = null;
+let current: { tip: Tip; el: HTMLElement } | null = null;
 let shownAt = 0;
 let timer: number | undefined;
 const listeners = new Set<() => void>();
@@ -22,7 +23,7 @@ export function showTip(el: HTMLElement, tip: Tip) {
   const warm = Date.now() - shownAt < 600;
   timer = window.setTimeout(() => {
     if (!el.isConnected) return;
-    current = { tip, rect: el.getBoundingClientRect() };
+    current = { tip, el };
     shownAt = Date.now();
     emit();
   }, warm ? 30 : 650);
@@ -49,6 +50,9 @@ export function tipProps(tip: Tip | null) {
 /** The tooltip layer; mount once (the ribbon does). */
 export function TooltipLayer(): ReactNode {
   const [, force] = useState(0);
+  const ref = useRef<HTMLDivElement>(null);
+  // Under its control (above when there is no room), kept inside the window.
+  useAnchoredOverlay(!!current, ref, current?.el, { gap: 6 });
   useEffect(() => {
     const l = () => force((n) => n + 1);
     listeners.add(l);
@@ -62,11 +66,9 @@ export function TooltipLayer(): ReactNode {
     };
   }, []);
   if (!current) return null;
-  const { tip, rect } = current;
-  const left = Math.max(8, Math.min(rect.left, window.innerWidth - 280));
-  const below = rect.bottom + 8 + 90 < window.innerHeight;
+  const { tip } = current;
   return createPortal(
-    <div className="kr-tooltip" role="tooltip" style={below ? { left, top: rect.bottom + 6 } : { left, bottom: window.innerHeight - rect.top + 6 }}>
+    <div ref={ref} className="kr-tooltip" role="tooltip">
       <div className="kr-tooltip-title">
         <span>{tip.title}</span>
         {tip.shortcut ? <kbd>{tip.shortcut}</kbd> : null}
