@@ -37,6 +37,7 @@ pub mod web_pages;
 pub mod web_meta;
 pub mod icons;
 pub mod media;
+pub mod pdf;
 pub mod html_dom;
 pub mod inbox;
 pub mod reading;

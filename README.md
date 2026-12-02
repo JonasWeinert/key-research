@@ -299,7 +299,7 @@ Interface colours come only from theme tokens; see [`apps/key-office/CLAUDE.md`]
 |----|----|
 | [`apps/key-office/apps/key`](apps/key-office/apps/key/) | The Key app: Electron main process, React interface, smokes |
 | [`apps/key-office`](apps/key-office/) | The npm workspace it builds in |
-| [`apps/key`](apps/key/) | The PDF reader package (PDF.js workspace) and the earlier Tauri shell |
+| [`plugins/org.key.pdf`](plugins/org.key.pdf/) | PDF: the reader (PDF.js workspace, `ui/reader`), its engine and Find PDF |
 | [`crates/key-desktop-host`](crates/key-desktop-host/) | The per-workspace host process |
 | [`crates/key-store`](crates/key-store/) | The library database: sources, metadata graph, notes, links, search |
 | [`crates/key-cite`](crates/key-cite/) | Citation formatting with CSL styles and locales |
@@ -314,8 +314,8 @@ Interface colours come only from theme tokens; see [`apps/key-office/CLAUDE.md`]
 
 | Document | Covers |
 |----|----|
-| [Reader package](apps/key/README.md) | The PDF.js workspace, benchmarks and renderer entry points |
-| [Engine boundary](apps/key/docs/engine-contract.md) | Commands and data between the interface and the PDF services |
+| [Reader notes](docs/reader/README.md) | The reader's runtime boundary and its earlier design and validation records |
+| [Engine boundary](docs/reader/engine-contract.md) | Commands and data between the interface and the PDF services |
 | [Text and coordinates](notes/text-layer.md) | Canonical character order, bounds, hit testing |
 | [Links and scientific references](notes/links-and-scientific-references.md) | Citation detection, lookup and previews |
 | [Testing](notes/testing.md) | Fixtures, deterministic checks and end-to-end coverage |

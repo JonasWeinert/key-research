@@ -2,7 +2,7 @@
 // right. Sheets (create, rename, look, settings) load on first use (sheets.tsx).
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Icon, type IconName } from "../icons";
-import appIcon from "../../../../../../key/src-tauri/icons/icon.png";
+import appIcon from "../../../build/icon.png";
 import { Explain } from "../explain";
 import { key, launcher, ltr, message, tilde, type LauncherState, type LauncherWorkspace } from "./api";
 import type { Sheet } from "./sheets";

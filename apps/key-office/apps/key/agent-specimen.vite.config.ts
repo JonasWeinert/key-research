@@ -9,7 +9,7 @@ export default defineConfig({
   resolve: {
     dedupe: DEDUPE,
     alias: {
-      "@key-reader": resolve(__dirname, "../../../key/src"),
+      "@key-reader": resolve(__dirname, "../../../../plugins/org.key.pdf/ui/reader"),
       "@key/docx-ui": resolve(__dirname, "../../packages/docx-ui/src"),
       "@key/office-kit": resolve(__dirname, "../../packages/office-kit/src"),
       "@key/pptx-ui": resolve(__dirname, "../../packages/pptx-ui/src"),

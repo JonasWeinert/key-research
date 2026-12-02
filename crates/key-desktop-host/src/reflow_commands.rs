@@ -74,7 +74,7 @@ fn locate(library: &Library, native: &NativePdfService, args: &Json) -> Result<J
     let path = source.file_path().ok_or("The PDF file is missing")?;
     static NEXT: AtomicU64 = AtomicU64::new(1);
     let id = format!("reflow:{}", NEXT.fetch_add(1, Ordering::Relaxed));
-    let Reply::Document(opened) = native.request(|reply| Request::OpenFile { id: id.clone(), path, reply })? else {
+    let Reply::Document(opened) = native.request(Request::OpenFile { id: id.clone(), path })? else {
         return Err("Unexpected PDF open reply".into());
     };
     let mut found = Vec::new();
@@ -82,7 +82,7 @@ fn locate(library: &Library, native: &NativePdfService, args: &Json) -> Result<J
     for piece in &pieces {
         let page = piece.page.max(0) as usize;
         let size = opened.pages.get(page).map(|p| (p.width, p.height));
-        let text = match (size, native.request(|reply| Request::Text { id: id.clone(), page, reply })) {
+        let text = match (size, native.request(Request::Text { id: id.clone(), page })) {
             (Some(size), Ok(Reply::Text(text))) => Some((size, text)),
             _ => None,
         };
@@ -104,7 +104,7 @@ fn locate(library: &Library, native: &NativePdfService, args: &Json) -> Result<J
             None => break,
         }
     }
-    let _ = native.request(|reply| Request::Close { id, reply });
+    let _ = native.request(Request::Close { id });
     if found.len() != pieces.len() {
         return Ok(uncertain());
     }

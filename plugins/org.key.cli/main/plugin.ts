@@ -11,7 +11,7 @@ export function bundledBinary(): string | null {
   if (process.env.KEY_CLI_EXECUTABLE) return process.env.KEY_CLI_EXECUTABLE;
   if (app.isPackaged) return join(process.resourcesPath, "bin/key");
   const root = resolve(app.getAppPath(), "../../../..");
-  return ["release", "debug"].map((profile) => join(root, "apps/key/src-tauri/target", profile, "key")).find(existsSync) ?? null;
+  return ["release", "debug"].map((profile) => join(root, "target/backend", profile, "key")).find(existsSync) ?? null;
 }
 
 const plugin: MainPlugin = {

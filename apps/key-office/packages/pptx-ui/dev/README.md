@@ -6,7 +6,7 @@ docx-ui's harness).
 
 ```sh
 # once: build the host (from the repository root)
-CARGO_TARGET_DIR=apps/key/src-tauri/target CRAFT_I18N_DIR=$PWD/vendor/craft-i18n \
+CARGO_TARGET_DIR=target/backend CRAFT_I18N_DIR=$PWD/vendor/craft-i18n \
   cargo build --manifest-path crates/key-office/Cargo.toml -p key-office-host
 
 cd apps/key-office

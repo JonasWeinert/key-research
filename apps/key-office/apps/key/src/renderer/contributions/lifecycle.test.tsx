@@ -61,7 +61,7 @@ it("turns off what needs a plugin with it, and on what it needs", async () => {
 });
 
 it("refuses to switch off core plugins, the kernel and the shell", async () => {
-  await expect(kernelPlugins.setEnabled({ pluginId: "org.key.pdf", enabled: false })).rejects.toThrow("cannot be switched off");
+  await expect(kernelPlugins.setEnabled({ pluginId: "org.key.databases", enabled: false })).rejects.toThrow("cannot be switched off");
   await expect(kernelPlugins.setEnabled({ pluginId: "org.key.shell", enabled: false })).rejects.toThrow("cannot be switched off");
   await expect(kernelPlugins.setEnabled({ pluginId: "org.example.missing", enabled: false })).rejects.toThrow("No plugin");
 });
@@ -77,8 +77,9 @@ it("switches a plugin from Settings › Plugins, and its page says what it adds"
   await act(async () => feeds.click());
   expect(isPluginEnabled("org.key.feeds")).toBe(false);
   expect(host.querySelector<HTMLInputElement>('input[aria-label="Feeds on"]')!.checked).toBe(false);
-  // Core plugins have no switch until they are packages (org.key.notes is one).
-  expect(host.querySelector('input[aria-label="PDF on"]')).toBeNull();
+  // Core plugins have no switch until they are packages (org.key.notes and org.key.pdf are).
+  expect(host.querySelector('input[aria-label="Databases on"]')).toBeNull();
+  expect(host.querySelector('input[aria-label="PDF on"]')).not.toBeNull();
   expect(host.querySelector('input[aria-label="Notes on"]')).not.toBeNull();
   await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="Feeds: details"]')!.click());
   expect(host.textContent).toContain("Adds to Key");

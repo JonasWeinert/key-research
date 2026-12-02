@@ -18,8 +18,8 @@ import { openItemAt, toast } from "../../../apps/key-office/apps/key/src/rendere
 import { describeRange, locate, offsetOf, rangeFor, textIndex, unwrap, wrapRange, type WebAnchor } from "./web-anchors";
 import { takeWebFocus, webPanelStatusItems, WEB_FOCUS_EVENT, type WebFocus } from "./web-page-open";
 import { SelectionMenu } from "@key-reader/ui/SelectionMenu";
-import type { ReadingModeHandle, ReadingModeState, ReadingReply, ReadingSelection, ReaderSelectionAction, Stretch, Typography, WebReadingBackend } from "../../../apps/key-office/apps/key/src/renderer/ReadingMode";
-import type { PdfReading } from "../../../apps/key-office/apps/key/src/renderer/plugins/pdf";
+import type { ReadingModeHandle, ReadingModeState, ReadingReply, ReadingSelection, ReaderSelectionAction, Stretch, Typography, WebReadingBackend } from "../../org.key.pdf/ui/api";
+import type { PdfReading } from "../../org.key.pdf/ui/api";
 import { useSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
 import { writeQuoteClipboard } from "./deps";
 import { quoteAttribution } from "./deps";

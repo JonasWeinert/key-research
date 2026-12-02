@@ -112,7 +112,7 @@ fn detect(store: &Store, native: &NativePdfService, cache: &key_library::Library
         store.set_references_status(id, "detecting", None, 0, 0)?;
     }
     let bytes = std::fs::read(&path).map_err(|e| e.to_string())?;
-    let analysed = match native.request(|reply| Request::Preprocess { id: format!("references:{id}"), bytes, reply })? {
+    let analysed = match native.send(Request::Preprocess { id: format!("references:{id}") }, bytes)? {
         Reply::Preprocessing(analysis) => analysis,
         _ => return Err("Unexpected analysis reply".into()),
     };

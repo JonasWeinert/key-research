@@ -12,7 +12,7 @@ export default defineConfig({
   resolve: {
     dedupe: ["react", "react-dom", "pdfjs-dist"],
     alias: {
-      "@key-reader": resolve(__dirname, "../../../key/src"),
+      "@key-reader": resolve(__dirname, "../../../../plugins/org.key.pdf/ui/reader"),
       "@key/design-system": resolve(__dirname, "../../packages/design-system/src"),
       "@key/docx-ui": resolve(__dirname, "../../packages/docx-ui/src"),
       "@key/office-kit": resolve(__dirname, "../../packages/office-kit/src"),

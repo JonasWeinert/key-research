@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent }
 import { DOC_TYPES, inboxStates, saveToInbox, type DbConnector, type DbRecord, type DbSearchApi, type LibraryState, type Progress, type RunPage } from "./db-search-api";
 import { countText, plural } from "../../../apps/key-office/apps/key/src/renderer/db-ui";
 import { Explain } from "../../../apps/key-office/apps/key/src/renderer/explain";
-import type { PdfFinder } from "../../../apps/key-office/apps/key/src/renderer/find-pdf";
+import type { PdfFinder } from "../../org.key.pdf/ui/api";
 import { GlobalDrawer } from "../../../apps/key-office/apps/key/src/renderer/GlobalDrawer";
 import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { toast } from "../../../apps/key-office/apps/key/src/renderer/item-actions";

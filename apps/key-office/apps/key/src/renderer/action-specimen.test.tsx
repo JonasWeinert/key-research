@@ -26,6 +26,8 @@ beforeAll(async () => {
   // The note tab (org.key.notes) loads its page and the editor on first use too.
   await import("../../../../../../plugins/org.key.notes/ui/NotePage");
   await (await import("../../../../../../plugins/org.key.notes/ui/note-editor")).loadNoteEditor();
+  // The PDF reader (org.key.pdf) is a PDF tab's own page; elsewhere it loads when first drawn.
+  await import("../../../../../../plugins/org.key.pdf/ui/PdfReader");
   // As the specimen page does (shell-specimen.tsx): the plugins' contributions, the reference
   // managers' sections of Workspace Settings › Zotero among them.
   await import("./plugin-index");

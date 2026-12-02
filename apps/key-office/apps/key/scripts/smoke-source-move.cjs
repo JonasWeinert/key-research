@@ -14,7 +14,7 @@ const assert = require("node:assert/strict");
 
 (async () => {
   const root = path.resolve(__dirname, "../../../../..");
-  const host = process.env.KEY_OFFICE_HOST_EXECUTABLE ?? path.join(root, "apps/key/src-tauri/target/debug/key-office-host");
+  const host = process.env.KEY_OFFICE_HOST_EXECUTABLE ?? path.join(root, "target/backend/debug/key-office-host");
   if (!existsSync(host)) throw Error(`key-office-host is not built (${host}); run npm run build:backend`);
   const temp = mkdtempSync(path.join(tmpdir(), "key-source-move-"));
   // The fixture's CSL, with an abstract, a link and a DOI for both works (as Zotero writes them).

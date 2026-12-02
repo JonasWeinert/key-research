@@ -33,7 +33,7 @@ const until = async (what, check, timeout = 15000) => {
   await mkdir(folder, { recursive: true });
   const root = path.resolve(__dirname, "../../../../..");
   const sample = await readFile(path.join(root, "crates/key-office/docx/tests/fixtures/citations/word-citations.docx"));
-  const host = process.env.KEY_OFFICE_HOST_EXECUTABLE ?? path.join(root, "apps/key/src-tauri/target/debug/key-office-host");
+  const host = process.env.KEY_OFFICE_HOST_EXECUTABLE ?? path.join(root, "target/backend/debug/key-office-host");
   await writeFile(path.join(folder, "Interview guide.docx"), sample);
   await writeFile(path.join(folder, "plan.md"), "# Plan\n\nVisit the clinic on Tuesday.\n");
   const app = await electron.launch({

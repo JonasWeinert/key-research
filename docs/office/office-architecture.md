@@ -380,7 +380,7 @@ parallel work on the moved folders.
 ```sh
 git submodule update --init vendor/key-docx vendor/key-pptx
 node tools/vendor-update.mjs check craft-libs
-export CARGO_TARGET_DIR=$PWD/apps/key/src-tauri/target CRAFT_I18N_DIR=$PWD/vendor/craft-i18n
+export CARGO_TARGET_DIR=$PWD/target/backend CRAFT_I18N_DIR=$PWD/vendor/craft-i18n
 cargo test --manifest-path crates/key-office/Cargo.toml --workspace
 cargo build --release --manifest-path crates/key-office/Cargo.toml -p key-office-host
 ```
