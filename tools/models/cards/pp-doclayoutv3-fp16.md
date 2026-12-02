@@ -45,4 +45,4 @@ model card for details and citation.
 ## Use outside Key
 
 The file loads with ONNX Runtime. Key's own code that runs it is
-`crates/opendataloader-pdf-rs` in the Key repository.
+`plugins/org.key.pdf/crates/opendataloader-pdf-rs` in the Key repository.

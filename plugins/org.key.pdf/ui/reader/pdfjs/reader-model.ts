@@ -211,7 +211,6 @@ export async function openNativeCompanion(
   file: File,
   bytes?: Uint8Array,
   _includeText = true,
-  semanticOnnx = false,
 ): Promise<{
   id: string;
   document?: NativeDocumentInfo;
@@ -220,16 +219,15 @@ export async function openNativeCompanion(
 }> {
   let id: string;
   let snapshot: NativeCompanionSnapshot;
-  if (isTauri() && !semanticOnnx) {
+  if (isTauri()) {
     const source = await importManagedSource(file);
     id = source.hash;
     snapshot = await invoke<NativeCompanionSnapshot>('begin_pdfjs_companion_managed', { hash: id });
   } else {
+    // Outside the app: the content hash names the document; there is no companion.
     const data = bytes ?? new Uint8Array(await file.arrayBuffer());
     const digest = await crypto.subtle.digest('SHA-256', data.slice().buffer);
-    id = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
-    if (!isTauri()) return { id };
-    snapshot = await invoke<NativeCompanionSnapshot>('begin_pdfjs_companion', { id, fileName: file.name, bytes: Array.from(data), semanticOnnx });
+    return { id: Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('') };
   }
   const legacyId = nativeDocumentId(file);
   const legacy = loadReaderAnnotations(legacyId);

@@ -35,7 +35,7 @@ __pycache__/
 /content/
 
 # ML models are downloaded on demand (crates/key-models, tools/models/fetch.mjs), never committed.
-/crates/opendataloader-pdf-rs/models/
+/plugins/org.key.pdf/crates/opendataloader-pdf-rs/models/
 /crates/key-semantic-search/resources/snowflake-arctic-embed-xs-q/
 *.onnx
 *.gguf

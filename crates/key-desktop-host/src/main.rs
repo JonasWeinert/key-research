@@ -61,10 +61,8 @@ impl Supersede {
 }
 
 fn main() {
-    if let Some(code) = layout_helper::maybe_run_layout_helper()
-        .or_else(backend::maybe_run_package_helper)
-        .or_else(backend::maybe_run_semantic_helper)
-    {
+    // The packages' helper processes (org.key.pdf's PDFium, extraction and layout helpers).
+    if let Some(code) = backend::maybe_run_package_helper() {
         std::process::exit(code)
     }
     if let Err(error) = run() {
