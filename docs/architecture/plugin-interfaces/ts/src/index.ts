@@ -647,6 +647,8 @@ export interface CommandScheduling {
   slow?: boolean;
   /** Changes sources' details: open views of them refresh after it. */
   changesSources?: boolean;
+  /** Leaves the host's change generation as it is (changes nothing views read, or announces its own changes). */
+  keepsGeneration?: boolean;
 }
 
 export interface Resident {

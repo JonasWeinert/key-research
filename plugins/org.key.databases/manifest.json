@@ -1828,6 +1828,35 @@
         "result": {
           "type": "null"
         }
+      },
+      {
+        "name": "database.autoAdd.run",
+        "title": "Run auto-add rules",
+        "description": "Add the library items that match each database's auto-add rules. Runs at idle priority; the scheduler's autoAdd job, asked for after each change in the workspace. Answers the databases that changed.",
+        "mutates": true,
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "type": "string",
+              "pattern": "\\S",
+              "not": {
+                "const": "all"
+              },
+              "description": "The explicit workspace id; never the aggregate all scope"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ]
+        },
+        "result": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
       }
     ],
     "help": [
@@ -1864,7 +1893,8 @@
       "database.addMatching",
       "database.autoAddRules",
       "database.removeAutoAdd",
-      "database.sweep"
+      "database.sweep",
+      "database.autoAdd.run"
     ],
     "commands": [
       "database.*"
@@ -1887,12 +1917,19 @@
         "action": "database.sweep",
         "everySecs": 86400,
         "class": "idle"
+      },
+      {
+        "id": "autoAdd",
+        "action": "database.autoAdd.run",
+        "everySecs": 86400,
+        "class": "idle"
       }
     ],
     "commands": [
       {
         "command": "store_database_cell_refs",
-        "class": "interactive"
+        "class": "interactive",
+        "keepsGeneration": true
       },
       {
         "command": "store_database_create",
@@ -1900,35 +1937,43 @@
       },
       {
         "command": "store_database_open",
-        "class": "interactive"
+        "class": "interactive",
+        "keepsGeneration": true
       },
       {
         "command": "store_database_row",
-        "class": "interactive"
+        "class": "interactive",
+        "keepsGeneration": true
       },
       {
         "command": "store_database_resolve",
-        "class": "interactive"
+        "class": "interactive",
+        "keepsGeneration": true
       },
       {
         "command": "store_database_rank_between",
-        "class": "interactive"
+        "class": "interactive",
+        "keepsGeneration": true
       },
       {
         "command": "store_database_operators",
-        "class": "interactive"
+        "class": "interactive",
+        "keepsGeneration": true
       },
       {
         "command": "store_database_formula_check",
-        "class": "interactive"
+        "class": "interactive",
+        "keepsGeneration": true
       },
       {
         "command": "store_database_formula_preview",
-        "class": "interactive"
+        "class": "interactive",
+        "keepsGeneration": true
       },
       {
         "command": "store_database_rollup_fields",
-        "class": "interactive"
+        "class": "interactive",
+        "keepsGeneration": true
       },
       {
         "command": "store_database_apply",
@@ -1940,19 +1985,23 @@
       },
       {
         "command": "store_database_residency",
-        "class": "interactive"
+        "class": "interactive",
+        "keepsGeneration": true
       },
       {
         "command": "store_database_row_ids",
-        "class": "interactive"
+        "class": "interactive",
+        "keepsGeneration": true
       },
       {
         "command": "store_item_view",
-        "class": "interactive"
+        "class": "interactive",
+        "keepsGeneration": true
       },
       {
         "command": "store_database_add_choices",
-        "class": "interactive"
+        "class": "interactive",
+        "keepsGeneration": true
       },
       {
         "command": "store_database_add_matching",
@@ -1960,7 +2009,8 @@
       },
       {
         "command": "store_database_auto_add_rules",
-        "class": "interactive"
+        "class": "interactive",
+        "keepsGeneration": true
       },
       {
         "command": "store_database_remove_auto_add",
@@ -1976,15 +2026,18 @@
       },
       {
         "command": "store_database_links",
-        "class": "interactive"
+        "class": "interactive",
+        "keepsGeneration": true
       },
       {
         "command": "store_database_link_targets",
-        "class": "interactive"
+        "class": "interactive",
+        "keepsGeneration": true
       },
       {
         "command": "store_database_find_rows",
-        "class": "interactive"
+        "class": "interactive",
+        "keepsGeneration": true
       },
       {
         "command": "store_database_journal_stepped",
@@ -1992,15 +2045,18 @@
       },
       {
         "command": "store_database_watch",
-        "class": "interactive"
+        "class": "interactive",
+        "keepsGeneration": true
       },
       {
         "command": "store_database_window",
-        "class": "foreground"
+        "class": "foreground",
+        "keepsGeneration": true
       },
       {
         "command": "store_database_row_position",
-        "class": "foreground"
+        "class": "foreground",
+        "keepsGeneration": true
       },
       {
         "command": "store_database_suggestions",
@@ -2009,6 +2065,11 @@
       {
         "command": "store_database_sweep",
         "class": "idle"
+      },
+      {
+        "command": "store_database_auto_add",
+        "class": "idle",
+        "keepsGeneration": true
       }
     ]
   },

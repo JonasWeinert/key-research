@@ -1268,23 +1268,39 @@ impl Lifecycle {
         Ok(changed)
     }
 
-    /// Auto-add rules follow library changes: when the change generation moves, the rules run
-    /// on an idle-class thread (the shared priority scheduler pauses it for the user's work).
-    pub fn start_auto_add(&self, store: Store, library: Arc<dyn Records>, stopped: Arc<std::sync::atomic::AtomicBool>) {
+    /// Auto-add rules follow library changes without polling: a thread sleeps until the change
+    /// generation moves (`events::wait`), then asks the kernel's scheduler to run the plugin's
+    /// `autoAdd` job (`ask`), which runs the rules when the scheduler lets it (idle class, after
+    /// the person's work). Changes while a run is asked for merge into it (`pending`, cleared
+    /// when the run starts). With no scheduler to ask (`ask` answers false: no kernel attached)
+    /// the rules run here, at idle. Turned off, the thread ends (`stopped`, woken by
+    /// `events::release`).
+    pub fn follow_changes(
+        &self,
+        store: Store,
+        library: Arc<dyn Records>,
+        stopped: Arc<std::sync::atomic::AtomicBool>,
+        pending: Arc<std::sync::atomic::AtomicBool>,
+        ask: impl Fn() -> bool + Send + 'static,
+    ) {
+        use std::sync::atomic::Ordering;
         let weak = Arc::downgrade(&self.0);
         let _ = std::thread::Builder::new().name("database-auto-add".into()).spawn(move || {
             key_store::priority::set_thread_class(key_store::priority::Class::Idle);
             let mut seen = crate::events::generation();
             loop {
-                std::thread::sleep(Duration::from_secs(2));
+                let now = crate::events::wait(seen);
                 // The plugin was turned off: the rules wait, dormant, until it is on again.
-                if stopped.load(std::sync::atomic::Ordering::Relaxed) { return; }
+                if stopped.load(Ordering::Relaxed) { return; }
                 let Some(shared) = weak.upgrade() else { return };
-                let now = crate::events::generation();
                 if now == seen {
                     continue;
                 }
                 seen = now;
+                if pending.swap(true, Ordering::AcqRel) || ask() {
+                    continue;
+                }
+                pending.store(false, Ordering::Release);
                 let _active = key_store::priority::begin(key_store::priority::Class::Idle);
                 if let Err(error) = Lifecycle(shared).run_auto_add(&store, &*library) {
                     eprintln!("Key database auto-add: {error}");

@@ -59,6 +59,10 @@ pub struct CommandScheduling {
     /// Changes sources' details: open views of them refresh after it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub changes_sources: bool,
+    /// Leaves the host's change generation as it is: it changes nothing views read, or it
+    /// announces its own changes (`database-changed`). Commands without it count as writes.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub keeps_generation: bool,
 }
 
 fn foreground() -> Class {

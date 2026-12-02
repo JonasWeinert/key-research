@@ -175,6 +175,14 @@ pub fn library_events() -> Service {
             crate::events::database_changed(text(_args, "databaseId")?, _args["revision"].as_i64().unwrap_or(0));
             Ok(Json::Null)
         }
+        // Blocks until something changes after the generation `after` (or `release`), then
+        // answers the generation: a package follows changes without polling.
+        "wait" => Ok(json!(crate::events::wait_for_change(_args["after"].as_u64().unwrap_or(0)))),
+        // Wakes every `wait` (a package stopping ends its waiter).
+        "release" => {
+            crate::events::release_waiters();
+            Ok(Json::Null)
+        }
         other => Err(missing("library.events", other)),
     })
 }

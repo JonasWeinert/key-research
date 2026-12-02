@@ -49,6 +49,7 @@ key_plugin::register! {
         "database.autoAddRules" => "store_database_auto_add_rules",
         "database.removeAutoAdd" => "store_database_remove_auto_add",
         "database.sweep" => "store_database_sweep",
+        "database.autoAdd.run" => "store_database_auto_add",
     },
 }
 
@@ -137,6 +138,8 @@ pub struct Databases {
     lifecycle: Lifecycle,
     /// Ends the auto-add watcher when the plugin is turned off.
     stopped: Arc<AtomicBool>,
+    /// An `autoAdd` run is asked for and has not started: further changes merge into it.
+    pending: Arc<AtomicBool>,
     watching: AtomicBool,
     /// The host's `scheduler.jobs` seam: a database tab's residency, for the scheduler's ledger.
     jobs: Option<Service>,
@@ -144,7 +147,7 @@ pub struct Databases {
 
 impl Databases {
     pub fn new(store: Store, records: Arc<dyn Records>) -> Self {
-        Self { store, records, lifecycle: Lifecycle::default(), stopped: Arc::default(), watching: AtomicBool::new(false), jobs: None }
+        Self { store, records, lifecycle: Lifecycle::default(), stopped: Arc::default(), pending: Arc::default(), watching: AtomicBool::new(false), jobs: None }
     }
 
     pub fn start(host: &Host) -> Result<Arc<dyn Instance>, String> {
@@ -158,14 +161,21 @@ impl Databases {
         Ok(Arc::new(databases))
     }
 
-    /// As the host did when it started: sweep orphaned tables once (idle) and follow library
-    /// changes with the auto-add rules (an idle thread, until the plugin is turned off).
+    /// As the host did when it started: sweep orphaned tables once (idle), and follow library
+    /// changes with the auto-add rules: each change asks the scheduler to run the `autoAdd` job
+    /// (manifest `scheduling.jobs`), until the plugin is turned off.
     fn watch(&self) -> Result<(), String> {
         if self.watching.swap(true, Ordering::AcqRel) {
             return Ok(());
         }
         self.lifecycle.schedule_sweep(self.store.clone(), self.records.clone())?;
-        self.lifecycle.start_auto_add(self.store.clone(), self.records.clone(), self.stopped.clone());
+        let jobs = self.jobs.clone();
+        let ask = move || {
+            jobs.as_ref().is_some_and(|jobs| {
+                jobs("runNow", &json!({ "plugin": "org.key.databases", "job": "autoAdd" })).ok().and_then(|a| a["asked"].as_bool()).unwrap_or(false)
+            })
+        };
+        self.lifecycle.follow_changes(self.store.clone(), self.records.clone(), self.stopped.clone(), self.pending.clone(), ask);
         Ok(())
     }
 
@@ -180,6 +190,11 @@ impl Databases {
         match command {
             // Main's host prelude: the instance starts with the host (its watcher and sweep).
             "store_database_watch" => out(()),
+            // The scheduler's `autoAdd` job: every database's auto-add rules, once (idle).
+            "store_database_auto_add" => {
+                self.pending.store(false, Ordering::Release);
+                out(databases.run_auto_add(store, library)?)
+            }
             "store_database_sweep" => {
                 databases.sweep(store, library)?;
                 out(())
@@ -351,6 +366,7 @@ impl Instance for Databases {
 
     fn stop(&self) {
         self.stopped.store(true, Ordering::Relaxed);
+        events::release();
     }
 }
 
