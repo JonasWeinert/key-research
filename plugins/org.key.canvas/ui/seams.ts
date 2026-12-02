@@ -6,7 +6,7 @@
 // shell's.
 import { createElement, useMemo } from "react";
 import { seam, useSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
-import type { LibraryItems } from "../../../apps/key-office/apps/key/src/renderer/plugins/library";
+import type { LibraryItems } from "../../org.key.library/ui/index";
 import type { NotesEditing, NoteEditorProps } from "../../org.key.notes/ui/api";
 import type { DraggedItem } from "../../../apps/key-office/apps/key/src/renderer/item-link";
 import type { Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";

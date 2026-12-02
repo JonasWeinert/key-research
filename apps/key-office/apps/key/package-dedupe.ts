@@ -7,6 +7,8 @@ import type { Plugin } from "vite";
 // importing a new dependency adds it here and to tsconfig.json's `paths`.
 export const DEDUPE = [
   "react", "react-dom", "pdfjs-dist", "@tanstack/react-virtual", "@key/design-system",
+  // org.key.library's tag manager (ui/TagManager.tsx).
+  "motion",
   // org.key.agent's code blocks (ui/markdown.tsx).
   "@codemirror/lang-css", "@codemirror/lang-html", "@codemirror/lang-javascript", "@codemirror/lang-json", "@codemirror/lang-markdown",
   "@codemirror/lang-python", "@codemirror/lang-sql", "@codemirror/lang-xml", "@codemirror/lang-yaml", "@codemirror/language",

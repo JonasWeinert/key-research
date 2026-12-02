@@ -18,7 +18,7 @@ import { libraryChanged } from "../../../apps/key-office/apps/key/src/renderer/l
 // Sample runs live only in this window, not on the host, so they cannot go to a review.
 import { seam, useSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
 import type { ReviewSend } from "../../org.key.review/ui/api";
-import type { LibraryWorks, ListWork } from "../../../apps/key-office/apps/key/src/renderer/source-list";
+import type { LibraryWorks, ListWork } from "../../org.key.library/ui/source-list";
 import { openWebLink } from "./db-links";
 
 const POLL = 400;

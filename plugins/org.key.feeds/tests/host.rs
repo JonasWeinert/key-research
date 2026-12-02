@@ -1,6 +1,7 @@
 // org.key.feeds over a workspace host's real seams (docs/architecture/plugin-packages.md,
 // "Tests"): the plugin with the host's `web.openalex` provider (web search's OpenAlex client on
-// recorded answers) and the host's Inbox commands, as a workspace host runs them. The host
+// recorded answers) and the Inbox commands, which are org.key.library's (its package beside
+// this one, as a workspace host runs them). The host
 // compiles this file under cfg(test) from its generated registration list (plugins.rs).
 mod tests {
     use crate::backend::web_search::tests::{Recorded, fixture};
@@ -48,14 +49,11 @@ mod tests {
     }
 
     fn call(feeds: &Feeds, command: &str, args: Json) -> Json {
-        let inbox = || {
-            crate::backend::inbox_commands::dispatch(feeds.store(), command, &args).map(|r| match r {
-                Ok(crate::ipc::Output::Json(v)) => Ok(v),
-                Ok(_) => panic!("binary"),
-                Err(e) => Err(e),
-            })
-        };
-        match key_feeds::dispatch(feeds, command, &args).or_else(inbox).unwrap() {
+        // The Inbox is org.key.library's: its package over the same workspace store.
+        let library = key_plugin::Plugins::new(vec![key_library_app::plugin()], key_plugin::Host::new(feeds.store().clone()));
+        let result = key_feeds::dispatch(feeds, command, &args).or_else(|| library.dispatch(command, &args)).unwrap();
+        library.stop_all();
+        match result {
             Ok(v) => v,
             Err(e) => panic!("{command}: {e}"),
         }
@@ -268,15 +266,13 @@ mod tests {
     fn the_inbox_works_with_feeds_turned_off() {
         let dir = tempfile::tempdir().unwrap();
         let store = Store::open(dir.path()).unwrap();
-        let plugins = key_plugin::Plugins::new(vec![key_feeds::plugin()], key_plugin::Host::new(store.clone()));
+        let plugins = key_plugin::Plugins::new(vec![key_feeds::plugin(), key_library_app::plugin()], key_plugin::Host::new(store.clone()));
         plugins.set_disabled(&["org.key.feeds".into()]);
         assert!(plugins.dispatch("feeds_subscriptions", &json!({})).unwrap().is_err());
         let inbox = |command: &str, args: Json| -> Json {
-            assert!(crate::backend::inbox_commands::answers(command), "{command}");
-            assert!(plugins.dispatch(command, &args).is_none(), "{command} is not the plugin's");
-            match crate::backend::inbox_commands::dispatch(&store, command, &args).unwrap() {
-                Ok(crate::ipc::Output::Json(v)) => v,
-                Ok(_) => panic!("binary"),
+            assert!(!key_feeds::plugin().answers(command), "{command} is not the feeds plugin's");
+            match plugins.dispatch(command, &args).unwrap_or_else(|| panic!("{command} is the library's")) {
+                Ok(v) => v,
                 Err(e) => panic!("{command}: {e}"),
             }
         };

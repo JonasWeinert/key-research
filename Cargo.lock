@@ -2533,6 +2533,7 @@ dependencies = [
  "key-extension-package",
  "key-extension-wasm",
  "key-plugin-api",
+ "key-scheduler",
  "key-store",
  "serde",
  "serde_json",
@@ -2584,6 +2585,15 @@ dependencies = [
  "tempfile",
  "url",
  "zed-reqwest",
+]
+
+[[package]]
+name = "key-scheduler"
+version = "0.1.0"
+dependencies = [
+ "key-plugin-api",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

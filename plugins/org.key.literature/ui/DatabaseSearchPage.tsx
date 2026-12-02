@@ -21,7 +21,7 @@ import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { toast } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
 import type { Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 import { useStatusItems } from "../../../apps/key-office/apps/key/src/renderer/status-bar";
-import type { TagIndex } from "../../../apps/key-office/apps/key/src/renderer/tag-analysis";
+import type { TagIndex } from "../../org.key.library/ui/tag-analysis";
 import { openWebLink } from "./db-links";
 import "./db-search.css";
 import "./db-boolean.css";

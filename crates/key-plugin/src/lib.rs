@@ -290,8 +290,18 @@ fn turned_off(_specs: &[Json], manifest: &str) -> String {
 
 /// Checks a value against the JSON Schema subset manifests use: `type` (one or several),
 /// `enum`, `const`, `not`, `oneOf`, `anyOf`, `properties`, `required`, `additionalProperties: false`,
-/// `items`, `minimum`, `maximum`.
+/// `items`, `prefixItems`, `minItems`, `maxItems` (a tag-to-property pair), `minimum`, `maximum`,
+/// and `$ref` to the schema's own `$defs` (`#/$defs/<name>`, the library's nested query filters).
 pub fn check(schema: &Json, value: &Json, path: &str) -> Result<(), String> {
+    check_in(schema, schema, value, path)
+}
+
+fn check_in(root: &Json, schema: &Json, value: &Json, path: &str) -> Result<(), String> {
+    let check = |schema: &Json, value: &Json, path: &str| check_in(root, schema, value, path);
+    if let Some(reference) = schema.get("$ref").and_then(Json::as_str) {
+        let target = reference.strip_prefix("#/$defs/").and_then(|name| root.get("$defs")?.get(name)).ok_or_else(|| format!("{path} names an unknown schema {reference}"))?;
+        return check(target, value, path);
+    }
     if let Some(types) = schema.get("type") {
         let wanted: Vec<&str> = match types {
             Json::String(t) => vec![t.as_str()],
@@ -359,9 +369,22 @@ pub fn check(schema: &Json, value: &Json, path: &str) -> Result<(), String> {
             }
         }
     }
-    if let (Some(items), Some(list)) = (schema.get("items"), value.as_array()) {
+    if let Some(list) = value.as_array() {
+        let len = list.len() as u64;
+        if schema.get("minItems").and_then(Json::as_u64).is_some_and(|min| len < min) || schema.get("maxItems").and_then(Json::as_u64).is_some_and(|max| len > max) {
+            return Err(format!("{path} has the wrong number of items"));
+        }
+        // The leading items each have their own schema (`prefixItems`); `items` covers the rest.
+        let prefix = schema.get("prefixItems").and_then(Json::as_array).map_or(&[][..], Vec::as_slice);
         for (i, item) in list.iter().enumerate() {
-            check(items, item, &format!("{path}[{i}]"))?;
+            match prefix.get(i) {
+                Some(shape) => check(shape, item, &format!("{path}[{i}]"))?,
+                None => {
+                    if let Some(items) = schema.get("items") {
+                        check(items, item, &format!("{path}[{i}]"))?;
+                    }
+                }
+            }
         }
     }
     Ok(())
@@ -454,5 +477,19 @@ mod tests {
         assert_eq!(plugins.call("echo_say", &json!({ "words": "b" }), b"x"), Some(Ok(Payload::Json(json!({ "said": "b" })))));
         plugins.set_disabled(&["org.key.echo".into()]);
         assert!(matches!(plugins.call("echo_say", &json!({}), &[]), Some(Err(_))));
+    }
+
+    /// Pairs (`prefixItems` with a fixed length) and nested shapes by `$ref`, as the library's
+    /// tag-to-property values and query filters declare them.
+    #[test]
+    fn checks_pairs_and_refs() {
+        let pairs = json!({"type":"array","items":{"type":"array","minItems":2,"maxItems":2,"prefixItems":[{"type":"string"},{}]}});
+        assert!(check(&pairs, &json!([["a", 1], ["b", null]]), "values").is_ok());
+        for bad in [json!([["a"]]), json!([["a", 1, 2]]), json!([[1, "a"]])] {
+            assert!(check(&pairs, &bad, "values").is_err(), "{bad}");
+        }
+        let tree = json!({"$defs":{"node":{"type":"object","properties":{"kids":{"type":"array","items":{"$ref":"#/$defs/node"}}},"additionalProperties":false}},"$ref":"#/$defs/node"});
+        assert!(check(&tree, &json!({"kids":[{"kids":[]}]}), "tree").is_ok());
+        assert!(check(&tree, &json!({"kids":[{"other":1}]}), "tree").is_err());
     }
 }

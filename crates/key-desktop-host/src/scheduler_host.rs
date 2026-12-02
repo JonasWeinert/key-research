@@ -55,17 +55,13 @@ impl IntoStore for Class {
 /// (`scheduling.commands`), else its command family (plugins.md §1's layer map). Kernel commands
 /// (status, undo, settings, power, workspace identity) are not booked.
 pub fn plugin_for_command(command: &str) -> Option<&'static str> {
-    // The Inbox's old `feeds_*` item commands are the library's.
-    let command = crate::backend::inbox_commands::canonical(command);
     if let Some((plugin, _)) = crate::priority::package_command(command) {
         return Some(plugin.as_str());
     }
     const FAMILIES: &[(&str, &str)] = &[
         ("store_database_", "org.key.databases"),
-        ("store_formula_", "org.key.databases"),
         ("store_fill_", "org.key.fill"),
         ("feeds_", "org.key.feeds"),
-        ("inbox_", "org.key.library"),
         ("review_", "org.key.review"),
         ("store_zotero_", "org.key.zotero"),
         ("store_import_zotero", "org.key.zotero"),

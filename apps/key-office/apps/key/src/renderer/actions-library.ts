@@ -2,11 +2,13 @@
 import { bridge, type Collection, type Invoke, type Facets, type LibraryStatus, type Note, type SearchResult, type Source, type SourceGraph, type SourcePage } from "./library-api";
 import type { AnalysisReport, HostFind } from "../../../../../../plugins/org.key.search/ui/api";
 import type { ActionTransportOptions } from "../shared/actions";
-import type { BatchEdit, DuplicateReport, JournalEntry, MergePreview, Operation, Published, RefreshProposal, RetractionSummary } from "./library-hygiene";
-import type { SelectionOverview } from "./SelectionPanel";
+import type { BatchEdit, DuplicateReport, JournalEntry, MergePreview, Operation, Published, RefreshProposal, RetractionSummary } from "../../../../../../plugins/org.key.library/ui/library-hygiene";
+import type { SelectionOverview } from "../../../../../../plugins/org.key.library/ui/SelectionPanel";
+import type { ItemLinks as LibraryItemLinks, LinkTarget as LibraryLinkTarget } from "../../../../../../plugins/org.key.library/ui/item-links";
+import type { HighlightUse as LibraryHighlightUse } from "../../../../../../plugins/org.key.library/ui/highlight-usage";
 import type { RecordItem } from "./WorkspaceContent";
-import type { Suggestion, TagIndex } from "./tag-analysis";
-import type { ApplyResult, ManagerPlan, PlannedChange, TagOperation } from "./tag-plan";
+import type { Suggestion, TagIndex } from "../../../../../../plugins/org.key.library/ui/tag-analysis";
+import type { ApplyResult, ManagerPlan, PlannedChange, TagOperation } from "../../../../../../plugins/org.key.library/ui/tag-plan";
 import type { PropertyDefinition } from "./PropertySheets";
 import type { Cell as FillCell, CellMark as FillCellMark, Estimate as FillEstimate, Item as FillItem, Marks as FillMarks, Passage as FillPassage, Recipe as FillRecipe, RunSummary as FillRunSummary } from "../../../../../../plugins/org.key.fill/ui/api";
 export interface LibraryFilter {
@@ -54,8 +56,8 @@ export interface LibraryActionContract {
   "library.project.list": [Empty, { id: string; name: string; folder: string }[]];
   "library.project.create": [{ name: string }, { id: string; name: string; folder: string }];
   "library.project.setMembership": [{ projectId: string; recordId: string; present: boolean }, null];
-  "link.get": [{ kind: string; id: string }, import("./item-links").ItemLinks];
-  "link.targets": [{ text?: string | null; kinds?: string[] | null; limit?: number | null }, import("./item-links").LinkTarget[]];
+  "link.get": [{ kind: string; id: string }, LibraryItemLinks];
+  "link.targets": [{ text?: string | null; kinds?: string[] | null; limit?: number | null }, LibraryLinkTarget[]];
   "library.person.get": [Id, import("./library-api").PersonPageData | null];
   "library.venue.get": [Id, import("./library-api").VenuePageData | null];
   "library.topic.get": [Id, import("./library-api").TopicPageData | null];
@@ -96,7 +98,7 @@ export interface LibraryActionContract {
   "database.autoAddRules": [DatabaseId, DB["DatabaseAutoAddRule"][]];
   "database.removeAutoAdd": [DatabaseId & { ruleId: string }, boolean];
   "library.item.view": [{ item: DB["DatabaseRef"] }, DB["ItemView"]];
-  "link.highlightUses": [{ sourceId: string; highlightId: string }, import("./highlight-usage").HighlightUse[]];
+  "link.highlightUses": [{ sourceId: string; highlightId: string }, LibraryHighlightUse[]];
   "fill.recipe.list": [Empty, Recipe[]];
   "fill.recipe.starters": [Empty, Recipe[]];
   "fill.recipe.save": [{ recipe: RecipeInput }, Recipe];

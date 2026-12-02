@@ -5,8 +5,8 @@
 import type { ComponentProps } from "react";
 import { seam, useSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
 import type { SearchText } from "../../org.key.search/ui/api";
-import type { LibraryAnnotations } from "../../../apps/key-office/apps/key/src/renderer/plugins/library";
-import type { LibraryWorks } from "../../../apps/key-office/apps/key/src/renderer/source-list";
+import type { LibraryAnnotations } from "../../org.key.library/ui/index";
+import type { LibraryWorks } from "../../org.key.library/ui/source-list";
 
 const SEARCH = "org.key.search.text";
 const WORKS = "org.key.library.works";

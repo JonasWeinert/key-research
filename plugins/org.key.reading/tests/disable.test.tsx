@@ -10,7 +10,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { isPluginEnabled, kernelPlugins, resetPluginsForTest } from "../../../apps/key-office/apps/key/src/renderer/contributions/lifecycle";
 import { seam, useSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
-import { useSourceColumns } from "../../../apps/key-office/apps/key/src/renderer/library-columns";
+import { useSourceColumns } from "../../org.key.library/ui/library-columns";
 import { browserExtensionApi } from "../../org.key.browser-bridge/main/sources";
 import type { ReadingUi } from "../ui/api";
 import type { ReadingEventsSeam, ReadingListSeam } from "../main/api";

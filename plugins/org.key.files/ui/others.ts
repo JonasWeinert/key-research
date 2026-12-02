@@ -5,8 +5,8 @@
 import { seam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
 import type { NotesEditing } from "../../../apps/key-office/apps/key/src/renderer/note-editing";
 import type { OfficeDocuments } from "../../org.key.office/ui/index";
-import type { LibraryFiles, LibraryItems } from "../../../apps/key-office/apps/key/src/renderer/plugins/library";
-export type { FileTarget } from "../../../apps/key-office/apps/key/src/renderer/workspace-files";
+import type { LibraryFiles, LibraryItems } from "../../org.key.library/ui/index";
+export type { FileTarget } from "../../org.key.library/ui/workspace-files";
 
 export const notesEditing = () => seam<NotesEditing>("org.key.notes.editing");
 export const officeDocuments = () => seam<OfficeDocuments>("org.key.office.documents");

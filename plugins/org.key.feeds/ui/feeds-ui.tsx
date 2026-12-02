@@ -5,7 +5,7 @@
 // fetching and delivers into the library's Inbox.
 import { useEffect, useState } from "react";
 import { seam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
-import type { InboxCounts, InboxItem, InboxSignals, InboxWork } from "../../../apps/key-office/apps/key/src/renderer/inbox-events";
+import type { InboxCounts, InboxItem, InboxSignals, InboxWork } from "../../org.key.library/ui/inbox-events";
 import type { StatusItem } from "../../../apps/key-office/apps/key/src/shared/status-items";
 import { Icon, type IconName } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { toast } from "../../../apps/key-office/apps/key/src/renderer/item-actions";

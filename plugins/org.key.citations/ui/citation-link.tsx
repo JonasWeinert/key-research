@@ -4,7 +4,7 @@ import {bridge,type Invoke} from '../../../apps/key-office/apps/key/src/renderer
 import {libraryAction} from '../../../apps/key-office/apps/key/src/renderer/actions-library';
 import {openItemAt,toast} from '../../../apps/key-office/apps/key/src/renderer/item-actions';
 import {seam} from '../../../apps/key-office/apps/key/src/renderer/contributions/seams';
-import type {SourceMover} from '../../../apps/key-office/apps/key/src/renderer/source-move';
+import type {SourceMover} from '../../org.key.library/ui/source-move';
 import {CitationOffer,type CitationResolution} from './citation-offer';
 export {CitationOffer,type CitationResolution} from './citation-offer';
 import './citation-link.css';

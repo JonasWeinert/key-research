@@ -374,10 +374,8 @@
       "note.*"
     ],
     "paths": [
-      "apps/key-office/apps/key/src/renderer/heading-anchors.ts",
       "apps/key-office/apps/key/src/renderer/note-citations.tsx",
-      "apps/key-office/apps/key/src/renderer/note-reveal.ts",
-      "apps/key-office/apps/key/src/renderer/note-sources.ts"
+      "apps/key-office/apps/key/src/renderer/note-reveal.ts"
     ],
     "crates": [
       "key-notes"

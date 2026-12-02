@@ -174,6 +174,12 @@ pub fn finish_with_dispatch(
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    /// The library package's actions (its manifest's specs) over a fresh workspace store.
+    fn library_plugins() -> (tempfile::TempDir, key_plugin::Plugins) {
+        let dir = tempfile::tempdir().unwrap();
+        let store = key_store::Store::open(dir.path()).unwrap();
+        (dir, key_plugin::Plugins::new(vec![key_library_app::plugin()], key_plugin::Host::new(store)))
+    }
     fn envelope(action: &str, params: Value) -> Envelope {
         Envelope {
             id: 7,
@@ -200,7 +206,7 @@ pub(crate) mod tests {
             .headers
             .insert("x-key-supersede".into(), "edit".into());
         assert_eq!(
-            normalize(&mut request, &[], &key_plugin::Plugins::none()).unwrap().as_deref(),
+            normalize(&mut request, &[], &library_plugins().1).unwrap().as_deref(),
             Some("library.source.update")
         );
         assert_eq!(request.command, "store_edit");
@@ -216,7 +222,7 @@ pub(crate) mod tests {
             crate::priority::Class::Interactive
         );
         assert!(crate::priority::changes_sources(&request.command));
-        assert!(normalize(&mut request, &[], &key_plugin::Plugins::none()).unwrap().is_none());
+        assert!(normalize(&mut request, &[], &library_plugins().1).unwrap().is_none());
     }
     #[test]
     fn actions_report_structured_validation_and_execution_errors_without_changing_legacy_results() {
@@ -225,7 +231,7 @@ pub(crate) mod tests {
             json!({"workspaceId":"all","ids":["s"],"edit":{"patch":{}}}),
         );
         assert_eq!(
-            normalize(&mut request, &[], &key_plugin::Plugins::none()).unwrap_err().code,
+            normalize(&mut request, &[], &library_plugins().1).unwrap_err().code,
             ErrorCode::InvalidParams
         );
         assert_eq!(request.command, "actions_run");
@@ -2025,7 +2031,7 @@ pub(crate) mod tests {
             "library.source.graph",
             json!({"workspaceId":"one","id":"s"}),
         );
-        let action = normalize(&mut request, &[], &key_plugin::Plugins::none()).unwrap();
+        let action = normalize(&mut request, &[], &library_plugins().1).unwrap();
         let reply = value(
             finish_with_dispatch(
                 action.as_deref(),

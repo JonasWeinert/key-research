@@ -1,10 +1,10 @@
 //! Shared links must reach full host dispatch: it enriches database-row targets and
 //! backlinks with workspace metadata beyond the library store's base implementation.
+//! A highlight's uses (link.highlightUses) are org.key.library's (plugins/org.key.library).
 use crate::desktop::{Definition, input, spec};
 use serde_json::json;
 input!(Get, get, "store_links", { kind: String, id: String, });
 input!(Targets, targets, "store_link_targets", { text: Option<String>, kinds: Option<Vec<String>>, limit: Option<usize>, });
-input!(HighlightUses, highlight_uses, "store_highlight_uses", { source_id: String, highlight_id: String, });
 pub(crate) fn definitions() -> Vec<Definition> {
     let string = json!({"type":"string"});
     vec![
@@ -33,19 +33,6 @@ pub(crate) fn definitions() -> Vec<Definition> {
             ),
             command: "store_link_targets",
             prepare: targets,
-        },
-        Definition {
-            spec: spec(
-                "link.highlightUses",
-                "Read highlight uses",
-                "Read notes and canvases using an explicit source highlight through the existing link and quote matching rules, including the source's own notes.",
-                false,
-                json!({"sourceId":string,"highlightId":string}),
-                &["sourceId", "highlightId"],
-                json!({"type":"array","items":{"type":"object"}}),
-            ),
-            command: "store_highlight_uses",
-            prepare: highlight_uses,
         },
     ]
 }

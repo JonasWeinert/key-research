@@ -10,7 +10,8 @@ import { useOverlayFrames } from "./overlay-frames";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { useDismiss } from "@key-reader/ui/dismiss";
-import { ItemDetail, WorkDetail, previewPath } from "./item-detail";
+import type { LibraryLook } from "../../../../../../plugins/org.key.library/ui/api";
+import { seam, useSeam } from "./contributions/seams";
 import { itemMenuEntries, showMenu, useItemInfo, useSelectedItems } from "./item-ui";
 import { copyCitation, describeItem, openItemAt, shellContext, type ItemInfo } from "./item-actions";
 import { isPluginEnabled } from "./contributions/lifecycle";
@@ -37,7 +38,6 @@ import {
 } from "./quick-look-model";
 import "./quick-look.css";
 // Add to library / Inbox for web results and linked files (the source move).
-import "./source-move-look";
 import { shellUi } from "./actions-shell";
 import { withShortcut } from "./contributions/shortcuts";
 
@@ -233,7 +233,9 @@ function Panel({ request }: { request: LookRequest }) {
 
   // The neighbours are read and drawn ahead, so stepping shows them at once.
   useEffect(() => {
-    if (!sequence || index < 0 || !invoke || !workspaceId) return;
+    // The detail pane and what it previews are the library's (org.key.library.look).
+    const previewPath = seam<LibraryLook>("org.key.library.look")?.previewPath;
+    if (!sequence || index < 0 || !invoke || !workspaceId || !previewPath) return;
     const timer = setTimeout(() => {
       for (const at of [index + 1, index - 1]) {
         const item = sequence[at]?.item;
@@ -244,6 +246,7 @@ function Panel({ request }: { request: LookRequest }) {
   }, [entry.key, sequence]);
 
   const title = info?.title ?? entry.title ?? entry.work?.title ?? "Untitled";
+  const look = useSeam<LibraryLook>("org.key.library.look");
   const actions = <LookActions entry={entry} info={info} request={request} onOpen={open} />;
   return createPortal(
     <>
@@ -271,7 +274,7 @@ function Panel({ request }: { request: LookRequest }) {
         </div>
         <div className="kx-look-scroll">
           <div key={entry.key} className="kx-look-content">
-            {entry.work ? <WorkDetail work={entry.work} size="look" actions={actions} /> : entry.item && <ItemDetail item={entry.item} info={info} size="look" actions={actions} />}
+            {look && (entry.work ? <look.WorkDetail work={entry.work} size="look" actions={actions} /> : entry.item && <look.ItemDetail item={entry.item} info={info} size="look" actions={actions} />)}
           </div>
         </div>
         <footer className="kx-look-keys" aria-hidden>

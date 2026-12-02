@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const cite = vi.hoisted(() => ({ bibliography: vi.fn(), writeRichClipboard: vi.fn() }));
 vi.mock("../../../../../../plugins/org.key.citations/ui/cite", async (original) => ({ ...(await original<object>()), ...cite, inTextCitation: vi.fn(), renderCitations: vi.fn(), rtfDocument: vi.fn(), rtfText: vi.fn() }));
 import { describeItem, forgetItems, sendToNote, registerNoteTarget, copyCollectionBibliography, openItemAt, setShellContext } from "./item-actions";
-import { inboxCollection } from "./item-links";
+import { inboxCollection } from "../../../../../../plugins/org.key.library/ui/item-links";
 import { onLibraryChanged } from "./library-nav";
 import { specimenSources, specimenNote } from "./action-specimen-model";
 import type { Invoke } from "./library-api";
