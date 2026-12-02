@@ -10,6 +10,7 @@
 import { Fragment, useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type MouseEvent as ReactMouseEvent } from "react";
 import { addConcept, addTerms, canUngroup, findNode, group as newGroup, joinerAt, looksBoolean, makeTerm, moveNode, removeNode, setFilters, setGroupField, setJoiner, splitTerms, termLabel, terms as termsOf, ungroup, updateNode, wrapNodes, type Joiner } from "./db-query";
 import { DOC_TYPES, FIELD_LABEL, LANGUAGES, TERM_FIELDS, type DbConnector, type DbQuery, type QGroup, type QNode, type QTerm, type TermField, type TermSuggestion } from "./db-search-api";
+import { useAnchoredOverlay } from "@key/design-system/anchored";
 import { ChoiceMenu, countText, Popover } from "../../../apps/key-office/apps/key/src/renderer/db-ui";
 import { Explain } from "../../../apps/key-office/apps/key/src/renderer/explain";
 import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
@@ -173,7 +174,7 @@ const dragStart = (node: QNode) => (e: DragEvent) => {
 
 /** The operator between two items: a button that opens AND / OR / NOT. */
 function JoinerButton({ ctx, group, index }: { ctx: Ctx; group: QGroup; index: number }) {
-  const [anchor, setAnchor] = useState<DOMRect>();
+  const [anchor, setAnchor] = useState<HTMLElement>();
   const joiner = joinerAt(group, index);
   const set = (to: Joiner) => {
     ctx.onChange(setJoiner(ctx.query, group.id, index, to));
@@ -189,7 +190,7 @@ function JoinerButton({ ctx, group, index }: { ctx: Ctx; group: QGroup; index: n
         aria-expanded={!!anchor}
         aria-label={`${joiner.toUpperCase()}: change the operator`}
         title={`${JOINER_HELP[joiner]}. Click to change, or press A, O or N.`}
-        onClick={(e) => setAnchor(anchor ? undefined : e.currentTarget.getBoundingClientRect())}
+        onClick={(e) => setAnchor(anchor ? undefined : e.currentTarget)}
         onKeyDown={(e) => {
           const to = ({ a: "and", o: "or", n: "not" } as Record<string, Joiner>)[e.key.toLowerCase()];
           if (!to || e.metaKey || e.ctrlKey) return;
@@ -335,13 +336,13 @@ function GroupBox({ ctx, group: g }: { ctx: Ctx; group: QGroup }) {
 }
 
 function GroupMenu({ ctx, group: g, removable, compact }: { ctx: Ctx; group: QGroup; removable: boolean; compact?: boolean }) {
-  const [anchor, setAnchor] = useState<DOMRect>();
+  const [anchor, setAnchor] = useState<HTMLElement>();
   const { query, onChange } = ctx;
   const close = () => setAnchor(undefined);
   const isTop = query.expr.items.some((n) => n.id === g.id);
   return (
     <>
-      <button type="button" className="kx-db-icon-button" data-compact={compact || undefined} aria-label="Group options" aria-haspopup="menu" aria-expanded={!!anchor} onClick={(e) => setAnchor(e.currentTarget.getBoundingClientRect())}>
+      <button type="button" className="kx-db-icon-button" data-compact={compact || undefined} aria-label="Group options" aria-haspopup="menu" aria-expanded={!!anchor} onClick={(e) => setAnchor(e.currentTarget)}>
         <Icon name="more" size={compact ? 11 : 13} />
       </button>
       {anchor && (
@@ -441,7 +442,7 @@ function YearInput({ label, value, onChange }: { label: string; value?: number; 
 
 function TermChip({ ctx, term }: { ctx: Ctx; term: QTerm }) {
   const ref = useRef<HTMLButtonElement>(null);
-  const [anchor, setAnchor] = useState<DOMRect>();
+  const [anchor, setAnchor] = useState<HTMLElement>();
   const { query, onChange } = ctx;
   useEffect(() => {
     if (ctx.focusId !== term.id) return;
@@ -500,7 +501,7 @@ function TermChip({ ctx, term }: { ctx: Ctx; term: QTerm }) {
         onDragStart={dragStart(term)}
         onClick={(e) => {
           if (ctx.select(term.id, e)) return;
-          setAnchor(anchor ? undefined : e.currentTarget.getBoundingClientRect());
+          setAnchor(anchor ? undefined : e.currentTarget);
         }}
         onKeyDown={keys}
       >
@@ -686,7 +687,10 @@ function TermInput({
   };
   // A comma ends a term, except inside quotes ("a, b").
   const commaEnds = (value: string) => (value.match(/"/g)?.length ?? 0) % 2 === 0;
-  const rect = input.current?.getBoundingClientRect();
+  // The suggestions hang from the field: flipped at the window's edge and following it as the
+  // builder scrolls.
+  const list = useRef<HTMLDivElement>(null);
+  useAnchoredOverlay(found.length > 0, list, input);
   return (
     <div className="kx-db-term-input" data-inline={inline || undefined}>
       <input
@@ -720,8 +724,8 @@ function TermInput({
           e.preventDefault();
         }}
       />
-      {found.length > 0 && rect && (
-        <div className="kx-suggest kx-db-suggest" role="listbox" aria-label="Suggested terms" style={{ left: rect.left, top: rect.bottom + 4, width: Math.max(rect.width, 240) }}>
+      {found.length > 0 && (
+        <div ref={list} className="kx-suggest kx-db-suggest" role="listbox" aria-label="Suggested terms" style={{ width: Math.max(input.current?.offsetWidth ?? 0, 240) }}>
           {found.map((s, i) => (
             <button
               key={`${s.from}:${s.text}`}

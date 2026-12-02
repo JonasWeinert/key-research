@@ -86,7 +86,7 @@ export default function DatabaseSearchPage({ invoke, workspaceId, viewId, active
   const [runPage, setRunPage] = useState<RunPage>();
   const [reporting, setReporting] = useState(false);
   const [saved, setSaved] = useState<SavedSearch[]>([]);
-  const [menu, setMenu] = useState<{ kind: "templates" | "more"; anchor: DOMRect }>();
+  const [menu, setMenu] = useState<{ kind: "templates" | "more"; anchor: HTMLElement }>();
   const file = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -237,10 +237,10 @@ export default function DatabaseSearchPage({ invoke, workspaceId, viewId, active
           className="kx-db-tabs"
         />
         <div className="kx-db-head-tools">
-          <button type="button" className="kx-page-action" aria-haspopup="menu" onClick={(e) => setMenu({ kind: "templates", anchor: e.currentTarget.getBoundingClientRect() })}>
+          <button type="button" className="kx-page-action" aria-haspopup="menu" onClick={(e) => setMenu({ kind: "templates", anchor: e.currentTarget })}>
             <Icon name="sparkle" size={12} /> Examples
           </button>
-          <button type="button" className="kx-db-icon-button" aria-label="More" aria-haspopup="menu" onClick={(e) => setMenu({ kind: "more", anchor: e.currentTarget.getBoundingClientRect() })}>
+          <button type="button" className="kx-db-icon-button" aria-label="More" aria-haspopup="menu" onClick={(e) => setMenu({ kind: "more", anchor: e.currentTarget })}>
             <Icon name="more" size={14} />
           </button>
         </div>

@@ -8,10 +8,10 @@ export { countText, downloadText, plural, Popover } from "./shell-kit";
 
 /** A button that opens a menu of choices to tick (document types, languages). */
 export function ChoiceMenu({ label, choices, value, onChange, summary }: { label: string; choices: [string, string][]; value: string[]; onChange: (next: string[]) => void; summary?: string }) {
-  const [anchor, setAnchor] = useState<DOMRect>();
+  const [anchor, setAnchor] = useState<HTMLElement>();
   return (
     <>
-      <button type="button" className="kx-db-filter" aria-haspopup="dialog" aria-expanded={!!anchor} data-active={value.length > 0 || undefined} onClick={(e) => setAnchor(anchor ? undefined : e.currentTarget.getBoundingClientRect())}>
+      <button type="button" className="kx-db-filter" aria-haspopup="dialog" aria-expanded={!!anchor} data-active={value.length > 0 || undefined} onClick={(e) => setAnchor(anchor ? undefined : e.currentTarget)}>
         <span>{value.length ? (summary ?? `${label}: ${value.length}`) : label}</span>
         <Icon name="chevronDown" size={10} />
       </button>
