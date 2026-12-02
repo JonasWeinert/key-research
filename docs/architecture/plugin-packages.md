@@ -819,7 +819,7 @@ and read its progress; nothing of it belongs to a plugin that can be turned off.
   (`docs/api`: 715 actions and tools).
 - **UI.** The shell's: Settings › Search & indexing's "On-device models" group (`models-ui.tsx`,
   `models.css`), the download card on Home and in the library (`model-progress.tsx`), Onboarding's
-  choice, and the sidebar's model line, contributed by search (`renderer/plugins/search.tsx`).
+  choice, and the sidebar's model line, contributed by search (`plugins/org.key.search/ui/index.tsx`).
   Their help texts (`model.download`, `model.sources`) are the shell's. All of it stays with AI
   providers off (`settings-search-ai-off` specimen).
 
