@@ -801,7 +801,7 @@ and read its progress; nothing of it belongs to a plugin that can be turned off.
 - **Actions.** The kernel's `models.list`, `.download`, `.remove`, `.import` (key-actions
   `models.rs`, owned by `org.key.kernel` as `models.*`), over the host's `store_models` and
   `store_model_*` commands (`models_commands.rs`). They are in the public catalogue
-  (`docs/api`: 712 actions and tools).
+  (`docs/api`: 715 actions and tools).
 - **UI.** The shell's: Settings › Search & indexing's "On-device models" group (`models-ui.tsx`,
   `models.css`), the download card on Home and in the library (`model-progress.tsx`), Onboarding's
   choice, and the sidebar's model line, contributed by search (`renderer/plugins/search.tsx`).
