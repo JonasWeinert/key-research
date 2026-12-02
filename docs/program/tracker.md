@@ -935,6 +935,35 @@ TagManagerDialog` shell → library, `actions-library → FormulaBuilder`, `→ 
 | The database specimen's add step failed on main: Add from library opened with focus on the sheet's close button (the sheet focuses `[data-autofocus]`, else its first button), so typing went nowhere, and the step looked for the picker's own footer, which a sheet replaces. The picker's search field is marked `data-autofocus` (the sheet now opens ready to type) and the step clicks the sheet's Add. The step runs again: `add-picker`, `add-choices`, `add-filter`, `rules` in light and dark | done |
 | `contributions/lifecycle.test.tsx`: with Office switchable too, every core plugin is a package; the refusal test uses the kernel and the shell, and a new test checks that no core plugin lacks a switch | done |
 
+## Phase 2b: org.key.library (app)
+
+Moved (docs/architecture/plugin-packages.md §32): `plugins/org.key.library` with a new runtime
+crate `key-library-app` (23 host commands from `library_store.rs`, same names: sources, summary,
+facets, selection, a source, matching, create, update, trash, delete, tags, collections,
+membership, a highlight's uses), 13 typed actions (the manifest's, removed from key-actions with
+their tests), the commands' classes and facts (from `priority.rs` and `events.rs`), two
+keybindings (Library ⌘⌥L, Highlights ⌘⇧H), a help topic, the renderer half (64 files and 13
+stylesheets in `ui/`, plus `item-menu.ts`, `inspector-sections.tsx`, `settings.tsx`, `api.ts`
+cut out of the shell's files), its tests (20 moved, 3 new files), and a main half (`main/plugin.ts`
+over `download-pdf.ts`, `add-from-source.ts`, `workspace-drop.ts`). New seams: renderer
+`org.key.library.entities`, `.look`, `.surfaces`; main `org.key.library.main` (provided) and
+`org.key.shell.library` (the app lends it). `crates/key-library` is the kernel's (the content
+store). Layer baseline 91 → 54.
+
+| Item | Status |
+|---|---|
+| Switchable: the library is app-layer, and [U] says everything above the shell can be switched off; nothing needs it on to start (packages ask for its seams). Off: its tabs show the placeholder, its entries, sections, settings and seams leave, its commands and actions are refused, the data stays | done (lead: confirm) |
+| `crates/key-library` (documents, passages, artifacts, records, projects, linked folders, scholarly cache) is owned by `org.key.kernel`: search's crates, the PDF pipeline and databases read it. The runtime crate is named `key-library-app` until the store crate could be renamed (e.g. `key-content`) | done (lead: name?) |
+| The 23 `store_*` commands of sources, collections and tags are the package's; their side effects go through the host's `library.import` `imported` and `library.files` `wake` | done |
+| What stays the host's: `store_status`, imports and attachments, full texts, `store_links`/`_link_targets` (databases' bridge), `store_ui_get/_set` (sidebar), `store_suggest` (search's booking), `store_page_chunk` (the reader's), the compat `workspace_*`/`library_*` commands, `inbox_*`, entities, hygiene, export, linked folders, properties, formulas, projects, records | defer: move in follow-ups, command family by family, with their actions |
+| The other ~110 `library.*` actions stay key-actions' definitions (their commands are still the host's); the 13 whose commands moved are the manifest's | defer (with the commands above) |
+| `annotation-text` and `thumbnails` are the shell's (presentational and OS helpers); `note-sources` and `heading-anchors` move from notes to the shell | done |
+| Finder's clipboard files and the open-file queue are the kernel's `main/finder-files.ts`, not the library's | done |
+| Workspace Settings › General is the shell's page; the library's groups are a contributed section that gets the window's `workspaceSettings` (its alert shows failed writes) | done |
+| `motion` (the tag manager's animations) joins `package-dedupe.ts` and `tsconfig.json` paths: from `plugins/` it resolved to a second React outside the repo | done |
+| `actions-files.ts` augmented `./actions-library` by a relative path that broke when it moved; it names the shell's module now | done |
+| Manifest `dependencies` on the library for the reference managers (zotero, endnote, bibtex), feeds and the review: not added; each draws nothing of the library's seams while it is off | lead: decide |
+
 ## Verify with the user (signed in, real Chrome or real app)
 
 | Item | Status |
