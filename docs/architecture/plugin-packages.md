@@ -930,3 +930,74 @@ off. Main's Find PDF pages (`main/find-pdf-pages.ts`) stay in the app, owned by 
 Tests: `crates/key-pdf/tests/lifecycle.rs` (kernel and host),
 `tests/host.rs` (over the real host: page commands through the package, refused while off, the
 extraction sidecar), `tests/disable.test.tsx` (renderer).
+
+## 29. org.key.search (core)
+
+A core package, switchable as §20 sets out. Moved: `key-index` (the indexer: reading, layout
+analysis, chunking, embedding, notes' passages, identifying and backfilling older PDFs) and
+`key-embed` (the on-device search model's runtime) into `plugins/org.key.search/crates/` (`git mv`,
+each its own workspace now), and a new runtime crate `key-search` (`register!`) answering the
+host's `store_search`, `store_find`, `store_index_*`, `store_analysis`, `store_analysis_options`,
+`store_markdown` and `store_reanalyze` commands (same names) and the host's own `search_*` ways in.
+Its instance runs the indexer: it starts with the host, ends with `Instance::stop` (the indexer
+stops, the embedder unloads, `key_embed::shutdown`), and the host's exit now stops every package
+(`Plugins::stop_all`, new) instead of calling key-embed. Its nine typed actions are the manifest's
+(`library.find`, `search.index.status`, `.control`, `.prioritize`, `search.analysis.get`,
+`.options`, `.markdown`, `.rerun`, and new `search.index.run`), schemas unchanged, removed from
+key-actions with their tests; the deprecated `library.index.*` names still alias them. The renderer
+half (`ui/`): the search tab, the search window (⌘P, ⌘⇧F, ⌘K), the search picker, the search
+field's suggestions, the result sections and highlighting, indexing's banner, panel and status bar
+item, a source's analysis progress, the reader's analysis status, a help topic (`ui/help.ts`,
+`search.what`) and ⌘⇧F in the manifest (`contributes.keybindings`; the shell's `search` command
+keeps its id, owned by search now).
+
+- **Indexing is a manifest job.** `scheduling.jobs`: `index` every 60 s (background) runs
+  `search.index.run`, which wakes the indexer; the indexer's own 60 s wait stays as the fallback.
+  Its commands' classes are `scheduling.commands` (`store_search`, `store_find`,
+  `store_index_control` interactive, `search_index_status` visible, `store_index_priority` and
+  `search_index_run` background, `store_reanalyze` slow); `priority.rs` and `scheduler_host.rs` no
+  longer name them. Its model downloads are booked to it by the kernel's model store (§26), which
+  stays a kernel service.
+- **What stayed.** The passages, vectors, structure and the query engine with its ranking
+  (key-store `search.rs`, `find.rs`, `full_text.rs`, `structure.rs`) are the library's shared rows:
+  media, notes, links, reflow and the library's pages read them. Reflow, reading mode's regions,
+  web pages' reflow, landing pages and HTML alignment left key-index for a new kernel crate,
+  `crates/key-reflow` (with the `Layout` shapes), because reading mode and saved web pages need them
+  while Search is off. A note's links (`note_links`, `parse_href`, the note fences) moved to
+  key-store (`note_links.rs`), so links and backlinks are recorded while Search is off.
+  `key-processing`, `opendataloader-pdf-rs` and `key-semantic-search` (the older native semantic
+  pipeline behind `semantic_*`, `preprocess_*` and `global_search`) stay in `crates/`, still owned
+  by search (`owns.crates`).
+- **Seams it uses.** The host lends it `pdf.text` (`crates/key-desktop-host/src/search.rs`: a PDF's
+  page text and document info from the engine (`pdf_engine`), the layout helper with its live
+  progress, a document's text from the office engine) and `library.search` (`find`: the search
+  everywhere over the library, the workspace's pages and database rows; `status`: the library's
+  counts, references, enrichment, backfill and power; `focusReferences`). It reaches the host's
+  areas through no file of theirs. In the renderer it uses `org.key.library.filters` (new: the
+  fields, the filter builder, the host's reading of a query), `org.key.library.page` (+
+  `ItemDetail`, Quick Look's detail pane), `org.key.library.sourceMove` and `org.key.pdf.find`,
+  all in `ui/deps.tsx`.
+- **Seams it provides** (`ui/api.ts`): `org.key.search.find` (+ `collapsedGroups`, `GROUPS`,
+  `searchTitles`, `searchAll`), `.picker`, `.text` (+ `Snippet`, `queryPattern`, `filterTerms`,
+  `hasMatch`), and new `.activity` (indexing's banner and panel, a row's ring, a source's
+  progress, Home's found-work details), `.palette` (the palette's results) and `.popup` (the search
+  window, a search opened as a tab). The shell reads them through `renderer/contributions/search.tsx`,
+  whose hooks keep the same hooks while the plugin comes and goes. The host reaches the package
+  through `SearchIndex` (`search.rs`: wake, prioritize, hold on battery, index a note, a model
+  ready or removed, indexing's status), which asks only while Search is on.
+- **The library's status.** The shell's status poll asks `library.status.get` (new, the library's,
+  `store_status`): the library's parts with indexing's merged in while Search is on, and
+  `model: null, busy: false, activity: null` while it is off. `search.index.status` answers the
+  same shape.
+- **Turned off.** Its actions and commands are refused ("Search is turned off in Settings ›
+  Plugins"); the indexer stops and nothing is read, analysed or embedded (a PDF added meanwhile is
+  identified and analysed once Search is on again). The search tab keeps its place and shows
+  "Search is turned off" with **Turn on Search**; the activity bar's Search, the status bar's work
+  item, the sidebar's model line, Open quickly and Search everything (and ⌘P, ⌘⇧F) leave; ⌘K
+  still lists and runs every command, and says Search is off when nothing matches. Words are no
+  longer lit up (plain text), the note pickers and `[[` find nothing, indexing shows no progress,
+  the library's search says why it did not finish, a reader shows no analysis. The index stays on
+  disk, dormant; on again, all of it returns and indexing picks up where it was. Tests:
+  `crates/key-search/tests/lifecycle.rs` (3), `tests/actions.rs` (4), `tests/host.rs` (2, one
+  moved from the host's inbox test), `tests/disable.test.tsx` (3) and the search tab's placeholder
+  in `contributions/plugin-off-view.test.tsx`.

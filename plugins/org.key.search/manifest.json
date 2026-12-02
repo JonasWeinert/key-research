@@ -7,7 +7,7 @@
     "id": "org.key",
     "name": "Key"
   },
-  "description": "Search everywhere, the library search, indexing and on-device embeddings, and document analysis.",
+  "description": "Search, indexing, analysis and embeddings.",
   "license": "LicenseRef-Key",
   "layer": "core",
   "keyApi": "^0.1",

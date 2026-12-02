@@ -806,6 +806,37 @@ Layer baseline 216 → 212 (Rust) → 209 after merging main → 193 (renderer; 
 | Review's reader imports the package's `pdf-reader.css` and `pdf-ui-adapter.css` by path (the layer lint does not see CSS); it should get them with `org.key.pdf.reading` (lead: fine for now) | defer |
 | A PDF tab opened while PDF is off shows "PDF is turned off" from its first paint: main opens it with `?pdf=off` (`NativePluginStates.isOn`), which the page takes until it hears the kernel (`pluginStatesKnown`, new in `contributions/lifecycle.ts`). Workspace Settings' "Find PDFs automatically" is disabled while PDF is off and says so; the choice is kept | done |
 
+## Phase 2b: org.key.search (core)
+
+Moved (docs/architecture/plugin-packages.md §29): `plugins/org.key.search` with `key-index` and
+`key-embed` (`crates/`, their own workspaces), a new runtime crate `key-search` (the host's search,
+find, index, analysis and Markdown commands, `register!`, same names; the indexer is its
+instance's), its nine typed actions (the manifest's, removed from key-actions with their tests;
+new `search.index.run`), the `index` job (`scheduling.jobs`, 60 s, background), ⌘⇧F, a help topic,
+the renderer half (`ui/`, 17 files and the search picker) and its tests (`tests/`). New: kernel
+crate `key-reflow` (reflow, regions, web reflow, landing pages, HTML alignment, the `Layout`
+shapes, out of key-index); key-store's `note_links.rs`; key-plugin's `Plugins::stop_all`; the
+host's `search.rs` (`SearchIndex`, seams `pdf.text` and `library.search`); the library's
+`library.status.get` and `org.key.library.filters`; search's seams `.activity`, `.palette`,
+`.popup` (and `.find`, `.text` extended); the shell's `contributions/search.tsx`. Tests: key-search
+lifecycle 3, actions 4, host 2, `tests/disable.test.tsx` 3, the search tab in
+`plugin-off-view.test.tsx`; key-index 17 (2 fail as on main: enrichStatus), key-reflow 28.
+Layer baseline 174 → 143 (31 removed: every search entry, `key-desktop-host → key-embed`,
+`→ key-index`; none added); after merging main (154 there) 126.
+
+| Item | Status |
+|---|---|
+| `key-reflow` is a new kernel crate (reflow, reading mode's regions, web reflow, landing pages, HTML alignment, the `Layout` shapes): reading mode and saved pages need them while Search is off. It may belong to org.key.pdf later | decide |
+| A note's links (`note_links`, `parse_href`, the fences) are key-store's (`note_links.rs`), so links and backlinks are recorded while Search is off | decide |
+| The query engine and ranking (key-store `search.rs`, `find.rs`) and the passages, vectors and structure stay key-store's: media, notes, links, reflow and the library's pages share them. The package answers the commands over them | decide |
+| `key-processing`, `opendataloader-pdf-rs` and `key-semantic-search` (the older native pipeline: `semantic_*`, `preprocess_*`, `global_search` in `backend.rs`) stay in `crates/`, owned by search; their baseline entries stay. Retire or move them with that pipeline | decide |
+| While Search is off nothing is read: a PDF added meanwhile is not identified, looked up or analysed until Search is on again (the indexer did all three) | decide |
+| The shell's status poll asks the library's `library.status.get` (new); `search.index.status` answers the same shape with indexing merged in | done |
+| ⌘P (Open quickly) and ⌘⇧F (Search everything) are search's while it is on and leave while off; ⌘K lists the commands only. The shell keeps the `quick-open` command (owned by the shell); `search` is owned by the package with its key in the manifest | decide |
+| Main's raw `store_index_control` (reindex), `store_analysis_options`, `store_analysis` and `store_reanalyze` calls in `main/index.ts` stay raw; they are refused while off (the reader's analysis answers null). `shared/search-preview-model.ts` stays search-owned in `shared/` (main imports it; its baseline entry stays). A `main/plugin.ts` for search could take them | todo |
+| The `index` job wakes the indexer every 60 s; the indexer keeps its own 60 s wait as a fallback | done |
+| Tests: key-search `lifecycle.rs` 3, `actions.rs` 4, `tests/host.rs` 2 (one moved from the host's inbox test), `tests/disable.test.tsx` 3; `plugin-off-view.test.tsx` covers the search tab | done |
+
 ## Verify with the user (signed in, real Chrome or real app)
 
 | Item | Status |
