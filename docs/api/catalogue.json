@@ -2810,6 +2810,237 @@
       "contexts": [
         "workspace"
       ],
+      "description": "Read Key's on-device models (the search, reader search and PDF layout models): each one's state, download progress, source, licence and disk use, and where they are kept.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "models.list",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "autoDownload": {
+            "type": "boolean"
+          },
+          "diskBytes": {
+            "type": "number"
+          },
+          "models": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "ownSourcesOnly": {
+            "type": "boolean"
+          },
+          "root": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "root",
+          "models"
+        ],
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "List on-device models"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Download an on-device model by id from Key's repository (or its original publisher, unless own sources only), checked against its published checksum. Answers its state; progress follows in models.list.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "models.download",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Download an on-device model"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Delete an on-device model's files from this Mac; it is downloaded again when next needed.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "models.remove",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "autoDownload": {
+            "type": "boolean"
+          },
+          "diskBytes": {
+            "type": "number"
+          },
+          "models": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "ownSourcesOnly": {
+            "type": "boolean"
+          },
+          "root": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "root",
+          "models"
+        ],
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Remove an on-device model"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Add a model file or folder downloaded by hand (path), kept only when it matches a model's published checksums. Answers the models added.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "models.import",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "path"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "added": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "models": {
+            "properties": {
+              "autoDownload": {
+                "type": "boolean"
+              },
+              "diskBytes": {
+                "type": "number"
+              },
+              "models": {
+                "items": {
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "ownSourcesOnly": {
+                "type": "boolean"
+              },
+              "root": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "root",
+              "models"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "added",
+          "models"
+        ],
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Add an on-device model from a file"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
       "description": "Read shared property definitions, including their existing configuration and inferred formula types.",
       "kinds": [
         "library"

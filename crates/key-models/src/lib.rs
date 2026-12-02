@@ -1,6 +1,11 @@
-// Key's on-device models (search embeddings, PDF layout) are not shipped in the app: each is
-// downloaded on first need from a pinned Hugging Face revision, verified by SHA-256 and kept
-// once per machine in a shared folder that every workspace host uses.
+// Key's on-device model store, a kernel service (like key-safe-http): search and PDF analysis find,
+// request, download and load their models through it, and read their progress. The models
+// (search embeddings, PDF layout) are not shipped in the app: each is downloaded on first need
+// from a pinned Hugging Face revision, verified by SHA-256 and kept once per machine in a shared
+// folder that every workspace host uses. A download Key starts by itself runs through the
+// kernel's scheduler (`set_scheduler`: the host runs it in a background slot of the kernel's
+// ledger, booked to the plugin that needs the model, `used_by`); one the person asks for starts
+// at once.
 //
 //   <root>/<id>/<revision>/<files>      the model, complete and verified
 //   <root>/<id>/<revision>/.verified    hashes of the files that passed verification
@@ -97,6 +102,45 @@ pub fn manifest() -> &'static [Spec] {
 pub const EMBEDDINGS: &str = "embeddinggemma-2-q8";
 pub const LAYOUT: &str = "pp-doclayoutv3-fp16";
 pub const READER_EMBEDDINGS: &str = "arctic-embed-xs-q";
+
+/// The plugin a model serves, which its automatic downloads are booked to on the kernel's ledger:
+/// the search models are org.key.search's, the layout model PDF analysis' (org.key.pdf).
+pub fn used_by(id: &str) -> &'static str {
+    match id {
+        LAYOUT => "org.key.pdf",
+        _ => "org.key.search",
+    }
+}
+
+/// Runs one step of a download for a plugin, where and when the kernel's scheduler allows.
+type Scheduler = dyn Fn(&str, &mut dyn FnMut()) + Send + Sync;
+static SCHEDULER: OnceLock<Box<Scheduler>> = OnceLock::new();
+
+/// The host's scheduler for the store's automatic downloads (set once, at start): it must call
+/// `step` exactly once, inside a background slot booked to `plugin`. Without one (tools, tests)
+/// a step runs at once.
+pub fn set_scheduler(scheduler: impl Fn(&str, &mut dyn FnMut()) + Send + Sync + 'static) {
+    let _ = SCHEDULER.set(Box::new(scheduler));
+}
+
+/// `work` through the scheduler for `plugin`, or at once when the person asked or none is set.
+fn scheduled<T>(plugin: &str, at_once: bool, work: impl FnOnce() -> T) -> T {
+    let mut work = Some(work);
+    let mut out = None;
+    if let (false, Some(scheduler)) = (at_once, SCHEDULER.get()) {
+        scheduler(plugin, &mut || {
+            if let Some(work) = work.take() {
+                out = Some(work());
+            }
+        });
+    }
+    // A scheduler that did not run the step leaves it to run here.
+    match (out, work) {
+        (Some(out), _) => out,
+        (None, Some(work)) => work(),
+        (None, None) => unreachable!("the step ran without an answer"),
+    }
+}
 
 /// The platform's shared app data folder for models.
 pub fn default_root() -> PathBuf {
@@ -587,7 +631,8 @@ impl Models {
 
     /// Starts a background download (with retries and backoff) unless the model is ready, one
     /// is running, or the user turned automatic downloads off. `explicit` is the user asking
-    /// (Download, Retry): it ignores the setting and any pause after failures. `then` runs
+    /// (Download, Retry): it ignores the setting and any pause after failures and starts at once;
+    /// otherwise each attempt waits for the kernel's scheduler (`set_scheduler`). `then` runs
     /// once the model is ready. Returns whether the model is ready now.
     pub fn request(&self, id: &str, explicit: bool, then: Option<Box<dyn FnOnce() + Send>>) -> bool {
         let Ok(spec) = self.spec(id).cloned() else { return false };
@@ -617,7 +662,7 @@ impl Models {
         thread::spawn(move || {
             let mut attempt = 0;
             let outcome = loop {
-                match models.ensure(&id) {
+                match scheduled(used_by(&id), explicit, || models.ensure(&id)) {
                     Ok(_) => break true,
                     Err(error) => {
                         eprintln!("Key model {id}: {error}");
@@ -861,5 +906,22 @@ mod tests {
         assert!(manifest().iter().any(|s| s.id == LAYOUT));
         assert!(manifest().iter().any(|s| s.id == EMBEDDINGS));
         assert!(manifest().iter().any(|s| s.id == READER_EMBEDDINGS));
+    }
+
+    #[test]
+    fn automatic_downloads_go_through_the_kernels_scheduler_and_the_persons_start_at_once() {
+        static BOOKED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+        set_scheduler(|plugin, step| {
+            BOOKED.lock().unwrap().push(plugin.to_string());
+            // A slot the plugin was refused (paused): the step is left to the store.
+            if plugin != "paused" {
+                step();
+            }
+        });
+        assert_eq!(scheduled(used_by(EMBEDDINGS), false, || 1), 1);
+        assert_eq!(scheduled(used_by(LAYOUT), false, || 2), 2);
+        assert_eq!(scheduled(used_by(READER_EMBEDDINGS), true, || 3), 3);
+        assert_eq!(scheduled("paused", false, || 4), 4);
+        assert_eq!(*BOOKED.lock().unwrap(), ["org.key.search", "org.key.pdf", "paused"]);
     }
 }

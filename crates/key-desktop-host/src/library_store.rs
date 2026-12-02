@@ -174,6 +174,7 @@ impl Library {
         // The app turns the layout model off through the environment (Settings).
         indexer.set_layout_model(std::env::var("KEY_LAYOUT_MODEL_ENABLED").map_or(true, |v| v != "0"));
         let _ = request_layout.set(super::models_commands::layout_requester(store.clone(), indexer.clone()));
+        super::models_commands::schedule_downloads();
         super::models_commands::resume(&store, &indexer);
         let references = super::reference_worker::ReferenceWorker::start(store.clone(), native, cache);
         // Lookups are org.key.metadata's: its worker starts with the plugin, once the packages

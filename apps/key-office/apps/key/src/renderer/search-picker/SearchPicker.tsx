@@ -5,7 +5,8 @@
 //   Row 1  the search field with its filters · Library | Online
 //   Row 2  filters read from what is typed (⇥ applies the first)
 //   Row 3  pills: Sources, Notes … in the library; the engines that answered online, and
-//          "Search literature databases" (the Database search tab)
+//          "Search literature databases" (the Database search tab; org.key.literature's, so it
+//          stays while web search is off)
 //   Then   the results; a wide picker shows the highlighted one in full beside them, a
 //          one-column picker slides to it on a click (Back to search, Esc or ⌘[ returns).
 //
@@ -659,12 +660,8 @@ function SearchPickerBody(props: SearchPickerProps & { webUi: WebSearchSeam | un
         <Pills label={online ? "Engines" : "Show"} pills={pills} />
         {online && webUi && <webUi.EnginePicker web={web} />}
         <span className="kx-spacer" />
-        {online && literature && (
-          <button type="button" className="kx-picker-databases" title="Search PubMed, Scopus, OpenAlex and other databases with these words, in the Database search tab" onMouseDown={(e) => e.preventDefault()} onClick={() => (onClose(), literature.openDatabaseSearch(workspaceId, webQuery.trim()))}>
-            <Icon name="database" size={12} />
-            Search literature databases
-          </button>
-        )}
+        {/* Literature's own button: on the Online side, and always while web search is off. */}
+        {(online || !webUi) && literature && <literature.PickerDatabasesButton workspaceId={workspaceId} text={webQuery} onOpen={onClose} />}
       </div>
       <div className="kx-spot-body" id="kx-picker-results" role="tabpanel" aria-label={online ? "Online" : "Library"}>
         <div

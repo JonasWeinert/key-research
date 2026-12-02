@@ -588,20 +588,20 @@ switch in Settings › Plugins.
 | Pixels against the AI/web baseline (42d4d133, `target/aiweb-before` in the AI worktree): 68 of 73 shots identical; `settings-plugins` light and dark show Web's new switch (intended); `pdf-toolbar` (4 px) and `shell-library` (6 px, at most 2 per channel) are run-to-run noise; `web-reader-light` differed by at most 5 per channel in one capture and was identical in the next. After merging main (12b383d2, `target/web-merged`): the same, `settings-plugins` also showing main's compact Plugins/Activity tabs; main's new `settings-access`, `web-signin-card` and `shell-library-reading` draw the web package's bar and pages in place | done |
 | The web search engine (`key-desktop-host/src/web_search`) and the reader's reflow stay in the host: they also serve Find PDF, identifier lookups and the `web.openalex`/`web.identifiers` seams while web is off. A `key-web` crate would need those split out first | open |
 | `main/web-search/` and `main/web-sources.ts` stay main's (Find PDF through the browser, saving a browser tab's page), owned by org.key.web through `owns.paths` | open |
-| With web off the search picker has no Online tab, so its "Search literature databases" button (which lived there) is reached from the search page's Databases pill and the palette instead | accept? (lead) |
-| A saved page opened while web is off opens as its HTML file in Key's file view | accept? (lead) |
+| With web off the search picker keeps "Search literature databases" (lead's decision): org.key.literature contributes the button itself (`PickerDatabasesButton` on `org.key.literature.entry`); the picker shows it on its Online side, and on its only side while web is off. Test: `plugins/org.key.web/tests/disable.test.tsx` (kept while web is off, gone while literature is off too) | done (wave/on-device-models) |
+| A saved page opened while web is off opens as its HTML file in Key's file view | accept (lead) |
 | Core plugins other than packaged ones still have no switch (`isSwitchable`) | open (K7) |
 
 ## Phase 2b plugin packages: org.key.ai (area move, AI half)
 
 Done (docs/architecture/plugin-packages.md §23): the AI service (`main/ai/` → `main/`: providers,
-client, service), Key Settings › AI assistant, the on-device models' group, download card and
-sidebar line, and their help texts are the core package `plugins/org.key.ai`. Seventeen person-only
-`ai.*` main actions (the provider settings also `shellOnly`) replace the renderer's raw `ai_*` and
-`store_model*` calls; the plugin provides `org.key.ai.completion` itself (main no longer does) and
-borrows from main only `org.key.shell.ai`: its settings file where it always was
-(`<userData>/ai-settings.json`) and the sealed secret store limited to `ai:` names. Other areas draw
-AI through `org.key.ai.assist` (formula drafting, fill's status and costs) and `org.key.ai.models`.
+client, service), Key Settings › AI assistant and its help texts are the core package
+`plugins/org.key.ai`. Thirteen person-only `ai.*` main actions (the provider settings also
+`shellOnly`) replace the renderer's raw `ai_*` calls; the plugin provides `org.key.ai.completion`
+itself (main no longer does) and borrows from main only `org.key.shell.ai`: its settings file where
+it always was (`<userData>/ai-settings.json`) and the sealed secret store limited to `ai:` names.
+Other areas draw AI through `org.key.ai.assist` (formula drafting, fill's status and costs). The
+on-device models are the kernel's model store (§26; wave/on-device-models), not this package's.
 
 | Item | Status |
 |---|---|
@@ -610,9 +610,9 @@ AI through `org.key.ai.assist` (formula drafting, fill's status and costs) and `
 | Entry points against main (e3b8c253): Settings › AI assistant (same place, after Services & API keys), the models group, the model card on Home and in the library, the sidebar's model line, a formula's "Describe it in words", fill's provider line and costs, the `org.key.ai.completion` seam (fill's driver, the review), tag-merge suggestions (`ai.suggestTagMerges`; no UI calls it, as before) and every `ai_*` command are all present; `agent_fill_status`, an unused alias of `ai_status`, is `ai.status`. The palette and menus had no AI entries; the agent's model picker is the agent's own (its CLIs) and does not use org.key.ai | done |
 | Layer baseline 295 → 289 (6 AI entries removed, none added) | done |
 | Pixels against the AI/web baseline (42d4d133, `target/aiweb-before`; after: `target/aiweb-after1`): all AI surfaces identical (`settings-ai`, `settings-search`, `shell-home`, `library-list`, every shell shot); `settings-plugins` light and dark show the AI and Web switches and main's copy (intended); `pdf-toolbar-dark` differs in 6 antialiased pixels at the PDF page's two top corners (the document canvas, not the toolbar; the same in two captures, and absent at the merge before the move, so the build changes PDF.js's canvas edge; the bundled CSS differs only in where the AI and models rules sit, all scoped to their own classes) and `web-reader-light` by at most 5 per channel (noise, as the web half found). The fill gallery and review (action-controls specimen, 12 shots, which ask `ai.status`) are identical against the merge before the move | done |
-| `key-models` stays at `crates/key-models`, owned by org.key.ai (`owns.crates`): search's `key-embed` and `key-semantic-search` and the host's layout helper and indexer link it to find, request and load the search, reader and layout models, so moving it into the package only renames the three baseline entries (search → ai, host → ai) without removing them. The models' host commands (`store_models`, `store_model_*`, the automatic downloads search and PDF analysis start themselves) stay in the host's `models_commands.rs`. Proposal: make the model store a kernel service (like `key-safe-http`) that search and PDF use, and leave org.key.ai the UI and actions | decide (lead) |
-| With AI off, search and PDF analysis still download and use their on-device models when they need them (their own automatic downloads, not org.key.ai's actions); only the models' settings, card and line hide. Whether turning AI off should also stop on-device models is a product decision | decide (lead) |
-| `ai.*` are person-only, as the raw commands were never in the public catalogue: `docs/api` is unchanged. Exposing `ai.status` or `ai.estimateCost` to API and agent callers would be additive | later |
+| The on-device model store is a kernel service (lead's decision): `key-models` is `org.key.kernel`'s; downloads the store starts by itself run in a background slot of the kernel's ledger, booked to the plugin the model serves (`set_scheduler`, `used_by`), the person's own start at once; the kernel's `models.list`, `.download`, `.remove`, `.import` (key-actions, public, `docs/api` 708 → 712) replace `ai.localModels.*`. Layer baseline 246 → 243 (the three search/host → key-models entries) | done (wave/on-device-models) |
+| On-device models keep running with AI off (lead's decision): Settings › Search & indexing's models group, the model card on Home and in the library, Onboarding's choice and the sidebar's model line (now search's contribution) are the shell's again and stay while AI providers is off; their help texts are the shell's. Tests: `ai_package.rs` (`models.*` allowed and kernel-owned while AI is off), `tests/disable.test.tsx` (the model line stays). Pixels: `settings-search-ai-off` shows the models group; every other shot identical to the merged AI/web capture | done (wave/on-device-models) |
+| `ai.*` and `web.*` stay person-only (lead's decision) | done |
 
 ## Phase 2b: org.key.media (the first core package)
 

@@ -17,10 +17,6 @@ export interface AiActionContract {
   "ai.estimateCost": { inputTokens: number; outputTokens: number };
   "ai.describeFormula": { description: string };
   "ai.suggestTagMerges": { tags: string[]; instruction?: string };
-  "ai.localModels.list": object;
-  "ai.localModels.download": { id: string };
-  "ai.localModels.remove": { id: string };
-  "ai.localModels.import": { path: string };
 }
 
 /** Runs one of the plugin's actions in the workspace; absent (undefined) parameters are left out. */

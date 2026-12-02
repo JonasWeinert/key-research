@@ -7,7 +7,7 @@
     "id": "org.key",
     "name": "Key"
   },
-  "description": "AI providers, their keys and the on-device models.",
+  "description": "AI providers and their keys.",
   "license": "LicenseRef-Key",
   "layer": "core",
   "keyApi": "^0.1",
@@ -34,9 +34,6 @@
   "owns": {
     "actions": [
       "ai.*"
-    ],
-    "crates": [
-      "key-models"
     ]
   },
   "contributes": {
@@ -427,110 +424,6 @@
           "required": [
             "workspaceId",
             "tags"
-          ]
-        },
-        "result": {
-          "type": "object"
-        }
-      },
-      {
-        "name": "ai.localModels.list",
-        "title": "List on-device models",
-        "description": "Key's on-device models (search, PDF layout): their state, source, licence and disk use.",
-        "mutates": false,
-        "personOnly": true,
-        "target": "main",
-        "params": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "workspaceId": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "workspaceId"
-          ]
-        },
-        "result": {
-          "type": "object"
-        }
-      },
-      {
-        "name": "ai.localModels.download",
-        "title": "Download an on-device model",
-        "description": "Download an on-device model from Key's repository, checked against its published checksum.",
-        "mutates": true,
-        "personOnly": true,
-        "target": "main",
-        "params": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "workspaceId": {
-              "type": "string"
-            },
-            "id": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "workspaceId",
-            "id"
-          ]
-        },
-        "result": {
-          "type": "object"
-        }
-      },
-      {
-        "name": "ai.localModels.remove",
-        "title": "Remove an on-device model",
-        "description": "Delete an on-device model's files from this Mac; it can be downloaded again.",
-        "mutates": true,
-        "personOnly": true,
-        "target": "main",
-        "params": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "workspaceId": {
-              "type": "string"
-            },
-            "id": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "workspaceId",
-            "id"
-          ]
-        },
-        "result": {
-          "type": "object"
-        }
-      },
-      {
-        "name": "ai.localModels.import",
-        "title": "Add an on-device model from a file",
-        "description": "Add a model file or folder downloaded by hand, checked against the published checksums.",
-        "mutates": true,
-        "personOnly": true,
-        "target": "main",
-        "params": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "workspaceId": {
-              "type": "string"
-            },
-            "path": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "workspaceId",
-            "path"
           ]
         },
         "result": {
