@@ -289,7 +289,8 @@ pub fn library_databases(databases: super::user_database::Lifecycle, store: key_
 }
 
 /// `scheduler.jobs`: a plugin's long job (an analysis run) holds a background slot of the
-/// scheduler's ledger from `begin` (which waits for it) to `finish`.
+/// scheduler's ledger from `begin` (which waits for it) to `finish`; `runNow {plugin, job}` asks
+/// the kernel to run one of the plugin's manifest jobs at once (`{asked}`).
 pub fn scheduler_jobs() -> Service {
     Arc::new(move |method: &str, args: &Json| -> Result<Json, ServiceError> {
         match method {
@@ -297,6 +298,8 @@ pub fn scheduler_jobs() -> Service {
                 let plugin = text(args, "plugin")?;
                 Ok(json!({ "ticket": super::scheduler_host::begin_job(plugin) }))
             }
+            // A package's own manifest job, now (the scheduler's `scheduler.job.run`, as it).
+            "runNow" => Ok(json!({ "asked": super::scheduler_host::run_job_now(text(args, "plugin")?, text(args, "job")?) })),
             "finish" => {
                 let ticket = args.get("ticket").and_then(Json::as_u64).ok_or_else(|| ServiceError::from("Name the job's ticket".to_string()))?;
                 Ok(json!({ "finished": super::scheduler_host::finish_job(ticket, args.get("ok").and_then(Json::as_bool).unwrap_or(true)) }))

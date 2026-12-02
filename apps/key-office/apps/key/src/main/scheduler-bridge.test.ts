@@ -41,3 +41,12 @@ it("books hosts' reports in the kernel and tells every host what is held", async
   expect(bridge.prelude().args).toMatchObject({ held: ["org.key.metadata"] });
   await kernel().scheduler.action("scheduler.plugin.resume", { plugin: "org.key.metadata" });
 });
+
+it("asks the kernel to run a host package's own job now, as that plugin", async () => {
+  const woken: unknown[] = [];
+  const off = kernel().onEvent((name, result) => void (name === "scheduler.jobs.wake" && woken.push(result)));
+  expect(bridge.hostEvent("w1", "scheduler.job.run", { plugin: "org.key.metadata", job: "lookups" })).toBe(true);
+  await settle();
+  off();
+  expect(woken).toContainEqual({ plugin: "org.key.metadata", job: "lookups" });
+});

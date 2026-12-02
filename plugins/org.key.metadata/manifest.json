@@ -16,6 +16,22 @@
     "crate": "key-metadata"
   },
   "scheduling": {
+    "jobs": [
+      {
+        "id": "lookups",
+        "action": "metadata.lookups.run",
+        "everySecs": 30,
+        "class": "background",
+        "grace": "none"
+      },
+      {
+        "id": "retractions",
+        "action": "metadata.retraction.recheck",
+        "everySecs": 120,
+        "class": "background",
+        "grace": "none"
+      }
+    ],
     "commands": [
       {
         "command": "store_enrich",
@@ -73,9 +89,25 @@
       {
         "command": "store_retraction_check",
         "slow": true
+      },
+      {
+        "command": "metadata_lookups_run",
+        "class": "background"
+      },
+      {
+        "command": "metadata_retraction_recheck",
+        "class": "background"
       }
     ]
   },
+  "permissions": [
+    {
+      "permission": {
+        "kind": "background"
+      },
+      "reason": "Looks up the sources you add in OpenAlex and Crossref, and rechecks retractions about once a week, while Key is open."
+    }
+  ],
   "owns": {
     "actions": [
       "metadata.*",
@@ -677,6 +709,76 @@
         },
         "result": {
           "type": "object"
+        }
+      },
+      {
+        "name": "metadata.lookups.run",
+        "title": "Look up waiting sources",
+        "description": "Look up the sources waiting for OpenAlex (added, asked for, failed earlier and due again, and older PDFs while indexing is idle), one at a time for up to 15 seconds. Answers when to run again. Run by the scheduler.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "nextRunInMs": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "nextRunInMs"
+          ]
+        }
+      },
+      {
+        "name": "metadata.retraction.recheck",
+        "title": "Recheck retractions",
+        "description": "Recheck up to 25 DOIs due for their weekly retraction check while automatic lookups are on and indexing is idle. Answers when to run again. Run by the scheduler.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "nextRunInMs": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "nextRunInMs"
+          ]
         }
       }
     ],

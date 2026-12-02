@@ -754,8 +754,9 @@ merging main, 231 → 216 after (the fifteen metadata entries; none added).
 | `web_meta` (reading a page's citation tags, JSON-LD, microdata) stays key-store's: saving and clipping use what the page provides while Metadata is off. The `metadata.extractors` chain (WASM extractors) still runs from it | decide |
 | Identifier lookup by DOI, ISBN, arXiv and PMID for adding (`web_add_identifiers`, `web_lookup`, the `web.identifiers` seam) is web search's (`web_search/identifiers.rs`) and stays on while Metadata is off; `library.scholarly.lookup` (owned by Metadata's manifest) is refused, and the add-by-identifier sheet then reports a link it cannot resolve | decide |
 | The references' resolver (`scholarly_resolver.rs`, `scholarly_lookup_resource`) stays in the host (it uses key-library's cache, an app crate a core plugin may not depend on) and asks nothing while Metadata is off | defer |
-| The retraction recheck and the OpenAlex worker stay threads in the plugin's instance (ended on stop) rather than manifest jobs: the worker is a queue woken by imports, the recheck paces itself by what is due | decide |
-| The Update metadata sheet keeps a tall gap under a source with few changes (pre-existing layout, unchanged here) | note |
+| The lookups and the retraction recheck are the kernel scheduler's jobs (`lookups`, `retractions`; lead's decision): same timing through `nextRunInMs` and `grace: "none"`, "run now" through the host's `scheduler.jobs` `runNow` → main → the kernel's `scheduler.job.run`, visible and pausable in the activity monitor. Tests: `key-metadata` job pacing (+1), lifecycle (jobs on the ledger, gone while off, back on), host `scheduler_host` (+run now), `scheduler-bridge.test.ts` (+1) | done |
+| The Update metadata sheet is as tall as its content (`.key-ui-root` gave its frame the window's height, capped); "Published in <venue>" instead of "Published since in"; specimen `metadata-update` changed on purpose. Other sheets carry the same full height (`.key-ui-root`); left as they are | done |
+| `docs/api` lacks the package's newer actions (`metadata.cited.fill`, `metadata.work.get`, the two job actions); regenerate with the API reference generator | note |
 
 ## Verify with the user (signed in, real Chrome or real app)
 

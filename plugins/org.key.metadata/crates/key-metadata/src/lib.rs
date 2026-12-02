@@ -1,17 +1,17 @@
 //! org.key.metadata (docs/architecture/plugin-packages.md): identifies sources and keeps their
-//! metadata current. The OpenAlex worker (lookups on import, on request and of older PDFs in
-//! the background), Crossref and Semantic Scholar title matches, cached metrics, "Update
-//! metadata…", retraction and correction notices (and their weekly recheck), site, journal and
+//! metadata current. The OpenAlex lookups (on import, on request and of older PDFs in the
+//! background; the kernel scheduler's `lookups` job), Crossref and Semantic Scholar title matches, cached metrics, "Update
+//! metadata…", retraction and correction notices (and their weekly recheck, the `retractions` job), site, journal and
 //! publisher icons, and the address of an article's PDF where its page's address gives it
 //! (`direct_pdf`, which Find PDF's open-access chain and institutional access use).
 //!
 //! What it finds is stored on the library's shared rows, so the data stays in key-store behind
 //! its seams (`openalex.rs`, `identify.rs`, `refresh.rs`, `retractions.rs`, `icons.rs`): the
 //! library's lists, filters, sorting, formulas and pages read those fields. Turned off, its
-//! actions and commands are refused, the worker and the recheck end, no icon is fetched, and
+//! actions and commands are refused, its jobs leave the scheduler, no icon is fetched, and
 //! what was found stays where it is: fields, notices and icons keep showing.
 //!
-//! Host-only commands (`metadata_*`) are how the host reaches it: wake and focus the worker,
+//! Host-only commands (`metadata_*`) are how the host reaches it: ask for lookups now and focus them,
 //! its options, OpenAlex and Crossref for other plugins (the host's `metadata.openalex` seam),
 //! the PDF address, and icons for saved and previewed pages. Each answers "turned off" while
 //! the plugin is off, and the host goes on without it.
@@ -55,6 +55,9 @@ key_plugin::register! {
         "metadata.retraction.markSeen" => "store_retractions_seen",
         "metadata.retraction.dismiss" => "store_retraction_dismiss",
         "metadata.retraction.check" => "store_retraction_check",
+        // The scheduler's jobs (manifest `scheduling.jobs`).
+        "metadata.lookups.run" => "metadata_lookups_run",
+        "metadata.retraction.recheck" => "metadata_retraction_recheck",
     },
 }
 
@@ -69,7 +72,8 @@ pub struct Seams {
     pub files: Option<Service>,
     /// `library.indexer` (`idle`): background lookups wait for indexing.
     pub indexer: Option<Service>,
-    /// `scheduler.jobs` (`begin`, `finish`): lookups are booked as background work.
+    /// `scheduler.jobs` (`begin`, `finish`): lookups are booked as background work; `runNow`:
+    /// the plugin's own job runs at once (`scheduler.job.run`).
     pub jobs: Option<Service>,
 }
 
@@ -106,6 +110,15 @@ impl Seams {
         }
     }
 
+    /// Asks the kernel's scheduler to run one of the plugin's jobs now; false without one.
+    pub fn run_job_now(&self, job: &str) -> bool {
+        self.jobs
+            .as_ref()
+            .and_then(|jobs| jobs("runNow", &json!({ "plugin": "org.key.metadata", "job": job })).ok())
+            .and_then(|v| v["asked"].as_bool())
+            .unwrap_or(false)
+    }
+
     /// Runs `work` holding a background slot of the scheduler's ledger.
     pub fn background<T>(&self, work: impl FnOnce() -> T) -> T {
         let ticket = self.jobs.as_ref().and_then(|jobs| jobs("begin", &json!({ "plugin": "org.key.metadata" })).ok()).and_then(|v| v["ticket"].as_u64());
@@ -133,7 +146,7 @@ impl Metadata {
         // Older PDFs are looked up only while indexing is idle, and not while it is paused.
         let gate = seams.clone();
         lookups.set_backfill_gate(move || gate.indexing_idle());
-        retractions::start_recheck(lookups.clone());
+        retractions::ask_early(&lookups);
         Self { lookups }
     }
 
@@ -149,6 +162,9 @@ impl Metadata {
                 lookups.wake();
                 Ok(Json::Null)
             }
+            // The scheduler's jobs: lookups, and the retraction recheck.
+            "metadata_lookups_run" => Ok(lookups.run()),
+            "metadata_retraction_recheck" => Ok(retractions::recheck(lookups)),
             "metadata_focus" => arg::<String>(args, "id").map(|id| {
                 lookups.focus(&id);
                 Json::Null
@@ -206,6 +222,11 @@ impl Instance for Metadata {
         lookups::dispatch(&self.lookups, command, args)
             .or_else(|| retractions::dispatch(&self.lookups, command, args))
             .or_else(|| self.host_command(command, args))
+    }
+
+    /// A run of the lookups job in flight keeps the host awake.
+    fn busy(&self) -> bool {
+        self.lookups.busy()
     }
 
     fn stop(&self) {

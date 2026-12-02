@@ -14,9 +14,9 @@
 // S….json and works-batch.json), nothing goes to the network; tests and smokes use it.
 //
 // Moved from the desktop host's openalex.rs into org.key.metadata. OpenAlex requests go out
-// through web search's client (the host's `web.openalex` seam, `request`); the worker books
+// through web search's client (the host's `web.openalex` seam, `request`); the job books
 // its lookups on the scheduler's ledger (`scheduler.jobs`) and tells open views the library
-// changed (`library.events`). The worker ends when the plugin is turned off.
+// changed (`library.events`). The kernel's scheduler runs it as the `lookups` job.
 use crate::Seams;
 use key_plugin::arg;
 use key_store::{EnrichJob, Identification, Store, TitleCandidate, TitleContext, accept_title, title_similarity};
@@ -24,7 +24,7 @@ use serde_json::{Value as Json, json};
 use std::{
     path::PathBuf,
     sync::{
-        Arc, Condvar, Mutex,
+        Arc, Mutex,
         atomic::{AtomicBool, Ordering},
     },
     thread,
@@ -101,16 +101,34 @@ impl Fail {
     }
 }
 
-/// The workspace's lookups: the OpenAlex worker and its options.
+/// The scheduler's job that runs the lookups (manifest `scheduling.jobs`, `metadata.lookups.run`).
+pub const JOB: &str = "lookups";
+/// How long one run of the job looks sources up before it hands back to the scheduler (and is
+/// woken again a second later while work waits).
+const RUN_BUDGET: Duration = Duration::from_secs(15);
+/// With nothing to look up: when to look again (sources failed earlier come due by then).
+const IDLE: Duration = Duration::from_secs(30);
+/// While more waits, or something asked during a run: the scheduler's shortest pace.
+const SOON: Duration = Duration::from_secs(1);
+
+/// The workspace's lookups: the OpenAlex job and its options. The kernel's scheduler runs the
+/// job (`run`): on its cadence, at the pace each run asks for, and at once when the library asks
+/// (`wake` → `scheduler.job.run`), where the activity monitor shows it and the person can pause it.
 #[derive(Clone)]
 pub struct Lookups {
     pub store: Store,
     pub seams: Seams,
     options: Arc<Mutex<Options>>,
-    signal: Arc<(Mutex<bool>, Condvar)>,
     focus: Arc<Mutex<Vec<String>>>,
     gate: Arc<Mutex<Option<Arc<dyn Fn() -> bool + Send + Sync>>>>,
     stopped: Arc<AtomicBool>,
+    /// One run at a time; `again`: something asked for lookups while one ran; `asked`: a run was
+    /// requested from the scheduler and has not started yet (wakes in between cost nothing).
+    running: Arc<AtomicBool>,
+    again: Arc<AtomicBool>,
+    asked: Arc<AtomicBool>,
+    last_backfill: Arc<Mutex<Option<Instant>>>,
+    started: Instant,
 }
 
 /// This workspace's own lookups choice (Workspace Settings › Library, the host's
@@ -120,32 +138,42 @@ fn own_auto(store: &Store) -> Option<bool> {
 }
 
 impl Lookups {
-    /// Starts the worker; it ends once `stop` is called (the plugin was turned off).
+    /// The lookups of one workspace; nothing runs until the scheduler runs the job.
     pub fn start(store: Store, seams: Seams) -> Self {
         let mut options = APP_OPTIONS.lock().unwrap_or_else(|e| e.into_inner()).clone().unwrap_or_else(Options::from_env);
         options.own_auto = own_auto(&store);
         options.auto = options.own_auto.unwrap_or(options.app_auto);
-        let worker = Self {
-            store: store.clone(),
+        Self {
+            store,
             seams,
             options: Arc::new(Mutex::new(options)),
-            signal: Default::default(),
             focus: Default::default(),
             gate: Default::default(),
             stopped: Default::default(),
-        };
-        let run = worker.clone();
-        thread::Builder::new().name("key-openalex".into()).spawn(move || run.run(store)).expect("spawn OpenAlex worker");
-        worker
+            running: Default::default(),
+            again: Default::default(),
+            asked: Default::default(),
+            last_backfill: Default::default(),
+            started: Instant::now(),
+        }
     }
 
+    /// The plugin was turned off: a run in flight ends after the lookup it is doing.
     pub fn stop(&self) {
         self.stopped.store(true, Ordering::SeqCst);
-        self.wake();
+    }
+
+    pub fn busy(&self) -> bool {
+        self.running.load(Ordering::SeqCst)
     }
 
     pub fn stopped(&self) -> bool {
         self.stopped.load(Ordering::SeqCst)
+    }
+
+    /// How long this instance has been running (the retraction job lets the app settle first).
+    pub fn age(&self) -> Duration {
+        self.started.elapsed()
     }
 
     pub fn options(&self) -> Options {
@@ -161,11 +189,24 @@ impl Lookups {
         self.wake();
     }
 
+    /// Sources were added or asked for: the job runs now. While a run is in flight it runs
+    /// again right after; a request already made is not repeated.
     pub fn wake(&self) {
-        let (lock, condvar) = &*self.signal;
-        if let Ok(mut woken) = lock.lock() {
-            *woken = true;
-            condvar.notify_all();
+        if self.stopped() {
+            return;
+        }
+        if self.running.load(Ordering::SeqCst) {
+            self.again.store(true, Ordering::SeqCst);
+            return;
+        }
+        if self.asked.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        if !self.seams.run_job_now(JOB) {
+            // No scheduler (a host on its own, or tests): run once on a thread, as it asked.
+            self.asked.store(false, Ordering::SeqCst);
+            let run = self.clone();
+            thread::Builder::new().name("key-openalex".into()).spawn(move || drop(run.run())).ok();
         }
     }
 
@@ -184,12 +225,12 @@ impl Lookups {
         if let Ok(mut slot) = self.gate.lock() {
             *slot = Some(Arc::new(gate));
         }
-        self.wake();
     }
 
     /// The next background lookup of an older PDF, when nothing else waits, automatic
     /// lookups are on, the gate is open and the last one was a while ago.
-    fn next_backfill(&self, store: &Store, options: &Options, last: Option<Instant>) -> Option<EnrichJob> {
+    fn next_backfill(&self, options: &Options) -> Option<EnrichJob> {
+        let mut last = self.last_backfill.lock().ok()?;
         if !options.auto || last.is_some_and(|l| l.elapsed() < BACKFILL_PACE) {
             return None;
         }
@@ -197,32 +238,45 @@ impl Lookups {
         if !gate() {
             return None;
         }
-        store.next_backfill_enrichment().ok().flatten()
+        let job = self.store.next_backfill_enrichment().ok().flatten()?;
+        *last = Some(Instant::now());
+        Some(job)
     }
 
-    fn run(self, store: Store) {
-        let mut last_backfill: Option<Instant> = None;
-        key_store::priority::set_thread_class(key_store::priority::Class::Background);
+    /// One run of the job: sources are looked up one at a time until none waits or the run's
+    /// budget is spent. Answers `{nextRunInMs}`, the pace the old worker kept: at once while more
+    /// waits, in four seconds while older PDFs wait (their pace), else in 30 seconds. With nothing to do it
+    /// answers after one query.
+    pub fn run(&self) -> Json {
+        if self.running.swap(true, Ordering::SeqCst) {
+            self.again.store(true, Ordering::SeqCst);
+            return json!({ "nextRunInMs": SOON.as_millis() as u64 });
+        }
+        self.asked.store(false, Ordering::SeqCst);
+        self.again.store(false, Ordering::SeqCst);
+        let next = key_store::priority::with_class(key_store::priority::Class::Background, || self.look_up());
+        self.running.store(false, Ordering::SeqCst);
+        let next = if self.again.swap(false, Ordering::SeqCst) { SOON } else { next };
+        json!({ "nextRunInMs": next.as_millis() as u64 })
+    }
+
+    fn look_up(&self) -> Duration {
+        let store = &self.store;
+        let begun = Instant::now();
         loop {
-            if self.stopped() {
-                return;
+            if self.stopped() || begun.elapsed() >= RUN_BUDGET {
+                return SOON;
             }
             key_store::priority::yield_if_needed();
             let options = self.options();
             let focus = self.focus.lock().map(|f| f.clone()).unwrap_or_default();
             let next = match store.next_enrichment(options.auto, &focus) {
-                Ok(None) => match self.next_backfill(&store, &options, last_backfill) {
-                    Some(job) => {
-                        last_backfill = Some(Instant::now());
-                        Ok(Some(job))
-                    }
-                    None => Ok(None),
-                },
+                Ok(None) => Ok(self.next_backfill(&options)),
                 other => other,
             };
             match next {
                 Ok(Some(job)) => {
-                    let result = self.seams.background(|| enrich(&store, &job, &options));
+                    let result = self.seams.background(|| enrich(store, &job, &options));
                     // Open library views refresh (throttled) as lookups fill sources in.
                     self.seams.library_changed();
                     if let Err(fail) = result {
@@ -238,13 +292,7 @@ impl Lookups {
                 Ok(None) | Err(_) => {
                     // Background lookups waiting: come back once the pace allows the next.
                     let backfill = options.auto && store.backfill_status().is_ok_and(|s| s.lookup > 0);
-                    let idle = if backfill { BACKFILL_PACE } else { Duration::from_secs(30) };
-                    let (lock, condvar) = &*self.signal;
-                    if let Ok(guard) = lock.lock() {
-                        if let Ok((mut guard, _)) = condvar.wait_timeout_while(guard, idle, |woken| !*woken) {
-                            *guard = false;
-                        }
-                    }
+                    return if backfill { BACKFILL_PACE } else { IDLE };
                 }
             }
         }
@@ -989,6 +1037,45 @@ mod tests {
 
     /// The usage counts are one per process; these tests take turns.
     static USAGE_TESTS: Mutex<()> = Mutex::new(());
+
+    /// The scheduler's job: a run with nothing to look up answers at once with the idle pace;
+    /// a wake asks the scheduler once (until the run starts), and one during a run makes the
+    /// run answer the shortest pace.
+    #[test]
+    fn the_lookups_job_keeps_the_workers_pace_and_asks_the_scheduler_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let asked: Arc<Mutex<Vec<Json>>> = Default::default();
+        let record = asked.clone();
+        let jobs: key_plugin::Service = Arc::new(move |method: &str, args: &Json| {
+            if method == "runNow" {
+                record.lock().unwrap().push(args.clone());
+                return Ok(json!({ "asked": true }));
+            }
+            Ok(Json::Null)
+        });
+        let lookups = Lookups::start(store, Seams { jobs: Some(jobs), ..Default::default() });
+        let begun = Instant::now();
+        assert_eq!(lookups.run()["nextRunInMs"], 30_000, "nothing waits: in 30 seconds");
+        assert!(begun.elapsed() < Duration::from_secs(1), "a run with nothing to do yields at once");
+        lookups.wake();
+        lookups.wake();
+        assert_eq!(*asked.lock().unwrap(), [json!({ "plugin": "org.key.metadata", "job": JOB })], "asked once until the run starts");
+        assert_eq!(lookups.run()["nextRunInMs"], 30_000);
+        // Asked again while a run is in flight: no new request, the run in flight answers "soon"
+        // (a second run meanwhile does too, and leaves the work to it).
+        lookups.running.store(true, Ordering::SeqCst);
+        lookups.wake();
+        assert_eq!(asked.lock().unwrap().len(), 1, "the run in flight covers it");
+        assert!(lookups.again.load(Ordering::SeqCst));
+        assert_eq!(lookups.run()["nextRunInMs"], 1_000);
+        lookups.running.store(false, Ordering::SeqCst);
+        assert_eq!(lookups.run()["nextRunInMs"], 30_000);
+        // Turned off: nothing is asked.
+        lookups.stop();
+        lookups.wake();
+        assert_eq!(asked.lock().unwrap().len(), 1);
+    }
 
     fn keyed(always: bool) -> Options {
         Options { auto: true, app_auto: true, own_auto: None, mailto: DEFAULT_MAILTO.into(), api_key: Some("sk-test-1234".into()), key_always: always }
