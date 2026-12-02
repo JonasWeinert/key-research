@@ -229,7 +229,7 @@ function Check({ ctx, id, label }: { ctx: Ctx; id: string; label: string }) {
 const convertEntries = (api: CitationsApi, snap: CitationsSnapshot, ids: string[]): MenuEntry[] => cardConvertEntries(api, snap.canAdd, ids);
 const menuAt = (el: Element, entries: (MenuEntry | "-")[]) => {
   const r = el.getBoundingClientRect();
-  showMenu({ x: r.left, y: r.bottom + 4, entries });
+  showMenu({ x: r.left, y: r.bottom + 4, entries, anchor: el });
 };
 
 /** Where a row's card goes: beside the pane, toward the document, level with the row. */

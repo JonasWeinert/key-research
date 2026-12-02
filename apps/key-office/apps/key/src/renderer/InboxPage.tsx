@@ -133,7 +133,7 @@ export default function InboxPage({ invoke, workspaceId, viewId, active }: { inv
   }, []);
   const [managing, setManaging] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [menu, setMenu] = useState<{ x: number; y: number; which: "filter" | "group" }>();
+  const [menu, setMenu] = useState<{ x: number; y: number; which: "filter" | "group"; anchor: Element }>();
   const list = useRef<HTMLUListElement>(null);
   const shown = useRef(active);
   shown.current = active;
@@ -490,7 +490,7 @@ export default function InboxPage({ invoke, workspaceId, viewId, active }: { inv
           aria-expanded={menu?.which === "filter"}
           onClick={(e) => {
             const r = e.currentTarget.getBoundingClientRect();
-            setMenu({ x: r.left, y: r.bottom + 4, which: "filter" });
+            setMenu({ x: r.left, y: r.bottom + 4, which: "filter", anchor: e.currentTarget });
           }}
         >
           {chosen && feeds ? <Icon name={feeds.kindIcon[chosen.kind]} size={12} /> : <Icon name="filter" size={12} />}
@@ -506,7 +506,7 @@ export default function InboxPage({ invoke, workspaceId, viewId, active }: { inv
           aria-expanded={menu?.which === "group"}
           onClick={(e) => {
             const r = e.currentTarget.getBoundingClientRect();
-            setMenu({ x: r.left, y: r.bottom + 4, which: "group" });
+            setMenu({ x: r.left, y: r.bottom + 4, which: "group", anchor: e.currentTarget });
           }}
         >
           <Icon name="layers" size={12} />
@@ -526,7 +526,7 @@ export default function InboxPage({ invoke, workspaceId, viewId, active }: { inv
         </OverflowItem>
       </OverflowToolbar>
       {menu?.which === "filter" && (
-        <ContextMenu x={menu.x} y={menu.y} label="Show items from" onClose={() => setMenu(undefined)}>
+        <ContextMenu x={menu.x} y={menu.y} anchor={menu.anchor} label="Show items from" onClose={() => setMenu(undefined)}>
           {(close) => {
             const choose = (next: Filter) => () => {
               close();
@@ -560,7 +560,7 @@ export default function InboxPage({ invoke, workspaceId, viewId, active }: { inv
         </ContextMenu>
       )}
       {menu?.which === "group" && (
-        <ContextMenu x={menu.x} y={menu.y} label="Group items" onClose={() => setMenu(undefined)}>
+        <ContextMenu x={menu.x} y={menu.y} anchor={menu.anchor} label="Group items" onClose={() => setMenu(undefined)}>
           {(close) =>
             (Object.keys(GROUP_LABEL) as Grouping[]).map((g) => (
               <button
