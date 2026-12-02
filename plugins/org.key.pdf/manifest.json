@@ -51,7 +51,6 @@
       "pdf.*"
     ],
     "paths": [
-      "apps/key-office/apps/key/src/main/download-pdf.ts",
       "apps/key-office/apps/key/src/main/find-pdf-pages.ts"
     ],
     "crates": [

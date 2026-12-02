@@ -3,7 +3,7 @@
 import { useState, useSyncExternalStore } from "react";
 import { Button, EmptyState } from "@key/design-system";
 import PdfReader from "./PdfReader";
-import { isPluginEnabled, kernelPlugins, subscribePlugins } from "../../../apps/key-office/apps/key/src/renderer/contributions/lifecycle";
+import { isPluginEnabled, kernelPlugins, pluginStatesKnown, subscribePlugins } from "../../../apps/key-office/apps/key/src/renderer/contributions/lifecycle";
 
 const OWNER = "org.key.pdf";
 
@@ -25,7 +25,11 @@ export function PdfOff() {
   );
 }
 
+/** Main opens a PDF tab with `?pdf=off` while PDF is off: until this window hears the kernel,
+ *  that is its word, so the reader never draws first. */
+const offAtOpen = () => new URLSearchParams(globalThis.location?.search ?? "").get("pdf") === "off";
+
 export function PdfWindow() {
-  const on = useSyncExternalStore(subscribePlugins, () => isPluginEnabled(OWNER));
+  const on = useSyncExternalStore(subscribePlugins, () => (pluginStatesKnown() ? isPluginEnabled(OWNER) : !offAtOpen() && isPluginEnabled(OWNER)));
   return on ? <PdfReader /> : <PdfOff />;
 }

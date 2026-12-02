@@ -919,8 +919,11 @@ Settings › Plugins"; a PDF tab keeps its place and shows "PDF is turned off" w
 (turns it on; the reader comes back and reopens the document); PDF sources stay in the library
 with their highlights and annotations, which stay listed and found where search indexed them;
 every Find PDF button, the bulk run, "Find PDFs after adding" and the reader's docked panel go.
-On again, all of it returns. Main's half is not moved yet: `main/download-pdf.ts` and
-`main/find-pdf-pages.ts` stay in the app, owned by the package (`owns.paths`); see tracker.md.
+On again, all of it returns. A PDF tab opened while off shows that from its first paint (main
+opens it with `?pdf=off`); Workspace Settings' "Find PDFs automatically" is disabled and says why.
+Adding a PDF from a web address (`main/download-pdf.ts`) is the library's and works while PDF is
+off. Main's Find PDF pages (`main/find-pdf-pages.ts`) stay in the app, owned by the package
+(`owns.paths`), until a seam takes them out of `main/index.ts` (tracker.md).
 Tests: `crates/key-pdf/tests/lifecycle.rs` (kernel and host),
 `tests/host.rs` (over the real host: page commands through the package, refused while off, the
 extraction sidecar), `tests/disable.test.tsx` (renderer).

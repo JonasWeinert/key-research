@@ -64,8 +64,11 @@ const kernel = (): KernelBridge | undefined => {
   return typeof key?.kernelPlugins === "function" && typeof key.setKernelPlugin === "function" ? (key as KernelBridge) : undefined;
 };
 /** Takes the kernel's word for what is off. */
+/** Whether this window has heard the kernel's word yet (a window without the kernel has its own). */
+let known = !kernel();
 async function syncFromKernel(bridge: KernelBridge) {
   const { plugins } = await bridge.kernelPlugins();
+  known = true;
   store(new Set(plugins.filter((p) => p.state === "disabled").map((p) => p.id)), false);
 }
 // At start, the kernel's choices replace this window's (a choice made in another window too).
@@ -92,6 +95,9 @@ export const subscribePlugins = (listener: () => void) => {
   return () => void listeners.delete(listener);
 };
 export const pluginsRevision = () => revision;
+/** Whether what is off is the kernel's word yet, or this window's last guess (a new window's
+ *  first moments): a view that must not show a turned-off plugin's content waits for it. */
+export const pluginStatesKnown = () => known;
 
 const nameOf = (id: string) => manifest(id)?.name ?? id;
 function stateOf(m: PluginManifest): PluginState {

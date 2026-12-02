@@ -1098,8 +1098,10 @@ registerNativeKind("pdf", {
     const load = async () => {
       await readerReleases.get(record.id);
       if (record.view !== view || view.webContents.isDestroyed()) return;
-      if (process.env.ELECTRON_RENDERER_URL) await view.webContents.loadURL(`${process.env.ELECTRON_RENDERER_URL}/pdf.html`);
-      else await view.webContents.loadFile(join(renderer, "pdf.html"));
+      // While PDF is off the tab's page shows "PDF is turned off" from its first paint (org.key.pdf).
+      const query: Record<string, string> = nativePlugins && !nativePlugins.isOn("org.key.pdf") ? { pdf: "off" } : {};
+      if (process.env.ELECTRON_RENDERER_URL) await view.webContents.loadURL(`${process.env.ELECTRON_RENDERER_URL}/pdf.html${query.pdf ? "?pdf=off" : ""}`);
+      else await view.webContents.loadFile(join(renderer, "pdf.html"), { query });
     };
     // `load` awaits first, so `record.view` is set by the time it checks it.
     void load().catch((error) => emit("operation-error", String(error)));

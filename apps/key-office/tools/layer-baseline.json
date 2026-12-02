@@ -27,7 +27,7 @@
     "apps/key-office/apps/key/src/main/index.ts -> apps/key-office/apps/key/src/main/deep-links.ts (org.key.kernel -> org.key.shell)",
     "apps/key-office/apps/key/src/main/index.ts -> apps/key-office/apps/key/src/main/dismiss-relay.ts (org.key.kernel -> org.key.shell)",
     "apps/key-office/apps/key/src/main/index.ts -> apps/key-office/apps/key/src/main/document-print.ts (org.key.kernel -> org.key.office)",
-    "apps/key-office/apps/key/src/main/index.ts -> apps/key-office/apps/key/src/main/download-pdf.ts (org.key.kernel -> org.key.pdf)",
+    "apps/key-office/apps/key/src/main/index.ts -> apps/key-office/apps/key/src/main/download-pdf.ts (org.key.kernel -> org.key.library)",
     "apps/key-office/apps/key/src/main/index.ts -> apps/key-office/apps/key/src/main/find-pdf-pages.ts (org.key.kernel -> org.key.pdf)",
     "apps/key-office/apps/key/src/main/index.ts -> apps/key-office/apps/key/src/main/launcher.ts (org.key.kernel -> org.key.shell)",
     "apps/key-office/apps/key/src/main/index.ts -> apps/key-office/apps/key/src/main/office-actions.ts (org.key.kernel -> org.key.office)",
