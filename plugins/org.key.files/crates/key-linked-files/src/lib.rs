@@ -7,8 +7,11 @@
 // records dormant until it is on again. File storage, confinement and the PTY itself are the
 // kernel's `key-files`.
 mod folders;
+pub mod environments;
 mod run;
+pub mod runner;
 mod terminal;
+pub mod terminals;
 mod text;
 
 use key_plugin::{Host, Instance, Service, Store};
@@ -67,9 +70,9 @@ pub(crate) fn to_json<T: serde::Serialize>(value: T) -> Result<Json, String> {
 pub struct Files {
     store: Store,
     /// The PTYs this workspace's tabs opened (file runs too), owned by the workspace.
-    terminals: key_files::terminal::Terminals,
+    terminals: crate::terminals::Terminals,
     /// What can run a file here (virtual environments, conda, interpreters on PATH).
-    environments: key_files::environments::Cache,
+    environments: crate::environments::Cache,
     /// The library's indexer (`library.indexer`): changed files are read again, opened ones first.
     indexer: Option<Service>,
     /// The library's files (`library.files`): a linked PDF becomes a source pointing at it.

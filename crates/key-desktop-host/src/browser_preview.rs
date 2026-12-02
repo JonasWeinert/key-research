@@ -7,11 +7,15 @@ use key_store::{
 use serde_json::Value;
 use std::io::Read;
 
+/// `lookups`: org.key.metadata (identifier lookups and the site's icon); while it is off (or
+/// None) the preview uses only what the page provides.
 pub fn preview(
     store: &Store,
     web: &web_search::WebSearch,
+    lookups: Option<&super::lookups::Lookups>,
     args: &Value,
 ) -> Result<Preview, String> {
+    let lookups = lookups.filter(|l| l.on());
     let url = args["url"].as_str().ok_or("Missing page URL")?;
     let page = matches!(
         args["kind"].as_str().unwrap_or("page"),
@@ -36,7 +40,7 @@ pub fn preview(
         store,
         &html,
         url,
-        args["enrich"].as_bool().unwrap_or(true),
+        lookups.is_some() && args["enrich"].as_bool().unwrap_or(true),
         |ids| {
             for (field, kind) in [
                 ("doi", "doi"),
@@ -79,8 +83,8 @@ pub fn preview(
             Ok(None)
         },
     )?;
-    if page && args["siteIcon"].as_bool() != Some(false) {
-        result.site_icon = super::site_icons::for_preview(store, url, &html, args);
+    if let Some(lookups) = lookups.filter(|_| page && args["siteIcon"].as_bool() != Some(false)) {
+        result.site_icon = lookups.icon_preview(url, &html, args);
     }
     if !page {
         let kind = args["kind"].as_str().unwrap_or("link");
@@ -128,19 +132,19 @@ mod tests {
         )
         .unwrap();
         let (calls, web) = Recorded::new(vec![]).search();
-        let p=preview(&store,&web,&json!({"htmlPath":file,"url":"https://publisher.test/work","kind":"page","enrich":false})).unwrap();
+        let p=preview(&store,&web,None,&json!({"htmlPath":file,"url":"https://publisher.test/work","kind":"page","enrich":false})).unwrap();
         assert_eq!(p.extracted.candidate.fields["title"], "Work");
         assert_eq!(store.summary().unwrap().0, 0);
         assert!(calls.lock().unwrap().urls.is_empty());
         std::fs::write(&file, "x".repeat(MAX_HTML_BYTES + 1)).unwrap();
-        assert!(preview(&store,&web,&json!({"htmlPath":file,"url":"https://publisher.test/work","kind":"page","enrich":false})).is_err());
+        assert!(preview(&store,&web,None,&json!({"htmlPath":file,"url":"https://publisher.test/work","kind":"page","enrich":false})).is_err());
     }
     #[test]
     fn a_link_does_not_borrow_the_referring_article_metadata() {
         let directory = tempfile::tempdir().unwrap();
         let store = Store::open(directory.path()).unwrap();
         let (_, web) = Recorded::new(vec![]).search();
-        let p=preview(&store,&web,&json!({"htmlPath":"not read for a link","url":"https://target.test/item","kind":"link","enrich":false})).unwrap();
+        let p=preview(&store,&web,None,&json!({"htmlPath":"not read for a link","url":"https://target.test/item","kind":"link","enrich":false})).unwrap();
         assert_eq!(
             p.extracted.candidate.fields["url"],
             "https://target.test/item"
@@ -158,7 +162,7 @@ pub fn save(
     let draft: key_store::web_meta::save::Draft =
         serde_json::from_value(args["draft"].clone()).map_err(|e| e.to_string())?;
     draft.validate(store)?;
-    let p = preview(store, web, args)?;
+    let p = preview(store, web, Some(&library.openalex), args)?;
     let url = args["url"].as_str().ok_or("Missing URL")?;
     let kind = args["kind"].as_str().unwrap_or("page");
     let html = if matches!(kind, "page" | "selection") {
@@ -181,7 +185,7 @@ pub fn save(
             .ok_or("Saved source disappeared".into())
     })?;
     if matches!(kind, "page" | "selection") {
-        super::site_icons::capture_later(store.clone(), result.id.clone(), url.to_string(), Some(html), super::site_icons::extension_links(args));
+        library.openalex.capture_icon(&result.id, url, Some(html), args);
     }
     library.indexer.wake();
     library.openalex.focus(&result.id);

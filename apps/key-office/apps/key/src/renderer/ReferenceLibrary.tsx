@@ -428,7 +428,7 @@ export default function ReferenceLibrary({
     if (id === "duplicates") setScope("duplicates");
     if (id === "retractions") {
       setScope("retracted");
-      void libraryAction("metadata.retraction.markSeen", { workspaceId }).then(hygiene.reload);
+      hygiene.markSeen();
     }
   });
   const pauseIndexing = (paused: boolean) => void libraryAction("search.index.control", { action: paused ? "pause" : "resume", workspaceId });

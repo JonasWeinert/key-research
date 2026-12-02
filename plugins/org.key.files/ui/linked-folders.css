@@ -36,6 +36,31 @@
   color: var(--kx-text-3);
 }
 
+/* A linked file's actions beside its folder: they take the rest of the row, end-aligned. */
+.kx-linked-file-tools {
+  flex: 1 1 auto;
+  min-width: 0;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.kx-linked-file-tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--kx-radius-sm);
+  background: transparent;
+  color: var(--kx-text-2);
+  font: var(--kx-font-size-small) var(--kx-font);
+  white-space: nowrap;
+}
+.kx-linked-file-tool:hover {
+  background: var(--kx-fill-2);
+  color: var(--kx-text);
+}
+
 .kx-linked-file-title {
   margin: 0 0 12px;
   overflow: hidden;

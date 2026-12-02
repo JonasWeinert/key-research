@@ -8,7 +8,7 @@ import { type DatabaseClient, databaseCommands, type DatabaseRef, type DatabaseR
 import { DatabaseCell } from "./DatabaseCell";
 import { DatabaseNewRow } from "./DatabaseNewRow";
 import { Icon } from "./icons";
-import { stepJournal } from "./library-hygiene";
+import { stepJournal } from "./actions-library";
 import { type CellPosition, moveCell } from "./database-cell-model";
 import {
   prepareAdjacentDatabaseRow,

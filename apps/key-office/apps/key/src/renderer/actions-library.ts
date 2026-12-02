@@ -1,5 +1,5 @@
 /** Typed renderer calls into the Rust catalogue. No data logic or legacy fallback. */
-import { bridge, type Collection, type Facets, type LibraryStatus, type Note, type SearchResult, type Source, type SourceGraph, type SourcePage } from "./library-api";
+import { bridge, type Collection, type Invoke, type Facets, type LibraryStatus, type Note, type SearchResult, type Source, type SourceGraph, type SourcePage } from "./library-api";
 import type { ActionTransportOptions } from "../shared/actions";
 import type { BatchEdit, DuplicateReport, JournalEntry, MergePreview, Operation, Published, RefreshProposal, RetractionSummary } from "./library-hygiene";
 import type { SelectionOverview } from "./SelectionPanel";
@@ -59,9 +59,6 @@ export interface LibraryActionContract {
   "library.venue.get": [Id, import("./library-api").VenuePageData | null];
   "library.topic.get": [Id, import("./library-api").TopicPageData | null];
   "library.tag.get": [Id, import("./library-api").TagPageData | null];
-  "metadata.person.refresh": [Id & { force?: boolean | null }, (import("./library-api").PersonPageData & { refreshing: boolean }) | null];
-  "metadata.venue.refresh": [Id & { force?: boolean | null }, (import("./library-api").VenuePageData & { refreshing: boolean }) | null];
-  "metadata.citationsByYear.get": [{ kind: "person" | "venue" | "source"; id: string }, import("./library-api").OpenAlexExtra];
   "library.person.merge.suggestions": [Empty, import("./library-api").MergeSuggestion[]];
   "library.person.merge": [{ keep: string; other: string }, import("./library-api").Person];
   "library.person.merge.dismiss": [{ personId: string; otherId: string }, null];
@@ -126,8 +123,6 @@ export interface LibraryActionContract {
   "fill.cell.keep": [FillCellId, { entry: JournalEntry | null }];
   "fill.againIds": [{ recipeId: string; ids?: string[] | null; includeEdited?: boolean | null }, string[]];
   "library.source.graph": [Id, SourceGraph];
-  "metadata.enrich": [Ids, number];
-  "metadata.metrics.get": [Id & { force?: boolean | null }, (Source & { refreshing?: boolean }) | null];
   "database.formula.catalog": [Empty, import("./FormulaBuilder").Catalog];
   "database.formula.status": [Empty, { updating: boolean }];
   "database.formula.evaluate": [{ formula: string; id?: string | null; properties?: Record<string, unknown> | null }, import("./formula").FormulaResult];
@@ -161,13 +156,6 @@ export interface LibraryActionContract {
   "library.merge.exact": [Empty, Operation];
   "library.version.link": [Ids & { linked?: boolean | null }, Operation];
   "library.version.list": [Id, Source[]];
-  "metadata.preview": [Ids, RefreshProposal[]];
-  "metadata.apply": [{ items: { id: string; fields: Record<string, unknown> }[] }, Operation];
-  "metadata.published.add": [Id & { published: Published }, { id: string; entry: JournalEntry | null }];
-  "metadata.retraction.list": [Empty, RetractionSummary];
-  "metadata.retraction.markSeen": [Empty, boolean];
-  "metadata.retraction.dismiss": [Ids & { dismissed?: boolean | null }, number];
-  "metadata.retraction.check": [{ ids?: string[] | null }, { checked: number; flagged: number }];
   "library.tag.list": [Empty, TagIndex];
   "library.tag.suggest": [{ dismissed?: string[] | null; maxThemes?: number | null }, Suggestion[]];
   "library.tag.previewConversion": [{ tags: string[] }, { name: string; values: Record<string, string> }];
@@ -310,4 +298,11 @@ export async function patchSource(workspaceId: string, id: string, patch: Record
 const ENTITY_ACTION = { person: "library.person.get", venue: "library.venue.get", topic: "library.topic.get", tag: "library.tag.get" } as const;
 export function entityPage(workspaceId: string, kind: keyof typeof ENTITY_ACTION, id: string) {
   return libraryAction(ENTITY_ACTION[kind], { workspaceId, id }) as Promise<LibraryActionContract[(typeof ENTITY_ACTION)[typeof kind]][1]>;
+}
+
+/** Undo or redo the latest library operation; answers the toast text ("Undo: Tag 14 sources"). */
+export async function stepJournal(invoke: Invoke, workspaceId: string, undo: boolean): Promise<string | undefined> {
+  const result = await libraryAction(undo ? "history.undo" : "history.redo", { workspaceId });
+  if (!result.entry) return undo ? "Nothing to undo" : "Nothing to redo";
+  return `${undo ? "Undo" : "Redo"}: ${result.entry.label}`;
 }

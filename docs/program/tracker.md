@@ -601,7 +601,7 @@ client, service), Key Settings › AI assistant and its help texts are the core 
 itself (main no longer does) and borrows from main only `org.key.shell.ai`: its settings file where
 it always was (`<userData>/ai-settings.json`) and the sealed secret store limited to `ai:` names.
 Other areas draw AI through `org.key.ai.assist` (formula drafting, fill's status and costs). The
-on-device models are the kernel's model store (§25; wave/on-device-models), not this package's.
+on-device models are the kernel's model store (§26; wave/on-device-models), not this package's.
 
 | Item | Status |
 |---|---|
@@ -714,12 +714,48 @@ and main's 240 → 231 after it (18 gone, 9 re-labelled; 0 entries name org.key.
 
 | Item | Status |
 |---|---|
-| What `org.key.files.json` owned but is the library's (file names and mirror, Settings › Files, Rename file…, Markdown export, window drop, tracked-file sheet, `actions-files.ts`, the source move and its actions) moved to `org.key.library`; the seam is `org.key.library.sourceMove` (literature, web). Layer baseline carries those files' existing imports under the library's name | lead to confirm |
-| `key-files` stays kernel (layer map: file storage and handles) though run and terminal code is only files'; moving `run.rs`, `environments.rs` and `terminal.rs` into the package would leave the kernel crate as storage only | lead to decide |
-| `scheduler_host.rs` still books `file_` and `store_linked_` to org.key.files (and `store_file_` to it, though file names are the library's now) | later |
+| What `org.key.files.json` owned but is the library's (file names and mirror, Settings › Files, Rename file…, Markdown export, window drop, tracked-file sheet, `actions-files.ts`, the source move and its actions) moved to `org.key.library`; the seam is `org.key.library.sourceMove` (literature, web). Layer baseline carries those files' existing imports under the library's name | confirmed |
+| `key-files` split (lead: native OS interfaces are the kernel's, features plugins): the kernel keeps storage, confinement and the raw PTY (`pty.rs`, 3 tests); the terminal registry, run plans and environments moved into `key-linked-files` (`terminals.rs`, `runner.rs`, `environments.rs`, their tests, plus close-all) | done |
+| Scheduling: files' manifest declares all 23 of its commands and the library's manifest its `store_file_*` commands and `workspace_scan_linked_folder`, with the classes and slow flags the host's tables gave them; `priority.rs` and `scheduler_host.rs` dropped those entries (tests in both) | done |
 | The terminal view's icon was `terminal`, which is no glyph: a turned-off terminal tab would have thrown; it is `display` now (no surface drew it before) | done |
-| Pre-existing: on a narrow file page the "Terminal" button is clipped under "Open in…" (shell-files baseline shows it); left as it was for the zero-pixel move | UX follow-up |
-| Linked folders have no Help topic (other packages added one) | later |
+| The linked-file page's "Terminal" was a 26 px icon button holding a word, drawn under "Open in…". The page's actions are an `OverflowToolbar` now (Terminal with an icon, collapsing to it, then Open in and the size line leave for More on a narrow page); pixels: only that region of `shell-files` changed (366/371 px, light and dark), new `shell-files-800` | done |
+| Help topics "Linked folders" and "The terminal" (`ui/help.ts`, manifest `contributes.help`); they leave with the plugin (`disable.test.tsx`) | done |
+
+## Phase 2b: org.key.metadata (core)
+
+Moved (docs/architecture/plugin-packages.md §25): `plugins/org.key.metadata` with
+`crates/key-metadata` (the host's `openalex.rs` as `lookups.rs`, the metadata half of `hygiene.rs`
+as `retractions.rs`, `site_icons.rs` as `icons.rs`, `key-scholar-access` as `pdf.rs`/`urls.rs`; that
+crate is gone), its twelve `metadata.*` actions in the manifest (removed from key-actions; the
+desktop fixture regenerated) plus `metadata.cited.fill` and `metadata.work.get` (the renderer's last
+raw `store_openalex_cited`/`store_openalex_work` calls), `scheduling.commands` for its fifteen
+commands (gone from `priority.rs` and `scheduler_host.rs`), the seam `org.key.metadata.lookups`
+(`ui/`), main's half re-sending the lookups' options on enable (`main/plugin.ts`), a Help topic
+(`metadata`, `ui/help.ts`). The host reaches it through `lookups.rs` (`metadata_*` commands); new
+host seams `library.events` and `web.openalex.request`, `library.indexer.idle`; `metadata.openalex`
+and `metadata.scholarAccess.directPdf` forward to the plugin; Find PDF takes the PDF address through
+`WebSearch::direct_pdf`. Entity pages stay the host's (`entity_commands.rs`). Turned off: actions
+and commands refused, worker and recheck end, no icons fetched, page previews from the page alone,
+no PDF address, the references' resolver answers from its cache only; fields, notices, icons and
+graphs stay. Tests: `key-metadata` 7 unit, 2 action (the cases key-actions' lookups, entities and
+hygiene tests held), 2 lifecycle; host `tests/host.rs` 1 (on, off, on over the real host); access's
+host tests over the plugin's PDF address (+1 off case); `tests/disable.test.tsx` 3; key-actions
+(all), host (all but known), the hygiene and lookup view tests with the seam. Pixels: baseline
+`target/meta-base` at a334eee8 (action and shell specimens, 76 PNGs; `metadata-update` recaptured
+at the base with its final builder, `target/meta-base2`) vs `target/meta-after`: every surface
+identical except `settings-plugins` (Metadata's switch, on purpose); new specimens
+`metadata-update`, `source-retracted`, `source-metadata-off`. Layer baseline 341 → 326 before
+merging main, 231 → 216 after (the fifteen metadata entries; none added).
+
+| Item | Status |
+|---|---|
+| The field review sheet (`MetadataUpdateSheet.tsx`), the notices (`source-notices.tsx`), the references list (`work-references.tsx`) and `library-hygiene.ts` stay the library's (ownership moved from metadata): the sheet is also the source move's conflict review and the notices and references show what was found while Metadata is off. Their lookups go through `org.key.metadata.lookups`. Lead to confirm | decide |
+| key-store's `identify.rs`, `openalex.rs`, `refresh.rs`, `retractions.rs` and `icons.rs` stay key-store's: they hold the library's shared rows (the layer map lists them as Metadata's). Moving their pure parts (title matching, OpenAlex parsing, notice ranking) into the crate needs key-store's own callers (`ingest`, `duplicates`, `normalize`, `web_meta`) to reach them through a seam first | defer |
+| `web_meta` (reading a page's citation tags, JSON-LD, microdata) stays key-store's: saving and clipping use what the page provides while Metadata is off. The `metadata.extractors` chain (WASM extractors) still runs from it | decide |
+| Identifier lookup by DOI, ISBN, arXiv and PMID for adding (`web_add_identifiers`, `web_lookup`, the `web.identifiers` seam) is web search's (`web_search/identifiers.rs`) and stays on while Metadata is off; `library.scholarly.lookup` (owned by Metadata's manifest) is refused, and the add-by-identifier sheet then reports a link it cannot resolve | decide |
+| The references' resolver (`scholarly_resolver.rs`, `scholarly_lookup_resource`) stays in the host (it uses key-library's cache, an app crate a core plugin may not depend on) and asks nothing while Metadata is off | defer |
+| The retraction recheck and the OpenAlex worker stay threads in the plugin's instance (ended on stop) rather than manifest jobs: the worker is a queue woken by imports, the recheck paces itself by what is due | decide |
+| The Update metadata sheet keeps a tall gap under a source with few changes (pre-existing layout, unchanged here) | note |
 
 ## Verify with the user (signed in, real Chrome or real app)
 

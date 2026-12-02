@@ -3,7 +3,7 @@
 // state, the works open in tabs, the ones cited lately, and a citation's preview in a style.
 import { renderCitations, type CiteItem } from "../cite";
 import { libraryAction } from "../actions-library";
-import { retractionOf } from "../library-hygiene";
+import { retractionOf } from "../library-api";
 import { bridge, shortCreators, type Invoke, type Source, type SourcePage } from "../library-api";
 import { onLibraryChanged } from "../library-nav";
 

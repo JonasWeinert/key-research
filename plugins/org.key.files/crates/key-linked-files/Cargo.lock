@@ -755,6 +755,7 @@ dependencies = [
  "key-kernel",
  "key-plugin",
  "key-store",
+ "libc",
  "serde",
  "serde_json",
  "tempfile",

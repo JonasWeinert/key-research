@@ -180,7 +180,15 @@ fn resolve_with(
         .payload
         .ok_or_else(|| entry.error.unwrap_or("Metadata unavailable".into()))
 }
+/// Whether org.key.metadata is on: while it is off nothing is asked (cached answers still show).
+static LOOKUPS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+pub fn set_lookups(on: bool) {
+    LOOKUPS.store(on, std::sync::atomic::Ordering::SeqCst);
+}
 fn fetch(resource: &str, interactive: bool) -> Result<Value, String> {
+    if !LOOKUPS.load(std::sync::atomic::Ordering::SeqCst) {
+        return Err("Metadata is turned off in Settings › Plugins".into());
+    }
     let (fetcher, events) = ScholarlyFetcher::new();
     let mut session = ScholarlySession::default();
     fetcher.begin_document(1);

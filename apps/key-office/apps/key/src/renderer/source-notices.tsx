@@ -1,5 +1,4 @@
 import { shellUi } from "./actions-shell";
-import { libraryAction } from "./actions-library";
 // Notices at the top of a source's page: a retraction, withdrawal, expression of concern or
 // correction (OpenAlex's flag and Crossref's notices, which carry the Retraction Watch
 // data), with the notice's link and a per-source "Not a concern"; and the other versions
@@ -8,21 +7,25 @@ import { libraryAction } from "./actions-library";
 // or set aside in the metadata sheet.
 import { useEffect, useState } from "react";
 import { Icon } from "./icons";
+import { libraryAction } from "./actions-library";
 import { libraryChanged } from "./library-nav";
 import type { Invoke, Source } from "./library-api";
 import { NOTICE_LABEL, retractionOf } from "./library-hygiene";
 import "./hygiene.css";
 import { Explain } from "./explain";
-import { sourceConflicts } from "./source-move";
 import { onLibraryChanged } from "./library-nav";
+import { useSeam } from "./contributions/seams";
+import type { MetadataLookups } from "../../../../../../plugins/org.key.metadata/ui/api";
 
 
 export function RetractionNotice({ invoke, workspaceId, source, onChanged }: { invoke: Invoke; workspaceId: string; source: Source; onChanged: () => void }) {
   const flag = retractionOf(source);
   const kind = source.retractionKind;
   const notice = source.retractionNotice;
+  // The notice is what lookups found and keeps showing; dismissing it is org.key.metadata's.
+  const lookups = useSeam<MetadataLookups>("org.key.metadata.lookups");
   const dismiss = (dismissed: boolean) =>
-    void libraryAction("metadata.retraction.dismiss", { ids: [source.id], dismissed, workspaceId }).then(() => {
+    void lookups?.action("metadata.retraction.dismiss", { ids: [source.id], dismissed, workspaceId }).then(() => {
       onChanged();
       libraryChanged();
     });
@@ -42,9 +45,11 @@ export function RetractionNotice({ invoke, workspaceId, source, onChanged }: { i
           {link}
           {link ? ". " : ""}Check before citing it. <Explain help="retraction.what" label="What does this mean?" />
         </span>
-        <button title="Not a concern for this source (stops flagging it)" onClick={() => dismiss(true)}>
-          Dismiss
-        </button>
+        {lookups && (
+          <button title="Not a concern for this source (stops flagging it)" onClick={() => dismiss(true)}>
+            Dismiss
+          </button>
+        )}
       </div>
     );
   // A correction or erratum, or a dismissed flag: shown quietly.
@@ -65,7 +70,7 @@ export function ConflictsLine({ invoke, workspaceId, sourceId, onReview }: { inv
   useEffect(() => {
     let live = true;
     const read = () =>
-      void sourceConflicts(workspaceId, sourceId)
+      void libraryAction("library.source.conflicts", { workspaceId, id: sourceId })
         .then((p) => live && setCount(p.changes.length))
         .catch(() => live && setCount(0));
     read();

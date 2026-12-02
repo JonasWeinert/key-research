@@ -13,11 +13,15 @@ publish = false
 [dependencies]
 key-plugin = { path = "../../../../crates/key-plugin" }
 key-store = { path = "../../../../crates/key-store" }
+# The kernel's files service: confined reads and saves, and the raw PTY.
 key-files = { path = "../../../../crates/key-files" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# Run plans stage their remembered choice, and environment probes buffer a child's output.
+tempfile = "3"
 
 [dev-dependencies]
 # The disable test runs the real kernel over the real manifests (tests/lifecycle.rs).
 key-kernel = { path = "../../../../crates/key-kernel" }
-tempfile = "3"
+# The terminal tests check that a closed terminal's job is gone.
+libc = "0.2"

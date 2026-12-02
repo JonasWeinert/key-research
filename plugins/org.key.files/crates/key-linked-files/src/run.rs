@@ -22,7 +22,7 @@ pub fn dispatch(files: &Files, command: &str, args: &Value) -> Option<Result<Val
             arg::<Option<bool>>(args, "refresh")?.unwrap_or(false),
         )?;
         let settings = files.store.root().join("file-environments.json");
-        let Some(language) = key_files::run::language(&path.to_string_lossy()) else {
+        let Some(language) = crate::runner::language(&path.to_string_lossy()) else {
             if command == "file_run_plan" {
                 return to_json(
                     json!({"supported":false,"plan":null,"environments":[],"refreshing":false}),
@@ -31,8 +31,8 @@ pub fn dispatch(files: &Files, command: &str, args: &Value) -> Option<Result<Val
             return Err("This file has no supported runner".into());
         };
         let choice: Option<String> = arg(args, "environmentId")?;
-        let choice = choice.or(key_files::run::preferred(&settings, &root, language)?);
-        let plan = key_files::run::plan(&path, &snapshot, choice.as_deref());
+        let choice = choice.or(crate::runner::preferred(&settings, &root, language)?);
+        let plan = crate::runner::plan(&path, &snapshot, choice.as_deref());
         if command == "file_run_plan" {
             return to_json(
                 json!({"supported":true,"plan":plan.as_ref().ok(),"error":plan.as_ref().err(),"environments":snapshot.environments.into_iter().filter(|e|e.language==language).collect::<Vec<_>>(),"refreshing":snapshot.refreshing}),
@@ -43,7 +43,7 @@ pub fn dispatch(files: &Files, command: &str, args: &Value) -> Option<Result<Val
         let session = files
             .terminals
             .open(&owner, &plan.cwd, &plan.argv, 80, 24)?;
-        if let Err(error) = key_files::run::remember(&settings, &root, &plan.environment) {
+        if let Err(error) = crate::runner::remember(&settings, &root, &plan.environment) {
             let _ = files.terminals.close(&owner, session);
             return Err(error);
         }

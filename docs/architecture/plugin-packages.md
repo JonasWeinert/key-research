@@ -660,7 +660,7 @@ assistant (`AiSetup`, a contributed page after Services & API keys) and its help
   costs, a drafted formula, tag merges) for databases' formula builder and fill's sheet and
   cells, types in `ui/api.ts`.
 - **Not AI's: the on-device models.** They serve search and PDF analysis, not AI providers, so they
-  are the kernel's model store (§25) and keep running, with their settings, card and sidebar line,
+  are the kernel's model store (§26) and keep running, with their settings, card and sidebar line,
   while this plugin is off.
 - **Turned off.** Its actions are refused and main's handlers and `org.key.ai.completion` go;
   Settings › AI assistant leaves; a formula has no "Describe it in words"; fill's sheet says AI
@@ -681,8 +681,11 @@ and terminal tabs, the text and code editor (CodeMirror, `editor-config`), the t
 runs, Open in, the sidebar's linked folders, a linked file's page and `linked-files` (`ui/`); the
 watcher (`main/watcher.ts`, started and stopped by `main/plugin.ts`); the files specimen
 (`specimen/`, built by `apps/key/files-specimen.vite.config.ts`) and `specimen/shell.ts` for the
-`shell-files` shell specimen; their tests. `key-files` stays the kernel's (file storage,
-confinement and the PTY itself), as the layer map has it; it gained `Terminals::close_all`.
+`shell-files` shell specimen; their tests. Following the rule that native OS interfaces are the
+kernel's and the features using them plugins (lead, follow-up): `key-files` keeps storage,
+confinement and the raw PTY (`pty::Pty`: spawn in a folder, write, resize, bounded read, exit, kill
+on drop); the terminal registry (owners, ids, limits, polling: `terminals.rs`), run plans
+(`runner.rs`) and run environments (`environments.rs`) are the package's.
 
 The data is the library's shared rows in key-store (`linked.rs`): search, links, backlinks,
 duplicates and documents read them, so they stay there and the plugin answers the commands over
@@ -691,12 +694,13 @@ Documents folder, a new `store_document_get` (`library.document.get`: a filed do
 linked file's id, for the sidebar's filed documents and `[[` links to them) and
 `store_document_listed` (main's workspace drop lists a copied document without the plugin). The
 plugin reaches the indexer through `library.indexer` (`wake`, and a new `prioritize`) and a linked
-PDF's source through `library.files` (`importFile`). Its commands schedule themselves
-(`scheduling.commands`); `priority.rs` no longer names them. Main's half follows the folders a
+PDF's source through `library.files` (`importFile`). All 23 of its commands schedule themselves
+(`scheduling.commands`); `priority.rs` and `scheduler_host.rs` no longer name them, and the
+library's file names, mirror and project-folder scans are declared in its own manifest the same way. Main's half follows the folders a
 command changed through a new `MainPluginContext.onCommand` (the actions' completion hook and the
 Documents folder call `MainPlugins.commandCompleted`) and watches `shownWorkspaces()` (new).
 
-What the old manifest owned but is the library's moved there (`org.key.library`, lead to confirm):
+What the old manifest owned but is the library's moved there (`org.key.library`, confirmed by the lead):
 file names and the readable mirror (Settings › Files, "Rename file…"), the Markdown export and its
 status item, the window's file drop, the tracked-file sheet, `actions-files.ts`, `source-move` and
 `source-move-look`, and their actions (`library.fileNames.*`, `.fileMirror.*`, `.entries.*`,
@@ -721,7 +725,64 @@ watches them, and all of it returns. Tests: `crates/key-linked-files/tests/lifec
 `tests/actions.rs` (3), `tests/host.rs` (2), `tests/disable.test.tsx` (5), `tests/watcher.test.ts`
 (3) and the moved renderer tests.
 
-## 25. The on-device model store (a kernel service)
+## 25. org.key.metadata
+
+Moved: the OpenAlex worker and its requests (the host's `openalex.rs`, now
+`crates/key-metadata/src/lookups.rs`: lookups on import, on request and of older PDFs, Crossref and
+Semantic Scholar title matches, cached metrics, citations by year, what a source cites, one work's
+abstract, adding a cited work), "Update metadata…" and the retraction and correction notices with
+their weekly recheck (the metadata half of the host's `hygiene.rs`, now `retractions.rs`), site,
+journal and publisher icons for saved and previewed pages (the host's `site_icons.rs`, now
+`icons.rs`), and an article's PDF address (`key-scholar-access`, now `pdf.rs` and `urls.rs`; the
+crate is gone). `register!` answers the same host commands (`store_enrich`, `store_enrich_options`,
+`store_key_usage`, `store_refresh`, `store_openalex_*`, `store_add_work`, `store_refresh_metadata`,
+`store_apply_metadata`, `store_add_published`, `store_retractions`, `store_retractions_seen`,
+`store_retraction_dismiss`, `store_retraction_check`) and the host's own `metadata_*` ways in. Its
+twelve `metadata.*` actions are the manifest's (removed from key-actions; schemas unchanged; the
+metrics actions run `metadata_refresh_source|person|venue`, which name the kind key-actions' adapters
+added), plus `metadata.cited.fill` and `metadata.work.get`, which replace the renderer's last raw
+`store_openalex_cited` and `store_openalex_work` calls. Its commands schedule themselves
+(`scheduling.commands`); `priority.rs` and `scheduler_host.rs` no longer name them.
+
+The data is the library's and stays in key-store behind its seams: what lookups store on sources,
+people, venues and works (`openalex.rs`, `identify.rs`), field proposals and applying them
+(`refresh.rs`), notices (`retractions.rs`) and icons (`icons.rs`, with `key-favicons`' store on disk),
+because the library's lists, filters, sorting, formulas, pages and citations read them. Reading a
+page's own metadata (`web_meta`: citation tags, JSON-LD, microdata) stays key-store's too: saving and
+clipping use what the page provides while the plugin is off.
+
+The host reaches the plugin through `lookups.rs` (`Lookups`: wake, focus, own lookups choice,
+`auto`, `direct_pdf`, icons), which dispatches the plugin's `metadata_*` commands and does nothing
+while it is off. It lends the plugin `web.openalex` (new `request`: one raw OpenAlex request through
+web search's client), `library.events` (new: open views refresh), `library.files` (`wake`),
+`library.indexer` (new `idle`) and `scheduler.jobs`; `metadata.openalex` (review's) and
+`metadata.scholarAccess.directPdf` (access's) now forward to the plugin, and Find PDF's open-access
+chain takes the PDF address through `WebSearch::direct_pdf`, bound by the host. The library's
+pages of people, venues, topics and tags (`entity_commands.rs`) and the duplicate count
+(`hygiene.rs`) stay the host's. The references' resolver (`scholarly_resolver.rs`) asks nothing while
+the plugin is off and answers from its cache.
+
+UI. The package provides `org.key.metadata.lookups` (`ui/api.ts`: `action`, its typed actions).
+The field review sheet (`MetadataUpdateSheet.tsx`), the notices (`source-notices.tsx`), the
+references list (`work-references.tsx`) and `library-hygiene.ts` are the library's: the sheet is also
+the source move's conflict review, and the notices, references and fields show what was found while
+the plugin is off. Through the seam they offer Look up, Look up again, Update metadata…, Check for
+retraction(s), Refresh from OpenAlex, citations by year, filling a reference list's titles, a cited
+work's abstract, the status bar's "N newly retracted" and Dismiss; without it they draw none of
+these. `retractionOf` and `NOTICE_LABEL` moved to `library-api.ts` and `stepJournal` to
+`actions-library.ts` (re-exported from `library-hygiene.ts`), so the citations, notes and databases
+no longer import a plugin's file. Main's half (`main/plugin.ts`) tells running hosts the lookups'
+options (automatic lookups, polite-pool address, the OpenAlex key) when the plugin starts. A Help
+topic (`metadata`, `ui/help.ts`); the sheet's and the notice's explanations stay the shell's.
+
+Turned off: its actions and commands are refused; the worker and the retraction recheck end; no
+icon is fetched; a page preview uses the page alone (no registry lookup, no icon); Find PDF goes
+without the PDF address and access says none; the references' resolver asks nothing; review's
+OpenAlex requests through `metadata.openalex` are refused. Sources keep their fields, flags, notices
+and icons; the source page shows the notice without Dismiss and no OpenAlex row when nothing was
+found. On again, main re-sends the options and the worker starts with the host's next wake.
+
+## 26. The on-device model store (a kernel service)
 
 The models search and PDF analysis run on this Mac (the search, reader search and PDF layout
 models) are kept by a kernel service, as safe HTTP is: `crates/key-models`, owned by
