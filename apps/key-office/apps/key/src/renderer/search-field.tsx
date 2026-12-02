@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type R
 import { Icon, type IconName } from "./icons";
 import type { Invoke } from "./library-api";
 import { useDismiss } from "@key-reader/ui/dismiss";
-import type { DetectedKind, Detection } from "./smart-query";
+import type { DetectedKind, Detection } from "../../../../../../plugins/org.key.library/ui/smart-query";
 import "./search-filters.css";
 
 export interface SearchFilter {

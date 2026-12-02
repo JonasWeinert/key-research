@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import WorkspaceContent, { type RecordItem } from "../../../apps/key-office/apps/key/src/renderer/WorkspaceContent";
 // Record pages are the databases and library plugins' views.
 import "../ui/index";
-import "../../../apps/key-office/apps/key/src/renderer/plugins/library";
+import "../../org.key.library/ui/index";
 import type { Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 import { legacyShellVerb } from "../../../apps/key-office/apps/key/src/renderer/test-action-host";
 // Exercise the parent's revision-rebase callback; the real property editor has its own suite.

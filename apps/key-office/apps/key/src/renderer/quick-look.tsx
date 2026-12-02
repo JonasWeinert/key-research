@@ -10,13 +10,13 @@ import { useOverlayFrames } from "./overlay-frames";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { useDismiss } from "@key-reader/ui/dismiss";
-import { ItemDetail, WorkDetail, previewPath } from "./item-detail";
+import { ItemDetail, WorkDetail, previewPath } from "../../../../../../plugins/org.key.library/ui/item-detail";
 import { itemMenuEntries, showMenu, useItemInfo, useSelectedItems } from "./item-ui";
 import { copyCitation, describeItem, openItemAt, shellContext, type ItemInfo } from "./item-actions";
 import { isPluginEnabled } from "./contributions/lifecycle";
 import { itemFromHref } from "./item-link";
 import { openShare, selectionTarget } from "./share/share";
-import { prefetchThumbnail } from "./thumbnails";
+import { prefetchThumbnail } from "../../../../../../plugins/org.key.library/ui/thumbnails";
 import { Icon } from "./icons";
 import {
   clearLook,
@@ -37,7 +37,7 @@ import {
 } from "./quick-look-model";
 import "./quick-look.css";
 // Add to library / Inbox for web results and linked files (the source move).
-import "./source-move-look";
+import "../../../../../../plugins/org.key.library/ui/source-move-look";
 import { shellUi } from "./actions-shell";
 import { withShortcut } from "./contributions/shortcuts";
 

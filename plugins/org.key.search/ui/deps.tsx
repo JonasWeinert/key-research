@@ -5,14 +5,14 @@
 import { useEffect, useState, type ComponentProps } from "react";
 import { seam, useSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
 import type { Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
-import type { LibraryFilters, LibraryPage } from "../../../apps/key-office/apps/key/src/renderer/plugins/library";
-import type { FilterField } from "../../../apps/key-office/apps/key/src/renderer/filter-fields";
-import type { SourceMover } from "../../../apps/key-office/apps/key/src/renderer/source-move";
+import type { LibraryFilters, LibraryPage } from "../../org.key.library/ui/index";
+import type { FilterField } from "../../org.key.library/ui/filter-fields";
+import type { SourceMover } from "../../org.key.library/ui/source-move";
 import type { PdfFinder } from "../../org.key.pdf/ui/api";
 
-export type { FilterField } from "../../../apps/key-office/apps/key/src/renderer/filter-fields";
-export type { DetectedKind, Detection } from "../../../apps/key-office/apps/key/src/renderer/smart-query";
-export type { DetailItem } from "../../../apps/key-office/apps/key/src/renderer/item-detail";
+export type { FilterField } from "../../org.key.library/ui/filter-fields";
+export type { DetectedKind, Detection } from "../../org.key.library/ui/smart-query";
+export type { DetailItem } from "../../org.key.library/ui/item-detail";
 
 const FILTERS = "org.key.library.filters";
 const PAGE = "org.key.library.page";

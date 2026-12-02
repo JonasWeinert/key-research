@@ -1,0 +1,125 @@
+{
+  "manifestVersion": 1,
+  "id": "org.key.library",
+  "name": "Library",
+  "version": "0.1.0",
+  "publisher": {
+    "id": "org.key",
+    "name": "Key"
+  },
+  "description": "Sources, collections, tags, the Inbox, duplicates, entities and the relation map.",
+  "license": "LicenseRef-Key",
+  "layer": "app",
+  "keyApi": "^0.1",
+  "runtime": {
+    "kind": "rust",
+    "crate": "key-library-app"
+  },
+  "permissions": [
+    {
+      "permission": {
+        "kind": "background"
+      },
+      "reason": "Removes old Inbox items by their retention once a day, while Key is open."
+    }
+  ],
+  "scheduling": {
+    "share": 10,
+    "idleUnloadSecs": 60,
+    "jobs": [
+      {
+        "id": "inboxPurge",
+        "action": "library.inbox.purge",
+        "everySecs": 86400,
+        "class": "idle"
+      }
+    ],
+    "commands": [
+      {
+        "command": "store_file_naming"
+      },
+      {
+        "command": "store_file_naming_preview"
+      },
+      {
+        "command": "store_file_rename_plan"
+      },
+      {
+        "command": "store_file_rename_apply",
+        "slow": true
+      },
+      {
+        "command": "store_file_readable_paths"
+      },
+      {
+        "command": "store_file_readable_names"
+      },
+      {
+        "command": "store_file_mirror",
+        "slow": true
+      },
+      {
+        "command": "store_file_mirror_config"
+      },
+      {
+        "command": "store_file_mirror_run",
+        "class": "background",
+        "slow": true
+      },
+      {
+        "command": "workspace_scan_linked_folder",
+        "class": "background",
+        "slow": true
+      }
+    ]
+  },
+  "owns": {
+    "actions": [
+      "library.source.*",
+      "library.collection.*",
+      "library.tag.*",
+      "library.person.*",
+      "library.venue.*",
+      "library.topic.*",
+      "library.relation.*",
+      "link.*",
+      "annotation.*",
+      "library.summary.get",
+      "library.status.get",
+      "library.merge.*",
+      "library.version.*",
+      "library.record.*",
+      "library.project.*",
+      "library.projectFolders.*",
+      "library.documents.*",
+      "library.document.*",
+      "library.duplicate.*",
+      "library.inbox.*",
+      "library.fileMirror.*",
+      "library.fileNames.*",
+      "library.export.*",
+      "library.entries.*",
+      "library.import.*",
+      "library.property.*",
+      "database.formula.catalog",
+      "database.formula.status",
+      "database.formula.evaluate",
+      "database.formula.analyze",
+      "database.formula.preview",
+      "database.formula.format",
+      "database.formula.prompt",
+      "database.formula.parseAnswer"
+    ],
+    "commands": [
+      "library",
+      "tags",
+      "highlights",
+      "entity.*",
+      "item.trash",
+      "item.renameFiles"
+    ],
+    "crates": [
+      "key-library-app"
+    ]
+  }
+}

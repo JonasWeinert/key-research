@@ -1,8 +1,8 @@
 /** Eight builders using production views. Only their host and enclosing geometry are fixtures. */
 import { Suspense, useEffect, useState, type ComponentType } from "react";
 import { useSeam } from "./contributions/seams";
-import ReferenceLibrary from "./ReferenceLibrary";
-import SourcePage, { MediaOff as MediaOffNotice } from "./SourcePage";
+import ReferenceLibrary from "../../../../../../plugins/org.key.library/ui/ReferenceLibrary";
+import SourcePage, { MediaOff as MediaOffNotice } from "../../../../../../plugins/org.key.library/ui/SourcePage";
 import Inspector from "./Inspector";
 import type { PdfReading } from "../../../../../../plugins/org.key.pdf/ui/api";
 import { PlainMarkdown, useNotesEditing } from "./note-editing";
@@ -12,7 +12,7 @@ import { isPluginEnabled, kernelPlugins } from "./contributions/lifecycle";
 import Settings, { type SettingsSection } from "./Settings";
 import WorkspaceSettings from "./WorkspaceSettings";
 import type { WorkspaceSettingsSection } from "./settings-catalog";
-import { AddSheet } from "./AddSheet";
+import { AddSheet } from "../../../../../../plugins/org.key.library/ui/AddSheet";
 import { GlobalDrawerHost } from "./GlobalDrawer";
 import { ItemLayer, itemMenuEntries, showMenu } from "./item-ui";
 import { setShellContext } from "./item-actions";

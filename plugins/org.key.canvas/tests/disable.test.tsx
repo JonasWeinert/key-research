@@ -59,7 +59,7 @@ it("hides every canvas surface while it is off and brings them back", async () =
 });
 
 it("leaves Home and previews working without canvases and restores them", async () => {
-  const { default: HomeView } = await import("../../../apps/key-office/apps/key/src/renderer/HomeView");
+  const { default: HomeView } = await import("../../org.key.library/ui/HomeView");
   const { describeItem, forgetItems } = await import("../../../apps/key-office/apps/key/src/renderer/item-actions");
   const host = document.createElement("div");
   document.body.append(host);

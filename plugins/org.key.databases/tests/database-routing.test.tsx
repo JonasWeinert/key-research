@@ -5,7 +5,7 @@ import { expect, it, vi } from "vitest";
 import WorkspaceContent from "../../../apps/key-office/apps/key/src/renderer/WorkspaceContent";
 // Record pages are the databases and library plugins' views.
 import "../ui/index";
-import "../../../apps/key-office/apps/key/src/renderer/plugins/library";
+import "../../org.key.library/ui/index";
 import { TEST_WINDOW_ID, viaTabAction } from "../../../apps/key-office/apps/key/src/renderer/test-action-host";
 
 vi.mock("../ui/UserDatabasePage", () => ({ default: () => <p>Table database route</p> }));

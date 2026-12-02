@@ -50,7 +50,7 @@ it("hides the review's seam while it is off and brings it back", async () => {
 
 it("leaves a source page without a reviews part, asking reviews nothing, while the review is off", async () => {
   await kernelPlugins.setEnabled({ pluginId: REVIEW, enabled: false });
-  const { ReviewLinks } = await import("../../../apps/key-office/apps/key/src/renderer/source-full-texts");
+  const { ReviewLinks } = await import("../../org.key.library/ui/source-full-texts");
   const asked: string[] = [];
   (globalThis as { window: { key?: object } }).window.key = { action: vi.fn(async (name: string) => { asked.push(name); return []; }), on: () => () => {} };
   const host = document.createElement("div");

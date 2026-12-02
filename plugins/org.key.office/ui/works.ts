@@ -7,11 +7,11 @@
 import type { LibraryMatch } from "@key/docx-ui";
 import { libraryAction } from "../../../apps/key-office/apps/key/src/renderer/actions-library";
 import { citationsFinder } from "../../../apps/key-office/apps/key/src/renderer/contributions/citations";
-import type { InboxWork } from "../../../apps/key-office/apps/key/src/renderer/inbox-save";
-import type { SourceCandidate } from "../../../apps/key-office/apps/key/src/renderer/source-move";
+import type { InboxWork } from "../../org.key.library/ui/inbox-save";
+import type { SourceCandidate } from "../../org.key.library/ui/source-move";
 import { candidateFromCsl, chooseCollections, moveSource } from "./deps";
 import { damagedText, lookedUp } from "./work-details";
-import type { AddWork } from "../../../apps/key-office/apps/key/src/renderer/add-from-source";
+import type { AddWork } from "../../org.key.library/ui/add-from-source";
 import type { Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 import { toast } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
 import { libraryChanged, onLibraryChanged } from "../../../apps/key-office/apps/key/src/renderer/library-nav";

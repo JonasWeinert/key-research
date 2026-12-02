@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
-import { importDrop } from "./item-links";
+import { importDrop } from "../../../../../../plugins/org.key.library/ui/item-links";
 import { actionHost, MEDIA_ROUTES } from "./test-action-host";
 it("routes dropped and pasted video URLs through Rust import and retains the collection", async () => {
     (window as any).key = { pathForFile: () => "" };

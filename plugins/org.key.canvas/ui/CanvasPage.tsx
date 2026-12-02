@@ -12,7 +12,7 @@ import { OverflowItem, OverflowToolbar } from "@key/design-system/overflow";
 import { coverBackground, readAppearance } from "../../../apps/key-office/apps/key/src/renderer/page-appearance";
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from "react";
 import { Icon, type IconName } from "../../../apps/key-office/apps/key/src/renderer/icons";
-import type { DraggedItem, LinkEnd } from "../../../apps/key-office/apps/key/src/renderer/item-links";
+import type { DraggedItem, LinkEnd } from "../../org.key.library/ui/item-links";
 import { NoteEditor, hasExternalDrop, hasItemDrag, importDrop, itemHref, itemLinks, markdownToPlainText, readItemDrag, setItemDrag, useNoteSources, type NoteSources } from "./seams";
 import { libraryAction } from "../../../apps/key-office/apps/key/src/renderer/actions-library";
 import { registerSurfaceCommands, type SurfaceCommand } from "../../../apps/key-office/apps/key/src/renderer/commands/surface-commands";

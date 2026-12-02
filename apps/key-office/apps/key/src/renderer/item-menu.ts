@@ -7,7 +7,7 @@ import { copyCitation, copyInTextCitation, copyItemLink, openItemAt, shellContex
 import { libraryChanged } from "./library-nav";
 import { openFileRename } from "./export-events";
 import { shareItems } from "./share/share";
-import { isEntityKind, openOverview, searchEntity, type EntityRef } from "./entity-ui";
+import { isEntityKind, openOverview, searchEntity, type EntityRef } from "../../../../../../plugins/org.key.library/ui/entity-ui";
 import type { Invoke } from "./library-api";
 import type { ItemLink } from "./item-link";
 import { contributedMenu, contributeMenu, joinSections, menuRows, type MenuQuery, type MenuRow } from "./contributions/menus";

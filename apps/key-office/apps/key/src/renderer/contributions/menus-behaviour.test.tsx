@@ -9,7 +9,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 vi.mock("../item-actions", async (original) => ({ ...(await original<typeof import("../item-actions")>()), toast: () => {} }));
 import { ItemLayer, itemMenuEntries, selectItems, type MenuEntry } from "../item-ui";
 import { setShellContext } from "../item-actions";
-import { entityChoices } from "../entity-ui";
+import { entityChoices } from "../../../../../../../plugins/org.key.library/ui/entity-ui";
 import * as selection from "../selection-actions";
 import type { ItemLink } from "../item-link";
 

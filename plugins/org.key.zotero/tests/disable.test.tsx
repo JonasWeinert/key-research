@@ -68,7 +68,7 @@ it("hides Workspace Settings › Zotero only when no reference manager is on", a
 });
 
 it("draws no Zotero mark in the library while it is off", async () => {
-  const { ZoteroMark } = await import("../../../apps/key-office/apps/key/src/renderer/zotero-marks");
+  const { ZoteroMark } = await import("../../org.key.library/ui/zotero-marks");
   const draw = async () => {
     const host = document.createElement("div");
     document.body.append(host);

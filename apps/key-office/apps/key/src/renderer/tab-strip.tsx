@@ -5,7 +5,7 @@ import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, MouseEvent as 
 import { createPortal } from "react-dom";
 import { useAnchoredOverlay } from "@key/design-system/anchored";
 import { Icon, type IconName } from "./icons";
-import { hasItemDrag, readItemDrag } from "./item-links";
+import { hasItemDrag, readItemDrag } from "../../../../../../plugins/org.key.library/ui/item-links";
 import { openItemAt } from "./item-actions";
 import { dragHint, follow, isOverContent, moveTo, pressTab, release, shiftFor, type DropTarget, type StripGeometry, type TabDrag, type TabDrop } from "./tab-drag";
 import "./tab-strip.css";

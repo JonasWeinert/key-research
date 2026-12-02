@@ -2,13 +2,13 @@ import { libraryAction } from "./actions-library";
 // The inspector: a panel at the window's right edge that follows whatever is selected
 // (a library row, a canvas card, the focused note) and shows it in place — its preview,
 // details, a source's notes and highlights, and what links to it — without opening it.
-import { AnnotationText } from "./annotation-text";
-import { CreatorLink, TagLink, VenueLink } from "./entity-ui";
+import { AnnotationText } from "../../../../../../plugins/org.key.library/ui/annotation-text";
+import { CreatorLink, TagLink, VenueLink } from "../../../../../../plugins/org.key.library/ui/entity-ui";
 import { Fragment, useEffect, useState } from "react";
-import { FilterLink, FilterLinks, showInLibrary, sourceFilter } from "./filter-links";
+import { FilterLink, FilterLinks, showInLibrary, sourceFilter } from "../../../../../../plugins/org.key.library/ui/filter-links";
 import { Icon } from "./icons";
 import { copyCitation, copyItemLink, highlightPage, openItemAt, type Highlight } from "./item-actions";
-import { itemLinks, setItemDrag, type Link } from "./item-links";
+import { itemLinks, setItemDrag, type Link } from "../../../../../../plugins/org.key.library/ui/item-links";
 import { ItemBody, ItemHeader, itemAttrs, sendTo, useItemInfo } from "./item-ui";
 import LinkedFrom from "./LinkedFrom";
 import { bridge, creatorName, type Invoke, type Note } from "./library-api";

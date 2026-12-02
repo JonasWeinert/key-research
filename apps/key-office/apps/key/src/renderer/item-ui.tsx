@@ -3,7 +3,7 @@ import { libraryAction } from "./actions-library";
 // right-click, Quick Look on Space or ⌘Y (quick-look.tsx), and toasts that can undo. Any
 // element marked with `itemAttrs()` (or a key:// link in a note) takes part; App mounts
 // `ItemLayer` once.
-import { AnnotationText } from "./annotation-text";
+import { AnnotationText } from "../../../../../../plugins/org.key.library/ui/annotation-text";
 import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { coverBackground, readAppearance } from "./page-appearance";
 import { useDismiss } from "@key-reader/ui/dismiss";
@@ -18,19 +18,19 @@ import {
   type ItemInfo,
   type Toast,
 } from "./item-actions";
-import { itemLinks } from "./item-links";
+import { itemLinks } from "../../../../../../plugins/org.key.library/ui/item-links";
 import { bridge, type Invoke } from "./library-api";
 import { itemFromHref, itemHref, type DraggedItem, type ItemLink } from "./item-link";
 import { setEmbedRenderer, setMapCenterSearch, type EmbedView } from "./item-embeds";
 import { markdownToPlainText } from "./markdown-plain-text";
 import { useSeam } from "./contributions/seams";
 import type { NotesEditing } from "../../../../../../plugins/org.key.notes/ui/api";
-import { EntityPopover, isEntityKind, type EntityRef } from "./entity-ui";
+import { EntityPopover, isEntityKind, type EntityRef } from "../../../../../../plugins/org.key.library/ui/entity-ui";
 import type { MapKind, MapNode } from "./library-api";
 import { currentTheme, highlightColor } from "./content-colors";
 import type { MenuEntry } from "./contributions/menus";
 import { itemMenuEntries } from "./item-menu";
-import { useThumbnail } from "./thumbnails";
+import { useThumbnail } from "../../../../../../plugins/org.key.library/ui/thumbnails";
 import { elementForKey, entryOf, itemElementOf, listOf, lookOpen, lookState, lookTarget, openLook, subscribeLook, toggleLook, type LookEntry, type LookRequest } from "./quick-look-model";
 export { closeLook as closeQuickLook, followLook as followQuickLook, lookOpen as quickLookOpen, registerLookActions, entryOf as lookEntry, type LookEntry, type LookAction } from "./quick-look-model";import "./item-ui.css";
 
@@ -222,7 +222,7 @@ function UsedIn({ invoke, workspaceId, item }: { invoke: Invoke; workspaceId: st
 
 // ── Embeds in notes ──────────────────────────────────────────────────────────
 
-const RelationMap = lazy(() => import("./RelationMap"));
+const RelationMap = lazy(() => import("../../../../../../plugins/org.key.library/ui/RelationMap"));
 
 /** A relation map in a note, live, with the options it was saved with; its line in the
  * note's Markdown summarises it for other readers. */

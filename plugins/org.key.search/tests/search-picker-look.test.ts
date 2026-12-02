@@ -4,7 +4,7 @@ import { lookEntryOfRow } from "../ui/search-picker/SearchPicker";
 import { pickerHints } from "../ui/search-picker/KeyHints";
 import type { Row } from "../ui/search-picker/picker-rows";
 import { provideSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
-import { webLookEntry } from "../../../apps/key-office/apps/key/src/renderer/source-move-look";
+import { webLookEntry } from "../../org.key.library/ui/source-move-look";
 
 // How a web result looks as a source is the library's (`org.key.library.sourceMove`).
 provideSeam("org.key.library", "org.key.library.sourceMove", { webLookEntry });

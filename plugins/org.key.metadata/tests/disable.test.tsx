@@ -10,8 +10,8 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { isPluginEnabled, kernelPlugins, resetPluginsForTest } from "../../../apps/key-office/apps/key/src/renderer/contributions/lifecycle";
 import { seam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
-import { RetractionNotice } from "../../../apps/key-office/apps/key/src/renderer/source-notices";
-import MetadataUpdateSheet from "../../../apps/key-office/apps/key/src/renderer/MetadataUpdateSheet";
+import { RetractionNotice } from "../../org.key.library/ui/source-notices";
+import MetadataUpdateSheet from "../../org.key.library/ui/MetadataUpdateSheet";
 import { GlobalDrawerHost } from "../../../apps/key-office/apps/key/src/renderer/GlobalDrawer";
 import type { MetadataLookups } from "../ui/api";
 

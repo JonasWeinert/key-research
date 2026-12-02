@@ -10,7 +10,7 @@ import type { Invoke, Source } from "./library-api";
 import PropertyEditor, { type PropertyDraft } from "./PropertyEditor";
 import { preparePropertyDraft, renamedOptions } from "./property-draft";
 import { formulaEvaluator, formulaText } from "./formula";
-import TagManagerDialog from "./TagManagerDialog";
+import TagManagerDialog from "../../../../../../plugins/org.key.library/ui/TagManagerDialog";
 
 /** The fill sheet, while org.key.fill is on (nothing while it is off). */
 export function FillSheet(props: import("react").ComponentProps<FillUi["Sheet"]>) {

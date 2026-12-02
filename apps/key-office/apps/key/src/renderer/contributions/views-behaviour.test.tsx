@@ -6,21 +6,21 @@
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-vi.mock("../SourcePage", async () => ({ default: (await import("./views-stub")).stub("SourcePage") }));
+vi.mock("../../../../../../../plugins/org.key.library/ui/SourcePage", async () => ({ default: (await import("./views-stub")).stub("SourcePage") }));
 vi.mock("../../../../../../../plugins/org.key.web/ui/WebPageReader", async () => ({ WebPageReader: (await import("./views-stub")).stub("WebPageReader") }));
 vi.mock("../../../../../../../plugins/org.key.canvas/ui/CanvasPage", async () => ({ default: (await import("./views-stub")).stub("CanvasPage") }));
-vi.mock("../HighlightsPage", async () => ({ default: (await import("./views-stub")).stub("HighlightsPage") }));
-vi.mock("../InboxPage", async () => ({ default: (await import("./views-stub")).stub("InboxPage") }));
+vi.mock("../../../../../../../plugins/org.key.library/ui/HighlightsPage", async () => ({ default: (await import("./views-stub")).stub("HighlightsPage") }));
+vi.mock("../../../../../../../plugins/org.key.library/ui/InboxPage", async () => ({ default: (await import("./views-stub")).stub("InboxPage") }));
 vi.mock("../../../../../../../plugins/org.key.review/ui/v2/ReviewTab", async () => ({ ReviewTab: (await import("./views-stub")).stub("ReviewTab") }));
 vi.mock("../../../../../../../plugins/org.key.literature/ui/DatabaseSearchPage", async () => ({ default: (await import("./views-stub")).stub("DatabaseSearchPage") }));
 vi.mock("../../../../../../../plugins/org.key.search/ui/SearchPage", async () => ({ default: (await import("./views-stub")).stub("SearchPage"), KindChips: (await import("./views-stub")).stub("KindChips") }));
 vi.mock("../../../../../../../plugins/org.key.files/ui/TerminalPane", async () => ({ default: (await import("./views-stub")).stub("TerminalPane") }));
 vi.mock("../../../../../../../plugins/org.key.files/ui/LinkedFileView", async () => ({ default: (await import("./views-stub")).stub("LinkedFileView") }));
 vi.mock("../../../../../../../plugins/org.key.office/ui/DocumentPane", async () => ({ default: (await import("./views-stub")).stub("DocumentPane") }));
-vi.mock("../EntityPage", async () => ({ default: (await import("./views-stub")).stub("EntityPage") }));
+vi.mock("../../../../../../../plugins/org.key.library/ui/EntityPage", async () => ({ default: (await import("./views-stub")).stub("EntityPage") }));
 vi.mock("../../../../../../../plugins/org.key.notes/ui/NotePage", async () => ({ default: (await import("./views-stub")).stub("NotePage") }));
-vi.mock("../ReferenceLibrary", async () => ({ default: (await import("./views-stub")).stub("ReferenceLibrary") }));
-vi.mock("../HomeView", async () => ({ default: (await import("./views-stub")).stub("HomeView") }));
+vi.mock("../../../../../../../plugins/org.key.library/ui/ReferenceLibrary", async () => ({ default: (await import("./views-stub")).stub("ReferenceLibrary") }));
+vi.mock("../../../../../../../plugins/org.key.library/ui/HomeView", async () => ({ default: (await import("./views-stub")).stub("HomeView") }));
 import WorkspaceContent from "../WorkspaceContent";
 // The views are the plugins' contributions, registered as the app's entry loads them.
 import "../plugin-index";

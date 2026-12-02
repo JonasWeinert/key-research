@@ -3,7 +3,7 @@
 // canvas for previews. An open canvas takes sent items itself (registerCanvasTarget), so a send
 // reaches its editor rather than racing it through the store.
 import { libraryAction } from "../../../apps/key-office/apps/key/src/renderer/actions-library";
-import type { DraggedItem } from "../../../apps/key-office/apps/key/src/renderer/item-links";
+import type { DraggedItem } from "../../org.key.library/ui/item-links";
 import type { ItemInfo } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
 import type { ItemLink } from "../../org.key.notes/ui/note-editor";
 import type { CanvasItems } from "./api";

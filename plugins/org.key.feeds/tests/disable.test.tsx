@@ -79,7 +79,7 @@ it("hides every feeds surface while it is off and brings them back", async () =>
 });
 
 it("leaves the Inbox working without feeds: its row and count, saved works and triage, no feeds calls", async () => {
-  const { default: InboxPage } = await import("../../../apps/key-office/apps/key/src/renderer/InboxPage");
+  const { default: InboxPage } = await import("../../org.key.library/ui/InboxPage");
   const invoke = (globalThis as unknown as { key: { invoke: never } }).key.invoke;
   const draw = async (then?: (host: HTMLElement) => Promise<void>) => {
     const host = document.createElement("div");

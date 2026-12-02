@@ -11,7 +11,7 @@ import { createActionControlsHost, controlRun, controlWorkspace, controlRecord }
 import WorkspaceContent from "./WorkspaceContent";
 // Record pages are the databases and library plugins' views.
 import "../../../../../../plugins/org.key.databases/ui/index";
-import "./plugins/library";
+import "../../../../../../plugins/org.key.library/ui/index";
 import { specimenInfo, specimenSettings, specimenWorkspace } from "./action-specimen-model";
 
 // The fill sheet, from org.key.fill (loaded with the plugin index).

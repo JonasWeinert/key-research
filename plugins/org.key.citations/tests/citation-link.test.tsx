@@ -6,7 +6,7 @@ import {createRoot} from 'react-dom/client';
 import {CitationOffer,CitationLinkHost,followCitation,type CitationResolution} from '../ui/citation-link';
 import type {Invoke} from '../../../apps/key-office/apps/key/src/renderer/library-api';
 import {provideSeam} from '../../../apps/key-office/apps/key/src/renderer/contributions/seams';
-import {moveSource} from '../../../apps/key-office/apps/key/src/renderer/source-move';
+import {moveSource} from '../../org.key.library/ui/source-move';
 const mock = vi.hoisted(()=>({listener:undefined as undefined | ((url:unknown)=>void),open:vi.fn(),toast:vi.fn()}));
 vi.mock('../../../apps/key-office/apps/key/src/renderer/library-api',()=>({bridge:()=>({action:(...a:unknown[])=>(window as unknown as {key:{action:(...a:unknown[])=>unknown}}).key.action(...a),on:(_name:string,fn:(url:unknown)=>void)=>{mock.listener=fn;return ()=>{mock.listener=undefined;};}})}));
 vi.mock('../../../apps/key-office/apps/key/src/renderer/item-actions',()=>({openItemAt:mock.open,toast:mock.toast}));

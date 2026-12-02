@@ -3,7 +3,7 @@
 // the workspace named, never a raw host command; and what a database record brings to the
 // library and the Inbox.
 import { beforeEach, expect, it, vi } from "vitest";
-import { cleanCandidate } from "../../../apps/key-office/apps/key/src/renderer/source-move";
+import { cleanCandidate } from "../../org.key.library/ui/source-move";
 import { dbSearchApi, inboxStates, recordCandidate, type DbRecord } from "../ui/db-search-api";
 
 const ws = "w-literature";

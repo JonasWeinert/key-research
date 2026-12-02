@@ -5,11 +5,11 @@
 import type { ComponentProps } from "react";
 import { seam, useSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
 import type { SearchText } from "../../org.key.search/ui/index";
-import type { LibraryAnnotations } from "../../../apps/key-office/apps/key/src/renderer/plugins/library";
-import type { LibraryWorks } from "../../../apps/key-office/apps/key/src/renderer/source-list";
+import type { LibraryAnnotations } from "../../org.key.library/ui/index";
+import type { LibraryWorks } from "../../org.key.library/ui/source-list";
 import type { CitationsCopy } from "../../org.key.citations/ui/api";
 import type { NotesEditing } from "../../org.key.notes/ui/api";
-import type { SourceMover } from "../../../apps/key-office/apps/key/src/renderer/source-move";
+import type { SourceMover } from "../../org.key.library/ui/source-move";
 import type { PdfFinder } from "../../org.key.pdf/ui/api";
 
 const SEARCH = "org.key.search.text";

@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import LinkedFrom, { groupBacklinks } from "./LinkedFrom";
-import type { Link } from "./item-links";
+import type { Link } from "../../../../../../plugins/org.key.library/ui/item-links";
 import type { Invoke } from "./library-api";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

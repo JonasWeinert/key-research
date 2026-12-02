@@ -14,8 +14,8 @@ import CanvasPage from "../ui/CanvasPage";
 import { sendToCanvas } from "../ui/canvases";
 // Every plugin's contributions and seams (the canvas's, the library's and the notes'), as the shell loads them.
 import "../../../apps/key-office/apps/key/src/renderer/plugin-index";
-import HomeView from "../../../apps/key-office/apps/key/src/renderer/HomeView";
-import WorkspaceSection, { type WorkspaceEntry } from "../../../apps/key-office/apps/key/src/renderer/WorkspaceSection";
+import HomeView from "../../org.key.library/ui/HomeView";
+import WorkspaceSection, { type WorkspaceEntry } from "../../org.key.library/ui/WorkspaceSection";
 import { describeItem, forgetItems, setShellContext } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
 import { commandRegistry } from "../../../apps/key-office/apps/key/src/renderer/commands/registry";
 import { activeSurface } from "../../../apps/key-office/apps/key/src/renderer/commands/surface-commands";

@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { libraryAction } from "./actions-library";
 import { Icon, type IconName } from "./icons";
-import { itemLinks, openItem, type ItemLink, type Link } from "./item-links";
+import { itemLinks, openItem, type ItemLink, type Link } from "../../../../../../plugins/org.key.library/ui/item-links";
 import { bridge as libraryBridge, type Invoke } from "./library-api";
 import "./linked-from.css";
 
