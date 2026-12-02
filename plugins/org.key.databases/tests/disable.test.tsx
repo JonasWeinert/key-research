@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Turning org.key.databases off and on (docs/architecture/plugin-packages.md §29), in the
+// Turning org.key.databases off and on (docs/architecture/plugin-packages.md §31), in the
 // renderer: its record and All items views, the palette's New database, the activity bar's
 // Databases and the `org.key.databases.page` seam go at once, a page or database tab shows
 // "Databases is turned off" with "Turn on Databases", the systematic review (which keeps its

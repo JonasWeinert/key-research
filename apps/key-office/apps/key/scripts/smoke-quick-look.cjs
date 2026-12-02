@@ -32,7 +32,7 @@ const until = async (what, check, timeout = 15000) => {
   const folder = path.join(temp, "Project files");
   await mkdir(folder, { recursive: true });
   const root = path.resolve(__dirname, "../../../../..");
-  const sample = await readFile(path.join(root, "crates/key-office/docx/tests/fixtures/citations/word-citations.docx"));
+  const sample = await readFile(path.join(root, "plugins/org.key.office/crates/key-office/docx/tests/fixtures/citations/word-citations.docx"));
   const host = process.env.KEY_OFFICE_HOST_EXECUTABLE ?? path.join(root, "target/backend/debug/key-office-host");
   await writeFile(path.join(folder, "Interview guide.docx"), sample);
   await writeFile(path.join(folder, "plan.md"), "# Plan\n\nVisit the clinic on Tuesday.\n");

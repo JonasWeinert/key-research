@@ -1,12 +1,14 @@
-// A note's citations as a document's: the same Citations pane (office/references.tsx, beside
-// the note), the same card over a citation (office/work-card.tsx) and the same status item
+// A note's citations as a document's: the same Citations pane (org.key.office's ui/references.tsx,
+// beside the note), the same card over a citation (ui/work-card.tsx) and the same status item
 // ("12 citations", ⌃⌘⇧C), all driven by the note editor's CitationsApi — the office kit's one
-// API for every writing surface.
+// API for every writing surface. Office lends the pane and the card (`org.key.office.citations`);
+// while it is off the note has neither, and no status item to open the pane.
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type KeyboardEvent } from "react";
-import { citationCountLabel, citationsPaneTip, isCitationsPaneKey, type CitationsApi } from "@key/office-kit/citations/surface";
+import { citationCountLabel, citationsPaneTip, isCitationsPaneKey, type CitationsApi } from "./citation-model/surface";
 import type { Invoke } from "./library-api";
-import { CitationsPanel } from "./office/references";
-import { DocumentWorkCard, WorkCards } from "./office/work-card";
+import { WorkCards } from "./citation-model/work-cards";
+import { useSeam } from "./contributions/seams";
+import type { OfficeCitations } from "../../../../../../plugins/org.key.office/ui/index";
 import { useStatusItems } from "./status-bar";
 
 const OPEN_KEY = "key.note.citations.open";
@@ -54,15 +56,16 @@ export function useNoteCitations(viewId: string, focusNote: () => void): NoteCit
     },
     [api, cards, focusNote],
   );
+  const office = useSeam<OfficeCitations>("org.key.office.citations");
   const source = api ?? EMPTY;
   const snap = useSyncExternalStore(source.subscribe, source.snapshot);
   useStatusItems(
-    api ? viewId : undefined,
+    api && office ? viewId : undefined,
     snap ? [{ id: "citations", label: citationCountLabel(snap), icon: "quote", active: open, title: citationsPaneTip(open), priority: 55 }] : [],
     (id) => id === "citations" && setOpen(!open),
   );
   const onKeyDown = (e: KeyboardEvent) => {
-    if (!api || !isCitationsPaneKey(e)) return false;
+    if (!api || !office || !isCitationsPaneKey(e)) return false;
     e.preventDefault();
     setOpen(!open);
     return true;
@@ -73,6 +76,9 @@ export function useNoteCitations(viewId: string, focusNote: () => void): NoteCit
 /** The pane beside the note, and the card over its citations. */
 export function NoteCitationsPane({ citations, invoke, workspaceId }: { citations: NoteCitations; invoke: Invoke; workspaceId: string }) {
   const { api, open, cards } = citations;
+  const office = useSeam<OfficeCitations>("org.key.office.citations");
+  if (!office) return null;
+  const { CitationsPanel, DocumentWorkCard } = office;
   return (
     <>
       {api && open && (

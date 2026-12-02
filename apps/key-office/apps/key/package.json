@@ -8,6 +8,8 @@
   "main": "out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",
+    "dev:docx": "vite --config docx-dev.vite.config.ts",
+    "dev:pptx": "vite --config pptx-dev.vite.config.ts",
     "build": "node ../../extensions/key-browser/build.mjs && electron-vite build",
     "start": "electron .",
     "typecheck": "tsc --noEmit",

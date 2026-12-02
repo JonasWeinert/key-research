@@ -35,7 +35,7 @@ import { MarkdownExportHost, useMarkdownExportStatus } from "../markdown-export"
 import TrackedFileSheetHost from "../TrackedFileSheet";
 import { FileRenameHost } from "../file-names";
 import { dragDocumentKind, dragHasFiles, dropFiles, onDragEnded, windowDropKind } from "../workspace-files";
-import { addWorkToLibrary, moveSource, type SourceMover } from "../source-move";
+import { addWorkToLibrary, candidateFromCsl, moveSource, type SourceMover } from "../source-move";
 import { webLookEntry } from "../source-move-look";
 import { AddFromSourceHost } from "../add-from-source";
 import { OFFER_TAG_CLEANUP, offerTagCleanup, openTagManager, TagManagerHost } from "../tag-manager-open";
@@ -43,9 +43,9 @@ import type { Invoke } from "../library-api";
 import { SourceListItem, type LibraryWorks } from "../source-list";
 import { AddToInboxButton } from "../inbox-save";
 import { matchLibrary } from "../library-match";
-import { readerLibraryWorks } from "../reader-library-works";
-import { ReferenceAside } from "../ReferenceAside";
-import { addFromSource } from "../add-from-source";
+import { readerLibraryWorks, webResultOf } from "../reader-library-works";
+import { ReferenceAside, WorkAside } from "../ReferenceAside";
+import { addFromSource, chooseCollections } from "../add-from-source";
 import { AnnotationText } from "../annotation-text";
 import { highlightUsage } from "../highlight-usage";
 import { hasExternalDrop, hasItemDrag, importDrop, inboxCollection, itemLinks, readItemDrag, setItemDrag } from "../item-links";
@@ -199,7 +199,7 @@ contributeMenu<PaletteContext>(OWNER, { menu: "palette", action: "highlights", t
   run: ({ workspaceId }) => open({ section: "highlights", workspaceId }),
 });
 // Works found elsewhere (database search) are shown and saved with the library's own parts.
-provideSeam<LibraryWorks>(OWNER, "org.key.library.works", { SourceListItem, inboxCollection, AddToInboxButton, matchLibrary, readerLibraryWorks, addFromSource, ReferenceAside });
+provideSeam<LibraryWorks>(OWNER, "org.key.library.works", { SourceListItem, inboxCollection, AddToInboxButton, matchLibrary, readerLibraryWorks, addFromSource, ReferenceAside, WorkAside, webResultOf, chooseCollections });
 
 // `org.key.library.annotations`: a highlight's text and comment, and where it is used, for readers
 // other plugins draw (a saved web page's).
@@ -293,7 +293,7 @@ contributeWindowDrop(OWNER, { id: "files", order: 100 }, {
   drop: ({ invoke, workspaceId }, data, { alwaysAsk }) => void dropFiles(invoke, workspaceId, data, {}, { alwaysAsk }),
 });
 // The source move, for other plugins (a database search's records).
-provideSeam<SourceMover>(OWNER, "org.key.library.sourceMove", { moveSource, addWorkToLibrary, webLookEntry });
+provideSeam<SourceMover>(OWNER, "org.key.library.sourceMove", { moveSource, addWorkToLibrary, webLookEntry, candidateFromCsl });
 
 /** `org.key.library.files`: documents and files dragged in from Finder, dropped where they are
  *  filed (a linked folder's row, org.key.files), and the end of such a drag. */

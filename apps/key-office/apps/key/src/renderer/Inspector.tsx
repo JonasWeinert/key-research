@@ -4,7 +4,7 @@ import { libraryAction } from "./actions-library";
 // details, a source's notes and highlights, and what links to it — without opening it.
 import { AnnotationText } from "./annotation-text";
 import { CreatorLink, TagLink, VenueLink } from "./entity-ui";
-import { Fragment, lazy, Suspense, useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { FilterLink, FilterLinks, showInLibrary, sourceFilter } from "./filter-links";
 import { Icon } from "./icons";
 import { copyCitation, copyItemLink, highlightPage, openItemAt, type Highlight } from "./item-actions";
@@ -18,11 +18,8 @@ import type { DraggedItem, ItemLink } from "./item-link";
 import { currentTheme, highlightColor } from "./content-colors";
 import "./inspector.css";
 import { withShortcut } from "./contributions/shortcuts";
-import { contributeInspectorSection, InspectorSections, inspectorWhenContext, type InspectorContext } from "./contributions/inspector";
+import { contributeInspectorSection, DocumentSections, InspectorSections, inspectorWhenContext, type InspectorContext } from "./contributions/inspector";
 import { ContributedToolbar, contributeToolbarButton, type ToolbarBinding } from "./contributions/toolbar";
-
-// A document tab's Info (properties, statistics, protection), loaded with the first one shown.
-const DocumentInfo = lazy(() => import("./office/DocumentInfo"));
 
 function SourceExtras({ invoke, workspaceId, sourceId, sourceTitle }: { invoke: Invoke; workspaceId: string; sourceId: string; sourceTitle: string }) {
   const [notes, setNotes] = useState<Note[]>([]);
@@ -194,11 +191,6 @@ function SourceFacts({ info, workspaceId }: InspectorContext) {
   );
 }
 contributeInspectorSection("org.key.library", { id: "facts", title: "Details", kinds: [], ui: { kind: "native", component: "SourceFacts" }, order: 10, when: "item.isSource && !item.isHighlight" }, (cx) => <SourceFacts {...cx} />);
-contributeInspectorSection("org.key.office", { id: "document-info", title: "Document", ui: { kind: "native", component: "DocumentInfo" }, order: 20, when: "document.view" }, ({ documentViewId }) => (
-  <Suspense fallback={<div className="kx-skeleton-line" />}>
-    <DocumentInfo viewId={documentViewId!} />
-  </Suspense>
-));
 /** A note's preview: its title (or its first line, when that is a heading) on a line of its
  *  own, then the text after it. Block boundaries are kept, so a heading never runs into the body. */
 function notePreview(note: Note): { heading: string; excerpt: string } {
@@ -232,11 +224,7 @@ export default function Inspector({ invoke, workspaceId, items, onClose, documen
         </button>
       </div>
       {!item && documentViewId ? (
-        <div className="kx-inspector-panel-scroll">
-          <Suspense fallback={<div className="kx-skeleton-line" />}>
-            <DocumentInfo viewId={documentViewId} />
-          </Suspense>
-        </div>
+        <DocumentSections invoke={invoke} workspaceId={workspaceId} documentViewId={documentViewId} fallback={<p className="kx-inspector-placeholder">Select a source, note, highlight or card to see it here.</p>} />
       ) : !item || !workspaceId ? (
         <p className="kx-inspector-placeholder">Select a source, note, highlight or card to see it here.</p>
       ) : !info ? (

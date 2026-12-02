@@ -16,6 +16,7 @@ publish = false
 hayagriva = { version = "=0.10.1", default-features = false, features = ["csl-json"] }
 citationberg = { version = "0.7", features = ["json"] }
 key-store = { path = "../../../../crates/key-store" }
+key-citation-links = { path = "../../../../crates/key-citation-links" }
 serde = { version = "1.0.228", features = ["derive"] }
 serde_json = "1.0.150"
 base64 = "0.22.1"

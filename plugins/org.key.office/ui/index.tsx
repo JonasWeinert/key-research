@@ -1,0 +1,62 @@
+// org.key.office in the renderer: the document tab (DOCX and PPTX).
+import { lazy, Suspense } from "react";
+import { contributeInspectorSection } from "../../../apps/key-office/apps/key/src/renderer/contributions/inspector";
+import { lazyComponent } from "../../../apps/key-office/apps/key/src/renderer/lazy";
+import { contributeView } from "../../../apps/key-office/apps/key/src/renderer/contributions/views";
+import type { ContentSpec } from "../../../apps/key-office/apps/key/src/renderer/WorkspaceContent";
+import { provideSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
+import { documentEditors, onDocumentEditors } from "./editors";
+import { CitationsPanel } from "./references";
+import { DocumentWorkCard } from "./work-card";
+// Documents opened at a heading or passage: announced before their (lazy) editor loads.
+import { isDocumentFile, isPresentationFile, openDocumentFile } from "./open";
+
+const DocumentPane = lazyComponent(() => import("./DocumentPane").then((m) => m.default));
+// A document tab's Info (properties, statistics, protection), loaded with the first one shown.
+const DocumentInfo = lazy(() => import("./DocumentInfo"));
+
+// A deck's slide show and presenter view (main/slide-show.ts): windows of their own at
+// `index.html#view/show` (ContributedPage), with no workspace and no tab.
+const SlideShow = lazy(() => import("./show/SlideShow"));
+contributeView("org.key.office", { id: "show", title: "Slide Show", icon: "play", opens: [], ui: { kind: "native", component: "SlideShow" } }, () => (
+  <Suspense fallback={null}>
+    <SlideShow />
+  </Suspense>
+), { workspaceless: true });
+
+// The inspector's Document section: what a document tab is, in place of the editor's File › Info.
+contributeInspectorSection("org.key.office", { id: "document-info", title: "Document", ui: { kind: "native", component: "DocumentInfo" }, order: 20, when: "document.view" }, ({ documentViewId }) => (
+  <Suspense fallback={<div className="kx-skeleton-line" />}>
+    <DocumentInfo viewId={documentViewId!} />
+  </Suspense>
+));
+
+contributeView<ContentSpec>("org.key.office", { id: "document", title: "Document", icon: "doc", opens: [], ui: { kind: "native", component: "document" } }, ({ invoke, workspaceId, viewId, spec, suspended }) => (
+  <DocumentPane invoke={invoke} workspaceId={workspaceId} viewId={viewId} path={spec.path} template={spec.template} recovered={spec.recovered} hostDoc={spec.hostDoc} format={spec.format} suspended={suspended} />
+));
+
+// What documents lend other plugins' UI: the window's open Word documents' editors, to place
+// content at their cursor (a systematic review's figures and tables, in a bookmark).
+/** `org.key.office.editors`: the document tabs' editors in this window. */
+export interface OfficeEditors {
+  documentEditors: typeof documentEditors;
+  onDocumentEditors: typeof onDocumentEditors;
+}
+provideSeam<OfficeEditors>("org.key.office", "org.key.office.editors", { documentEditors, onDocumentEditors });
+
+/** `org.key.office.documents`: which files open in Key's document and presentation editors, and
+ *  opening one where it is (a linked folder's document, org.key.files). */
+export interface OfficeDocuments {
+  isDocumentFile: typeof isDocumentFile;
+  isPresentationFile: typeof isPresentationFile;
+  openDocumentFile: typeof openDocumentFile;
+}
+provideSeam<OfficeDocuments>("org.key.office", "org.key.office.documents", { isDocumentFile, isPresentationFile, openDocumentFile });
+
+/** `org.key.office.citations`: the documents' Citations pane and the card over a cited work, for
+ *  any writing surface's CitationsApi (a note's, renderer/note-citations.tsx). */
+export interface OfficeCitations {
+  CitationsPanel: typeof CitationsPanel;
+  DocumentWorkCard: typeof DocumentWorkCard;
+}
+provideSeam<OfficeCitations>("org.key.office", "org.key.office.citations", { CitationsPanel, DocumentWorkCard });

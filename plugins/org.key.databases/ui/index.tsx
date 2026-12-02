@@ -1,4 +1,4 @@
-// org.key.databases in the renderer (docs/architecture/plugin-packages.md §29): record pages (a
+// org.key.databases in the renderer (docs/architecture/plugin-packages.md §31): record pages (a
 // page, a filtered database, a table database), "All items & linked files", the palette's New
 // database, the activity bar's Databases, its help topic and the `org.key.databases.page` seam
 // (ui/api.ts) through which other plugins embed a database (the review's records and forms).

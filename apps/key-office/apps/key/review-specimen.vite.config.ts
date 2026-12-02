@@ -16,9 +16,9 @@ export default defineConfig({
     alias: {
       "@key-reader": resolve(__dirname, "../../../../plugins/org.key.pdf/ui/reader"),
       "@key/design-system": resolve(__dirname, "../../packages/design-system/src"),
-      "@key/docx-ui": resolve(__dirname, "../../packages/docx-ui/src"),
-      "@key/office-kit": resolve(__dirname, "../../packages/office-kit/src"),
-      "@key/pptx-ui": resolve(__dirname, "../../packages/pptx-ui/src"),
+      "@key/docx-ui": resolve(__dirname, "../../../../plugins/org.key.office/ui/docx-ui/src"),
+      "@key/office-kit": resolve(__dirname, "../../../../plugins/org.key.office/ui/office-kit/src"),
+      "@key/pptx-ui": resolve(__dirname, "../../../../plugins/org.key.office/ui/pptx-ui/src"),
       "@tauri-apps/api/core": resolve(__dirname, "src/renderer/tauri-shim.ts"),
       "@tauri-apps/api/event": resolve(__dirname, "src/renderer/events-shim.ts"),
       "pdfjs-dist": resolve(__dirname, "node_modules/pdfjs-dist"),

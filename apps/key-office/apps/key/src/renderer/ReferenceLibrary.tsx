@@ -3,7 +3,7 @@ import { libraryAction, patchSource } from "./actions-library";
 import type { MediaSources } from "../../../../../../plugins/org.key.media/ui/api";
 import { useNavigation } from "./commands/useNavigation";
 import { pdfFinder, useFindPdfRun } from "./pdf-finder";
-import { openFile } from "./office/open";
+import { openFile } from "./open-file";
 import { CreatorLink, TagLink, VenueLink } from "./entity-ui";
 import { ChipRow, OverflowItem, OverflowTabs, OverflowToolbar } from "@key/design-system/overflow";
 import { itemAttrs, selectItems } from "./item-ui";

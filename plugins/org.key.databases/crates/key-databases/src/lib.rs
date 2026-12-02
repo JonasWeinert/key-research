@@ -1,4 +1,4 @@
-// org.key.databases (docs/architecture/plugin-packages.md §29): the workspace's user databases.
+// org.key.databases (docs/architecture/plugin-packages.md §31): the workspace's user databases.
 // Tables with views (table, list, gallery, board, calendar, timeline), relations, sub-items,
 // lookups, rollups and row formulas, auto-add rules and the item view. The host commands keep
 // their names (`store_database_*`, `store_item_view`), so the move changes no behaviour.

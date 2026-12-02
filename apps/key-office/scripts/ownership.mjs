@@ -16,7 +16,7 @@ function findRepo() {
 export const repo = findRepo();
 export const manifestDir = resolve(repo, 'plugins/first-party');
 /** Source roots whose files are components: the app's processes and the shared packages. */
-export const sourceRoots = ['apps/key-office/apps/key/src', 'apps/key-office/packages/design-system/src', 'apps/key-office/packages/office-kit/src', 'apps/key-office/packages/docx-ui/src', 'apps/key-office/packages/pptx-ui/src'];
+export const sourceRoots = ['apps/key-office/apps/key/src', 'apps/key-office/packages/design-system/src'];
 const slash = (value) => value.replaceAll('\\', '/');
 
 /** First-party plugin packages (docs/architecture/plugin-packages.md): `plugins/org.key.<name>/`

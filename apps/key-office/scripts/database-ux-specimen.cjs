@@ -175,7 +175,7 @@ async function main() {
         await page.keyboard.press("Escape");
       }
       if (!only?.length || only.includes("off")) {
-        // A database tab while Databases is turned off (plugin-packages.md §30).
+        // A database tab while Databases is turned off (plugin-packages.md §31).
         await page.goto(`https://specimen.test/database-specimen.html?theme=${theme}&off`);
         await page.locator('[data-plugin-off="org.key.databases"]').waitFor();
         await page.evaluate(() => document.fonts.ready);

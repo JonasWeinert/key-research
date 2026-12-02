@@ -149,13 +149,13 @@ function closure(meta, root) {
 
 function rustCrates() {
   try {
-    // The library host's workspace, and the office host's (crates/key-office: what
+    // The library host's workspace, and the office host's (plugins/org.key.office/crates/key-office: what
     // key-office-host builds with, which includes the forks' engine crates, vendor/key-docx and
     // vendor/key-pptx, but not their upstream front ends).
     const packages = [...cargoMetadata("crates/key-desktop-host/Cargo.toml").packages];
     if (existsSync(join(REPO, "vendor/key-docx/Cargo.toml")) && existsSync(join(REPO, "vendor/key-pptx/Cargo.toml"))) {
       try {
-        packages.push(...closure(cargoMetadata("crates/key-office/Cargo.toml"), "key-office-host"));
+        packages.push(...closure(cargoMetadata("plugins/org.key.office/crates/key-office/Cargo.toml"), "key-office-host"));
       } catch {}
     }
     // Key's own crates are covered by Key's licence; vendored path crates keep their own entry.

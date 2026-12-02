@@ -16,7 +16,7 @@ import { BrowserWindow, Menu, WebContentsView, session, type ContextMenuParams, 
 import { readFile, rename, writeFile, mkdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { autoCorrectRules, dictionaryWord, engineEntries, engineSteps, sanitizeSpelling, type AutoCorrectEntry, type OfficeEngine, type SpellingSetting } from "../shared/spelling";
-import type { OfficeHost } from "./office-host";
+import type { OfficeHost } from "../../../../../../plugins/org.key.office/main/office-host";
 
 /** Words checked per round trip to the hidden page. */
 const BATCH = 400;

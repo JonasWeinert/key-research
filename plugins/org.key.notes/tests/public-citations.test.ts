@@ -1,6 +1,6 @@
 import {test,expect} from 'vitest';
 import {Schema} from '@tiptap/pm/model';
-import {publicCitationSource,parseCiteHref} from '@key/office-kit/citations/model';
+import {publicCitationSource,parseCiteHref} from '../../../apps/key-office/apps/key/src/renderer/citation-model/model';
 import {itemFromHref} from '../ui/note-editor/types';
 import {noteCitations} from '../ui/note-editor/citations';
 const href = 'https://custom.example/r/doi%3A10.1000%2Fx?k=s1&w=ws&m=e30&cite='+encodeURIComponent(JSON.stringify([{id:'s1',locator:'12'},{id:'s2',prefix:'see'}]));

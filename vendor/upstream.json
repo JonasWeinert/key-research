@@ -65,12 +65,12 @@
       "commit": "5796c665b9fe9936c9decda2c7ff42930d24b6ad"
     },
     "license": "MIT OR Apache-2.0 (Key uses MIT)",
-    "patchNotes": "Key's changes are the fork's own commits on top of upstream (git log upstream/main..HEAD in vendor/key-docx): engine patches only, listed in vendor/key-docx/docs/key/engine-changes.md. Key's DOCX host and UI are Key's own code (crates/key-office/docx, apps/key-office/packages/docx-ui).",
+    "patchNotes": "Key's changes are the fork's own commits on top of upstream (git log upstream/main..HEAD in vendor/key-docx): engine patches only, listed in vendor/key-docx/docs/key/engine-changes.md. Key's DOCX host and UI are Key's own code (plugins/org.key.office/crates/key-office/docx, apps/key-office/packages/docx-ui).",
     "test": [
       "cargo",
       "test",
       "--manifest-path",
-      "crates/key-office/Cargo.toml",
+      "plugins/org.key.office/crates/key-office/Cargo.toml",
       "-p",
       "key-office-docx"
     ]
@@ -87,12 +87,12 @@
       "commit": "51da74cb3ed3052699c7235555cbb36248297ad3"
     },
     "license": "MIT OR Apache-2.0 (Key uses MIT)",
-    "patchNotes": "Key's changes are the fork's own commits on top of upstream (git log upstream/main..HEAD in vendor/key-pptx): engine patches only, listed in docs/key/engine-changes.md there. Key's PPTX host back-end is Key's own code (crates/key-office/pptx).",
+    "patchNotes": "Key's changes are the fork's own commits on top of upstream (git log upstream/main..HEAD in vendor/key-pptx): engine patches only, listed in docs/key/engine-changes.md there. Key's PPTX host back-end is Key's own code (plugins/org.key.office/crates/key-office/pptx).",
     "test": [
       "cargo",
       "test",
       "--manifest-path",
-      "crates/key-office/Cargo.toml",
+      "plugins/org.key.office/crates/key-office/Cargo.toml",
       "-p",
       "key-office-pptx",
       "-p",
@@ -106,10 +106,10 @@
       "vendor/key-docx/Cargo.toml",
       "vendor/key-pptx/Cargo.toml",
       "vendor/key-pptx/apps/deckcraft-web/Cargo.toml",
-      "crates/key-office/Cargo.toml"
+      "plugins/org.key.office/crates/key-office/Cargo.toml"
     ],
-    "lock": "crates/key-office/Cargo.lock",
-    "patchNotes": "Not vendored: Cargo fetches it at the revision the forks pin. Both forks pin the same revision, and crates/key-office (the combined key-office-host) the same one, so each craft-libs crate is built once; `check` fails otherwise. Move it in both forks (an upstream merge in one that moves it means the other follows), then update both submodules."
+    "lock": "plugins/org.key.office/crates/key-office/Cargo.lock",
+    "patchNotes": "Not vendored: Cargo fetches it at the revision the forks pin. Both forks pin the same revision, and plugins/org.key.office/crates/key-office (the combined key-office-host) the same one, so each craft-libs crate is built once; `check` fails otherwise. Move it in both forks (an upstream merge in one that moves it means the other follows), then update both submodules."
   },
   "craft-i18n": {
     "kind": "data",

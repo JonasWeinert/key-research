@@ -840,9 +840,64 @@ Layer baseline 174 → 143 (31 removed: every search entry, `key-desktop-host �
 | key-index's two identification tests (`a_pdf_without_a_doi_…`, `older_pdfs_are_identified_…`) were stale since key-store queues a title lookup for any source written with a title and an author (711291bf); they now cover that order | done |
 | Tests: key-search `lifecycle.rs` 4, `actions.rs` 4, `tests/host.rs` 2 (one moved from the host's inbox test), `tests/disable.test.tsx` 3; `plugin-off-view.test.tsx` covers the search tab | done |
 
+## Phase 2b: org.key.office (core)
+
+Moved (docs/architecture/plugin-packages.md §30) into `plugins/org.key.office`:
+
+- `crates/key-office`, its own workspace, run as the `key-office-host` process.
+- `ui/` with:
+  - `docx-ui`, `pptx-ui` and `office-kit`, no longer npm workspaces; their harnesses are
+    `npm run dev:docx` and `dev:pptx` in the app;
+  - the document tab, the slide show as the `show` view, the inspector's Document section, the
+    citations pane and card, the transport and reveal.
+- `main/`:
+  - `office-host.ts`, `office-actions.ts`, `document-files.ts`, `slide-show.ts`;
+  - new `plugin.ts` and `api.ts`.
+- Its tests (`tests/`).
+
+New:
+- the kernel crate `crates/key-citation-links` (was key-cite's `links.rs`, which the kit compiled
+  by path);
+- the kernel's `shared/document-kinds.ts`; the shell's `renderer/open-file.ts` and
+  `renderer/citation-model/` (`model.ts`, `surface.ts` out of the kit, `work-cards.ts`);
+- the seams:
+  - `org.key.shell.documents` (the app lends Office's main half its services);
+  - `org.key.office.main`;
+  - `org.key.office.citations`;
+  - the additions to `org.key.library.works` (`WorkAside`, `webResultOf`, `chooseCollections`);
+  - the addition to `org.key.library.sourceMove` (`candidateFromCsl`).
+- `OfficeHost.disconnectAll` and `SlideShows.dispose`;
+- `contributions/inspector.tsx`'s `DocumentSections`;
+- process packages' `tests/host.rs` in `tools/plugin-packages.mjs`.
+
+Tests:
+- `crates/key-kernel/tests/office_package.rs` (1);
+- `tests/host.rs` (1);
+- `tests/main-disable.test.ts` (3);
+- `tests/disable.test.tsx` (4);
+- the document tab in `plugin-off-view.test.tsx`;
+- the default-app fallback in `actions-shell-tail.test.tsx`;
+- key-citation-links 4, key-cite 24.
+
+Layer baseline 126 → 105: 21 removed, which is every office entry (the 20 renderer and main ones and `main/index.ts → document-print.ts`, now the kernel's); none added.
+
+| Item | Status |
+|---|---|
+| The forks (`vendor/key-docx`, `vendor/key-pptx`) stay in `vendor/` beside pdfium. The version record, patch series and update script are unchanged, and only paths moved (`vendor-update.mjs check craft-libs` passes) | done |
+| `links.rs` is a kernel crate (`key-citation-links`), not a seam. It is pure parsing and building of public citation links, needed by key-cite, the kit and the citation site's tests while either plugin is off. key-cite re-exports it as `links` | decide |
+| Which files are documents is Key's own: `shared/document-kinds.ts` is the kernel's (main reads it) and `renderer/open-file.ts` the shell's. The library, linked folders, drops and Finder's Open know documents while Office is off and open them in their default app | done |
+| Printing a PDF (`main/document-print.ts`) is the kernel's, because Share's print of a PDF needs it | done |
+| The citation model of a writing surface (`renderer/citation-model/`) is the shell's, because notes use it too; the kit re-exports `model` and `surface` (two `export *` shims inside the package) | done |
+| Office's action schemas stay in the engine's own catalogue (`actions.list`), not the manifest. The manifest owns them by pattern (`owns.actions`), and the kernel refuses them while Office is off. `office.engine.*`, `office.batch.run` and `office.host.capabilities` stay the kernel's, and main answers them that Office is off | decide |
+| `main/index.ts` keeps documents' tabs, windows and the File menu, and reaches the engine through facades over `org.key.office.main`. A later step could move the document IPC (`key:docx-*`, `key:office-action*`), the File menu's document entries and `openDocument`/`saveDocumentReporting` into the package (needs a menu contribution point in main) | todo |
+| key-index still runs `key-office-host --extract` to index documents by heading while Office is off. It is a read-only use of the engine binary, kept so search and `[[` links keep finding documents | decide |
+| While Office is off, the File menu's New Document, New Presentation, Open Document… and the document Print and Export entries leave, and so do the workspace's create-menu entries. Save, Save As and Share stay | done |
+| The workspace host's `store_document_*` commands (the Documents folder, a document's linked file and source, a rename) stay the library's and answer while Office is off (`tests/host.rs`) | done |
+| Two engine tests (`actions/tests/actions.rs`: `a_deck_is_read_and_edited_by_slide`, `a_deck_cites_on_its_slides_…`) timed out ("no answer from the engine") under load. Rerun with `--no-fail-fast`: 126 passed, 0 failed | done |
+
 ## Phase 2b: org.key.databases (core)
 
-Moved (docs/architecture/plugin-packages.md §30): `plugins/org.key.databases` with a new runtime
+Moved (docs/architecture/plugin-packages.md §31): `plugins/org.key.databases` with a new runtime
 crate `key-databases` (the engine from `user_database.rs` and its tests, `register!`, same command
 names, the auto-add watcher and the orphan sweep as its instance's), its 21 typed actions (the
 manifest's, removed from key-actions with their tests; new `database.sweep` and the daily `sweep`
@@ -878,6 +933,7 @@ TagManagerDialog` shell → library, `actions-library → FormulaBuilder`, `→ 
 | The database specimen (`DatabaseSpecimen.tsx`, `database-specimen-*.ts`) stays in the renderer owned by the package. The review specimen gets the database page through `org.key.databases.page` (it loads the package's renderer half, as the app does) | done |
 | The review specimen did not build on main (bare imports of packages under `plugins/` such as `@xterm/xterm`, and the moved database views' `@tanstack/react-virtual`): `package-dedupe.ts` gains `packageDependencies()`, a Vite resolver for a specimen rooted in a package, which resolves them as the app does (subpaths included) | done |
 | The database specimen's add step failed on main: Add from library opened with focus on the sheet's close button (the sheet focuses `[data-autofocus]`, else its first button), so typing went nowhere, and the step looked for the picker's own footer, which a sheet replaces. The picker's search field is marked `data-autofocus` (the sheet now opens ready to type) and the step clicks the sheet's Add. The step runs again: `add-picker`, `add-choices`, `add-filter`, `rules` in light and dark | done |
+| `contributions/lifecycle.test.tsx`: with Office switchable too, every core plugin is a package; the refusal test uses the kernel and the shell, and a new test checks that no core plugin lacks a switch | done |
 
 ## Verify with the user (signed in, real Chrome or real app)
 

@@ -46,7 +46,6 @@ import { publicSettings, type KeyedServices } from "./services";
 import { hostKeyRequests, onWebProvidersChanged, pushHostKeys, startKeyedServices } from "./services/setup";
 import { registerAddFromSource } from "./add-from-source";
 import { Registry, type WorkspaceInfo } from "./workspaces";
-import { OfficeActions } from "./office-actions";
 import { ActionCatalogueService, DESTRUCTIVE_ACTIONS } from "./actions";
 import { PACKAGE_MAIN_ACTIONS, PACKAGE_SLOW_COMMANDS, MainPlugins } from "./app-plugins";
 import { setPackageSlowCommands } from "./rust-bridge";
@@ -64,12 +63,13 @@ import { paneHistoryEntry as paneEntry, stepPaneHistory } from "./actions-pane-h
 import { groupLayoutActions } from "./actions-group-layout";
 import { tabLayoutActions } from "./actions-tab-layout";
 import { requireUiOpenTarget, uiWindowSnapshot } from "./actions-shell";
-import { OfficeHost, WORD_EXTENSIONS, PRESENTATION_EXTENSIONS, isDocumentPath, isPresentationPath, officeKind, type OfficeKind } from "./office-host";
+import { WORD_EXTENSIONS, PRESENTATION_EXTENSIONS, READ_ONLY_DOCUMENT, isDocumentPath, isPresentationPath, officeKind, type OfficeKind } from "../shared/document-kinds";
+import type { OfficeAppServices, OfficeMain } from "../../../../../../plugins/org.key.office/main/api";
 import { registerSchedulerActivity } from "./scheduler-activity";
 import { SchedulerBridge } from "./scheduler-bridge";
 import { coldViewers, databaseResidencies, databaseResidencyAction, DatabaseResidencyController } from "./viewer-residency";
 import { databaseRowReveal } from "./database-row-reveal";
-import { DocumentFiles, READ_ONLY_DOCUMENT, type AutosaveResult } from "./document-files";
+import type { AutosaveResult, DocumentView } from "../../../../../../plugins/org.key.office/main/document-files";
 import { OpenFileQueue, addFilesToWorkspace, clipboardFilePaths, duplicateFiles, filePathsPlist, renameFile } from "./workspace-drop";
 import { printPdf } from "./document-print";
 import { shareFileName } from "./share";
@@ -112,7 +112,6 @@ import { FindPdfPages, shortTitle, type FindPdfBanner } from "./find-pdf-pages";
 import { pointAtPdf, showPdfPointer } from "./browser/pdf-pointer";
 import { powerStateRequest, watchPowerState } from "./power-state";
 import { TabSwitcher } from "./tab-switcher";
-import { SlideShows } from "./slide-show";
 import { switcherOrder, touchMru } from "../shared/tab-switcher";
 import { WindowStateStore, type SavedGroup, type SavedTab, type SavedTabs, type SavedView, type SavedWindow, type WindowState } from "./window-state";
 import {
@@ -344,9 +343,6 @@ function residentViewers() {
       ? [{ id: view.id, lastUsed: view.lastUsed, database }] : [];
   });
 }
-let officeHost: OfficeHost;
-/** The office actions (main/office-actions.ts): the host's and Key's, for the UI and the menus. */
-let officeActions: OfficeActions;
 let actionCatalogue: ActionCatalogueService;
 const appPlugins = new MainPlugins();
 let nativePlugins: NativePluginStates | undefined;
@@ -361,10 +357,43 @@ bus.on((event) => {
 });
 // Background lookups filled sources in: library readers take their new titles.
 bus.on((event) => void refreshReaderTitles(event.workspaceId!), (event) => event.name === "library.sources.changed" && !!event.workspaceId);
-/** Documents' files: autosave, another app's changes, new documents' place (main/document-files.ts). */
-let documents: DocumentFiles;
-/** Decks being presented (main/slide-show.ts). */
-let slideShows: SlideShows;
+/** Office's main half (plugins/org.key.office/main) while it is on: the document engine, the
+ *  office actions, documents' files and slide shows. Turned off, documents stay on disk and in the
+ *  library, their tabs keep their place and say so, and what asks for the engine is told. */
+const office = () => appPlugins.service<OfficeMain>("org.key.office.main");
+const OFFICE_OFF = "Office is turned off in Settings › Plugins.";
+function needOffice(): OfficeMain {
+  const on = office();
+  if (!on) throw Error(OFFICE_OFF);
+  return on;
+}
+/** The document engine (key-office-host): off, it is not there and has nothing open. */
+const officeHost = {
+  available: () => office()?.host.available() ?? false,
+  running: () => office()?.host.running() ?? false,
+  isOpen: (doc: number) => office()?.host.isOpen(doc) ?? false,
+  recoverable: async () => (await office()?.host.recoverable()) ?? [],
+  closeDocument: (doc: number) => office()?.host.closeDocument(doc),
+  thumbnail: (path: string, edge: number) => needOffice().host.thumbnail(path, edge),
+  save: (doc: number, path?: string) => needOffice().host.save(doc, path),
+  invoke: (command: string, args: Record<string, unknown> = {}) => needOffice().host.invoke(command, args),
+  /** A document page's port: none while Office is off (its tab shows Turn on Office). */
+  connect: (contents: Electron.WebContents) => office()?.host.connect(contents),
+};
+/** The office actions (office-actions.ts): none while Office is off. */
+const officeActions = {
+  list: async (kind?: string) => (await office()?.actions.list(kind)) ?? [],
+  run: (name: string, params: Record<string, unknown>) => needOffice().actions.run(name, params),
+};
+/** Documents' files: autosave, another app's changes, new documents' place (document-files.ts).
+ *  Off, there is nothing of a document's in memory to save. */
+const documents = {
+  opened: async (view: DocumentView) => office()?.documents.opened(view),
+  closed: (viewId: string) => office()?.documents.closed(viewId),
+  closing: async (view: DocumentView): Promise<AutosaveResult> => (await office()?.documents.closing(view)) ?? { saved: false, reason: "closed" },
+  autosave: async (view: DocumentView, force = false): Promise<AutosaveResult> => (await office()?.documents.autosave(view, force)) ?? { saved: false, reason: "closed" },
+  savedAs: async (view: DocumentView) => office()?.documents.savedAs(view),
+};
 /** The workspaces window (main/launcher.ts); with it on, closing the last workspace window shows it. */
 let launcher: Launcher | undefined;
 const launcherMode = launcherEnabled();
@@ -2250,7 +2279,7 @@ async function closeViews(w: ShellWindow, ids: string[]): Promise<boolean> {
     const kind = nativeKinds[record.kind];
     if (kind && !(await kind.dispose(record))) return false;
     views.delete(viewId);
-    documents?.closed(viewId);
+    documents.closed(viewId);
     // A document a command made whose tab never showed it: no editor closes it (it saved above).
     const unshown = record.content?.section === "document" ? record.content.hostDoc : undefined;
     if (unshown !== undefined) officeHost.closeDocument(unshown);
@@ -2600,7 +2629,7 @@ function createShell(
         launcher?.show();
         refreshMenu();
         // No document is open any more: the engine goes (the next document starts it again).
-        void officeHost?.shutdown().catch(() => officeHost.close());
+        void office()?.host.shutdown().catch(() => office()?.host.close());
         return;
       }
       if (!liveShells().length) {
@@ -2883,6 +2912,7 @@ function formatOf(content: { path?: string; format?: OfficeKind } | undefined): 
  *  `anchor` (`heading:<slug>`, `bookmark:<name>`) or `text` is where it opens (a link or a
  *  search hit): the tab scrolls there once its editor is ready (renderer/office/reveal.ts). */
 function openDocument(w: ShellWindow, p: { path?: string; workspaceId?: string; template?: string; title?: string; anchor?: string; text?: string; recovered?: string; hostDoc?: number; format?: OfficeKind } = {}) {
+  if (!office()) throw Error(OFFICE_OFF);
   if (!officeHost.available()) throw Error("The document editor isn't built in this copy of Key (npm run build:backend).");
   const path = p.path ? resolve(String(p.path)) : undefined;
   if (path && !isDocumentPath(path)) throw Error(`Key can't edit ${basename(path)}`);
@@ -2933,6 +2963,61 @@ async function reopenUnsavedDocuments(w: ShellWindow) {
   for (const copy of copies) openDocument(w, { recovered: copy.id, format: copy.format, title: copy.format === "pptx" ? "Recovered presentation" : "Recovered document" });
   if (copies.length) notify("info", copies.length === 1 ? "Reopened a new document Key kept when it last closed unexpectedly" : `Reopened ${copies.length} new documents Key kept when it last closed unexpectedly`);
 }
+/** The File menu's New Document, New Presentation and Open Document…: while Office is on. */
+function officeFileItems(): Electron.MenuItemConstructorOptions[] {
+  return [
+    { label: "New Document", click: () => void Promise.resolve().then(() => openDocument(focusedShell())).catch((e) => emit("operation-error", String(e))) },
+    { label: "New Presentation", click: () => void Promise.resolve().then(() => openDocument(focusedShell(), { format: "pptx" })).catch((e) => emit("operation-error", String(e))) },
+    { label: "Open Document…", click: () => void chooseDocument(focusedShell()).catch((e) => emit("operation-error", String(e))) },
+  ];
+}
+/** The File menu's Print and Export entries for documents and decks: while Office is on. */
+function officePrintItems(): Electron.MenuItemConstructorOptions[] {
+  return [
+    {
+      // ⌘P is Open Quickly in Key; the editor's own ⌘P prints when it has the focus.
+      label: "Print Document…",
+      click: () => {
+        const w = focusedShell();
+        const view = views.get(activeViewId(w) ?? "");
+        if (view?.content?.section === "document") void printDocumentReporting(w, view);
+      },
+    },
+    {
+      label: "Print Presentation",
+      submenu: DECK_PRINTS.map((d) => ({
+        label: d.label,
+        click: () => {
+          const w = focusedShell();
+          const view = views.get(activeViewId(w) ?? "");
+          if (view?.content?.section === "document" && formatOf(view.content) === "pptx") void printDocumentReporting(w, view, d.print);
+        },
+      })),
+    },
+    {
+      label: "Export Document",
+      submenu: EXPORT_FORMATS.map((f) => ({
+        label: `${f.label}…`,
+        click: () => {
+          const w = focusedShell();
+          const view = views.get(activeViewId(w) ?? "");
+          if (view?.content?.section === "document" && formatOf(view.content) === "docx") void exportDocumentReporting(w, view, f.id ?? f.format);
+        },
+      })),
+    },
+    {
+      label: "Export Presentation",
+      submenu: PRESENTATION_EXPORT_FORMATS.map((f) => ({
+        label: `${f.label}…`,
+        click: () => {
+          const w = focusedShell();
+          const view = views.get(activeViewId(w) ?? "");
+          if (view?.content?.section === "document" && formatOf(view.content) === "pptx") void exportDocumentReporting(w, view, f.id ?? f.format);
+        },
+      })),
+    },
+  ];
+}
 /** Decks' and documents' first pages by file, size and change time (each is opened, drawn and closed). */
 const deckThumbnails = new Map<string, Promise<string | undefined>>();
 function deckThumbnail(path: string, edge: number): Promise<string | undefined> {
@@ -2973,7 +3058,7 @@ async function saveDocument(w: ShellWindow, view: OwnedView, saveAs = false): Pr
   const content = view.content;
   if (content?.section !== "document") return true;
   const doc = content.docId;
-  if (doc === undefined || !officeHost.isOpen(doc)) throw Error(`“${view.title}” is not open any more. Reopen it from its file.`);
+  if (doc === undefined || !officeHost.isOpen(doc)) throw Error(office() ? `“${view.title}” is not open any more. Reopen it from its file.` : OFFICE_OFF);
   let path = content.path;
   if (saveAs || !path || READ_ONLY_DOCUMENT.test(path)) {
     const deck = formatOf(content) === "pptx";
@@ -3033,7 +3118,7 @@ const exportFormats = (content: OwnedView["content"]) => (formatOf(content) === 
 async function exportDocument(w: ShellWindow, view: OwnedView, format: string): Promise<string | undefined> {
   const content = view.content;
   const doc = content?.docId;
-  if (content?.section !== "document" || doc === undefined || !officeHost.isOpen(doc)) throw Error(`“${view.title}” is not open any more. Reopen it from its file.`);
+  if (content?.section !== "document" || doc === undefined || !officeHost.isOpen(doc)) throw Error(office() ? `“${view.title}” is not open any more. Reopen it from its file.` : OFFICE_OFF);
   const kind = (exportFormats(content) as { format: string; label: string; id?: string; params?: Record<string, unknown> }[]).find((f) => (f.id ?? f.format) === format);
   if (!kind) throw Error(`Key can't export ${format} files`);
   format = kind.format;
@@ -3069,7 +3154,7 @@ const deckPrintOf = (p: Record<string, unknown>): DeckPrint => {
 async function printDocument(view: OwnedView, options: { pages?: string; range?: string } & DeckPrint = {}): Promise<boolean> {
   const content = view.content;
   const doc = content?.docId;
-  if (content?.section !== "document" || doc === undefined || !officeHost.isOpen(doc)) throw Error(`“${view.title}” is not open any more. Reopen it from its file.`);
+  if (content?.section !== "document" || doc === undefined || !officeHost.isOpen(doc)) throw Error(office() ? `“${view.title}” is not open any more. Reopen it from its file.` : OFFICE_OFF);
   const dir = await mkdtemp(join(tmpdir(), "key-print-"));
   try {
     const name = (content.path ? basename(content.path, extname(content.path)) : view.title || "Document").replace(/[\/:]+/g, " ").slice(0, 120) || "Document";
@@ -3174,7 +3259,7 @@ async function shareSheet(w: ShellWindow, p: Record<string, any>) {
       const view = views.get(String(document.viewId));
       const content = view?.content;
       const doc = content?.docId;
-      if (!view || content?.section !== "document" || doc === undefined || !officeHost.isOpen(doc)) throw Error(`“${view?.title ?? "The document"}” is not open any more`);
+      if (!view || content?.section !== "document" || doc === undefined || !officeHost.isOpen(doc)) throw Error(office() ? `“${view?.title ?? "The document"}” is not open any more` : OFFICE_OFF);
       const deck = formatOf(content) === "pptx";
       const base = content.path ? basename(content.path, extname(content.path)) : view.title.replace(/ •$/, "") || (deck ? "Untitled presentation" : "Untitled document");
       if (typeof document.format !== "string" && content.path && !READ_ONLY_DOCUMENT.test(content.path)) {
@@ -3203,7 +3288,7 @@ async function shareOfficeExport(w: ShellWindow, p: Record<string, unknown>) {
   const view = views.get(String(p.viewId));
   const content = view?.content;
   const doc = content?.docId;
-  if (!view || content?.section !== "document" || doc === undefined || !officeHost.isOpen(doc)) throw Error("This document is not open any more");
+  if (!view || content?.section !== "document" || doc === undefined || !officeHost.isOpen(doc)) throw Error(office() ? "This document is not open any more" : OFFICE_OFF);
   const base = content.path ? basename(content.path, extname(content.path)) : view.title.replace(/ •$/, "") || "Untitled document";
   const label = typeof p.label === "string" ? p.label : String(p.option);
   const chosen = await nativeServices().save(w.window, {
@@ -3228,7 +3313,7 @@ function documentSaved(doc: number, path: string, keepName = false) {
   const owner = shellOfView(view.id);
   if (owner) tabsChanged(owner);
   // What is on disk now is Key's own: later autosaves compare with it.
-  void documents?.savedAs(view).catch(() => undefined);
+  void documents.savedAs(view).catch(() => undefined);
 }
 async function saveDocumentReporting(w: ShellWindow, view: OwnedView, saveAs = false) {
   try {
@@ -3634,9 +3719,7 @@ function baseMenu() {
             accelerator: "CmdOrCtrl+O",
             click: () => void importSources(),
           },
-          { label: "New Document", click: () => void Promise.resolve().then(() => openDocument(focusedShell())).catch((e) => emit("operation-error", String(e))) },
-          { label: "New Presentation", click: () => void Promise.resolve().then(() => openDocument(focusedShell(), { format: "pptx" })).catch((e) => emit("operation-error", String(e))) },
-          { label: "Open Document…", click: () => void chooseDocument(focusedShell()).catch((e) => emit("operation-error", String(e))) },
+          ...(office() ? officeFileItems() : []),
           {
             label: "Save",
             accelerator: "CmdOrCtrl+S",
@@ -3659,48 +3742,7 @@ function baseMenu() {
           },
           // One Share for every tab (renderer/share): what the focused tab shows, or what is selected in it.
           { label: "Share…", accelerator: NATIVE_ACCELERATORS.share, click: () => emitTo(focusedShell(), "share", {}) },
-          {
-            // ⌘P is Open Quickly in Key; the editor's own ⌘P prints when it has the focus.
-            label: "Print Document…",
-            click: () => {
-              const w = focusedShell();
-              const view = views.get(activeViewId(w) ?? "");
-              if (view?.content?.section === "document") void printDocumentReporting(w, view);
-            },
-          },
-          {
-            label: "Print Presentation",
-            submenu: DECK_PRINTS.map((d) => ({
-              label: d.label,
-              click: () => {
-                const w = focusedShell();
-                const view = views.get(activeViewId(w) ?? "");
-                if (view?.content?.section === "document" && formatOf(view.content) === "pptx") void printDocumentReporting(w, view, d.print);
-              },
-            })),
-          },
-          {
-            label: "Export Document",
-            submenu: EXPORT_FORMATS.map((f) => ({
-              label: `${f.label}…`,
-              click: () => {
-                const w = focusedShell();
-                const view = views.get(activeViewId(w) ?? "");
-                if (view?.content?.section === "document" && formatOf(view.content) === "docx") void exportDocumentReporting(w, view, f.id ?? f.format);
-              },
-            })),
-          },
-          {
-            label: "Export Presentation",
-            submenu: PRESENTATION_EXPORT_FORMATS.map((f) => ({
-              label: `${f.label}…`,
-              click: () => {
-                const w = focusedShell();
-                const view = views.get(activeViewId(w) ?? "");
-                if (view?.content?.section === "document" && formatOf(view.content) === "pptx") void exportDocumentReporting(w, view, f.id ?? f.format);
-              },
-            })),
-          },
+          ...(office() ? officePrintItems() : []),
           {
             label: "Save Page to Library",
             accelerator: "CmdOrCtrl+D",
@@ -3866,9 +3908,8 @@ app.on("second-instance", () => {
   }
 });
 // Hosts still running for the workspaces window's sake (a summary) end with the app. The
-// document engine ends the clean way: its documents close (their recovery copies go) and it
-// exits by itself once it has written what it was writing; the app quits after.
-let officeStopped = false;
+// document engine ends with org.key.office (its stop, with the other plugins'): its documents
+// close (their recovery copies go) and it exits once it has written what it was writing.
 let pluginsStopped = false;
 let kernelStopped = false;
 let kernelClient: KernelClient | undefined;
@@ -3892,13 +3933,6 @@ app.on("will-quit", (event) => {
     return;
   }
   if (!liveShells().length) registry?.close();
-  if (officeStopped || !officeHost?.running()) return void officeHost?.close();
-  officeStopped = true;
-  event.preventDefault();
-  void officeHost
-    .shutdown({ final: true })
-    .catch(() => officeHost.close())
-    .finally(() => app.quit());
 });
 app.on("before-quit", () => {
   quitRequested = true;
@@ -3944,7 +3978,7 @@ else
           // A revoked API client: a live event, so the local API closes its streams.
           if (name === "client.revoked") { bus.live("client.revoked", result); return; }
           if (name !== "plugin.stateChanged") return;
-          void appPlugins.stateChanged(result as { id: string; state: string });
+          void appPlugins.stateChanged(result as { id: string; state: string }).then(() => { if ((result as { id?: string }).id === "org.key.office") refreshMenu(); });
           // Every window's shell shows or hides the plugin's contributions and actions.
           emit("plugin-state-changed", result);
           void pluginData.stateChanged(result as { id: string; state: string });
@@ -4014,23 +4048,6 @@ else
         // What a stopped host held on the ledger goes back to it.
         onHostClosed: (workspaceId) => schedulerBridge?.hostClosed(workspaceId),
       });
-      // The DOCX editor's engine, started with the first document (main/office-host.ts).
-      officeHost = new OfficeHost(process.env.KEY_OFFICE_HOST_EXECUTABLE, documentSaved, {
-        // Unsaved changes survive a crash of the engine or of Key (renderer/office/DocumentPane offers them back).
-        recoveryDir: join(app.getPath("userData"), "document-recovery"),
-        // One user dictionary for documents and decks (Add to Dictionary, File › Options › Proofing).
-        userDictionary: join(app.getPath("userData"), "custom-dictionary.txt"),
-        beforeClose: (doc) => documents.flush(doc),
-        // Key's spelling engine and options, and the browser's answers for the words it wants.
-        spellingEnv: () => spellingEnv(appSettings?.get().spelling ?? DEFAULT_SPELLING),
-        onProof: (name, result) => spelling?.hostEvent(name, result),
-        onStart: () => { appPlugins.officeHostStarted(); spelling?.hostStarted(); },
-        onOpened: (doc) => void spelling?.syncAutoCorrect([doc]),
-      });
-      officeActions = new OfficeActions({
-        office: (command, args) => officeHost.invoke(command, args),
-        library: (command, args, workspaceId) => registry.invoke(command, args, workspaceId),
-      });
       const notifyCommand = commandNotifications({ bus, followSharedFiles });
       const workspaceActions = new WorkspaceActions({ registry, refreshWorkspaces, launcherChanged: () => launcher?.changed() });
       actionCatalogue = new ActionCatalogueService({
@@ -4055,60 +4072,7 @@ else
           },
         }),
       });
-      documents = new DocumentFiles({
-        host: officeHost,
-        // The library's Documents folder; org.key.files' watcher follows it while it is on.
-        documentsFolder: async (workspaceId) => {
-          const folder = await registry.invoke<{ path: string }>("store_documents_folder", {}, workspaceId);
-          appPlugins.commandCompleted("store_documents_folder", {}, folder, workspaceId);
-          return folder.path;
-        },
-        fileId: async (workspaceId, path) => ((await registry.invoke<{ id?: string } | null>("store_document_file", { path }, workspaceId)) ?? undefined)?.id || undefined,
-        // A library source's file (opened from the library, a link or Finder) is that source.
-        sourceOf: async (workspaceId, path) => {
-          const source = await registry.invoke<{ id?: string; title?: string } | null>("store_document_source", { path }, workspaceId);
-          return source?.id ? { id: source.id, title: source.title ?? "" } : undefined;
-        },
-        // Read again for search and links; key-index waits until the writing pauses.
-        sourceSaved: (workspaceId, sourceId) =>
-          void registry.invoke("store_index_control", { action: "reindex", ids: [sourceId] }, workspaceId).catch(() => undefined),
-        fileMoved: async (workspaceId, from, to) => void (await registry.invoke("store_document_moved", { from, to }, workspaceId)),
-        changed: (view) => {
-          const owner = shellOfView(view.id);
-          if (owner) tabsChanged(owner);
-        },
-        moved: (view, path) => {
-          if (view.content?.docId !== undefined) documentSaved(view.content.docId, path, true);
-        },
-        tell: (view, message) => {
-          const owner = shellOfView(view.id);
-          if (owner) emitTo(owner, message.event, { viewId: message.viewId, change: message.change });
-        },
-        viewOf: (doc) => [...views.values()].find((v) => v.content?.section === "document" && v.content.docId === doc),
-      });
-      slideShows = new SlideShows({
-        load: async (window, hash) => {
-          if (process.env.ELECTRON_RENDERER_URL) await window.loadURL(`${process.env.ELECTRON_RENDERER_URL}#${hash}`);
-          else await window.loadFile(join(renderer, "index.html"), { hash });
-        },
-        webPreferences: WINDOW_OPTIONS.webPreferences,
-        // A rehearsal's times become the slides' timings (one undo step), and the show uses them.
-        keepTimings: async (doc, timings) => {
-          if (!officeHost.isOpen(doc)) return;
-          const commands = [
-            ...timings.filter((t) => Number.isSafeInteger(t.index) && t.index >= 0 && t.ms >= 0).map((t) => ({ id: "transition.timing", params: { index: t.index, after: Math.round(t.ms) } })),
-            { id: "show.setup", params: { useTimings: true } },
-          ];
-          const { result } = await officeHost.invoke("cmd.runSteps", { doc, label: "Rehearse Timings", commands });
-          const patch = (result as { patch?: unknown })?.patch;
-          if (patch) officeHost.sendPatch(doc, patch);
-        },
-        ended: (request, result) => {
-          const owner = shellOfView(request.viewId);
-          if (owner) emitTo(owner, "show-ended", { viewId: request.viewId, slide: result.slide });
-        },
-      });
-      if (testMode) (globalThis as { __keyShows?: () => unknown }).__keyShows = () => slideShows.list();
+      if (testMode) (globalThis as { __keyShows?: () => unknown }).__keyShows = () => office()?.shows.list() ?? [];
       // Third-party JS plugins: off unless the developer flag names packages (plugin-runtime/).
       const devFolders = devPluginFolders();
       // One gate for every sandboxed runtime: each takes the `<pluginId>.*` route for its own plugins.
@@ -4341,7 +4305,7 @@ else
       appSettings = new AppSettingsStore(join(app.getPath("userData"), "app-settings.json"));
       await appSettings.load();
       spelling = new SpellingService({
-        office: () => officeHost,
+        office: () => office()?.host,
         setting: () => appSettings.get().spelling,
         save: async (next) => (await appSettings.update({ spelling: next })).spelling,
         broadcast: (value) => emit("spelling-changed", value),
@@ -4450,6 +4414,63 @@ else
       } satisfies AiHostSeam);
       // Key's PDF finder, for packages' main parts (the review's bulk full-text finding).
       appPlugins.provideHost("org.key.web.findPdf", { findPdfFor: (args: Record<string, unknown>, workspaceId: string) => { if (!webSearchService) throw Error("Web search is not running"); return webSearchService.handle("web_find_pdf_for", args, workspaceId) as Promise<{ status: string; path?: string; url?: string }>; } });
+      // What org.key.office's main half (plugins/org.key.office/main/plugin.ts) is lent: the
+      // engine's binary and files, Key's spelling, the library, documents' tabs and windows.
+      appPlugins.provideHost("org.key.shell.documents", {
+        executable: process.env.KEY_OFFICE_HOST_EXECUTABLE,
+        // Unsaved changes survive a crash of the engine or of Key (ui/DocumentPane offers them back).
+        recoveryDir: join(app.getPath("userData"), "document-recovery"),
+        // One user dictionary for documents and decks (Add to Dictionary, File › Options › Proofing).
+        userDictionary: join(app.getPath("userData"), "custom-dictionary.txt"),
+        saved: documentSaved,
+        // Key's spelling engine and options, and the browser's answers for the words it wants.
+        spellingEnv: () => spellingEnv(appSettings?.get().spelling ?? DEFAULT_SPELLING),
+        onProof: (name, result) => spelling?.hostEvent(name, result),
+        onStart: () => { appPlugins.officeHostStarted(); spelling?.hostStarted(); },
+        onOpened: (doc) => void spelling?.syncAutoCorrect([doc]),
+        library: (command, args, workspaceId) => registry.invoke(command, args, workspaceId),
+        documents: {
+          // The library's Documents folder; org.key.files' watcher follows it while it is on.
+          documentsFolder: async (workspaceId) => {
+            const folder = await registry.invoke<{ path: string }>("store_documents_folder", {}, workspaceId);
+            appPlugins.commandCompleted("store_documents_folder", {}, folder, workspaceId);
+            return folder.path;
+          },
+          fileId: async (workspaceId, path) => ((await registry.invoke<{ id?: string } | null>("store_document_file", { path }, workspaceId)) ?? undefined)?.id || undefined,
+          // A library source's file (opened from the library, a link or Finder) is that source.
+          sourceOf: async (workspaceId, path) => {
+            const source = await registry.invoke<{ id?: string; title?: string } | null>("store_document_source", { path }, workspaceId);
+            return source?.id ? { id: source.id, title: source.title ?? "" } : undefined;
+          },
+          // Read again for search and links; key-index waits until the writing pauses.
+          sourceSaved: (workspaceId, sourceId) =>
+            void registry.invoke("store_index_control", { action: "reindex", ids: [sourceId] }, workspaceId).catch(() => undefined),
+          fileMoved: async (workspaceId, from, to) => void (await registry.invoke("store_document_moved", { from, to }, workspaceId)),
+          changed: (view) => {
+            const owner = shellOfView(view.id);
+            if (owner) tabsChanged(owner);
+          },
+          moved: (view, path) => {
+            if (view.content?.docId !== undefined) documentSaved(view.content.docId, path, true);
+          },
+          tell: (view, message) => {
+            const owner = shellOfView(view.id);
+            if (owner) emitTo(owner, message.event, { viewId: message.viewId, change: message.change });
+          },
+          viewOf: (doc) => [...views.values()].find((v) => v.content?.section === "document" && v.content.docId === doc),
+        },
+        shows: {
+          load: async (window, hash) => {
+            if (process.env.ELECTRON_RENDERER_URL) await window.loadURL(`${process.env.ELECTRON_RENDERER_URL}#${hash}`);
+            else await window.loadFile(join(renderer, "index.html"), { hash });
+          },
+          webPreferences: WINDOW_OPTIONS.webPreferences,
+          ended: (request, result) => {
+            const owner = shellOfView(request.viewId);
+            if (owner) emitTo(owner, "show-ended", { viewId: request.viewId, slide: result.slide });
+          },
+        },
+      } satisfies OfficeAppServices);
       await appPlugins.activate((id) => ({
         directory: join(app.getPath("userData"), "plugins", id), catalogue: actionCatalogue,
         workspaceExists: async (workspaceId) => (await registry.known()).some((workspace) => workspace.id === workspaceId),
@@ -4496,6 +4517,8 @@ else
         invoke: (workspaceId, command, args, options) => registry.invoke(command, args, workspaceId, options),
         shownWorkspaces: () => liveShells().map((shell) => shell.workspaceId),
       }));
+      // The File menu's document entries follow whether Office started.
+      refreshMenu();
       const stopActionReplies = registerRendererActionReplies(ipcMain, rendererActionRouter, sender => shellBySender(sender)?.window.id);
       app.once("will-quit", () => { stopActionReplies(); rendererActionRouter.dispose(); });
       ipcMain.handle(
@@ -5326,9 +5349,9 @@ else
             const view = views.get(String(p.viewId));
             const content = view?.content;
             if (!view || content?.section !== "document" || formatOf(content) !== "pptx" || content.docId === undefined || !officeHost.isOpen(content.docId))
-              throw Error("This presentation is not open any more.");
+              throw Error(office() ? "This presentation is not open any more." : OFFICE_OFF);
             const owner = shellOfView(view.id) ?? w;
-            await slideShows.start({
+            await needOffice().shows.start({
               owner: owner.window,
               viewId: view.id,
               doc: content.docId,
@@ -5693,7 +5716,7 @@ app.on("activate", () => {
 const givenFiles = new OpenFileQueue((path) => {
   const w = focusedShell();
   // A document opens in the editor; anything else joins the library.
-  if (w && isDocumentPath(path) && officeHost?.available()) {
+  if (w && isDocumentPath(path) && officeHost.available()) {
     try {
       openDocument(w, { path });
     } catch (e) {

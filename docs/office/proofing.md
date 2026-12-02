@@ -14,7 +14,7 @@ it is.
 
 | Part | Shared | DOCX | PPTX |
 |---|---|---|---|
-| Checker | `crates/key-office/kit/src/proof.rs`: Key's engine (`proof::Engine`): the browser's (`proof/browser.rs`, answers from Key's app), macOS's for every language (`proof/system.rs`), or, with no choice made, craft-proof with macOS for the languages it has no dictionary for | WordCraft's layout through its provider seam (`docx/src/spell.rs`); WordCraft draws the squiggles | The kit's `Proofer` worker (`pptx/src/spell.rs`); the UI draws the squiggles from `patch.proofing` |
+| Checker | `plugins/org.key.office/crates/key-office/kit/src/proof.rs`: Key's engine (`proof::Engine`): the browser's (`proof/browser.rs`, answers from Key's app), macOS's for every language (`proof/system.rs`), or, with no choice made, craft-proof with macOS for the languages it has no dictionary for | WordCraft's layout through its provider seam (`docx/src/spell.rs`); WordCraft draws the squiggles | The kit's `Proofer` worker (`pptx/src/spell.rs`); the UI draws the squiggles from `patch.proofing` |
 | Language list | `proof::LANGUAGES`, `proof.languages` | answered by `Core::dispatch` | answered by `spell::dispatch` |
 | User dictionary | `proof::learn` / `forget` / `set_user_dictionary_file`, `proof.dictionary`, file `KEY_OFFICE_USER_DICTIONARY` (Key: `userData/custom-dictionary.txt`) | each session's `user_dict_path` is the same file (`spell::prepare`) | `proof.learn`; DeckCraft's own `review.addToDictionary` is redirected to it |
 | Ignore All | `proof::ignore` plus `proof::on_ignore` hooks | `review.ignoreAll` also reaches the kit's list; the kit's reaches WordCraft's (`spell::install`, `spell::host_command`) | `proof.ignore` |

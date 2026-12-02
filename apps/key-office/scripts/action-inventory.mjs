@@ -47,7 +47,7 @@ async function files(directory) {
 }
 
 export async function inventory(root = repo) {
-  const roots = ['crates/key-desktop-host/src', 'crates/key-office/actions/src', 'apps/key-office/apps/key/src'];
+  const roots = ['crates/key-desktop-host/src', 'plugins/org.key.office/crates/key-office/actions/src', 'apps/key-office/apps/key/src'];
   const all = (await Promise.all(roots.map(path => files(resolve(root, path))))).flat().sort();
   const output = { version: 1, limitations: ['Static literal inventory, not a completeness claim.', 'Dynamic action names and computed command IDs require manual review.', 'Rust dispatch arms can repeat across modules; owner paths are retained.', 'Invocation counts are call sites, not runtime calls.', 'Action-named callbacks can be local UI adapters; inspect the recorded owner path.'], hostDispatch: [], officeDefinitions: [], calls: [], registrations: [] };
   for (const file of all) {
@@ -56,7 +56,7 @@ export async function inventory(root = repo) {
     if (file.endsWith('.rs')) {
       const { dispatch, office } = inspectRust(text, path);
       output.hostDispatch.push(...dispatch);
-      if (path.startsWith('crates/key-office/actions/')) output.officeDefinitions.push(...office);
+      if (path.startsWith('plugins/org.key.office/crates/key-office/actions/')) output.officeDefinitions.push(...office);
     } else {
       const { calls, registrations } = inspectTypeScript(text, path);
       output.calls.push(...calls); output.registrations.push(...registrations);

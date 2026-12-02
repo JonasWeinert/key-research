@@ -8,7 +8,7 @@
 import { Extension } from "@tiptap/core";
 import type { Editor } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
-import { citeHref as sharedCiteHref, citeParamItems } from "@key/office-kit/citations/model";
+import { citeHref as sharedCiteHref, citeParamItems } from "../../../../apps/key-office/apps/key/src/renderer/citation-model/model";
 import { citationMarks, citationUnit } from "./citation-unit";
 import { getRuntime } from "./runtime";
 import { itemFromHref } from "./types";

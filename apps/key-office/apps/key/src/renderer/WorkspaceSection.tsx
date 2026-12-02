@@ -20,7 +20,7 @@ import type { CanvasItems } from "../../../../../../plugins/org.key.canvas/ui/ap
 import { hasItemDrag, readItemDrag, setItemDrag } from "./item-links";
 import { sidebarClick } from "./sidebar-intent";
 import type { SidebarContext } from "./contributions/sidebar";
-import { isPresentationFile, openDocumentFile } from "./office/open";
+import { isPresentationFile, openDocumentFile } from "./open-file";
 import RenameField from "./RenameField";
 import { addDocuments, dragDocumentKind, dragHasFiles, dragPassedOn, dropFiles, onDragEnded, type FileTarget } from "./workspace-files";
 import { SHORTCUTS, clickSelection, isLinkedKey, nameProblem, rangeOf, treeCommand, typeAhead, type LinkedRows, type TreeHost } from "./tree-keys";
@@ -1034,6 +1034,8 @@ export function WorkspaceSidebar({ cx }: { cx: SidebarContext }) {
   // New page and New database are org.key.databases'; its pages stay listed while it is off
   // and open to "Databases is turned off" with Turn on Databases.
   const databasesOn = !!useSeam<DatabasePages>("org.key.databases.page");
+  // New and Open document: Office's (org.key.office), while it is on.
+  const officeOn = !!useSeam<object>("org.key.office.documents");
   const [canvases, setCanvases] = useState<{ id: string; title: string; updatedAt?: number }[]>([]);
   useEffect(() => {
     if (!workspaceId || !canvasSeam) return setCanvases([]);
@@ -1168,34 +1170,38 @@ export function WorkspaceSidebar({ cx }: { cx: SidebarContext }) {
                   Link a folder…
                 </button>
               )}
-              <hr />
-              <button
-                onClick={() => {
-                  setCreateMenu(false);
-                  task(() => shellUi.openDocument({ workspaceId }));
-                }}
-              >
-                <Icon name="fileDoc" />
-                New document
-              </button>
-              <button
-                onClick={() => {
-                  setCreateMenu(false);
-                  task(() => shellUi.openDocument({ workspaceId, format: "pptx" }));
-                }}
-              >
-                <Icon name="fileSlides" />
-                New presentation
-              </button>
-              <button
-                onClick={() => {
-                  setCreateMenu(false);
-                  task(() => shellUi.chooseDocument());
-                }}
-              >
-                <Icon name="folder" />
-                Open a document or presentation…
-              </button>
+              {officeOn && (
+                <>
+                  <hr />
+                  <button
+                    onClick={() => {
+                      setCreateMenu(false);
+                      task(() => shellUi.openDocument({ workspaceId }));
+                    }}
+                  >
+                    <Icon name="fileDoc" />
+                    New document
+                  </button>
+                  <button
+                    onClick={() => {
+                      setCreateMenu(false);
+                      task(() => shellUi.openDocument({ workspaceId, format: "pptx" }));
+                    }}
+                  >
+                    <Icon name="fileSlides" />
+                    New presentation
+                  </button>
+                  <button
+                    onClick={() => {
+                      setCreateMenu(false);
+                      task(() => shellUi.chooseDocument());
+                    }}
+                  >
+                    <Icon name="folder" />
+                    Open a document or presentation…
+                  </button>
+                </>
+              )}
             </div>
           )}
         </>

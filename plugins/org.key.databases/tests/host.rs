@@ -1,5 +1,5 @@
 // org.key.databases over a workspace host's real packages (docs/architecture/plugin-packages.md
-// §29, "Tests"): database commands reach the package through the host's plugin list; the host's
+// §31, "Tests"): database commands reach the package through the host's plugin list; the host's
 // own areas that show rows among other things (search everywhere, the link picker, an item's
 // links) ask it through the bridge (src/databases.rs); and while the plugin is off its commands
 // are refused, those areas go on without rows, the tables stay on disk, and turning it on brings

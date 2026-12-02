@@ -18,9 +18,9 @@ import { stale as registrationStale } from './plugin-packages.mjs';
 export const baselineFile = resolve(repo, 'apps/key-office/tools/layer-baseline.json');
 const RANK = { kernel: 0, shell: 1, core: 2, app: 3, user: 4 };
 const ALIASES = {
-  '@key/docx-ui': 'apps/key-office/packages/docx-ui/src/index.ts',
-  '@key/office-kit': 'apps/key-office/packages/office-kit/src/index.ts',
-  '@key/pptx-ui': 'apps/key-office/packages/pptx-ui/src/index.ts',
+  '@key/docx-ui': 'plugins/org.key.office/ui/docx-ui/src/index.ts',
+  '@key/office-kit': 'plugins/org.key.office/ui/office-kit/src/index.ts',
+  '@key/pptx-ui': 'plugins/org.key.office/ui/pptx-ui/src/index.ts',
   '@key/design-system': 'apps/key-office/packages/design-system/src/index.ts',
 };
 const IMPORT = /(?:import|export)\s[^'"]*?from\s*['"]([^'"]+)['"]|import\s*\(\s*['"]([^'"]+)['"]\s*\)|import\s+['"]([^'"]+)['"]/g;

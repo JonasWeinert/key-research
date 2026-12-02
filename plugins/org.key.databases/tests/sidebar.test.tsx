@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // The Workspace sidebar's create menu (the library's, WorkspaceSection.tsx) offers New page and
-// New database only while org.key.databases is on (plugin-packages.md §30): its seam
+// New database only while org.key.databases is on (plugin-packages.md §31): its seam
 // `org.key.databases.page` says so. Turning it back on brings them back without a reload.
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
