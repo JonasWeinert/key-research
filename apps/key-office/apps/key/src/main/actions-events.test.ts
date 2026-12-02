@@ -61,7 +61,9 @@ const desktopOnly = JSON.parse(readFileSync(new URL("../../../../../../crates/ke
 // The host lists its plugin packages' actions with its own (key-plugin): notes' `note.*` among them.
 const notes = JSON.parse(readFileSync(new URL("../../../../../../plugins/org.key.notes/manifest.json", import.meta.url), "utf8")) as { contributes: { actions: Record<string, unknown>[] } };
 const search = JSON.parse(readFileSync(new URL("../../../../../../plugins/org.key.search/manifest.json", import.meta.url), "utf8")) as { contributes: { actions: Record<string, unknown>[] } };
-const packaged = [...notes.contributes.actions, ...search.contributes.actions];
+// The library's (its properties among them) are org.key.library's manifest's.
+const library = JSON.parse(readFileSync(new URL("../../../../../../plugins/org.key.library/manifest.json", import.meta.url), "utf8")) as { contributes: { actions: Record<string, unknown>[] } };
+const packaged = [...notes.contributes.actions, ...search.contributes.actions, ...library.contributes.actions];
 const desktop = { ...desktopOnly, actions: [...desktopOnly.actions, ...packaged.map(a => ({ ...a, kinds: ["library"], contexts: ["workspace"], target: "desktop" }))] };
 it("uses the host's validated dispatch after success and keeps metadata out of public results", async () => {
   const transport = vi.fn(async (command: string): Promise<unknown> => command === "actions_list" ? desktop : { ok: true, result: { attribute: { name: "Stage" } }, dispatch: { command: "workspace_rename_attribute", args: { name: "Status", newName: "Stage" } } });
