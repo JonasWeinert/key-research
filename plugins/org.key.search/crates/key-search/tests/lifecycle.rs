@@ -126,3 +126,56 @@ fn without_the_hosts_seams_find_is_unavailable_and_indexing_reads_idle() {
     let activity = plugins.dispatch("search_index_activity", &Value::Null).unwrap().unwrap();
     assert_eq!((activity["busy"].as_bool(), activity["vectors"].as_i64()), (Some(false), Some(0)));
 }
+
+/// A host's `pdf.text` seam over PDFs that each hold one page of text.
+fn one_page_pdfs(text: &'static str) -> key_plugin::Service {
+    std::sync::Arc::new(move |method: &str, _args: &Value| {
+        let page = json!({"page": 0, "chars": text.chars().map(|c| json!({"value": c.to_string()})).collect::<Vec<_>>()});
+        Ok(match method {
+            "open" => json!({"id": "doc", "pages": 1}),
+            "page" => page,
+            "documentInfo" => json!({"title": null, "metadata": [], "pages": [page], "pageCount": 1}),
+            _ => Value::Null,
+        })
+    })
+}
+
+/// A PDF added while Search is off waits, unread and unidentified; turned on again, Search
+/// reads it and attaches the DOI it carries (which queues its metadata lookup).
+#[test]
+fn turned_on_again_search_catches_up_on_pdfs_added_while_it_was_off() {
+    no_model();
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path().join(".key")).unwrap();
+    let text = one_page_pdfs("Utility of a Deep-Learning Algorithm\nJAMA Cardiol. 2021;6(6):624-632. doi:10.1001/jamacardio.2021.0185");
+    let plugins = Plugins::new(vec![key_search::plugin()], Host::new(store.clone()).provide("pdf.text", text));
+    plugins.set_disabled(&["org.key.search".into()]);
+
+    let path = dir.path().join("jama.pdf");
+    std::fs::write(&path, "%PDF-1.7 jama").unwrap();
+    let input = serde_json::from_value(json!({"kind": "pdf", "title": "jama", "filePath": path, "indexStatus": "pending"})).unwrap();
+    let pdf = store.insert_source(input).unwrap();
+    // The host's wake while off is refused; nothing reads the PDF.
+    assert!(plugins.dispatch("search_index_wake", &Value::Null).unwrap().is_err());
+    std::thread::sleep(std::time::Duration::from_millis(500));
+    let waiting = store.source(&pdf.id).unwrap().unwrap();
+    assert_eq!((waiting.index_status.as_str(), waiting.field("doi")), ("pending", None));
+
+    // Turned on: the host wakes indexing (backend.rs, plugins_state), which starts it again.
+    plugins.set_disabled(&[]);
+    plugins.dispatch("search_index_wake", &Value::Null).unwrap().unwrap();
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    let read = loop {
+        let source = store.source(&pdf.id).unwrap().unwrap();
+        if source.index_status == "ready" || std::time::Instant::now() > deadline {
+            break source;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    };
+    assert_eq!(read.index_status, "ready");
+    assert_eq!(read.field("doi"), Some("10.1001/jamacardio.2021.0185"));
+    assert_eq!(read.field("enrichStatus"), Some("pending"), "its metadata lookup is queued");
+    let query: key_store::SearchQuery = serde_json::from_value(json!({"text": "Deep-Learning", "mode": "keyword"})).unwrap();
+    assert!(serde_json::to_string(&store.search(&query, None).unwrap()).unwrap().contains(&pdf.id));
+    plugins.stop_all();
+}

@@ -819,23 +819,26 @@ shapes, out of key-index); key-store's `note_links.rs`; key-plugin's `Plugins::s
 host's `search.rs` (`SearchIndex`, seams `pdf.text` and `library.search`); the library's
 `library.status.get` and `org.key.library.filters`; search's seams `.activity`, `.palette`,
 `.popup` (and `.find`, `.text` extended); the shell's `contributions/search.tsx`. Tests: key-search
-lifecycle 3, actions 4, host 2, `tests/disable.test.tsx` 3, the search tab in
-`plugin-off-view.test.tsx`; key-index 17 (2 fail as on main: enrichStatus), key-reflow 28.
+lifecycle 4, actions 4, host 2, `tests/disable.test.tsx` 3, the search tab in
+`plugin-off-view.test.tsx`; key-index 19, key-reflow 28.
 Layer baseline 174 → 143 (31 removed: every search entry, `key-desktop-host → key-embed`,
 `→ key-index`; none added); after merging main (154 there) 126.
 
 | Item | Status |
 |---|---|
-| `key-reflow` is a new kernel crate (reflow, reading mode's regions, web reflow, landing pages, HTML alignment, the `Layout` shapes): reading mode and saved pages need them while Search is off. It may belong to org.key.pdf later | decide |
-| A note's links (`note_links`, `parse_href`, the fences) are key-store's (`note_links.rs`), so links and backlinks are recorded while Search is off | decide |
-| The query engine and ranking (key-store `search.rs`, `find.rs`) and the passages, vectors and structure stay key-store's: media, notes, links, reflow and the library's pages share them. The package answers the commands over them | decide |
-| `key-processing`, `opendataloader-pdf-rs` and `key-semantic-search` (the older native pipeline: `semantic_*`, `preprocess_*`, `global_search` in `backend.rs`) stay in `crates/`, owned by search; their baseline entries stay. Retire or move them with that pipeline | decide |
-| While Search is off nothing is read: a PDF added meanwhile is not identified, looked up or analysed until Search is on again (the indexer did all three) | decide |
+| `key-reflow` is a new kernel crate (reflow, reading mode's regions, web reflow, landing pages, HTML alignment, the `Layout` shapes): reading mode and saved pages need them while Search is off (agreed: kernel for now) | done |
+| Follow-up: consider moving `key-reflow` to org.key.pdf | todo |
+| A note's links (`note_links`, `parse_href`, the fences) are key-store's (`note_links.rs`), so links and backlinks are recorded while Search is off | done |
+| The query engine and ranking (key-store `search.rs`, `find.rs`) and the passages, vectors and structure stay key-store's: media, notes, links, reflow and the library's pages share them. The package answers the commands over them | done |
+| `key-processing`, `opendataloader-pdf-rs` and `key-semantic-search` (the older native pipeline: `semantic_*`, `preprocess_*`, `global_search` in `backend.rs`) stay in `crates/`, owned by search; their baseline entries stay (agreed: kept as is) | done |
+| Follow-up: retire or move `key-processing`, `opendataloader-pdf-rs` and `key-semantic-search` with their pipeline; the user decides on deleting them | todo |
+| While Search is off nothing is read: a PDF added meanwhile is not identified, looked up or analysed until Search is on again, when it catches up on every one (`lifecycle.rs`, `turned_on_again_search_catches_up_on_pdfs_added_while_it_was_off`) | done |
 | The shell's status poll asks the library's `library.status.get` (new); `search.index.status` answers the same shape with indexing merged in | done |
-| ⌘P (Open quickly) and ⌘⇧F (Search everything) are search's while it is on and leave while off; ⌘K lists the commands only. The shell keeps the `quick-open` command (owned by the shell); `search` is owned by the package with its key in the manifest | decide |
+| ⌘P (Open quickly) and ⌘⇧F (Search everything) are search's while it is on and leave while off; ⌘K lists the commands only. The shell keeps the `quick-open` command (owned by the shell); `search` is owned by the package with its key in the manifest | done |
 | Main's raw `store_index_control` (reindex), `store_analysis_options`, `store_analysis` and `store_reanalyze` calls in `main/index.ts` stay raw; they are refused while off (the reader's analysis answers null). `shared/search-preview-model.ts` stays search-owned in `shared/` (main imports it; its baseline entry stays). A `main/plugin.ts` for search could take them | todo |
 | The `index` job wakes the indexer every 60 s; the indexer keeps its own 60 s wait as a fallback | done |
-| Tests: key-search `lifecycle.rs` 3, `actions.rs` 4, `tests/host.rs` 2 (one moved from the host's inbox test), `tests/disable.test.tsx` 3; `plugin-off-view.test.tsx` covers the search tab | done |
+| key-index's two identification tests (`a_pdf_without_a_doi_…`, `older_pdfs_are_identified_…`) were stale since key-store queues a title lookup for any source written with a title and an author (711291bf); they now cover that order | done |
+| Tests: key-search `lifecycle.rs` 4, `actions.rs` 4, `tests/host.rs` 2 (one moved from the host's inbox test), `tests/disable.test.tsx` 3; `plugin-off-view.test.tsx` covers the search tab | done |
 
 ## Verify with the user (signed in, real Chrome or real app)
 

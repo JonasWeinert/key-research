@@ -998,6 +998,6 @@ keeps its id, owned by search now).
   longer lit up (plain text), the note pickers and `[[` find nothing, indexing shows no progress,
   the library's search says why it did not finish, a reader shows no analysis. The index stays on
   disk, dormant; on again, all of it returns and indexing picks up where it was. Tests:
-  `crates/key-search/tests/lifecycle.rs` (3), `tests/actions.rs` (4), `tests/host.rs` (2, one
+  `crates/key-search/tests/lifecycle.rs` (4, one for the catch-up), `tests/actions.rs` (4), `tests/host.rs` (2, one
   moved from the host's inbox test), `tests/disable.test.tsx` (3) and the search tab's placeholder
   in `contributions/plugin-off-view.test.tsx`.

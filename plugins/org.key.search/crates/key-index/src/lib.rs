@@ -1460,14 +1460,22 @@ mod tests {
         assert_eq!(looked.field("doi"), None, "reference DOIs are not the document's");
         assert_eq!(looked.field("enrichStatus"), Some("pending"));
         assert_eq!(store.identification(&source.id).unwrap().unwrap().titles, vec!["Synthetic Scientific Paper About Things"]);
-        // Titled and authored by the user (or Zotero): no title search.
+        // Titled and dated by the user (or Zotero): identification queues no title search.
         let other = add_pdf(&store, dir.path(), "zotero item");
         let mut patch = serde_json::Map::new();
         patch.insert("title".into(), serde_json::json!("A curated title"));
-        patch.insert("creators".into(), serde_json::json!([{"family": "Doe"}]));
+        patch.insert("year".into(), serde_json::json!(2020));
         store.update_source(&other.id, &patch).unwrap();
         indexer.prepare(&other.id, &paper).unwrap();
         assert_eq!(store.source(&other.id).unwrap().unwrap().field("enrichStatus"), None);
+        // A title and an author of its own: the store looks it up by them when they are
+        // written (key_store's QUEUE_TITLE_LOOKUP), whatever identification finds.
+        let authored = add_pdf(&store, dir.path(), "authored item");
+        let mut patch = serde_json::Map::new();
+        patch.insert("title".into(), serde_json::json!("A curated title"));
+        patch.insert("creators".into(), serde_json::json!([{"family": "Doe"}]));
+        store.update_source(&authored.id, &patch).unwrap();
+        assert_eq!(store.source(&authored.id).unwrap().unwrap().field("enrichStatus"), Some("pending"));
     }
 
     /// A PDF already in the library, indexed before identification existed.
@@ -1499,7 +1507,12 @@ mod tests {
 
         // Without a DOI: looked up by its title, even with authors of its own; tried once.
         let paper = Paper("Synthetic Scientific Paper About Things\nPrior work established the first result", "References\n1. doi:10.1000/one");
+        // Written with a title and an author, it was queued for the store's title lookup; the
+        // backfill takes it once that found nothing.
         let curated = older_pdf(&store, dir.path(), "curated", serde_json::json!({"title": "A curated title", "creators": [{"family": "Doe"}]}));
+        assert_eq!(store.source(&curated.id).unwrap().unwrap().field("enrichStatus"), Some("pending"));
+        assert!(!indexer.backfill_identify(&paper), "not while its own lookup waits");
+        store.enrichment_failed(&curated.id, "not_found", "none", None).unwrap();
         assert!(indexer.backfill_identify(&paper));
         assert_eq!(store.source(&curated.id).unwrap().unwrap().field("enrichStatus"), Some("backfill"));
         assert_eq!(store.source(&curated.id).unwrap().unwrap().title(), "A curated title");
