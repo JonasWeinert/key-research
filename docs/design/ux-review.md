@@ -131,6 +131,9 @@ surfaces. Harness counts before and after batch B are in the tracker's batch B r
 | S6 leftovers | Fixed (B leftovers) | "Add from library" (picker and "how much" steps) and "Auto-add rules" use `SheetHeader`/`SheetFooter` with one primary; the picker hands Cancel and Add to the sheet's footer and its key hints to the footer's leading edge |
 | Home at a 207px pane | Fixed (B leftovers) | One column of compact tiles, the activity banner stacks its button under the text, the section head wraps. The literature database page no longer scrolls sideways at 207px in the harness (nothing to fix) |
 | Review narrow panes | Fixed (B leftovers) | Reader record header tools and the records bulk bar are `OverflowToolbar`s; stage and view controls shrink instead of overlapping; suggested criteria are a `ChipRow`. "Explain", "Columns" and "Stage" opening nothing did not reproduce at 20/33/50/w1440 in any preset: harness pairing, not the UI |
+| Note at a narrow pane | Fixed (B leftovers 2) | The harness-only sideways scroll was the Author row's hover-only "Add authors" text spilling past a fixed 150px property-name column; the harness pointer was still resting on that row after earlier overlay passes, a direct check had no hover. Property names give way below 520px, creator names wrap, the note heading and properties take the narrow gutter |
+| Panes below 240px | Fixed (B leftovers 2) | A pane minimum instead of 145px layouts: `layoutGroups` never lays a group out narrower than `MIN_GROUP_WIDTH` (240px, or an equal share when the window cannot fit that), taking the difference from the other groups; stored split shares are unchanged |
+| "Add from library" step heights | Fixed (B leftovers 2) | The picker and "how much" steps carry their own `data-modal-view`, so each sizes to its content |
 | P2-5 – P2-8, P2-11, P2-12, P2-15 – P2-18 | Open | Not in batch B's scope |
 
 ## Systemic causes
