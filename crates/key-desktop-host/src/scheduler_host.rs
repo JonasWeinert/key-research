@@ -403,9 +403,11 @@ mod tests {
         for command in ["file_text_read", "file_text_save", "file_terminal_poll", "file_run", "store_linked_sync", "store_linked_folders", "store_linked_open_pdf"] {
             assert_eq!(plugin_for_command(command), Some("org.key.files"), "{command}");
         }
-        for command in ["store_file_naming", "store_file_rename_apply", "store_file_mirror", "store_file_mirror_run", "workspace_scan_linked_folder"] {
+        for command in ["store_file_naming", "store_file_rename_apply", "store_file_mirror", "store_file_mirror_run"] {
             assert_eq!(plugin_for_command(command), Some("org.key.library"), "{command}");
         }
+        // Project folders are the kernel's (plugin-packages.md §32): their scan is no plugin's work.
+        assert_eq!(plugin_for_command("workspace_scan_linked_folder"), None);
         // A note's pasted image is the notes' own, not Media's.
         assert_eq!(plugin_for_command("store_note_image_save"), Some("org.key.notes"));
         assert_eq!(plugin_for_command("store_sources"), Some("org.key.library"));
