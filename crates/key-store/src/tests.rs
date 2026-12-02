@@ -50,6 +50,32 @@ fn stores_bibliographic_fields_properties_and_collections() {
 }
 
 #[test]
+fn quoted_phrases_rank_passages_that_have_them_as_written_first() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    let unit_text = store.insert_source(input(json!({"kind": "pdf", "title": "Ward outcomes"}))).unwrap();
+    let scattered = store.insert_source(input(json!({"kind": "pdf", "title": "Care homes"}))).unwrap();
+    store
+        .replace_chunks(&unit_text.id, &[ChunkInput { page: Some(1), text: "Patients in the intensive care unit were followed.".into(), embedding: Some(unit(0)), ..Default::default() }])
+        .unwrap();
+    store
+        .replace_chunks(&scattered.id, &[ChunkInput { page: Some(1), text: "Intensive training helps every care home unit.".into(), embedding: Some(unit(1)), ..Default::default() }])
+        .unwrap();
+    // Unquoted, the query vector next to the scattered words wins; quoted, the passage with
+    // the phrase comes first, and the other still follows.
+    let loose = store.search(&SearchQuery { text: "intensive care unit".into(), ..Default::default() }, Some(&unit(1))).unwrap();
+    assert_eq!(loose.hits[0].source_id, scattered.id);
+    for vector in [None, Some(unit(1))] {
+        let exact = store.search(&SearchQuery { text: "\"intensive care unit\"".into(), ..Default::default() }, vector.as_deref()).unwrap();
+        assert_eq!(exact.hits.iter().map(|h| h.source_id.as_str()).collect::<Vec<_>>(), [unit_text.id.as_str(), scattered.id.as_str()]);
+    }
+    // Function words count inside quotes; an unclosed quote is plain words.
+    assert_eq!(fts_phrases("\"time on the ground\" gait"), Some("\"time on the ground\"".into()));
+    assert_eq!(fts_phrases("\"a\" and \"b c\""), Some("\"a\" AND \"b c\"".into()));
+    assert_eq!(fts_phrases("open \"quote"), None);
+}
+
+#[test]
 fn hybrid_search_fuses_keyword_and_vector_passages() {
     let dir = tempfile::tempdir().unwrap();
     let store = Store::open(dir.path()).unwrap();

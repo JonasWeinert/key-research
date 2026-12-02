@@ -2,7 +2,7 @@
 // with reciprocal-rank fusion, then grouped into one hit per source. Each hit carries
 // the source itself, the metadata fields that matched and its best passages, including
 // those of its notes. Standalone notes are ranked the same way and returned beside them.
-use crate::{ListQuery, Result, Source, e, fts_any, fts_any_prefix, read_source, select_sources, vector_blob, where_clause};
+use crate::{ListQuery, Result, Source, e, fts_any, fts_any_prefix, fts_phrases, read_source, select_sources, vector_blob, where_clause};
 use rusqlite::{Connection, OptionalExtension, params_from_iter, types::Value};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -12,6 +12,8 @@ const RRF_K: f64 = 60.0;
 /// Passages found only by meaning must be at least this close (cosine distance). Measured on
 /// a 4,400-item library: relevant passages sit below 0.26, unrelated queries never reach 0.30.
 const MAX_SEMANTIC_DISTANCE: f64 = 0.27;
+/// What a passage with a quoted phrase as written gains: more than any fused rank gives.
+const PHRASE_LIFT: f64 = 0.05;
 /// sources_fts columns shown as field matches, by index. The title is always on screen.
 const FIELDS: [(usize, &str); 6] = [(1, "creators"), (2, "container"), (3, "abstract"), (4, "tags"), (5, "notes"), (6, "identifiers")];
 
@@ -168,8 +170,33 @@ pub(crate) fn run(db: &Connection, query: &SearchQuery, vector: Option<&[f32]>) 
     let mut chunks: HashMap<i64, Candidate> = HashMap::new();
     let mut keyword_passages = 0;
     let mut semantic_passages = 0;
+    // Quoted phrases rank the passages that have them as written first; the words still find
+    // the rest (a phrase broken across a line or a hyphen, or said another way).
+    let phrases = fts_phrases(&query.text);
 
     if mode != "semantic" {
+        if let Some(phrase) = &phrases {
+            let mut args: Vec<Value> = vec![Value::Text(phrase.clone())];
+            args.extend(values.iter().cloned());
+            let mut statement = db
+                .prepare(&format!(
+                    "SELECT c.id, coalesce(c.source_id, n.source_id), c.note_id, snippet(chunks_fts, 0, '[[', ']]', '…', 28), c.file_id, c.embedded
+                     FROM chunks_fts JOIN chunks c ON c.id = chunks_fts.rowid LEFT JOIN notes n ON n.id = c.note_id
+                     WHERE chunks_fts MATCH ?1 AND {owned}
+                     ORDER BY bm25(chunks_fts) LIMIT {CANDIDATES}"
+                ))
+                .map_err(e)?;
+            let rows = statement
+                .query_map(params_from_iter(args.iter()), |r| {
+                    Ok((r.get::<_, i64>(0)?, owner(r.get(1)?, r.get(2)?, r.get(4)?), r.get::<_, String>(3)?, r.get::<_, bool>(5)?))
+                })
+                .map_err(e)?;
+            for (rank, row) in rows.enumerate() {
+                let (id, owner, snippet, embedded) = row.map_err(e)?;
+                // Above any passage that has the words only.
+                chunks.insert(id, Candidate { owner, score: PHRASE_LIFT + 1.0 / (RRF_K + rank as f64 + 1.0), snippet: Some(snippet), unembedded: !embedded });
+            }
+        }
         if let Some(phrase) = fts_any(&query.text) {
             let mut args: Vec<Value> = vec![Value::Text(phrase)];
             args.extend(values.iter().cloned());
@@ -189,7 +216,11 @@ pub(crate) fn run(db: &Connection, query: &SearchQuery, vector: Option<&[f32]>) 
             for (rank, row) in rows.enumerate() {
                 let (id, owner, snippet, embedded) = row.map_err(e)?;
                 keyword_passages += 1;
-                chunks.insert(id, Candidate { owner, score: 1.0 / (RRF_K + rank as f64 + 1.0), snippet: Some(snippet), unembedded: !embedded });
+                let score = 1.0 / (RRF_K + rank as f64 + 1.0);
+                chunks
+                    .entry(id)
+                    .and_modify(|c| c.score += score)
+                    .or_insert(Candidate { owner, score, snippet: Some(snippet), unembedded: !embedded });
             }
         }
     }

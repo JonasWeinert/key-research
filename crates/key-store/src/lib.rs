@@ -1918,6 +1918,23 @@ pub(crate) fn fts_any(text: &str) -> Option<String> {
     fts_any_prefix(text, 4)
 }
 
+/// The query's quoted phrases (`"intensive care unit"`), each matched as its words in that
+/// order (an FTS5 phrase, function words included), all of them required. None without a
+/// closed pair of quotes.
+pub(crate) fn fts_phrases(text: &str) -> Option<String> {
+    let parts: Vec<&str> = text.split('"').collect();
+    let phrases: Vec<String> = parts
+        .iter()
+        .enumerate()
+        // Odd parts are inside quotes when a closing quote follows.
+        .filter(|(i, _)| i % 2 == 1 && *i + 1 < parts.len())
+        .map(|(_, part)| part.split(|c: char| !c.is_alphanumeric()).filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" "))
+        .filter(|phrase| !phrase.is_empty())
+        .map(|phrase| format!("\"{phrase}\""))
+        .collect();
+    (!phrases.is_empty()).then(|| phrases.join(" AND "))
+}
+
 /// Any word matches; the last one also as a prefix once it has `min_prefix` characters.
 pub(crate) fn fts_any_prefix(text: &str, min_prefix: usize) -> Option<String> {
     let words = words(text);
