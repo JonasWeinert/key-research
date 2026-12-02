@@ -60,6 +60,29 @@ it("keeps named-source reading status menus and explicit automatic reset", async
   expect(actions.filter((a) => a.name === "library.reading.set").at(-1)?.params).toEqual({ ids: ["a"], status: null, workspaceId });
 });
 
+it("hangs the status menu from its button, wherever the button is drawn", async () => {
+  // A narrow split: nothing answers at the button's corner (jsdom has no hit testing at all),
+  // so a menu placed by coordinates would have nothing to hang from. The window is 1024×768.
+  const html = document.documentElement;
+  Object.defineProperty(html, "clientWidth", { value: 1024, configurable: true });
+  Object.defineProperty(html, "clientHeight", { value: 768, configurable: true });
+  await act(async () => root.render(<ReadingStatusControl invoke={invoke} workspaceId={workspaceId} ids={["a"]} status="unread" />));
+  const trigger = button("Reading status: Unread");
+  trigger.getBoundingClientRect = () => new DOMRect(600, 100, 80, 22);
+  await click("Reading status: Unread");
+  const menu = document.querySelector<HTMLElement>('[role=menu][aria-label="Reading status"]')!;
+  expect(menu).toBeTruthy();
+  expect(menu.hasAttribute("data-floating")).toBe(true);
+  expect(trigger.getAttribute("aria-expanded")).toBe("true");
+  await settle();
+  // Under the button (bottom-start, 4px gap), not at a remembered point.
+  expect(menu.style.position).toBe("fixed");
+  expect(menu.style.top).toBe("126px");
+  expect(menu.style.left).toBe("600px");
+  delete (html as { clientWidth?: number }).clientWidth;
+  delete (html as { clientHeight?: number }).clientHeight;
+});
+
 it("summarises a source's reading under its title, and nothing for a source never opened", async () => {
   reading = { status: "reading", manual: false, pagesRead: 4, pageCount: 10, openedAt: Date.now() };
   await act(async () => root.render(<SourceSummary invoke={invoke} workspaceId={workspaceId} sourceId="a" />));
