@@ -24,8 +24,9 @@ half = { version = "2", optional = true }
 libc = "=0.2.186"
 libloading = "=0.9.0"
 lopdf = "=0.42.0"
-# Exactly rc.12: later release candidates changed `Session::builder` (every workspace that
-# links this crate resolves its own lockfile).
+# Pinned to exactly rc.12 (revisit on ort 2.0 final): rc.15 made `Session::builder` take an
+# `&Environment`, so a workspace resolving its own lockfile to a later release candidate fails to
+# build onnx_layout.rs. Every workspace that links this crate resolves its own lockfile.
 ort = { version = "=2.0.0-rc.12", features = ["download-binaries", "half"], optional = true }
 regex = "1"
 roxmltree = { version = "0.20", optional = true }
