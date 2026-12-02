@@ -168,6 +168,13 @@ pub fn library_events() -> Service {
             crate::events::library_changed();
             Ok(Json::Null)
         }
+        // The change generation (a view compares it to know its snapshot is current).
+        "generation" => Ok(json!(crate::events::generation())),
+        // A database committed a change: open views of it refresh (`database-changed`).
+        "databaseChanged" => {
+            crate::events::database_changed(text(_args, "databaseId")?, _args["revision"].as_i64().unwrap_or(0));
+            Ok(Json::Null)
+        }
         other => Err(missing("library.events", other)),
     })
 }
@@ -260,23 +267,33 @@ pub fn library_import(store: key_store::Store, root: std::path::PathBuf, indexer
     })
 }
 
-pub fn library_databases(databases: super::user_database::Lifecycle, store: key_store::Store, library: key_library::Library) -> Service {
+/// `library.records`: the workspace's records (pages and databases) for org.key.databases, whose
+/// databases are records of the library (`kind: "database"`): read one (`get`), save one
+/// (`save`), several by id (`byId`, visible ones; `fullById` with properties and body), find
+/// titles (`titles`) and delete a table database's record (`deleteTable`).
+pub fn library_records(library: key_library::Library) -> Service {
+    fn out<T: serde::Serialize>(value: T) -> Result<Json, ServiceError> {
+        serde_json::to_value(value).map_err(|e| ServiceError::from(e.to_string()))
+    }
+    fn ids(args: &Json) -> Result<Vec<String>, ServiceError> {
+        serde_json::from_value(args["ids"].clone()).map_err(|e| ServiceError::from(e.to_string()))
+    }
     Arc::new(move |method: &str, args: &Json| match method {
-        "create" => {
-            let schema: key_store::databases::Schema = serde_json::from_value(args["schema"].clone()).map_err(|e| ServiceError::from(e.to_string()))?;
-            schema.validate().map_err(ServiceError::from)?;
-            let record = databases.create(&store, &library, text(args, "title")?)?;
-            store.save_database_schema(&record.id, &schema).map_err(ServiceError::from)?;
-            Ok(json!({ "id": record.id }))
+        "get" => out(library.workspace_record(text(args, "id")?)?),
+        "save" => {
+            let id = args["id"].as_str();
+            let revision = args["expectedRevision"].as_i64();
+            out(library.save_record(id, text(args, "kind")?, args["title"].as_str().unwrap_or_default(), &args["properties"], args["body"].as_str().unwrap_or_default(), revision)?)
         }
-        "apply" => {
-            let id = text(args, "id")?;
-            let ops: Vec<key_store::databases::DatabaseOp> = serde_json::from_value(args["ops"].clone()).map_err(|e| ServiceError::from(e.to_string()))?;
-            let revision = store.database(id).map_err(ServiceError::from)?.ok_or_else(|| ServiceError::from(format!("No database {id}")))?.revision;
-            let result = databases.apply_by(&store, &library, id, revision, &ops, args["actor"].as_str())?;
-            serde_json::to_value(result).map_err(|e| ServiceError::from(e.to_string()))
+        "byId" => out(library.records_by_id(&ids(args)?)?),
+        "fullById" => out(library.full_records_by_id(&ids(args)?, args["includeBody"].as_bool().unwrap_or(false))?),
+        "titles" => {
+            let limit = args["limit"].as_u64().unwrap_or(500) as usize;
+            let offset = args["offset"].as_u64().unwrap_or(0) as usize;
+            out(library.record_titles(args["text"].as_str().unwrap_or_default(), limit, offset)?)
         }
-        other => Err(missing("library.databases", other)),
+        "deleteTable" => out(library.delete_table_record(text(args, "id")?)?),
+        other => Err(missing("library.records", other)),
     })
 }
 
@@ -306,6 +323,11 @@ pub fn scheduler_jobs() -> Service {
             }
             // A package's own manifest job, now (the scheduler's `scheduler.job.run`, as it).
             "runNow" => Ok(json!({ "asked": super::scheduler_host::run_job_now(text(args, "plugin")?, text(args, "job")?) })),
+            // A database tab's residency (shown, warm, put away), for the ledger.
+            "residency" => {
+                super::scheduler_host::database_residency(text(args, "target")?, text(args, "state")?);
+                Ok(Json::Null)
+            }
             "finish" => {
                 let ticket = args.get("ticket").and_then(Json::as_u64).ok_or_else(|| ServiceError::from("Name the job's ticket".to_string()))?;
                 Ok(json!({ "finished": super::scheduler_host::finish_job(ticket, args.get("ok").and_then(Json::as_bool).unwrap_or(true)) }))

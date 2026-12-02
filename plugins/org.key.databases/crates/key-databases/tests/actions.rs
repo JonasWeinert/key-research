@@ -1,19 +1,40 @@
-use key_actions::{ErrorCode, desktop_catalogue, desktop_routes, prepare};
+//! Databases' typed actions (moved from key-actions' databases.rs): each prepares its host
+//! command with the arguments the command always took, checked against the manifest.
+use key_plugin::{Host, Plugins, Store};
 use serde_json::{Value, json};
 
+fn plugins() -> (tempfile::TempDir, Plugins) {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    (dir, Plugins::new(vec![key_databases::plugin()], Host::new(store)))
+}
+
+fn prepare(name: &str, params: Value) -> Result<(String, Value), String> {
+    let (_dir, plugins) = plugins();
+    match plugins.prepare(name, params) {
+        Some(Ok(call)) => {
+            assert_eq!(call.workspace_id, "one");
+            Ok((call.command.to_string(), call.args))
+        }
+        Some(Err(e)) => Err(format!("{e:?}")),
+        None => Err(format!("{name} is not the package's")),
+    }
+}
 fn prepared(name: &str, args: Value) -> (String, Value) {
     let mut params = args.clone();
     params["workspaceId"] = json!("one");
-    let call = prepare(name, params).unwrap_or_else(|e| panic!("{name}: {}", e.message));
-    assert_eq!(call.workspace_id, "one");
-    (call.command.to_string(), call.args)
+    prepare(name, params).unwrap_or_else(|e| panic!("{name}: {e}"))
 }
 fn rejected(name: &str, args: Value) -> String {
     let mut params = args;
     params["workspaceId"] = json!("one");
-    let error = prepare(name, params).expect_err(name);
-    assert_eq!(error.code, ErrorCode::InvalidParams, "{name}");
-    error.message
+    prepare(name, params).expect_err(name)
+}
+fn specs() -> Vec<Value> {
+    key_databases::plugin().specs()
+}
+fn route(name: &str) -> &'static str {
+    key_databases::plugin().actions.iter().find(|(a, _)| *a == name).map(|(_, c)| *c).unwrap()
 }
 
 #[test]
@@ -41,14 +62,11 @@ fn database_actions_prepare_exact_existing_commands_and_arguments() {
         ("database.formula.previewRows", json!({"databaseId":"db","formula":"1","rowIds":["r"],"limit":6})),
         ("database.formula.previewRows", json!({"databaseId":"db","formula":"1","limit":6})),
         ("database.rollupFields", json!({"databaseId":"db","relation":"$subitems"})),
-        ("scheduler.residency.set", json!({"databaseId":"db","state":"putAway"})),
-        ("scheduler.residency.set", json!({"databaseId":"db","state":"shown"})),
     ] {
         let (command, prepared_args) = prepared(name, args.clone());
         let tail = match name {
             "database.formula.check" => "formulaCheck",
             "database.formula.previewRows" => "formulaPreview",
-            "scheduler.residency.set" => "residency",
             other => other.trim_start_matches("database."),
         };
         let snake: String = tail.chars().flat_map(|c| if c.is_ascii_uppercase() { vec!['_', c.to_ascii_lowercase()] } else { vec![c] }).collect();
@@ -112,7 +130,6 @@ fn database_actions_reject_open_envelopes_unknown_ops_and_wrong_types() {
         ("database.resolve", json!({"refs":[{"kind":"source"}]})),
         ("database.resolve", json!({"refs":[{"kind":"source","id":"s","title":"x"}]})),
         ("database.operators", json!({"types":"number"})),
-        ("scheduler.residency.set", json!({"databaseId":"db","state":"hidden"})),
         ("database.apply", json!({"databaseId":"db","ops":[]})),
         ("database.apply", json!({"databaseId":"db","baseRevision":1,"ops":[{"type":"rename"}]})),
         ("database.apply", json!({"databaseId":"db","baseRevision":1,"ops":[{"type":"deleteRow","rowId":"r","force":true}]})),
@@ -124,29 +141,30 @@ fn database_actions_reject_open_envelopes_unknown_ops_and_wrong_types() {
         rejected(name, args);
     }
     for name in ["database.open", "database.apply"] {
-        let error = prepare(name, json!({"workspaceId":"all","databaseId":"db","baseRevision":1,"ops":[]})).unwrap_err();
-        assert_eq!(error.code, ErrorCode::InvalidParams);
+        assert!(prepare(name, json!({"workspaceId":"all","databaseId":"db","baseRevision":1,"ops":[]})).is_err(), "{name}");
     }
 }
 
 #[test]
 fn database_specs_are_explicit_closed_and_routed_to_their_handlers() {
-    let catalogue = desktop_catalogue();
-    let routes = desktop_routes();
-    let database: Vec<_> = catalogue.actions.iter().filter(|a| routes[&a.name].starts_with("store_database_")).collect();
-    assert_eq!(database.len(), 21);
-    let writes: Vec<&str> = database.iter().filter(|a| a.mutates).map(|a| a.name.as_str()).collect();
-    assert_eq!(writes, ["database.create", "database.delete", "database.apply", "database.addMatching", "database.removeAutoAdd"]);
+    let specs = specs();
+    let database: Vec<_> = specs.iter().filter(|a| route(a["name"].as_str().unwrap()).starts_with("store_database_")).collect();
+    // The 20 that were key-actions' (the residency stayed the kernel's), and the daily sweep.
+    assert_eq!(database.len(), 20 + 1);
+    let writes: Vec<&str> = database.iter().filter(|a| a["mutates"] == true).map(|a| a["name"].as_str().unwrap()).collect();
+    assert_eq!(writes, ["database.create", "database.delete", "database.apply", "database.addMatching", "database.removeAutoAdd", "database.sweep"]);
+    let destructive: Vec<&str> = specs.iter().filter(|a| a["destructive"] == true).map(|a| a["name"].as_str().unwrap()).collect();
+    assert_eq!(destructive, ["database.delete"]);
     for spec in database {
-        assert_eq!(spec.params["additionalProperties"], false, "{}", spec.name);
-        assert!(spec.params["required"].as_array().unwrap().contains(&json!("workspaceId")));
-        assert!(routes[&spec.name].starts_with("store_database_"), "{}", spec.name);
-        if let Some(view) = spec.params["properties"].get("view") {
-            assert_eq!(view["additionalProperties"], false, "{}", spec.name);
+        let name = spec["name"].as_str().unwrap();
+        assert_eq!(spec["params"]["additionalProperties"], false, "{name}");
+        assert!(spec["params"]["required"].as_array().unwrap().contains(&json!("workspaceId")));
+        if let Some(view) = spec["params"]["properties"].get("view") {
+            assert_eq!(view["additionalProperties"], false, "{name}");
         }
     }
-    let apply = catalogue.actions.iter().find(|a| a.name == "database.apply").unwrap();
-    let variants = apply.params["properties"]["ops"]["items"]["oneOf"].as_array().unwrap();
+    let apply = specs.iter().find(|a| a["name"] == "database.apply").unwrap();
+    let variants = apply["params"]["properties"]["ops"]["items"]["oneOf"].as_array().unwrap();
     assert_eq!(variants.len(), 17);
     for variant in variants {
         assert_eq!(variant["additionalProperties"], false);
@@ -173,8 +191,8 @@ fn database_ux_actions_route_links_item_views_and_bulk_adds() {
     rejected("database.addMatching", json!({"databaseId":"db","kind":"record"}));
     rejected("library.item.view", json!({"item":{"kind":"tag"}}));
     rejected("database.apply", json!({"databaseId":"db","baseRevision":3,"ops":[{"type":"setCellLinks","rowId":"r","columnId":"c"}]}));
-    let catalogue = desktop_catalogue();
+    let specs = specs();
     for name in ["library.item.view", "database.addChoices", "database.addMatching", "database.autoAddRules", "database.removeAutoAdd"] {
-        assert!(catalogue.actions.iter().any(|a| a.name == name), "{name}");
+        assert!(specs.iter().any(|a| a["name"] == name), "{name}");
     }
 }

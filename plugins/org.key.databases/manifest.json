@@ -1,0 +1,2084 @@
+{
+  "manifestVersion": 1,
+  "id": "org.key.databases",
+  "name": "Databases",
+  "version": "0.1.0",
+  "publisher": {
+    "id": "org.key",
+    "name": "Key"
+  },
+  "description": "Databases: tables with views, relations, sub-items, lookups, rollups and row formulas, and the item view.",
+  "license": "LicenseRef-Key",
+  "layer": "core",
+  "keyApi": "^0.1",
+  "runtime": {
+    "kind": "rust",
+    "crate": "key-databases"
+  },
+  "contributes": {
+    "actions": [
+      {
+        "name": "database.create",
+        "title": "Create a database",
+        "description": "Create an empty table database with the given title (a Title column and one table view) and return its workspace record.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "title": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "title"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "database.open",
+        "title": "Open a database",
+        "description": "Read an explicit database's schema (columns with formula result types, title and done columns, saved views), revision and row count.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "databaseId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "databaseId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "properties": {
+            "revision": {
+              "type": "integer"
+            },
+            "rowCount": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "schema": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "schema",
+            "revision",
+            "rowCount"
+          ],
+          "type": "object"
+        }
+      },
+      {
+        "name": "database.delete",
+        "title": "Delete a database",
+        "description": "Delete an explicit database with its rows and record. Returns whether it existed.",
+        "mutates": true,
+        "destructive": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "databaseId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "databaseId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "boolean"
+        }
+      },
+      {
+        "name": "database.window",
+        "title": "Read a window of rows",
+        "description": "Read rows offset..offset+limit of a database as the view spec filters, sorts, groups, searches and nests them, with group counts and resolved references. group reads that one group's rows instead.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "databaseId": {
+              "type": "string"
+            },
+            "group": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "limit": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "offset": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "view": {
+              "additionalProperties": false,
+              "properties": {
+                "collapsedRows": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": [
+                    "array",
+                    "null"
+                  ]
+                },
+                "filter": {
+                  "description": "A stored all/any/not/condition filter tree",
+                  "type": [
+                    "object",
+                    "null"
+                  ]
+                },
+                "group": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "hiddenColumns": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": [
+                    "array",
+                    "null"
+                  ]
+                },
+                "nested": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "search": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "sorts": {
+                  "items": {
+                    "type": "object"
+                  },
+                  "type": [
+                    "array",
+                    "null"
+                  ]
+                },
+                "utcOffsetMinutes": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                }
+              },
+              "required": [],
+              "type": "object"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "databaseId",
+            "view",
+            "offset",
+            "limit"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "properties": {
+            "groups": {
+              "items": {
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "resolvedRefs": {
+              "items": {
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "revision": {
+              "type": "integer"
+            },
+            "rows": {
+              "items": {
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "total": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "revision",
+            "rows",
+            "groups",
+            "total",
+            "resolvedRefs"
+          ],
+          "type": "object"
+        }
+      },
+      {
+        "name": "database.rowIds",
+        "title": "List row ids in view order",
+        "description": "List the ids of rows offset..offset+limit in the view's order, with the database revision.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "databaseId": {
+              "type": "string"
+            },
+            "limit": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "offset": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "view": {
+              "additionalProperties": false,
+              "properties": {
+                "collapsedRows": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": [
+                    "array",
+                    "null"
+                  ]
+                },
+                "filter": {
+                  "description": "A stored all/any/not/condition filter tree",
+                  "type": [
+                    "object",
+                    "null"
+                  ]
+                },
+                "group": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "hiddenColumns": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": [
+                    "array",
+                    "null"
+                  ]
+                },
+                "nested": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "search": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "sorts": {
+                  "items": {
+                    "type": "object"
+                  },
+                  "type": [
+                    "array",
+                    "null"
+                  ]
+                },
+                "utcOffsetMinutes": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                }
+              },
+              "required": [],
+              "type": "object"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "databaseId",
+            "view",
+            "offset",
+            "limit"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "properties": {
+            "ids": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "revision": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "revision",
+            "ids"
+          ],
+          "type": "object"
+        }
+      },
+      {
+        "name": "database.rowPosition",
+        "title": "Find a row's position",
+        "description": "Find an explicit row's zero-based position in the view, or null when the view does not show it.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "databaseId": {
+              "type": "string"
+            },
+            "rowId": {
+              "type": "string"
+            },
+            "view": {
+              "additionalProperties": false,
+              "properties": {
+                "collapsedRows": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": [
+                    "array",
+                    "null"
+                  ]
+                },
+                "filter": {
+                  "description": "A stored all/any/not/condition filter tree",
+                  "type": [
+                    "object",
+                    "null"
+                  ]
+                },
+                "group": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "hiddenColumns": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": [
+                    "array",
+                    "null"
+                  ]
+                },
+                "nested": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "search": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "sorts": {
+                  "items": {
+                    "type": "object"
+                  },
+                  "type": [
+                    "array",
+                    "null"
+                  ]
+                },
+                "utcOffsetMinutes": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                }
+              },
+              "required": [],
+              "type": "object"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "databaseId",
+            "rowId",
+            "view"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      {
+        "name": "database.row",
+        "title": "Read a row",
+        "description": "Read an explicit row with its cells, body and parent, or null when there is none. Blind person cells show only the viewer's own entry (others counted) unless the column reveals them to the viewer.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "databaseId": {
+              "type": "string"
+            },
+            "rowId": {
+              "type": "string"
+            },
+            "viewer": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "databaseId",
+            "rowId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": [
+            "object",
+            "null"
+          ]
+        }
+      },
+      {
+        "name": "database.cellRefs",
+        "title": "Page a relation cell",
+        "description": "Read references offset..offset+limit of an explicit row's relation cell, resolved, with the total.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "columnId": {
+              "type": "string"
+            },
+            "databaseId": {
+              "type": "string"
+            },
+            "limit": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "offset": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "rowId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "databaseId",
+            "rowId",
+            "columnId",
+            "offset",
+            "limit"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "properties": {
+            "refs": {
+              "type": "array"
+            },
+            "resolvedRefs": {
+              "type": "array"
+            },
+            "total": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "refs",
+            "resolvedRefs",
+            "total"
+          ],
+          "type": "object"
+        }
+      },
+      {
+        "name": "database.resolve",
+        "title": "Resolve references",
+        "description": "Resolve explicit item references (kind, id, optional anchor) to their titles, existence and anchor labels, in order.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "refs": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "anchor": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "refs"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "items": {
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      {
+        "name": "database.suggestions",
+        "title": "Suggest rows",
+        "description": "Read a window of an explicit database's rows whose title matches the search, with its title column.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "databaseId": {
+              "type": "string"
+            },
+            "search": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "databaseId",
+            "search"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "properties": {
+            "titleColumn": {
+              "type": "string"
+            },
+            "window": {
+              "properties": {
+                "groups": {
+                  "items": {
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "resolvedRefs": {
+                  "items": {
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "revision": {
+                  "type": "integer"
+                },
+                "rows": {
+                  "items": {
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "total": {
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "revision",
+                "rows",
+                "groups",
+                "total",
+                "resolvedRefs"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "titleColumn",
+            "window"
+          ],
+          "type": "object"
+        }
+      },
+      {
+        "name": "database.rankBetween",
+        "title": "Rank between two rows",
+        "description": "Compute an ordering key strictly between left and right; null means the start or the end.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "left": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "right": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "database.operators",
+        "title": "Filter operators by column type",
+        "description": "List the filter operators each explicit column type supports. Unknown types fail.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "types": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "types"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "additionalProperties": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": "object"
+        }
+      },
+      {
+        "name": "database.formula.check",
+        "title": "Check a row formula",
+        "description": "Check a row formula against an explicit database's columns: ok, result type, the error span, referable fields and blocks. columnId excludes that column's own value.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "columnId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "databaseId": {
+              "type": "string"
+            },
+            "formula": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "databaseId",
+            "formula"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "database.formula.previewRows",
+        "title": "Preview a row formula",
+        "description": "Evaluate a row formula on explicit rows (or the first rows) of a database. limit defaults to 5.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "databaseId": {
+              "type": "string"
+            },
+            "formula": {
+              "type": "string"
+            },
+            "limit": {
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "rowIds": {
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "databaseId",
+            "formula"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "properties": {
+            "rows": {
+              "type": "array"
+            }
+          },
+          "required": [
+            "rows"
+          ],
+          "type": "object"
+        }
+      },
+      {
+        "name": "database.rollupFields",
+        "title": "List rollup fields",
+        "description": "List the fields a rollup over an explicit relation column (or $subitems) can read.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "databaseId": {
+              "type": "string"
+            },
+            "relation": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "databaseId",
+            "relation"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "properties": {
+            "fields": {
+              "type": "array"
+            }
+          },
+          "required": [
+            "fields"
+          ],
+          "type": "object"
+        }
+      },
+      {
+        "name": "database.apply",
+        "title": "Apply database operations",
+        "description": "Apply row, cell, schema and view operations to an explicit database at baseRevision as one undoable step. Returns the new revision, changed rows, deleted row ids and the journal entry.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "baseRevision": {
+              "type": "integer"
+            },
+            "databaseId": {
+              "type": "string"
+            },
+            "ops": {
+              "items": {
+                "oneOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "columnId": {
+                        "type": "string"
+                      },
+                      "rowId": {
+                        "type": "string"
+                      },
+                      "type": {
+                        "const": "setCell",
+                        "type": "string"
+                      },
+                      "value": {}
+                    },
+                    "required": [
+                      "rowId",
+                      "columnId",
+                      "value",
+                      "type"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "body": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "cells": {
+                        "type": [
+                          "object",
+                          "null"
+                        ]
+                      },
+                      "parentId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "rank": {
+                        "type": "string"
+                      },
+                      "rowId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "subject": {
+                        "oneOf": [
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "anchor": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "kind": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "id"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "type": {
+                        "const": "addRow",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "rank",
+                      "type"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "after": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "parentId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "rowId": {
+                        "type": "string"
+                      },
+                      "type": {
+                        "const": "setParent",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "rowId",
+                      "type"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "rowId": {
+                        "type": "string"
+                      },
+                      "type": {
+                        "const": "indent",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "rowId",
+                      "type"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "rowId": {
+                        "type": "string"
+                      },
+                      "type": {
+                        "const": "outdent",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "rowId",
+                      "type"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "rowId": {
+                        "type": "string"
+                      },
+                      "type": {
+                        "const": "deleteRow",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "rowId",
+                      "type"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "rank": {
+                        "type": "string"
+                      },
+                      "rowId": {
+                        "type": "string"
+                      },
+                      "type": {
+                        "const": "moveRow",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "rowId",
+                      "rank",
+                      "type"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "columnId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "type": {
+                        "const": "setDoneColumn",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "body": {
+                        "type": "string"
+                      },
+                      "rowId": {
+                        "type": "string"
+                      },
+                      "type": {
+                        "const": "setBody",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "rowId",
+                      "body",
+                      "type"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "column": {
+                        "description": "A stored column; config and derived fields stay JSON",
+                        "properties": {
+                          "config": {},
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "type": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "type"
+                        ],
+                        "type": "object"
+                      },
+                      "index": {
+                        "minimum": 0,
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      },
+                      "type": {
+                        "const": "addColumn",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "column",
+                      "type"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "column": {
+                        "description": "A stored column; config and derived fields stay JSON",
+                        "properties": {
+                          "config": {},
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "type": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "type"
+                        ],
+                        "type": "object"
+                      },
+                      "type": {
+                        "const": "updateColumn",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "column",
+                      "type"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "columnId": {
+                        "type": "string"
+                      },
+                      "type": {
+                        "const": "deleteColumn",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "columnId",
+                      "type"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "columnIds": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      "type": {
+                        "const": "reorderColumns",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "columnIds",
+                      "type"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "type": {
+                        "const": "addView",
+                        "type": "string"
+                      },
+                      "view": {
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "view",
+                      "type"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "type": {
+                        "const": "updateView",
+                        "type": "string"
+                      },
+                      "view": {
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "view",
+                      "type"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "type": {
+                        "const": "deleteView",
+                        "type": "string"
+                      },
+                      "viewId": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "viewId",
+                      "type"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "columnId": {
+                        "type": "string"
+                      },
+                      "refs": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "anchor": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "id": {
+                              "type": "string"
+                            },
+                            "kind": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "id"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "rowId": {
+                        "type": "string"
+                      },
+                      "type": {
+                        "const": "setCellLinks",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "rowId",
+                      "columnId",
+                      "refs",
+                      "type"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "databaseId",
+            "baseRevision",
+            "ops"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "properties": {
+            "deletedRowIds": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "entry": {
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "revision": {
+              "type": "integer"
+            },
+            "rows": {
+              "type": "array"
+            }
+          },
+          "required": [
+            "revision",
+            "rows",
+            "deletedRowIds",
+            "entry"
+          ],
+          "type": "object"
+        }
+      },
+      {
+        "name": "library.item.view",
+        "title": "Read an item's view",
+        "description": "Read an explicit item (any kind, or a database row as record with a row: anchor) for the item view: its resolved title, key facts with the items they name resolved, and its own links and backlinks.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "item": {
+              "additionalProperties": false,
+              "properties": {
+                "anchor": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "id"
+              ],
+              "type": "object"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "item"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "properties": {
+            "backlinks": {
+              "type": "array"
+            },
+            "facts": {
+              "items": {
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "item": {
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "outgoing": {
+              "type": "array"
+            },
+            "resolvedRefs": {
+              "type": "array"
+            }
+          },
+          "required": [
+            "item",
+            "facts",
+            "resolvedRefs",
+            "outgoing",
+            "backlinks"
+          ],
+          "type": "object"
+        }
+      },
+      {
+        "name": "database.addChoices",
+        "title": "Offer ways to add an item",
+        "description": "For an explicit item about to be added to an explicit database: whether it is already there, the count of all items of its kind, and subsets narrowed by its own properties (same journal, author, tag, collection, type, year) as filter tokens with counts.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "databaseId": {
+              "type": "string"
+            },
+            "item": {
+              "additionalProperties": false,
+              "properties": {
+                "anchor": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "id"
+              ],
+              "type": "object"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "databaseId",
+            "item"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "properties": {
+            "all": {
+              "type": "object"
+            },
+            "kind": {
+              "type": "string"
+            },
+            "kindLabel": {
+              "type": "string"
+            },
+            "present": {
+              "type": "boolean"
+            },
+            "subsets": {
+              "items": {
+                "type": "object"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "kindLabel",
+            "all",
+            "subsets",
+            "present"
+          ],
+          "type": "object"
+        }
+      },
+      {
+        "name": "database.addMatching",
+        "title": "Add matching items",
+        "description": "Add a bound row to an explicit database for every item of kind that matches filters (library filter tokens; sources only) and is not there yet, as one undoable step. keepAdding saves the choice as an auto-add rule with that label, which adds later matches once each.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "databaseId": {
+              "type": "string"
+            },
+            "filters": {
+              "items": {
+                "properties": {
+                  "field": {
+                    "type": "string"
+                  },
+                  "op": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "value": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "field",
+                  "value"
+                ],
+                "type": "object"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "keepAdding": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "kind": {
+              "enum": [
+                "source",
+                "note",
+                "canvas",
+                "person",
+                "venue",
+                "topic",
+                "tag",
+                "collection",
+                "file"
+              ],
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "databaseId",
+            "kind"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "properties": {
+            "added": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "entry": {
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "matched": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "revision": {
+              "type": "integer"
+            },
+            "rule": {
+              "type": [
+                "object",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "matched",
+            "added",
+            "revision"
+          ],
+          "type": "object"
+        }
+      },
+      {
+        "name": "database.autoAddRules",
+        "title": "List auto-add rules",
+        "description": "List an explicit database's auto-add rules: id, kind, filters, label and creation time.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "databaseId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "databaseId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "items": {
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      {
+        "name": "database.removeAutoAdd",
+        "title": "Remove an auto-add rule",
+        "description": "Remove an explicit auto-add rule from an explicit database. Rows it added stay. Returns whether it existed.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "databaseId": {
+              "type": "string"
+            },
+            "ruleId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "databaseId",
+            "ruleId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "boolean"
+        }
+      },
+      {
+        "name": "database.sweep",
+        "title": "Sweep databases",
+        "description": "Remove the tables of databases whose page no longer exists in the workspace (it was deleted, not trashed). Runs at idle priority; the scheduler's daily job.",
+        "mutates": true,
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "type": "string",
+              "pattern": "\\S",
+              "not": {
+                "const": "all"
+              },
+              "description": "The explicit workspace id; never the aggregate all scope"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ]
+        },
+        "result": {
+          "type": "null"
+        }
+      }
+    ],
+    "help": [
+      {
+        "id": "databases",
+        "title": "Databases",
+        "summary": "Tables of anything in the workspace: views, relations, sub-items, formulas and rollups, auto-add rules, and what happens to them when Databases is off.",
+        "explain": "databases.what",
+        "keywords": "database table board calendar timeline gallery rows columns formula rollup relation",
+        "order": 10
+      }
+    ]
+  },
+  "owns": {
+    "actions": [
+      "database.create",
+      "database.open",
+      "database.delete",
+      "database.window",
+      "database.rowIds",
+      "database.rowPosition",
+      "database.row",
+      "database.cellRefs",
+      "database.resolve",
+      "database.suggestions",
+      "database.rankBetween",
+      "database.operators",
+      "database.formula.check",
+      "database.formula.previewRows",
+      "database.rollupFields",
+      "database.apply",
+      "library.item.view",
+      "database.addChoices",
+      "database.addMatching",
+      "database.autoAddRules",
+      "database.removeAutoAdd",
+      "database.sweep"
+    ],
+    "commands": [
+      "database.*"
+    ],
+    "crates": [
+      "key-databases"
+    ],
+    "paths": [
+      "apps/key-office/apps/key/src/main/database-row-reveal.ts",
+      "apps/key-office/apps/key/src/renderer/DatabaseAddMenu.tsx",
+      "apps/key-office/apps/key/src/renderer/DatabaseBoard.tsx",
+      "apps/key-office/apps/key/src/renderer/DatabaseBoundSheet.tsx",
+      "apps/key-office/apps/key/src/renderer/DatabaseCalendar.tsx",
+      "apps/key-office/apps/key/src/renderer/DatabaseCalendarView.tsx",
+      "apps/key-office/apps/key/src/renderer/DatabaseCell.tsx",
+      "apps/key-office/apps/key/src/renderer/DatabaseColumnTypeMenu.tsx",
+      "apps/key-office/apps/key/src/renderer/DatabaseFilterChips.tsx",
+      "apps/key-office/apps/key/src/renderer/DatabaseFilterSheet.tsx",
+      "apps/key-office/apps/key/src/renderer/DatabaseItemView.tsx",
+      "apps/key-office/apps/key/src/renderer/DatabaseLayoutSheet.tsx",
+      "apps/key-office/apps/key/src/renderer/DatabaseLookupMenu.tsx",
+      "apps/key-office/apps/key/src/renderer/DatabaseNewRow.tsx",
+      "apps/key-office/apps/key/src/renderer/DatabaseOptionsSheet.tsx",
+      "apps/key-office/apps/key/src/renderer/DatabaseProgress.tsx",
+      "apps/key-office/apps/key/src/renderer/DatabaseRelationChips.tsx",
+      "apps/key-office/apps/key/src/renderer/DatabaseRelationEditor.tsx",
+      "apps/key-office/apps/key/src/renderer/DatabaseRollupSheet.tsx",
+      "apps/key-office/apps/key/src/renderer/DatabaseRowPeek.tsx",
+      "apps/key-office/apps/key/src/renderer/DatabaseSelectEditor.tsx",
+      "apps/key-office/apps/key/src/renderer/DatabaseSpecimen.tsx",
+      "apps/key-office/apps/key/src/renderer/DatabaseSubItems.tsx",
+      "apps/key-office/apps/key/src/renderer/DatabaseTimeline.tsx",
+      "apps/key-office/apps/key/src/renderer/DatabaseToolbar.tsx",
+      "apps/key-office/apps/key/src/renderer/DatabaseView.tsx",
+      "apps/key-office/apps/key/src/renderer/DatabaseViewNameSheet.tsx",
+      "apps/key-office/apps/key/src/renderer/DatabaseViewTabs.tsx",
+      "apps/key-office/apps/key/src/renderer/FormulaBuilder.tsx",
+      "apps/key-office/apps/key/src/renderer/PropertyEditor.tsx",
+      "apps/key-office/apps/key/src/renderer/PropertyManager.tsx",
+      "apps/key-office/apps/key/src/renderer/PropertySheets.tsx",
+      "apps/key-office/apps/key/src/renderer/RecordPage.tsx",
+      "apps/key-office/apps/key/src/renderer/RecordProperties.tsx",
+      "apps/key-office/apps/key/src/renderer/UserDatabasePage.tsx",
+      "apps/key-office/apps/key/src/renderer/database-board-model.ts",
+      "apps/key-office/apps/key/src/renderer/database-board-window.ts",
+      "apps/key-office/apps/key/src/renderer/database-calendar-layout.ts",
+      "apps/key-office/apps/key/src/renderer/database-calendar-model.ts",
+      "apps/key-office/apps/key/src/renderer/database-cell-model.ts",
+      "apps/key-office/apps/key/src/renderer/database-client.ts",
+      "apps/key-office/apps/key/src/renderer/database-column-model.ts",
+      "apps/key-office/apps/key/src/renderer/database-events.ts",
+      "apps/key-office/apps/key/src/renderer/database-filter-model.ts",
+      "apps/key-office/apps/key/src/renderer/database-nested-drag-model.ts",
+      "apps/key-office/apps/key/src/renderer/database-range-model.ts",
+      "apps/key-office/apps/key/src/renderer/database-record-model.ts",
+      "apps/key-office/apps/key/src/renderer/database-relation-model.ts",
+      "apps/key-office/apps/key/src/renderer/database-rollup-model.ts",
+      "apps/key-office/apps/key/src/renderer/database-row-body.ts",
+      "apps/key-office/apps/key/src/renderer/database-row-projection.ts",
+      "apps/key-office/apps/key/src/renderer/database-rows-model.ts",
+      "apps/key-office/apps/key/src/renderer/database-specimen-actions.ts",
+      "apps/key-office/apps/key/src/renderer/database-specimen-library.ts",
+      "apps/key-office/apps/key/src/renderer/database-specimen-model.ts",
+      "apps/key-office/apps/key/src/renderer/database-timeline-model.ts",
+      "apps/key-office/apps/key/src/renderer/database-toolbar-model.ts",
+      "apps/key-office/apps/key/src/renderer/database-view-model.ts",
+      "apps/key-office/apps/key/src/renderer/database-view-spec.ts",
+      "apps/key-office/apps/key/src/renderer/formula-display.tsx",
+      "apps/key-office/apps/key/src/renderer/formula.ts",
+      "apps/key-office/apps/key/src/renderer/link-picker/**",
+      "apps/key-office/apps/key/src/renderer/plugins/databases.tsx",
+      "apps/key-office/apps/key/src/renderer/property-columns.ts",
+      "apps/key-office/apps/key/src/renderer/property-draft.ts",
+      "apps/key-office/apps/key/src/renderer/useDatabaseTable.ts"
+    ]
+  },
+  "scheduling": {
+    "jobs": [
+      {
+        "id": "sweep",
+        "action": "database.sweep",
+        "everySecs": 86400,
+        "class": "idle"
+      }
+    ],
+    "commands": [
+      {
+        "command": "store_database_cell_refs",
+        "class": "interactive"
+      },
+      {
+        "command": "store_database_create",
+        "class": "interactive"
+      },
+      {
+        "command": "store_database_open",
+        "class": "interactive"
+      },
+      {
+        "command": "store_database_row",
+        "class": "interactive"
+      },
+      {
+        "command": "store_database_resolve",
+        "class": "interactive"
+      },
+      {
+        "command": "store_database_rank_between",
+        "class": "interactive"
+      },
+      {
+        "command": "store_database_operators",
+        "class": "interactive"
+      },
+      {
+        "command": "store_database_formula_check",
+        "class": "interactive"
+      },
+      {
+        "command": "store_database_formula_preview",
+        "class": "interactive"
+      },
+      {
+        "command": "store_database_rollup_fields",
+        "class": "interactive"
+      },
+      {
+        "command": "store_database_apply",
+        "class": "interactive"
+      },
+      {
+        "command": "store_database_delete",
+        "class": "interactive"
+      },
+      {
+        "command": "store_database_residency",
+        "class": "interactive"
+      },
+      {
+        "command": "store_database_row_ids",
+        "class": "interactive"
+      },
+      {
+        "command": "store_item_view",
+        "class": "interactive"
+      },
+      {
+        "command": "store_database_add_choices",
+        "class": "interactive"
+      },
+      {
+        "command": "store_database_add_matching",
+        "class": "interactive"
+      },
+      {
+        "command": "store_database_auto_add_rules",
+        "class": "interactive"
+      },
+      {
+        "command": "store_database_remove_auto_add",
+        "class": "interactive"
+      },
+      {
+        "command": "store_database_create_with_schema",
+        "class": "interactive"
+      },
+      {
+        "command": "store_database_apply_as",
+        "class": "interactive"
+      },
+      {
+        "command": "store_database_links",
+        "class": "interactive"
+      },
+      {
+        "command": "store_database_link_targets",
+        "class": "interactive"
+      },
+      {
+        "command": "store_database_find_rows",
+        "class": "interactive"
+      },
+      {
+        "command": "store_database_journal_stepped",
+        "class": "interactive"
+      },
+      {
+        "command": "store_database_watch",
+        "class": "interactive"
+      },
+      {
+        "command": "store_database_window",
+        "class": "foreground"
+      },
+      {
+        "command": "store_database_row_position",
+        "class": "foreground"
+      },
+      {
+        "command": "store_database_suggestions",
+        "class": "foreground"
+      },
+      {
+        "command": "store_database_sweep",
+        "class": "idle"
+      }
+    ]
+  },
+  "permissions": [
+    {
+      "permission": {
+        "kind": "background"
+      },
+      "reason": "Removes the tables of deleted databases once a day, at idle, while Key is open."
+    }
+  ]
+}

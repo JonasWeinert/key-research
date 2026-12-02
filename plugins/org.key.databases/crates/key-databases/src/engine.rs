@@ -1,4 +1,7 @@
-// Shared batch resolution for user-database windows and explicit resolve requests.
+// The user-database engine (was the host's user_database.rs): the snapshot cache, view windows,
+// formulas, rollups, auto-add and the orphan sweep. Workspace records (a database's identity in
+// the library) come through `Records`; change events through `crate::events`.
+use crate::{Records, WorkspaceRecord};
 use key_store::{
     ItemRef, LinkEnd, Store,
     databases::{
@@ -187,7 +190,7 @@ fn default_schema() -> Schema {
 }
 
 impl Lifecycle {
-    pub fn cell_refs(&self, store: &Store, library: &key_library::Library, database: &str, row: &str, column: &str, offset: usize, limit: usize) -> Result<serde_json::Value, String> {
+    pub fn cell_refs(&self, store: &Store, library: &dyn Records, database: &str, row: &str, column: &str, offset: usize, limit: usize) -> Result<serde_json::Value, String> {
         let _guard = self.0.lifecycle.lock().map_err(|_| "Database lifecycle lock poisoned")?;
         Self::ensure_schema(store, library, database)?;
         let page = store.database_cell_refs(database, row, column, offset, limit)?;
@@ -197,7 +200,7 @@ impl Lifecycle {
     /// Query another table for a picker without keeping its snapshot after the last
     /// temporary request, unless a pane has made that table shown or warm meanwhile.
     pub fn suggestions(
-        &self, store: &Store, library: &key_library::Library, id: &str, search: &str,
+        &self, store: &Store, library: &dyn Records, id: &str, search: &str,
     ) -> Result<serde_json::Value, String> {
         struct Lease<'a> { lifecycle: &'a Lifecycle, id: &'a str }
         impl Drop for Lease<'_> {
@@ -235,7 +238,7 @@ impl Lifecycle {
     pub fn rollup_fields(
         &self,
         store: &Store,
-        library: &key_library::Library,
+        library: &dyn Records,
         id: &str,
         relation: &str,
     ) -> Result<serde_json::Value, String> {
@@ -268,7 +271,7 @@ impl Lifecycle {
     pub fn formula_preview(
         &self,
         store: &Store,
-        library: &key_library::Library,
+        library: &dyn Records,
         id: &str,
         expression: &str,
         row_ids: &[String],
@@ -318,7 +321,7 @@ impl Lifecycle {
     pub fn group_window(
         &self,
         store: &Store,
-        library: &key_library::Library,
+        library: &dyn Records,
         id: &str,
         view: &ViewSpec,
         group: &str,
@@ -350,7 +353,7 @@ impl Lifecycle {
     pub fn schedule_sweep(
         &self,
         store: Store,
-        library: key_library::Library,
+        library: Arc<dyn Records>,
     ) -> Result<(), String> {
         self.0
             .cache
@@ -359,7 +362,7 @@ impl Lifecycle {
             .active_sweeps += 1;
         let lifecycle = self.clone();
         if let Err(error) = spawn_idle(move || {
-            if let Err(error) = lifecycle.sweep(&store, &library) {
+            if let Err(error) = lifecycle.sweep(&store, &*library) {
                 eprintln!("Key database orphan sweep: {error}");
             }
             if let Ok(mut cache) = lifecycle.0.cache.lock() {
@@ -419,7 +422,7 @@ impl Lifecycle {
             cache = next;
         }
     }
-    pub fn sweep(&self, store: &Store, library: &key_library::Library) -> Result<(), String> {
+    pub fn sweep(&self, store: &Store, library: &dyn Records) -> Result<(), String> {
         for id in store.database_ids()? {
             key_store::priority::yield_if_needed();
             let lifecycle = self
@@ -449,9 +452,9 @@ impl Lifecycle {
     pub fn create(
         &self,
         store: &Store,
-        library: &key_library::Library,
+        library: &dyn Records,
         title: &str,
-    ) -> Result<key_library::WorkspaceRecord, String> {
+    ) -> Result<WorkspaceRecord, String> {
         let _guard = self
             .0
             .lifecycle
@@ -592,7 +595,7 @@ impl Lifecycle {
     fn ensure_started<'a>(
         &'a self,
         store: &Store,
-        library: &key_library::Library,
+        library: &dyn Records,
         id: &str,
     ) -> Result<std::sync::MutexGuard<'a, Cache>, String> {
         let mut cache = self
@@ -720,7 +723,7 @@ impl Lifecycle {
     pub fn with_snapshot<T>(
         &self,
         store: &Store,
-        library: &key_library::Library,
+        library: &dyn Records,
         id: &str,
         f: impl FnOnce(&mut TableSnapshot) -> Result<T, String>,
     ) -> Result<T, String> {
@@ -800,7 +803,7 @@ impl Lifecycle {
     pub fn window(
         &self,
         store: &Store,
-        library: &key_library::Library,
+        library: &dyn Records,
         id: &str,
         view: &ViewSpec,
         offset: usize,
@@ -1045,7 +1048,7 @@ impl Lifecycle {
     pub fn row_position(
         &self,
         store: &Store,
-        library: &key_library::Library,
+        library: &dyn Records,
         id: &str,
         view: &ViewSpec,
         row_id: &str,
@@ -1077,7 +1080,7 @@ impl Lifecycle {
     pub fn row_ids(
         &self,
         store: &Store,
-        library: &key_library::Library,
+        library: &dyn Records,
         id: &str,
         view: &ViewSpec,
         offset: usize,
@@ -1108,7 +1111,7 @@ impl Lifecycle {
     pub fn open(
         &self,
         store: &Store,
-        library: &key_library::Library,
+        library: &dyn Records,
         id: &str,
     ) -> Result<Opened, String> {
         let mut cache = self.ensure_started(store, library, id)?;
@@ -1135,7 +1138,7 @@ impl Lifecycle {
     }
     fn ensure_schema(
         store: &Store,
-        library: &key_library::Library,
+        library: &dyn Records,
         id: &str,
     ) -> Result<(), String> {
         let record = library
@@ -1154,7 +1157,7 @@ impl Lifecycle {
     pub fn apply(
         &self,
         store: &Store,
-        library: &key_library::Library,
+        library: &dyn Records,
         id: &str,
         base_revision: i64,
         ops: &[DatabaseOp],
@@ -1166,7 +1169,7 @@ impl Lifecycle {
     pub fn apply_by(
         &self,
         store: &Store,
-        library: &key_library::Library,
+        library: &dyn Records,
         id: &str,
         base_revision: i64,
         ops: &[DatabaseOp],
@@ -1221,13 +1224,13 @@ impl Lifecycle {
     }
 
     /// What adding one item can mean: it alone, all of its kind, or a filtered subset.
-    pub fn add_choices(&self, store: &Store, library: &key_library::Library, id: &str, item: &ItemRef) -> Result<key_store::databases::AddChoices, String> {
+    pub fn add_choices(&self, store: &Store, library: &dyn Records, id: &str, item: &ItemRef) -> Result<key_store::databases::AddChoices, String> {
         Self::ensure_schema(store, library, id)?;
         store.database_add_choices(id, item)
     }
 
     /// Add every matching item as a bound row (one undoable step); optionally keep adding.
-    pub fn add_matching(&self, store: &Store, library: &key_library::Library, id: &str, kind: &str, filters: &[key_store::Filter], keep_adding: Option<&str>) -> Result<key_store::databases::AddMatchingResult, String> {
+    pub fn add_matching(&self, store: &Store, library: &dyn Records, id: &str, kind: &str, filters: &[key_store::Filter], keep_adding: Option<&str>) -> Result<key_store::databases::AddMatchingResult, String> {
         let lifecycle = self.0.lifecycle.lock().map_err(|_| "Database lifecycle lock poisoned")?;
         Self::ensure_schema(store, library, id)?;
         let result = store.database_add_matching(id, kind, filters, keep_adding)?;
@@ -1246,7 +1249,7 @@ impl Lifecycle {
     }
 
     /// Run every database's auto-add rules once, at idle priority; returns the databases changed.
-    pub fn run_auto_add(&self, store: &Store, library: &key_library::Library) -> Result<Vec<String>, String> {
+    pub fn run_auto_add(&self, store: &Store, library: &dyn Records) -> Result<Vec<String>, String> {
         let mut changed = Vec::new();
         for id in store.databases_with_auto_add()? {
             key_store::priority::yield_if_needed();
@@ -1267,13 +1270,15 @@ impl Lifecycle {
 
     /// Auto-add rules follow library changes: when the change generation moves, the rules run
     /// on an idle-class thread (the shared priority scheduler pauses it for the user's work).
-    pub fn start_auto_add(&self, store: Store, library: key_library::Library) {
+    pub fn start_auto_add(&self, store: Store, library: Arc<dyn Records>, stopped: Arc<std::sync::atomic::AtomicBool>) {
         let weak = Arc::downgrade(&self.0);
         let _ = std::thread::Builder::new().name("database-auto-add".into()).spawn(move || {
             key_store::priority::set_thread_class(key_store::priority::Class::Idle);
             let mut seen = crate::events::generation();
             loop {
                 std::thread::sleep(Duration::from_secs(2));
+                // The plugin was turned off: the rules wait, dormant, until it is on again.
+                if stopped.load(std::sync::atomic::Ordering::Relaxed) { return; }
                 let Some(shared) = weak.upgrade() else { return };
                 let now = crate::events::generation();
                 if now == seen {
@@ -1281,7 +1286,7 @@ impl Lifecycle {
                 }
                 seen = now;
                 let _active = key_store::priority::begin(key_store::priority::Class::Idle);
-                if let Err(error) = Lifecycle(shared).run_auto_add(&store, &library) {
+                if let Err(error) = Lifecycle(shared).run_auto_add(&store, &*library) {
                     eprintln!("Key database auto-add: {error}");
                 }
             }
@@ -1292,7 +1297,7 @@ impl Lifecycle {
     /// pending loads so an old request cannot immediately recreate the snapshot.
     pub fn set_residency(
         &self,
-        library: &key_library::Library,
+        library: &dyn Records,
         id: &str,
         residency: Residency,
     ) -> Result<(), String> {
@@ -1355,7 +1360,7 @@ impl Lifecycle {
     pub fn row(
         &self,
         store: &Store,
-        library: &key_library::Library,
+        library: &dyn Records,
         database_id: &str,
         row_id: &str,
         viewer: Option<&str>,
@@ -1406,7 +1411,7 @@ impl Lifecycle {
     pub fn delete(
         &self,
         store: &Store,
-        library: &key_library::Library,
+        library: &dyn Records,
         id: &str,
     ) -> Result<bool, String> {
         let lifecycle = self
@@ -1435,7 +1440,7 @@ impl Lifecycle {
         }
         drop(lifecycle);
         if deleted {
-            self.schedule_sweep(store.clone(), library.clone())?;
+            self.schedule_sweep(store.clone(), library.to_arc())?;
         }
         cleanup?;
         Ok(deleted)
@@ -1444,7 +1449,7 @@ impl Lifecycle {
 
 // Discard deleted or non-database records before applying the result limit.
 fn append_find_rows(
-    library: &key_library::Library,
+    library: &dyn Records,
     rows: &mut Vec<key_store::find::Found>,
     seen: &mut std::collections::HashSet<(String, Option<String>)>,
     batch: Vec<key_store::find::Found>,
@@ -1467,9 +1472,9 @@ fn append_find_rows(
     Ok(())
 }
 
-pub(crate) fn find_rows(
+pub fn find_rows(
     store: &Store,
-    library: &key_library::Library,
+    library: &dyn Records,
     text: &str,
     limit: usize,
 ) -> Result<Vec<key_store::find::Found>, String> {
@@ -1535,9 +1540,9 @@ pub(crate) fn find_rows(
     Ok(rows)
 }
 
-pub(crate) fn link_targets_with_rows(
+pub fn link_targets_with_rows(
     store: &Store,
-    library: &key_library::Library,
+    library: &dyn Records,
     text: &str,
     kinds: &[String],
     limit: usize,
@@ -1560,9 +1565,9 @@ pub(crate) fn link_targets_with_rows(
 }
 
 /// Resolve database-row endpoints, including bound row titles, for link listings.
-pub(crate) fn item_links(
+pub fn item_links(
     store: &Store,
-    library: &key_library::Library,
+    library: &dyn Records,
     kind: &str,
     id: &str,
 ) -> Result<key_store::ItemLinks, String> {
@@ -1586,7 +1591,7 @@ pub(crate) fn item_links(
 
 /// An item as the item view shows it: its resolved end, key facts (with the items they
 /// name resolved), and its own links and backlinks. A database row's links are its own.
-pub(crate) fn item_view(store: &Store, library: &key_library::Library, item: &ItemRef) -> Result<serde_json::Value, String> {
+pub fn item_view(store: &Store, library: &dyn Records, item: &ItemRef) -> Result<serde_json::Value, String> {
     let facts = store.item_facts(item)?;
     let links = item_links(store, library, &item.kind, &item.id)?;
     let anchor = item.anchor.clone();
@@ -1613,7 +1618,7 @@ pub(crate) fn item_view(store: &Store, library: &key_library::Library, item: &It
 
 fn hydrate_lookups(
     store: &Store,
-    library: &key_library::Library,
+    library: &dyn Records,
     schema: &Schema,
     rows: &mut [SnapshotRow],
 ) -> Result<(), String> {
@@ -1625,7 +1630,7 @@ fn hydrate_lookups(
 
 fn hydrate_subject_lookups(
     store: &Store,
-    library: &key_library::Library,
+    library: &dyn Records,
     schema: &Schema,
     rows: &mut [SnapshotRow],
 ) -> Result<(), String> {
@@ -1699,7 +1704,7 @@ fn hydrate_subject_lookups(
 
 fn hydrate_formula_inputs(
     store: &Store,
-    library: &key_library::Library,
+    library: &dyn Records,
     plan: &RowFormulaPlan,
     schema: &Schema,
     rows: &mut [SnapshotRow],
@@ -1709,7 +1714,7 @@ fn hydrate_formula_inputs(
 
 fn hydrate_formula_inputs_inner(
     store: &Store,
-    library: &key_library::Library,
+    library: &dyn Records,
     plan: &RowFormulaPlan,
     schema: &Schema,
     rows: &mut [SnapshotRow],
@@ -1772,7 +1777,7 @@ fn hydrate_formula_inputs_inner(
 
 pub fn resolve(
     store: &Store,
-    library: &key_library::Library,
+    library: &dyn Records,
     refs: &[ItemRef],
 ) -> Result<Vec<LinkEnd>, String> {
     if refs.is_empty() {
@@ -2921,7 +2926,7 @@ mod tests {
         store.create_database("orphan", &default_schema()).unwrap();
         let lifecycle = Lifecycle::default();
         lifecycle
-            .schedule_sweep(store.clone(), library.clone())
+            .schedule_sweep(store.clone(), Arc::new(library.clone()))
             .unwrap();
         lifecycle.wait_for_sweeps();
         assert!(store.database("orphan").unwrap().is_none());
@@ -3669,7 +3674,7 @@ mod tests {
                     column_id: "title".into(),
                     value: json!("After"),
                 }];
-                tx.send(lifecycle.apply(&store, &library, &table.id, revision, &ops))
+                tx.send(lifecycle.apply(&store, library, &table.id, revision, &ops))
                     .unwrap();
             });
             let applied = rx.recv_timeout(Duration::from_secs(5));

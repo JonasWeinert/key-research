@@ -209,8 +209,11 @@ fn actions_databases_keep_reads_paging_apply_journal_and_failures_on_the_real_st
         assert_eq!(invalid["ok"], false, "{invalid}");
         assert_eq!(invalid["error"]["code"], "execution_failed");
         // A closed envelope is refused before dispatch.
-        let refused = key_actions::prepare("database.apply", json!({"workspaceId":"one","databaseId":id,"baseRevision":revision,"ops":[{"type":"deleteRow","rowId":"a","cascade":true}]})).unwrap_err();
-        assert_eq!(refused.code, key_actions::ErrorCode::InvalidParams);
+        // (database.apply is org.key.databases' action: its manifest's schema checks it.)
+        let scratch = tempfile::tempdir().unwrap();
+        let packages = key_plugin::Plugins::new(vec![key_databases::plugin()], key_plugin::Host::new(key_plugin::Store::open(scratch.path()).unwrap()));
+        let refused = packages.prepare("database.apply", json!({"workspaceId":"one","databaseId":id,"baseRevision":revision,"ops":[{"type":"deleteRow","rowId":"a","cascade":true}]}));
+        assert!(matches!(refused, Some(Err(_))), "{refused:?}");
         assert_eq!(run("database.open", json!({"databaseId":id}))["revision"], revision);
         assert_eq!(canonical(run("database.window", json!({"databaseId":id,"view":{},"offset":0,"limit":200}))), canonical(window.clone()));
 

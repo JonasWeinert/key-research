@@ -67,7 +67,7 @@ pub struct FindQuery {
     pub phase: Option<String>,
 }
 
-#[derive(Clone, Debug, Default, Serialize, PartialEq)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Found {
     pub kind: String,
