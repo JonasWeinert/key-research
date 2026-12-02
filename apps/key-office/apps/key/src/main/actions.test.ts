@@ -6,7 +6,7 @@ import { ACTION_ALIASES, ActionCatalogueService, mergeCatalogues, resolveActionA
 import { uiActionSpecs } from "../shared/actions-ui";
 import { registerActionIpc } from "./actions-ipc";
 import { ActionRunError, unwrapActionReply, type ActionCatalogue } from "../shared/actions";
-import type { ActionSpec as OfficeSpec } from "./office-actions";
+import type { ActionSpec as OfficeSpec } from "../../../../../../plugins/org.key.office/main/office-actions";
 import type { IpcMain } from "electron";
 
 // As the host lists them: key-actions' catalogue and the plugin packages' manifest actions.

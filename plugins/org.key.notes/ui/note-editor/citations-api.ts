@@ -5,8 +5,8 @@
 // documents have (other managers' citations, likely matches, round trips) is empty here.
 import type { Editor } from "@tiptap/core";
 import { TextSelection } from "@tiptap/pm/state";
-import { isDocId } from "@key/office-kit/citations/model";
-import { originsOf, type CitationInfo, type CitationsApi, type CitationsSnapshot, type WorkInfo } from "@key/office-kit/citations/surface";
+import { isDocId } from "../../../../apps/key-office/apps/key/src/renderer/citation-model/model";
+import { originsOf, type CitationInfo, type CitationsApi, type CitationsSnapshot, type WorkInfo } from "../../../../apps/key-office/apps/key/src/renderer/citation-model/surface";
 import type { CiteStatus, LibStatus } from "@key/office-kit/citations/library";
 import type { StyleInfo } from "@key/office-kit/citations/session";
 import { setCitationMarks } from "./citation-unit";

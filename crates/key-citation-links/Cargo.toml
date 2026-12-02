@@ -1,0 +1,19 @@
+[package]
+name = "key-citation-links"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Key's public citation links: building, reading and resolving them (shared by citations and the office editors)"
+publish = false
+
+# A kernel crate with its own workspace: org.key.citations' key-cite and org.key.office's
+# key-office-kit (the office host, a workspace of its own) both link it, neither through the other.
+[workspace]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Either version the linking graphs carry (key-cite's 0.22, the office host's 0.23); the API used
+# is the same in both.
+base64 = ">=0.22, <0.24"
+url = "2.5.8"

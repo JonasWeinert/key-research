@@ -5,7 +5,7 @@
 import { useEffect, useState } from "react";
 import { GlobalDrawer } from "./GlobalDrawer";
 import { Icon } from "./icons";
-import { isPresentationFile } from "./office/open";
+import { isPresentationFile } from "./open-file";
 import { onTrackedRequest, type TrackedPlace, type TrackedRequest } from "./workspace-files";
 import "./tracked-file-sheet.css";
 

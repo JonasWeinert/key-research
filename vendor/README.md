@@ -25,18 +25,18 @@ so moving to a new upstream release is routine.
   [storytold/wordcraft](https://github.com/storytold/wordcraft) (the DOCX engine), and
   `vendor/key-pptx` is [JonasWeinert/key-pptx](https://github.com/JonasWeinert/key-pptx), Key's
   fork of [storytold/deckcraft](https://github.com/storytold/deckcraft) (the PPTX engine). They
-  hold upstream plus engine patches only: Key's office host (`crates/key-office`, binary
-  `key-office-host`) and editor UI (`apps/key-office/packages/docx-ui`) are Key's own code and
+  hold upstream plus engine patches only: Key's office host (`plugins/org.key.office/crates/key-office`, binary
+  `key-office-host`) and editor UI (`plugins/org.key.office/ui/docx-ui`) are Key's own code and
   use the forks as path dependencies (docs/office/). There the patch series is each fork's own
   commits on top of upstream (`git log upstream/main..HEAD`; key-docx lists its engine changes in
   `docs/key/engine-changes.md`), so merging upstream stays a `git merge`. `upstream.json` records
   the pinned fork commit and the upstream commit it builds on. Change an engine in its fork, then
   `node tools/vendor-update.mjs update key-docx [--ref <commit>]` (or `key-pptx`) moves the pin
   (fetches the fork's `main`, records both commits, stages them, runs the back-end's tests in
-  `crates/key-office`); `verify key-docx` checks the checkout is that clean commit, `check`
+  `plugins/org.key.office/crates/key-office`); `verify key-docx` checks the checkout is that clean commit, `check`
   reports a fork or upstream that moved. Never commit edits inside a submodule from Key.
 - craft-libs ([storytold/craft-libs](https://github.com/storytold/craft-libs), fetched by Cargo)
-  is in lockstep: both forks pin one revision, and `crates/key-office/Cargo.toml` and its lock
+  is in lockstep: both forks pin one revision, and `plugins/org.key.office/crates/key-office/Cargo.toml` and its lock
   the same one, so the combined host builds each craft-libs crate once. `node
   tools/vendor-update.mjs check craft-libs` (offline; `check` and `build-backend.mjs` run it)
   fails when they differ. An upstream merge in one fork that moves craft-libs means the other

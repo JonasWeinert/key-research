@@ -10,9 +10,9 @@ export default defineConfig({
     dedupe: DEDUPE,
     alias: {
       "@key-reader": resolve(__dirname, "../../../../plugins/org.key.pdf/ui/reader"),
-      "@key/docx-ui": resolve(__dirname, "../../packages/docx-ui/src"),
-      "@key/office-kit": resolve(__dirname, "../../packages/office-kit/src"),
-      "@key/pptx-ui": resolve(__dirname, "../../packages/pptx-ui/src"),
+      "@key/docx-ui": resolve(__dirname, "../../../../plugins/org.key.office/ui/docx-ui/src"),
+      "@key/office-kit": resolve(__dirname, "../../../../plugins/org.key.office/ui/office-kit/src"),
+      "@key/pptx-ui": resolve(__dirname, "../../../../plugins/org.key.office/ui/pptx-ui/src"),
       "@tauri-apps/api/core": resolve(__dirname, "src/renderer/tauri-shim.ts"),
       "@tauri-apps/api/event": resolve(__dirname, "src/renderer/events-shim.ts"),
     },
@@ -23,5 +23,5 @@ export default defineConfig({
   // Every action is decided by the real kernel (crates/key-kernel), built once per run.
   // Plugin packages (plugins/<id>) sit outside this package; their tests beside them.
   server: { fs: { allow: [resolve(__dirname, "../../../..")] } },
-  test: { include: ["src/**/*.test.{ts,tsx}", "../../../../plugins/org.key.*/tests/**/*.test.{ts,tsx}"], environment: "node", globalSetup: ["src/main/kernel/test-global.ts"], setupFiles: ["src/main/kernel/test-setup.ts"] },
+  test: { include: ["src/**/*.test.{ts,tsx}", "../../../../plugins/org.key.*/tests/**/*.test.{ts,tsx}", "../../../../plugins/org.key.office/ui/*/src/**/*.test.{ts,tsx}"], environment: "node", globalSetup: ["src/main/kernel/test-global.ts"], setupFiles: ["src/main/kernel/test-setup.ts"] },
 });

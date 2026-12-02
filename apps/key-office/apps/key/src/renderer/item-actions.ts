@@ -15,7 +15,7 @@ import { seam } from "./contributions/seams";
 import { isPluginEnabled } from "./contributions/lifecycle";
 import type { CanvasItems } from "../../../../../../plugins/org.key.canvas/ui/api";
 import type { FilesItems } from "../../../../../../plugins/org.key.files/ui/api";
-import { isDocumentFile, openDocumentFile } from "./office/open";
+import { isDocumentFile, openDocumentFile } from "./open-file";
 import { couldNot } from "../shared/plain-error";
 
 export type Placement = "tab" | "split" | "here";

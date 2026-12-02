@@ -47,3 +47,21 @@ export function InspectorSections({ cx }: { cx: InspectorContext }) {
     </>
   );
 }
+
+/** With nothing selected in a document tab: the sections about the document itself (their
+ *  `when` names `document.view` and they name no item kinds), drawn with the tab alone; they see
+ *  no item. `fallback` when there are none (the plugin that draws documents is off). */
+export function DocumentSections({ invoke, workspaceId, documentViewId, fallback }: { invoke: Invoke; workspaceId?: string; documentViewId: string; fallback: ReactNode }) {
+  useContributionPoint(inspectorSections);
+  const context: WhenContext = { "item.kind": null, "item.anchor": null, "item.isSource": false, "item.isHighlight": false, "document.view": true };
+  const shown = inspectorSections.visible(context, (d) => !d.kinds?.length && /\bdocument\.view\b/.test(d.when ?? ""));
+  if (!shown.length) return <>{fallback}</>;
+  const cx = { invoke, workspaceId: workspaceId ?? "", documentViewId } as InspectorContext;
+  return (
+    <div className="kx-inspector-panel-scroll">
+      {shown.map((section) => (
+        <Fragment key={`${section.owner}:${section.data.id}`}>{section.native(cx)}</Fragment>
+      ))}
+    </div>
+  );
+}

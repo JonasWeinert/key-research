@@ -33,7 +33,7 @@ pub fn read_captions(packages: &std::sync::OnceLock<std::sync::Weak<key_plugin::
     serde_json::from_value(cues).map_err(|e| e.to_string())
 }
 
-/// The office editors' engine (crates/key-office), which reads documents for the indexer:
+/// The office editors' engine (plugins/org.key.office/crates/key-office), which reads documents for the indexer:
 /// `KEY_OFFICE_HOST_EXECUTABLE` (Key's main process sets it), else beside this host.
 pub fn docx_host() -> Option<PathBuf> {
     let named = std::env::var_os("KEY_OFFICE_HOST_EXECUTABLE").map(PathBuf::from);

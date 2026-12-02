@@ -18,7 +18,7 @@ function project() {
   const crates = packages(root).filter((p) => p.crate);
   const packageDeps = [`key-plugin={path=${JSON.stringify(join(root, 'crates/key-plugin'))}}`, ...crates.map((p) => `${p.crate}={path=${JSON.stringify(join(root, p.folder, 'crates', p.crate))}}`)].join('\n');
   const plugins = crates.map((p) => `${p.crate.replaceAll('-', '_')}::plugin()`).join(',');
-  const cargo = `[package]\nname="key-b2-contract"\nversion="0.1.0"\nedition="2024"\nlicense="MIT"\n[[bin]]\nname="key-b2-contract"\npath="main.rs"\n[dependencies]\nkey-actions={path=${JSON.stringify(join(root, 'crates/key-actions'))}}\nkey-office-actions={path=${JSON.stringify(join(root, 'crates/key-office/actions'))}}\n${packageDeps}\nserde_json="1"\n[workspace]\n[patch.crates-io]\npdfium-render={path=${JSON.stringify(join(root, 'vendor/pdfium-render-tile'))}}\n`;
+  const cargo = `[package]\nname="key-b2-contract"\nversion="0.1.0"\nedition="2024"\nlicense="MIT"\n[[bin]]\nname="key-b2-contract"\npath="main.rs"\n[dependencies]\nkey-actions={path=${JSON.stringify(join(root, 'crates/key-actions'))}}\nkey-office-actions={path=${JSON.stringify(join(root, 'plugins/org.key.office/crates/key-office/actions'))}}\n${packageDeps}\nserde_json="1"\n[workspace]\n[patch.crates-io]\npdfium-render={path=${JSON.stringify(join(root, 'vendor/pdfium-render-tile'))}}\n`;
   const main = `use std::io::Read;
 use serde_json::{Value,json};
 struct NeverHost;

@@ -14,4 +14,5 @@ pub use styles::{StyleSummary, Styles};
 /// The style used when none is chosen.
 pub const DEFAULT_STYLE: &str = "apa";
 
-pub mod links;
+/// Public citation links: the kernel's `key-citation-links`, shared with the office host.
+pub use key_citation_links as links;

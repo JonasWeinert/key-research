@@ -65,6 +65,11 @@ mod org_key_metadata_host_tests;
 #[path = "../../../plugins/org.key.notes/tests/host.rs"]
 mod org_key_notes_host_tests;
 
+/// org.key.office over this host's real seams.
+#[cfg(test)]
+#[path = "../../../plugins/org.key.office/tests/host.rs"]
+mod org_key_office_host_tests;
+
 /// org.key.pdf over this host's real seams.
 #[cfg(test)]
 #[path = "../../../plugins/org.key.pdf/tests/host.rs"]

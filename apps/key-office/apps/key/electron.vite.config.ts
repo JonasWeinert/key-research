@@ -20,12 +20,12 @@ export default defineConfig({
       dedupe: DEDUPE,
       alias: {
         "@key-reader": resolve(__dirname, "../../../../plugins/org.key.pdf/ui/reader"),
-        // The DOCX editor's UI (apps/key-office/packages/docx-ui), from source, on the app's own
+        // The DOCX editor's UI (plugins/org.key.office/ui/docx-ui), from source, on the app's own
         // React (`dedupe` above).
-        "@key/docx-ui": resolve(__dirname, "../../packages/docx-ui/src"),
+        "@key/docx-ui": resolve(__dirname, "../../../../plugins/org.key.office/ui/docx-ui/src"),
         // The office editors' shared frame and the PPTX editor (apps/key-office/packages).
-        "@key/office-kit": resolve(__dirname, "../../packages/office-kit/src"),
-        "@key/pptx-ui": resolve(__dirname, "../../packages/pptx-ui/src"),
+        "@key/office-kit": resolve(__dirname, "../../../../plugins/org.key.office/ui/office-kit/src"),
+        "@key/pptx-ui": resolve(__dirname, "../../../../plugins/org.key.office/ui/pptx-ui/src"),
         "@tauri-apps/api/core": resolve(
           __dirname,
           "src/renderer/tauri-shim.ts",

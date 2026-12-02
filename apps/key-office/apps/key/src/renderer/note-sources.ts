@@ -6,7 +6,7 @@ import type { MediaAnchor, MediaSources } from "../../../../../../plugins/org.ke
 // How notes reach the library: find sources for @-links and embeds, describe them for
 // cards and quotes, and open them (at a page when a quote has one).
 import { citationsFinder, requireCitations } from "./contributions/citations";
-import { openFile } from "./office/open";
+import { openFile } from "./open-file";
 import { retractionOf } from "./library-api";
 import { bridge, shortCreators, type Invoke, type Source, type SourcePage } from "./library-api";
 import type { ItemLink, NoteCheckIssue, NoteCiteRequest, NoteCiteResult, NoteMediaHost, SourceRef } from "../../../../../../plugins/org.key.notes/ui/note-editor";

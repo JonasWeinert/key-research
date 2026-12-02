@@ -1,5 +1,5 @@
 import type { ReactNode, Ref } from "react";
-import type { CitationsApi } from "@key/office-kit/citations/surface";
+import type { CitationsApi } from "../../../../apps/key-office/apps/key/src/renderer/citation-model/surface";
 import type { CitedWork, WorkCardHandle, WorkCardRequest } from "@key/office-kit/host/integration";
 import type { ItemKind, ItemLink } from "../../../../apps/key-office/apps/key/src/renderer/item-link";
 

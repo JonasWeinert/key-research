@@ -5,7 +5,7 @@
 // already tracks (in a linked folder, a library source's file, Zotero's storage) is asked about
 // first in a sheet (TrackedFileSheet): copy it, or keep it where it is and open the original.
 // The answer can be remembered; the toast after a remembered answer offers to ask again.
-import { isDocumentFile } from "./office/open";
+import { isDocumentFile } from "./open-file";
 import { describeCount, toast } from "./item-actions";
 import { hasExternalDrop, importDrop, inboxCollection, sourceItem } from "./item-links";
 import { bridge, type Invoke, type Source } from "./library-api";

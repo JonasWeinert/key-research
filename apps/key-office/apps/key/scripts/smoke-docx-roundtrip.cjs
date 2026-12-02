@@ -21,7 +21,7 @@ const parts = (file) => execFileSync("unzip", ["-Z1", file], { encoding: "utf8" 
   if (!existsSync(host)) throw Error(`key-office-host is not built (${host}); run npm run build:backend`);
   const temp = mkdtempSync(path.join(tmpdir(), "key-docx-rt-"));
   const file = path.join(temp, "Chapter.docx");
-  copyFileSync(path.join(root, "crates/key-office/docx/tests/fixtures/citations/zotero-intext.docx"), file);
+  copyFileSync(path.join(root, "plugins/org.key.office/crates/key-office/docx/tests/fixtures/citations/zotero-intext.docx"), file);
   const app = await electron.launch({
     args: [path.resolve(__dirname, "..")],
     env: { ...process.env, KEY_OFFICE_HOST_EXECUTABLE: host, KEY_SKIP_ONBOARDING: "1", KEY_OPENALEX_ENABLED: "0", KEY_USER_DATA: path.join(temp, "profile"), KEY_WORKSPACE_PARENT: path.join(temp, "workspaces") },

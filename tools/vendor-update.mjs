@@ -25,7 +25,7 @@
 //       runs its smoke. `fetch craft-i18n` (what build-backend.mjs runs) makes the same tree at
 //       the recorded commit and fails unless it matches the recorded checksums.
 //   node tools/vendor-update.mjs check craft-libs
-//       Lockstep (offline): both forks pin one craft-libs revision, crates/key-office (the
+//       Lockstep (offline): both forks pin one craft-libs revision, plugins/org.key.office/crates/key-office (the
 //       combined key-office-host) and its lock the same one; fails otherwise. `check` runs it too.
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -165,7 +165,7 @@ function lockstep(e) {
   if (!seen.length) return `nothing pins ${e.repository}`;
   const differ = seen.filter(([, rev]) => rev !== seen[0][1]);
   if (differ.length)
-    return `the pins differ: ${seen.map(([f, r]) => `${f} ${r.slice(0, 10)}`).join(", ")}. Move both forks to one revision (and crates/key-office/Cargo.toml), then update both submodules`;
+    return `the pins differ: ${seen.map(([f, r]) => `${f} ${r.slice(0, 10)}`).join(", ")}. Move both forks to one revision (and plugins/org.key.office/crates/key-office/Cargo.toml), then update both submodules`;
   return undefined;
 }
 
