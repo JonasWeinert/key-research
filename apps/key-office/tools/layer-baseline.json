@@ -51,9 +51,6 @@
     "apps/key-office/apps/key/src/renderer/actions-react.ts -> apps/key-office/apps/key/src/renderer/library-api.ts (org.key.kernel -> org.key.shell)",
     "apps/key-office/apps/key/src/renderer/actions-workspace.ts -> apps/key-office/apps/key/src/renderer/library-api.ts (org.key.kernel -> org.key.shell)",
     "apps/key-office/apps/key/src/renderer/actions.ts -> apps/key-office/apps/key/src/shared/actions-ui.ts (org.key.kernel -> org.key.shell)",
-    "crates/key-desktop-host -> crates/key-processing (org.key.kernel -> org.key.search)",
-    "crates/key-desktop-host -> crates/key-semantic-search (org.key.kernel -> org.key.search)",
-    "crates/key-desktop-host -> crates/opendataloader-pdf-rs (org.key.kernel -> org.key.search)",
     "plugins/org.key.bibtex/crates/key-bibsync -> plugins/org.key.citations/crates/key-biblio (org.key.bibtex -> org.key.citations)"
   ]
 }

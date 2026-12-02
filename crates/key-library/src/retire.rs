@@ -73,6 +73,11 @@ impl Library {
         Ok(())
     }
 
+    /// Whether a one-time step (a maintenance event of `kind`) ran in this library.
+    pub fn maintenance_done(&self, kind: &str) -> Result<bool> {
+        self.connection()?.query_row("SELECT EXISTS(SELECT 1 FROM maintenance_events WHERE kind=?1)", [kind], |r| r.get(0)).map_err(err)
+    }
+
     /// Whether the old index is gone (removed, or never built here).
     pub fn frankensearch_retired(&self) -> Result<bool> {
         let conn = self.connection()?;

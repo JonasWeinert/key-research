@@ -70,10 +70,11 @@ pub fn plugin_for_command(command: &str) -> Option<&'static str> {
         ("store_web_meta_", "org.key.metadata"),
         ("scholarly_", "org.key.metadata"),
         ("library_update_metadata", "org.key.metadata"),
-        ("semantic_", "org.key.search"),
-        ("global_search", "org.key.search"),
-        ("preprocess_", "org.key.search"),
-        ("library_prioritize", "org.key.search"),
+        // The library's document list under its older names (key-store's sources now).
+        ("semantic_library", "org.key.library"),
+        // The reader's analysis and the person's reading are org.key.pdf's.
+        ("library_prioritize", "org.key.pdf"),
+        ("processing_interaction", "org.key.pdf"),
         ("store_suggest", "org.key.search"),
         ("store_canvas", "org.key.canvas"),
         ("store_note", "org.key.notes"),
@@ -286,6 +287,18 @@ pub fn holds(plugin: &str) -> bool {
         }
     }
     live().with(|s, _| s.held(plugin, Class::Background) || s.class_limit(Class::Background) == 0)
+}
+
+/// The person scrolled or zoomed a PDF (`processing_interaction`): background work gives way
+/// while they read (key-scheduler's `mark_interaction`). The reading signal is this process's
+/// own, attached to the kernel or not: it is about this window's reader.
+pub fn mark_interaction() {
+    live().mark_interaction();
+}
+
+/// Whether the person is reading now (a burst of interaction, until a short pause).
+pub fn reading() -> bool {
+    live().reading()
 }
 
 /// A view shows, keeps warm or puts away a database (`scheduler.residency.set`).
