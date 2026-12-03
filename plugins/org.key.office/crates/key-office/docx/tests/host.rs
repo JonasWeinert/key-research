@@ -162,6 +162,26 @@ fn keys_and_pointer_edit_like_the_egui_canvas() {
 }
 
 #[test]
+fn citations_with_public_reference_links_are_citations() {
+    // Key inserts citations linked to its public reference page (docs/citation-links.md).
+    let (mut c, _) = core();
+    let d = new_doc(&mut c);
+    call(&mut c, "input.text", json!({"doc": d, "text": "Kilns fire clay "}));
+    let href = "https://cite.example/r/-?k=abc&w=ws&m=e30&cite=%5B%7B%22id%22%3A%22abc%22%2C%22locator%22%3A%224%22%7D%5D";
+    let r = call(&mut c, "cite.insert", json!({"doc": d, "href": href, "text": "(Doe, 2020, p. 4)"}));
+    let id = r["id"].as_str().unwrap().to_string();
+    assert!(!id.is_empty(), "{r}");
+    let list = call(&mut c, "cite.list", json!({"doc": d}));
+    assert_eq!(list.as_array().unwrap().len(), 1, "{list}");
+    assert_eq!((list[0]["kind"].as_str(), list[0]["href"].as_str()), (Some("key"), Some(href)));
+    assert_eq!(list[0]["items"][0]["id"], json!("abc"));
+    assert_eq!(list[0]["items"][0]["locator"], json!("4"));
+    call(&mut c, "cite.apply", json!({"doc": d, "updates": [{"id": id, "text": "(Doe & Roe, 2020, p. 4)"}]}));
+    let list = call(&mut c, "cite.list", json!({"doc": d}));
+    assert_eq!(list[0]["text"], json!("(Doe & Roe, 2020, p. 4)"));
+}
+
+#[test]
 fn citations_insert_list_apply_bibliography_and_data() {
     let (mut c, _) = core();
     let d = new_doc(&mut c);
