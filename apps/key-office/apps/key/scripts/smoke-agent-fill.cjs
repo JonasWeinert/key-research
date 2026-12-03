@@ -58,6 +58,7 @@ const ABSTRACTS = {
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1320, 880));
     const [ws] = await page.evaluate(() => window.key.workspaces());
     const call = (command, args = {}) => page.evaluate(({ command, args, id }) => window.key.invoke(command, args, id), { command, args, id: ws.id });
+    const action = (name, args = {}) => page.evaluate(({ name, args, id }) => window.key.action(name, { workspaceId: id, ...args }), { name, args, id: ws.id });
 
     // 1. Key Settings › AI assistant: choose, connect, pick a model.
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().forEach((w) => w.webContents.send("open-settings")));
@@ -72,7 +73,7 @@ const ABSTRACTS = {
     await settings.locator("[data-ai-ready]").waitFor();
     await page.waitForTimeout(300);
     await page.screenshot({ path: path.join(temp, "ai-setup.png") });
-    report.setup = await call("ai_status");
+    report.setup = await action("ai.status");
     assert.equal(report.setup.configured, true);
     assert.equal(report.setup.model, "mock-small");
     await page.keyboard.press("Escape");
