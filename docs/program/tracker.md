@@ -88,7 +88,7 @@ Done: `crates/key-kernel` `bus.rs` (facts journaled with cursors in `events.json
 | Plugin runtimes have no event delivery or hook runner yet. WASM done (K8): `KernelGate.useHooks(run, owns)` composes runners; WASM listeners (world `listener`, export `listeners`) run before-hooks and take their filtered facts on `events.wake` (`events.read` → `events.deliver` → `events.ack`). K5 workers still open | done for WASM (wave/k8-wasm); open (K5) |
 | Kernel-dispatched hooks other than `action.run` (`item.create`, `export.write`, `metadata.merge`, …) are defined and dispatchable (`hooks.begin`/`step`, `run_hook`) but no operation calls them yet; they come with each area's plugin move | open |
 | Scheduled jobs' `when` conditions (K3) are still not evaluated | open |
-| `key.events` in the JS worker API (K5) should read through `events.read`/`ack` with the plugin's id | open (K5) |
+| `key.events` in the JS worker API (K5) should read through `events.read`/`ack` with the plugin's id | done (wave/modular-closeout, see the `key.events` row above) |
 
 ## K3 scheduler and activity (wave/k3-sched)
 
@@ -590,7 +590,7 @@ switch in Settings › Plugins.
 | `main/web-search/` and `main/web-sources.ts` stay main's (Find PDF through the browser, saving a browser tab's page), owned by org.key.web through `owns.paths` | open |
 | With web off the search picker keeps "Search literature databases" (lead's decision): org.key.literature contributes the button itself (`PickerDatabasesButton` on `org.key.literature.entry`); the picker shows it on its Online side, and on its only side while web is off. Test: `plugins/org.key.web/tests/disable.test.tsx` (kept while web is off, gone while literature is off too) | done (wave/on-device-models) |
 | A saved page opened while web is off opens as its HTML file in Key's file view | accept (lead) |
-| Core plugins other than packaged ones still have no switch (`isSwitchable`) | open (K7) |
+| Core plugins other than packaged ones still have no switch (`isSwitchable`) | done: every core plugin is a package with a switch (`lifecycle.test.tsx` "gives every core plugin a switch") |
 
 ## Phase 2b plugin packages: org.key.ai (area move, AI half)
 
@@ -1071,13 +1071,13 @@ Reading Time example and the developer loader, all on K1's gate and ledger. Open
 
 | Item | Status |
 |---|---|
-| `key.data`, `key.events`, `key.net.fetch` answer `unknown_action` until K2's plugin data, K6's bus and a `net` seam; settings pages keep values in `userData/plugin-settings.json` until K2 | open |
-| A plugin's destructive or `confirm` call has no sheet yet: the caller gets `confirmation_required` | open |
-| Panels show at `agentSidebar` only; `sidebar`, `inspector`, `drawer` follow K4. Contributed views have no opener in the UI; `columnTypes` cells and editors are not wired into the database view | open |
-| `Image` serves package images only (no `item:` thumbnails); `ItemRow` resolves sources only | open |
+| `key.data`, `key.events`, `key.net.fetch` answer `unknown_action` until K2's plugin data, K6's bus and a `net` seam; settings pages keep values in `userData/plugin-settings.json` until K2 | done (wave/modular-closeout): `key.data` runs `plugin.data.*` as the caller plugin in K2's store (quota, hard ceiling, schema, 2 MB call / 64 KB fact caps: `services.ts`); `key.events.on` is fed by the kernel's `events.read`/`ack` with the plugin's id after `events.wake` (`eventDrainer`), `publish` only under the plugin's own prefix; `key.net.fetch` asks the kernel's `net.decide` on every hop (manifest `network` hosts, no secrets, 5 redirects, fails closed: `net.ts`) and fetches through key-safe-http; settings are the kernel's `plugins.settings.*`, migrated once from the old file (pending entries kept, the emptied file retired). Tests: `services.test.ts`, `net.test.ts`, `kernel-wiring.test.ts`, `packages/plugin-ui` `runtime.test.tsx`; kernel `plugin_settings`, `runtime.rs` net refusals, events permissions, the data hard ceiling |
+| A plugin's destructive or `confirm` call has no sheet yet: the caller gets `confirmation_required` | done (wave/modular-closeout): `KernelGate` asks Key's sheet (`confirm-sheet.ts` → `plugin-ui:confirm` → `PluginConfirmHost`, a full-window GlobalDrawer sheet: plugin, workspace, action, Don’t Allow focused, destructive answer in red) and decides again with the answer; the workspace question stays the native dialog. Tests: `confirm-sheet.test.ts`, `gate.test.ts`, `register.test.tsx`; specimen `plugin-confirm-sheet-{light,dark}` |
+| Panels show at `agentSidebar` only; `sidebar`, `inspector`, `drawer` follow K4. Contributed views have no opener in the UI; `columnTypes` cells and editors are not wired into the database view | done (wave/modular-closeout): `sidebar` is a foldable sidebar section, `inspector` panels stack under the inspector's card (opening one opens the inspector), `drawer` docks across the bottom; each has a palette Show/Hide and one open state per window. Views get a sidebar row and an "Open …" palette entry; `columnTypes` are contributed with a plugin cell and an editor that commits through `useCommitValue`. Tests: `register.test.tsx`; specimen `plugin-surfaces-{light,dark}` (Reading Log example) |
+| `Image` serves package images only (no `item:` thumbnails); `ItemRow` resolves sources only | done (wave/modular-closeout): `ItemRow` takes any `key://<kind>/<id>` (a bare id is a source) and `Image src="item:…"` draws the item's thumbnail; both are read and drawn by the shell only for a plugin with a required `itemsRead`, and the plugin never receives what is read (`plugin-ui/items.ts`). Test: `register.test.tsx` |
 | The full app with `KEY_PLUGIN_DEV` (real library host) is not smoke-tested: the harness runs main's real pool, router, kernel and IPC with the shell's real modules, but a fake library behind the catalogue | verify |
 | A shared renderer crash charges every plugin in it, so a neighbour that crashed with a culprit twice is re-homed too (conservative) | parked |
-| The activity monitor shows no JS-worker rows (renderer total, per-worker estimates) | open |
+| The activity monitor shows no JS-worker rows (renderer total, per-worker estimates) | done (wave/modular-closeout): each pooled renderer is a measured row ("JS plugin renderer N", its workers and tier; not pausable), each JS plugin's row carries an even share of it marked as an estimate (`worker-usage.ts`, `PluginActivity.tsx`). Test: `worker-usage.test.ts` |
 | Developer mode turning a package on persists in the kernel's `plugins.json` | parked |
 | One `KernelGate` is made in `index.ts` for plugins; K8 should share it (`useRuntime(run, owns)` composes runtimes) | done (wave/k8-wasm: `runtimeGate`, with K9's workspace sheet) |
 | Re-run `measure.cjs` on an idle machine (the recorded numbers were taken under load 8–15) | verify |
