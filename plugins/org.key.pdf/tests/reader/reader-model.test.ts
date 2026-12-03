@@ -101,12 +101,38 @@ describe('PDF.js reader search source selection', () => {
     expect(invoke).toHaveBeenNthCalledWith(2, 'native_search', {
       id: companion.id,
       query: 'alpha',
+      $supersede: `find:${companion.id}`,
     });
     await closeNativeCompanion(companion.id);
     expect(invoke).toHaveBeenCalledWith('release_disposable_document', {
       id: companion.id,
     });
     expect(invoke).toHaveBeenCalledWith('native_close', { id: companion.id });
+  });
+});
+
+describe('PDF.js reader find superseded by a newer query', () => {
+  beforeEach(() => {
+    invoke.mockReset();
+    vi.stubGlobal('window', { __TAURI_INTERNALS__: {} });
+  });
+
+  it('passes the newer query on instead of searching locally for the older one', async () => {
+    invoke
+      .mockResolvedValueOnce({ generation: 1, revision: 1, stage: 'analyzing', document: { pages: [], toc: [], links: [] }, hasNativeText: false, completedReferences: 0, totalReferences: 0 })
+      .mockRejectedValueOnce(new Error('Superseded by a newer request'))
+      .mockRejectedValueOnce(new Error('search was cancelled'))
+      .mockRejectedValueOnce(new Error('document is not open'))
+      .mockResolvedValue(undefined);
+    const file = new File(['pdf'], 'superseded.pdf', { type: 'application/pdf', lastModified: 3 });
+    registerManagedSource(file, { hash: file.name, size: file.size, title: file.name });
+    const companion = await openNativeCompanion(file, new Uint8Array([7, 8, 9]), false);
+    const pages = new Map([[0, textPage('Alpha beta alpha')]]);
+    await expect(searchReaderDocument(companion.id, 'alpha', pages)).rejects.toThrow('Superseded');
+    await expect(searchReaderDocument(companion.id, 'alpha', pages)).rejects.toThrow('cancelled');
+    // Other failures still fall back to the reader's own text.
+    expect(await searchReaderDocument(companion.id, 'alpha', pages)).toHaveLength(2);
+    await closeNativeCompanion(companion.id);
   });
 });
 
