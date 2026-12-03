@@ -5,7 +5,7 @@ use crate::executor::ReferenceTaskPriority;
 use crate::link_preview::{fetch_public_json, fetch_public_json_response};
 use crate::{ReferenceDocumentScope, ReferenceExecutor};
 use key_safe_http::{
-    CancellationToken, Priority, RequestGate, SEMANTIC_SCHOLAR_HOST, gate_for_host, with_deadline,
+    CancellationToken, Priority, RequestGate, SEMANTIC_SCHOLAR_HOST, gate_for_host, with_deadline, with_time_limit,
     with_priority,
 };
 use serde_json::Value;
@@ -128,7 +128,7 @@ impl ScholarlyQuery {
             .map(String::as_str)
             .chain(first_page_text)
             .chain(external_urls.iter().map(String::as_str))
-            .find_map(|value| detect_doi(value))
+            .find_map(detect_doi)
             .map(Self::Doi)
             .or_else(|| {
                 external_urls
@@ -487,10 +487,15 @@ fn fetch_semantic_scholar_json(
 /// (about one pacing slot) before it answers with the OpenAlex or Crossref record alone.
 const INTERACTIVE_GAP_FILL_WAIT: Duration = Duration::from_millis(1_500);
 
+/// How long a lookup the person clicked lets Semantic Scholar's gap filling take in all,
+/// waiting for the slot included: the request itself is cut off then, not only its start.
+const INTERACTIVE_GAP_FILL_LIMIT: Duration = Duration::from_millis(4_000);
+
 /// The DOI's base record with gaps filled from Semantic Scholar where it can. For a lookup
 /// the person clicked, Semantic Scholar is skipped while its gate cools down after a 429, and
-/// otherwise waited for at most [`INTERACTIVE_GAP_FILL_WAIT`] (one attempt, no retry), so the
-/// base record shows at once.
+/// otherwise waited for at most [`INTERACTIVE_GAP_FILL_WAIT`] and allowed
+/// [`INTERACTIVE_GAP_FILL_LIMIT`] in all (one attempt, no retry), so the base record shows
+/// promptly.
 fn fill_doi_gaps(
     base: ScholarlyMetadata,
     interactive: bool,
@@ -501,7 +506,8 @@ fn fill_doi_gaps(
         return base;
     }
     let semantic = if interactive {
-        with_deadline(Instant::now() + INTERACTIVE_GAP_FILL_WAIT, semantic)
+        let begun = Instant::now();
+        with_time_limit(begun + INTERACTIVE_GAP_FILL_LIMIT, || with_deadline(begun + INTERACTIVE_GAP_FILL_WAIT, semantic))
     } else {
         semantic()
     };
@@ -1703,6 +1709,30 @@ mod tests {
         });
         assert_eq!(filled, base_record());
         assert!(started.elapsed() <= INTERACTIVE_GAP_FILL_WAIT + Duration::from_millis(200), "{:?}", started.elapsed());
+    }
+
+    #[test]
+    fn a_clicked_doi_bounds_the_whole_gap_fill_request() {
+        let gate = RequestGate::new(Duration::from_millis(1));
+        let limits = fill_doi_gaps_limits(&gate, true);
+        let (start_by, finish_by) = (limits.0.unwrap(), limits.1.unwrap());
+        assert!(start_by <= INTERACTIVE_GAP_FILL_WAIT + Duration::from_millis(100));
+        assert!(finish_by <= INTERACTIVE_GAP_FILL_LIMIT + Duration::from_millis(100));
+        assert!(finish_by > start_by);
+        // Work nobody waits on keeps the request's own timeouts.
+        assert_eq!(fill_doi_gaps_limits(&gate, false), (None, None));
+    }
+
+    /// What the gap fill's request saw: how long it had to start and to finish.
+    fn fill_doi_gaps_limits(gate: &RequestGate, interactive: bool) -> (Option<Duration>, Option<Duration>) {
+        let begun = Instant::now();
+        let seen = std::cell::Cell::new((None, None));
+        fill_doi_gaps(base_record(), interactive, Some(gate), || {
+            let left = |at: Option<Instant>| at.map(|at| at.saturating_duration_since(begun));
+            seen.set((left(key_safe_http::current_deadline()), left(key_safe_http::current_time_limit())));
+            Err("no answer".to_owned())
+        });
+        seen.get()
     }
 
     #[test]

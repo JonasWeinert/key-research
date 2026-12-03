@@ -13,7 +13,9 @@
 //! between chunks while the person waits on the network.
 //!
 //! A thread may also carry a deadline ([`with_deadline`]): the latest moment a
-//! request on it may still start. Gate waits never outlast it.
+//! request on it may still start. Gate waits never outlast it. A time limit
+//! ([`with_time_limit`]) is stricter: the moment by which a request on the thread must have
+//! finished, so each hop's resolve, connect and request timeouts shrink to what is left.
 use std::cell::Cell;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
@@ -44,6 +46,7 @@ impl Priority {
 thread_local! {
     static PRIORITY: Cell<Option<Priority>> = const { Cell::new(None) };
     static DEADLINE: Cell<Option<Instant>> = const { Cell::new(None) };
+    static LIMIT: Cell<Option<Instant>> = const { Cell::new(None) };
 }
 
 /// This thread's priority; `Normal` when it never said.
@@ -79,6 +82,22 @@ pub fn with_deadline<T>(deadline: Instant, f: impl FnOnce() -> T) -> T {
     DEADLINE.with(|d| d.set(Some(effective)));
     let _restore = Restore(move || DEADLINE.with(|d| d.set(previous)));
     f()
+}
+
+/// The moment by which this thread's requests must have finished, if one was set.
+#[must_use]
+pub fn current_time_limit() -> Option<Instant> {
+    LIMIT.with(Cell::get)
+}
+
+/// Runs `f` with its requests bounded to finish by `limit` (the earlier of `limit` and any
+/// limit already set; a request start deadline is set too), then restores the previous ones.
+pub fn with_time_limit<T>(limit: Instant, f: impl FnOnce() -> T) -> T {
+    let previous = LIMIT.with(Cell::get);
+    let effective = previous.map_or(limit, |p| p.min(limit));
+    LIMIT.with(|l| l.set(Some(effective)));
+    let _restore = Restore(move || LIMIT.with(|l| l.set(previous)));
+    with_deadline(effective, f)
 }
 
 struct Restore<F: FnMut()>(F);
@@ -146,6 +165,13 @@ mod tests {
             assert_eq!(current_deadline(), Some(soon));
         });
         assert_eq!(current_deadline(), None);
+
+        with_time_limit(later, || {
+            assert_eq!(current_deadline(), Some(later), "a limit is also a start deadline");
+            with_time_limit(soon, || assert_eq!(current_time_limit(), Some(soon)));
+            with_time_limit(later + Duration::from_secs(1), || assert_eq!(current_time_limit(), Some(later)));
+        });
+        assert_eq!((current_time_limit(), current_deadline()), (None, None));
     }
 
     #[test]

@@ -3,7 +3,7 @@ use crate::policy::canonical_host;
 use crate::{
     CancellationToken, HttpError, HttpMethod, HttpPolicy, HttpRequest, HttpResponse, HttpTransport,
     RequestHeader, ResolveRequest, ResolvedEndpoint, Resolver, ResponseHeader, SystemResolver,
-    TransportHeader, TransportRequest,
+    TimeoutStage, TransportHeader, TransportRequest,
 };
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::io::Read;
@@ -175,8 +175,8 @@ impl SafeHttpClient {
                 headers.clone(),
                 body.clone(),
                 endpoint,
-                self.inner.policy.limits().connect_timeout,
-                self.inner.policy.limits().request_timeout,
+                within_time_limit(self.inner.policy.limits().connect_timeout, TimeoutStage::Connect)?,
+                within_time_limit(self.inner.policy.limits().request_timeout, TimeoutStage::Request)?,
                 cancellation.clone(),
             );
             let response = self.inner.transport.execute(transport_request)?;
@@ -316,7 +316,7 @@ impl SafeHttpClient {
             Host::Domain(_) => self.inner.resolver.resolve(ResolveRequest::new(
                 canonical.clone(),
                 port,
-                self.inner.policy.limits().resolve_timeout,
+                within_time_limit(self.inner.policy.limits().resolve_timeout, TimeoutStage::Resolve)?,
                 cancellation.clone(),
             ))?,
             Host::Ipv4(address) => vec![IpAddr::V4(address)],
@@ -580,6 +580,17 @@ fn same_origin(left: &Url, right: &Url) -> bool {
     left.scheme() == right.scheme()
         && left.host() == right.host()
         && left.port_or_known_default() == right.port_or_known_default()
+}
+
+/// `timeout`, shortened to what is left of the thread's time limit; a spent limit times out.
+fn within_time_limit(timeout: Duration, stage: TimeoutStage) -> Result<Duration, HttpError> {
+    match crate::priority::current_time_limit() {
+        None => Ok(timeout),
+        Some(limit) => {
+            let left = limit.saturating_duration_since(Instant::now());
+            if left.is_zero() { Err(HttpError::Timeout(stage)) } else { Ok(timeout.min(left)) }
+        }
+    }
 }
 
 fn check_cancelled(cancellation: &CancellationToken) -> Result<(), HttpError> {
@@ -1464,6 +1475,23 @@ mod tests {
                 transport.0.push(ResponseSpec::json(200, b"{}"));
             }
         }
+    }
+
+    #[test]
+    fn a_time_limit_shortens_each_hops_timeouts_and_a_spent_one_refuses() {
+        let resolver = Arc::new(FakeResolver::default());
+        resolver.answer("api.example.com", vec![PUBLIC_ONE]);
+        let transport = Arc::new(FakeTransport::default());
+        transport.push(ResponseSpec::json(200, br#"{"ok":true}"#));
+        let client = make_client(policy(&["api.example.com"]), resolver, Arc::clone(&transport), Arc::new(FakeClock::default()));
+        let get = || HttpRequest::get("https://api.example.com/work").unwrap();
+        crate::with_time_limit(Instant::now() + Duration::from_millis(500), || client.execute(get(), &CancellationToken::active())).unwrap();
+        let sent = transport.requests.lock().unwrap().pop().unwrap();
+        assert!(sent.request_timeout() <= Duration::from_millis(500), "{:?}", sent.request_timeout());
+        assert!(sent.connect_timeout() <= Duration::from_millis(500));
+        let spent = crate::with_time_limit(Instant::now(), || client.execute(get(), &CancellationToken::active()));
+        assert!(matches!(spent, Err(HttpError::Timeout(_))), "{spent:?}");
+        assert!(transport.requests.lock().unwrap().is_empty(), "nothing sent once the limit passed");
     }
 
     #[test]
