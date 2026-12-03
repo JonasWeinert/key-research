@@ -234,7 +234,8 @@ const HOUSE_STYLE = `<?xml version="1.0" encoding="utf-8"?>
       await page.waitForTimeout(150);
       body = (await call("store_note", { id: note.id }))?.body ?? "";
     }
-    assert.match(body, /\[\(Narang et al\., 2021\)\]\(key:\/\/source\//, "the note keeps its citations as text");
+    // As text with the public reference page's link (docs/citation-links.md).
+    assert.match(body, new RegExp(`\\[\\(Narang et al\\., 2021\\)\\]\\(https://[^/)]+/r/[^?)]+\\?k=${narang.id}&`), "the note keeps its citations as text");
     assert.match(body, /```bibliography\nReferences\n```/);
     result.notes = true;
 
