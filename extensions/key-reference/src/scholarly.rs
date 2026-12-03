@@ -676,7 +676,7 @@ fn fetch_semantic_scholar(
 }
 
 /// The work Semantic Scholar matches to a title, as the reader's reference lookup asks for it
-/// (the same endpoint, pacing and retries), for a caller that judges the match itself: the
+/// (the same endpoint and shared gate), for a caller that judges the match itself: the
 /// library's lookup of a source that has a title and authors but no identifier.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct SemanticScholarMatch {
@@ -688,7 +688,8 @@ pub struct SemanticScholarMatch {
     pub arxiv_id: Option<String>,
 }
 
-/// Nothing (`Ok(None)`) when Semantic Scholar has no work by that title.
+/// Nothing (`Ok(None)`) when Semantic Scholar has no work by that title. Runs at the calling
+/// thread's network priority.
 pub fn semantic_scholar_title_match(title: &str) -> Result<Option<SemanticScholarMatch>, String> {
     const NOT_FOUND: &str = "Semantic Scholar found no reliable title match";
     let query = normalize_space(title);
@@ -700,7 +701,15 @@ pub fn semantic_scholar_title_match(title: &str) -> Result<Option<SemanticSchola
     url.query_pairs_mut()
         .append_pair("query", &query)
         .append_pair("fields", "title,authors,year,externalIds");
-    let body = match fetch_semantic_scholar_json(&url, ReferenceTaskPriority::Low, 1, NOT_FOUND, &CancellationToken::active()) {
+    // The caller's priority: the library's background lookups wait behind the reader's, and
+    // the person's own Update metadata goes first.
+    let priority = match key_safe_http::current_priority() {
+        Priority::Interactive => ReferenceTaskPriority::Urgent,
+        Priority::High => ReferenceTaskPriority::High,
+        Priority::Normal => ReferenceTaskPriority::Normal,
+        Priority::Background => ReferenceTaskPriority::Low,
+    };
+    let body = match fetch_semantic_scholar_json(&url, priority, 1, NOT_FOUND, &CancellationToken::active()) {
         Ok(body) => body,
         Err(error) if error == NOT_FOUND => return Ok(None),
         Err(error) => return Err(error),
