@@ -121,9 +121,15 @@ struct RemoteState {
     attached: bool,
     next_ticket: u64,
     granted: std::collections::BTreeSet<u64>,
+    /// Asked for and not yet granted (a grant for a ticket no longer waited for is ignored).
+    pending: std::collections::BTreeSet<u64>,
+    /// Running slots the kernel wants back (`yield`), given back at the holder's next checkpoint.
+    yields: std::collections::BTreeSet<u64>,
     held: std::collections::BTreeSet<String>,
     background_limit: usize,
 }
+/// Whether any slot was asked back: the checkpoint's quick look.
+static YIELDS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 struct Remote {
     state: std::sync::Mutex<RemoteState>,
     changed: std::sync::Condvar,
@@ -170,7 +176,13 @@ fn remote_command(args: &Json) -> Result<Output, String> {
         state.attached = attach;
     }
     for ticket in args.get("granted").and_then(Json::as_array).into_iter().flatten().filter_map(Json::as_u64) {
-        state.granted.insert(ticket);
+        if state.pending.remove(&ticket) {
+            state.granted.insert(ticket);
+        }
+    }
+    for ticket in args.get("yield").and_then(Json::as_array).into_iter().flatten().filter_map(Json::as_u64) {
+        state.yields.insert(ticket);
+        YIELDS.store(true, std::sync::atomic::Ordering::SeqCst);
     }
     if let Some(held) = args.get("held").and_then(Json::as_array) {
         state.held = held.iter().filter_map(Json::as_str).map(String::from).collect();
@@ -184,27 +196,140 @@ fn remote_command(args: &Json) -> Result<Output, String> {
     json_output(serde_json::json!({"attached": attached}))
 }
 
-/// A background slot from the kernel: requested by event, granted by `scheduler_remote`.
-fn remote_background<T>(plugin: &str, f: impl FnOnce() -> T) -> T {
-    let ticket = {
-        let mut state = remote_state();
-        state.next_ticket += 1;
-        state.next_ticket
-    };
-    let asked = emit("scheduler.permit.request", serde_json::json!({"ticket": ticket, "plugin": plugin, "class": "background", "kind": "work"}));
-    if asked {
-        let deadline = std::time::Instant::now() + PERMIT_PATIENCE;
-        let mut state = remote_state();
-        while state.attached && !state.granted.contains(&ticket) && std::time::Instant::now() < deadline {
-            state = remote().changed.wait_timeout(state, std::time::Duration::from_millis(500)).unwrap_or_else(|e| e.into_inner()).0;
-        }
-        state.granted.remove(&ticket);
-    }
-    let meter = key_scheduler::live::Meter::start();
-    let result = f();
-    emit("scheduler.permit.finish", serde_json::json!({"ticket": ticket, "usage": meter.usage(), "ok": true}));
-    result
+fn next_ticket() -> u64 {
+    let mut state = remote_state();
+    state.next_ticket += 1;
+    state.next_ticket
 }
+
+/// Asks the kernel for a background slot and waits for its grant (at most `PERMIT_PATIENCE`),
+/// unless `give_up` says so first: then the request is withdrawn and the answer is false.
+fn await_remote(ticket: u64, plugin: &str, give_up: &dyn Fn() -> bool) -> bool {
+    remote_state().pending.insert(ticket);
+    if !emit("scheduler.permit.request", serde_json::json!({"ticket": ticket, "plugin": plugin, "class": "background", "kind": "work"})) {
+        remote_state().pending.remove(&ticket);
+        return true;
+    }
+    let deadline = std::time::Instant::now() + PERMIT_PATIENCE;
+    let mut state = remote_state();
+    while state.attached && !state.granted.contains(&ticket) && std::time::Instant::now() < deadline {
+        drop(state);
+        if give_up() {
+            let mut state = remote_state();
+            state.pending.remove(&ticket);
+            if !state.granted.remove(&ticket) {
+                drop(state);
+                // The kernel's queued task goes (a late grant is ignored: no longer pending).
+                emit("scheduler.permit.finish", serde_json::json!({"ticket": ticket, "usage": key_scheduler::Usage::default(), "ok": true}));
+                return false;
+            }
+            return true;
+        }
+        state = remote_state();
+        if state.granted.contains(&ticket) {
+            break;
+        }
+        state = remote().changed.wait_timeout(state, std::time::Duration::from_millis(100)).unwrap_or_else(|e| e.into_inner()).0;
+    }
+    state.pending.remove(&ticket);
+    state.granted.remove(&ticket);
+    true
+}
+
+/// A slot this thread holds while a background step runs: its checkpoints
+/// (`key_store::priority::yield_if_needed`) give it back where the ledger asked.
+enum Holding {
+    Remote { ticket: u64, plugin: String, meter: key_scheduler::live::Meter },
+    Local(Option<key_scheduler::live::Permit>),
+}
+thread_local! {
+    static HOLDING: std::cell::RefCell<Vec<Holding>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+/// Gives the innermost slot back when the step ends (also when it panics).
+struct Held;
+impl Held {
+    fn push(holding: Holding) -> Self {
+        HOLDING.with(|h| h.borrow_mut().push(holding));
+        Held
+    }
+}
+impl Drop for Held {
+    fn drop(&mut self) {
+        match HOLDING.with(|h| h.borrow_mut().pop()) {
+            Some(Holding::Remote { ticket, meter, .. }) => {
+                remote_state().yields.remove(&ticket);
+                emit("scheduler.permit.finish", serde_json::json!({"ticket": ticket, "usage": meter.usage(), "ok": true}));
+            }
+            Some(Holding::Local(permit)) => drop(permit),
+            None => {}
+        }
+    }
+}
+
+/// The host's checkpoint (`key_store::priority::set_checkpoint`), between a background loop's
+/// small steps: when the ledger asked this thread's slot back (a click in any workspace's
+/// window, better work waiting, a plugin paused), the slot goes back and the loop waits for
+/// a new one before it goes on.
+pub fn checkpoint() {
+    let remote = HOLDING.with(|h| match h.borrow().last() {
+        Some(Holding::Remote { ticket, plugin, .. }) => Some((*ticket, plugin.clone())),
+        _ => None,
+    });
+    if let Some((ticket, plugin)) = remote {
+        if !YIELDS.load(std::sync::atomic::Ordering::SeqCst) {
+            return;
+        }
+        let asked = {
+            let mut state = remote_state();
+            let asked = state.yields.remove(&ticket);
+            YIELDS.store(!state.yields.is_empty(), std::sync::atomic::Ordering::SeqCst);
+            asked
+        };
+        if !asked {
+            return;
+        }
+        let usage = HOLDING.with(|h| match h.borrow().last() {
+            Some(Holding::Remote { meter, .. }) => meter.usage(),
+            _ => key_scheduler::Usage::default(),
+        });
+        emit("scheduler.permit.finish", serde_json::json!({"ticket": ticket, "usage": usage, "ok": true}));
+        let next = next_ticket();
+        await_remote(next, &plugin, &|| false);
+        HOLDING.with(|h| {
+            if let Some(top) = h.borrow_mut().last_mut() {
+                *top = Holding::Remote { ticket: next, plugin, meter: key_scheduler::live::Meter::start() };
+            }
+        });
+        return;
+    }
+    HOLDING.with(|h| {
+        if let Some(Holding::Local(Some(permit))) = h.borrow_mut().last_mut() {
+            if permit.should_yield() {
+                permit.yield_now();
+            }
+        }
+    });
+}
+
+/// The person clicked, typed or scrolled in this window: told to the kernel's ledger (at most
+/// every `INTERACTION_REPORT`), which asks background work in every workspace's host to give
+/// way until they pause.
+pub fn user_action() {
+    static LAST: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
+    if !attached() {
+        return;
+    }
+    {
+        let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+        if last.is_some_and(|at| at.elapsed() < INTERACTION_REPORT) {
+            return;
+        }
+        *last = Some(std::time::Instant::now());
+    }
+    report(serde_json::json!({"kind": "interaction"}));
+}
+/// Under the ledger's pause for the person (`INTERACTION_QUIET_MS`), so a burst stays one.
+const INTERACTION_REPORT: std::time::Duration = std::time::Duration::from_millis(250);
 
 /// A plugin's long job (an analysis run in R or Python) holding a background slot from start
 /// to finish, booked to the plugin: under Key the kernel grants it (`scheduler.permit.request`
@@ -220,20 +345,9 @@ fn slots() -> &'static std::sync::Mutex<std::collections::HashMap<u64, Slot>> {
 
 /// Waits for a background slot for one of a plugin's jobs; answers the job's ticket.
 pub fn begin_job(plugin: &str) -> u64 {
-    let ticket = {
-        let mut state = remote_state();
-        state.next_ticket += 1;
-        state.next_ticket
-    };
+    let ticket = next_ticket();
     let slot = if attached() {
-        if emit("scheduler.permit.request", serde_json::json!({"ticket": ticket, "plugin": plugin, "class": "background", "kind": "work"})) {
-            let deadline = std::time::Instant::now() + PERMIT_PATIENCE;
-            let mut state = remote_state();
-            while state.attached && !state.granted.contains(&ticket) && std::time::Instant::now() < deadline {
-                state = remote().changed.wait_timeout(state, std::time::Duration::from_millis(500)).unwrap_or_else(|e| e.into_inner()).0;
-            }
-            state.granted.remove(&ticket);
-        }
+        await_remote(ticket, plugin, &|| false);
         Slot::Remote { ticket, meter: key_scheduler::live::Meter::start() }
     } else {
         Slot::Local(live().permit(plugin, Class::Background, Kind::Work))
@@ -279,14 +393,32 @@ pub fn book(command: &str, action: Option<&str>, usage: key_scheduler::Usage, ok
 /// Runs one step of a plugin's background loop in a ledger slot: it waits while the user
 /// paused the plugin, while better work fills the background slots, or under critical memory
 /// or thermal pressure; idle borrowing gives it more company.
+/// The step's checkpoints (`key_store::priority::yield_if_needed`) give the slot back where
+/// the ledger asks for it, and wait for it again.
 pub fn background<T>(plugin: &str, f: impl FnOnce() -> T) -> T {
-    if attached() {
-        return remote_background(plugin, f);
+    match background_unless(plugin, &|| false, f) {
+        Ok(result) => result,
+        Err(_) => unreachable!("never gives up"),
     }
-    let permit = live().permit(plugin, Class::Background, Kind::Work);
-    let result = f();
-    drop(permit);
-    result
+}
+
+/// [`background`], unless `give_up` says so while the slot is waited for: the step is handed
+/// back unrun (`Err`) and its request withdrawn (the work queue's worker takes an urgent job
+/// meanwhile, key-scheduler's `queue`).
+pub fn background_unless<T, F: FnOnce() -> T>(plugin: &str, give_up: &dyn Fn() -> bool, f: F) -> Result<T, F> {
+    let _held = if attached() {
+        let ticket = next_ticket();
+        if !await_remote(ticket, plugin, give_up) {
+            return Err(f);
+        }
+        Held::push(Holding::Remote { ticket, plugin: plugin.to_string(), meter: key_scheduler::live::Meter::start() })
+    } else {
+        match live().permit_unless(plugin, Class::Background, Kind::Work, give_up) {
+            Ok(permit) => Held::push(Holding::Local(permit)),
+            Err(()) => return Err(f),
+        }
+    };
+    Ok(f())
 }
 
 /// Whether a plugin's background work is held now: paused by the user, or no background
@@ -306,6 +438,7 @@ pub fn holds(plugin: &str) -> bool {
 /// own, attached to the kernel or not: it is about this window's reader.
 pub fn mark_interaction() {
     live().mark_interaction();
+    user_action();
 }
 
 /// Whether the person is reading now (a burst of interaction, until a short pause).
@@ -501,6 +634,83 @@ mod tests {
         assert!(sent().iter().any(|(name, value)| name == "scheduler.job.run" && value["plugin"] == "org.key.metadata" && value["job"] == "lookups"));
         call("scheduler_remote", serde_json::json!({"attach": false}));
         assert!(!run_job_now("org.key.metadata", "lookups"), "without the kernel's ledger the package runs it itself");
+        *SENT.lock().unwrap() = None;
+    }
+
+    /// This test's own requests and returns (other tests' background loops run meanwhile).
+    fn requests() -> Vec<Json> {
+        sent().into_iter().filter(|(name, value)| name == "scheduler.permit.request" && value["plugin"].as_str().is_some_and(|p| p.starts_with("test."))).map(|(_, value)| value).collect()
+    }
+    fn finished() -> Vec<u64> {
+        let mine: Vec<u64> = requests().iter().filter_map(|r| r["ticket"].as_u64()).collect();
+        sent().into_iter().filter(|(name, _)| name == "scheduler.permit.finish").filter_map(|(_, value)| value["ticket"].as_u64()).filter(|t| mine.contains(t)).collect()
+    }
+    fn wait_until(what: &str, mut done: impl FnMut() -> bool) {
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        while !done() {
+            assert!(std::time::Instant::now() < deadline, "{what}");
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+    }
+
+    /// The kernel asks a running slot back (`yield`, a click in another workspace's window):
+    /// the background loop gives it back at its next checkpoint and waits for a new one.
+    #[test]
+    fn a_background_loop_gives_its_slot_back_at_a_checkpoint_when_the_kernel_asks() {
+        let _guard = ATTACH.lock().unwrap_or_else(|e| e.into_inner());
+        *SENT.lock().unwrap() = Some(Vec::new());
+        key_store::priority::set_checkpoint(checkpoint);
+        call("scheduler_remote", serde_json::json!({"attach": true, "held": [], "backgroundLimit": 2}));
+        let (at_step, step) = std::sync::mpsc::channel();
+        let (go, wait) = std::sync::mpsc::channel::<()>();
+        let worker = std::thread::spawn(move || {
+            key_store::priority::set_thread_class(key_store::priority::Class::Background);
+            background("test.checkpoint", move || {
+                at_step.send(()).unwrap();
+                wait.recv().unwrap();
+                key_store::priority::yield_if_needed();
+                at_step.send(()).unwrap();
+                "done"
+            })
+        });
+        wait_until("the first request", || !requests().is_empty());
+        let first = requests()[0]["ticket"].as_u64().unwrap();
+        call("scheduler_remote", serde_json::json!({"granted": [first]}));
+        step.recv_timeout(std::time::Duration::from_secs(10)).unwrap();
+        call("scheduler_remote", serde_json::json!({"yield": [first]}));
+        go.send(()).unwrap();
+        wait_until("a new slot asked for", || requests().len() == 2);
+        assert!(finished().contains(&first), "the slot went back");
+        assert!(step.recv_timeout(std::time::Duration::from_millis(150)).is_err(), "it waits for the new slot");
+        let second = requests()[1]["ticket"].as_u64().unwrap();
+        call("scheduler_remote", serde_json::json!({"granted": [second]}));
+        step.recv_timeout(std::time::Duration::from_secs(10)).unwrap();
+        assert_eq!(worker.join().unwrap(), "done");
+        assert_eq!(finished(), vec![first, second], "each slot given back once");
+        call("scheduler_remote", serde_json::json!({"attach": false}));
+        *SENT.lock().unwrap() = None;
+    }
+
+    /// A step waiting for its slot is handed back unrun when the work queue says an urgent
+    /// job wants the worker; its request is withdrawn and a late grant is ignored.
+    #[test]
+    fn a_wait_for_a_slot_gives_up_when_asked() {
+        let _guard = ATTACH.lock().unwrap_or_else(|e| e.into_inner());
+        *SENT.lock().unwrap() = Some(Vec::new());
+        call("scheduler_remote", serde_json::json!({"attach": true, "held": [], "backgroundLimit": 1}));
+        let urgent = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let flag = urgent.clone();
+        let worker = std::thread::spawn(move || background_unless("test.give-up", &|| flag.load(std::sync::atomic::Ordering::SeqCst), || 1).is_err());
+        wait_until("the request", || !requests().is_empty());
+        let ticket = requests()[0]["ticket"].as_u64().unwrap();
+        urgent.store(true, std::sync::atomic::Ordering::SeqCst);
+        assert!(worker.join().unwrap(), "handed back unrun");
+        assert_eq!(finished(), vec![ticket], "the kernel's queued task is withdrawn");
+        call("scheduler_remote", serde_json::json!({"granted": [ticket]}));
+        assert!(!remote_state().granted.contains(&ticket), "a late grant is not kept");
+        // Unattached, the local ledger gives up the same way, and runs it otherwise.
+        call("scheduler_remote", serde_json::json!({"attach": false}));
+        assert_eq!(background_unless("org.key.metadata", &|| false, || 2).ok(), Some(2));
         *SENT.lock().unwrap() = None;
     }
 

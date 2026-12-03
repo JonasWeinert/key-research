@@ -4,20 +4,26 @@
 //! - **A cap.** At most `workers` jobs run at once, whatever is queued.
 //! - **One job per document and stage.** Submitting again replaces the waiting closure.
 //! - **The reader first.** A document the person opened (`prioritize`) goes ahead of the rest
-//!   for a minute; work for it (`priority > 0`) runs even while they read. Background work
-//!   (`priority <= 0`) waits while the gate says no (the person reads, `Live::reading`), and
-//!   ages: five seconds waited counts one point, so nothing starves.
+//!   for a minute, and its jobs start even while they read; work for it (`priority > 0`) also
+//!   needs no ledger slot. Background work (`priority <= 0`) waits while the gate says no (the
+//!   person reads, `Live::reading`), and ages: five seconds waited counts one point, so
+//!   nothing starves.
 //! - **The ledger's slot.** Each background job runs inside `slot` (the host passes its
-//!   `scheduler_host::background`, a ledger permit booked to the job's plugin), so it waits under
-//!   memory or thermal pressure and while the plugin is paused, like any background work.
+//!   `scheduler_host::background_unless`, a ledger permit booked to the job's plugin), so it
+//!   waits under memory or thermal pressure and while the plugin is paused, like any
+//!   background work. While it waits for the slot, a job with `priority > 0` arriving takes
+//!   the worker: the slot gives up, the waiting job goes back to the queue (keeping its age)
+//!   and the urgent one runs, so the opened document never waits behind a slot.
 //! - **Crash safety.** A job that panics loses only itself; its worker carries on.
 use std::collections::HashMap;
 use std::sync::{Arc, Condvar, Mutex, Weak};
 use std::time::{Duration, Instant};
 
-type Task = Box<dyn FnOnce() + Send + 'static>;
-/// Runs a background job in a ledger slot booked to `plugin`.
-pub type Slot = Arc<dyn Fn(&str, Task) + Send + Sync>;
+pub type Task = Box<dyn FnOnce() + Send + 'static>;
+/// Runs a background job in a ledger slot booked to `plugin`. While it waits for the slot it
+/// asks `give_up` now and then: when that says yes it stops waiting and hands the task back
+/// (`Some`), unrun; otherwise it runs the task and answers `None`.
+pub type Slot = Arc<dyn Fn(&str, Task, &dyn Fn() -> bool) -> Option<Task> + Send + Sync>;
 /// Whether background work may start now.
 pub type Gate = Arc<dyn Fn() -> bool + Send + Sync>;
 
@@ -61,9 +67,13 @@ pub struct WorkQueue {
     owner: Arc<Owner>,
 }
 
+fn score(priority: i64, queued: Instant, document: &str, boosts: &HashMap<String, Instant>) -> i64 {
+    let boosted = if boosts.contains_key(document) { 20 } else { 0 };
+    priority + queued.elapsed().as_secs() as i64 / 5 + boosted
+}
+
 fn rank(job: &Job, boosts: &HashMap<String, Instant>, index: usize) -> (i64, std::cmp::Reverse<usize>) {
-    let boosted = if boosts.contains_key(&job.document) { 20 } else { 0 };
-    (job.priority + job.queued.elapsed().as_secs() as i64 / 5 + boosted, std::cmp::Reverse(index))
+    (score(job.priority, job.queued, &job.document, boosts), std::cmp::Reverse(index))
 }
 
 impl WorkQueue {
@@ -127,12 +137,14 @@ fn worker(inner: Weak<Inner>, gate: Gate, slot: Slot) {
                 }
                 state.boosts.retain(|_, at| at.elapsed() < BOOST);
                 let open = gate();
+                let boosts = &state.boosts;
+                // The opened document's jobs start while the person reads, too.
                 let pick = state
                     .jobs
                     .iter()
                     .enumerate()
-                    .filter(|(_, job)| job.priority > 0 || open)
-                    .max_by_key(|(index, job)| rank(job, &state.boosts, *index))
+                    .filter(|(_, job)| job.priority > 0 || open || boosts.contains_key(&job.document))
+                    .max_by_key(|(index, job)| rank(job, boosts, *index))
                     .map(|(index, _)| index);
                 if let Some(index) = pick {
                     state.active += 1;
@@ -142,15 +154,29 @@ fn worker(inner: Weak<Inner>, gate: Gate, slot: Slot) {
                 state = strong.wake.wait_timeout(state, Duration::from_millis(250)).unwrap_or_else(|e| e.into_inner()).0;
             }
         };
-        let Job { plugin, priority, task, .. } = job;
-        let run = move || {
+        let Job { key, document, plugin, priority, queued, task } = job;
+        if priority > 0 {
             // A malformed PDF must not take a worker out of the pool.
             let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(task));
-        };
-        if priority > 0 {
-            run();
         } else {
-            slot(&plugin, Box::new(run));
+            // While the slot is waited for, an urgent job that outranks this one takes the
+            // worker instead (it needs no slot); the next pick is that job, not this one.
+            let urgent = || {
+                let state = strong.state.lock().unwrap_or_else(|e| e.into_inner());
+                let mine = score(priority, queued, &document, &state.boosts);
+                state.jobs.iter().any(|j| j.priority > 0 && score(j.priority, j.queued, &j.document, &state.boosts) > mine)
+            };
+            let run: Task = Box::new(move || {
+                let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(task));
+            });
+            if let Some(task) = slot(&plugin, run, &urgent) {
+                let mut state = strong.state.lock().unwrap_or_else(|e| e.into_inner());
+                // Back in the queue with its age, unless it was submitted again meanwhile
+                // (the newer closure stands).
+                if !state.stopped && !state.jobs.iter().any(|j| j.key == key) {
+                    state.jobs.push(Job { key, document, plugin, priority, queued, task });
+                }
+            }
         }
         strong.state.lock().unwrap_or_else(|e| e.into_inner()).active -= 1;
         strong.wake.notify_all();
@@ -164,7 +190,7 @@ mod tests {
     use std::sync::mpsc;
 
     fn direct() -> Slot {
-        Arc::new(|_, task| task())
+        Arc::new(|_, task: Task, _: &dyn Fn() -> bool| { task(); None })
     }
 
     fn open() -> Gate {
@@ -222,7 +248,7 @@ mod tests {
         let reading = Arc::new(AtomicBool::new(true));
         let gate: Gate = { let r = reading.clone(); Arc::new(move || !r.load(Ordering::SeqCst)) };
         let booked = Arc::new(Mutex::new(Vec::new()));
-        let slot: Slot = { let b = booked.clone(); Arc::new(move |plugin: &str, task| { b.lock().unwrap().push(plugin.to_string()); task() }) };
+        let slot: Slot = { let b = booked.clone(); Arc::new(move |plugin: &str, task: Task, _: &dyn Fn() -> bool| { b.lock().unwrap().push(plugin.to_string()); task(); None }) };
         let queue = WorkQueue::new("test-gate", 1, gate, slot);
         let (done, results) = mpsc::channel();
         let d = done.clone();
@@ -234,5 +260,57 @@ mod tests {
         assert_eq!(results.recv_timeout(Duration::from_secs(5)).unwrap(), "background");
         assert_eq!(*booked.lock().unwrap(), vec!["org.key.metadata".to_string()], "only background work takes a ledger slot");
         assert!(queue.is_idle() || queue.len().0 == 0);
+    }
+
+    #[test]
+    fn the_opened_documents_jobs_start_while_the_person_reads() {
+        let gate: Gate = Arc::new(|| false);
+        let queue = WorkQueue::new("test-opened-gate", 1, gate, direct());
+        let (done, results) = mpsc::channel();
+        let d = done.clone();
+        queue.submit("org.key.metadata", "elsewhere", "references", 0, move || d.send("elsewhere").unwrap());
+        queue.prioritize("opened");
+        queue.submit("org.key.metadata", "opened", "references", 0, move || done.send("opened").unwrap());
+        assert_eq!(results.recv_timeout(Duration::from_secs(5)).unwrap(), "opened");
+        assert!(results.recv_timeout(Duration::from_millis(400)).is_err(), "other background work still waits");
+    }
+
+    /// One worker, a background job waiting for its ledger slot (up to two minutes under
+    /// Key): an urgent job arriving takes the worker, and the waiting job runs once the slot
+    /// comes, not lost and not twice.
+    #[test]
+    fn an_urgent_job_takes_the_worker_while_a_background_job_waits_for_its_slot() {
+        let granted = Arc::new(AtomicBool::new(false));
+        let asked = Arc::new(AtomicUsize::new(0));
+        let slot: Slot = {
+            let (granted, asked) = (granted.clone(), asked.clone());
+            Arc::new(move |_: &str, task: Task, give_up: &dyn Fn() -> bool| {
+                asked.fetch_add(1, Ordering::SeqCst);
+                loop {
+                    if granted.load(Ordering::SeqCst) {
+                        task();
+                        return None;
+                    }
+                    if give_up() {
+                        return Some(task);
+                    }
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+            })
+        };
+        let queue = WorkQueue::new("test-slot-wait", 1, open(), slot);
+        let (done, results) = mpsc::channel();
+        let d = done.clone();
+        queue.submit("org.key.metadata", "other", "refresh", 0, move || d.send("background").unwrap());
+        while asked.load(Ordering::SeqCst) == 0 {
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        queue.submit("org.key.metadata", "opened", "references", 5, move || done.send("opened").unwrap());
+        assert_eq!(results.recv_timeout(Duration::from_secs(2)).unwrap(), "opened", "it did not wait behind the slot");
+        assert!(results.recv_timeout(Duration::from_millis(200)).is_err(), "the background job still waits for its slot");
+        assert_eq!(queue.len(), (0, 1), "back in the queue and waiting again, not lost");
+        granted.store(true, Ordering::SeqCst);
+        assert_eq!(results.recv_timeout(Duration::from_secs(5)).unwrap(), "background");
+        assert!(results.recv_timeout(Duration::from_millis(200)).is_err(), "run once");
     }
 }

@@ -227,6 +227,16 @@ impl Scheduler {
         Ok(())
     }
 
+    /// A queued task its holder stopped waiting for (it did not run): it leaves the queue,
+    /// nothing is booked. A task that started meanwhile is left to `finish`.
+    pub fn withdraw(&mut self, id: crate::TaskId) -> bool {
+        if self.tasks.get(&id).is_some_and(|t| t.state == State::Queued) {
+            self.tasks.remove(&id);
+            return true;
+        }
+        false
+    }
+
     /// Whether the task runs now.
     pub fn is_running(&self, id: crate::TaskId) -> bool {
         self.tasks.get(&id).is_some_and(|t| t.state == State::Running)

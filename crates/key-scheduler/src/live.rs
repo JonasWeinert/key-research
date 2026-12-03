@@ -89,12 +89,28 @@ impl Live {
     /// slot until the permit drops. `None` for a plugin the ledger does not know (it runs
     /// unscheduled, as before).
     pub fn permit(self: &Arc<Self>, plugin: &str, class: Class, kind: Kind) -> Option<Permit> {
-        let id = self.with(|s, now| s.submit(plugin, class, kind, now)).ok()?;
+        self.permit_unless(plugin, class, kind, &|| false).ok().flatten()
+    }
+
+    /// [`Live::permit`], but `Err` once `give_up` says so while it waits (asked between
+    /// looks at the queue): the task leaves the queue unbooked. `give_up` must not use the
+    /// ledger itself.
+    pub fn permit_unless(self: &Arc<Self>, plugin: &str, class: Class, kind: Kind, give_up: &dyn Fn() -> bool) -> Result<Option<Permit>, ()> {
+        let Ok(id) = self.with(|s, now| s.submit(plugin, class, kind, now)) else { return Ok(None) };
         let mut state = self.lock();
         loop {
             let now = now();
             state.dispatch(now);
             if state.is_running(id) {
+                break;
+            }
+            if give_up() {
+                if state.withdraw(id) {
+                    drop(state);
+                    self.changed.notify_all();
+                    return Err(());
+                }
+                // Started just now: it runs.
                 break;
             }
             state = self.changed.wait_timeout(state, Duration::from_millis(250)).unwrap_or_else(|e| e.into_inner()).0;
@@ -105,7 +121,7 @@ impl Live {
             }
         }
         drop(state);
-        Some(Permit { live: self.clone(), id, meter: Meter::start(), ok: true })
+        Ok(Some(Permit { live: self.clone(), id, meter: Meter::start(), ok: true }))
     }
 
     /// The person is reading (a reader's scroll, zoom or page turn): background work waits
