@@ -615,7 +615,7 @@ export interface ZoteroStatus {
   report?: ZoteroReport | null;
 }
 
-export const bridge = () => (window as unknown as { key: Bridge }).key;
+export { bridge } from "./preload-bridge";
 
 export const KIND_ICON: Record<string, IconName> = {
   pdf: "filePdf",

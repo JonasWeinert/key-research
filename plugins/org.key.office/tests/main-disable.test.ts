@@ -17,6 +17,7 @@ const { handlers, listeners, electron } = vi.hoisted(() => {
       handle: (channel: string) => void handlers.add(channel),
       removeHandler: (channel: string) => void handlers.delete(channel),
       on: (channel: string) => void listeners.add(channel),
+      removeListener: (channel: string) => void listeners.delete(channel),
       removeAllListeners: (channel: string) => void listeners.delete(channel),
     },
   };
@@ -35,7 +36,6 @@ const app: OfficeAppServices = {
   executable: "/nonexistent/key-office-host",
   recoveryDir: "/tmp/key-office-recovery-test",
   userDictionary: "/tmp/key-office-dictionary-test.txt",
-  saved: () => {},
   spellingEnv: () => ({}),
   onProof: () => {},
   onStart: () => {},
@@ -47,15 +47,28 @@ const app: OfficeAppServices = {
     sourceOf: async () => undefined,
     sourceSaved: () => {},
     fileMoved: async () => {},
-    changed: () => {},
-    moved: () => {},
-    tell: () => {},
-    viewOf: () => undefined,
+  },
+  tabs: {
+    view: () => undefined,
+    views: () => [],
+    add: () => {},
+    focus: () => {},
+    ownerOf: () => undefined,
+    focused: () => ({}),
+    active: () => undefined,
+    browserWindow: () => ({}) as never,
+    workspaceOf: () => undefined,
+    emitTo: () => {},
+    tabsChanged: () => {},
+    operationError: () => {},
+    withPlacement: async (_p, open) => void (await open()),
   },
   shows: { load: async () => {}, webPreferences: {}, ended: () => {} },
 };
 const SHOW_CHANNELS = ["key:show-end", "key:show-init", "key:show-swap"];
-const context = () => ({}) as never;
+// The editors' port and the office actions are Office's while it is on.
+const DOCUMENT_CHANNELS = ["key:docx-available", "key:office-action", "key:office-actions"];
+const context = () => ({ ipc: electron.ipcMain }) as never;
 
 afterEach(() => {
   handlers.clear();
@@ -80,10 +93,23 @@ it("turned off, its seam and handlers go; on again, a new main half takes their 
   const first = plugins.service<OfficeMain>(OFFICE_MAIN_SEAM);
   expect(first).toBeDefined();
   expect(plugins.isActive("org.key.office")).toBe(true);
-  expect([...handlers].sort()).toEqual(SHOW_CHANNELS);
-  expect([...listeners]).toEqual(["key:show-send"]);
+  expect([...handlers].sort()).toEqual([...DOCUMENT_CHANNELS, ...SHOW_CHANNELS]);
+  expect([...listeners].sort()).toEqual(["key:docx-connect", "key:show-send"]);
+  // The File menu's entries, the shell's tab actions for documents and their Save and closing.
+  expect(plugins.menuItems("file.open").map((i) => i.label)).toEqual(["New Document", "New Presentation", "Open Document…"]);
+  expect(plugins.menuItems("file.share").map((i) => i.label)).toEqual(["Print Document…", "Print Presentation", "Export Document", "Export Presentation"]);
+  for (const action of ["open-document", "choose-document", "save-document", "autosave-document", "document-recovery", "print-document", "start-show", "share-office-export", "export-document"]) expect(plugins.tabAction(action), action).toBeDefined();
+  expect(plugins.contentHandler("document")?.save).toBeDefined();
+  expect(plugins.contentHandler("document")?.canClose).toBeDefined();
+  let rebuilt = 0;
+  plugins.onMenuChange(() => rebuilt++);
 
   await plugins.stateChanged({ id: "org.key.office", state: "disabled" });
+  expect(plugins.menuItems("file.open")).toEqual([]);
+  expect(plugins.menuItems("file.share")).toEqual([]);
+  expect(plugins.tabAction("open-document")).toBeUndefined();
+  expect(plugins.contentHandler("document")).toBeUndefined();
+  expect(rebuilt).toBeGreaterThan(0);
   expect(plugins.service(OFFICE_MAIN_SEAM)).toBeUndefined();
   expect(plugins.isActive("org.key.office")).toBe(false);
   expect([...handlers, ...listeners]).toEqual([]);
@@ -94,7 +120,8 @@ it("turned off, its seam and handlers go; on again, a new main half takes their 
   const again = plugins.service<OfficeMain>(OFFICE_MAIN_SEAM);
   expect(again).toBeDefined();
   expect(again).not.toBe(first);
-  expect([...handlers].sort()).toEqual(SHOW_CHANNELS);
+  expect([...handlers].sort()).toEqual([...DOCUMENT_CHANNELS, ...SHOW_CHANNELS]);
+  expect(plugins.menuItems("file.open")).toHaveLength(3);
   await plugins.stop();
 });
 

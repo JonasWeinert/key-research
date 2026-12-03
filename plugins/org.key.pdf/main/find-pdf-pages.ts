@@ -5,16 +5,17 @@
 // in the library): when the person then gets the PDF from the page, the snapshot's HTML goes to
 // the host to label the PDF's structure (key-index html_align.rs) and is deleted; when no PDF can
 // be had, the snapshot can become the source's full text without loading the page again. Old
-// snapshots go after a while like the browser's other scratch data.
+// snapshots go after a while like the browser's other scratch data. org.key.pdf's main half
+// (plugin.ts) makes it over what the app lends (`org.key.shell.findPdf`) and provides it as
+// `org.key.pdf.findPages`.
 import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { WebContents } from "electron";
-import { capturePage, type PageMeta, type PageSnapshot } from "./browser/snapshot";
-import { safeFileName } from "./browser/urls";
-import { properUrlOf } from "./browser/proxy-service";
+import { capturePage, type PageMeta, type PageSnapshot } from "../../../apps/key-office/apps/key/src/main/browser/snapshot";
+import { safeFileName } from "../../../apps/key-office/apps/key/src/main/browser/urls";
 
-type Invoke = <T = unknown>(command: string, args: Record<string, unknown>, workspaceId: string) => Promise<T>;
+export type Invoke = <T = unknown>(command: string, args: Record<string, unknown>, workspaceId: string) => Promise<T>;
 export interface PdfFor {
   workspaceId: string;
   sourceId: string;
@@ -56,7 +57,7 @@ export interface FindPdfBanner {
    * the tab becomes its reader when it comes. */
   fetching?: boolean;
 }
-interface Kept {
+export interface Kept {
   workspaceId: string;
   sourceId: string;
   title: string;
@@ -71,11 +72,6 @@ interface Kept {
 
 export const PAGE_TTL_MS = 2 * 24 * 60 * 60 * 1000;
 const keyOf = (workspaceId: string, sourceId: string) => safeFileName(`${workspaceId}--${sourceId}`).replace(/[^A-Za-z0-9_.-]/g, "_");
-
-export function shortTitle(title: string | undefined) {
-  const t = (title || "this source").replace(/\s+/g, " ").trim();
-  return t.length > 60 ? `${t.slice(0, 57).replace(/\s+\S*$/, "")}…` : t;
-}
 
 export class FindPdfPages {
   private taking = new Map<string, Promise<unknown>>();
@@ -222,16 +218,6 @@ export class FindPdfPages {
     } finally {
       await rm(out.directory, { recursive: true, force: true }).catch(() => undefined);
     }
-  }
-
-  /** A snapshot of a page for someone else to keep (the review tool's full text): a file in a
-   *  temporary folder of its own, no library source. */
-  async captureTo(contents: WebContents, landing?: Landing) {
-    const snapshot = await capturePage(contents);
-    const directory = await mkdtemp(join(tmpdir(), "key-web-page-"));
-    const path = join(directory, `${safeFileName(snapshot.meta.title || "Web page").slice(0, 80) || "Web page"}.html`);
-    await writeFile(path, snapshot.html, "utf8");
-    return { path, title: snapshot.meta.title, url: properUrlOf(snapshot.meta.url), capturedAt: snapshot.capturedAt, meta: snapshot.meta, abstractOnly: !!landing?.abstractOnly, fullText: !!landing?.fullText };
   }
 
   /** Removes snapshots older than the retention limit (and strays), never one whose attempt is

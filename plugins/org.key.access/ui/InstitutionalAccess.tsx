@@ -120,7 +120,7 @@ export function InstitutionalAccess({ workspaceId, settings, onSettings }: { wor
   const connect = (id: string) => {
     if (!id) return;
     setPairing(id);
-    void act(() => accessAction("browserBridge.pair", { workspaceId, browser: id })).finally(() => setTimeout(() => setPairing(""), 6000));
+    void act(() => accessAction("browserBridge.pair", { browser: id })).finally(() => setTimeout(() => setPairing(""), 6000));
   };
 
   const paired = status?.browsers ?? [];
@@ -228,7 +228,7 @@ export function InstitutionalAccess({ workspaceId, settings, onSettings }: { wor
                 Connect again…
               </button>
             )}
-            <button className="kx-settings-button" onClick={() => void act(() => accessAction("browserBridge.unpair", { workspaceId, browser: browser.id }))}>
+            <button className="kx-settings-button" onClick={() => void act(() => accessAction("browserBridge.unpair", { browser: browser.id }))}>
               Disconnect
             </button>
           </Row>

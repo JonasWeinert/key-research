@@ -45,7 +45,7 @@ contributePanel(OWNER, { id: "agent", title: "Agent", icon: "sparkle", location:
   // The window's bridge or a stand-in (specimens); the workspace is the panel's own.
   available: () => Boolean((window as unknown as { keyAgent?: unknown; key?: unknown }).keyAgent ?? (window as unknown as { key?: unknown }).key),
   render: (cx) => {
-    const api = agentApi(cx.workspaceId);
+    const api = agentApi();
     return api ? <AgentSidebar api={api} context={agentContext(cx)} onClose={cx.close} /> : null;
   },
 });
@@ -59,9 +59,9 @@ contributeMenu<PaletteContext>(OWNER, { menu: "palette", action: "agent.panel.to
   run: (cx) => cx.togglePanel("agent"),
 });
 
-contributeSettingsPage(OWNER, "app", 2, { id: "agent", label: "Agent", icon: "sparkle", after: "ai", keywords: "agent codex claude code acp coding agents threads tools permissions approvals mcp" }, (cx) => {
-  // Which agents are installed is app-wide; the call names a workspace the window may use.
-  const api = agentApi(cx.workspaceId ?? cx.workspaces[0]?.id ?? "");
+contributeSettingsPage(OWNER, "app", 2, { id: "agent", label: "Agent", icon: "sparkle", after: "ai", keywords: "agent codex claude code acp coding agents threads tools permissions approvals mcp" }, () => {
+  // Which agents are installed is app-wide (`scope: "app"` actions): no workspace is named.
+  const api = agentApi();
   return api ? <AgentSettings api={api} /> : null;
 });
 

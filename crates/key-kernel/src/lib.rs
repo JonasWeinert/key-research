@@ -788,6 +788,7 @@ impl Kernel {
             && owner != Some(plugin_id.as_str())
             && !action.starts_with("plugin.data.")
             && action != "scheduler.job.run"
+            && !facts.is_some_and(|f| f.app_scope)
             && let Some(ws) = call.workspace_id.as_deref().or_else(|| params.get("workspaceId").and_then(Value::as_str))
             && !self.workspace_grants.allowed(plugin_id, ws)
         {

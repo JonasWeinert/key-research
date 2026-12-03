@@ -1,20 +1,21 @@
 // Web pages as library sources: "Save page to library" snapshots a browser tab's page into
 // one offline HTML file (see browser/snapshot.ts) kept as a `web` source with the page's
-// metadata; the host indexes its text like any HTML file. Saved pages are read in the
-// shell's web page reader (renderer/WebPageReader.tsx), which asks for the file's HTML here.
+// metadata; the host indexes its text like any HTML file. Saved pages are read in web's
+// reader (ui/WebPageReader.tsx), which asks for the file's HTML here (`web.page.html`).
+// org.key.web's main half (plugin.ts) makes it over what the app lends (`org.key.shell.web`).
 import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { WebContents } from "electron";
-import { SNAPSHOT_CSP, capturePage } from "./browser/snapshot";
-import { safeFileName } from "./browser/urls";
-import { ACCESS_DENIED, judgeLoadedPage, withLibraryAccess } from "./browser/proxy-service";
+import { SNAPSHOT_CSP, capturePage } from "../../../apps/key-office/apps/key/src/main/browser/snapshot";
+import { safeFileName } from "../../../apps/key-office/apps/key/src/main/browser/urls";
+import { ACCESS_DENIED, judgeLoadedPage, withLibraryAccess } from "../../../apps/key-office/apps/key/src/main/browser/proxy-service";
 
 /** The live page as the host reads its references (key-store `web_references.rs`): its DOM
  * as HTML, JSON-LD and all, and its address. */
 const LIVE_PAGE_SCRIPT = `({ html: document.documentElement.outerHTML, url: location.href })`;
 
-type Invoke = <T = unknown>(command: string, args: Record<string, unknown>, workspaceId: string) => Promise<T>;
+export type Invoke = <T = unknown>(command: string, args: Record<string, unknown>, workspaceId: string) => Promise<T>;
 
 const escapeHtml = (text: string) => text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 

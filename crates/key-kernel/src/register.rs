@@ -62,6 +62,10 @@ pub struct Facts {
     /// Only from a workspace shell window (a manifest's `shellOnly`, which implies `personOnly`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub shell_only: bool,
+    /// About the whole app, not one workspace (a manifest's `scope: "app"`): it takes no
+    /// `workspaceId` and policy skips the workspace checks for it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub app_scope: bool,
 }
 
 /// Facts main reports for an action the TypeScript owners define (UI, Office), with its
@@ -117,7 +121,7 @@ impl Register {
     /// Actions its main part runs (`target: main`) route to main.
     pub(crate) fn declare_native(&mut self, actions: &[key_plugin_api::ActionContribution]) {
         for action in actions {
-            self.facts.insert(action.name.clone(), Facts { mutates: action.mutates, destructive: action.destructive, person_only: action.person_only || action.shell_only, shell_only: action.shell_only });
+            self.facts.insert(action.name.clone(), Facts { mutates: action.mutates, destructive: action.destructive, person_only: action.person_only || action.shell_only, shell_only: action.shell_only, app_scope: action.scope == key_plugin_api::ActionScope::App });
             if action.target == Some(key_plugin_api::ActionTarget::Main) {
                 if !self.main_names.contains(&action.name) {
                     self.main_names.push(action.name.clone());

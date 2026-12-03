@@ -5,7 +5,7 @@ import { hintText } from "../../../apps/key-office/apps/key/src/renderer/help-co
 import { FIND_PDF_BANNER_HEIGHT } from "../../../apps/key-office/apps/key/src/shared/browser-layout";
 import "./find-pdf-banner.css";
 
-/** Main's banner state for a tab Find PDF opened on a publisher's page (main/find-pdf-pages.ts). */
+/** Main's banner state for a tab Find PDF opened on a publisher's page (../main/find-pdf-pages.ts). */
 export interface FindPdfBannerState {
   title: string;
   stage: "looking" | "landed" | "saving" | "attached" | "saved";

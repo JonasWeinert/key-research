@@ -69,17 +69,51 @@
       {
         "command": "store_update",
         "class": "interactive",
-        "changesSources": true
+        "changesSources": true,
+        "notices": [
+          {
+            "channel": "source-metadata-changed",
+            "payload": {}
+          },
+          {
+            "channel": "links-changed",
+            "payload": {
+              "command": [
+                "command"
+              ]
+            }
+          }
+        ]
       },
       {
         "command": "store_trash",
         "class": "interactive",
-        "changesSources": true
+        "changesSources": true,
+        "notices": [
+          {
+            "channel": "library-changed"
+          }
+        ],
+        "followSharedFiles": true
       },
       {
         "command": "store_delete",
         "class": "interactive",
-        "changesSources": true
+        "changesSources": true,
+        "notices": [
+          {
+            "channel": "library-changed"
+          },
+          {
+            "channel": "links-changed",
+            "payload": {
+              "command": [
+                "command"
+              ]
+            }
+          }
+        ],
+        "followSharedFiles": true
       },
       {
         "command": "store_bulk_tag",
@@ -94,16 +128,62 @@
       {
         "command": "store_tag_apply",
         "class": "interactive",
-        "changesSources": true
+        "changesSources": true,
+        "notices": [
+          {
+            "channel": "library-changed"
+          },
+          {
+            "channel": "property-definitions-changed",
+            "payload": {
+              "name": [
+                "args.operation.property.name",
+                "args.snapshot.definition.0"
+              ]
+            },
+            "when": {
+              "path": "args.operation.property"
+            }
+          }
+        ]
       },
       {
         "command": "store_tag_apply_many",
         "class": "interactive",
-        "changesSources": true
+        "changesSources": true,
+        "notices": [
+          {
+            "channel": "library-changed"
+          },
+          {
+            "channel": "property-definitions-changed",
+            "payload": {},
+            "when": {
+              "path": "args.operations.*.property"
+            }
+          }
+        ]
       },
       {
         "command": "store_tag_restore",
-        "class": "interactive"
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "library-changed"
+          },
+          {
+            "channel": "property-definitions-changed",
+            "payload": {
+              "name": [
+                "args.operation.property.name",
+                "args.snapshot.definition.0"
+              ]
+            },
+            "when": {
+              "path": "args.snapshot.definition"
+            }
+          }
+        ]
       },
       {
         "command": "store_retag",
@@ -117,19 +197,39 @@
       },
       {
         "command": "store_collection_create",
-        "class": "interactive"
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "library-changed"
+          }
+        ]
       },
       {
         "command": "store_collection_update",
-        "class": "interactive"
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "library-changed"
+          }
+        ]
       },
       {
         "command": "store_collection_reorder",
-        "class": "interactive"
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "library-changed"
+          }
+        ]
       },
       {
         "command": "store_collection_delete",
-        "class": "interactive"
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "library-changed"
+          }
+        ]
       },
       {
         "command": "store_membership",
@@ -319,7 +419,24 @@
       {
         "command": "store_edit",
         "class": "interactive",
-        "changesSources": true
+        "changesSources": true,
+        "notices": [
+          {
+            "channel": "source-metadata-changed",
+            "payload": {}
+          },
+          {
+            "channel": "library-changed"
+          },
+          {
+            "channel": "links-changed",
+            "payload": {
+              "command": [
+                "command"
+              ]
+            }
+          }
+        ]
       },
       {
         "command": "store_duplicates",
@@ -347,12 +464,46 @@
       {
         "command": "store_merge_sources",
         "class": "interactive",
-        "changesSources": true
+        "changesSources": true,
+        "notices": [
+          {
+            "channel": "library-changed"
+          },
+          {
+            "channel": "library-changed"
+          },
+          {
+            "channel": "links-changed",
+            "payload": {
+              "command": [
+                "command"
+              ]
+            }
+          }
+        ],
+        "followSharedFiles": true
       },
       {
         "command": "store_merge_exact",
         "class": "interactive",
-        "changesSources": true
+        "changesSources": true,
+        "notices": [
+          {
+            "channel": "library-changed"
+          },
+          {
+            "channel": "library-changed"
+          },
+          {
+            "channel": "links-changed",
+            "payload": {
+              "command": [
+                "command"
+              ]
+            }
+          }
+        ],
+        "followSharedFiles": true
       },
       {
         "command": "store_mark_distinct",
@@ -404,15 +555,48 @@
       },
       {
         "command": "workspace_save_attribute",
-        "class": "interactive"
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "property-definitions-changed",
+            "payload": {
+              "name": [
+                "args.name"
+              ]
+            }
+          }
+        ]
       },
       {
         "command": "workspace_rename_attribute",
-        "class": "interactive"
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "property-definitions-changed",
+            "payload": {
+              "name": [
+                "args.name"
+              ],
+              "newName": [
+                "args.newName"
+              ]
+            }
+          }
+        ]
       },
       {
         "command": "workspace_delete_attribute",
-        "class": "interactive"
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "property-definitions-changed",
+            "payload": {
+              "name": [
+                "args.name"
+              ]
+            }
+          }
+        ]
       },
       {
         "command": "store_md_export_config",
@@ -472,7 +656,12 @@
       },
       {
         "command": "workspace_save_entry",
-        "class": "interactive"
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "library-changed"
+          }
+        ]
       },
       {
         "command": "library_metadata_details",

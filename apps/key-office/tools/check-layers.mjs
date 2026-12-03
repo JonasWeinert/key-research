@@ -97,25 +97,31 @@ export async function layerViolations() {
 /** New violations (not in the baseline) and stale baseline entries (no longer happening). */
 export async function checkLayers() {
   const now = await layerViolations();
-  const baseline = existsSync(baselineFile) ? JSON.parse(await readFile(baselineFile, 'utf8')).violations : [];
-  return { now, baseline, added: now.filter((v) => !baseline.includes(v)), stale: baseline.filter((v) => !now.includes(v)) };
+  const file = existsSync(baselineFile) ? JSON.parse(await readFile(baselineFile, 'utf8')) : {};
+  const baseline = file.violations ?? [];
+  const reasons = file.reasons ?? [];
+  // Every accepted entry says why it stays: a reason whose `match` is part of the entry.
+  const unexplained = baseline.filter((v) => !reasons.some((r) => v.includes(r.match)));
+  return { now, baseline, reasons, unexplained, added: now.filter((v) => !baseline.includes(v)), stale: baseline.filter((v) => !now.includes(v)) };
 }
+const NOTE = 'Layer violations accepted for now; this list may only shrink (tools/check-layers.mjs). Each entry needs a reason (`reasons`: `match` is part of the entry).';
 
 if (process.argv[1] && resolve(process.argv[1]) === resolve(repo, 'apps/key-office/tools/check-layers.mjs')) {
-  const { now, baseline, added, stale } = await checkLayers();
+  const { now, baseline, reasons, unexplained, added, stale } = await checkLayers();
   if (process.argv.includes('--init') && !existsSync(baselineFile)) {
-    await writeFile(baselineFile, JSON.stringify({ note: 'Layer violations accepted for now; this list may only shrink (tools/check-layers.mjs).', violations: now }, null, 2) + '\n');
+    await writeFile(baselineFile, JSON.stringify({ note: NOTE, violations: now, reasons: [] }, null, 2) + '\n');
     console.log(`baseline written: ${now.length} violations`);
   } else if (process.argv.includes('--update')) {
-    await writeFile(baselineFile, JSON.stringify({ note: 'Layer violations accepted for now; this list may only shrink (tools/check-layers.mjs).', violations: baseline.filter((v) => now.includes(v)) }, null, 2) + '\n');
+    await writeFile(baselineFile, JSON.stringify({ note: NOTE, violations: baseline.filter((v) => now.includes(v)), reasons: reasons.filter((r) => now.some((v) => baseline.includes(v) && v.includes(r.match))) }, null, 2) + '\n');
     console.log(`baseline: ${baseline.length - stale.length} (removed ${stale.length})${added.length ? `; ${added.length} new violations are not added` : ''}`);
   } else {
     console.log(`layer lint: ${now.length} violations, baseline ${baseline.length} (warnings)`);
     for (const v of added) console.log(`NEW  ${v}`);
     for (const v of stale) console.log(`GONE ${v} (run with --update to shrink the baseline)`);
   }
+  for (const v of unexplained) console.log(`UNEXPLAINED ${v} (add a reason to the baseline's reasons)`);
   // The packages' registration entry must match their manifests (tools/plugin-packages.mjs).
   const registration = registrationStale();
   for (const file of registration) console.log(`STALE ${file} (run node tools/plugin-packages.mjs)`);
-  process.exitCode = added.length || registration.length || (stale.length && !process.argv.includes('--update')) ? 1 : 0;
+  process.exitCode = added.length || unexplained.length || registration.length || (stale.length && !process.argv.includes('--update')) ? 1 : 0;
 }

@@ -58,33 +58,20 @@ pub fn fact_of_channel(channel: &str) -> Option<&'static str> {
     CHANNELS.iter().find(|(c, _)| *c == channel).map(|(_, f)| *f)
 }
 
-/// Review commands that only read: everything else changes a review and tells its tabs.
-const REVIEW_READS: &[&str] = &[
-    "review_list", "review_get", "review_conflicts", "review_history", "review_prisma", "review_analysis_input", "review_analysis_poll",
-    "review_analysis_result", "review_runtime_detect", "review_grade", "review_rob_tools", "review_rob_tool", "review_rob_assessments",
-    "review_rob_report", "review_output_render", "review_output_refresh", "review_output_snippet",
-];
-/// Library writes a review linked to a source must hear of (its file, a merge, the trash).
-const LIBRARY_FILE_WRITES: &[&str] =
-    &["store_attach_file", "store_full_text_add", "store_full_text_capture", "store_full_text_primary", "store_full_text_remove", "store_trash", "store_restore", "store_merge_sources", "store_merge_exact", "store_delete"];
-/// Review commands that may change the library too: included records become sources, a
-/// risk-of-bias tool's or a methods paper's reference is added for its citation token.
-const REVIEW_LIBRARY_WRITES: &[&str] = &["review_extraction_include", "review_rob_setup", "review_output_render", "review_output_insert", "review_output_snippet"];
-const ATTRIBUTE_WRITES: &[&str] = &["workspace_save_attribute", "workspace_delete_attribute", "workspace_rename_attribute"];
+// The kernel's own commands' notices. A package's commands declare theirs in its manifest
+// (`scheduling.commands[].notices`, read below); none of these lists names one (a test checks
+// them against the packages' `register!` lists).
+
+/// Library writes a review linked to a source must hear of (its file, the trash).
+const LIBRARY_FILE_WRITES: &[&str] = &["store_attach_file", "store_full_text_add", "store_full_text_capture", "store_full_text_primary", "store_full_text_remove", "store_restore"];
 const LIBRARY_WRITES: &[&str] = &[
-    "workspace_save_record", "store_database_create", "workspace_save_entry", "workspace_set_project_membership", "store_tag_apply", "store_tag_apply_many", "store_tag_restore",
-    // Journaled too: ⌘Z can bring these back.
-    "store_collection_create", "store_collection_update", "store_collection_reorder", "store_collection_delete", "store_note_delete",
-    // The operations journal, merges and metadata updates (the host's hygiene.rs).
-    "store_undo", "store_redo", "store_edit", "store_merge_sources", "store_merge_exact", "store_apply_metadata",
+    "workspace_save_record", "workspace_set_project_membership",
+    // The operations journal.
+    "store_undo", "store_redo",
 ];
-const METADATA_WRITES: &[&str] = &["store_update", "store_edit", "store_apply_metadata", "store_undo", "store_redo"];
-const NOTE_WRITES: &[&str] = &["store_note_save", "store_note_meta", "store_note_delete"];
+const METADATA_WRITES: &[&str] = &["store_undo", "store_redo"];
 /// Backlinks are rewritten by these saves, and titles they show change with renames.
-const LINK_WRITES: &[&str] = &[
-    "store_note_save", "store_note_delete", "store_canvas_save", "store_canvas_create", "store_canvas_delete", "store_update", "store_edit", "store_delete", "store_undo", "store_redo",
-    "store_merge_sources", "store_merge_exact", "library_apply_annotations", "library_save_annotations",
-];
+const LINK_WRITES: &[&str] = &["store_undo", "store_redo", "library_apply_annotations", "library_save_annotations"];
 const ANNOTATION_WRITES: &[&str] = &["library_apply_annotations", "library_save_annotations", "library_import_annotations"];
 
 /// JavaScript truthiness, as the notifications were written.
@@ -114,10 +101,6 @@ fn payload(fields: &[(&str, Option<&Value>)]) -> Value {
     Value::Object(map)
 }
 
-fn get<'a>(v: &'a Value, path: &[&str]) -> Option<&'a Value> {
-    path.iter().try_fold(v, |v, k| v.get(*k))
-}
-
 /// A notice on a renderer channel, scoped (app plugins hear it) when its payload names a
 /// workspace, exactly as main's `emit` decided.
 pub fn channel_notice(channel: &str, workspace: Option<&str>, payload: Value) -> Notice {
@@ -136,37 +119,71 @@ fn fact_only(name: &str, workspace: &str, data: Value) -> Notice {
     Notice { name: name.into(), workspace_id: Some(workspace.into()), renderer: None, payload: data, change: None }
 }
 
-/// The notices of a host command that succeeded in `workspace`, in delivery order.
+/// The values at a manifest path (`args.a.0.b`, `result.x`, `command`); a `*` segment takes
+/// every item of a list.
+fn at<'a>(path: &str, command: &'a Value, args: &'a Value, result: &'a Value) -> Vec<&'a Value> {
+    let mut segments = path.split('.');
+    let root = match segments.next() {
+        Some("command") => command,
+        Some("args") => args,
+        Some("result") => result,
+        _ => return Vec::new(),
+    };
+    segments.fold(vec![root], |values, segment| {
+        values
+            .into_iter()
+            .flat_map(|v| match (segment, v) {
+                ("*", Value::Array(items)) => items.iter().collect::<Vec<_>>(),
+                (s, Value::Array(items)) => s.parse::<usize>().ok().and_then(|i| items.get(i)).into_iter().collect(),
+                (s, Value::Object(map)) => map.get(s).into_iter().collect(),
+                _ => Vec::new(),
+            })
+            .collect()
+    })
+}
+
+/// A package command's notices, as its manifest declares them (`scheduling.commands`).
+fn package_notices(command: &str, facts: &key_plugin_api::CommandScheduling, args: &Value, result: &Value, workspace: &str) -> CommandNotices {
+    let name = Value::String(command.into());
+    let ws = Value::String(workspace.into());
+    let mut out = CommandNotices { notices: Vec::new(), follow_shared_files: facts.follow_shared_files };
+    for notice in &facts.notices {
+        if let Some(when) = &notice.when {
+            let values = at(&when.path, &name, args, result);
+            let holds = match &when.equals {
+                Some(expected) => values.iter().any(|v| *v == expected),
+                None => values.into_iter().any(|v| truthy(Some(v))),
+            };
+            if !holds {
+                continue;
+            }
+        }
+        let body = match &notice.payload {
+            None => Value::Null,
+            Some(fields) => {
+                let values: Vec<(&str, Option<&Value>)> = std::iter::once(("workspaceId", Some(&ws)))
+                    .chain(fields.0.iter().map(|(field, paths)| (field.as_str(), first(paths.iter().map(|p| at(p, &name, args, result).into_iter().next())))))
+                    .collect();
+                payload(&values)
+            }
+        };
+        out.notices.push(channel_notice(&notice.channel, Some(workspace), body));
+    }
+    out
+}
+
+/// The notices of a host command that succeeded in `workspace`, in delivery order: a
+/// package's command's from its manifest, the kernel's own from the lists above.
 pub fn command_notices(command: &str, args: &Value, result: &Value, workspace: &str) -> CommandNotices {
+    if let Some((_, facts)) = key_scheduler::first_party::command(command) {
+        return package_notices(command, facts, args, result, workspace);
+    }
     let mut out = CommandNotices::default();
     let ws = Value::String(workspace.into());
     let w = Some(&ws);
     let mut emit = |channel: &str, payload: Value| out.notices.push(channel_notice(channel, Some(workspace), payload));
     let undo = command == "store_undo" || command == "store_redo";
     let is = |list: &[&str]| list.contains(&command);
-    // A review changed: its open tabs (this window or another) read it again.
-    if command.starts_with("review_") && !is(REVIEW_READS) {
-        let review = first([args.get("reviewId"), args.get("id"), result.get("reviewId")]);
-        emit("review-changed", payload(&[("workspaceId", w), ("reviewId", review)]));
-    }
-    // Screening and judgements as facts other plugins and automations can follow.
-    let review = || first([args.get("reviewId")]);
-    let fact = |extra: &[(&str, Option<&Value>)]| {
-        let mut base = vec![("workspaceId", w), ("reviewId", review()), ("rowId", args.get("rowId")), ("person", args.get("person"))];
-        base.extend_from_slice(extra);
-        payload(&base)
-    };
-    match command {
-        "review_decide" => {
-            emit("review-decided", fact(&[("phase", args.get("phase")), ("decision", args.get("decision")), ("state", result.get("state")), ("stage", result.get("stage"))]));
-            if result.get("state").and_then(Value::as_str) == Some("conflict") {
-                emit("review-conflict", fact(&[("phase", args.get("phase"))]));
-            }
-        }
-        "review_resolve" => emit("review-resolved", fact(&[("phase", args.get("phase")), ("decision", args.get("decision")), ("stage", result.get("stage"))])),
-        "review_rob_judge" => emit("review-judged", fact(&[("toolId", args.get("toolId")), ("domain", args.get("domain")), ("level", args.get("level"))])),
-        _ => {}
-    }
     // Linked records share their full text with the library: its views follow.
     if is(LIBRARY_FILE_WRITES) {
         emit("library-changed", Value::Null);
@@ -185,32 +202,14 @@ pub fn command_notices(command: &str, args: &Value, result: &Value, workspace: &
     }
     // A linked pair's shared file replaced: open readers of it follow.
     let follow = is(LIBRARY_FILE_WRITES) || undo;
-    if is(REVIEW_LIBRARY_WRITES) {
-        emit("library-changed", Value::Null);
-    }
-    if is(ATTRIBUTE_WRITES) {
-        let new_name = if command == "workspace_rename_attribute" { args.get("newName") } else { None };
-        emit("property-definitions-changed", payload(&[("workspaceId", w), ("name", args.get("name")), ("newName", new_name)]));
-    }
     if is(LIBRARY_WRITES) {
         emit("library-changed", Value::Null);
     }
-    // Tags turned into a property define (or undefine) it.
-    if (command == "store_tag_apply" && truthy(get(args, &["operation", "property"]))) || (command == "store_tag_restore" && truthy(get(args, &["snapshot", "definition"]))) {
-        let name = first([get(args, &["operation", "property", "name"]), get(args, &["snapshot", "definition"]).and_then(|d| d.get(0))]);
-        emit("property-definitions-changed", payload(&[("workspaceId", w), ("name", name)]));
-    }
-    // Several operations at once, or an undo that may take a definition back.
-    let some_property = args.get("operations").and_then(Value::as_array).is_some_and(|ops| ops.iter().any(|o| truthy(o.get("property"))));
-    if (command == "store_tag_apply_many" && some_property) || undo {
+    // An undo may take a property definition back.
+    if undo {
         emit("property-definitions-changed", payload(&[("workspaceId", w)]));
     }
-    // Every view showing a note or a PDF's highlights stays in step with edits made elsewhere.
-    if is(NOTE_WRITES) {
-        let note = first([result.get("id"), args.get("id")]);
-        let source = first([result.get("sourceId"), args.get("sourceId")]);
-        emit("note-changed", payload(&[("workspaceId", w), ("noteId", note), ("sourceId", source)]));
-    }
+    // Every view showing a PDF's highlights stays in step with edits made elsewhere.
     if is(LINK_WRITES) {
         let c = Value::String(command.into());
         emit("links-changed", payload(&[("workspaceId", w), ("command", Some(&c))]));
@@ -240,5 +239,55 @@ pub fn host_notices(workspace: &str, name: &str, result: &Value) -> Vec<Notice> 
         // Background lookups filled sources in: open views refresh (the host throttles it).
         "library-changed" => vec![channel_notice("library-sources-changed", Some(workspace), json!({"workspaceId": workspace}))],
         other => vec![Notice { name: other.into(), workspace_id: Some(workspace.into()), renderer: None, payload: Value::Null, change: Some(other.into()) }],
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Each package crate's `register!` commands (exact names, or prefixes ending in `_`).
+    fn registered() -> Vec<(String, Vec<String>)> {
+        let plugins = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../plugins");
+        let mut out = Vec::new();
+        for package in std::fs::read_dir(&plugins).unwrap().filter_map(|e| e.ok()) {
+            let Ok(crates) = std::fs::read_dir(package.path().join("crates")) else { continue };
+            for krate in crates.filter_map(|e| e.ok()) {
+                for file in ["lib.rs", "plugin.rs"] {
+                    let Ok(text) = std::fs::read_to_string(krate.path().join("src").join(file)) else { continue };
+                    let Some(block) = text.split("key_plugin::register!").nth(1) else { continue };
+                    let Some(list) = block.split("commands:").nth(1).and_then(|l| l.split(']').next()) else { continue };
+                    let names = list.lines().map(|l| l.split("//").next().unwrap_or("")).flat_map(|l| l.split('"').skip(1).step_by(2).map(String::from).collect::<Vec<_>>()).collect();
+                    out.push((package.file_name().to_string_lossy().into_owned(), names));
+                }
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn the_kernel_names_none_of_the_packages_commands() {
+        let packages = registered();
+        assert!(packages.iter().any(|(p, c)| p == "org.key.review" && c.iter().any(|c| c == "review_")), "{packages:?}");
+        let answers = |command: &str| packages.iter().find(|(_, list)| list.iter().any(|c| if c.ends_with('_') { command.starts_with(c.as_str()) } else { command == c })).map(|(p, _)| p.clone());
+        for list in [LIBRARY_FILE_WRITES, LIBRARY_WRITES, METADATA_WRITES, LINK_WRITES, ANNOTATION_WRITES] {
+            for command in list {
+                assert_eq!(answers(command), None, "{command}: its package's manifest declares its notices");
+            }
+        }
+        // Every package entry with notices is one its own crate answers.
+        for (plugin, facts) in key_scheduler::first_party::commands().iter().filter(|(_, f)| !f.notices.is_empty() || f.follow_shared_files) {
+            assert_eq!(answers(&facts.command).as_deref(), Some(plugin.as_str()), "{}", facts.command);
+        }
+    }
+
+    #[test]
+    fn manifest_paths_read_arguments_results_and_lists() {
+        let (name, args, result) = (json!("c"), json!({"a": [{"p": 0}, {"p": "x"}], "s": {"d": ["D"]}}), json!({"id": 1}));
+        assert_eq!(at("args.a.*.p", &name, &args, &result), [&json!(0), &json!("x")]);
+        assert_eq!(at("args.s.d.0", &name, &args, &result), [&json!("D")]);
+        assert_eq!(at("result.id", &name, &args, &result), [&json!(1)]);
+        assert_eq!(at("command", &name, &args, &result), [&json!("c")]);
+        assert!(at("args.missing.x", &name, &args, &result).is_empty() && at("env.HOME", &name, &args, &result).is_empty());
     }
 }

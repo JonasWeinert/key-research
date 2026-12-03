@@ -1,5 +1,5 @@
 {
-  "note": "Layer violations accepted for now; this list may only shrink (tools/check-layers.mjs).",
+  "note": "Layer violations accepted for now; this list may only shrink (tools/check-layers.mjs). Each entry needs a reason (`reasons`: `match` is part of the entry).",
   "violations": [
     "apps/key-office/apps/key/src/main/app-settings.ts -> apps/key-office/apps/key/src/shared/keyboard-settings.ts (org.key.kernel -> org.key.shell)",
     "apps/key-office/apps/key/src/main/app-settings.ts -> apps/key-office/apps/key/src/shared/spelling.ts (org.key.kernel -> org.key.shell)",
@@ -22,35 +22,39 @@
     "apps/key-office/apps/key/src/main/index.ts -> apps/key-office/apps/key/src/main/browser/urls.ts (org.key.kernel -> org.key.shell)",
     "apps/key-office/apps/key/src/main/index.ts -> apps/key-office/apps/key/src/main/command-menu.ts (org.key.kernel -> org.key.shell)",
     "apps/key-office/apps/key/src/main/index.ts -> apps/key-office/apps/key/src/main/database-edit-menu.ts (org.key.kernel -> org.key.shell)",
-    "apps/key-office/apps/key/src/main/index.ts -> apps/key-office/apps/key/src/main/database-row-reveal.ts (org.key.kernel -> org.key.databases)",
     "apps/key-office/apps/key/src/main/index.ts -> apps/key-office/apps/key/src/main/deep-links.ts (org.key.kernel -> org.key.shell)",
     "apps/key-office/apps/key/src/main/index.ts -> apps/key-office/apps/key/src/main/dismiss-relay.ts (org.key.kernel -> org.key.shell)",
-    "apps/key-office/apps/key/src/main/index.ts -> apps/key-office/apps/key/src/main/find-pdf-pages.ts (org.key.kernel -> org.key.pdf)",
     "apps/key-office/apps/key/src/main/index.ts -> apps/key-office/apps/key/src/main/launcher.ts (org.key.kernel -> org.key.shell)",
     "apps/key-office/apps/key/src/main/index.ts -> apps/key-office/apps/key/src/main/spelling.ts (org.key.kernel -> org.key.shell)",
     "apps/key-office/apps/key/src/main/index.ts -> apps/key-office/apps/key/src/main/status-items.ts (org.key.kernel -> org.key.shell)",
     "apps/key-office/apps/key/src/main/index.ts -> apps/key-office/apps/key/src/main/tab-switcher.ts (org.key.kernel -> org.key.shell)",
-    "apps/key-office/apps/key/src/main/index.ts -> apps/key-office/apps/key/src/main/web-search/index.ts (org.key.kernel -> org.key.web)",
-    "apps/key-office/apps/key/src/main/index.ts -> apps/key-office/apps/key/src/main/web-sources.ts (org.key.kernel -> org.key.web)",
     "apps/key-office/apps/key/src/main/index.ts -> apps/key-office/apps/key/src/main/window-state.ts (org.key.kernel -> org.key.shell)",
     "apps/key-office/apps/key/src/main/index.ts -> apps/key-office/apps/key/src/shared/browser-layout.ts (org.key.kernel -> org.key.shell)",
     "apps/key-office/apps/key/src/main/index.ts -> apps/key-office/apps/key/src/shared/command-keys.ts (org.key.kernel -> org.key.shell)",
     "apps/key-office/apps/key/src/main/index.ts -> apps/key-office/apps/key/src/shared/plain-error.ts (org.key.kernel -> org.key.shell)",
-    "apps/key-office/apps/key/src/main/index.ts -> apps/key-office/apps/key/src/shared/search-preview-model.ts (org.key.kernel -> org.key.search)",
     "apps/key-office/apps/key/src/main/index.ts -> apps/key-office/apps/key/src/shared/spelling.ts (org.key.kernel -> org.key.shell)",
     "apps/key-office/apps/key/src/main/index.ts -> apps/key-office/apps/key/src/shared/status-items.ts (org.key.kernel -> org.key.shell)",
     "apps/key-office/apps/key/src/main/index.ts -> apps/key-office/apps/key/src/shared/tab-model.ts (org.key.kernel -> org.key.shell)",
     "apps/key-office/apps/key/src/main/index.ts -> apps/key-office/apps/key/src/shared/tab-switcher.ts (org.key.kernel -> org.key.shell)",
-    "apps/key-office/apps/key/src/main/services/setup.ts -> apps/key-office/apps/key/src/main/web-search/index.ts (org.key.kernel -> org.key.web)",
-    "apps/key-office/apps/key/src/renderer/actions-library.ts -> apps/key-office/apps/key/src/renderer/FormulaBuilder.tsx (org.key.kernel -> org.key.shell)",
-    "apps/key-office/apps/key/src/renderer/actions-library.ts -> apps/key-office/apps/key/src/renderer/database-client.ts (org.key.kernel -> org.key.shell)",
-    "apps/key-office/apps/key/src/renderer/actions-library.ts -> apps/key-office/apps/key/src/renderer/formula.ts (org.key.kernel -> org.key.shell)",
-    "apps/key-office/apps/key/src/renderer/actions-library.ts -> apps/key-office/apps/key/src/renderer/item-actions.ts (org.key.kernel -> org.key.shell)",
-    "apps/key-office/apps/key/src/renderer/actions-library.ts -> apps/key-office/apps/key/src/renderer/library-api.ts (org.key.kernel -> org.key.shell)",
-    "apps/key-office/apps/key/src/renderer/actions-library.ts -> apps/key-office/apps/key/src/renderer/workspace-settings-api.ts (org.key.kernel -> org.key.shell)",
-    "apps/key-office/apps/key/src/renderer/actions-react.ts -> apps/key-office/apps/key/src/renderer/library-api.ts (org.key.kernel -> org.key.shell)",
-    "apps/key-office/apps/key/src/renderer/actions-workspace.ts -> apps/key-office/apps/key/src/renderer/library-api.ts (org.key.kernel -> org.key.shell)",
     "apps/key-office/apps/key/src/renderer/actions.ts -> apps/key-office/apps/key/src/shared/actions-ui.ts (org.key.kernel -> org.key.shell)",
     "plugins/org.key.bibtex/crates/key-bibsync -> plugins/org.key.citations/crates/key-biblio (org.key.bibtex -> org.key.citations)"
+  ],
+  "reasons": [
+    {
+      "match": "src/main/index.ts -> ",
+      "reason": "main/index.ts is the main process composition root: it starts the kernel services and builds the shell's windows, tabs, menus, launcher and browser from the shell's own modules (main/browser/**, actions-shell, tab and window state, menus, shared tab and status models). None of these is a plugin. Leaving it needs index.ts split into a kernel entry and a shell-owned window module (or index.ts owned by the shell); that is a refactor of the composition root, not a plugin boundary, and is the lead's call."
+    },
+    {
+      "match": "src/main/app-settings.ts -> ",
+      "reason": "The kernel's settings store validates every app setting on write, including the shell's keyboard and spelling settings, with the sanitizers those settings define (shared/keyboard-settings.ts, shared/spelling.ts). Moving the sanitizers to the kernel, or letting the shell register its validators, would remove it."
+    },
+    {
+      "match": "src/renderer/actions.ts -> apps/key-office/apps/key/src/shared/actions-ui.ts",
+      "reason": "The kernel's renderer action router checks a ui.* action's parameters with the shell's own validator (validateUiAction) before handing it to the shell's view adapter; ui.* actions are the shell's."
+    },
+    {
+      "match": "key-bibsync -> plugins/org.key.citations/crates/key-biblio",
+      "reason": "BibTeX files edit .bib text span by span with key-biblio's parser, so linked .bib files keep syncing while Citations is off (plugin-packages.md §27). A kernel bibliography parser crate split out of key-biblio would remove it."
+    }
   ]
 }

@@ -31,6 +31,72 @@
         "everySecs": 21600,
         "class": "background"
       }
+    ],
+    "commands": [
+      {
+        "command": "db_add_to_library",
+        "class": "interactive"
+      },
+      {
+        "command": "db_connectors_check",
+        "slow": true
+      },
+      {
+        "command": "db_estimate",
+        "slow": true
+      },
+      {
+        "command": "db_estimate_cancel",
+        "class": "interactive",
+        "keepsGeneration": true,
+        "immediate": true
+      },
+      {
+        "command": "db_options",
+        "class": "background"
+      },
+      {
+        "command": "db_parse",
+        "class": "interactive"
+      },
+      {
+        "command": "db_query_format",
+        "class": "interactive"
+      },
+      {
+        "command": "db_query_parse",
+        "class": "interactive"
+      },
+      {
+        "command": "db_run",
+        "class": "interactive"
+      },
+      {
+        "command": "db_saved_delete",
+        "class": "interactive"
+      },
+      {
+        "command": "db_saved_save",
+        "class": "interactive"
+      },
+      {
+        "command": "db_search_cancel",
+        "class": "interactive",
+        "keepsGeneration": true,
+        "immediate": true
+      },
+      {
+        "command": "db_search_start",
+        "class": "interactive"
+      },
+      {
+        "command": "db_strategy",
+        "class": "interactive"
+      },
+      {
+        "command": "db_translate",
+        "class": "interactive"
+      }
     ]
   },
   "owns": {

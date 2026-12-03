@@ -403,6 +403,56 @@ fn commands_make_the_same_notifications_as_before() {
     assert_eq!((lib[0].name.as_str(), lib[0].renderer.as_deref()), ("library.sources.changed", Some("library-sources-changed")));
 }
 
+/// Arguments and results that reach every condition the notices had (a review's ids from the
+/// arguments or the result, a conflict, tags turned into properties, lists of operations).
+fn notice_fixtures() -> Vec<(Value, Value)> {
+    vec![
+        (json!({}), json!({})),
+        (
+            json!({"reviewId": "rv", "id": "i", "rowId": "r", "person": "p", "phase": "tiab", "decision": "in", "toolId": "t", "domain": "d", "level": "l", "name": "N", "newName": "M", "sourceId": "s", "operation": {"property": {"name": "P"}}, "snapshot": {"definition": ["D"]}, "operations": [{"property": {"x": 1}}]}),
+            json!({"state": "conflict", "stage": "s", "reviewId": "rr", "id": "rid", "sourceId": "rs"}),
+        ),
+        (json!({"id": "i2", "operation": {"property": true}, "snapshot": {"definition": []}, "operations": [{"tree": {}}]}), json!({"state": "included", "reviewId": "r3"})),
+        (json!({"snapshot": {"definition": ["D2"]}}), Value::Null),
+        (json!({"id": "x"}), json!({"reviewId": null})),
+        (json!({"operation": {"property": 0}, "snapshot": {"definition": 0}, "operations": [{"property": null}, {"property": "a"}]}), json!({})),
+        (json!({"reviewId": null, "id": null}), json!({"reviewId": "only"})),
+    ]
+}
+
+/// Packages' commands moved their notices into their manifests (`scheduling.commands[].notices`):
+/// each makes exactly what the kernel's lists made before, notice by notice and in order.
+/// `fixtures/command-notices.txt` is that earlier output, one line per command and output with
+/// the fixtures that gave it; a fixture not listed made nothing.
+#[test]
+fn packages_commands_make_the_notices_the_kernel_made() {
+    let fixtures = notice_fixtures();
+    let mut expected: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for line in include_str!("fixtures/command-notices.txt").lines() {
+        let (command, rest) = line.split_once(" #").unwrap();
+        let (indices, output) = rest.split_once(' ').unwrap();
+        let row = expected.entry(command.to_string()).or_insert_with(|| vec!["follow=false []".to_string(); fixtures.len()]);
+        for i in indices.split(',') {
+            row[i.parse::<usize>().unwrap()] = output.to_string();
+        }
+    }
+    assert!(expected.len() > 40, "the fixture lists the moved commands");
+    for (command, outputs) in &expected {
+        for (i, (args, result)) in fixtures.iter().enumerate() {
+            let n = command_notices(command, args, result, "ws");
+            let got = format!("follow={} {}", n.follow_shared_files, serde_json::to_string(&n.notices).unwrap());
+            assert_eq!(got, outputs[i], "{command} with fixture {i}");
+        }
+    }
+    // Reads stay silent.
+    for command in ["review_get", "review_list", "review_prisma", "review_rob_report", "store_note", "store_notes", "store_canvas", "store_canvases", "store_source", "store_sources", "db_run", "store_fill_cell"] {
+        for (args, result) in &fixtures {
+            let n = command_notices(command, args, result, "ws");
+            assert!(n.notices.is_empty() && !n.follow_shared_files, "{command} is silent");
+        }
+    }
+}
+
 fn serve(dir: &std::path::Path, requests: &[Value]) -> Vec<Value> {
     let bus = Bus::open(dir.into(), 0).unwrap();
     let kernel = Kernel::open(Registry::load_dir(&plugins_dir()).unwrap(), Audit::memory(), None, bus);

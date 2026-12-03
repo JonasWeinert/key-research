@@ -113,17 +113,28 @@ it("leaves a review's Searches tab empty while database search is off and draws 
   expect(on).toContain("New search");
 });
 
-vi.mock("../../../apps/key-office/apps/key/src/main/services/setup", () => ({ databaseOptionsRequest: () => ({ command: "db_options", args: { keys: { ncbi: "k" }, mailto: "", connectorsDir: "/c" } }) }));
+const keys = vi.hoisted(() => ({ listeners: new Set<() => void>() }));
+vi.mock("../../../apps/key-office/apps/key/src/main/services/setup", () => ({
+  hostKeys: () => ({ keys: { ncbi: "k" }, mailto: "" }),
+  onHostKeysChanged: (listener: () => void) => (keys.listeners.add(listener), () => void keys.listeners.delete(listener)),
+}));
 
-it("tells running hosts database search's options again when it is turned back on", async () => {
+it("tells hosts database search's options itself: in their prelude, again when turned back on and when the keys change", async () => {
   const { MainPlugins } = await import("../../../apps/key-office/apps/key/src/main/app-plugins");
   const { default: literature } = await import("../main/plugin");
+  const options = { keys: { ncbi: "k" }, mailto: "", connectorsDir: "/tmp/connectors" };
   const broadcast = vi.fn(async () => undefined);
   const plugins = new MainPlugins([literature]);
   await plugins.activate(() => ({ broadcast }) as never);
-  expect(broadcast).toHaveBeenCalledWith("db_options", { keys: { ncbi: "k" }, mailto: "", connectorsDir: "/c" });
+  expect(broadcast).toHaveBeenCalledWith("db_options", options);
+  expect(plugins.preludeRequests()).toEqual([{ command: "db_options", args: options }]);
+  broadcast.mockClear();
+  for (const listener of keys.listeners) listener();
+  expect(broadcast).toHaveBeenCalledWith("db_options", options);
   await plugins.stateChanged({ id: LITERATURE, state: "disabled" });
   expect(plugins.running).toBe(false);
+  expect(plugins.preludeRequests()).toEqual([]);
+  expect(keys.listeners.size).toBe(0);
   broadcast.mockClear();
   await plugins.stateChanged({ id: LITERATURE, state: "enabled" });
   expect(broadcast).toHaveBeenCalledTimes(1);

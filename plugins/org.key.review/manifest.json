@@ -7104,5 +7104,1736 @@
         }
       }
     ]
+  },
+  "scheduling": {
+    "commands": [
+      {
+        "command": "review_",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_ai_audit_close",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_ai_audit_draw",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_ai_use",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_analysis_input"
+      },
+      {
+        "command": "review_analysis_poll"
+      },
+      {
+        "command": "review_analysis_result"
+      },
+      {
+        "command": "review_bundle",
+        "slow": true,
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_chase_cancel",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_chase_import",
+        "slow": true,
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_chase_start",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_chase_status",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_chase_view",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_checklist_note",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_complete_form",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_conduct",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_conduct_dismiss",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_conduct_retractions",
+        "slow": true,
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_conflicts"
+      },
+      {
+        "command": "review_contact_save",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_contacts",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_conversion_kinds",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_convert",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_create",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_db_runs",
+        "slow": true,
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_decide",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          },
+          {
+            "channel": "review-decided",
+            "payload": {
+              "reviewId": [
+                "args.reviewId"
+              ],
+              "rowId": [
+                "args.rowId"
+              ],
+              "person": [
+                "args.person"
+              ],
+              "phase": [
+                "args.phase"
+              ],
+              "decision": [
+                "args.decision"
+              ],
+              "state": [
+                "result.state"
+              ],
+              "stage": [
+                "result.stage"
+              ]
+            }
+          },
+          {
+            "channel": "review-conflict",
+            "payload": {
+              "reviewId": [
+                "args.reviewId"
+              ],
+              "rowId": [
+                "args.rowId"
+              ],
+              "person": [
+                "args.person"
+              ],
+              "phase": [
+                "args.phase"
+              ]
+            },
+            "when": {
+              "path": "result.state",
+              "equals": "conflict"
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_duplicates",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_extract",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_extraction",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_extraction_include",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          },
+          {
+            "channel": "library-changed"
+          }
+        ]
+      },
+      {
+        "command": "review_flags_clear",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_fulltext",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_fulltext_attach",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_fulltext_bytes",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_fulltext_check",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_fulltext_detach",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_fulltext_info",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_fulltext_match",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_fulltext_reconcile",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_fulltexts",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_get",
+        "class": "interactive"
+      },
+      {
+        "command": "review_grade"
+      },
+      {
+        "command": "review_grade_outcome",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_grade_set",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_highlights",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_highlights_apply",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_highlights_carry",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_history"
+      },
+      {
+        "command": "review_import",
+        "slow": true,
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_import_db_run",
+        "slow": true,
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_import_file",
+        "slow": true,
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_import_inbox",
+        "slow": true,
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_import_library",
+        "slow": true,
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_import_records",
+        "slow": true,
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_import_review",
+        "slow": true,
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_labels",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_link_changes",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_link_confirm",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_link_diff",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_link_library",
+        "slow": true,
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_link_reject",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_link_suggestions_for_source",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_link_take",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_link_undo",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_link_unlink",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_links_for_source",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_list"
+      },
+      {
+        "command": "review_migrate",
+        "slow": true,
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_migrate_preview",
+        "slow": true,
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_note",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_output_insert",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          },
+          {
+            "channel": "library-changed"
+          }
+        ]
+      },
+      {
+        "command": "review_output_refresh"
+      },
+      {
+        "command": "review_output_render",
+        "notices": [
+          {
+            "channel": "library-changed"
+          }
+        ]
+      },
+      {
+        "command": "review_output_snippet",
+        "notices": [
+          {
+            "channel": "library-changed"
+          }
+        ]
+      },
+      {
+        "command": "review_pair_resolve",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_parse_selection",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_prisma"
+      },
+      {
+        "command": "review_protocol_impact",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_protocol_register",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_protocol_save",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_queue",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_record",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_record_edit",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_records",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_records_remove",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_rename",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_reopen",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_resolve",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          },
+          {
+            "channel": "review-resolved",
+            "payload": {
+              "reviewId": [
+                "args.reviewId"
+              ],
+              "rowId": [
+                "args.rowId"
+              ],
+              "person": [
+                "args.person"
+              ],
+              "phase": [
+                "args.phase"
+              ],
+              "decision": [
+                "args.decision"
+              ],
+              "stage": [
+                "result.stage"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_retract",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_rob_answer",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_rob_assessment",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_rob_assessments"
+      },
+      {
+        "command": "review_rob_complete",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_rob_evidence",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_rob_final",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_rob_judge",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          },
+          {
+            "channel": "review-judged",
+            "payload": {
+              "reviewId": [
+                "args.reviewId"
+              ],
+              "rowId": [
+                "args.rowId"
+              ],
+              "person": [
+                "args.person"
+              ],
+              "toolId": [
+                "args.toolId"
+              ],
+              "domain": [
+                "args.domain"
+              ],
+              "level": [
+                "args.level"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_rob_overview",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_rob_report"
+      },
+      {
+        "command": "review_rob_setup",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          },
+          {
+            "channel": "library-changed"
+          }
+        ]
+      },
+      {
+        "command": "review_rob_tool"
+      },
+      {
+        "command": "review_rob_tools"
+      },
+      {
+        "command": "review_runtime_detect"
+      },
+      {
+        "command": "review_search_peer_review",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_search_prior",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_search_runs",
+        "slow": true,
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_search_source",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_selection_targets",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_stamp",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_study_link",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_synthesis",
+        "slow": true,
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_team_save",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_undo",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_xpilot_close",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_xpilot_create",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "review_xpilots",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          }
+        ]
+      }
+    ]
   }
 }

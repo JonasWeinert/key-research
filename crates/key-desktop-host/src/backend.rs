@@ -1602,9 +1602,12 @@ impl Host {
         command: &str,
         args: &serde_json::Value,
     ) -> Option<Result<Output, String>> {
+        // A package's cancels (manifest `immediate`: a page scrolled past stops rendering, a
+        // database search the user moved on from stops while it waits).
+        if crate::priority::package_command(command).is_some_and(|(_, facts)| facts.immediate) {
+            return self.plugins.dispatch(command, args).map(|r| r.map(Output::Json));
+        }
         match command {
-            // org.key.pdf's, answered at once so a page scrolled past stops rendering.
-            "native_cancel_render" => self.plugins.dispatch(command, args).map(|r| r.map(Output::Json)),
             // The person scrolls or zooms a PDF: background work gives way meanwhile.
             "processing_interaction" => Some(json_output(scheduler_host::mark_interaction())),
             // Answered at once, so a search the user moved on from stops while it waits.
@@ -1612,8 +1615,6 @@ impl Host {
                 self.web.cancel(&id);
                 json_output(true)
             })),
-            // org.key.literature's (plugins.rs), answered at once for the same reason.
-            "db_search_cancel" | "db_estimate_cancel" => self.plugins.dispatch(command, args).map(|r| r.map(Output::Json)),
             "library_prioritize" => Some(arg::<String>(args, "hash").and_then(|hash| json_output(self.prioritize(&hash)))),
             _ => None,
         }

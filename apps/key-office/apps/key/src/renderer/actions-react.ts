@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { bridge } from "./library-api";
+import { bridge } from "./preload-bridge";
 import { RendererActions, installRendererActions, type UiViewAdapter } from "./actions";
 
 const registries = new WeakMap<Document, RendererActions>();

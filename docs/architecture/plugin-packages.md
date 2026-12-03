@@ -33,10 +33,11 @@ host ledger's build script (`key-scheduler/build.rs`), the renderer
 | `runtime` | `{"kind": "rust", "crate": "<crate>"}` when it has Rust; the crate is at `crates/<crate>` |
 | `contributes.actions` | every typed action, with its full `params` and `result` schema. The kernel takes their facts (`mutates`, `destructive`) and routes them to the workspace's desktop host (`Register::declare_native`); the host lists them in its catalogue and checks parameters against them (`key-plugin`); API, MCP, CLI and agent callers see them like any other action. Names are short and namespaced (`feeds.subscribe`), like `fill.*` and `note.*` |
 | `contributes.actions[].target` | `"main"` for an action the package's `main/plugin.ts` runs (work only the app can do, such as asking the AI service); the kernel routes it to main, main checks its closed parameters against the manifest and lists it in its catalogue (§5). Default: the desktop host |
+| `contributes.actions[].scope` | `"app"` for an action about the whole app rather than one workspace (the agent's threads, the bridge's pairings, the syncs over every workspace); default `"workspace"`. An app action takes no `workspaceId`: the kernel (`register::Facts::app_scope`, `policy::decide_granted`) skips the workspace checks for it (the grant's workspaces, the request's workspace against the parameters', a third-party plugin's workspace question) and still applies the caller's action grants, read-only, `personOnly` and the plugin-off refusal; main's `MainPlugins.runAction` asks a workspace action for one workspace and an app action for none. Over the API and MCP a request still names its workspace (the connection's, checked against the grant before the call is decided); an app action ignores it, and MCP fills in no `workspaceId` for it since its schema has none. Published in `docs/api/catalogue.json` as `scope`. Tests: key-kernel `tests/app_scope.rs`, main `app-plugins-scope.test.ts` |
 | `owns.actions` | `["<namespace>.*"]`, so the kernel refuses them by name while the plugin is off |
 | `owns.crates` | the package's crates |
 | `scheduling.jobs` | anything that ran on a timer: `{id, action, everySecs, class}` running one of its own actions (first-party plugins may name an action they own in Key's catalogue, `owns.actions`). Needs the `background` permission. Main asks the ledger again when the next job is due. While the person uses the Mac a due job waits a grace (half its period, at least a minute); `grace: "period"` opts in to one period (a job under a minute that keeps its pace) and, first party only, `grace: "none"` runs it when due like a timer. `scope: "app"` runs it once (a main-side action that looks after every workspace) instead of in each running workspace. A job's action may answer `{ nextRunInMs }` to set its own pace for the next run (1 s to a week), and the plugin may ask to run its own job now (`scheduler.job.run {job}`, for example when a window gets focus). The activity monitor shows each job's cadence, last run and next run |
-| `scheduling.commands` | first party: how the desktop host schedules the host commands the crate answers, `{command, class?, slow?, changesSources?, keepsGeneration?}` by exact name (class default foreground). The host's priority table, the bridge's slow lane (and its fallback before the table arrives), source-change refreshes, the change generation (`keepsGeneration`: a command that changes nothing views read, or announces its own changes, leaves it as it is) and the ledger's booking read these (`key_scheduler::first_party::commands`), so no host table names the package's commands. Used by org.key.access, org.key.reading and org.key.notes; feeds, review and the others still sit in the host's tables |
+| `scheduling.commands` | first party: how the desktop host schedules the host commands the crate answers and what the kernel announces after them, `{command, class?, slow?, changesSources?, keepsGeneration?, immediate?, notices?, followSharedFiles?}`. `command` is an exact name, or a family prefix ending in `_` (as `register!`'s) for the commands no entry names: an exact entry wins, then the longest prefix (`review_` gives every review write its `review-changed`; `store_zotero_` makes Zotero's commands slow, with `store_zotero_status` and the other quick ones listed). Class default foreground. `keepsGeneration`: changes nothing views read, or announces its own changes, so the change generation stays. `immediate`: answered at once, ahead of the queue, as a cancel is (`backend.rs` `immediate()` dispatches it through `Plugins`). `notices`: in order, each `{channel, payload?, when?}`: `payload` maps a field to paths whose first present, non-null value it takes (`args.reviewId`, `result.id`, `args.snapshot.definition.0`, `command`), after `workspaceId`, which every payload carries; no `payload` is a bare notice (`library-changed`); `when: {path, equals?}` holds when the value is truthy or equals `equals` (a `*` segment: any item of a list). `followSharedFiles`: open readers of a linked pair's shared file follow. The host's priority table, the bridge's slow lane and quick list (and its fallback before the table arrives), source-change refreshes, the change generation, immediate answers and the kernel's notices (`facts.rs`) read these (`key_scheduler::first_party::command`); the ledger books a command to the package whose manifest or `register!` list has it. Every package declares its commands here: the host's tables, its booking families and the kernel's notice lists name only the host's and the kernel's own, and guard tests check them against every `register!` list |
 | `permissions` | what it asks for, each with a reason (`background` for jobs) |
 
 ## 3. Rust
@@ -136,7 +137,29 @@ beside the workspace actions in `index.ts`) checks the closed parameters against
 and runs them, and `context.invoke(workspaceId, command, args)` runs the plugin's own host
 commands for the steps that belong in Rust. Areas main still owns reach plugins as seams the app
 provides (`MainPlugins.provideHost`): the AI service is `org.key.ai.completion`
-(`AiCompletionSeam` in `main/ai/service.ts`: `ask`, `status`); keys stay in main.
+(`AiCompletionSeam` in `main/ai/service.ts`: `ask`, `status`); keys stay in main. What the app
+lends a main half is an `org.key.shell.*` seam typed in the package's `main/api.ts`
+(`org.key.shell.documents`, `.library`, `.findPdf`, `.web`); the half provides its services under
+its own id (`org.key.office.main`, `org.key.library.main`, `org.key.pdf.findPages`,
+`org.key.web.pages`, `org.key.search.main`) and `main/index.ts` asks for them at each use with an
+`import type` of that `api.ts`. A prelude request may answer undefined (not ready yet) and is
+then left out.
+
+A main half contributes to the app's windows through the kernel's points in `MainPluginContext`,
+each removed when the plugin stops, so `main/index.ts` names none of it:
+
+- `menu(slot, items)`: entries in the app menu at a slot the menu keeps for plugins
+  (`file.open`, after Open…; `file.share`, after Share…). `items` is asked each time the menu is
+  built, and the menu is built again when a plugin's entries come or go (`onMenuChange`).
+- `tabActions({name: handler})`: shell tab actions (`key:tab-action`, the renderer's tab verbs).
+  A handler gets the window (opaque, handed back to the app's services) and the parameters; an
+  undefined answer answers with the window's tabs, as the shell's own actions do. A plugin's
+  action is asked before the shell's.
+- `content(section, {save, canClose})`: File › Save and Save As and the tab menu's Save As for
+  tabs showing the plugin's content section, and whether such a tab may close.
+- `ipc`: main's IPC (`handle`, `on`); what the plugin registers goes with it.
+
+Office's documents are the first user (§30).
 
 ## 6. Disabling
 
@@ -194,8 +217,9 @@ network and power watcher (`main/plugin.ts`); its tests.
 
 Stayed, on purpose or for a decision:
 
-- **The host's scheduling tables** still name feeds' own `feeds_*` commands for their class and
-  ledger family (`priority.rs`, `scheduler_host.rs`).
+- **Scheduling** (done in the modular closeout): feeds' own `feeds_*` commands' classes and slow
+  lane are its manifest's `scheduling.commands`, and the ledger books them by its `register!`
+  list; `priority.rs` and `scheduler_host.rs` no longer name them.
 - **Timing.** Polling waits for the ledger's job instead of a 60-second thread tick that
   started 20 seconds after the host: the first check after launch comes a minute or two later,
   on battery up to about five. A follow, an import or a changed subscription is still checked
@@ -300,8 +324,14 @@ Stayed, on purpose or for a decision:
 
 - **The reviews file** (`reviews.sqlite3` beside the library) was always the review's own; it
   stays where it is and dormant while the plugin is off.
-- **Scheduling tables** in the host (`priority.rs`) and the kernel's facts (`facts.rs`: which
-  `review_*` commands change a review) still name review commands by name.
+- **Scheduling and notices** (done in the modular closeout): the review's commands' classes, slow
+  lane and notices are its manifest's `scheduling.commands`: a `review_` entry gives every
+  command no entry names its `review-changed`; reads have entries without notices; screening
+  decisions, resolutions and judgements declare their facts (`review-decided`, with
+  `review-conflict` when the result's state is `conflict`). `priority.rs`, `scheduler_host.rs`
+  and the kernel's `facts.rs` no longer name review commands (`crates/key-kernel/tests/events.rs`
+  checks each against the kernel's earlier output). The channels' fact names
+  (`org.key.review.decided`, …) are still the kernel's `CHANNELS`.
 - **Main's review browser** (a browser in the review's full-text pane, `index.ts`) and
   `review_reader_follow` stay in main: they are window and browser glue.
 - **The add-to-review selection action** was already a contribution owned by the review.
@@ -341,18 +371,30 @@ are BibTeX files': their section of Workspace Settings › Citations & export, t
 status item and the export sheet's "Keep exported…" (through `org.key.bibtex.autoExport`) leave
 with it.
 
+Their commands' classes and slow lanes are their manifests' `scheduling.commands` (`store_zotero_`
+and `store_autoexport_` slow family prefixes, with the quick status, progress, location and
+targets commands listed), and the ledger books them by their `register!` lists, so
+`store_bib_link*` and `store_autoexport_*` now count as BibTeX files' work rather than the
+library's.
+
 ## 13. org.key.literature
 
 Moved whole: `crates/key-connectors`, the connector specs, fixtures and trust root (`connectors/`) (with the host's database search as `search.rs`), 28
 `literature.*` actions, the update check as the `checkUpdates` job, the Database search tab and
 everything it draws (`ui/`), Settings' connectors group (through a seam Settings draws), and a
-main half that re-sends `db_options` on enable. It reaches the library through the host's
+main half that tells hosts `db_options` itself (2026-12-03: a starting host's prelude, running
+hosts when it starts and whenever the keys are told again, from the kernel's
+`services/setup.ts` `hostKeys` and `onHostKeysChanged`; the shell's key requests no longer name
+it, and nothing is sent while literature is off). It reaches the library through the host's
 `library.add` seam and other plugins' UI through `org.key.library.works`, `org.key.pdf.find`,
 `org.key.library.sourceMove` and `org.key.review.send`; review reaches it through
 `org.key.literature.search` and the host's `Plugins`. A package's bare npm imports other than
 React need the app's tsconfig `paths` and Vite `dedupe` (`@tanstack/react-virtual`,
 `@key/design-system`); vitest
 compiles package JSX with the automatic runtime (`esbuild.jsx`).
+Its `db_*` commands' classes and slow lane are the manifest's `scheduling.commands`;
+`db_search_cancel` and `db_estimate_cancel` are `immediate`, so the host answers them ahead of
+the queue through `Plugins` without naming them.
 
 ## 14. org.key.fill
 
@@ -364,7 +406,15 @@ on first use; a library event it must follow while off is recorded by a trigger 
 (`fill_renames`). A consumer that wraps children in a provider's component uses
 `useSeam(…)?.X ?? Passthrough`. The driver is the package's main part (`main/driver.ts`) with its
 `fill.driver.*` actions (`"target": "main"`) and automatic recipes as the `auto` job, asking main's
-AI service through `org.key.ai.completion`. Stayed: `fill.property.*` (see the tracker).
+AI service through `org.key.ai.completion`. Its `store_fill_*` commands' classes and
+source-change refreshes are the manifest's `scheduling.commands`. Stayed: `fill.property.*`, the legacy per-property
+primitives (key-actions `property_fill.rs`): their commands (`workspace_agent_property`, `_save_agent_property`,
+`_agent_context`, `_apply_property_proposal`, `_fill_known_property`) are answered by the desktop
+host's library store (`library_store.rs`) with the older key-library workspace as fallback
+(`backend.rs`), and read the library's recipes and sources, not fill's tables. A manifest action
+can only map onto a command its own crate answers (`register!`), so moving them would mean moving
+that store code and the key-library fallback into key-fill, which is no clean move; they stay, and
+the kernel still refuses them while fill is off (`owns.actions: fill.*`).
 
 ## 15. org.key.api and org.key.cli
 
@@ -405,8 +455,10 @@ half (`main/`: host, runtime, service, session tools, the tool gate), the sideba
 composer and model picker, Settings › Agent, the palette's Show agent and the activity bar's Agent
 (`ui/`), and their tests. The renderer's sixteen `agent:*` IPC calls and `window.keyAgent` are
 gone: fifteen typed `agent.*` actions (`"target": "main"`, in the manifest) replace them
-(`agent:open-link` and `agent:open-external` became `agent.openLink`), called from `ui/actions.ts`
-in the panel's or window's workspace; thread events stay a live bus event on the `agent-event`
+(`agent:open-link` and `agent:open-external` became `agent.openLink`), called from `ui/actions.ts`.
+They are app actions (`scope: "app"`, §2): threads are the app's, so no call names a workspace;
+only `agent.openWindow` keeps `workspaceId` as an ordinary parameter, the workspace the agent
+window opens on (its address names it). Thread events stay a live bus event on the `agent-event`
 channel. Key's tools reach a thread as before, through `org.key.api.sessions`: each session is an
 `agent:<session>` caller (K9) and sees the kernel's catalogue for it.
 
@@ -437,13 +489,19 @@ PDF-download check and the development reload (`main/`), and their tests. The ex
   institutional access, web search and the notification; `org.key.browser-bridge.outbox`, which
   the review's `review.outbox.*` uses (those stay org.key.review's).
 - **Actions**: `browserBridge.status`, `.pair`, `.show`, `.unpair` (`"target": "main"`,
-  person-only). Settings › Library access pairs and unpairs through them and Key's "Show in …"
+  person-only, `scope: "app"`: pairings are the app's, so no call names a workspace). Settings › Library access pairs and unpairs through them and Key's "Show in …"
   notice runs `.show`; `access.status.get` (org.key.access) reads the seam and says `bridge: false` while it is off.
 - **Turned off**: the listener closes, its seams and actions leave, pairings stay in
   `browser-bridge.json`. The extension finds no Key and shows "Key not connected" (it cannot tell
   Key closed from the bridge off, so its copy covers both); Library access says "The browser bridge
   is turned off"; Find PDF falls back to Key's own browser; the review's outbox answers "The
   browser bridge is not running". On again, it listens with the same pairings.
+- **Citing**: the extension's cite, keys, BibTeX copy and bibliography merge run citations' typed
+  actions (`library.cite.render`, `.links`, `library.bibliography.copy`, `.upsert`,
+  `library.citationKey.get`) through main's catalogue, not their host commands; the kernel refuses
+  them while Citations is off, so `/info` answers `canCite: false` (checked with
+  `library.cite.links`). `tests/sources.test.ts` checks no `store_cite*`, `store_biblio*` or
+  `store_citation_key*` command is named.
 - `pace.ts` was only institutional access's (`plugins/org.key.access/main/access-pace.ts`).
 
 ## 18. org.key.access
@@ -613,16 +671,27 @@ network), the shapes the host answers with (`shared/web-search.ts` is `ui/web-hi
   `.search`, `.searchCancel`, `.merge`, `.filters` and the reader's `web.page.html`, `.page.fetch`,
   `web.reflow.document`, `.resource`, `.locate`, `.project` and `web.references.detect`. The
   package's `main/plugin.ts` runs each as the host command it was (`WEB_COMMANDS`; a merge goes in
-  the binary frame, `MainPluginContext.invoke` takes `{ binary }`). The renderer calls them from
+  the binary frame, `MainPluginContext.invoke` takes `{ binary }`), except `web.page.html` and
+  `.page.fetch`, which its saved pages run (below; they had been sent to the host, which never
+  answered them, so the reader opened no saved page and Save web page did nothing). The renderer calls them from
   `ui/actions.ts`; it makes no raw `web_*`, `saved_page_*` or `store_web_*` call for the area. They
   are person-only because they were never in the public catalogue (`docs/api` is unchanged).
 - **Stayed in the host and main.** The Rust (`crates/key-desktop-host/src/web_search`: providers,
   filters, merging, caching, the keyed fallback; `web_reflow_commands.rs`) stays the host's: it is
   also Find PDF, identifier lookups and the `web.openalex` and `web.identifiers` seams feeds and
-  review use while web is off. Main's `main/web-search/` (Find PDF through the person's browser,
-  adding works) and `main/web-sources.ts` (saving a browser tab's page) stay main's, still owned
-  by org.key.web through `owns.paths`; `web_find_pdf*`, `web_add_to_library`,
+  review use while web is off. Main's `main/web-search/` (routing the shell's raw `web_*` commands
+  to that module: Find PDF through the person's browser, identifier lookups, adding works, and
+  `web_options`, which `services/setup.ts` builds from it) is the kernel's with it (2026-12-03):
+  PDF's Find PDF, the review's bulk full texts (`org.key.web.findPdf`) and the library reach it,
+  and it keeps working while web is off; `web_find_pdf*`, `web_add_to_library`,
   `web_add_identifiers` and `web_read_identifiers` are the library's and Find PDF's.
+- **Saved web pages are the package's main half** (2026-12-03): `main/web-sources.ts` (a browser
+  tab's page saved to the library, a source's page fetched, a saved page's HTML for the reader)
+  moved to the package. `main/plugin.ts` makes it over what the app lends (`org.key.shell.web`:
+  the hosts, a tab's page by view id, the library changed, a page loaded off screen) and provides
+  it as `org.key.web.pages` (`main/api.ts`); `main/index.ts` reaches it there for the shell's
+  `saved_page_*` commands and File › Save Page to Library (⌘D). Test: `tests/web-sources.test.ts`
+  and the main half's case in `tests/disable.test.tsx`.
 - **Seams it provides.** `org.key.web.search` (`ui/api.ts`: the hooks and parts the search page
   and the search picker draw web search with) and `org.key.web.reader` (open a saved page or a
   search hit in it, the Save web page offer, a web PDF's control), beside `org.key.web.browserBar`.
@@ -642,7 +711,10 @@ network), the shapes the host answers with (`shared/web-search.ts` is `ui/web-hi
   row), the reader's tab and panel, a browser tab's bar and Key Settings › Web & browser leave. A
   saved web page stays in the library as a plain source: its page offers no Read or Show on page
   and opens as its file; notes open it as a source; Find PDF still offers to save a page through
-  the host's own copy. Turning it on brings all of it back. Tests: `tests/disable.test.tsx` (4) and
+  the host's own copy. `org.key.web.pages` goes: File › Save Page to Library (⌘D) stays in the
+  menu and says "Web is turned off in Settings › Plugins." (it saved the page before), and the
+  shell's `saved_page_*` commands answer the same. Turning it on brings all of it back. Tests:
+  `tests/disable.test.tsx` (5) and
   `crates/key-kernel/tests/web_package.rs` (2).
 
 ## 23. org.key.ai
@@ -939,9 +1011,24 @@ every Find PDF button, the bulk run, "Find PDFs after adding" and the reader's d
 On again, all of it returns. A PDF tab opened while off shows that from its first paint (main
 opens it with `?pdf=off`); Workspace Settings' "Find PDFs automatically" is disabled and says why.
 Adding a PDF from a web address (`main/download-pdf.ts`) is the library's and works while PDF is
-off. Main's Find PDF pages (`main/find-pdf-pages.ts`) stay in the app, owned by the package
-(`owns.paths`), until a seam takes them out of `main/index.ts` (tracker.md).
-Tests: `crates/key-pdf/tests/lifecycle.rs` (kernel and host),
+off.
+
+**Main half** (2026-12-03). Find PDF's pages (`main/find-pdf-pages.ts`, moved from the app: what
+a publisher's page offers when Find PDF lands there, read by the host's `web_landing_page`, and
+the page's snapshot kept for the attempt, folded into the PDF's structure or saved as the source's
+full text) are the package's `main/plugin.ts`'s: it makes them over what the app lends
+(`org.key.shell.findPdf`: the scratch folder, the hosts, the banners told a snapshot was kept) and
+provides them as `org.key.pdf.findPages` (`main/api.ts`). `main/index.ts` keeps the tabs, the
+banner's state and its buttons and asks the seam at each use. A snapshot of a page for the review
+(`saved_page_capture` from a tab or an address) is the browser's (`BrowserService.captureToFile`,
+`browser/snapshot.ts`) and works while PDF is off. Turned off, the seam goes: a tab on a
+publisher's page reads nothing in it and keeps no snapshot (its banner, PDF's UI, is gone anyway),
+a PDF fetched in such a tab is attached without the page's structure hints, `find_pdf_page`
+answers that none is kept, saving or deleting a kept page says "PDF is turned off in Settings ›
+Plugins.", a page from the person's browser is not kept for Find PDF, and kept snapshots wait on
+disk (not cleaned) until PDF is on again.
+Tests: `crates/key-pdf/tests/lifecycle.rs` (kernel and host), `tests/main-disable.test.ts` (2: the
+seam over the app's services, off and on again, the kept page read again; no start without them),
 `tests/host.rs` (over the real host: page commands through the package, refused while off, the
 stored analysis read back), `tests/disable.test.tsx` (renderer).
 
@@ -1027,6 +1114,17 @@ keeps its id, owned by search now).
     and CPU-load limits are replaced by the ledger's pressure policy.
   - *Gone with no caller:* `preprocess_paper`, `preprocess_paper_disposable` and the
     `semanticOnnx` flag. `library_prioritize` and `processing_interaction` stay as names.
+- **Main half** (2026-12-03). `main/plugin.ts` provides `org.key.search.main` (`main/api.ts`:
+  `reindex`, `analysisOptions`, `analysis`, `reanalyze`), which runs the package's own
+  `store_index_control`, `store_analysis_options`, `store_analysis` and `store_reanalyze` with
+  `context.invoke`; `main/index.ts` (a saved document read again, Settings' layout model, the
+  reader's analysis and Re-run) asks it at each use and names none of them. Off: nothing is read
+  again, the reader's analysis is null and Re-run says "Search is turned off in Settings ›
+  Plugins" without asking the host (the host refused them before, with the same words). Result
+  tabs' placement (`placeSearchResultTab`, `placeSearchResultBeside`, was
+  `shared/search-preview-model.ts`, search-owned) is the shell's `shared/tab-model.ts`: it is the
+  tab model's (a tab after or beside another, reused), main's search navigation is window state,
+  and nothing in it is Search's. Test: `tests/main-disable.test.ts` (1), `shared/tab-model-results.test.ts`.
 - **Seams it uses.** The host lends it `pdf.text` (`crates/key-desktop-host/src/search.rs`: a PDF's
   page text and document info from the engine (`pdf_engine`), the layout helper with its live
   progress, a document's text from the office engine) and `library.search` (`find`: the search
@@ -1113,9 +1211,24 @@ them as `org.key.office.main`. Its modules load when it starts (dynamic imports 
 app's plugin list loads every main half, and Office's need Electron's windows, dialogs and IPC only
 once it runs.
 
-- `main/index.ts` reaches them only through facades over that seam (`officeHost`, `officeActions`,
-  `documents`). Turned off, the engine is not there and has nothing open, the office actions are
-  none, and closing a document tab has nothing to save.
+- **Documents' tabs are Office's** (`main/document-tabs.ts`, modular closeout): opening a file in
+  its tab or a new untitled one, File › New Document, New Presentation and Open Document… (menu
+  slot `file.open`), Print Document…, Print Presentation, Export Document and Export Presentation
+  (`file.share`), Save and Save As and closing a tab with what is left to save (`content
+  ("document")`), unsaved copies reopened after a crash, recovery copies, slide shows from a tab,
+  Share's files and Export for Zotero / Word / Plain, the shell's document tab actions
+  (`open-document`, `choose-document`, `save-document`, `autosave-document`, `document-recovery`,
+  `print-document`, `start-show`, `share-office-export`, `export-document`) and the editors' IPC
+  (`key:docx-connect`, `key:docx-available`, `key:office-actions`, `key:office-action`), all
+  through the main-plugin points (§5). The app lends its tabs and windows as `tabs` in
+  `org.key.shell.documents` (`DocumentTabServices`); the shell keeps a document tab's identity
+  (`documentKey`, its kind) for restoring tabs. Labels, menus and channels are unchanged.
+- `main/index.ts` reaches the rest only through facades over that seam (`officeHost`,
+  `officeActions`, `documents`, `officeTabs`). Turned off, the engine is not there and has nothing
+  open, the office actions are none, the menu entries, tab actions and IPC handlers are gone, and
+  closing a document tab has nothing to save (the stop saved each document and clears the tabs'
+  unsaved marks). The editors' IPC now has no handler while off rather than answering "none":
+  nothing asks then, since document tabs show Turn on Office.
 - What needs the engine says "Office is turned off in Settings › Plugins."
 - The plugin's stop does the following:
   - ends every slide show and takes its IPC handlers away;
@@ -1154,7 +1267,8 @@ What the person sees:
   folders, Finder and drops).
 - **Menus.** File › New Document, New Presentation, Open Document… and the document Print and
   Export entries leave, and so does the workspace's New document, New presentation and Open a
-  document or presentation… The menu is rebuilt when Office comes or goes.
+  document or presentation… The menu is rebuilt when Office comes or goes (its entries are
+  contributed at the menu's plugin slots).
 - **Notes and the inspector.** A note keeps its citations but has no Citations pane, card or
   status item. The inspector over a document tab shows its placeholder. Documents' Share
   providers leave.
@@ -1200,7 +1314,10 @@ of them leave the host's change generation as it is (`keepsGeneration`) too: the
   the library's lists, a source's properties and formula columns work while Databases is off.
   `library.property.*` and the eight generic `database.formula.*` actions (catalog, status,
   evaluate, analyze, preview, format, prompt, parseAnswer) are `org.key.library`'s. The database
-  specimen and `main/database-row-reveal.ts` stay in the app, owned by the package (`owns.paths`).
+  specimen stays in the app, owned by the package (`owns.paths`). `main/database-row-reveal.ts`
+  is the kernel's (2026-12-03): opening a content tab turns a link's `row:` anchor into the tab
+  spec's `rowReveal`, which the database page only reads; with Databases off the tab opens to its
+  placeholder and the anchor goes unused.
 - **Auto-add follows changes through the scheduler.** Nothing polls. The instance's waiter sleeps
   in `library.events` `wait` until the change generation moves, then asks the kernel's scheduler
   to run the `autoAdd` job (`scheduler.jobs` `runNow`, as metadata does); changes while a run is

@@ -642,6 +642,7 @@
         "description": "Ask each workspace set up to sync with Zotero to sync through the Key Sync plugin; the hosts pace it (steady while Zotero answers, backing off while it is not running). Run by the plugin's scheduled `sync` job and when a window gets focus. Returns how many workspaces synced and, as nextRunInMs, when to ask again.",
         "mutates": true,
         "target": "main",
+        "scope": "app",
         "params": {
           "type": "object",
           "properties": {},
@@ -670,6 +671,7 @@
         "description": "While Zotero sync is on, ask each workspace that follows Zotero's database to sync (each reads zotero.sqlite again only when the file changed). Run by the plugin's scheduled `database` job every 30 seconds. Returns how many workspaces synced.",
         "mutates": true,
         "target": "main",
+        "scope": "app",
         "params": {
           "type": "object",
           "properties": {},
@@ -727,6 +729,42 @@
         "class": "background",
         "grace": "none",
         "scope": "app"
+      }
+    ],
+    "commands": [
+      {
+        "command": "store_zotero_",
+        "slow": true
+      },
+      {
+        "command": "store_import_zotero",
+        "class": "background",
+        "slow": true
+      },
+      {
+        "command": "store_zotero_plugin_status",
+        "class": "background"
+      },
+      {
+        "command": "store_zotero_plugin_sync",
+        "class": "background",
+        "slow": true
+      },
+      {
+        "command": "store_zotero_progress",
+        "class": "visible"
+      },
+      {
+        "command": "store_zotero_status",
+        "class": "background"
+      },
+      {
+        "command": "store_zotero_sync",
+        "class": "background",
+        "slow": true
+      },
+      {
+        "command": "store_zotero_location"
       }
     ]
   },

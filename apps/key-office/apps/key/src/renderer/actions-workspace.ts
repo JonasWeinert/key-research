@@ -1,5 +1,5 @@
 /** Typed main-owned intents; Rust owns their schemas and preparation. */
-import { bridge } from "./library-api";
+import { bridge } from "./preload-bridge";
 import type { WorkspaceActionParams, WorkspaceActionResults } from "../shared/actions-workspace";
 import type { ActionTransportOptions } from "../shared/actions";
 

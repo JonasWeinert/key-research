@@ -160,6 +160,33 @@ fn only_first_party_packages_schedule_host_commands() {
 }
 
 #[test]
+fn packages_declare_immediate_commands_and_their_notices() {
+    // org.key.review's: a family prefix, and notices with ordered payloads and conditions.
+    let review: Value = serde_json::from_str(include_str!("../../../plugins/org.key.review/manifest.json")).unwrap();
+    assert_eq!(issues(review.clone()), Vec::<String>::new());
+    let manifest: Manifest = serde_json::from_value(review.clone()).unwrap();
+    let commands = manifest.scheduling.unwrap().commands;
+    let decide = commands.iter().find(|c| c.command == "review_decide").unwrap();
+    let fields: Vec<&str> = decide.notices[1].payload.as_ref().unwrap().0.iter().map(|(f, _)| f.as_str()).collect();
+    assert_eq!(fields, ["reviewId", "rowId", "person", "phase", "decision", "state", "stage"], "fields keep their order");
+    assert_eq!(decide.notices[2].when.as_ref().unwrap().equals, Some(json!("conflict")));
+    assert!(commands.iter().any(|c| c.command == "review_" && c.is_prefix() && c.covers("review_note")));
+    assert_eq!(serde_json::to_value(decide).unwrap(), review["scheduling"]["commands"].as_array().unwrap().iter().find(|c| c["command"] == "review_decide").unwrap().clone(), "round-trips");
+    let literature: Manifest = serde_json::from_str(include_str!("../../../plugins/org.key.literature/manifest.json")).unwrap();
+    assert!(literature.scheduling.unwrap().commands.iter().any(|c| c.command == "db_search_cancel" && c.immediate));
+    // Paths come from the arguments, the result or the command's name.
+    let mut bad = review;
+    let first = bad["scheduling"]["commands"].as_array_mut().unwrap().iter_mut().find(|c| c["command"] == "review_decide").unwrap();
+    first["notices"][0]["payload"]["reviewId"] = json!(["env.HOME"]);
+    first["notices"][2]["when"]["path"] = json!("command");
+    first["notices"][1]["channel"] = json!("Review Decided");
+    let found = issues(bad);
+    assert!(found.iter().any(|i| i.contains("payload.reviewId")), "{found:?}");
+    assert!(found.iter().any(|i| i.contains("when.path")), "{found:?}");
+    assert!(found.iter().any(|i| i.contains("channel")), "{found:?}");
+}
+
+#[test]
 fn every_capability_needs_its_permission() {
     let mut value = example("replications");
     value["permissions"].as_array_mut().unwrap().retain(|p| {

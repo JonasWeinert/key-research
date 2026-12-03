@@ -1,9 +1,9 @@
 import { expect, it, vi } from "vitest";
 import { readFile } from "node:fs/promises";
-vi.mock("./browser/snapshot", () => ({ SNAPSHOT_CSP: "default-src 'none'", capturePage: async () => ({ html: "<p>Snapshot</p>", meta: { title: "Article", url: "https://e.org/article", authors: [] }, capturedAt: "2026-11-30" }) }));
-vi.mock("./browser/urls", () => ({ safeFileName: (s: string) => s }));
-vi.mock("./browser/proxy-service", () => ({ ACCESS_DENIED: "denied", judgeLoadedPage: () => { }, withLibraryAccess: () => { } }));
-import { WebSources } from "./web-sources";
+vi.mock("../../../apps/key-office/apps/key/src/main/browser/snapshot", () => ({ SNAPSHOT_CSP: "default-src 'none'", capturePage: async () => ({ html: "<p>Snapshot</p>", meta: { title: "Article", url: "https://e.org/article", authors: [] }, capturedAt: "2026-11-30" }) }));
+vi.mock("../../../apps/key-office/apps/key/src/main/browser/urls", () => ({ safeFileName: (s: string) => s }));
+vi.mock("../../../apps/key-office/apps/key/src/main/browser/proxy-service", () => ({ ACCESS_DENIED: "denied", judgeLoadedPage: () => { }, withLibraryAccess: () => { } }));
+import { WebSources } from "../main/web-sources";
 it("hands captured live HTML to Rust for ranked metadata and preserves saved source identity", async () => {
     let extracted = "";
     const invoke = vi.fn(async (command: string, args: any) => { if (command === "store_web_page_find")

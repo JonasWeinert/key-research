@@ -267,5 +267,61 @@
     "crates": [
       "key-canvas"
     ]
+  },
+  "scheduling": {
+    "commands": [
+      {
+        "command": "store_canvas",
+        "class": "interactive",
+        "keepsGeneration": true
+      },
+      {
+        "command": "store_canvas_create",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "links-changed",
+            "payload": {
+              "command": [
+                "command"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "store_canvas_delete",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "links-changed",
+            "payload": {
+              "command": [
+                "command"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "store_canvas_save",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "links-changed",
+            "payload": {
+              "command": [
+                "command"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "command": "store_canvases",
+        "class": "interactive",
+        "keepsGeneration": true
+      }
+    ]
   }
 }

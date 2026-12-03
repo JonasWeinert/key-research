@@ -1,6 +1,7 @@
 // org.key.office in the main process: the document engine (key-office-host, office-host.ts), the
 // office actions (office-actions.ts), documents' files (document-files.ts) and slide shows
-// (slide-show.ts). It starts them with what the app lends it (`org.key.shell.documents`: tabs,
+// (slide-show.ts) and documents' tabs (document-tabs.ts: the File menu's entries, the shell's tab
+// actions for documents, Save and closing, the editors' IPC). It starts them with what the app lends it (`org.key.shell.documents`: tabs,
 // windows, the library) and provides them as
 // `org.key.office.main`, which main/index.ts asks for at each use. Turned off, every open document
 // is saved and closed, the engine ends and shows close; documents stay on disk and in the library,
@@ -8,14 +9,17 @@
 import type { MainPlugin, MainPluginContext } from "../../../apps/key-office/apps/key/src/main/app-plugins";
 import { OFFICE_APP_SEAM, OFFICE_MAIN_SEAM, type OfficeAppServices, type OfficeMain } from "./api";
 import type { DocumentFiles } from "./document-files";
+import type { DocumentTabs } from "./document-tabs";
 
 /** Starts Office's main half over the app's services. Its modules load here, when it starts: the
  *  app's plugin list (main/app-plugins.ts) loads every main half, and Office's need Electron's
  *  windows, dialogs and IPC only once it runs. */
 export async function startOffice(app: OfficeAppServices): Promise<OfficeMain> {
-  const [{ DocumentFiles }, { OfficeActions }, { OfficeHost }, { SlideShows }] = await Promise.all([import("./document-files"), import("./office-actions"), import("./office-host"), import("./slide-show")]);
+  const [{ DocumentFiles }, { OfficeActions }, { OfficeHost }, { SlideShows }, { DocumentTabs }] = await Promise.all([import("./document-files"), import("./office-actions"), import("./office-host"), import("./slide-show"), import("./document-tabs")]);
   let documents: DocumentFiles | undefined;
-  const host = new OfficeHost(app.executable, (doc, path) => app.saved(doc, path), {
+  let tabs: DocumentTabs | undefined;
+  // A document was written to `path`: the tab showing it follows the file.
+  const host = new OfficeHost(app.executable, (doc, path) => tabs?.saved(doc, path), {
     // Unsaved changes survive a crash of the engine or of Key (ui/DocumentPane offers them back).
     recoveryDir: app.recoveryDir,
     // One user dictionary for documents and decks (Add to Dictionary, File › Options › Proofing).
@@ -31,7 +35,22 @@ export async function startOffice(app: OfficeAppServices): Promise<OfficeMain> {
     office: (command, args) => host.invoke(command, args),
     library: (command, args, workspaceId) => app.library(command, args, workspaceId),
   });
-  documents = new DocumentFiles({ host, ...app.documents });
+  documents = new DocumentFiles({
+    host,
+    ...app.documents,
+    changed: (view) => {
+      const owner = app.tabs.ownerOf(view.id);
+      if (owner) app.tabs.tabsChanged(owner);
+    },
+    moved: (view, path) => {
+      if (view.content?.docId !== undefined) tabs?.saved(view.content.docId, path, true);
+    },
+    tell: (view, message) => {
+      const owner = app.tabs.ownerOf(view.id);
+      if (owner) app.tabs.emitTo(owner, message.event, { viewId: message.viewId, change: message.change });
+    },
+    viewOf: (doc) => app.tabs.views().find((v) => v.content?.section === "document" && v.content.docId === doc),
+  });
   const shows = new SlideShows({
     ...app.shows,
     // A rehearsal's times become the slides' timings (one undo step), and the show uses them.
@@ -46,15 +65,24 @@ export async function startOffice(app: OfficeAppServices): Promise<OfficeMain> {
       if (patch) host.sendPatch(doc, patch);
     },
   });
-  return { host, actions, documents, shows };
+  tabs = new DocumentTabs(app.tabs, host, actions, shows);
+  tabs.documents = documents;
+  return { host, actions, documents, shows, tabs };
 }
 
 /** Ends Office's main half: shows close, each open document is saved and closed, the engine
- *  ends (and is not started again by this instance). */
-export async function stopOffice(office: OfficeMain): Promise<void> {
+ *  ends (and is not started again by this instance). Saved, document tabs are no longer marked
+ *  unsaved, so closing one while Office is off asks nothing (they show Turn on Office). */
+export async function stopOffice(office: OfficeMain, app?: OfficeAppServices): Promise<void> {
   await office.shows.dispose().catch(() => undefined);
   await office.host.shutdown({ final: true }).catch(() => office.host.close());
   office.host.disconnectAll();
+  for (const view of app?.tabs.views() ?? []) {
+    if (view.content?.section !== "document" || !view.dirty) continue;
+    view.dirty = false;
+    const owner = app!.tabs.ownerOf(view.id);
+    if (owner) app!.tabs.tabsChanged(owner);
+  }
 }
 
 const plugin: MainPlugin = {
@@ -63,8 +91,11 @@ const plugin: MainPlugin = {
     const app = context.service<OfficeAppServices>(OFFICE_APP_SEAM);
     if (!app) throw new Error("The app lends Office no document services");
     const office = await startOffice(app);
+    // The File menu's entries, the shell's tab actions for documents, the tabs' Save and
+    // closing, and the editors' IPC: all go with the plugin.
+    office.tabs.register(context);
     context.provide(OFFICE_MAIN_SEAM, office);
-    return { stop: () => stopOffice(office) };
+    return { stop: () => stopOffice(office, app) };
   },
 };
 export default plugin;

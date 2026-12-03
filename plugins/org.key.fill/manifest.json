@@ -43,6 +43,112 @@
         "everySecs": 45,
         "class": "background"
       }
+    ],
+    "commands": [
+      {
+        "command": "store_fill_again_ids",
+        "class": "interactive"
+      },
+      {
+        "command": "store_fill_auto_candidates",
+        "class": "background"
+      },
+      {
+        "command": "store_fill_cell",
+        "class": "interactive"
+      },
+      {
+        "command": "store_fill_cell_keep",
+        "class": "interactive",
+        "changesSources": true
+      },
+      {
+        "command": "store_fill_cell_use_answer",
+        "class": "interactive",
+        "changesSources": true
+      },
+      {
+        "command": "store_fill_estimate",
+        "class": "interactive"
+      },
+      {
+        "command": "store_fill_recipe_delete",
+        "class": "interactive"
+      },
+      {
+        "command": "store_fill_recipe_export",
+        "class": "interactive"
+      },
+      {
+        "command": "store_fill_recipe_import",
+        "class": "interactive"
+      },
+      {
+        "command": "store_fill_recipe_save",
+        "class": "interactive"
+      },
+      {
+        "command": "store_fill_recipes",
+        "class": "interactive"
+      },
+      {
+        "command": "store_fill_review",
+        "class": "interactive",
+        "changesSources": true
+      },
+      {
+        "command": "store_fill_run",
+        "class": "interactive"
+      },
+      {
+        "command": "store_fill_run_answer",
+        "class": "background"
+      },
+      {
+        "command": "store_fill_run_create",
+        "class": "interactive"
+      },
+      {
+        "command": "store_fill_run_delete",
+        "class": "interactive"
+      },
+      {
+        "command": "store_fill_run_next",
+        "class": "background"
+      },
+      {
+        "command": "store_fill_run_passages",
+        "class": "interactive"
+      },
+      {
+        "command": "store_fill_run_status",
+        "class": "interactive"
+      },
+      {
+        "command": "store_fill_run_undo",
+        "class": "interactive",
+        "changesSources": true
+      },
+      {
+        "command": "store_fill_runs",
+        "class": "interactive"
+      },
+      {
+        "command": "store_fill_source_cells",
+        "class": "interactive"
+      },
+      {
+        "command": "store_fill_starters",
+        "class": "interactive"
+      },
+      {
+        "command": "store_fill_sync",
+        "class": "background"
+      },
+      {
+        "command": "store_fill_validate",
+        "class": "interactive"
+      }
     ]
   },
   "contributes": {
