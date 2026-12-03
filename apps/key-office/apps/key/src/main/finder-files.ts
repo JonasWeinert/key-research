@@ -1,5 +1,5 @@
 // Files from the system, before any workspace takes them: files given to Key before it can show
-// them, and Finder's files on the clipboard (Copy and Paste in the sidebar). main/index.ts's; what
+// them, and Finder's files on the clipboard (Copy and Paste in the sidebar). The shell's (main/shell-main.ts); what
 // a workspace does with them is the library's (plugins/org.key.library/main/workspace-drop.ts).
 /** Files given to Key before it can show them (macOS sends `open-file` before `ready` on a
  *  cold start): kept in order until `ready()`, then each goes to `open`; later ones go at once. */

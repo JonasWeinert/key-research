@@ -141,12 +141,12 @@ provides (`MainPlugins.provideHost`): the AI service is `org.key.ai.completion`
 lends a main half is an `org.key.shell.*` seam typed in the package's `main/api.ts`
 (`org.key.shell.documents`, `.library`, `.findPdf`, `.web`); the half provides its services under
 its own id (`org.key.office.main`, `org.key.library.main`, `org.key.pdf.findPages`,
-`org.key.web.pages`, `org.key.search.main`) and `main/index.ts` asks for them at each use with an
+`org.key.web.pages`, `org.key.search.main`) and `main/shell-main.ts` asks for them at each use with an
 `import type` of that `api.ts`. A prelude request may answer undefined (not ready yet) and is
 then left out.
 
 A main half contributes to the app's windows through the kernel's points in `MainPluginContext`,
-each removed when the plugin stops, so `main/index.ts` names none of it:
+each removed when the plugin stops, so `main/shell-main.ts` names none of it:
 
 - `menu(slot, items)`: entries in the app menu at a slot the menu keeps for plugins
   (`file.open`, after Open…; `file.share`, after Share…). `items` is asked each time the menu is
@@ -689,7 +689,7 @@ network), the shapes the host answers with (`shared/web-search.ts` is `ui/web-hi
   tab's page saved to the library, a source's page fetched, a saved page's HTML for the reader)
   moved to the package. `main/plugin.ts` makes it over what the app lends (`org.key.shell.web`:
   the hosts, a tab's page by view id, the library changed, a page loaded off screen) and provides
-  it as `org.key.web.pages` (`main/api.ts`); `main/index.ts` reaches it there for the shell's
+  it as `org.key.web.pages` (`main/api.ts`); `main/shell-main.ts` reaches it there for the shell's
   `saved_page_*` commands and File › Save Page to Library (⌘D). Test: `tests/web-sources.test.ts`
   and the main half's case in `tests/disable.test.tsx`.
 - **Seams it provides.** `org.key.web.search` (`ui/api.ts`: the hooks and parts the search page
@@ -1018,7 +1018,7 @@ a publisher's page offers when Find PDF lands there, read by the host's `web_lan
 the page's snapshot kept for the attempt, folded into the PDF's structure or saved as the source's
 full text) are the package's `main/plugin.ts`'s: it makes them over what the app lends
 (`org.key.shell.findPdf`: the scratch folder, the hosts, the banners told a snapshot was kept) and
-provides them as `org.key.pdf.findPages` (`main/api.ts`). `main/index.ts` keeps the tabs, the
+provides them as `org.key.pdf.findPages` (`main/api.ts`). `main/shell-main.ts` keeps the tabs, the
 banner's state and its buttons and asks the seam at each use. A snapshot of a page for the review
 (`saved_page_capture` from a tab or an address) is the browser's (`BrowserService.captureToFile`,
 `browser/snapshot.ts`) and works while PDF is off. Turned off, the seam goes: a tab on a
@@ -1117,7 +1117,7 @@ keeps its id, owned by search now).
 - **Main half** (2026-12-03). `main/plugin.ts` provides `org.key.search.main` (`main/api.ts`:
   `reindex`, `analysisOptions`, `analysis`, `reanalyze`), which runs the package's own
   `store_index_control`, `store_analysis_options`, `store_analysis` and `store_reanalyze` with
-  `context.invoke`; `main/index.ts` (a saved document read again, Settings' layout model, the
+  `context.invoke`; `main/shell-main.ts` (a saved document read again, Settings' layout model, the
   reader's analysis and Re-run) asks it at each use and names none of them. Off: nothing is read
   again, the reader's analysis is null and Re-run says "Search is turned off in Settings ›
   Plugins" without asking the host (the host refused them before, with the same words). Result
@@ -1206,7 +1206,7 @@ whether Office is on or off:
 **Main.** `main/plugin.ts` starts Office's main half: the engine, the office actions, documents'
 files and slide shows. It starts them from what the app lends it through `org.key.shell.documents`
 (`main/api.ts`: the engine's binary and recovery folder, Key's spelling, the library, documents'
-tabs and windows), which `main/index.ts` provides before the plugins activate. It then provides
+tabs and windows), which `main/shell-main.ts` provides before the plugins activate. It then provides
 them as `org.key.office.main`. Its modules load when it starts (dynamic imports in `startOffice`): the
 app's plugin list loads every main half, and Office's need Electron's windows, dialogs and IPC only
 once it runs.
@@ -1223,8 +1223,9 @@ once it runs.
   through the main-plugin points (§5). The app lends its tabs and windows as `tabs` in
   `org.key.shell.documents` (`DocumentTabServices`); the shell keeps a document tab's identity
   (`documentKey`, its kind) for restoring tabs. Labels, menus and channels are unchanged.
-- `main/index.ts` reaches the rest only through facades over that seam (`officeHost`,
-  `officeActions`, `documents`, `officeTabs`). Turned off, the engine is not there and has nothing
+- `main/shell-main.ts` reaches the rest only through facades over that seam (`officeHost`,
+  `officeActions`, which the kernel's `main/index.ts` builds for the action catalogue and lends it,
+  `documents`, `officeTabs`). Turned off, the engine is not there and has nothing
   open, the office actions are none, the menu entries, tab actions and IPC handlers are gone, and
   closing a document tab has nothing to save (the stop saved each document and clears the tabs'
   unsaved marks). The editors' IPC now has no handler while off rather than answering "none":
@@ -1388,7 +1389,7 @@ Moved:
   package's, started by a new `main/plugin.ts` that provides `org.key.library.main` (`downloadPdf`,
   `addFilesToWorkspace`, `duplicateFiles`, `renameFile`; `main/api.ts`) and answers a native
   view's "Add to library" over what the app lends it (`org.key.shell.library`: the window to ask
-  in). Turned off, the IPC handlers go and `main/index.ts`'s uses say the library is off. Finder's
+  in). Turned off, the IPC handlers go and `main/shell-main.ts`'s uses say the library is off. Finder's
   clipboard files and the open-file queue (`OpenFileQueue`, `clipboardFilePaths`,
   `filePathsPlist`) are not the library's: they are the kernel's `main/finder-files.ts`.
 - **Rust.** A runtime crate `plugins/org.key.library/crates/key-library-app` (`register!`, its own

@@ -65,7 +65,7 @@ describe("the Settings pages' person-only actions", () => {
 
   it("run from a workspace shell, and not from a view in it or from main", async () => {
     const { plugins, service } = await setup();
-    // The renderer's action IPC as index.ts registers it: sender 7 is a window's shell, 8 a view.
+    // The renderer's action IPC as main/shell-main.ts registers it: sender 7 is a window's shell, 8 a view.
     const handlers = new Map<string, (...args: unknown[]) => Promise<unknown>>();
     registerActionIpc({ handle: (name: string, handler: (...args: unknown[]) => Promise<unknown>) => { handlers.set(name, handler); } } as unknown as Pick<IpcMain, "handle">, service, () => 1, (sender) => (sender === 7 ? "shell" : "view"));
     const params = (name: string) => ({ workspaceId: "w1", ...(name.endsWith(".add") || name.endsWith(".remove") ? { dir: "/usr/local/bin" } : {}), ...(name === "api.configure" ? { enabled: true, port: 47616 } : {}), ...(name === "api.clients.issue" ? { name: "Agent", grant: grant() } : {}), ...(name === "api.clients.revoke" || name === "api.sessions.stop" ? { id: "c" } : {}), ...(name === "api.clients.activity" ? { clientId: "c" } : {}) });

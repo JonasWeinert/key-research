@@ -84,7 +84,7 @@ interface ViewState {
   web?: WebBarState;
   favicon?: string;
 }
-/** Main's snapshot of this window (see `snapshot` in main/index.ts). */
+/** Main's snapshot of this window (see `snapshot` in main/shell-main.ts). */
 interface TabState {
   searchPreview?: SearchPreviewState;
   /** The workspace this window shows; other windows' workspaces for the switcher. */
