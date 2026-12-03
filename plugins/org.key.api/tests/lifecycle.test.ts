@@ -5,7 +5,7 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { MainPlugins, type MainPluginContext } from "../../../apps/key-office/apps/key/src/main/app-plugins";
+import { MainPlugins, type KernelSupplied, type MainPluginContext } from "../../../apps/key-office/apps/key/src/main/app-plugins";
 import { kernel } from "../../../apps/key-office/apps/key/src/main/kernel/client";
 import apiPlugin from "../main/plugin";
 import { LocalApiRuntime } from "../main/runtime";
@@ -28,7 +28,7 @@ describe("app plugins on the kernel's lifecycle", () => {
     const directory = await folder(), port = 47680 + Math.floor(Math.random() * 40);
     await writeFile(join(directory, "settings.json"), JSON.stringify({ enabled: true, port }));
     const f = fixture();
-    const context = (): Omit<MainPluginContext, "onWorkspaceChange" | "onOfficeHostStart" | "onCommand" | "provide" | "service" | "events" | "hostPrelude" | "actions"> => ({
+    const context = (): Omit<MainPluginContext, KernelSupplied> => ({
       directory, catalogue: f.service as unknown as MainPluginContext["catalogue"], workspaceExists: async () => true,
       officeDocumentOwner: () => undefined, officeDocumentInfo: async () => ({}), confirm: async () => false, appVersion: "1.0.0",
       workspaces: async () => [{ id: "w1", name: "Thesis" }], workspaceFolders: async () => [{ id: "w1", root: "/Thesis" }], workspaceParent: () => "/", ask: async () => undefined,

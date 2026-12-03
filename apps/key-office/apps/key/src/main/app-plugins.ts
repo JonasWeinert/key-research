@@ -2,7 +2,7 @@
 // this context and never imports them: each plugin is a `main/<dir>/plugin.ts`, or a plugin
 // package's `plugins/<id>/main/plugin.ts` (docs/architecture/plugin-packages.md), whose default
 // export is a MainPlugin, found by the bundler's glob, so the layer lint's direction holds.
-import type { BrowserWindow, IpcMain } from "electron";
+import type { BrowserWindow, IpcMain, MenuItemConstructorOptions } from "electron";
 import type { ActionCatalogueService } from "./actions";
 import type { HostRequest } from "./rust-bridge";
 import { hasKernel, kernel } from "./kernel/client";
@@ -32,7 +32,20 @@ export interface MainPluginContext {
   /** A native question sheet with several buttons and a checkbox, on the workspace's window (or
    *  the front window when none is named), brought forward; undefined when no window is open. */
   ask(workspaceId: string | undefined, prompt: { message: string; detail: string; buttons: string[]; defaultId: number; cancelId: number; checkbox?: string }): Promise<{ response: number; checked: boolean; workspaceId: string } | undefined>;
-  ipc: Pick<IpcMain, "handle" | "removeHandler">;
+  /** Main's IPC. What the plugin registers through it goes when the plugin stops (removing a
+   *  handler itself first is fine). */
+  ipc: Pick<IpcMain, "handle" | "removeHandler" | "on" | "removeListener">;
+  /** Entries in the app's menus while the plugin is on, at a slot the menu keeps for plugins;
+   *  `items` is asked each time the menu is built, and the menu is built again when entries come
+   *  or go. */
+  menu(slot: MainMenuSlot, items: () => MenuItemConstructorOptions[]): () => void;
+  /** Shell tab actions (`key:tab-action`) the plugin answers, by name: each gets the window the
+   *  action came from (hand it back to the app's services) and its parameters; answering
+   *  undefined answers with the window's tabs, as the shell's own actions do. */
+  tabActions(handlers: Record<string, MainTabAction>): () => void;
+  /** What the plugin does for tabs that show its content section: File › Save and Save As, and
+   *  closing one (answering false keeps it open). */
+  content(section: string, handler: MainContentHandler): () => void;
   /** Throws unless the sender is a workspace shell (Settings lives there). */
   requireShell(sender: number): void;
   onWorkspaceChange(listener: (workspaceId: string, name: string) => void): () => void;
@@ -71,8 +84,18 @@ export interface MainPluginContext {
 /** A package's main-side action: parameters checked against its manifest, workspaceId included
  *  unless the action declares none (an app-wide job's). */
 export type MainActionHandler = (params: Record<string, unknown>, options?: ActionTransportOptions) => Promise<unknown>;
+/** Where the app's menus take plugins' entries: the File menu's group after Open… (new and open
+ *  entries) and its group after Share… (print and export entries). */
+export type MainMenuSlot = "file.open" | "file.share";
+/** A window of the shell's, as the app hands it to a plugin: opaque, given back to the app. */
+export type ShellWindowRef = object;
+export type MainTabAction = (window: ShellWindowRef, params: Record<string, any>) => unknown;
+export interface MainContentHandler {
+  save?(window: ShellWindowRef, viewId: string, saveAs: boolean): Promise<boolean>;
+  canClose?(window: ShellWindowRef, viewId: string): Promise<boolean>;
+}
 export interface PageWindowOptions { title: string; width: number; height: number; minWidth: number; minHeight: number }
-type KernelSupplied = "onWorkspaceChange" | "onOfficeHostStart" | "onCommand" | "provide" | "service" | "events" | "hostPrelude" | "actions";
+export type KernelSupplied = "onWorkspaceChange" | "onOfficeHostStart" | "onCommand" | "provide" | "service" | "events" | "hostPrelude" | "actions" | "menu" | "tabActions" | "content";
 export interface MainPluginHandle { stop(): Promise<void> }
 export interface MainPlugin {
   id: string;
@@ -129,6 +152,10 @@ export class MainPlugins {
   private preludes = new Set<() => HostRequest | undefined>();
   private handlers = new Map<string, { owner: string; run: MainActionHandler }>();
   private active: { id: string; handle: MainPluginHandle; owned: (() => void)[] }[] = [];
+  private menus: { slot: MainMenuSlot; items: () => MenuItemConstructorOptions[] }[] = [];
+  private menuListeners = new Set<() => void>();
+  private tabHandlers = new Map<string, { owner: string; run: MainTabAction }>();
+  private contents = new Map<string, { owner: string; handler: MainContentHandler }>();
   private bus?: EventBus;
   constructor(private readonly plugins: MainPlugin[] = Object.values(modules).map((module) => module.default)) {}
   /** Plugins hear changes and events from this bus (main's, set at start). */
@@ -157,8 +184,44 @@ export class MainPlugins {
     if (!this.context || this.active.some((a) => a.id === plugin.id)) return;
     const owned: (() => void)[] = [];
     try {
+      const base = this.context(plugin.id);
+      const ipc = base.ipc;
       const handle = await plugin.activate({
-        ...this.context(plugin.id),
+        ...base,
+        // What the plugin registers on main's IPC goes with it.
+        ipc: ipc && {
+          handle: (channel, listener) => { ipc.handle(channel, listener); owned.push(() => ipc.removeHandler(channel)); },
+          removeHandler: (channel) => ipc.removeHandler(channel),
+          on: (channel, listener) => { ipc.on(channel, listener); owned.push(() => void ipc.removeListener(channel, listener)); return ipc as IpcMain; },
+          removeListener: (channel, listener) => { ipc.removeListener(channel, listener); return ipc as IpcMain; },
+        },
+        menu: (slot, items) => {
+          const entry = { slot, items };
+          this.menus.push(entry);
+          this.menuChanged();
+          const off = () => { const at = this.menus.indexOf(entry); if (at >= 0) { this.menus.splice(at, 1); this.menuChanged(); } };
+          owned.push(off);
+          return off;
+        },
+        tabActions: (handlers) => {
+          const offs = Object.entries(handlers).map(([name, run]) => {
+            if (this.tabHandlers.has(name)) throw new Error(`The tab action ${name} already has a handler`);
+            const entry = { owner: plugin.id, run };
+            this.tabHandlers.set(name, entry);
+            return () => { if (this.tabHandlers.get(name) === entry) this.tabHandlers.delete(name); };
+          });
+          const off = () => { for (const o of offs) o(); };
+          owned.push(off);
+          return off;
+        },
+        content: (section, handler) => {
+          if (this.contents.has(section)) throw new Error(`The ${section} tabs already have a handler`);
+          const entry = { owner: plugin.id, handler };
+          this.contents.set(section, entry);
+          const off = () => { if (this.contents.get(section) === entry) this.contents.delete(section); };
+          owned.push(off);
+          return off;
+        },
         onWorkspaceChange: (listener) => {
           // A scoped change on the bus: a fact or live event naming a workspace and a change name.
           const off = this.bus
@@ -247,6 +310,15 @@ export class MainPlugins {
     if (!handler) throw new ActionRunError({ action: name, code: "target_unavailable", message: "Its plugin is not running" });
     return handler.run(params, options);
   }
+  /** The active plugins' entries for a menu slot, in the order they started. */
+  menuItems(slot: MainMenuSlot): MenuItemConstructorOptions[] { return this.menus.filter((m) => m.slot === slot).flatMap((m) => m.items()); }
+  /** The app builds its menu again when plugins' entries come or go. */
+  onMenuChange(listener: () => void): () => void { this.menuListeners.add(listener); return () => { this.menuListeners.delete(listener); }; }
+  private menuChanged(): void { for (const listener of this.menuListeners) listener(); }
+  /** An active plugin's handler for a shell tab action. */
+  tabAction(name: string): MainTabAction | undefined { return this.tabHandlers.get(name)?.run; }
+  /** An active plugin's handler for tabs showing a content section. */
+  contentHandler(section: string | undefined): MainContentHandler | undefined { return section ? this.contents.get(section)?.handler : undefined; }
   get running(): boolean { return this.active.length > 0; }
   /** Whether the plugin's main half runs now (it is on). */
   isActive(id: string): boolean { return this.active.some((a) => a.id === id); }
@@ -255,6 +327,7 @@ export class MainPlugins {
   async stop(): Promise<void> {
     const active = this.active.splice(0);
     await Promise.allSettled(active.map(({ handle }) => handle.stop()));
+    for (const { owned } of active) for (const off of owned.reverse()) off();
     this.changes.clear(); this.starts.clear(); this.seams.clear(); this.preludes.clear();
   }
 }
