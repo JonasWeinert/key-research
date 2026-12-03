@@ -3,8 +3,8 @@ import type { EngineClient } from "../engine/client";
 import { ThumbStore } from "./thumbs";
 
 function client() {
-  const call = vi.fn(() => new Promise<never>(() => {}));
-  const run = vi.fn(async () => ({ cancelled: 1 }));
+  const call = vi.fn((..._args: unknown[]) => new Promise<never>(() => {}));
+  const run = vi.fn(async (..._args: unknown[]) => ({ cancelled: 1 }));
   return { client: { call, run } as unknown as EngineClient, call, run };
 }
 
