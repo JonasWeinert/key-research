@@ -98,9 +98,10 @@ const themes = new ThemeService({
 });
 bus.on((event) => themes.send(event.payload as Parameters<ThemeService["send"]>[0]), (event) => event.name === "theme.changed");
 app.on("will-quit", (event) => {
+  // With no kernel client yet (a second instance quits before ready) the app still quits.
   if (!kernelStopped) {
     kernelStopped = true; event.preventDefault();
-    void (async () => { if (!pluginsStopped && appPlugins.running) { pluginsStopped = true; await appPlugins.stop().catch(() => undefined); } })().finally(() => { void kernelClientRef?.shutdown().finally(() => app.quit()); });
+    void (async () => { if (!pluginsStopped && appPlugins.running) { pluginsStopped = true; await appPlugins.stop().catch(() => undefined); } })().finally(() => { void Promise.resolve(kernelClientRef?.shutdown()).finally(() => app.quit()); });
     return;
   }
   if (!pluginsStopped && appPlugins.running) {
