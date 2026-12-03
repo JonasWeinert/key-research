@@ -4413,7 +4413,8 @@ async function start(services: KernelServices): Promise<unknown> {
     const source = found.items[0];
     if (!source) throw Error("This PDF is not in the library");
     const queued = pendingAppends.get(source.id) ?? [];
-    queued.push({ text: String(passage.text), page: Number(passage.page) || 0, color: passage.color });
+    // A passage without a colour has none (ui.note.takeAppends' `color` is a string when present).
+    queued.push({ text: String(passage.text), page: Number(passage.page) || 0, ...(typeof passage.color === "string" ? { color: passage.color } : {}) });
     pendingAppends.set(source.id, queued);
     const w = shellOfView(v.id) ?? focusedShell();
     // A page shown in another group already sits beside the reader: it is brought
