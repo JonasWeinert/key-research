@@ -66,6 +66,7 @@ app plugins ──┼─▶ seams + actions ─▶ core plugins ─▶ shell (co
 
 | Area | Today | Layer | Plugin id |
 |---|---|---|---|
+| Main process entry | `main/index.ts`: the app's start (single instance, error handlers, quitting) and the kernel's services (kernel process, scheduler bridge, plugin data, native OS services, workspace registry, action catalogue, plugin runtimes, settings store), handed to the shell's entry as a typed object (`main/kernel-services.ts`); it finds the shell's entry by the bundler's glob, as it finds app plugins, and imports none of the shell's modules | kernel | — |
 | Action catalogue | `crates/key-actions`, `main/actions*.ts`, `renderer/actions*.ts`, `shared/actions*.ts` | kernel | action register |
 | Scheduling | `key-store/src/priority.rs`, `key-desktop-host/src/priority.rs`, `main/rust-bridge.ts` queue, `main/viewer-residency.ts`, `power-state.ts` | kernel | `kernel.scheduler` (sealed) |
 | Store engine, migrations, journal, undo | `key-store` (`journal.rs`, `changes.rs`, `migrations/`) | kernel | `kernel.store.integrity` (sealed) |
@@ -77,7 +78,7 @@ app plugins ──┼─▶ seams + actions ─▶ core plugins ─▶ shell (co
 | Events | `main/actions-events.ts`, `key-desktop-host/src/events.rs` | kernel | event bus |
 | Safe HTTP | `key-safe-http` | kernel | `net` (permissioned fetch) |
 | On-device model store (lead, phase 2b) | `key-models`, the host's `models_commands.rs`, `models-ui.tsx`, `model-progress.tsx` | kernel | `models` service (`models.*`; downloads scheduled on the ledger) |
-| Window, tabs, panes, groups | `App.tsx`, `tab-strip.tsx`, `main/actions-shell*.ts`, `tab-switcher.ts` | shell | — |
+| Window, tabs, panes, groups | `App.tsx`, `tab-strip.tsx`, `main/shell-main.ts` (main's windows, tabs, menus, launcher, browser, status items and IPC, started on the kernel's services; it answers the kernel's few questions, such as the open windows, through `ShellHooks`), `main/actions-shell*.ts`, `tab-switcher.ts` | shell | — |
 | Commands, palette, keybindings, Vim core | `renderer/commands/`, `Palette.tsx`, `renderer/vim/` | shell | — |
 | Menus (native and context) | `main/command-menu.ts`, `item-ui.tsx`, `database-edit-menu.ts` | shell | — |
 | Component kit, tokens | `packages/design-system`, `renderer/native.css` [UIS] | shell | — |
