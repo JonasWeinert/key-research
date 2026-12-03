@@ -142,6 +142,8 @@ impl ContentTypeRule {
 pub struct ContentTypePolicy {
     rules: Vec<ContentTypeRule>,
     allow_missing: bool,
+    /// Every media type, and none, is accepted ([`ContentTypePolicy::any`]).
+    any: bool,
 }
 
 impl ContentTypePolicy {
@@ -159,7 +161,18 @@ impl ContentTypePolicy {
         Ok(Self {
             rules,
             allow_missing,
+            any: false,
         })
+    }
+
+    /// Accepts every media type and a missing one, for callers that hand the bytes on
+    /// unread (a sandboxed plugin's own fetch). A malformed header is reported as none.
+    pub fn any() -> Self {
+        Self {
+            rules: Vec::new(),
+            allow_missing: true,
+            any: true,
+        }
     }
 
     /// Returns a strict JSON policy, including structured `+json` responses.
@@ -170,6 +183,7 @@ impl ContentTypePolicy {
                 ContentTypeRule::StructuredSuffix("json".to_owned()),
             ],
             allow_missing: false,
+            any: false,
         }
     }
 
@@ -186,7 +200,11 @@ impl ContentTypePolicy {
                 .split(';')
                 .next()
                 .expect("split always returns one item"),
-        )?;
+        );
+        if self.any {
+            return Ok(media_type.ok());
+        }
+        let media_type = media_type?;
         if !self.rules.iter().any(|rule| rule.matches(&media_type)) {
             return Err(HttpError::ContentTypeDenied(media_type));
         }
@@ -305,6 +323,7 @@ pub struct HttpPolicy {
     content_types: ContentTypePolicy,
     limits: HttpLimits,
     allow_https_downgrade: bool,
+    manual_redirects: bool,
 }
 
 impl HttpPolicy {
@@ -316,6 +335,7 @@ impl HttpPolicy {
             content_types,
             limits: HttpLimits::default(),
             allow_https_downgrade: false,
+            manual_redirects: false,
         }
     }
 
@@ -343,6 +363,14 @@ impl HttpPolicy {
         self
     }
 
+    /// Returns a redirect (3xx with Location) as the response, unread and unfollowed, so the
+    /// caller can decide each hop itself. Off by default: redirects are followed and checked.
+    #[must_use]
+    pub fn with_manual_redirects(mut self, manual: bool) -> Self {
+        self.manual_redirects = manual;
+        self
+    }
+
     /// Exact host permissions.
     #[must_use]
     pub fn hosts(&self) -> &ExactHostAllowlist {
@@ -365,6 +393,10 @@ impl HttpPolicy {
 
     pub(crate) fn allows_downgrade(&self) -> bool {
         self.allow_https_downgrade
+    }
+
+    pub(crate) fn manual_redirects(&self) -> bool {
+        self.manual_redirects
     }
 }
 
@@ -487,6 +519,14 @@ mod tests {
             Err(HttpError::ContentTypeDenied(_))
         ));
         assert_eq!(policy.validate(None), Err(HttpError::ContentTypeMissing));
+    }
+
+    #[test]
+    fn any_content_type_accepts_everything_and_nothing() {
+        let policy = ContentTypePolicy::any();
+        assert_eq!(policy.validate(Some("text/html; charset=utf-8")).unwrap(), Some("text/html".to_owned()));
+        assert_eq!(policy.validate(Some("not a type")).unwrap(), None);
+        assert_eq!(policy.validate(None).unwrap(), None);
     }
 
     #[test]

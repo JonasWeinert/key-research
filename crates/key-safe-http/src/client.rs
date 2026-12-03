@@ -140,6 +140,14 @@ impl SafeHttpClient {
                 self.inner.policy.limits().max_response_header_bytes,
             )?;
 
+            if is_redirect(response.status) && self.inner.policy.manual_redirects() {
+                // The caller decides each hop itself: hand the redirect back unread.
+                let headers = validated_headers
+                    .into_iter()
+                    .map(|header| ResponseHeader::new(header.name, header.value))
+                    .collect();
+                return Ok(HttpResponse::new(response.status, url, None, headers, Vec::new()));
+            }
             if is_redirect(response.status) {
                 if redirect_count == self.inner.policy.limits().max_redirects {
                     return Err(HttpError::Redirect(format!(
@@ -344,10 +352,7 @@ fn validate_request_size(
     body: &[u8],
     limit: usize,
 ) -> Result<(), HttpError> {
-    let method_bytes: usize = match method {
-        HttpMethod::Get => 3,
-        HttpMethod::Head | HttpMethod::Post => 4,
-    };
+    let method_bytes = method.as_str().len();
     let mut bytes = method_bytes
         .checked_add(url.as_str().len())
         .and_then(|value| value.checked_add(body.len()))
@@ -769,6 +774,36 @@ mod tests {
         let requests = transport.requests.lock().unwrap();
         assert_eq!(requests[0].endpoint().addresses()[0].ip(), PUBLIC_ONE);
         assert_eq!(requests[1].endpoint().addresses()[0].ip(), PUBLIC_TWO);
+    }
+
+    #[test]
+    fn manual_redirects_return_the_hop_unfollowed() {
+        let resolver = Arc::new(FakeResolver::default());
+        resolver.answer("one.example", vec![PUBLIC_ONE]);
+        let transport = Arc::new(FakeTransport::default());
+        transport.push(ResponseSpec::redirect("/next?x=1"));
+        let client = make_client(
+            policy(&["one.example"]).with_manual_redirects(true),
+            Arc::clone(&resolver),
+            Arc::clone(&transport),
+            Arc::new(FakeClock::default()),
+        );
+        let response = client
+            .execute(
+                HttpRequest::new(HttpMethod::Put, "https://one.example/start")
+                    .unwrap()
+                    .with_body(b"{}".to_vec())
+                    .unwrap(),
+                &CancellationToken::active(),
+            )
+            .unwrap();
+        assert_eq!(response.status(), 302);
+        assert!(response.body().is_empty());
+        assert_eq!(response.header("location").and_then(|h| h.value_str()), Some("/next?x=1"));
+        assert_eq!(response.final_url().as_str(), "https://one.example/start");
+        let requests = transport.requests.lock().unwrap();
+        assert_eq!(requests.len(), 1);
+        assert_eq!(requests[0].method(), HttpMethod::Put);
     }
 
     #[test]
