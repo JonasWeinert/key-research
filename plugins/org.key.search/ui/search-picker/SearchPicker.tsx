@@ -27,7 +27,7 @@ import { filterTerms, queryPattern } from "../search-highlight";
 import { byItem } from "../search-results";
 import type { Found } from "../unified-search";
 import type { Command } from "../../../../apps/key-office/apps/key/src/renderer/Palette";
-import { fuzzyScore } from "../../../../apps/key-office/apps/key/src/renderer/fuzzy";
+import { commandScore } from "../../../../apps/key-office/apps/key/src/renderer/fuzzy";
 import { copyCitation as copyItemCitation, openItemAt, shellContext } from "../../../../apps/key-office/apps/key/src/renderer/item-actions";
 import { followQuickLook, lookEntry, quickLookEntry, toggleQuickLookEntry, type LookAction, type LookEntry } from "../../../../apps/key-office/apps/key/src/renderer/item-ui";
 import { webLookEntry } from "../deps";
@@ -307,7 +307,7 @@ function SearchPickerBody(props: SearchPickerProps & { webUi: WebSearchSeam | un
     }
     const scored = q
       ? commands
-          .map((c) => [c, fuzzyScore(q, `${c.label} ${c.keywords ?? ""}`)] as const)
+          .map((c) => [c, commandScore(q, c)] as const)
           .filter(([, s]) => s > 0)
           .sort((a, b) => b[1] - a[1])
           .map(([c]) => c)

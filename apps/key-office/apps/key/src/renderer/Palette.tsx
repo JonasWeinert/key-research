@@ -10,7 +10,7 @@ import type { FindState } from "../../../../../../plugins/org.key.search/ui/glob
 import type { PaletteSearch, PaletteSearchArgs } from "../../../../../../plugins/org.key.search/ui/palette-search";
 import { SEARCH_OFF, useSearchPalette } from "./contributions/search";
 import { provideSeam, SHELL_PALETTE, type ShellPalette } from "./contributions/seams";
-import { fuzzyScore } from "./fuzzy";
+import { commandScore } from "./fuzzy";
 // Its command rows are found rows (.kx-found-*), drawn whether Search is on or off.
 import "./search-sections.css";
 import "./palette.css";
@@ -70,7 +70,7 @@ function PaletteBody({ invoke, workspaceId, label, placeholder, options, command
   });
   const list = useRef<HTMLDivElement>(null);
   const q = query.trim();
-  const shownCommands = (q ? commands.map((c) => [c, fuzzyScore(q, `${c.label} ${c.keywords ?? ""}`)] as const).filter(([, s]) => s > 0).sort((a, b) => b[1] - a[1]).map(([c]) => c) : commands).slice(0, q ? 6 : 12);
+  const shownCommands = (q ? commands.map((c) => [c, commandScore(q, c)] as const).filter(([, s]) => s > 0).sort((a, b) => b[1] - a[1]).map(([c]) => c) : commands).slice(0, q ? 6 : 12);
   const visible = search.visible;
   const total = shownCommands.length + visible.length;
   useEffect(() => setActive(0), [query]);
