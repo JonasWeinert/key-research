@@ -1132,6 +1132,24 @@ Open:
 - Database stylesheets: 469 `check:ui-standards --all` violations remain (db-ux). (db-ux)
 - The browser extension's specimen (`extensions/key-browser/test/specimen.mjs`) times out waiting for "Connected to Key" at b3edcf02, so `specimen:baselines` cannot complete.
 
+## UX-first scheduling
+
+The person's clicks and visible views go ahead of background work, and slow background work never
+brings the app down (rules: plugins.md §2.9 "UX-first scheduling"). This wave: the Electron
+bridge, main's action path and the TS-side queues; the Rust store and host, network crates,
+indexing and rendering are other rows.
+
+| Item | Status |
+|---|---|
+| One request over 60 s killed the whole workspace host (and failed every request): a sent request past its deadline now fails alone, its late answer is dropped; slow and background work has no deadline once sent (ten minutes to be sent); a host is ended only when wedged (workspace host: `host_priority_table` probe after 15 s of silence, unanswered 45 s; other hosts: a late request and two minutes of silence). `rust-bridge.test.ts` runs a real child process | done |
+| Background network work could take all three slow slots: slow slots per lane (background ≤ 2, not the person's ≤ 3, the person's own one beyond), a user mark kept on slow calls (still capped at foreground), the person's first within a class; batch Find PDF (`through: "many"`: bulk run, after an add, review full texts) sent as background | done |
+| An action's reply waited for its facts on the bus's one chain behind host events: replies now come once the result is known, facts follow in order (`ActionCatalogueService.delivered()`); renderer listeners reload from the host, so none relied on the old order (SourcePage's own-save check compares bodies) | done |
+| Interactive Find PDF waited behind a batch in the browser route: two lanes (`Turns`), a run's item steps aside between steps and while waiting for the person; one article may skip a publisher's pause once | done |
+| Fill runs and the person's AI asks shared the provider unordered: one app-wide gate in org.key.ai (`scheduler.ts`), fill asks with `lane: "background"` through the seam; remote 4 (background ≤ 3), local 1 with the person's ask next; shared 429 backoff | done |
+| `navigator.userActivation.isActive` raised every call for ~5 s after a click: now only calls within 300 ms of trusted input (`preload/gesture.ts`), and explicit `gesture`/`priority` are never overridden | done |
+| Async `onClick` handlers (28; 20 are Office's dialogs, other agents' area, not changed): busy state at once on Settings › Search's Retry and Analyse, and the canvas and note Delete buttons; the rest open a native dialog first or already show busy (`file-names.tsx`) | done |
+| Fill keeps its per-run throttle (3 at a time, spacing) under the app gate: two fill runs together now share three background slots instead of three each | accept |
+
 ## Decisions on record
 
 - 2026-12-01: Settings › Layout stays its own page, not folded into Appearance.
