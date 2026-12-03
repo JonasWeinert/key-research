@@ -3,7 +3,7 @@
 // (slide-show.ts) and documents' tabs (document-tabs.ts: the File menu's entries, the shell's tab
 // actions for documents, Save and closing, the editors' IPC). It starts them with what the app lends it (`org.key.shell.documents`: tabs,
 // windows, the library) and provides them as
-// `org.key.office.main`, which main/index.ts asks for at each use. Turned off, every open document
+// `org.key.office.main`, which main/shell-main.ts asks for at each use. Turned off, every open document
 // is saved and closed, the engine ends and shows close; documents stay on disk and in the library,
 // and their tabs keep their place until Office is on again.
 import type { MainPlugin, MainPluginContext } from "../../../apps/key-office/apps/key/src/main/app-plugins";

@@ -184,7 +184,7 @@ function apply(settings: AppSettings) {
   process.env.KEY_MODEL_DIR = modelDir()
   // Test runs never download unless the launcher opted in (the hosts' default under tests).
   if (launchedAutoDownload === undefined && !isTestRun()) process.env.KEY_MODELS_AUTO_DOWNLOAD = settings.modelsAutoDownload ? '1' : '0'
-  // Hosts started from now on read it; running ones are told (index.ts).
+  // Hosts started from now on read it; running ones are told (main/shell-main.ts).
   process.env.KEY_MODELS_OWN_ONLY = settings.modelsOwnSourcesOnly ? '1' : '0'
   process.env.KEY_OPENALEX_ENABLED = settings.openalex ? '1' : '0'
   process.env.KEY_OPENALEX_MAILTO = settings.openalexMailto

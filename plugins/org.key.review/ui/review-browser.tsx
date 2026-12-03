@@ -1,6 +1,6 @@
 // Key's browser inside the review, in the full-text pane where the reader sits: looking for one
 // record's full text. The page itself is a native view main places over `.kx-rv-browser-page`
-// (main/index.ts "embedded-browser-*"); the bar, the Find PDF banner and the questions are drawn
+// (main/shell-main.ts "embedded-browser-*"); the bar, the Find PDF banner and the questions are drawn
 // here. The attempt lasts while this is open: across pages, sign-ins and proxies, until a PDF is
 // caught or the person closes it. A caught PDF is checked (is it this record's work, more than a
 // preview page?) and attached to the record (kept with the review), and the reader takes over.

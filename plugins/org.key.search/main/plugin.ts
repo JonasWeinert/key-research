@@ -1,6 +1,6 @@
 // org.key.search in the main process: the app's callers of Search's own host commands (a saved
 // document read again, Settings' layout model, the reader's analysis and Re-run) reach them
-// through `org.key.search.main`, which main/index.ts asks for at each use; only this file names
+// through `org.key.search.main`, which main/shell-main.ts asks for at each use; only this file names
 // the commands. Turned off, the seam goes: nothing is read again, the reader shows no analysis and
 // Re-run says Search is off (the host refuses the commands as well).
 import type { MainPlugin, MainPluginContext } from "../../../apps/key-office/apps/key/src/main/app-plugins";

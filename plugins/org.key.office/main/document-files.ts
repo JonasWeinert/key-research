@@ -25,7 +25,7 @@ import { rename, stat } from "node:fs/promises";
 import { basename, dirname, extname, join } from "node:path";
 import type { OfficeHost } from "./office-host";
 
-/** The tab of a document, as main/index.ts keeps it. */
+/** The tab of a document, as main/shell-main.ts keeps it. */
 export interface DocumentView {
   id: string;
   title: string;

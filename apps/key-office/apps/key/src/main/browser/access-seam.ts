@@ -1,7 +1,7 @@
 // `org.key.browser.access`: what the browser shell lends institutional access (org.key.access's
 // main half, plugins/org.key.access/main/plugin.ts): Key's own browser off screen, the library
 // proxies the person has (imported from Zotero, or their own) and their settings, the access
-// settings, and the window's and the system's notice that a fetch waits for the person. Provided by main (index.ts) with
+// settings, and the window's and the system's notice that a fetch waits for the person. Provided by the shell (main/shell-main.ts) with
 // `MainPlugins.provideHost`. The person's own browsers are the browser bridge's
 // (`org.key.browser-bridge.connection`, plugins/org.key.browser-bridge/main/api.ts).
 import type { AccessSetting } from "../../shared/access";

@@ -76,5 +76,5 @@ export function routeEmbeddedMedia() {
       callback({ requestHeaders: headers });
     },
   );
-  // Links pages open in a new window become browser tabs (see "web-contents-created" in index.ts).
+  // Links pages open in a new window become browser tabs (see "web-contents-created" in shell-main.ts).
 }

@@ -33,7 +33,7 @@ export interface IntegrationContext {
   viewId: string;
   /** Opens the citation picker; the pane resolves the request. */
   showPicker(request: PickRequest): void;
-  /** The tab's title and unsaved state, and the editor's document id (main/index.ts saves it). */
+  /** The tab's title and unsaved state, and the editor's document id (main/shell-main.ts saves it). */
   onStatus(status: { dirty: boolean; title: string }): void;
   /** The tab's card over cited works (the readers' citation card); without it the editor's own. */
   cards?: WorkCards;

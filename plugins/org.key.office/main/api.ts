@@ -41,7 +41,7 @@ export interface OfficeAppServices {
   shows: Omit<SlideShowOptions, "keepTimings">;
 }
 
-/** A tab, as main/index.ts keeps it: what documents' tabs read and set. */
+/** A tab, as main/shell-main.ts keeps it: what documents' tabs read and set. */
 export interface DocumentTab extends DocumentView {
   kind: string;
   contentKey?: string;

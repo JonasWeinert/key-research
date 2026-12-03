@@ -2,7 +2,7 @@
 // offers when Find PDF lands there instead of on a PDF and the page's snapshot kept for the
 // attempt. It makes them over what the app lends it (`org.key.shell.findPdf`: the scratch folder,
 // the workspace hosts, the banners) and provides them as `org.key.pdf.findPages`, which
-// main/index.ts asks for at each use. Turned off, the seam goes: a tab on a publisher's page reads
+// main/shell-main.ts asks for at each use. Turned off, the seam goes: a tab on a publisher's page reads
 // nothing in it and keeps no snapshot, and the kept pages wait on disk until PDF is on again.
 import type { MainPlugin, MainPluginContext } from "../../../apps/key-office/apps/key/src/main/app-plugins";
 import { FIND_PDF_APP_SEAM, FIND_PDF_PAGES_SEAM, type FindPdfAppServices, type FindPdfPagesService } from "./api";

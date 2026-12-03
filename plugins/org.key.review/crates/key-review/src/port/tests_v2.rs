@@ -129,7 +129,7 @@ fn inbox_works_are_sent_to_a_review() {
     assert_eq!(spec["searches"][0]["group"], "other", "{spec}");
 }
 
-/// The shell restores a saved review tab by asking `review_get` with `{id}` (main/index.ts
+/// The shell restores a saved review tab by asking `review_get` with `{id}` (main/shell-main.ts
 /// ENTITY_COMMAND): the review answers, so the tab comes back.
 #[test]
 fn a_saved_review_tab_is_found_by_its_id() {

@@ -4,7 +4,7 @@ import { uiVerbStubs } from "./actions-ui-stubs";
 import type { UiWindow } from "../shared/actions-ui";
 
 // Item 12: the shell's remaining verbs as ui.* actions. Each reaches the window host method that
-// main's legacy tab action also calls (main/index.ts), with exactly the explicit arguments.
+// main's legacy tab action also calls (main/shell-main.ts), with exactly the explicit arguments.
 function fixture() {
   const events: unknown[][] = [];
   const snapshot: UiWindow = { windowId: 3, workspaceId: "w", focused: true, groups: [{ groupId: "g", tabIds: ["shown", "hidden"], activeTabId: "shown" }], tabs: [

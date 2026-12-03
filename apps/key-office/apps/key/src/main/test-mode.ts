@@ -11,7 +11,7 @@
 // - Native context menus, global shortcuts, OS drags, opening other apps (shell.*), print jobs
 //   and the Dock are recorded in `globalThis.__keyTest` instead of happening.
 // - Chromium keeps no secrets in the login Keychain (--use-mock-keychain).
-// Must be imported first in main/index.ts: it sets Chromium switches before the app is ready.
+// Must be imported at module evaluation by main/index.ts and main/shell-main.ts: it sets Chromium switches before the app is ready.
 import { app, BaseWindow, BrowserWindow, Menu, clipboard, globalShortcut, ipcMain, nativeImage, screen, session, shell, type NativeImage } from "electron";
 import { execFileSync } from "node:child_process";
 import { appendFileSync, mkdirSync, renameSync } from "node:fs";

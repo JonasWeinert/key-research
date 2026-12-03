@@ -3,7 +3,7 @@
 // Print and Export, closing a tab with what is left to save, unsaved copies reopened after a crash,
 // Share's copies and Export for Zotero / Word / Plain, slide shows from a deck's tab, and the
 // editors' ports to the engine (`key:docx-*`, `key:office-action*`). The app lends its tabs and
-// windows (`DocumentTabServices`, part of `org.key.shell.documents`); main/index.ts names none of
+// windows (`DocumentTabServices`, part of `org.key.shell.documents`); main/shell-main.ts names none of
 // this: the File menu takes these entries at its plugin slots, the shell's tab actions and the
 // tabs' Save and closing come here through the kernel's main-plugin points (main/app-plugins.ts).
 import { randomUUID } from "node:crypto";
