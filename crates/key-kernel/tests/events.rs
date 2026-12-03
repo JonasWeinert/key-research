@@ -157,6 +157,9 @@ fn declared_filters_wake_only_plugins_whose_when_matches() {
     let mut k = kernel(vec![watcher(), second()]);
     k.enable("org.example.watch").unwrap();
     k.enable("org.example.second").unwrap();
+    // Third-party plugins hear a workspace's facts once the person allowed them there (Q13).
+    k.grant_workspace("org.example.watch", Some("w1"), true).unwrap();
+    k.grant_workspace("org.example.second", Some("w1"), true).unwrap();
     k.take_events();
     assert_eq!(k.registry.state("org.example.watch"), Some(PluginState::Enabled));
     // A note: the watcher's when-condition fails; the family subscriber wakes.
@@ -444,4 +447,47 @@ fn the_host_serves_the_bus_and_hooks() {
     assert_eq!(out[0]["result"]["cursor"], 2);
     assert_eq!(out[1]["result"]["events"].as_array().unwrap().iter().map(|e| e["seq"].as_u64().unwrap()).collect::<Vec<_>>(), [3]);
     assert_eq!(out[2]["result"]["eventSeq"], 3);
+}
+
+/// A JS worker that asks for item, annotation and another plugin's facts without the
+/// permissions to read them, and one fact family it may read.
+fn nosy() -> Manifest {
+    user("org.example.nosy", json!({"kind": "jsWorker", "entry": "main.js"}), json!({
+        "permissions": [{"permission": {"kind": "filesRead"}, "reason": "Reads attached files."}],
+        "events": [{"event": "item.*"}, {"event": "annotation.changed"}, {"event": "file.attached"}, {"event": "org.example.watch.status"}, {"event": "plugin.enabled"}]
+    }))
+}
+
+#[test]
+fn plugins_receive_only_facts_their_permissions_and_workspace_grants_cover() {
+    let mut k = kernel(vec![watcher(), nosy()]);
+    k.enable("org.example.watch").unwrap();
+    k.enable("org.example.nosy").unwrap();
+    k.take_events();
+    // Nothing from a workspace the person has not allowed it in, even facts it may read.
+    k.publish(Draft::new("file.attached", Some("w1"), Value::Null), "main");
+    assert!(k.take_events().iter().all(|e| e.name != "events.wake"), "not woken outside its workspaces");
+    assert!(k.read_events("org.example.nosy", 100, false).unwrap().events.is_empty());
+    k.grant_workspace("org.example.nosy", Some("w1"), true).unwrap();
+    k.take_events();
+    // Items and annotations need itemsRead and annotationsRead, which it lacks; files it may read.
+    let item = k.publish(fact("item.created", cx(&[("item.kind", json!("source"))])), "main");
+    let note = k.publish(Draft::new("annotation.changed", Some("w1"), Value::Null), "main");
+    let file = k.publish(Draft::new("file.attached", Some("w1"), Value::Null), "main");
+    let wakes: Vec<(String, u64)> = k.take_events().into_iter().filter(|e| e.name == "events.wake").map(|e| (e.payload["plugin"].as_str().unwrap().into(), e.payload["cursor"].as_u64().unwrap())).collect();
+    assert!(!wakes.contains(&("org.example.nosy".into(), item.seq)), "no itemsRead: not woken for items");
+    assert!(!wakes.contains(&("org.example.nosy".into(), note.seq)));
+    assert!(wakes.contains(&("org.example.nosy".into(), file.seq)));
+    // Another plugin's own facts need a pluginData grant to read them; lifecycle facts are open.
+    k.publish(Draft::new("org.example.watch.status", Some("w1"), json!({"ok": true})), "plugin:org.example.watch");
+    k.publish(Draft::new("plugin.enabled", None, json!({"id": "x"})), "kernel");
+    let batch = k.read_events("org.example.nosy", 100, false).unwrap();
+    let names: Vec<&str> = batch.events.iter().map(|f| f.name.as_str()).collect();
+    assert_eq!(names, ["file.attached", "plugin.enabled"], "only what it may read is handed over");
+    assert!(batch.cursor >= file.seq + 2, "the cursor still passes what was held back");
+    // The watcher holds itemsRead: it reads items in w1 once allowed there.
+    k.grant_workspace("org.example.watch", None, true).unwrap();
+    let source = k.publish(fact("item.created", cx(&[("item.kind", json!("source")), ("item.hasDoi", json!(true))])), "main");
+    let watch = k.read_events("org.example.watch", 100, false).unwrap();
+    assert!(watch.events.iter().any(|f| f.seq == source.seq));
 }

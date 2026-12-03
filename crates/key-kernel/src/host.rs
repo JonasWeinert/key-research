@@ -77,6 +77,19 @@ fn yes() -> bool {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
+struct SettingsSet {
+    id: String,
+    values: Value,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SettingsImport {
+    settings: Value,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct Id {
     id: String,
 }
@@ -532,6 +545,26 @@ impl Host {
                 json!({"effects": k.registry.effects(&r.plugin)})
             }
             "plugins.effects" => json!({"effects": k.registry.effects(&args::<Id>(a)?.id)}),
+            // K2: each plugin's settings values, kept by the kernel (plugin_settings.rs). Main
+            // stamps the plugin (its port) or acts for the person (Settings).
+            "plugins.settings.get" => {
+                let id = args::<Id>(a)?.id;
+                let m = k.registry.manifest(&id).ok_or_else(|| format!("unknown_action: No plugin {id}"))?;
+                json!({"values": k.settings.get(m)})
+            }
+            "plugins.settings.set" => {
+                let s: SettingsSet = args(a)?;
+                let m = k.registry.manifest(&s.id).cloned().ok_or_else(|| format!("unknown_action: No plugin {}", s.id))?;
+                let values = k.settings.set(&m, &s.values)?;
+                k.audit.append("settings", &format!("plugin:{}", s.id), &s.id, None, "set", None);
+                json!({"values": values})
+            }
+            "plugins.settings.import" => {
+                let i: SettingsImport = args(a)?;
+                let registry = &k.registry;
+                let result = k.settings.import(&i.settings, &|id| registry.manifest(id).cloned())?;
+                serde_json::to_value(result).map_err(|e| e.to_string())?
+            }
             // Sandboxed runtimes (K8): the `net` service, page capabilities, limits and usage.
             "net.decide" => {
                 let c: NetCall = args(a)?;
@@ -747,7 +780,7 @@ impl Host {
             }
             "events.read" => {
                 let r: ReadEvents = args(a)?;
-                match k.bus.read(&r.consumer, r.limit, r.redeliver) {
+                match k.read_events(&r.consumer, r.limit, r.redeliver) {
                     Ok(batch) => serde_json::to_value(batch).map_err(|e| e.to_string())?,
                     Err(expired) => return Err(format!("replay_unavailable: events before {} have expired", expired.oldest + 1)),
                 }
