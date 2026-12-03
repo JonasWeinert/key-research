@@ -1,6 +1,7 @@
 // org.key.office in the main process: the document engine (key-office-host, office-host.ts), the
 // office actions (office-actions.ts), documents' files (document-files.ts) and slide shows
-// (slide-show.ts). It starts them with what the app lends it (`org.key.shell.documents`: tabs,
+// (slide-show.ts) and documents' tabs (document-tabs.ts: the File menu's entries, the shell's tab
+// actions for documents, Save and closing, the editors' IPC). It starts them with what the app lends it (`org.key.shell.documents`: tabs,
 // windows, the library) and provides them as
 // `org.key.office.main`, which main/index.ts asks for at each use. Turned off, every open document
 // is saved and closed, the engine ends and shows close; documents stay on disk and in the library,

@@ -145,6 +145,22 @@ its own id (`org.key.office.main`, `org.key.library.main`, `org.key.pdf.findPage
 `import type` of that `api.ts`. A prelude request may answer undefined (not ready yet) and is
 then left out.
 
+A main half contributes to the app's windows through the kernel's points in `MainPluginContext`,
+each removed when the plugin stops, so `main/index.ts` names none of it:
+
+- `menu(slot, items)`: entries in the app menu at a slot the menu keeps for plugins
+  (`file.open`, after Open…; `file.share`, after Share…). `items` is asked each time the menu is
+  built, and the menu is built again when a plugin's entries come or go (`onMenuChange`).
+- `tabActions({name: handler})`: shell tab actions (`key:tab-action`, the renderer's tab verbs).
+  A handler gets the window (opaque, handed back to the app's services) and the parameters; an
+  undefined answer answers with the window's tabs, as the shell's own actions do. A plugin's
+  action is asked before the shell's.
+- `content(section, {save, canClose})`: File › Save and Save As and the tab menu's Save As for
+  tabs showing the plugin's content section, and whether such a tab may close.
+- `ipc`: main's IPC (`handle`, `on`); what the plugin registers goes with it.
+
+Office's documents are the first user (§30).
+
 ## 6. Disabling
 
 Turning a package off in Settings › Plugins:
@@ -1195,9 +1211,24 @@ them as `org.key.office.main`. Its modules load when it starts (dynamic imports 
 app's plugin list loads every main half, and Office's need Electron's windows, dialogs and IPC only
 once it runs.
 
-- `main/index.ts` reaches them only through facades over that seam (`officeHost`, `officeActions`,
-  `documents`). Turned off, the engine is not there and has nothing open, the office actions are
-  none, and closing a document tab has nothing to save.
+- **Documents' tabs are Office's** (`main/document-tabs.ts`, modular closeout): opening a file in
+  its tab or a new untitled one, File › New Document, New Presentation and Open Document… (menu
+  slot `file.open`), Print Document…, Print Presentation, Export Document and Export Presentation
+  (`file.share`), Save and Save As and closing a tab with what is left to save (`content
+  ("document")`), unsaved copies reopened after a crash, recovery copies, slide shows from a tab,
+  Share's files and Export for Zotero / Word / Plain, the shell's document tab actions
+  (`open-document`, `choose-document`, `save-document`, `autosave-document`, `document-recovery`,
+  `print-document`, `start-show`, `share-office-export`, `export-document`) and the editors' IPC
+  (`key:docx-connect`, `key:docx-available`, `key:office-actions`, `key:office-action`), all
+  through the main-plugin points (§5). The app lends its tabs and windows as `tabs` in
+  `org.key.shell.documents` (`DocumentTabServices`); the shell keeps a document tab's identity
+  (`documentKey`, its kind) for restoring tabs. Labels, menus and channels are unchanged.
+- `main/index.ts` reaches the rest only through facades over that seam (`officeHost`,
+  `officeActions`, `documents`, `officeTabs`). Turned off, the engine is not there and has nothing
+  open, the office actions are none, the menu entries, tab actions and IPC handlers are gone, and
+  closing a document tab has nothing to save (the stop saved each document and clears the tabs'
+  unsaved marks). The editors' IPC now has no handler while off rather than answering "none":
+  nothing asks then, since document tabs show Turn on Office.
 - What needs the engine says "Office is turned off in Settings › Plugins."
 - The plugin's stop does the following:
   - ends every slide show and takes its IPC handlers away;
@@ -1236,7 +1267,8 @@ What the person sees:
   folders, Finder and drops).
 - **Menus.** File › New Document, New Presentation, Open Document… and the document Print and
   Export entries leave, and so does the workspace's New document, New presentation and Open a
-  document or presentation… The menu is rebuilt when Office comes or goes.
+  document or presentation… The menu is rebuilt when Office comes or goes (its entries are
+  contributed at the menu's plugin slots).
 - **Notes and the inspector.** A note keeps its citations but has no Citations pane, card or
   status item. The inspector over a document tab shows its placeholder. Documents' Share
   providers leave.

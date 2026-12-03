@@ -1,5 +1,12 @@
 /** Typed renderer calls into the Rust catalogue. No data logic or legacy fallback. */
-import { bridge, type Collection, type Invoke, type Facets, type LibraryStatus, type Note, type SearchResult, type Source, type SourceGraph, type SourcePage } from "./library-api";
+import { bridge } from "./preload-bridge";
+import type { Collection, Invoke, Facets, LibraryStatus, Note, SearchResult, Source, SourceGraph, SourcePage, PersonPageData, VenuePageData, TopicPageData, TagPageData, MergeSuggestion, Person, RelationMapData, MapNode } from "./library-api";
+// Types only (no runtime dependency on the shell's kit).
+import type { Analysis, Catalog, PreviewRow } from "./FormulaBuilder";
+import type { DatabaseTypes } from "./database-client";
+import type { FormulaResult } from "./formula";
+import type { Highlight } from "./item-actions";
+import type { WorkspaceSettingsState } from "./workspace-settings-api";
 import type { AnalysisReport, HostFind } from "../../../../../../plugins/org.key.search/ui/api";
 import type { ActionTransportOptions } from "../shared/actions";
 import type { BatchEdit, DuplicateReport, JournalEntry, MergePreview, Operation, Published, RefreshProposal, RetractionSummary } from "../../../../../../plugins/org.key.library/ui/library-hygiene";
@@ -23,7 +30,7 @@ export interface LibraryQuery {
   descending?: boolean; sorts?: { field: string; descending?: boolean }[];
   group?: string | null; offset?: number; limit?: number | null;
 }
-type DB = import("./database-client").DatabaseTypes;
+type DB = DatabaseTypes;
 type DatabaseId = { databaseId: string };
 type Id = { id: string };
 type Ids = { ids: string[] };
@@ -44,8 +51,8 @@ export interface LibraryActionContract {
   "fill.property.context": [{ hash: string; inputs: string[] }, Record<string, unknown>];
   "fill.property.recipe.get": [{ name: string }, Record<string, unknown> | null];
   "fill.property.recipe.save": [{ name: string; config: unknown }, null];
-  "workspace.settings.get": [Empty, import("./workspace-settings-api").WorkspaceSettingsState];
-  "workspace.settings.update": [{ patch: Partial<Record<"citationStyle" | "citationLocale" | "lookups" | "findPdfOnAdd" | "addFromSource" | "battery", unknown>> }, import("./workspace-settings-api").WorkspaceSettingsState];
+  "workspace.settings.get": [Empty, WorkspaceSettingsState];
+  "workspace.settings.update": [{ patch: Partial<Record<"citationStyle" | "citationLocale" | "lookups" | "findPdfOnAdd" | "addFromSource" | "battery", unknown>> }, WorkspaceSettingsState];
   "search.analysis.options": [{ layoutModel?: boolean | null; reanalyzeOutdated?: boolean | null }, { layoutModel: boolean; outdated: number }];
   "search.analysis.get": [Id, AnalysisReport & { layoutModelState: string; citations: { seq: number; page: number; start: number; end: number; rect: number[]; text: string; numbers: number[] }[] }];
   "search.analysis.markdown": [Id, string | null];
@@ -58,16 +65,16 @@ export interface LibraryActionContract {
   "library.project.setMembership": [{ projectId: string; recordId: string; present: boolean }, null];
   "link.get": [{ kind: string; id: string }, LibraryItemLinks];
   "link.targets": [{ text?: string | null; kinds?: string[] | null; limit?: number | null }, LibraryLinkTarget[]];
-  "library.person.get": [Id, import("./library-api").PersonPageData | null];
-  "library.venue.get": [Id, import("./library-api").VenuePageData | null];
-  "library.topic.get": [Id, import("./library-api").TopicPageData | null];
-  "library.tag.get": [Id, import("./library-api").TagPageData | null];
-  "library.person.merge.suggestions": [Empty, import("./library-api").MergeSuggestion[]];
-  "library.person.merge": [{ keep: string; other: string }, import("./library-api").Person];
+  "library.person.get": [Id, PersonPageData | null];
+  "library.venue.get": [Id, VenuePageData | null];
+  "library.topic.get": [Id, TopicPageData | null];
+  "library.tag.get": [Id, TagPageData | null];
+  "library.person.merge.suggestions": [Empty, MergeSuggestion[]];
+  "library.person.merge": [{ keep: string; other: string }, Person];
   "library.person.merge.dismiss": [{ personId: string; otherId: string }, null];
-  "library.relation.map": [{ kind: string; id: string; limit?: number | null }, import("./library-api").RelationMapData | null];
-  "library.relation.centers": [{ text: string }, import("./library-api").MapNode[]];
-  "annotation.highlight.list": [{ hash: string }, import("./item-actions").Highlight[]];
+  "library.relation.map": [{ kind: string; id: string; limit?: number | null }, RelationMapData | null];
+  "library.relation.centers": [{ text: string }, MapNode[]];
+  "annotation.highlight.list": [{ hash: string }, Highlight[]];
   "library.document.list": [{ filter?: Record<string, unknown> | null; projectId?: string | null; removed?: boolean | null; sort?: string | null; statuses?: string[] | null; documentHashes?: string[] | null; limit?: number | null; offset?: number | null }, { documents: unknown[]; total: number; counts: Record<string, number>; nextOffset: number | null }];
   "library.document.setProcessing": [{ hash: string; action: string }, unknown];
   "library.document.delete": [{ hash: string }, unknown];
@@ -89,7 +96,7 @@ export interface LibraryActionContract {
   "database.rankBetween": [{ left?: string | null; right?: string | null }, string];
   "database.operators": [{ types: string[] }, Record<string, string[]>];
   "database.formula.check": [DatabaseId & { formula: string; columnId?: string | null }, DB["DatabaseFormulaCheck"]];
-  "database.formula.previewRows": [DatabaseId & { formula: string; rowIds?: string[] | null; limit?: number | null }, { rows: import("./FormulaBuilder").PreviewRow[] }];
+  "database.formula.previewRows": [DatabaseId & { formula: string; rowIds?: string[] | null; limit?: number | null }, { rows: PreviewRow[] }];
   "database.rollupFields": [DatabaseId & { relation: string }, { fields: DB["DatabaseRollupField"][] }];
   "database.apply": [DatabaseId & { baseRevision: number; ops: DB["DatabaseOp"][] }, DB["DatabaseApply"]];
   "scheduler.residency.set": [DatabaseId & { state: DB["DatabaseResidency"] }, null];
@@ -126,14 +133,14 @@ export interface LibraryActionContract {
   "fill.cell.keep": [FillCellId, { entry: JournalEntry | null }];
   "fill.againIds": [{ recipeId: string; ids?: string[] | null; includeEdited?: boolean | null }, string[]];
   "library.source.graph": [Id, SourceGraph];
-  "database.formula.catalog": [Empty, import("./FormulaBuilder").Catalog];
+  "database.formula.catalog": [Empty, Catalog];
   "database.formula.status": [Empty, { updating: boolean }];
-  "database.formula.evaluate": [{ formula: string; id?: string | null; properties?: Record<string, unknown> | null }, import("./formula").FormulaResult];
-  "database.formula.analyze": [{ formula: string; name?: string | null }, import("./FormulaBuilder").Analysis];
-  "database.formula.preview": [{ formula: string; ids?: string[] | null; limit?: number | null }, { rows: import("./FormulaBuilder").PreviewRow[] }];
+  "database.formula.evaluate": [{ formula: string; id?: string | null; properties?: Record<string, unknown> | null }, FormulaResult];
+  "database.formula.analyze": [{ formula: string; name?: string | null }, Analysis];
+  "database.formula.preview": [{ formula: string; ids?: string[] | null; limit?: number | null }, { rows: PreviewRow[] }];
   "database.formula.format": [{ blocks: unknown }, { formula: string }];
   "database.formula.prompt": [{ description: string }, { system: string; prompt: string; maxTokens: number; temperature: number; json: boolean }];
-  "database.formula.parseAnswer": [{ content: string }, { formula: string; explanation: string; analysis: import("./FormulaBuilder").Analysis }];
+  "database.formula.parseAnswer": [{ content: string }, { formula: string; explanation: string; analysis: Analysis }];
   "library.property.list": [Empty, PropertyDefinition[]];
   "library.property.save": [{ name: string; config: Record<string, unknown> }, null];
   "library.property.rename": [{ name: string; newName: string }, { attribute: WorkspaceProperty }];
