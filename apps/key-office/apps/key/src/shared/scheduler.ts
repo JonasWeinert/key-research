@@ -17,6 +17,10 @@ export interface ActivityRow {
    *  when the ledger will wake it as things stand (null while it runs, paused or held back). */
   jobs: { id: string; everySecs: number; lastRun: number | null; running: boolean; dueAt?: number; nextRun?: number | null }[];
   overBudget: string | null;
+  /** A sandboxed JS plugin: its share of its hidden renderer, estimated (main/plugin-runtime/worker-usage.ts). */
+  worker?: { renderer: string; estimated: true };
+  /** A hidden renderer that runs JS plugins' workers: its measured total. */
+  renderer?: { workers: number; tier: string; pid?: number };
 }
 export interface SchedulerSignals { userIdleSecs: number; onPower: boolean; lowPowerMode: boolean; thermal: "nominal" | "fair" | "serious" | "critical"; memory: "normal" | "warning" | "critical" }
 export interface SchedulerActivity {

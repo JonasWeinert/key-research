@@ -1,8 +1,11 @@
 // The `panels` contribution point (key-plugin-api `Panel`): surfaces the shell docks at its
 // edges. The shell owns the frame, the open state and the room native views make for it; a
-// panel draws its content for the window's current view. Today the shell places panels at
-// `agentSidebar` (beside the inspector); `sidebar`, `inspector` and `drawer` follow M4.
-import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+// panel draws its content for the window's current view. The shell places panels at
+// `agentSidebar` (beside the inspector, docked at the side or bottom by the layout), `drawer`
+// (across the bottom of the content), `inspector` (stacked under the inspector's card) and
+// `sidebar` (a section among the sidebar's, contributions/sidebar.tsx). Open state is one per
+// window, whichever location draws the panel.
+import { useEffect, useReducer, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import type { Panel, PanelLocation } from "@key/plugin-api";
 import type { PanelDock } from "../../shared/shell-layout";
 import { ContributionPoint, useContributionPoint, type PluginId } from "./registry";
@@ -39,6 +42,17 @@ export const panels = new ContributionPoint<Panel, PanelBinding>("panels", (d) =
 export const contributePanel = (owner: PluginId, panel: Panel, binding: PanelBinding) => panels.contribute(owner, panel, binding);
 
 const stored = (id: string) => { try { return localStorage.getItem(`key.panel.${id}.open`) === "true"; } catch { return false; } };
+// Which panels are open, shared by every location's hook in the window.
+const openPanels = new Map<string, boolean>();
+const openListeners = new Set<() => void>();
+const setPanelOpen = (id: string, value: boolean) => {
+  openPanels.set(id, value);
+  try { localStorage.setItem(`key.panel.${id}.open`, String(value)); } catch { /* private mode */ }
+  openListeners.forEach((listener) => listener());
+};
+const panelOpen = (id: string) => openPanels.get(id) ?? stored(id);
+/** Where a panel is placed (undefined: no such panel). */
+export const panelLocation = (id: string): PanelLocation | undefined => panels.all().find((p) => p.data.id === id)?.data.location;
 const storedWidth = (id: string) => { try { return Number(localStorage.getItem(`key.panel.${id}.width`)) || undefined; } catch { return undefined; } };
 const storedHeight = () => { try { return Number(localStorage.getItem("key.panels.bottom.height")) || undefined; } catch { return undefined; } };
 /** Panels docked at the bottom (Settings › Appearance › Layout) share one height. */
@@ -55,15 +69,13 @@ export function panelWidth(binding: PanelBinding, chosen: number | undefined): n
 /** The shell's open panels at one location: their state, total width and a toggle. */
 export function usePanels(location: PanelLocation, when: WhenContext) {
   useContributionPoint(panels);
-  const [open, setOpen] = useState<Record<string, boolean>>({});
+  const [, changed] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => { openListeners.add(changed); return () => void openListeners.delete(changed); }, []);
   const [widths, setWidths] = useState<Record<string, number | undefined>>({});
   const [height, setHeightState] = useState<number | undefined>(storedHeight);
   const here = panels.all().filter((p) => p.data.location === location && accepts(p.data.when, when) && (p.native.available?.() ?? true));
-  const isOpen = (id: string) => open[id] ?? stored(id);
-  const set = (id: string, value: boolean) => {
-    setOpen((state) => ({ ...state, [id]: value }));
-    try { localStorage.setItem(`key.panel.${id}.open`, String(value)); } catch { /* private mode */ }
-  };
+  const isOpen = panelOpen;
+  const set = setPanelOpen;
   const shown = here.filter((p) => isOpen(p.data.id));
   const widthOf = (panel: (typeof here)[number]) => panelWidth(panel.native, panel.data.id in widths ? widths[panel.data.id] : storedWidth(panel.data.id));
   return {
@@ -220,5 +232,19 @@ export function EdgePanels({ state, right = 0, cx, dock }: { state: ReturnType<t
         );
       })}
     </>
+  );
+}
+
+/** Open panels stacked in a column (the inspector's `inspector` panels), each under its title. */
+export function StackedPanels({ state, cx }: { state: ReturnType<typeof usePanels>; cx: Omit<PanelContext, "close"> }) {
+  if (!state.shown.length) return null;
+  return (
+    <div className="kx-stacked-panels">
+      {state.shown.map((panel) => (
+        <section key={panel.data.id} className="kx-stacked-panel" aria-label={panel.data.title}>
+          {panel.native.render({ ...cx, close: () => state.close(panel.data.id) })}
+        </section>
+      ))}
+    </div>
   );
 }

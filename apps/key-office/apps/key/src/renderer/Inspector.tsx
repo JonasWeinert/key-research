@@ -9,6 +9,7 @@ import type { Invoke } from "./library-api";
 import "./inspector.css";
 import { withShortcut } from "./contributions/shortcuts";
 import { DocumentSections, InspectorSections, inspectorWhenContext, type InspectorContext } from "./contributions/inspector";
+import { StackedPanels, usePanels } from "./contributions/panels";
 import { ContributedToolbar, contributeToolbarButton, type ToolbarBinding } from "./contributions/toolbar";
 
 // The card's toolbar: Open, Beside, Copy link, Copy citation (sources) and Send to.
@@ -22,8 +23,13 @@ button("send-to", "Send to", "arrowRight", 4, { show: "icon", hint: "Send to a c
 
 /** `documentViewId`: the inspector shows a document tab (what it is, or nothing else selected):
  *  its Info section comes with it, in place of the editor's File › Info page. */
-export default function Inspector({ invoke, workspaceId, items, onClose, documentViewId }: { invoke: Invoke; workspaceId?: string; items: DraggedItem[]; onClose: () => void; documentViewId?: string }) {
+export default function Inspector({ invoke, workspaceId, items, onClose, documentViewId, content }: { invoke: Invoke; workspaceId?: string; items: DraggedItem[]; onClose: () => void; documentViewId?: string; content?: { section?: string } }) {
   const item = items[0];
+  // Panels placed at `inspector` stack under the card, whatever is selected.
+  const panels = usePanels("inspector", { view: String(content?.section ?? "home") });
+  const panelsEl = workspaceId && (
+    <StackedPanels state={panels} cx={{ workspaceId, content, documentViewId, selection: items.map((i) => i.id).filter((id): id is string => typeof id === "string") }} />
+  );
   const info = useItemInfo(invoke, workspaceId, item);
   const cx: InspectorContext | undefined = item && workspaceId && info ? { invoke, workspaceId, item, items, info, documentViewId } : undefined;
   return (
@@ -35,9 +41,12 @@ export default function Inspector({ invoke, workspaceId, items, onClose, documen
         </button>
       </div>
       {!item && documentViewId ? (
-        <DocumentSections invoke={invoke} workspaceId={workspaceId} documentViewId={documentViewId} fallback={<p className="kx-inspector-placeholder">Select a source, note, highlight or card to see it here.</p>} />
+        <>
+          <DocumentSections invoke={invoke} workspaceId={workspaceId} documentViewId={documentViewId} fallback={<p className="kx-inspector-placeholder">Select a source, note, highlight or card to see it here.</p>} />
+          {panelsEl}
+        </>
       ) : !item || !workspaceId ? (
-        <p className="kx-inspector-placeholder">Select a source, note, highlight or card to see it here.</p>
+        panels.shown.length && panelsEl ? <div className="kx-inspector-panel-scroll">{panelsEl}</div> : <p className="kx-inspector-placeholder">Select a source, note, highlight or card to see it here.</p>
       ) : !info ? (
         <div className="kx-skeleton-line" />
       ) : (
@@ -57,6 +66,7 @@ export default function Inspector({ invoke, workspaceId, items, onClose, documen
             </div>
           </div>
           <InspectorSections cx={cx!} />
+          {panelsEl}
         </div>
       )}
     </aside>

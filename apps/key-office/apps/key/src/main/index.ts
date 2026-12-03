@@ -64,6 +64,7 @@ import { requireUiOpenTarget, uiWindowSnapshot } from "./actions-shell";
 import { WORD_EXTENSIONS, PRESENTATION_EXTENSIONS, READ_ONLY_DOCUMENT, isDocumentPath, isPresentationPath, officeKind, type OfficeKind } from "../shared/document-kinds";
 import type { OfficeAppServices, OfficeMain } from "../../../../../../plugins/org.key.office/main/api";
 import { registerSchedulerActivity } from "./scheduler-activity";
+import { rendererUsage } from "./plugin-runtime/worker-usage";
 import { SchedulerBridge } from "./scheduler-bridge";
 import { coldViewers, databaseResidencies, databaseResidencyAction, DatabaseResidencyController } from "./viewer-residency";
 import { databaseRowReveal } from "./database-row-reveal";
@@ -4694,7 +4695,12 @@ else
         if (readerOwner) emitTo(readerOwner, "view-commands-changed", { viewId: record.id });
       });
       // Settings › Plugins › Activity: the kernel's ledger, the only one (main/scheduler-activity.ts).
-      registerSchedulerActivity(ipcMain, (sender) => shell(sender), { run: (name, params) => actionCatalogue.run(name, params) });
+      registerSchedulerActivity(ipcMain, (sender) => shell(sender), {
+        run: (name, params) => actionCatalogue.run(name, params),
+        // JS plugins' hidden renderers: measured here, each worker's share estimated.
+        workers: () => (pluginHost ? rendererUsage(pluginHost.pool.all(), app.getAppMetrics()) : []),
+        pluginName: (id) => (pluginHost?.runtime.manifest(id) as { name?: string } | undefined)?.name ?? id,
+      });
       ipcMain.handle("key:app-settings", async (event) => {
         // A workspace window, or the workspaces window (its first-use tips read the settings).
         if (!launcher?.owns(event.sender) && bound(event.sender.id)?.kind !== "pdf") shell(event.sender.id);

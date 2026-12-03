@@ -117,6 +117,8 @@ export default function PluginActivity({ api = schedulerBridge(), interval = 200
   const over = rows.filter((r) => r.overBudget).length;
   const onSort = (key: string) => setSort((old) => ({ key, descending: old.key === key ? !old.descending : COLUMNS.find((c) => c.key === key)?.numeric === true }));
   const builtIn = row && row.layer !== "user";
+  // A JS plugin renderer is measured, not controlled: its plugins are.
+  const isRenderer = !!row?.renderer;
   const limitValue = limits && { callMs: Number(limits.callMs), memoryMb: Number(limits.memoryMb) };
   const limitsValid = !!row && !!limitValue && limitValue.callMs >= row.defaultLimits.callMs && limitValue.memoryMb >= row.defaultLimits.memoryMb;
   return (
@@ -139,8 +141,8 @@ export default function PluginActivity({ api = schedulerBridge(), interval = 200
       <Toolbar
         className="kx-activity-toolbar"
         leading={<>
-          <button className="kx-settings-button" disabled={!row} onClick={() => row && void control({ kind: row.pausedBy === "user" ? "resume" : "pause", plugin: row.plugin })}><Icon name={row?.pausedBy === "user" ? "play" : "pause"} />{row?.pausedBy === "user" ? "Resume" : "Pause"}</button>
-          <button className="kx-settings-button" disabled={!row || row.state === "unloaded" || row.queued + row.running > 0} onClick={() => row && void control({ kind: "unload", plugin: row.plugin })}>Unload now</button>
+          <button className="kx-settings-button" disabled={!row || isRenderer} onClick={() => row && void control({ kind: row.pausedBy === "user" ? "resume" : "pause", plugin: row.plugin })}><Icon name={row?.pausedBy === "user" ? "play" : "pause"} />{row?.pausedBy === "user" ? "Resume" : "Pause"}</button>
+          <button className="kx-settings-button" disabled={!row || isRenderer || row.state === "unloaded" || row.queued + row.running > 0} onClick={() => row && void control({ kind: "unload", plugin: row.plugin })}>Unload now</button>
         </>}
         trailing={<button className="kx-settings-button" disabled={!row || builtIn} title={builtIn ? "Built into Key: turn it off in Plugins instead" : undefined}>Uninstall…</button>}
       />
@@ -161,6 +163,8 @@ export default function PluginActivity({ api = schedulerBridge(), interval = 200
               {COLUMNS.map((c) => c.key === "name" ? (
                 <td key={c.key} className="kx-activity-name">
                   <span className="kx-activity-plugin">{r.name}{r.overBudget && <span className="kx-activity-flag" title={r.overBudget} aria-label="Over budget"><Icon name="warning" /></span>}</span>
+                  {r.worker && <small className="kx-activity-kind" title={`Its share of ${r.worker.renderer}, estimated: workers share one process`}>JS worker · estimate</small>}
+                  {r.renderer && <small className="kx-activity-kind" title="Measured: the hidden renderer's whole process">{r.renderer.workers === 1 ? "1 worker" : `${r.renderer.workers} workers`}</small>}
                 </td>
               ) : (
                 <td key={c.key} className={`${c.numeric ? "is-numeric" : ""} ${c.key === "state" ? `kx-activity-state is-${r.state}` : ""}`}>{c.show(r)}</td>
@@ -169,7 +173,18 @@ export default function PluginActivity({ api = schedulerBridge(), interval = 200
           ))}</tbody>
         </table>
       </div>
-      {row && limits && (
+      {row?.renderer && (
+        <section className="kx-activity-detail" aria-label={`${row.name} details`}>
+          <header><div><h4>{row.name}<small>Process</small></h4><span>A hidden, sandboxed renderer that runs {row.renderer.workers === 1 ? "one JS plugin's worker" : `${row.renderer.workers} JS plugins' workers`}. Their rows show an even share of it, estimated.</span></div></header>
+          <dl className="kx-activity-facts">
+            <div><dt>Memory</dt><dd>{bytes(row.memoryBytes)}</dd></div>
+            <div><dt>CPU, last sample</dt><dd>{row.cpuMsMinute ? ms(row.cpuMsMinute) : "—"}</dd></div>
+            <div><dt>Workers</dt><dd>{row.renderer.workers}</dd></div>
+            {row.renderer.pid !== undefined && <div><dt>Process</dt><dd>{row.renderer.pid}</dd></div>}
+          </dl>
+        </section>
+      )}
+      {row && !row.renderer && limits && (
         <section className="kx-activity-detail" aria-label={`${row.name} details`}>
           <header>
             <div><h4>{row.name}<small>{LAYER_LABEL[row.layer] ?? row.layer}</small></h4><span>{reason(row)}{row.pausedBy === "pressure" ? ". Paused while the Mac is under pressure" : ""}</span></div>

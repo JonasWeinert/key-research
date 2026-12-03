@@ -51,7 +51,7 @@ export function legacySettingsFile(path: string) {
 }
 
 /** What the shell is told about a running third-party plugin. */
-export interface PluginSummary { id: string; name: string; version: string; contributes: Manifest["contributes"] }
+export interface PluginSummary { id: string; name: string; version: string; contributes: Manifest["contributes"]; permissions: Manifest["permissions"] }
 
 const tree = (ui: UiSource | null | undefined) => (ui?.kind === "tree" ? ui.render : undefined);
 /** Every component name a manifest lets the shell mount. */
@@ -115,7 +115,7 @@ export function startPluginHost(deps: PluginHostDeps, plugins: DevPlugin[]) {
 
   ipcMain.handle("plugin-ui:plugins", (): PluginSummary[] => runtime.pluginIds().map((id) => {
     const m = runtime.manifest(id)!;
-    return { id, name: m.name, version: m.version, contributes: m.contributes ?? {} };
+    return { id, name: m.name, version: m.version, contributes: m.contributes ?? {}, permissions: m.permissions ?? [] };
   }));
   ipcMain.on("plugin-ui:mount", (event, surface, pluginId, render, props) => {
     const manifest = str(pluginId) ? runtime.manifest(pluginId) : undefined;

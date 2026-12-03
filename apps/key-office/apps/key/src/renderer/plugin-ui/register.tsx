@@ -1,37 +1,89 @@
 // Puts running sandboxed plugins' declared UI into the shell's contribution points (plugins.md
-// §2.6, §4.3): inspector sections, panels, views and settings pages draw their kit trees (or
-// webviews); menu entries are data whose action main runs as the plugin. Main lists only the
-// plugins the person allowed (today: the developer flag).
+// §2.6, §4.3): inspector sections, panels (at the sidebar, inspector, drawer or agent-sidebar
+// edge), views (with an opener in the sidebar and palette), database column types and settings
+// pages draw their kit trees (or webviews); menu entries are data whose action main runs as the
+// plugin. Main lists only the plugins the person allowed (today: the developer flag).
 import { useEffect, useState } from "react";
-import type { Manifest, MenuItem, SettingsPage } from "@key/plugin-api";
+import type { Manifest, MenuItem, Panel, SettingsPage } from "@key/plugin-api";
 import type { Json, Node } from "@key/plugin-ui/kit";
-import { libraryAction } from "../actions-library";
+import { shellUi } from "../actions-shell";
+import { contributeColumnType, type ColumnCellContext } from "../contributions/column-types";
+import { contributeHost } from "../contributions/hosts";
 import { contributeInspectorSection, type InspectorContext } from "../contributions/inspector";
 import { contributeMenu, type PaletteContext } from "../contributions/menus";
-import { contributePanel } from "../contributions/panels";
+import { contributePanel, type PanelContext } from "../contributions/panels";
+import { contributeSidebarItem, contributeSidebarSection, type SidebarContext } from "../contributions/sidebar";
 import { contributeView } from "../contributions/views";
-import { isIconName, type IconName } from "../icons";
+import { Icon, isIconName, type IconName } from "../icons";
 import type { ItemMenuContext } from "../item-menu";
 import { toast } from "../item-actions";
 import { contributeSettingsPage } from "../settings-catalog";
+import { PluginConfirmHost } from "./ConfirmSheet";
+import { pluginItemReader, pluginItemThumbnail, readsItems } from "./items";
 import { KitView } from "./KitView";
 import { pluginUiBridge, PluginSurface, PluginWebview } from "./PluginSurface";
 import "./plugin-ui.css";
 
-export interface PluginSummary { id: string; name: string; version: string; contributes: NonNullable<Manifest["contributes"]> }
+export interface PluginSummary { id: string; name: string; version: string; contributes: NonNullable<Manifest["contributes"]>; permissions?: Manifest["permissions"] }
 
 const icon = (name: string | null | undefined, fallback: IconName): IconName => (isIconName(name) ? name : fallback);
 const PANEL_WIDTH = 320;
 
-/** Reads a source's title for ItemRow (a library item the plugin names by id). */
-const itemReader = (workspaceId: string) => async (id: string) => {
-  try {
-    const source = await libraryAction("library.source.get", { workspaceId, id });
-    return source ? { title: source.title || "Untitled", subtitle: [source.creators?.[0]?.family ?? source.creators?.[0]?.literal, source.year].filter(Boolean).join(" · ") || undefined } : null;
-  } catch {
-    return null;
-  }
+/** ItemRow and `Image.src: "item:…"` for one plugin in one workspace (plugin-ui/items.ts). */
+const itemHost = (plugin: PluginSummary, workspaceId: string | undefined) => {
+  const permitted = readsItems(plugin.permissions);
+  return workspaceId
+    ? { item: pluginItemReader(workspaceId, permitted), itemImage: pluginItemThumbnail(workspaceId, permitted) }
+    : { item: () => Promise.resolve(null), itemImage: () => Promise.resolve(null) };
 };
+
+/** What a plugin's panel is told about its window, wherever it is placed. */
+const panelProps = (cx: Pick<PanelContext, "workspaceId" | "selection" | "content">, location: string): Json => ({
+  workspaceId: cx.workspaceId,
+  selection: cx.selection,
+  view: (cx.content?.section as string | undefined) ?? null,
+  location,
+});
+
+function PanelBody({ plugin, panel, props, workspaceId }: { plugin: PluginSummary; panel: Panel; props: Json; workspaceId?: string }) {
+  if (panel.ui.kind === "webview") return <PluginWebview pluginId={plugin.id} entry={panel.ui.entry} />;
+  if (panel.ui.kind !== "tree") return null;
+  return <PluginSurface fill pluginId={plugin.id} pluginName={plugin.name} render={panel.ui.render} props={props} {...itemHost(plugin, workspaceId)} />;
+}
+
+/** A panel placed at `sidebar`: a section among the sidebar's, under a heading that folds it. */
+function SidebarPanel({ plugin, panel, cx }: { plugin: PluginSummary; panel: Panel; cx: SidebarContext }) {
+  const key = `key.panel.${panel.id}.folded`;
+  const [folded, setFolded] = useState(() => { try { return localStorage.getItem(key) === "true"; } catch { return false; } });
+  const fold = () => {
+    setFolded(!folded);
+    try { localStorage.setItem(key, String(!folded)); } catch { /* private mode */ }
+  };
+  return (
+    <section className="key-sidebar-section kx-kit-sidebar" data-plugin={plugin.id} aria-label={panel.title}>
+      <button type="button" className="kx-section-title kx-nav-item" aria-expanded={!folded} onClick={fold}>
+        <Icon name={folded ? "chevronRight" : "chevronDown"} size={12} />
+        <span>{panel.title}</span>
+      </button>
+      {!folded && (
+        <div className="kx-kit-sidebar-body">
+          <PanelBody plugin={plugin} panel={panel} workspaceId={cx.workspaceId} props={panelProps({ workspaceId: cx.workspaceId ?? "", selection: [], content: cx.content }, "sidebar")} />
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** A column type's editor: the plugin's surface commits the cell's new value. */
+function ColumnEditor({ plugin, render, cx, commit, cancel }: { plugin: PluginSummary; render: string; cx: ColumnCellContext; commit(value: unknown): void; cancel(): void }) {
+  return (
+    <div className="kx-kit-column-editor" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); cancel(); } }}>
+      <PluginSurface pluginId={plugin.id} pluginName={plugin.name} render={render} props={columnProps(cx)} {...itemHost(plugin, cx.workspaceId)}
+        onValue={(value, done) => { if (done) commit(value); }} />
+    </div>
+  );
+}
+const columnProps = (cx: ColumnCellContext): Json => ({ workspaceId: cx.workspaceId, databaseId: cx.databaseId, rowId: cx.rowId, columnId: cx.columnId, value: (cx.value ?? null) as Json });
 
 /** What a plugin's inspector section is told about the inspected item. */
 export const inspectorProps = (cx: InspectorContext): Json => ({
@@ -100,34 +152,66 @@ export function contributePlugin(plugin: PluginSummary): () => void {
     add(() => contributeInspectorSection(plugin.id, section, (cx) => (
       <section className="kx-inspector-section kx-kit-inspector" data-plugin={plugin.id}>
         <h4>{section.title}</h4>
-        {section.ui.kind === "tree" ? <PluginSurface pluginId={plugin.id} pluginName={plugin.name} render={section.ui.render} props={inspectorProps(cx)} item={itemReader(cx.workspaceId)} /> : section.ui.kind === "webview" ? <PluginWebview pluginId={plugin.id} entry={section.ui.entry} /> : null}
+        {section.ui.kind === "tree" ? <PluginSurface pluginId={plugin.id} pluginName={plugin.name} render={section.ui.render} props={inspectorProps(cx)} {...itemHost(plugin, cx.workspaceId)} /> : section.ui.kind === "webview" ? <PluginWebview pluginId={plugin.id} entry={section.ui.entry} /> : null}
       </section>
     )));
   }
   for (const panel of c.panels ?? []) {
-    // The shell places panels at the agent-sidebar edge today (contributions/panels.tsx).
-    if (panel.location !== "agentSidebar") continue;
-    add(() => contributePanel(plugin.id, { ...panel, icon: icon(panel.icon, "puzzle") }, {
+    const placed = { ...panel, icon: icon(panel.icon, "puzzle") };
+    if (panel.location === "sidebar") {
+      // A section among the sidebar's; its heading folds it.
+      add(() => contributeSidebarSection(plugin.id, { id: panel.id, title: panel.title, icon: placed.icon, order: 800, ...(panel.when ? { when: panel.when } : {}) }, {
+        render: (cx) => <SidebarPanel plugin={plugin} panel={panel} cx={cx} />,
+      }));
+      continue;
+    }
+    // The agent-sidebar edge (docked by the layout), the drawer across the bottom of the
+    // content, or stacked in the inspector (contributions/panels.tsx).
+    add(() => contributePanel(plugin.id, placed, {
       width: PANEL_WIDTH,
       render: (cx) => (
-        <div className="kx-kit-panel" data-plugin={plugin.id}>
-          <header><h3>{panel.title}</h3></header>
-          {panel.ui.kind === "tree" ? <PluginSurface fill pluginId={plugin.id} pluginName={plugin.name} render={panel.ui.render} props={{ workspaceId: cx.workspaceId, selection: cx.selection, view: (cx.content?.section as string | undefined) ?? null }} item={itemReader(cx.workspaceId)} /> : panel.ui.kind === "webview" ? <PluginWebview pluginId={plugin.id} entry={panel.ui.entry} /> : null}
+        <div className="kx-kit-panel" data-plugin={plugin.id} data-location={panel.location}>
+          <header>
+            <h3>{panel.title}</h3>
+            <button type="button" className="kx-icon-button" aria-label={`Hide ${panel.title}`} onClick={cx.close}><Icon name="close" size={12} /></button>
+          </header>
+          <PanelBody plugin={plugin} panel={panel} workspaceId={cx.workspaceId} props={panelProps(cx, panel.location)} />
         </div>
       ),
     }));
     add(() => contributeMenu<PaletteContext>(plugin.id, { menu: "palette", action: `${plugin.id}.panel.${panel.id}`, title: `Show ${panel.title}`, icon: panel.icon }, {
       label: (cx) => `${cx.panelOpen(panel.id) ? "Hide" : "Show"} ${panel.title}`,
-      keywords: `${plugin.name} plugin panel`,
+      keywords: `${plugin.name} plugin panel ${panel.location}`,
       run: (cx) => cx.togglePanel(panel.id),
     }));
   }
   for (const view of c.views ?? []) {
     add(() => contributeView<Record<string, unknown>>(plugin.id, view, (cx) => (
       <div className="kx-kit-view" data-plugin={plugin.id}>
-        {view.ui.kind === "tree" ? <PluginSurface fill pluginId={plugin.id} pluginName={plugin.name} render={view.ui.render} props={{ workspaceId: cx.workspaceId, spec: JSON.parse(JSON.stringify(cx.spec ?? {})) as Json }} item={itemReader(cx.workspaceId)} /> : view.ui.kind === "webview" ? <PluginWebview pluginId={plugin.id} entry={view.ui.entry} /> : null}
+        {view.ui.kind === "tree" ? <PluginSurface fill pluginId={plugin.id} pluginName={plugin.name} render={view.ui.render} props={{ workspaceId: cx.workspaceId, spec: JSON.parse(JSON.stringify(cx.spec ?? {})) as Json }} {...itemHost(plugin, cx.workspaceId)} /> : view.ui.kind === "webview" ? <PluginWebview pluginId={plugin.id} entry={view.ui.entry} /> : null}
       </div>
     )));
+    // Its opener: a row in the sidebar and an entry in the palette open it in a tab.
+    const open = (workspaceId: string | undefined) => workspaceId && void shellUi.openContent({ section: view.id, workspaceId }).catch((error: unknown) => toast(`${plugin.name}: ${String(error)}`));
+    add(() => contributeSidebarItem(plugin.id, { id: `view.${view.id}`, title: view.title, icon: icon(view.icon, "puzzle"), order: 790, when: "workspace.open" }, {
+      current: (cx) => cx.content?.section === view.id,
+      open: (cx) => open(cx.workspaceId),
+      hint: `Open ${view.title} (${plugin.name})`,
+    }));
+    add(() => contributeMenu<PaletteContext>(plugin.id, { menu: "palette", action: `${plugin.id}.view.${view.id}`, title: `Open ${view.title}`, icon: view.icon, when: "workspace.open" }, {
+      keywords: `${plugin.name} plugin view`,
+      run: (cx) => open(cx.workspaceId),
+    }));
+  }
+  for (const type of c.columnTypes ?? []) {
+    // Cells and editors in the databases' table, drawn by the plugin (contributions/column-types.ts).
+    const cell = type.cell?.kind === "tree" ? type.cell.render : undefined;
+    const editor = type.editor?.kind === "tree" ? type.editor.render : undefined;
+    if (!cell) continue;
+    add(() => contributeColumnType(plugin.id, { plugin: plugin.id, id: type.id, title: type.title, icon: icon(type.icon, "puzzle"), value: type.value, ...(type.sortKey ? { sortPath: type.sortKey } : {}) }, {
+      cell: (cx) => <PluginSurface pluginId={plugin.id} pluginName={plugin.name} render={cell} props={columnProps(cx)} {...itemHost(plugin, cx.workspaceId)} />,
+      ...(editor ? { editor: (cx) => <ColumnEditor plugin={plugin} render={editor} cx={cx} commit={cx.commit} cancel={cx.cancel} /> } : {}),
+    }));
   }
   for (const item of c.menus ?? []) {
     if (item.menu !== "item/context" && item.menu !== "selection/context") continue;
@@ -151,6 +235,8 @@ export function contributePlugin(plugin: PluginSummary): () => void {
 export async function registerSandboxedPlugins(): Promise<void> {
   const bridge = pluginUiBridge();
   if (!bridge) return;
+  // Key's sheet for plugins' destructive and sealed calls (WASM plugins' too).
+  contributeHost("org.key.shell", { id: "plugin-confirm", slot: "app.end", order: 1000 }, { render: () => <PluginConfirmHost /> });
   const plugins = (await bridge.plugins().catch(() => [])) as PluginSummary[];
   for (const plugin of Array.isArray(plugins) ? plugins : []) contributePlugin(plugin);
 }
