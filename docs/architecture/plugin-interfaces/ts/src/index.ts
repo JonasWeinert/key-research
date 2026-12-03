@@ -221,9 +221,14 @@ export interface ActionContribution {
   when?: When | null;
   /** Where a compiled-in package's action runs: its desktop host (default) or its main part. */
   target?: ActionTarget | null;
+  /** What the action is about: one workspace (default; it names it in `workspaceId`) or the whole
+   *  app (threads, pairings, syncs over every workspace). An app action takes no `workspaceId`;
+   *  the kernel skips the workspace checks and still applies action grants and the plugin switch. */
+  scope?: ActionScope;
 }
 
 export type ActionTarget = "desktop" | "main";
+export type ActionScope = "workspace" | "app";
 
 export type MenuId =
   | "item/context"

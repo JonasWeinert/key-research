@@ -994,6 +994,10 @@
             }
           ],
           "description": "Where a compiled-in package's action runs: its Rust in the workspace's desktop host (the\ndefault), or its main-process part (`main/plugin.ts`) for work only the app can do, such\nas asking the AI service."
+        },
+        "scope": {
+          "$ref": "#/$defs/ActionScope",
+          "description": "What the action is about: one workspace (the default; it names it in `workspaceId` and\nthe caller's workspace grant must cover it) or the whole app (threads, pairings, syncs\nover every workspace). An app action takes no `workspaceId`; the kernel skips the\nworkspace checks for it and still applies the caller's action grants and refuses it while\nits plugin is off."
         }
       },
       "required": [
@@ -1013,6 +1017,14 @@
         "main"
       ],
       "description": "Where a package's action runs (see [`ActionContribution::target`])."
+    },
+    "ActionScope": {
+      "type": "string",
+      "enum": [
+        "workspace",
+        "app"
+      ],
+      "description": "What an action is about (see [`ActionContribution::scope`])."
     },
     "MenuItem": {
       "type": "object",
