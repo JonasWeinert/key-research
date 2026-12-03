@@ -392,14 +392,21 @@ fn safe_get_response(
 ) -> Result<key_safe_http::HttpResponse, String> {
     let url = validated_http_url(url)?;
     let hosts = redirect_hosts(&url)?;
+    // One shared client per purpose and host set, so these limits hold across every preview
+    // and lookup in the process; a busy client queues a caller briefly instead of failing it.
+    // Scholarly APIs (JSON) are paced by their host gates in key-safe-http, so their client
+    // only bounds bursts; a website gets a gentler allowance.
+    let metadata = accept == "application/json";
     let limits = HttpLimits {
         max_response_bytes: maximum_bytes,
         max_redirects: 5,
-        max_concurrent: 1,
+        max_concurrent: if metadata { 8 } else { 4 },
         resolve_timeout: RESOLVE_TIMEOUT,
         connect_timeout: CONNECT_TIMEOUT,
         request_timeout: REQUEST_TIMEOUT,
-        rate: RateLimit::new(8, Duration::from_secs(60)).map_err(|error| error.to_string())?,
+        rate: RateLimit::new(if metadata { 600 } else { 120 }, Duration::from_secs(60))
+            .map_err(|error| error.to_string())?,
+        queue_timeout: REQUEST_TIMEOUT,
         ..HttpLimits::default()
     };
     let policy = HttpPolicy::new(
@@ -413,7 +420,8 @@ fn safe_get_response(
         .and_then(|request| request.with_header("accept", accept))
         .and_then(|request| request.with_header("user-agent", USER_AGENT_VALUE))
         .map_err(|error| error.to_string())?;
-    let response = SafeHttpClient::new(policy)
+    let purpose = if metadata { "key-reference.metadata" } else { "key-reference.preview" };
+    let response = SafeHttpClient::shared(purpose, policy)
         .execute(request, cancellation)
         .map_err(|error| error.to_string())?;
     Ok(response)

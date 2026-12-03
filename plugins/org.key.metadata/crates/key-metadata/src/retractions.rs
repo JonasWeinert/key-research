@@ -6,15 +6,23 @@
 // retractions (OpenAlex `is_retracted` in batches, then Crossref's `updates:` filter, which
 // carries the Retraction Watch data), each DOI about once a week and only while automatic
 // lookups are on (Settings → Library). Turned off, the plugin's job leaves the scheduler.
+//
+// "Update metadata…" and "Check for retractions" are the person's: they run at interactive (or
+// high) priority through the hosts' shared gates, try each request once, skip the recheck's
+// gentle Crossref pace, and never wait for site icons (those are fetched afterwards on a
+// background queue). Update metadata reports its progress per source
+// (`store_refresh_progress`).
 use crate::lookups::{self as openalex, Lookups, json_output};
 use key_plugin::arg;
 use key_store::refresh::{self, Published, RefreshApply, RefreshProposal};
 use key_store::{EnrichJob, Notice, Store, notice_for};
 use serde_json::{Value as Json, json};
+use key_safe_http::{Pacer, Priority, current_priority, with_priority};
 use std::{
+    collections::HashMap,
     sync::Mutex,
     thread,
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 const WEEK_MS: i64 = 7 * 24 * 60 * 60 * 1000;
@@ -33,15 +41,22 @@ fn crossref_fixture(name: &str) -> Option<Vec<Json>> {
     Some(value["message"]["items"].as_array().cloned().unwrap_or_default())
 }
 
-/// One Crossref request, paced against the others of this module.
+/// The background recheck's pace between two Crossref requests (a reservation; the wait
+/// holds no lock).
+static RECHECK_PACE: Pacer = Pacer::new(CROSSREF_PACE);
+
+/// Waits for the recheck's pace, unless the person asked (interactive or high priority).
+/// False when the pace would outlast the thread's deadline.
+fn recheck_paced() -> bool {
+    current_priority() <= Priority::High || openalex::paced(&RECHECK_PACE)
+}
+
+/// One Crossref request. Background work keeps the recheck's gentle pace; something the person
+/// asked for (interactive or high priority) passes only Crossref's shared gate, where it goes
+/// first.
 fn crossref(path: &str, query: &[(&str, &str)], mailto: &str) -> Result<Json, String> {
-    static LAST: Mutex<Option<Instant>> = Mutex::new(None);
-    {
-        let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(wait) = last.and_then(|l| CROSSREF_PACE.checked_sub(l.elapsed())) {
-            thread::sleep(wait);
-        }
-        *last = Some(Instant::now());
+    if !recheck_paced() {
+        return Err("Crossref: the run's time is up".into());
     }
     let response = key_reference::crossref_get(path, query, Some(mailto))?;
     match response.status {
@@ -120,7 +135,7 @@ pub fn recheck(openalex: &Lookups) -> Json {
     let pause = if !settling.is_zero() {
         settling
     } else {
-        key_store::priority::with_class(key_store::priority::Class::Idle, || {
+        key_store::priority::with_class(key_store::priority::Class::Idle, || with_priority(Priority::Background, || {
             let options = openalex.options();
             let mut pause = Duration::from_secs(5 * 60);
             if options.auto && !openalex.stopped() && openalex.seams.indexing_idle() {
@@ -134,7 +149,7 @@ pub fn recheck(openalex: &Lookups) -> Json {
                 }
             }
             pause
-        })
+        }))
     };
     json!({ "nextRunInMs": pause.as_millis() as u64 })
 }
@@ -159,6 +174,58 @@ pub fn ask_early(openalex: &Lookups) {
 
 // ── Update metadata ─────────────────────────────────────────
 
+/// Update metadata's progress per run the app named (`progressId`): how many of how many
+/// sources are done, and the proposals so far. A finished run is forgotten once read; at most
+/// a few runs are kept.
+#[derive(Default)]
+struct RefreshRun {
+    total: usize,
+    proposals: Vec<Json>,
+    done: bool,
+}
+
+static REFRESH_RUNS: Mutex<Option<HashMap<String, RefreshRun>>> = Mutex::new(None);
+const MAX_REFRESH_RUNS: usize = 8;
+
+fn report_progress(key: &str, total: usize, proposal: Option<&RefreshProposal>) {
+    let mut runs = REFRESH_RUNS.lock().unwrap_or_else(|e| e.into_inner());
+    let runs = runs.get_or_insert_with(HashMap::new);
+    if !runs.contains_key(key) && runs.len() >= MAX_REFRESH_RUNS {
+        let finished: Vec<String> = runs.iter().filter(|(_, r)| r.done).map(|(k, _)| k.clone()).collect();
+        for stale in finished {
+            runs.remove(&stale);
+        }
+        if runs.len() >= MAX_REFRESH_RUNS {
+            return;
+        }
+    }
+    let run = runs.entry(key.to_string()).or_default();
+    run.total = total;
+    if let Some(proposal) = proposal.and_then(|p| serde_json::to_value(p).ok()) {
+        run.proposals.push(proposal);
+    }
+}
+
+fn finish_progress(key: &str) {
+    if let Some(run) = REFRESH_RUNS.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(HashMap::new).get_mut(key) {
+        run.done = true;
+    }
+}
+
+/// `{done, total, finished, proposals}` of a run; a finished run is forgotten once read.
+fn refresh_progress(key: &str) -> Json {
+    let mut runs = REFRESH_RUNS.lock().unwrap_or_else(|e| e.into_inner());
+    let runs = runs.get_or_insert_with(HashMap::new);
+    let Some(run) = runs.get(key) else {
+        return json!({ "done": 0, "total": 0, "finished": false, "proposals": [] });
+    };
+    let answer = json!({ "done": run.proposals.len(), "total": run.total, "finished": run.done, "proposals": run.proposals });
+    if run.done {
+        runs.remove(key);
+    }
+    answer
+}
+
 fn refresh_one(store: &Store, options: &openalex::Options, id: &str) -> RefreshProposal {
     let failed = |title: &str, error: String| RefreshProposal { id: id.into(), title: title.into(), error: Some(error), ..Default::default() };
     let source = match store.source(id) {
@@ -166,8 +233,9 @@ fn refresh_one(store: &Store, options: &openalex::Options, id: &str) -> RefreshP
         _ => return failed("", "Source not found".into()),
     };
     let title = source.title().to_string();
-    // Sources whose site, journal or publisher has an icon take it now.
-    crate::icons::backfill(store, id);
+    // Sources whose site, journal or publisher has an icon take it soon, on the icons'
+    // background queue: the person's answer never waits for an icon.
+    crate::icons::backfill_later(store.clone(), id.to_string());
     let edited = store.edited_fields(id).unwrap_or_default();
     let arxiv_doi = source.field("arxivId").and_then(key_store::duplicates::normalize_arxiv).map(|a| format!("10.48550/arxiv.{a}"));
     let job = EnrichJob {
@@ -218,11 +286,28 @@ pub fn dispatch(lookups: &Lookups, command: &str, args: &Json) -> Option<Result<
     let changed = || lookups.seams.wake_library();
     let result: Result<Json, String> = match command {
         // Update metadata.
+        // The person waits: interactive priority, one try per request. With `progressId`, the
+        // proposals so far can be read while it runs (`store_refresh_progress`).
         "store_refresh_metadata" => arg::<Vec<String>>(args, "ids").and_then(|ids| {
             let options = lookups.options();
-            let proposals: Vec<RefreshProposal> = ids.iter().take(MAX_REFRESH).map(|id| refresh_one(store, &options, id)).collect();
+            let progress: Option<String> = arg(args, "progressId")?;
+            let ids: Vec<&String> = ids.iter().take(MAX_REFRESH).collect();
+            let proposals = with_priority(Priority::Interactive, || {
+                let mut proposals: Vec<RefreshProposal> = Vec::with_capacity(ids.len());
+                for id in &ids {
+                    proposals.push(refresh_one(store, &options, id));
+                    if let Some(key) = &progress {
+                        report_progress(key, ids.len(), proposals.last());
+                    }
+                }
+                proposals
+            });
+            if let Some(key) = &progress {
+                finish_progress(key);
+            }
             json_output(proposals)
         }),
+        "store_refresh_progress" => arg::<String>(args, "progressId").map(|key| refresh_progress(&key)),
         "store_apply_metadata" => arg::<Vec<RefreshApply>>(args, "items").and_then(|items| {
             let op = store.apply_refresh(&items)?;
             changed();
@@ -245,10 +330,49 @@ pub fn dispatch(lookups: &Lookups, command: &str, args: &Json) -> Option<Result<
                 Some(ids) => ids.iter().filter_map(|id| store.source(id).ok().flatten()).filter_map(|s| s.field("doi").map(|d| (s.id.clone(), d.trim().to_ascii_lowercase()))).collect(),
                 None => store.retraction_due(WEEK_MS, 50)?,
             };
-            let flagged = check_retractions(store, &lookups.options(), &due)?;
+            // The person asked: ahead of background work, one try per request, without the
+            // recheck's pace.
+            let flagged = with_priority(Priority::Interactive, || check_retractions(store, &lookups.options(), &due))?;
             json_output(json!({ "checked": due.len(), "flagged": flagged }))
         })(),
         _ => return None,
     };
     Some(result)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn update_metadata_reports_each_source_as_it_finishes() {
+        let key = "test-run";
+        assert_eq!(refresh_progress(key)["total"], 0);
+        let first = RefreshProposal { id: "a".into(), ..Default::default() };
+        report_progress(key, 2, Some(&first));
+        let midway = refresh_progress(key);
+        assert_eq!((midway["done"].as_u64(), midway["total"].as_u64(), midway["finished"].as_bool()), (Some(1), Some(2), Some(false)));
+        assert_eq!(midway["proposals"][0]["id"], "a");
+        report_progress(key, 2, Some(&RefreshProposal { id: "b".into(), ..Default::default() }));
+        finish_progress(key);
+        let done = refresh_progress(key);
+        assert_eq!((done["done"].as_u64(), done["finished"].as_bool()), (Some(2), Some(true)));
+        assert_eq!(refresh_progress(key)["total"], 0, "a finished run is forgotten once read");
+    }
+
+    #[test]
+    fn the_recheck_pace_is_for_background_work_only() {
+        // The pace's next slot is far away: a person's request is not held by it, and a
+        // background one gives up once its deadline is past.
+        RECHECK_PACE.reserve();
+        RECHECK_PACE.reserve();
+        let started = std::time::Instant::now();
+        assert!(with_priority(Priority::High, recheck_paced));
+        assert!(with_priority(Priority::Interactive, recheck_paced));
+        assert!(started.elapsed() < Duration::from_millis(50));
+        let background = with_priority(Priority::Background, || {
+            key_safe_http::with_deadline(std::time::Instant::now(), recheck_paced)
+        });
+        assert!(!background);
+    }
 }

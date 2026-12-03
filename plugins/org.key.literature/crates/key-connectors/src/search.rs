@@ -693,6 +693,7 @@ impl Databases {
             ctl.yield_now = Box::new(|| {
                 key_store::priority::yield_if_needed();
             });
+            ctl.interactive = false;
         }
         let mut state = {
             let mut d = run.data.lock().unwrap_or_else(|e| e.into_inner());

@@ -74,13 +74,16 @@ impl Transport for SafeTransport {
             HttpError::HostDenied(h) => TransportError::Denied(format!("{h} is not one of this connector's hosts")),
             other => TransportError::Failed(other.to_string()),
         };
+        // One client per connector's hosts, shared by its runs (connections reused, limits
+        // held); a busy client queues a request briefly rather than failing it.
         let limits = HttpLimits {
             max_response_bytes: request.max_bytes,
             max_request_bytes: 1024 * 1024,
             max_redirects: 3,
-            max_concurrent: 2,
+            max_concurrent: 4,
             request_timeout: self.timeout,
             rate: RateLimit::new(600, Duration::from_secs(60)).map_err(failed)?,
+            queue_timeout: self.timeout.min(Duration::from_secs(30)),
             ..HttpLimits::default()
         };
         let policy = HttpPolicy::new(ExactHostAllowlist::new(&request.hosts).map_err(failed)?, types(&request.format).map_err(failed)?)
@@ -98,7 +101,7 @@ impl Transport for SafeTransport {
         if method == HttpMethod::Post {
             http = http.with_body(request.body.clone()).map_err(failed)?;
         }
-        let response = SafeHttpClient::new(policy).execute(http, cancel).map_err(failed)?;
+        let response = SafeHttpClient::shared("connectors", policy).execute(http, cancel).map_err(failed)?;
         Ok(Response {
             status: response.status(),
             headers: response.headers().iter().filter_map(|h| Some((h.name().to_string(), h.value_str()?.to_string()))).collect(),
