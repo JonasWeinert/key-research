@@ -17,10 +17,19 @@
 // through web search's client (the host's `web.openalex` seam, `request`); the job books
 // its lookups on the scheduler's ledger (`scheduler.jobs`) and tells open views the library
 // changed (`library.events`). The kernel's scheduler runs it as the `lookups` job.
+//
+// UX first: every request passes key-safe-http's gate for its host (OpenAlex, Crossref,
+// Semantic Scholar), where what the person asked for goes ahead of this job and a 429 holds
+// every caller back. The job's own gentler pace (`PACE`, `CROSSREF_PACE`) is a reservation
+// that never holds a lock while waiting, and applies to background work only: something the
+// person waits on (`get_now`, Update metadata) runs at interactive priority, tries once and
+// never sleeps for a retry. A run's budget holds inside requests too: no retry sleep or gate
+// wait outlasts it (`run_deadline`).
 use crate::Seams;
 use key_plugin::arg;
 use key_store::{EnrichJob, Identification, Store, TitleCandidate, TitleContext, accept_title, title_similarity};
 use serde_json::{Value as Json, json};
+use key_safe_http::{Pacer, Priority, current_deadline, current_priority, with_deadline, with_priority};
 use std::{
     path::PathBuf,
     sync::{
@@ -106,6 +115,14 @@ pub const JOB: &str = "lookups";
 /// How long one run of the job looks sources up before it hands back to the scheduler (and is
 /// woken again a second later while work waits).
 const RUN_BUDGET: Duration = Duration::from_secs(15);
+/// A source begun near the end of a run's budget may take this much longer to finish.
+const RUN_GRACE: Duration = Duration::from_secs(5);
+
+/// The latest moment a run begun at `begun` waits for anything: its budget and the grace.
+pub(crate) fn run_deadline(begun: Instant) -> Instant {
+    begun + RUN_BUDGET + RUN_GRACE
+}
+
 /// With nothing to look up: when to look again (sources failed earlier come due by then).
 const IDLE: Duration = Duration::from_secs(30);
 /// While more waits, or something asked during a run: the scheduler's shortest pace.
@@ -254,7 +271,7 @@ impl Lookups {
         }
         self.asked.store(false, Ordering::SeqCst);
         self.again.store(false, Ordering::SeqCst);
-        let next = key_store::priority::with_class(key_store::priority::Class::Background, || self.look_up());
+        let next = key_store::priority::with_class(key_store::priority::Class::Background, || with_priority(Priority::Background, || self.look_up()));
         self.running.store(false, Ordering::SeqCst);
         let next = if self.again.swap(false, Ordering::SeqCst) { SOON } else { next };
         json!({ "nextRunInMs": next.as_millis() as u64 })
@@ -276,7 +293,9 @@ impl Lookups {
             };
             match next {
                 Ok(Some(job)) => {
-                    let result = self.seams.background(|| enrich(store, &job, &options));
+                    // The budget holds inside the lookup too: no retry sleep or gate wait runs
+                    // past it (plus a little grace for a source begun near its end).
+                    let result = with_deadline(run_deadline(begun), || self.seams.background(|| enrich(store, &job, &options)));
                     // Open library views refresh (throttled) as lookups fill sources in.
                     self.seams.library_changed();
                     if let Err(fail) = result {
@@ -306,27 +325,46 @@ pub(crate) fn fixtures() -> Option<PathBuf> {
 }
 
 /// One request: paced against every other, retried with backoff while OpenAlex is busy.
+/// At interactive priority (the person waits) one attempt only, without the job's pace.
 pub fn get(path: &str, query: &[(&str, &str)], options: &Options) -> Result<Json, Fail> {
-    fetch(path, query, options, 3)
+    fetch(path, query, options, if interactive() { 1 } else { 3 })
 }
 
-/// One attempt, for something the user is waiting on: no backoff sleeps.
-fn get_now(path: &str, query: &[(&str, &str)], options: &Options) -> Result<Json, Fail> {
-    fetch(path, query, options, 1)
+/// One attempt, for something the user is waiting on: interactive priority, no pace, no
+/// backoff sleeps.
+pub(crate) fn get_now(path: &str, query: &[(&str, &str)], options: &Options) -> Result<Json, Fail> {
+    with_priority(Priority::Interactive, || fetch(path, query, options, 1))
+}
+
+/// Whether this thread's requests are something the person waits on.
+pub(crate) fn interactive() -> bool {
+    current_priority() == Priority::Interactive
+}
+
+/// The job's background pace between two OpenAlex requests (reserved, waited outside a lock).
+static OPENALEX_PACE: Pacer = Pacer::new(PACE);
+/// The job's background pace between two Crossref searches.
+static CROSSREF_SEARCH_PACE: Pacer = Pacer::new(CROSSREF_PACE);
+
+/// A pause before a retry: none when it would outlast this thread's deadline (the run's
+/// budget), which then gives up at once.
+pub(crate) fn may_sleep(delay: Duration) -> bool {
+    current_deadline().is_none_or(|deadline| Instant::now() + delay <= deadline)
+}
+
+/// Waits for the job's own pace unless the person waits on this request. False when the pace
+/// would outlast the run's budget.
+pub(crate) fn paced(pacer: &Pacer) -> bool {
+    interactive() || pacer.wait(current_deadline(), &key_safe_http::CancellationToken::active())
 }
 
 fn fetch(path: &str, query: &[(&str, &str)], options: &Options, attempts: usize) -> Result<Json, Fail> {
     if let Some(dir) = fixtures() {
         return fixture(&dir, path, query);
     }
-    static LAST: Mutex<Option<Instant>> = Mutex::new(None);
     let send = |path: &str, query: &[(&str, &str)], mailto: &str, key: Option<&str>| {
-        {
-            let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
-            if let Some(wait) = last.and_then(|l| PACE.checked_sub(l.elapsed())) {
-                thread::sleep(wait);
-            }
-            *last = Some(Instant::now());
+        if !paced(&OPENALEX_PACE) {
+            return Err("OpenAlex: the run's time is up".to_string());
         }
         // The same OpenAlex requests as web search (base URL, polite pool, key, transport),
         // through the host's `web.openalex` seam.
@@ -394,7 +432,8 @@ fn attempt(send: &Request<'_>, sleep: &dyn Fn(Duration), path: &str, query: &[(&
             },
             Err(error) => redact(&error, key),
         };
-        if n + 1 == attempts {
+        // The last attempt, or a wait that would outlast the run's budget: busy, try later.
+        if n + 1 == attempts || !may_sleep(delay) {
             return Err((Fail::Busy(busy), true));
         }
         sleep(delay);
@@ -674,15 +713,11 @@ fn crossref_search(title: &str, options: &Options) -> Result<Vec<Json>, Fail> {
             .unwrap_or_default();
         return Ok(items.into_iter().filter(|i| i["title"][0].as_str().is_some_and(|t| title_similarity(t, title) >= 0.6)).take(5).collect());
     }
-    static LAST: Mutex<Option<Instant>> = Mutex::new(None);
     let mut delay = Duration::from_secs(2);
-    for attempt in 0..3 {
-        {
-            let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
-            if let Some(wait) = last.and_then(|l| CROSSREF_PACE.checked_sub(l.elapsed())) {
-                thread::sleep(wait);
-            }
-            *last = Some(Instant::now());
+    let attempts = if interactive() { 1 } else { 3 };
+    for attempt in 0..attempts {
+        if !paced(&CROSSREF_SEARCH_PACE) {
+            return Err(Fail::Busy("Crossref: the run's time is up".into()));
         }
         let busy = match key_reference::crossref_get("works", &query, Some(&options.mailto)) {
             Ok(response) => match response.status {
@@ -699,7 +734,7 @@ fn crossref_search(title: &str, options: &Options) -> Result<Vec<Json>, Fail> {
             },
             Err(error) => error,
         };
-        if attempt == 2 {
+        if attempt + 1 == attempts || !may_sleep(delay) {
             return Err(Fail::Busy(busy));
         }
         thread::sleep(delay);
@@ -1000,7 +1035,7 @@ fn refresh_later(store: Store, kind: String, id: String, path: String, query: Ve
         // The page that asked is open: its counts are foreground work.
         key_store::priority::set_thread_class(key_store::priority::Class::Foreground);
         let query: Vec<(&str, &str)> = query.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
-        if let Ok(record) = get(&path, &query, &options) {
+        if let Ok(record) = with_priority(Priority::High, || get(&path, &query, &options)) {
             let _ = match kind.as_str() {
                 "person" => store.apply_openalex_author(&id, &record),
                 "venue" => store.apply_openalex_venue(&id, &record),
@@ -1124,6 +1159,48 @@ mod tests {
         assert_eq!((usage["requests"].as_u64(), usage["failures"].as_u64(), usage["invalid"].as_bool()), (Some(2), Some(1), Some(true)));
         assert!(!usage.to_string().contains("sk-test-1234"));
         assert_eq!(redact("GET https://api.openalex.org/works?api_key=sk-test-1234 failed", Some("sk-test-1234")), "GET https://api.openalex.org/works?api_key=•••• failed");
+    }
+
+    /// The run's budget holds inside a request: a Retry-After that would outlast it is not
+    /// slept, the source is busy at once (and tried again later).
+    #[test]
+    fn a_retry_wait_never_outlasts_the_runs_budget() {
+        let recorded = Recorded::new(&[(429, LIMITED), (200, WORK)]);
+        let send = |p: &str, q: &[(&str, &str)], m: &str, k: Option<&str>| {
+            let mut answer = recorded.send(p, q, m, k);
+            if let Ok(response) = &mut answer {
+                response.retry_after = Some(Duration::from_secs(60));
+            }
+            answer
+        };
+        let slept = std::cell::Cell::new(Duration::ZERO);
+        let sleep = |d: Duration| slept.set(slept.get() + d);
+        let plain = Options { api_key: None, ..keyed(false) };
+        let fail = with_deadline(Instant::now() + Duration::from_secs(2), || fetch_with(&send, &sleep, "works/W1", &[], &plain, 3)).unwrap_err();
+        assert!(matches!(fail, Fail::Busy(_)));
+        assert_eq!(slept.get(), Duration::ZERO, "nothing slept past the deadline");
+        assert_eq!(recorded.keys.borrow().len(), 1);
+        // Without a deadline the same answer is waited out (the background job's own retries).
+        let recorded = Recorded::new(&[(429, LIMITED), (200, WORK)]);
+        let send = |p: &str, q: &[(&str, &str)], m: &str, k: Option<&str>| recorded.send(p, q, m, k);
+        fetch_with(&send, &sleep, "works/W1", &[], &plain, 3).unwrap();
+        assert_eq!(slept.get(), Duration::from_secs(1));
+        assert!(run_deadline(Instant::now()) > Instant::now() + RUN_BUDGET);
+    }
+
+    /// Something the person waits on runs at interactive priority: one attempt, no pace.
+    #[test]
+    fn interactive_requests_skip_the_jobs_pace_and_retries() {
+        // A pacer whose next slot is far away: background work waits (or gives up before the
+        // deadline), the person's request does not wait at all.
+        let pacer = Pacer::new(Duration::from_secs(30));
+        pacer.reserve();
+        let started = Instant::now();
+        assert!(with_priority(Priority::Interactive, || paced(&pacer)));
+        assert!(started.elapsed() < Duration::from_millis(50));
+        assert!(!with_priority(Priority::Background, || with_deadline(Instant::now() + Duration::from_millis(50), || paced(&pacer))));
+        assert!(with_priority(Priority::Interactive, interactive));
+        assert!(!interactive());
     }
 
     fn input(value: Json) -> SourceInput {
