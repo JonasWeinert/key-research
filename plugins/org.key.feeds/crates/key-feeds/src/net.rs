@@ -73,12 +73,15 @@ pub fn feed_get(url: &Url, headers: &[(&str, &str)], cancel: &CancellationToken)
     let host = url.host_str().ok_or_else(|| SendError::Failed("The address has no host".into()))?;
     let rules = FEED_TYPES.iter().filter_map(|t| ContentTypeRule::exact(*t).ok()).chain(ContentTypeRule::structured_suffix("xml").ok());
     let types = ContentTypePolicy::new(rules, true).map_err(failed)?;
+    // One client per feed's hosts, shared by every refresh (connections reused, limits held
+    // across refreshes); a busy client queues a request briefly rather than failing it.
     let limits = HttpLimits {
         max_response_bytes: MAX_BYTES,
         max_redirects: 5,
-        max_concurrent: 1,
+        max_concurrent: 2,
         request_timeout: TIMEOUT,
-        rate: RateLimit::new(30, Duration::from_secs(60)).map_err(failed)?,
+        rate: RateLimit::new(120, Duration::from_secs(60)).map_err(failed)?,
+        queue_timeout: TIMEOUT,
         ..HttpLimits::default()
     };
     let mut hosts = vec![host.to_string()];
@@ -91,7 +94,7 @@ pub fn feed_get(url: &Url, headers: &[(&str, &str)], cancel: &CancellationToken)
         for (name, value) in headers {
             request = request.with_header(*name, *value).map_err(failed)?;
         }
-        match SafeHttpClient::new(policy).execute(request, cancel) {
+        match SafeHttpClient::shared("feeds", policy).execute(request, cancel) {
             Ok(response) => break response,
             Err(HttpError::HostDenied(next)) if hosts.len() < 4 && !hosts.contains(&next) => hosts.push(next),
             Err(error) => return Err(failed(error)),
