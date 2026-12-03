@@ -139,7 +139,6 @@ interface %agent {
     use types.{json, action-error};
 
     record %archive-params {
-        %workspace-id: string,
         %id: string,
         %archived: bool,
     }
@@ -149,7 +148,6 @@ interface %agent {
     %archive: func(params: %archive-params) -> result<json, action-error>;
 
     record %configure-params {
-        %workspace-id: string,
         %id: string,
         %model: option<string>,
         %access: option<string>,
@@ -160,7 +158,6 @@ interface %agent {
     %configure: func(params: %configure-params) -> result<json, action-error>;
 
     record %context-params {
-        %workspace-id: string,
         %id: string,
         %revision: f64,
         %context: json,
@@ -171,7 +168,6 @@ interface %agent {
     %context: func(params: %context-params) -> result<json, action-error>;
 
     record %create-params {
-        %workspace-id: string,
         %title: option<string>,
         %provider: string,
         %access: string,
@@ -186,7 +182,6 @@ interface %agent {
     %create: func(params: %create-params) -> result<json, action-error>;
 
     record %delete-params {
-        %workspace-id: string,
         %id: string,
     }
 
@@ -195,7 +190,6 @@ interface %agent {
     %delete: func(params: %delete-params) -> result<json, action-error>;
 
     record %install-help-params {
-        %workspace-id: string,
         %url: string,
     }
 
@@ -203,7 +197,6 @@ interface %agent {
     %install-help: func(params: %install-help-params) -> result<json, action-error>;
 
     record %interrupt-params {
-        %workspace-id: string,
         %id: string,
     }
 
@@ -212,7 +205,6 @@ interface %agent {
     %interrupt: func(params: %interrupt-params) -> result<json, action-error>;
 
     record %open-link-params {
-        %workspace-id: string,
         %url: string,
     }
 
@@ -227,15 +219,10 @@ interface %agent {
     /// Open the agent window on a workspace, at a thread.
     %open-window: func(params: %open-window-params) -> result<json, action-error>;
 
-    record %providers-params {
-        %workspace-id: string,
-    }
-
     /// The coding agents Key found on this Mac (Codex, Claude Code, ACP), with version, path or the problem and a setup guide.
-    %providers: func(params: %providers-params) -> result<json, action-error>;
+    %providers: func() -> result<json, action-error>;
 
     record %rename-params {
-        %workspace-id: string,
         %id: string,
         %title: string,
     }
@@ -245,7 +232,6 @@ interface %agent {
     %rename: func(params: %rename-params) -> result<json, action-error>;
 
     record %respond-params {
-        %workspace-id: string,
         %id: string,
         %request-id: string,
         %decision: string,
@@ -258,7 +244,6 @@ interface %agent {
     %respond: func(params: %respond-params) -> result<json, action-error>;
 
     record %send-params {
-        %workspace-id: string,
         %id: string,
         %message: string,
     }
@@ -268,19 +253,14 @@ interface %agent {
     %send: func(params: %send-params) -> result<json, action-error>;
 
     record %thread-params {
-        %workspace-id: string,
         %id: string,
     }
 
     /// One thread's session, stored conversation and whether a turn is running.
     %thread: func(params: %thread-params) -> result<json, action-error>;
 
-    record %threads-params {
-        %workspace-id: string,
-    }
-
     /// Every agent thread with its title, provider, status and recency.
-    %threads: func(params: %threads-params) -> result<json, action-error>;
+    %threads: func() -> result<json, action-error>;
 }
 
 interface %ai {
@@ -482,7 +462,6 @@ interface %browser-bridge {
     use types.{json, action-error};
 
     record %pair-params {
-        %workspace-id: string,
         %browser: string,
     }
 
@@ -491,22 +470,16 @@ interface %browser-bridge {
     %pair: func(params: %pair-params) -> result<json, action-error>;
 
     record %show-params {
-        %workspace-id: string,
         %job-id: string,
     }
 
     /// Bring the tab a PDF fetch waits in (a sign-in, a check) and its browser to the front.
     %show: func(params: %show-params) -> result<json, action-error>;
 
-    record %status-params {
-        %workspace-id: string,
-    }
-
     /// Whether Key listens for the extension, the paired browsers (connected, their extension's version, whether they download PDFs themselves) and the browsers on this Mac that could be paired.
-    %status: func(params: %status-params) -> result<json, action-error>;
+    %status: func() -> result<json, action-error>;
 
     record %unpair-params {
-        %workspace-id: string,
         %browser: string,
     }
 
