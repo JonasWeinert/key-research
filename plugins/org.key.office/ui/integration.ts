@@ -21,6 +21,7 @@ import { SHOW_DOCUMENT_INFO } from "./editors";
 import { getSpelling, openSpellingSettings, setSpelling } from "../../../apps/key-office/apps/key/src/renderer/spelling/client";
 import { cleanEntries } from "../../../apps/key-office/apps/key/src/shared/spelling";
 import { shellUi } from "../../../apps/key-office/apps/key/src/renderer/actions-shell";
+import { reportUserBusy } from "../../../apps/key-office/apps/key/src/renderer/user-busy";
 
 /** What the editor asks the citation finder (DocumentPane shows Key's CiteFinder). The document's
  *  style and language, when the editor passes them, are the preview's. */
@@ -293,6 +294,8 @@ export function hostIntegration(context: IntegrationContext): HostIntegration {
     // editors' Proofing options, AutoCorrect Options and Custom Dictionary open Key Settings.
     proofing,
     notify: (message) => toast(message),
+    // Typing and scrolling in a document hold every workspace's background work back.
+    userBusy: reportUserBusy,
     // File › Open and New from the editor's backstage open a tab of their own, and so does a
     // document a command made (Labels, Envelopes, Merge, Compare into a new document): the
     // engine has it open already, unsaved, and it saves itself as a new document does.

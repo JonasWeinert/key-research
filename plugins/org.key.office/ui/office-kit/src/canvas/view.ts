@@ -238,6 +238,8 @@ export class CanvasView {
 
   /** Sends an op through the ordered input queue. */
   send<R>(op: Op<R>): void {
+    // Typing, clicking, dragging: the host's background work gives way (throttled by the host).
+    this.editor.host.userBusy?.();
     this.queue.push(op);
   }
 
@@ -1096,6 +1098,7 @@ export class CanvasView {
 
   // ── scrolling and zoom ──────────────────────────────────────────────
   private onScroll = () => {
+    this.editor.host.userBusy?.();
     this.dirty.overlay = true;
     this.hideTooltip();
     this.schedule();
@@ -1110,6 +1113,7 @@ export class CanvasView {
 
   /** ⌘-scroll and pinch (ctrl+wheel in Chromium) zoom: scaled at once on the compositor, laid out when it settles. */
   private onWheel = (e: WheelEvent) => {
+    this.editor.host.userBusy?.();
     if (!e.ctrlKey && !e.metaKey) return;
     e.preventDefault();
     const current = this.gesture?.target ?? this.zoom;

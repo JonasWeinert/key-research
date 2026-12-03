@@ -39,6 +39,7 @@ import {
 } from "./database-view-model";
 import "./database-view.css";
 import { ContextMenu } from "./context-menu";
+import { reportUserBusy } from "./user-busy";
 // The shell's menu at a point (context-menu.tsx), still reachable here for existing callers.
 export { ContextMenu };
 import { rangeGroupKey, rangeLayout, type RangeGroup } from "./database-range-model";
@@ -637,6 +638,8 @@ function DatabaseViewInner<T>(
       aria-label={label}
       aria-multiselectable
       onKeyDown={event => {
+        // Moving through rows or typing in a cell: background work gives way (throttled).
+        reportUserBusy();
         if (event.defaultPrevented || isEditable(event.target) || event.metaKey || event.ctrlKey || event.altKey) return;
         const row = (event.target as HTMLElement).closest<HTMLElement>("[data-navigation-index]");
         const current = row ? Number(row.dataset.navigationIndex) : keyboardRow.current;
@@ -652,7 +655,10 @@ function DatabaseViewInner<T>(
       }}
       data-layout={layout}
       // Scrolled sideways: the pinned columns draw their edge over what passes under them.
-      onScroll={(event) => event.currentTarget.toggleAttribute("data-scrolled-x", event.currentTarget.scrollLeft > 0)}
+      onScroll={(event) => {
+        reportUserBusy();
+        event.currentTarget.toggleAttribute("data-scrolled-x", event.currentTarget.scrollLeft > 0);
+      }}
     >
       {!rowCount && empty && !(range && (table || (layout === "list" && managedListRows))) ? (
         empty
