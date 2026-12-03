@@ -12,7 +12,7 @@ mod engine;
 mod layout;
 mod process;
 
-use engine::{NativePdfService, Reply, Request};
+use engine::{Lane, NativePdfService, Reply, Request};
 use key_plugin::{Host, Instance, Payload, arg, serde_json, serde_json::Value as Json};
 use key_store::pdf::{EngineReply, EngineRequest, encode_reply};
 use std::{path::PathBuf, sync::Arc};
@@ -64,17 +64,22 @@ impl Pdf {
         Ok(Arc::new(Pdf { service: NativePdfService::start() }))
     }
 
+    /// `pdf_engine`: the indexer, the reference worker, the reader's companion. Each request
+    /// takes the lane of the thread that asks (`Lane::of_current_thread`): the reader's pages
+    /// and finds go before background work in the engine's one queue.
     fn engine(&self, request: EngineRequest, input: &[u8]) -> Result<EngineReply, String> {
         let bytes = || input.to_vec();
+        let lane = Lane::of_current_thread();
+        let service = &self.service;
         let reply = match request {
-            EngineRequest::Preprocess { id } => self.service.request(|reply| Request::Preprocess { id, bytes: bytes(), reply })?,
-            EngineRequest::OpenFile { id, path } => self.service.request(|reply| Request::OpenFile { id, path, reply })?,
-            EngineRequest::OpenBytes { id } => self.service.request(|reply| Request::OpenBytes { id, bytes: bytes(), reply })?,
-            EngineRequest::Text { id, page } => self.service.request(|reply| Request::Text { id, page, reply })?,
-            EngineRequest::Search { id, query } => self.service.request(|reply| Request::Search { id, query, reply })?,
+            EngineRequest::Preprocess { id } => service.request_in(lane, |reply| Request::Preprocess { id, bytes: bytes(), reply })?,
+            EngineRequest::OpenFile { id, path } => service.request_in(lane, |reply| Request::OpenFile { id, path, reply })?,
+            EngineRequest::OpenBytes { id } => service.request_in(lane, |reply| Request::OpenBytes { id, bytes: bytes(), reply })?,
+            EngineRequest::Text { id, page } => service.request_in(lane, |reply| Request::Text { id, page, reply })?,
+            EngineRequest::Search { id, query } => service.search(lane, id, query)?,
             EngineRequest::SearchPages { pages, query } => return engine::search_pages(&pages, &query).map(EngineReply::Search),
-            EngineRequest::Hibernate { id } => self.service.request(|reply| Request::Hibernate { id, reply })?,
-            EngineRequest::Close { id } => self.service.request(|reply| Request::Close { id, reply })?,
+            EngineRequest::Hibernate { id } => service.request_in(lane, |reply| Request::Hibernate { id, reply })?,
+            EngineRequest::Close { id } => service.request_in(lane, |reply| Request::Close { id, reply })?,
         };
         Ok(match reply {
             Reply::Preprocessing(analysis) => EngineReply::Preprocessing(analysis),
@@ -134,7 +139,8 @@ impl Pdf {
             }
             "native_search" => {
                 let (id, query): (String, String) = (arg(args, "id")?, arg(args, "query")?);
-                match self.service.request(|reply| Request::Search { id, query, reply })? {
+                // The reader's find: a newer one (or `$supersede`) cancels it between pages.
+                match self.service.search(Lane::Reader, id, query)? {
                     Reply::Search(results) => value(serde_json::to_value(results)),
                     _ => Err(unexpected("search")),
                 }

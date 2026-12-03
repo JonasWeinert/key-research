@@ -1,6 +1,12 @@
 //! The PDF engine: PDFium in a supervised helper process (process.rs), each open document's
 //! session, rendering, text, search and the paper analysis. Moved from the desktop host's
 //! backend.rs; the host reaches it only through `pdf_engine` (key_store::pdf).
+//!
+//! One PDFium owner serves everyone, so its queue has two lanes ([`RequestQueue`]): the
+//! reader's requests (its pages, text and find) go before background work (the indexer, the
+//! reference worker), which still moves: a background request that has waited
+//! [`BACKGROUND_AGING`] goes next. A find in a document stops when a newer one in the same
+//! document arrives, or when the reader's request is superseded (`$supersede`), between pages.
 use crate::process;
 use key_pdf_core::{
     PdfLink, PdfLinkTarget, PixelRect, RasterSize, ScientificAnalysis, ScientificAnalyzer,
@@ -20,11 +26,12 @@ use std::{
     io::BufWriter,
     path::{Path, PathBuf},
     sync::{
-        Arc, Mutex,
-        mpsc::{self, Receiver, Sender},
+        Arc, Condvar, Mutex,
+        atomic::{AtomicU64, Ordering},
+        mpsc::{self, Sender},
     },
     thread,
-    time::Instant,
+    time::{Duration, Instant},
 };
 
 pub(crate) fn bounds(value: TextBounds) -> BoundsDto {
@@ -73,8 +80,14 @@ pub(crate) enum Request {
         reply: Sender<Result<Reply, String>>,
     },
     Search {
+        /// Cancellation's id in the helper process (render ids and these never meet: search
+        /// ids carry bit 62).
+        #[serde(default)]
+        request_id: u64,
         id: String,
         query: String,
+        #[serde(skip)]
+        cancellation: CancellationSource,
         #[serde(skip, default = "process::discard_reply")]
         reply: Sender<Result<Reply, String>>,
     },
@@ -110,16 +123,125 @@ pub(crate) struct NativeDocument {
     text_cache_limit: usize,
 }
 
+/// Who is asking: the reader (its pages, text and find, and a user action) or background work.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Lane {
+    Reader,
+    Background,
+}
+
+impl Lane {
+    /// The lane of a `pdf_engine` request, by the asking thread's class: a user action or the
+    /// focused view (the reader's companion, reading mode) is the reader's; on-screen rows and
+    /// background work (the indexer, which asks at visible at best) are background.
+    pub(crate) fn of_current_thread() -> Self {
+        if key_store::priority::current() <= key_store::priority::Class::Foreground { Lane::Reader } else { Lane::Background }
+    }
+}
+
+/// Requests waiting per lane before a sender waits (as the channel's bound was).
+const LANE_CAPACITY: usize = 32;
+/// A background request waiting this long goes before the reader's next one, so a long
+/// stretch of scrolling never stops indexing.
+pub(crate) const BACKGROUND_AGING: Duration = Duration::from_millis(1_000);
+
+#[derive(Default)]
+struct Lanes {
+    reader: VecDeque<Request>,
+    background: VecDeque<(Instant, Request)>,
+    closed: bool,
+}
+
+/// The PDFium owner's queue: two lanes, the reader's first (see the module's note).
+#[derive(Default)]
+pub(crate) struct RequestQueue {
+    lanes: Mutex<Lanes>,
+    ready: Condvar,
+    space: Condvar,
+}
+
+impl RequestQueue {
+    /// Queues `request`, waiting while its lane is full; false once the queue is closed.
+    pub(crate) fn push(&self, lane: Lane, request: Request) -> bool {
+        let mut lanes = self.lanes.lock().unwrap_or_else(|e| e.into_inner());
+        loop {
+            if lanes.closed {
+                return false;
+            }
+            let length = match lane {
+                Lane::Reader => lanes.reader.len(),
+                Lane::Background => lanes.background.len(),
+            };
+            if length < LANE_CAPACITY {
+                break;
+            }
+            lanes = self.space.wait(lanes).unwrap_or_else(|e| e.into_inner());
+        }
+        match lane {
+            Lane::Reader => lanes.reader.push_back(request),
+            Lane::Background => lanes.background.push_back((Instant::now(), request)),
+        }
+        drop(lanes);
+        self.ready.notify_one();
+        true
+    }
+
+    /// The next request: the reader's first, unless background work has waited
+    /// [`BACKGROUND_AGING`]; `None` once closed and empty.
+    pub(crate) fn pop(&self) -> Option<Request> {
+        let mut lanes = self.lanes.lock().unwrap_or_else(|e| e.into_inner());
+        loop {
+            let aged = lanes.background.front().is_some_and(|(at, _)| at.elapsed() >= BACKGROUND_AGING);
+            let next = if aged || lanes.reader.is_empty() { lanes.background.pop_front().map(|(_, r)| r) } else { lanes.reader.pop_front() };
+            if let Some(request) = next {
+                drop(lanes);
+                self.space.notify_all();
+                return Some(request);
+            }
+            if lanes.closed {
+                return None;
+            }
+            lanes = self.ready.wait(lanes).unwrap_or_else(|e| e.into_inner());
+        }
+    }
+
+    pub(crate) fn close(&self) {
+        self.lanes.lock().unwrap_or_else(|e| e.into_inner()).closed = true;
+        self.ready.notify_all();
+        self.space.notify_all();
+    }
+
+    /// The requests as they come, until the queue closes.
+    pub(crate) fn drain(self: Arc<Self>) -> impl Iterator<Item = Request> {
+        std::iter::from_fn(move || self.pop())
+    }
+}
+
+/// Closes the queue when the last handle on the service goes, so its owner thread ends.
+struct QueueHandle(Arc<RequestQueue>);
+
+impl Drop for QueueHandle {
+    fn drop(&mut self) {
+        self.0.close();
+    }
+}
+
+/// Ids for finds' cancellations in the helper process (bit 62 set: never a render's).
+static SEARCH_IDS: AtomicU64 = AtomicU64::new(1 << 62);
+
 #[derive(Clone)]
 pub(crate) struct NativePdfService {
-    sender: mpsc::SyncSender<Request>,
+    queue: Arc<QueueHandle>,
     process_input: process::ProcessInput,
     render_cancellations: Arc<Mutex<HashMap<u64, CancellationSource>>>,
+    /// The find running or waiting per document; a newer one cancels it.
+    searches: Arc<Mutex<HashMap<String, (u64, CancellationSource)>>>,
 }
 
 impl NativePdfService {
     pub(crate) fn start() -> Self {
-        let (sender, receiver) = mpsc::sync_channel(32);
+        let queue = Arc::new(RequestQueue::default());
+        let receiver = queue.clone().drain();
         let process_input = Arc::new(Mutex::new(None));
         let worker_input = process_input.clone();
         let render_cancellations = Arc::new(Mutex::new(HashMap::new()));
@@ -138,23 +260,69 @@ impl NativePdfService {
             })
             .expect("failed to start the PDFium owner thread");
         Self {
-            sender,
+            queue: Arc::new(QueueHandle(queue)),
             process_input,
             render_cancellations,
+            searches: Arc::default(),
         }
     }
 
+    /// A request in the reader's lane (the reader's own commands).
     pub(crate) fn request(
         &self,
         make: impl FnOnce(Sender<Result<Reply, String>>) -> Request,
     ) -> Result<Reply, String> {
+        self.request_in(Lane::Reader, make)
+    }
+
+    pub(crate) fn request_in(
+        &self,
+        lane: Lane,
+        make: impl FnOnce(Sender<Result<Reply, String>>) -> Request,
+    ) -> Result<Reply, String> {
         let (reply, receiver) = mpsc::channel();
-        self.sender
-            .send(make(reply))
-            .map_err(|_| "native PDFium owner is unavailable".to_owned())?;
+        if !self.queue.0.push(lane, make(reply)) {
+            return Err("native PDFium owner is unavailable".to_owned());
+        }
         receiver
             .recv()
             .map_err(|_| "native PDFium owner dropped its reply".to_owned())?
+    }
+
+    /// Finds `query` in document `id`. A newer find in the same document cancels this one, and
+    /// so does the asking request being superseded (key_store::cancel: the reader's
+    /// `$supersede`): it stops between pages, or before it starts if it still waits.
+    pub(crate) fn search(&self, lane: Lane, id: String, query: String) -> Result<Reply, String> {
+        let request_id = SEARCH_IDS.fetch_add(1, Ordering::Relaxed);
+        let cancellation = CancellationSource::new();
+        let older = self.searches.lock().unwrap_or_else(|e| e.into_inner()).insert(id.clone(), (request_id, cancellation.clone()));
+        if let Some((older_id, older)) = older {
+            older.cancel();
+            process::cancel(&self.process_input, older_id);
+        }
+        let (reply, receiver) = mpsc::channel();
+        let request = Request::Search { request_id, id: id.clone(), query, cancellation: cancellation.clone(), reply };
+        let result = if self.queue.0.push(lane, request) {
+            loop {
+                match receiver.recv_timeout(Duration::from_millis(20)) {
+                    Ok(result) => break result,
+                    Err(mpsc::RecvTimeoutError::Disconnected) => break Err("native PDFium owner dropped its reply".to_owned()),
+                    Err(mpsc::RecvTimeoutError::Timeout) if key_store::cancel::requested() => {
+                        cancellation.cancel();
+                        process::cancel(&self.process_input, request_id);
+                        break Err(key_store::cancel::SUPERSEDED.to_owned());
+                    }
+                    Err(mpsc::RecvTimeoutError::Timeout) => {}
+                }
+            }
+        } else {
+            Err("native PDFium owner is unavailable".to_owned())
+        };
+        let mut searches = self.searches.lock().unwrap_or_else(|e| e.into_inner());
+        if searches.get(&id).is_some_and(|(current, _)| *current == request_id) {
+            searches.remove(&id);
+        }
+        result
     }
 
     pub(crate) fn render_cancellation(&self, request_id: u64) -> CancellationSource {
@@ -193,10 +361,10 @@ pub(crate) fn pdfium_config() -> PdfiumLibraryConfig {
     PdfiumLibraryConfig::new(candidates).with_system_fallback(true)
 }
 
-pub(crate) fn run_pdfium_owner(receiver: Receiver<Request>) {
+pub(crate) fn run_pdfium_owner(requests: impl IntoIterator<Item = Request>) {
     let mut engine = PdfiumEngine::new(pdfium_config());
     let mut documents: HashMap<String, NativeDocument> = HashMap::new();
-    while let Ok(request) = receiver.recv() {
+    for request in requests {
         match request {
             Request::Preprocess { id, bytes, reply } => {
                 let started = Instant::now();
@@ -278,12 +446,16 @@ pub(crate) fn run_pdfium_owner(receiver: Receiver<Request>) {
                     .map(Reply::Text);
                 let _ = reply.send(result);
             }
-            Request::Search { id, query, reply } => {
-                let result = documents
-                    .get_mut(&id)
-                    .ok_or_else(|| format!("document {id} is not open"))
-                    .and_then(|document| search(document, &query))
-                    .map(Reply::Search);
+            Request::Search { id, query, cancellation, reply, .. } => {
+                let result = if cancellation.is_cancelled() {
+                    Err(SEARCH_CANCELLED.to_owned())
+                } else {
+                    documents
+                        .get_mut(&id)
+                        .ok_or_else(|| format!("document {id} is not open"))
+                        .and_then(|document| search(document, &query, &cancellation.token()))
+                        .map(Reply::Search)
+                };
                 let _ = reply.send(result);
             }
             Request::Hibernate { id, reply } => {
@@ -581,20 +753,26 @@ pub(crate) fn text_page(document: &mut NativeDocument, page: usize) -> Result<Te
     })
 }
 
-pub(crate) fn search(document: &mut NativeDocument, query: &str) -> Result<Vec<SearchMatchDto>, String> {
+/// What a find a newer one replaced answers.
+pub(crate) const SEARCH_CANCELLED: &str = "search was cancelled";
+
+pub(crate) fn search(document: &mut NativeDocument, query: &str, cancellation: &CancellationToken) -> Result<Vec<SearchMatchDto>, String> {
     let query = SearchQuery::new(query).map_err(|error| error.to_string())?;
     let page_count = document.page_count;
     let mut output = Vec::new();
     for page in 0..page_count {
+        if cancellation.is_cancelled() {
+            return Err(SEARCH_CANCELLED.to_owned());
+        }
         let remaining = 20_000usize.saturating_sub(output.len());
         if remaining == 0 {
             break;
         }
         let layer = ensure_text(document, page)?;
         let SearchPageOutcome::Complete(results) =
-            search_page(page, layer.as_slice(), &query, remaining, || false)
+            search_page(page, layer.as_slice(), &query, remaining, || cancellation.is_cancelled())
         else {
-            return Err("search was cancelled".to_owned());
+            return Err(SEARCH_CANCELLED.to_owned());
         };
         output.extend(results.matches.into_iter().map(|result| SearchMatchDto {
             page: result.id.page,
@@ -698,4 +876,135 @@ pub(crate) fn search_pages(pages: &[TextPageDto], query: &str) -> Result<Vec<Sea
         }));
     }
     Ok(output)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn text(id: &str) -> Request {
+        Request::Text { id: id.into(), page: 0, reply: process::discard_reply() }
+    }
+
+    fn order(queue: &RequestQueue, n: usize) -> Vec<String> {
+        (0..n)
+            .map(|_| match queue.pop().unwrap() {
+                Request::Text { id, .. } => id,
+                _ => unreachable!(),
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_readers_requests_go_before_the_indexers() {
+        let queue = RequestQueue::default();
+        queue.push(Lane::Background, text("index 1"));
+        queue.push(Lane::Background, text("index 2"));
+        queue.push(Lane::Reader, text("reader 1"));
+        queue.push(Lane::Reader, text("reader 2"));
+        assert_eq!(order(&queue, 4), ["reader 1", "reader 2", "index 1", "index 2"]);
+        // Background work that has waited goes next, so scrolling never stops indexing.
+        queue.push(Lane::Background, text("index 3"));
+        std::thread::sleep(BACKGROUND_AGING + Duration::from_millis(20));
+        queue.push(Lane::Reader, text("reader 3"));
+        assert_eq!(order(&queue, 2), ["index 3", "reader 3"]);
+        // Closed: what is queued still runs, then the owner ends.
+        queue.push(Lane::Reader, text("last"));
+        queue.close();
+        assert!(!queue.push(Lane::Reader, text("refused")));
+        assert_eq!(order(&queue, 1), ["last"]);
+        assert!(queue.pop().is_none());
+    }
+
+    #[test]
+    fn the_indexer_asks_in_the_background_lane_and_a_user_action_in_the_readers() {
+        use key_store::priority::{Class, with_class};
+        assert_eq!(with_class(Class::Interactive, Lane::of_current_thread), Lane::Reader);
+        assert_eq!(with_class(Class::Foreground, Lane::of_current_thread), Lane::Reader);
+        assert_eq!(with_class(Class::Visible, Lane::of_current_thread), Lane::Background);
+        assert_eq!(with_class(Class::Background, Lane::of_current_thread), Lane::Background);
+    }
+
+    /// A service whose PDFium owner (in this process) starts only when the test says.
+    fn held_service() -> (NativePdfService, Arc<RequestQueue>) {
+        let queue = Arc::new(RequestQueue::default());
+        let service = NativePdfService {
+            queue: Arc::new(QueueHandle(queue.clone())),
+            process_input: Arc::new(Mutex::new(None)),
+            render_cancellations: Arc::default(),
+            searches: Arc::default(),
+        };
+        (service, queue)
+    }
+
+    fn queued(queue: &RequestQueue) -> usize {
+        let lanes = queue.lanes.lock().unwrap();
+        lanes.reader.len() + lanes.background.len()
+    }
+
+    fn wait_for(queue: &RequestQueue, n: usize) {
+        let started = Instant::now();
+        while queued(queue) < n {
+            assert!(started.elapsed() < Duration::from_secs(5));
+            std::thread::sleep(Duration::from_millis(2));
+        }
+    }
+
+    /// PDFium is used from one thread at a time in this process (as its owner thread does).
+    static PDFIUM: Mutex<()> = Mutex::new(());
+
+    fn fixture() -> PathBuf {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../../tests/fixtures/PUBMED_16226083.pdf")
+    }
+
+    #[test]
+    fn a_newer_find_cancels_the_older_one_and_a_superseded_find_stops() {
+        let _pdfium = PDFIUM.lock().unwrap_or_else(|e| e.into_inner());
+        let (service, queue) = held_service();
+        let open = {
+            let service = service.clone();
+            thread::spawn(move || service.request(|reply| Request::OpenFile { id: "doc".into(), path: fixture(), reply }))
+        };
+        wait_for(&queue, 1);
+        let older = {
+            let service = service.clone();
+            thread::spawn(move || service.search(Lane::Reader, "doc".into(), "the".into()))
+        };
+        wait_for(&queue, 2);
+        let newer = {
+            let service = service.clone();
+            thread::spawn(move || service.search(Lane::Reader, "doc".into(), "malaria".into()))
+        };
+        wait_for(&queue, 3);
+        // A find whose request the reader superseded ($supersede) answers at once.
+        let token = key_store::cancel::Token::new();
+        let superseded = {
+            let (service, token) = (service.clone(), token.clone());
+            thread::spawn(move || key_store::cancel::run(&token, || service.search(Lane::Reader, "other".into(), "x".into())))
+        };
+        wait_for(&queue, 4);
+        token.cancel();
+        assert_eq!(superseded.join().unwrap().err().as_deref(), Some(key_store::cancel::SUPERSEDED));
+        // The owner starts: the older find never runs, the newer one does.
+        let owner = thread::spawn({
+            let queue = queue.clone();
+            move || run_pdfium_owner(queue.drain())
+        });
+        assert!(matches!(open.join().unwrap(), Ok(Reply::Document(_))));
+        assert_eq!(older.join().unwrap().err().as_deref(), Some(SEARCH_CANCELLED));
+        assert!(matches!(newer.join().unwrap(), Ok(Reply::Search(_))));
+        drop(service);
+        owner.join().unwrap();
+    }
+
+    #[test]
+    fn a_find_stops_between_pages_once_cancelled() {
+        let _pdfium = PDFIUM.lock().unwrap_or_else(|e| e.into_inner());
+        let mut engine = PdfiumEngine::new(pdfium_config());
+        let (_, mut document, _) = open_document_source(&mut engine, "doc".into(), PdfiumDocumentSource::file(fixture())).unwrap();
+        let cancellation = CancellationSource::new();
+        assert!(!search(&mut document, "the", &cancellation.token()).unwrap().is_empty());
+        cancellation.cancel();
+        assert_eq!(search(&mut document, "the", &cancellation.token()).unwrap_err(), SEARCH_CANCELLED);
+    }
 }
