@@ -4,9 +4,12 @@
 // Each answer must be a PDF (its type, then its first bytes, `%PDF`); the first one is
 // attached to the source and indexed. When none is, the answer is the landing page for the
 // in-app browser, where a login or a captcha can be dealt with and the PDF captured.
+//
+// A Find PDF in flight can be stopped (a bulk Find PDF's Stop): `web_search_cancel` with the
+// request id `find-pdf:<source id>` (`request_id`) cancels its downloads at once.
 use super::http::{self, Base, SendError};
 use super::{Library, WebSearch, types::bare_doi};
-use key_safe_http::CancellationToken;
+use key_safe_http::{CancellationSource, CancellationToken};
 use serde::Serialize;
 use serde_json::{Value as Json, json};
 use std::path::PathBuf;
@@ -61,6 +64,10 @@ pub fn unpaywall_pdfs(body: &Json) -> (Vec<String>, Option<String>) {
 impl WebSearch {
     /// The places to try for this source, best first, and the page to open when none works.
     pub fn pdf_candidates(&self, source: &Json, email: Option<&str>) -> (Vec<Candidate>, Option<String>) {
+        self.pdf_candidates_until(source, email, &CancellationToken::active())
+    }
+
+    fn pdf_candidates_until(&self, source: &Json, email: Option<&str>, cancel: &CancellationToken) -> (Vec<Candidate>, Option<String>) {
         let mut out: Vec<Candidate> = Vec::new();
         // An open copy known only by its page: the PDF's own address goes first where the
         // site's addresses give it (org.key.metadata's `direct_pdf`), then the page as given.
@@ -96,7 +103,7 @@ impl WebSearch {
         if let (Some(doi), Some(email)) = (doi.as_deref(), email.filter(|e| e.contains('@'))) {
             let base = unpaywall_base();
             if let Ok(url) = base.url(&format!("v2/{doi}"), &[("email", email)]) {
-                if let Ok((body, _)) = http::json_of((self.transport)(&base, &url, &[], &CancellationToken::active()), "Unpaywall") {
+                if let Ok((body, _)) = http::json_of((self.transport)(&base, &url, &[], cancel), "Unpaywall") {
                     let (pdfs, page) = unpaywall_pdfs(&body);
                     for pdf in pdfs {
                         push(pdf, "unpaywall");
@@ -127,10 +134,10 @@ impl WebSearch {
     }
 
     /// One PDF, checked: its bytes when it is one, else why not (in words for the user).
-    pub fn fetch_pdf(&self, url: &str) -> Result<Vec<u8>, String> {
+    pub fn fetch_pdf(&self, url: &str, cancel: &CancellationToken) -> Result<Vec<u8>, String> {
         let parsed = url::Url::parse(url).map_err(|_| "Not a web address".to_string())?;
         let base = Base { url: url.to_string(), overridden: loopback_allowed() };
-        let response = match (self.transport)(&base, &parsed, &[("accept", "application/pdf,application/octet-stream;q=0.8")], &CancellationToken::active()) {
+        let response = match (self.transport)(&base, &parsed, &[("accept", "application/pdf,application/octet-stream;q=0.8")], cancel) {
             Ok(response) => response,
             Err(SendError::Timeout) => return Err("It took too long to answer".into()),
             Err(SendError::Cancelled) => return Err("Cancelled".into()),
@@ -158,7 +165,21 @@ impl WebSearch {
     }
 
     /// Finds a PDF for the source and attaches it; else says where a person could get one.
+    /// While it runs, `web_search_cancel` with [`request_id`]`(id)` stops it (an error,
+    /// "Cancelled"); nothing is attached then.
     pub fn find_pdf(&self, library: &dyn Library, id: &str, email: Option<&str>) -> Result<Json, String> {
+        let key = request_id(id);
+        let stop = CancellationSource::new();
+        self.running.lock().unwrap_or_else(|e| e.into_inner()).insert(key.clone(), stop.clone());
+        let result = self.find_pdf_until(library, id, email, &stop.token());
+        self.running.lock().unwrap_or_else(|e| e.into_inner()).remove(&key);
+        if stop.is_cancelled() {
+            return Err("Cancelled".into());
+        }
+        result
+    }
+
+    fn find_pdf_until(&self, library: &dyn Library, id: &str, email: Option<&str>, cancel: &CancellationToken) -> Result<Json, String> {
         let source = library.source(id)?;
         if source.is_null() {
             return Err("Source not found".into());
@@ -168,7 +189,10 @@ impl WebSearch {
             return Ok(json!({ "status": "hasFile", "source": source }));
         }
         let email = email.map(String::from).or_else(|| self.options().mailto);
-        let (found, tried, landing) = self.download_first(&source, email.as_deref());
+        let (found, tried, landing) = self.download_first(&source, email.as_deref(), cancel);
+        if cancel.is_cancelled() {
+            return Err("Cancelled".into());
+        }
         if let Some((bytes, candidate)) = found {
             let path = temp_pdf(&bytes)?;
             let attached = library.attach(id, &path);
@@ -185,11 +209,14 @@ impl WebSearch {
     }
 
     /// The first candidate that is a PDF, what was tried before it, and the landing page.
-    fn download_first(&self, source: &Json, email: Option<&str>) -> (Option<(Vec<u8>, Candidate)>, Vec<Tried>, Option<String>) {
-        let (candidates, landing) = self.pdf_candidates(source, email);
+    fn download_first(&self, source: &Json, email: Option<&str>, cancel: &CancellationToken) -> (Option<(Vec<u8>, Candidate)>, Vec<Tried>, Option<String>) {
+        let (candidates, landing) = self.pdf_candidates_until(source, email, cancel);
         let mut tried = Vec::new();
         for candidate in candidates {
-            match self.fetch_pdf(&candidate.url) {
+            if cancel.is_cancelled() {
+                break;
+            }
+            match self.fetch_pdf(&candidate.url, cancel) {
                 Ok(bytes) => return (Some((bytes, candidate)), tried, landing),
                 Err(reason) => tried.push(Tried { url: candidate.url, via: candidate.via, reason }),
             }
@@ -210,7 +237,7 @@ impl WebSearch {
             return Err("Nothing to look the PDF up by".into());
         }
         let email = email.map(String::from).or_else(|| self.options().mailto);
-        let (found, tried, landing) = self.download_first(&Json::Object(source), email.as_deref());
+        let (found, tried, landing) = self.download_first(&Json::Object(source), email.as_deref(), &CancellationToken::active());
         Ok(match (found, landing) {
             (Some((bytes, candidate)), _) => {
                 let path = temp_pdf(&bytes)?;
@@ -220,6 +247,12 @@ impl WebSearch {
             (None, None) => json!({ "status": "notFound", "tried": tried }),
         })
     }
+}
+
+/// The request id under which a running Find PDF for a source is cancelled with
+/// `web_search_cancel` (a bulk Find PDF's Stop).
+pub fn request_id(source_id: &str) -> String {
+    format!("find-pdf:{source_id}")
 }
 
 /// The source's file is a saved web page (a snapshot), not a PDF.
@@ -265,6 +298,34 @@ mod tests {
     }
 
     const PDF: &str = "%PDF-1.4\n1 0 obj << >> endobj\ntrailer << >>\n%%EOF";
+
+    #[test]
+    fn a_stopped_find_pdf_ends_its_download_and_attaches_nothing() {
+        use std::sync::Arc;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let asked = Arc::new(AtomicUsize::new(0));
+        let count = asked.clone();
+        // A download that only ends when it is cancelled (as the safe client's streaming does).
+        let slow: Box<http::Transport> = Box::new(move |_, _, _, cancel: &CancellationToken| {
+            count.fetch_add(1, Ordering::SeqCst);
+            while !cancel.is_cancelled() {
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            Err(SendError::Cancelled)
+        });
+        let web = Arc::new(WebSearch::with(Vec::new(), slow, Box::new(http::wait)));
+        let library = Arc::new(One(Mutex::new(json!({ "id": "s9", "title": "Slow", "oaUrl": "https://repo.example/a.pdf", "arxivId": "2101.00001" })), Mutex::default()));
+        let (w, l) = (web.clone(), library.clone());
+        let run = std::thread::spawn(move || w.find_pdf(&*l, "s9", None));
+        while asked.load(Ordering::SeqCst) == 0 {
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+        web.cancel(&request_id("s9"));
+        assert_eq!(run.join().unwrap().unwrap_err(), "Cancelled");
+        assert_eq!(asked.load(Ordering::SeqCst), 1, "the next candidate is not tried");
+        assert!(library.1.lock().unwrap().is_empty());
+        assert!(!web.running.lock().unwrap().contains_key(&request_id("s9")));
+    }
 
     #[test]
     fn reads_unpaywall_locations() {
