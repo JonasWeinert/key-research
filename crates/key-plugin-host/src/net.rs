@@ -8,10 +8,13 @@
 //! at most [`NetLimits::concurrent`] hops at once and [`NetLimits::per_minute`] a minute;
 //! bodies are bounded both ways. The person's cookies and credentials are never sent: those
 //! headers, and the ones the transport controls, are dropped.
+//!
+//! When a plugin stops (unloaded or turned off), [`NetService::stop`] cancels its hops in
+//! flight: a queued or streaming hop ends at once with `cancelled`, and later hops start afresh.
 use crate::bridge::CallError;
 use base64::Engine as _;
 use key_safe_http::{
-    CancellationToken, ContentTypePolicy, ExactHostAllowlist, HttpError, HttpLimits, HttpMethod, HttpPolicy, HttpRequest, HttpTransport, MonotonicClock, RateLimit,
+    CancellationSource, CancellationToken, ContentTypePolicy, ExactHostAllowlist, HttpError, HttpLimits, HttpMethod, HttpPolicy, HttpRequest, HttpTransport, MonotonicClock, RateLimit,
     ReqwestTransport, RequestHeader, Resolver, SafeHttpClient, SystemClock, SystemResolver,
 };
 use serde::Deserialize;
@@ -70,6 +73,8 @@ pub struct NetService {
     clock: Arc<dyn MonotonicClock>,
     limits: NetLimits,
     budgets: Mutex<BTreeMap<String, Budget>>,
+    /// Each plugin's cancel for its hops in flight; replaced once used.
+    stops: Mutex<BTreeMap<String, CancellationSource>>,
 }
 
 /// Request headers a plugin may not set: the person's credentials and what the transport owns.
@@ -90,6 +95,7 @@ fn http_error(error: HttpError, limits: &NetLimits) -> CallError {
         HttpError::Timeout(_) => fail("timed_out", format!("The request took longer than {} s", limits.timeout.as_secs())),
         HttpError::RateLimited { .. } | HttpError::ConcurrencyLimit { .. } => fail("rate_limited", error.to_string()),
         HttpError::InvalidRequest(_) | HttpError::InvalidUrl(_) | HttpError::RequestTooLarge { .. } => fail("invalid_params", error.to_string()),
+        HttpError::Cancelled => fail("cancelled", "The plugin stopped"),
         HttpError::ResponseTooLarge { .. } => fail("execution_failed", format!("The response is larger than {} MB", limits.response_bytes / (1024 * 1024))),
         other => fail("execution_failed", other.to_string()),
     }
@@ -122,7 +128,17 @@ impl NetService {
     }
 
     pub fn with_components(resolver: Arc<dyn Resolver>, transport: Arc<dyn HttpTransport>, clock: Arc<dyn MonotonicClock>, limits: NetLimits) -> Self {
-        Self { resolver, transport, clock, limits, budgets: Mutex::new(BTreeMap::new()) }
+        Self { resolver, transport, clock, limits, budgets: Mutex::new(BTreeMap::new()), stops: Mutex::new(BTreeMap::new()) }
+    }
+
+    /// Cancels the plugin's hops in flight (it was unloaded or turned off). True when one ran.
+    pub fn stop(&self, plugin: &str) -> bool {
+        let source = self.stops.lock().unwrap_or_else(std::sync::PoisonError::into_inner).remove(plugin);
+        source.inspect(CancellationSource::cancel).is_some()
+    }
+
+    fn stop_token(&self, plugin: &str) -> CancellationToken {
+        self.stops.lock().unwrap_or_else(std::sync::PoisonError::into_inner).entry(plugin.to_string()).or_default().token()
     }
 
     /// Takes one of the plugin's slots: refused when it has too many hops in flight or used
@@ -199,7 +215,7 @@ impl NetService {
         let policy = HttpPolicy::new(hosts, ContentTypePolicy::any()).with_manual_redirects(true).with_limits(limits).map_err(|e| fail("execution_failed", e.to_string()))?;
         let _slot = self.acquire(plugin_id)?;
         let client = SafeHttpClient::with_components(policy, self.resolver.clone(), self.transport.clone(), self.clock.clone());
-        let response = client.execute(http, &CancellationToken::active()).map_err(|e| http_error(e, &self.limits))?;
+        let response = client.execute(http, &self.stop_token(plugin_id)).map_err(|e| http_error(e, &self.limits))?;
         let headers: Vec<Value> = response.headers().iter().map(|h| json!({"name": h.name(), "value": String::from_utf8_lossy(h.value())})).collect();
         let mut reply = json!({
             "status": response.status(),
@@ -413,5 +429,43 @@ mod tests {
             r.join().unwrap().unwrap();
         }
         s.fetch("org.example.a", &get("https://api.example.org/")).unwrap();
+    }
+
+    /// Streams a body slowly, so a hop is still in flight when its plugin stops.
+    struct Slow;
+    impl HttpTransport for Slow {
+        fn execute(&self, _request: TransportRequest) -> Result<TransportResponse, HttpError> {
+            struct Drip(usize);
+            impl Read for Drip {
+                fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+                    if self.0 == 0 || buf.is_empty() {
+                        return Ok(0);
+                    }
+                    std::thread::sleep(Duration::from_millis(20));
+                    self.0 -= 1;
+                    buf[0] = b'x';
+                    Ok(1)
+                }
+            }
+            Ok(TransportResponse { status: 200, headers: vec![], body: Box::new(Drip(500)) })
+        }
+    }
+
+    #[test]
+    fn stopping_a_plugin_cancels_its_hops_in_flight_only() {
+        let s = Arc::new(service(Arc::new(Slow), Arc::default(), NetLimits::default()));
+        let fetch = |plugin: &'static str| {
+            let s = s.clone();
+            std::thread::spawn(move || s.fetch(plugin, &get("https://api.example.org/")))
+        };
+        let (a, b) = (fetch("org.example.a"), fetch("org.example.b"));
+        std::thread::sleep(Duration::from_millis(150));
+        let begun = std::time::Instant::now();
+        assert!(s.stop("org.example.a"));
+        assert_eq!(a.join().unwrap().unwrap_err().code, "cancelled");
+        assert!(begun.elapsed() < Duration::from_secs(2), "ended at once");
+        assert!(!s.stop("org.example.a"), "nothing of it runs now");
+        // The other plugin's hop is untouched and finishes.
+        assert!(b.join().unwrap().is_ok());
     }
 }

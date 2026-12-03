@@ -177,6 +177,16 @@ fn immediate(host: &Host, bridge: &StdioBridge, packages: &Value, command: &str,
     .filter(|_| !matches!(command, "actions.run" | "extract.page" | "hooks.run" | "events.deliver" | "net.fetch"))
 }
 
+/// The plugin a command stops, if it does.
+fn stopping_plugin(command: &str, a: &Value) -> Option<String> {
+    let stops = match command {
+        "plugins.unload" => true,
+        "plugins.set" => a.get("enabled").and_then(Value::as_bool) == Some(false),
+        _ => false,
+    };
+    stops.then(|| a.get("id").and_then(Value::as_str).map(str::to_string)).flatten()
+}
+
 /// Serves main on stdin/stdout until stdin closes.
 pub fn serve_stdio(host: Arc<Host>, bridge: Arc<StdioBridge>, packages: Value, reader: &mut impl Read) -> io::Result<()> {
     // The `net` service's transport: one hop per `net.fetch`, after the kernel allowed it.
@@ -192,6 +202,10 @@ pub fn serve_stdio(host: Arc<Host>, bridge: Arc<StdioBridge>, packages: Value, r
                 Err(error) => json!({"id": id, "ok": false, "error": error, "binaryLength": 0}),
             })
         };
+        // A plugin that stops (unloaded or turned off) loses its network hops in flight.
+        if let Some(stopped) = stopping_plugin(&command, &a) {
+            net.stop(&stopped);
+        }
         if let Some(r) = immediate(&host, &bridge, &packages, &command, a.clone()) {
             reply(r);
             continue;
@@ -270,6 +284,14 @@ mod tests {
         fn flush(&mut self) -> io::Result<()> {
             Ok(())
         }
+    }
+
+    #[test]
+    fn unloading_or_turning_off_a_plugin_stops_its_network_hops() {
+        assert_eq!(stopping_plugin("plugins.unload", &json!({"id": "org.example.a"})).as_deref(), Some("org.example.a"));
+        assert_eq!(stopping_plugin("plugins.set", &json!({"id": "org.example.a", "enabled": false})).as_deref(), Some("org.example.a"));
+        assert_eq!(stopping_plugin("plugins.set", &json!({"id": "org.example.a", "enabled": true})), None);
+        assert_eq!(stopping_plugin("plugins.limits", &json!({"id": "org.example.a"})), None);
     }
 
     /// `net.fetch` runs off the stdin loop and answers in the threaded commands' shape; a
