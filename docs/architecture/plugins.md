@@ -522,6 +522,7 @@ brings the app down. Where that holds outside the hosts:
 | Action replies (`main/actions.ts`) | an action's caller is answered as soon as the host's result is known; the kernel's facts and main's notices for it follow in order on the bus (`delivered()` resolves once they are out) |
 | Browser route (`org.key.access` `access-route.ts`) | one fetch holds the browser; Find PDF for one article goes ahead of a run's waiting items, a run's item steps aside between its steps for it, and lets it go while waiting for the person. One article may skip a publisher's pause once, never twice in a row |
 | AI provider (`org.key.ai` `scheduler.ts`) | one gate for the app: remote providers four requests, background (fill) at most three; while an ask of the person's waits, fill sends nothing new; a local model takes one, and the person's ask is next. A 429 holds every request back (Retry-After, else 1 s doubling to a minute) |
+| Network (`key-safe-http`, [network.md](network.md)) | a thread carries its network priority; per-host gates (OpenAlex, Crossref, Semantic Scholar) let the best priority through first, keep the polite spacing and share a 429's cooldown (capped at 60 s); a click's request fails fast instead of waiting out a cooldown. Automatic model downloads pause while the person waits on the network; a stopped plugin's hops are cancelled |
 
 ### 2.10 Activity monitor
 
