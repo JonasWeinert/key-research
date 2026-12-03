@@ -639,7 +639,7 @@ export interface SchedulerRequest {
 }
 
 export interface CommandScheduling {
-  /** The command's exact name. */
+  /** The command's exact name, or a family prefix ending in `_` (an exact entry wins, then the longest prefix). */
   command: string;
   /** Default foreground. */
   class?: Class;
@@ -649,6 +649,29 @@ export interface CommandScheduling {
   changesSources?: boolean;
   /** Leaves the host's change generation as it is (changes nothing views read, or announces its own changes). */
   keepsGeneration?: boolean;
+  /** Answered at once, ahead of the queue (a cancel). */
+  immediate?: boolean;
+  /** What the kernel tells windows and plugins once it succeeded, in order. */
+  notices?: CommandNotice[];
+  /** It may replace a linked pair's shared file: open readers of that file follow. */
+  followSharedFiles?: boolean;
+}
+
+export interface CommandNotice {
+  /** The renderer channel (`review-changed`). */
+  channel: string;
+  /** Fields after `workspaceId`, each the first present value of its paths (`args.…`, `result.…`, `command`). Absent: a bare notice. */
+  payload?: NoticePayload | null;
+  /** Only when this holds. */
+  when?: NoticeWhen | null;
+}
+
+export type NoticePayload = Record<string, string[]>;
+
+export interface NoticeWhen {
+  /** `args.…` or `result.…`; a `*` segment takes every item of a list. Truthy unless `equals` is given. */
+  path: string;
+  equals?: unknown;
 }
 
 export interface Resident {

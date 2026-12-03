@@ -567,7 +567,22 @@ impl Manifest {
             }
             for (i, command) in s.commands.iter().enumerate() {
                 if command.command.is_empty() || !command.command.chars().all(|ch| ch.is_ascii_lowercase() || ch.is_ascii_digit() || ch == '_') {
-                    c.fail(format!("scheduling.commands[{i}].command"), "a host command's exact name");
+                    c.fail(format!("scheduling.commands[{i}].command"), "a host command's exact name, or a family prefix ending in _");
+                }
+                // A notice's values come from the command's arguments, its result or its name.
+                let path_ok = |p: &str| p == "command" || ["args.", "result."].iter().any(|root| p.strip_prefix(root).is_some_and(|rest| !rest.is_empty() && rest.split('.').all(|s| !s.is_empty())));
+                for (j, notice) in command.notices.iter().enumerate() {
+                    if notice.channel.is_empty() || !notice.channel.chars().all(|ch| ch.is_ascii_lowercase() || ch == '-') {
+                        c.fail(format!("scheduling.commands[{i}].notices[{j}].channel"), "a renderer channel (kebab-case)");
+                    }
+                    for (field, paths) in notice.payload.iter().flat_map(|p| p.0.iter()) {
+                        if field == "workspaceId" || paths.is_empty() || !paths.iter().all(|p| path_ok(p)) {
+                            c.fail(format!("scheduling.commands[{i}].notices[{j}].payload.{field}"), "paths under args., result. or command (workspaceId is always set)");
+                        }
+                    }
+                    if notice.when.as_ref().is_some_and(|w| w.path == "command" || !path_ok(&w.path)) {
+                        c.fail(format!("scheduling.commands[{i}].notices[{j}].when.path"), "a path under args. or result.");
+                    }
                 }
             }
         }

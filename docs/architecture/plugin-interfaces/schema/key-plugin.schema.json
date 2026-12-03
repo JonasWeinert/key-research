@@ -2880,7 +2880,7 @@
       "properties": {
         "command": {
           "type": "string",
-          "description": "The command's exact name."
+          "description": "The command's exact name, or a prefix ending in `_` for the crate's commands of that\nfamily no entry names (as `register!`'s `commands`): an exact entry wins, then the\nlongest prefix."
         },
         "class": {
           "$ref": "#/$defs/Class",
@@ -2898,12 +2898,79 @@
         "keepsGeneration": {
           "type": "boolean",
           "description": "Leaves the host's change generation as it is: it changes nothing views read, or it\nannounces its own changes (`database-changed`). Commands without it count as writes."
+        },
+        "immediate": {
+          "type": "boolean",
+          "description": "Answered at once, ahead of the queue (a cancel): the host dispatches it to the package\nas soon as it arrives, so the work it stops does not run on while it waits."
+        },
+        "notices": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CommandNotice"
+          },
+          "description": "What the kernel tells windows and plugins once it succeeded, in order (key-kernel's\n`facts`). None: it changes nothing anyone follows."
+        },
+        "followSharedFiles": {
+          "type": "boolean",
+          "description": "It may replace a linked pair's shared file: open readers of that file follow."
         }
       },
       "required": [
         "command"
       ],
-      "description": "One host command of a first-party package's crate, as the desktop host's scheduling sees it\n(its priority table, the Electron bridge's slow lane and the ledger's booking)."
+      "description": "One host command of a first-party package's crate, as the desktop host's scheduling sees it\n(its priority table, the Electron bridge's slow lane and the ledger's booking) and the\nkernel's notices after it."
+    },
+    "CommandNotice": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "channel": {
+          "type": "string",
+          "description": "The channel (`review-changed`)."
+        },
+        "payload": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "description": "The payload's fields, each the first present, non-null value of its paths (`args.id`,\n`result.sourceId`, `args.snapshot.definition.0`, or `command` for the command's name),\nafter `workspaceId`, which every payload carries; a field with no value is left out.\nAbsent: a bare notice with no payload."
+        },
+        "when": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NoticeWhen"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Only when this holds."
+        }
+      },
+      "required": [
+        "channel"
+      ],
+      "description": "One notice a command makes: a renderer channel windows listen on (the fact it records is\nthe kernel's name for that channel), with its payload."
+    },
+    "NoticeWhen": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "equals": true
+      },
+      "required": [
+        "path"
+      ],
+      "description": "A notice's condition: the value at `path` (a `*` segment: any item of a list) is truthy as\nJavaScript sees it, or, with `equals`, equals it."
     },
     "Distribution": {
       "type": "object",

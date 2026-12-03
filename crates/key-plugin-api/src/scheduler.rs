@@ -44,11 +44,14 @@ pub struct SchedulerRequest {
 }
 
 /// One host command of a first-party package's crate, as the desktop host's scheduling sees it
-/// (its priority table, the Electron bridge's slow lane and the ledger's booking).
+/// (its priority table, the Electron bridge's slow lane and the ledger's booking) and the
+/// kernel's notices after it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct CommandScheduling {
-    /// The command's exact name.
+    /// The command's exact name, or a prefix ending in `_` for the crate's commands of that
+    /// family no entry names (as `register!`'s `commands`): an exact entry wins, then the
+    /// longest prefix.
     pub command: String,
     /// The class it runs at unless its caller asks for another (default foreground).
     #[serde(default = "foreground")]
@@ -63,6 +66,114 @@ pub struct CommandScheduling {
     /// announces its own changes (`database-changed`). Commands without it count as writes.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub keeps_generation: bool,
+    /// Answered at once, ahead of the queue (a cancel): the host dispatches it to the package
+    /// as soon as it arrives, so the work it stops does not run on while it waits.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub immediate: bool,
+    /// What the kernel tells windows and plugins once it succeeded, in order (key-kernel's
+    /// `facts`). None: it changes nothing anyone follows.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub notices: Vec<CommandNotice>,
+    /// It may replace a linked pair's shared file: open readers of that file follow.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub follow_shared_files: bool,
+}
+
+impl CommandScheduling {
+    /// Whether this entry is a family prefix rather than one command.
+    pub fn is_prefix(&self) -> bool {
+        self.command.ends_with('_')
+    }
+    /// Whether this entry covers `command` (exactly, or as its prefix).
+    pub fn covers(&self, command: &str) -> bool {
+        if self.is_prefix() { command.starts_with(&self.command) } else { command == self.command }
+    }
+}
+
+/// The entry that schedules `command` among `entries`: its exact entry, else the longest
+/// prefix entry that covers it.
+pub fn command_entry<'a, T>(entries: &'a [T], command: &str, facts: impl Fn(&T) -> &CommandScheduling) -> Option<&'a T> {
+    entries.iter().find(|e| facts(e).command == command).or_else(|| {
+        entries.iter().filter(|e| facts(e).is_prefix() && facts(e).covers(command)).max_by_key(|e| facts(e).command.len())
+    })
+}
+
+/// One notice a command makes: a renderer channel windows listen on (the fact it records is
+/// the kernel's name for that channel), with its payload.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CommandNotice {
+    /// The channel (`review-changed`).
+    pub channel: String,
+    /// The payload's fields, each the first present, non-null value of its paths (`args.id`,
+    /// `result.sourceId`, `args.snapshot.definition.0`, or `command` for the command's name),
+    /// after `workspaceId`, which every payload carries; a field with no value is left out.
+    /// Absent: a bare notice with no payload.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub payload: Option<NoticePayload>,
+    /// Only when this holds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub when: Option<NoticeWhen>,
+}
+
+/// A notice's payload fields in order, each with the paths it takes its value from.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct NoticePayload(pub Vec<(String, Vec<String>)>);
+
+impl Serialize for NoticePayload {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeMap;
+        let mut map = serializer.serialize_map(Some(self.0.len()))?;
+        for (field, paths) in &self.0 {
+            map.serialize_entry(field, paths)?;
+        }
+        map.end()
+    }
+}
+
+impl<'de> Deserialize<'de> for NoticePayload {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct Fields;
+        impl<'de> serde::de::Visitor<'de> for Fields {
+            type Value = NoticePayload;
+            fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+                f.write_str("an object of payload fields, each a list of paths")
+            }
+            fn visit_map<A: serde::de::MapAccess<'de>>(self, mut map: A) -> Result<NoticePayload, A::Error> {
+                let mut fields: Vec<(String, Vec<String>)> = Vec::new();
+                while let Some((field, paths)) = map.next_entry::<String, Vec<String>>()? {
+                    if fields.iter().any(|(f, _)| *f == field) {
+                        return Err(serde::de::Error::custom(format!("payload field {field} is given twice")));
+                    }
+                    fields.push((field, paths));
+                }
+                Ok(NoticePayload(fields))
+            }
+        }
+        deserializer.deserialize_map(Fields)
+    }
+}
+
+impl JsonSchema for NoticePayload {
+    fn schema_name() -> std::borrow::Cow<'static, str> {
+        "NoticePayload".into()
+    }
+    fn inline_schema() -> bool {
+        true
+    }
+    fn json_schema(generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
+        <std::collections::BTreeMap<String, Vec<String>>>::json_schema(generator)
+    }
+}
+
+/// A notice's condition: the value at `path` (a `*` segment: any item of a list) is truthy as
+/// JavaScript sees it, or, with `equals`, equals it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct NoticeWhen {
+    pub path: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub equals: Option<serde_json::Value>,
 }
 
 fn foreground() -> Class {
