@@ -20,7 +20,7 @@ export function pluginItem(ref: string): ItemLink | null {
 
 /** Whether the manifest asks (not optionally) to read items. */
 export const readsItems = (permissions: Manifest["permissions"] | undefined) =>
-  (permissions ?? []).some((p) => (p as { kind?: string; optional?: boolean }).kind === "itemsRead" && !(p as { optional?: boolean }).optional);
+  (permissions ?? []).some((p) => p?.permission?.kind === "itemsRead" && !p.optional);
 
 const invoke: Invoke = (command, args, workspaceId) => {
   const run = shellContext().invoke;

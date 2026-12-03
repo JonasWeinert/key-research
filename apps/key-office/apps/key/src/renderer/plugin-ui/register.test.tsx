@@ -48,7 +48,7 @@ const plugin: PluginSummary = {
   id: "org.example.reading",
   name: "Reading Time",
   version: "1.0.0",
-  permissions: [{ kind: "itemsRead" } as never],
+  permissions: [{ permission: { kind: "itemsRead" }, reason: "Reads sources." } as never],
   contributes: {
     panels: [
       { id: "org.example.reading.side", title: "Pace", icon: "clock", location: "sidebar", ui: tree("Side") },
@@ -108,8 +108,9 @@ it("reads any kind of item for ItemRow and Image, only for a plugin that reads i
   expect(pluginItem("item:key://file/f1")).toEqual({ kind: "file", id: "f1" });
   expect(pluginItem("s1")).toEqual({ kind: "source", id: "s1" });
   expect(pluginItem("<script>")).toBeNull();
-  expect(readsItems([{ kind: "itemsRead" } as never])).toBe(true);
-  expect(readsItems([{ kind: "itemsRead", optional: true } as never])).toBe(false);
+  expect(readsItems([{ permission: { kind: "itemsRead" }, reason: "" } as never])).toBe(true);
+  expect(readsItems([{ permission: { kind: "itemsRead" }, reason: "", optional: true } as never])).toBe(false);
+  expect(readsItems([{ permission: { kind: "itemsWrite" }, reason: "" } as never])).toBe(false);
   const describe = vi.fn(async (_w: string, item: { kind: string }) => ({ item, title: item.kind === "note" ? "My note" : "A file", kindLabel: "Note", icon: "note", exists: true, file: item.kind === "file" ? { path: "/x/a.pdf", kind: "pdf", folder: "x", missing: false } : undefined }) as never);
   expect(await pluginItemReader("w1", true, describe)("key://note/n1")).toEqual({ title: "My note", subtitle: "Note", icon: "note" });
   expect(await pluginItemReader("w1", false, describe)("key://note/n1")).toMatchObject({ title: "Item" });
