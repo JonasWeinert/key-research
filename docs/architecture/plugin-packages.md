@@ -33,6 +33,7 @@ host ledger's build script (`key-scheduler/build.rs`), the renderer
 | `runtime` | `{"kind": "rust", "crate": "<crate>"}` when it has Rust; the crate is at `crates/<crate>` |
 | `contributes.actions` | every typed action, with its full `params` and `result` schema. The kernel takes their facts (`mutates`, `destructive`) and routes them to the workspace's desktop host (`Register::declare_native`); the host lists them in its catalogue and checks parameters against them (`key-plugin`); API, MCP, CLI and agent callers see them like any other action. Names are short and namespaced (`feeds.subscribe`), like `fill.*` and `note.*` |
 | `contributes.actions[].target` | `"main"` for an action the package's `main/plugin.ts` runs (work only the app can do, such as asking the AI service); the kernel routes it to main, main checks its closed parameters against the manifest and lists it in its catalogue (§5). Default: the desktop host |
+| `contributes.actions[].scope` | `"app"` for an action about the whole app rather than one workspace (the agent's threads, the bridge's pairings, the syncs over every workspace); default `"workspace"`. An app action takes no `workspaceId`: the kernel (`register::Facts::app_scope`, `policy::decide_granted`) skips the workspace checks for it (the grant's workspaces, the request's workspace against the parameters', a third-party plugin's workspace question) and still applies the caller's action grants, read-only, `personOnly` and the plugin-off refusal; main's `MainPlugins.runAction` asks a workspace action for one workspace and an app action for none. Over the API and MCP a request still names its workspace (the connection's, checked against the grant before the call is decided); an app action ignores it, and MCP fills in no `workspaceId` for it since its schema has none. Published in `docs/api/catalogue.json` as `scope`. Tests: key-kernel `tests/app_scope.rs`, main `app-plugins-scope.test.ts` |
 | `owns.actions` | `["<namespace>.*"]`, so the kernel refuses them by name while the plugin is off |
 | `owns.crates` | the package's crates |
 | `scheduling.jobs` | anything that ran on a timer: `{id, action, everySecs, class}` running one of its own actions (first-party plugins may name an action they own in Key's catalogue, `owns.actions`). Needs the `background` permission. Main asks the ledger again when the next job is due. While the person uses the Mac a due job waits a grace (half its period, at least a minute); `grace: "period"` opts in to one period (a job under a minute that keeps its pace) and, first party only, `grace: "none"` runs it when due like a timer. `scope: "app"` runs it once (a main-side action that looks after every workspace) instead of in each running workspace. A job's action may answer `{ nextRunInMs }` to set its own pace for the next run (1 s to a week), and the plugin may ask to run its own job now (`scheduler.job.run {job}`, for example when a window gets focus). The activity monitor shows each job's cadence, last run and next run |
@@ -364,7 +365,14 @@ on first use; a library event it must follow while off is recorded by a trigger 
 (`fill_renames`). A consumer that wraps children in a provider's component uses
 `useSeam(…)?.X ?? Passthrough`. The driver is the package's main part (`main/driver.ts`) with its
 `fill.driver.*` actions (`"target": "main"`) and automatic recipes as the `auto` job, asking main's
-AI service through `org.key.ai.completion`. Stayed: `fill.property.*` (see the tracker).
+AI service through `org.key.ai.completion`. Stayed: `fill.property.*`, the legacy per-property
+primitives (key-actions `property_fill.rs`): their commands (`workspace_agent_property`, `_save_agent_property`,
+`_agent_context`, `_apply_property_proposal`, `_fill_known_property`) are answered by the desktop
+host's library store (`library_store.rs`) with the older key-library workspace as fallback
+(`backend.rs`), and read the library's recipes and sources, not fill's tables. A manifest action
+can only map onto a command its own crate answers (`register!`), so moving them would mean moving
+that store code and the key-library fallback into key-fill, which is no clean move; they stay, and
+the kernel still refuses them while fill is off (`owns.actions: fill.*`).
 
 ## 15. org.key.api and org.key.cli
 
@@ -405,8 +413,10 @@ half (`main/`: host, runtime, service, session tools, the tool gate), the sideba
 composer and model picker, Settings › Agent, the palette's Show agent and the activity bar's Agent
 (`ui/`), and their tests. The renderer's sixteen `agent:*` IPC calls and `window.keyAgent` are
 gone: fifteen typed `agent.*` actions (`"target": "main"`, in the manifest) replace them
-(`agent:open-link` and `agent:open-external` became `agent.openLink`), called from `ui/actions.ts`
-in the panel's or window's workspace; thread events stay a live bus event on the `agent-event`
+(`agent:open-link` and `agent:open-external` became `agent.openLink`), called from `ui/actions.ts`.
+They are app actions (`scope: "app"`, §2): threads are the app's, so no call names a workspace;
+only `agent.openWindow` keeps `workspaceId` as an ordinary parameter, the workspace the agent
+window opens on (its address names it). Thread events stay a live bus event on the `agent-event`
 channel. Key's tools reach a thread as before, through `org.key.api.sessions`: each session is an
 `agent:<session>` caller (K9) and sees the kernel's catalogue for it.
 
@@ -437,13 +447,19 @@ PDF-download check and the development reload (`main/`), and their tests. The ex
   institutional access, web search and the notification; `org.key.browser-bridge.outbox`, which
   the review's `review.outbox.*` uses (those stay org.key.review's).
 - **Actions**: `browserBridge.status`, `.pair`, `.show`, `.unpair` (`"target": "main"`,
-  person-only). Settings › Library access pairs and unpairs through them and Key's "Show in …"
+  person-only, `scope: "app"`: pairings are the app's, so no call names a workspace). Settings › Library access pairs and unpairs through them and Key's "Show in …"
   notice runs `.show`; `access.status.get` (org.key.access) reads the seam and says `bridge: false` while it is off.
 - **Turned off**: the listener closes, its seams and actions leave, pairings stay in
   `browser-bridge.json`. The extension finds no Key and shows "Key not connected" (it cannot tell
   Key closed from the bridge off, so its copy covers both); Library access says "The browser bridge
   is turned off"; Find PDF falls back to Key's own browser; the review's outbox answers "The
   browser bridge is not running". On again, it listens with the same pairings.
+- **Citing**: the extension's cite, keys, BibTeX copy and bibliography merge run citations' typed
+  actions (`library.cite.render`, `.links`, `library.bibliography.copy`, `.upsert`,
+  `library.citationKey.get`) through main's catalogue, not their host commands; the kernel refuses
+  them while Citations is off, so `/info` answers `canCite: false` (checked with
+  `library.cite.links`). `tests/sources.test.ts` checks no `store_cite*`, `store_biblio*` or
+  `store_citation_key*` command is named.
 - `pace.ts` was only institutional access's (`plugins/org.key.access/main/access-pace.ts`).
 
 ## 18. org.key.access
