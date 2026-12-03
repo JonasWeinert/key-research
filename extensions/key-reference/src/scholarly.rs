@@ -4,19 +4,20 @@ use crate::detect_doi;
 use crate::executor::ReferenceTaskPriority;
 use crate::link_preview::{fetch_public_json, fetch_public_json_response};
 use crate::{ReferenceDocumentScope, ReferenceExecutor};
-use key_safe_http::{CancellationToken, HttpResponse};
+use key_safe_http::{
+    CancellationToken, Priority, RequestGate, SEMANTIC_SCHOLAR_HOST, gate_for_host, with_deadline,
+    with_priority,
+};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
-use std::sync::{Arc, Condvar, Mutex, OnceLock};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
 use url::Url;
 
 const MAX_METADATA_BYTES: usize = 2 * 1024 * 1024;
 const MAX_REFERENCE_CHARS: usize = 2_000;
 const MAX_ABSTRACT_CHARS: usize = 8_000;
 const MAX_AUTHORS: usize = 12;
-const SEMANTIC_SCHOLAR_REQUEST_INTERVAL: Duration = Duration::from_millis(1_100);
-const SEMANTIC_SCHOLAR_MAX_BACKOFF: Duration = Duration::from_secs(32);
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ScholarlySource {
@@ -425,224 +426,88 @@ impl ScholarlySession {
     }
 }
 
-struct SemanticScholarGate {
-    state: Mutex<SemanticScholarGateState>,
-    available: Condvar,
-}
-
-struct SemanticScholarGateState {
-    next_request_at: Instant,
-    cooldown_until: Instant,
-    urgent_waiters: usize,
-    high_waiters: usize,
-    normal_waiters: usize,
-    consecutive_rate_limits: u32,
-}
-
-impl SemanticScholarGate {
-    fn global() -> &'static Self {
-        static GATE: OnceLock<SemanticScholarGate> = OnceLock::new();
-        GATE.get_or_init(|| {
-            let now = Instant::now();
-            Self {
-                state: Mutex::new(SemanticScholarGateState {
-                    next_request_at: now,
-                    cooldown_until: now,
-                    urgent_waiters: 0,
-                    high_waiters: 0,
-                    normal_waiters: 0,
-                    consecutive_rate_limits: 0,
-                }),
-                available: Condvar::new(),
-            }
-        })
-    }
-
-    fn acquire(
-        &self,
-        priority: ReferenceTaskPriority,
-        cancellation: &CancellationToken,
-    ) -> Result<(), String> {
-        let mut state = self
-            .state
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        match priority {
-            ReferenceTaskPriority::Urgent => state.urgent_waiters += 1,
-            ReferenceTaskPriority::High => state.high_waiters += 1,
-            ReferenceTaskPriority::Normal => state.normal_waiters += 1,
-            ReferenceTaskPriority::Low => {}
-        }
-        loop {
-            if cancellation.is_cancelled() {
-                Self::remove_waiter(&mut state, priority);
-                self.available.notify_all();
-                return Err("Semantic Scholar lookup was cancelled".to_owned());
-            }
-            let now = Instant::now();
-            let eligible = match priority {
-                ReferenceTaskPriority::Urgent => true,
-                ReferenceTaskPriority::High => state.urgent_waiters == 0,
-                ReferenceTaskPriority::Normal => {
-                    state.urgent_waiters == 0 && state.high_waiters == 0
-                }
-                ReferenceTaskPriority::Low => {
-                    state.urgent_waiters == 0
-                        && state.high_waiters == 0
-                        && state.normal_waiters == 0
-                }
-            };
-            let allowed_at = state.next_request_at.max(state.cooldown_until);
-            if eligible && now >= allowed_at {
-                Self::remove_waiter(&mut state, priority);
-                state.next_request_at = now + SEMANTIC_SCHOLAR_REQUEST_INTERVAL;
-                self.available.notify_all();
-                return Ok(());
-            }
-            let wait = allowed_at
-                .saturating_duration_since(now)
-                .min(Duration::from_millis(100))
-                .max(Duration::from_millis(10));
-            let (next_state, _) = self
-                .available
-                .wait_timeout(state, wait)
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            state = next_state;
-        }
-    }
-
-    fn remove_waiter(state: &mut SemanticScholarGateState, priority: ReferenceTaskPriority) {
-        match priority {
-            ReferenceTaskPriority::Urgent => {
-                state.urgent_waiters = state.urgent_waiters.saturating_sub(1);
-            }
-            ReferenceTaskPriority::High => {
-                state.high_waiters = state.high_waiters.saturating_sub(1);
-            }
-            ReferenceTaskPriority::Normal => {
-                state.normal_waiters = state.normal_waiters.saturating_sub(1);
-            }
-            ReferenceTaskPriority::Low => {}
-        }
-    }
-
-    fn observe(&self, response: &HttpResponse) -> Option<Duration> {
-        let mut state = self
-            .state
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let now = Instant::now();
-        if response.status() == 429 {
-            state.consecutive_rate_limits = state.consecutive_rate_limits.saturating_add(1);
-            let delay = semantic_scholar_header_delay(response)
-                .unwrap_or_else(|| semantic_scholar_fallback_delay(state.consecutive_rate_limits));
-            state.cooldown_until = state.cooldown_until.max(now + delay);
-            self.available.notify_all();
-            return Some(delay);
-        }
-        if (200..300).contains(&response.status()) {
-            state.consecutive_rate_limits = 0;
-            if semantic_scholar_remaining(response) == Some(0)
-                && let Some(delay) = semantic_scholar_reset_delay(response)
-            {
-                state.cooldown_until = state.cooldown_until.max(now + delay);
-            }
-        }
-        self.available.notify_all();
-        None
+/// The network priority a reference task's requests run at.
+pub(crate) fn network_priority(priority: ReferenceTaskPriority) -> Priority {
+    match priority {
+        ReferenceTaskPriority::Urgent => Priority::Interactive,
+        ReferenceTaskPriority::High => Priority::High,
+        ReferenceTaskPriority::Normal => Priority::Normal,
+        ReferenceTaskPriority::Low => Priority::Background,
     }
 }
 
-fn semantic_scholar_fallback_delay(consecutive_rate_limits: u32) -> Duration {
-    let exponent = consecutive_rate_limits.clamp(1, 5);
-    Duration::from_secs(2_u64.saturating_pow(exponent)).min(SEMANTIC_SCHOLAR_MAX_BACKOFF)
+/// Semantic Scholar's gate, shared with every other caller in the process (key-safe-http):
+/// its spacing, priority order and any cooldown after a 429.
+fn semantic_scholar_gate() -> Option<Arc<RequestGate>> {
+    gate_for_host(SEMANTIC_SCHOLAR_HOST)
 }
 
-fn header_u64(response: &HttpResponse, names: &[&str]) -> Option<u64> {
-    names.iter().find_map(|name| {
-        response
-            .header(name)
-            .and_then(|header| header.value_str())
-            .and_then(|value| value.trim().parse().ok())
-    })
-}
-
-fn semantic_scholar_remaining(response: &HttpResponse) -> Option<u64> {
-    header_u64(
-        response,
-        &[
-            "x-ratelimit-remaining",
-            "x-rate-limit-remaining",
-            "ratelimit-remaining",
-        ],
-    )
-}
-
-fn semantic_scholar_reset_delay(response: &HttpResponse) -> Option<Duration> {
-    let raw = header_u64(
-        response,
-        &["x-ratelimit-reset", "x-rate-limit-reset", "ratelimit-reset"],
-    )?;
-    Some(reset_header_delay(raw))
-}
-
-fn reset_header_delay(raw: u64) -> Duration {
-    let now = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_secs();
-    // Providers variously expose reset as seconds-from-now, Unix seconds, or
-    // Unix milliseconds. Normalize all three conventions conservatively.
-    if raw > 10_000_000_000 {
-        Duration::from_secs((raw / 1_000).saturating_sub(now))
-    } else if raw > 1_000_000_000 {
-        Duration::from_secs(raw.saturating_sub(now))
-    } else {
-        Duration::from_secs(raw)
-    }
-}
-
-fn semantic_scholar_header_delay(response: &HttpResponse) -> Option<Duration> {
-    header_u64(response, &["retry-after"])
-        .map(Duration::from_secs)
-        .or_else(|| semantic_scholar_reset_delay(response))
-}
-
+/// One Semantic Scholar request at `priority`, through the shared gate. `attempts` > 1 asks
+/// again after a 429 (the second try waits out the cooldown in the gate, within the request's
+/// deadline).
 fn fetch_semantic_scholar_json(
     url: &Url,
     priority: ReferenceTaskPriority,
+    attempts: usize,
     not_found: &str,
     cancellation: &CancellationToken,
 ) -> Result<Vec<u8>, String> {
-    let attempts = if matches!(
-        priority,
-        ReferenceTaskPriority::Urgent | ReferenceTaskPriority::High
-    ) {
-        2
-    } else {
-        1
+    let rate_limited = || {
+        let detail = semantic_scholar_gate()
+            .and_then(|gate| gate.cooldown_remaining())
+            .map(|delay| format!("; retry after about {}s", delay.as_secs().max(1)))
+            .unwrap_or_default();
+        format!("Semantic Scholar rate limited the lookup{detail}")
     };
-    for attempt in 0..attempts {
-        SemanticScholarGate::global().acquire(priority, cancellation)?;
-        let response = fetch_public_json_response(url.as_str(), MAX_METADATA_BYTES, cancellation)
-            .map_err(|error| format!("Semantic Scholar: {error}"))?;
-        let retry_delay = SemanticScholarGate::global().observe(&response);
+    for attempt in 0..attempts.max(1) {
+        let response = with_priority(network_priority(priority), || {
+            fetch_public_json_response(url.as_str(), MAX_METADATA_BYTES, cancellation)
+        })
+        .map_err(|error| {
+            if error.contains("rate limited") {
+                rate_limited()
+            } else {
+                format!("Semantic Scholar: {error}")
+            }
+        })?;
         match response.status() {
             200..=299 => return Ok(response.body().to_vec()),
             404 => return Err(not_found.to_owned()),
             429 if attempt + 1 < attempts => continue,
-            429 => {
-                let detail = retry_delay
-                    .map(|delay| format!("; retry after about {}s", delay.as_secs().max(1)))
-                    .unwrap_or_default();
-                return Err(format!("Semantic Scholar rate limited the lookup{detail}"));
-            }
+            429 => return Err(rate_limited()),
             status => {
                 return Err(format!("Semantic Scholar returned HTTP {status}"));
             }
         }
     }
     Err("Semantic Scholar lookup did not complete".to_owned())
+}
+
+/// How long a lookup the person clicked waits for Semantic Scholar's optional gap filling
+/// (about one pacing slot) before it answers with the OpenAlex or Crossref record alone.
+const INTERACTIVE_GAP_FILL_WAIT: Duration = Duration::from_millis(1_500);
+
+/// The DOI's base record with gaps filled from Semantic Scholar where it can. For a lookup
+/// the person clicked, Semantic Scholar is skipped while its gate cools down after a 429, and
+/// otherwise waited for at most [`INTERACTIVE_GAP_FILL_WAIT`] (one attempt, no retry), so the
+/// base record shows at once.
+fn fill_doi_gaps(
+    base: ScholarlyMetadata,
+    interactive: bool,
+    gate: Option<&RequestGate>,
+    semantic: impl FnOnce() -> Result<ScholarlyMetadata, String>,
+) -> ScholarlyMetadata {
+    if interactive && gate.is_some_and(|gate| gate.cooldown_remaining().is_some()) {
+        return base;
+    }
+    let semantic = if interactive {
+        with_deadline(Instant::now() + INTERACTIVE_GAP_FILL_WAIT, semantic)
+    } else {
+        semantic()
+    };
+    semantic
+        .map(|semantic| merge_base_with_semantic(base.clone(), semantic))
+        .unwrap_or(base)
 }
 
 fn fetch_scholarly_metadata(
@@ -655,17 +520,14 @@ fn fetch_scholarly_metadata(
             fetch_crossref(&doi, cancellation)
                 .map_err(|crossref_error| format!("{openalex_error}; {crossref_error}"))
         })?;
-        Ok(fetch_semantic_scholar_doi(
-            &doi,
-            cancellation,
+        let gate = semantic_scholar_gate();
+        Ok(fill_doi_gaps(base, interactive, gate.as_deref(), || {
             if interactive {
-                ReferenceTaskPriority::Urgent
+                fetch_semantic_scholar_doi(&doi, cancellation, ReferenceTaskPriority::Urgent, 1)
             } else {
-                ReferenceTaskPriority::Low
-            },
-        )
-        .map(|semantic| merge_base_with_semantic(base.clone(), semantic))
-        .unwrap_or(base))
+                fetch_semantic_scholar_doi(&doi, cancellation, ReferenceTaskPriority::Low, 1)
+            }
+        }))
     } else if let Some(url) = valid_http_string(reference) {
         fetch_crossref_landing_url(&url, cancellation)
     } else {
@@ -701,11 +563,13 @@ fn fetch_semantic_scholar_doi(
     doi: &str,
     cancellation: &CancellationToken,
     priority: ReferenceTaskPriority,
+    attempts: usize,
 ) -> Result<ScholarlyMetadata, String> {
     let url = semantic_scholar_doi_url(doi)?;
     let body = fetch_semantic_scholar_json(
         &url,
         priority,
+        attempts,
         "Semantic Scholar has no record for this DOI",
         cancellation,
     )?;
@@ -788,9 +652,13 @@ fn fetch_semantic_scholar(
     url.query_pairs_mut()
         .append_pair("query", &query)
         .append_pair("fields", semantic_scholar_fields());
+    // A title has no other provider to fall back on: a person's lookup (or an open view's)
+    // asks once more after a 429.
+    let attempts = if matches!(priority, ReferenceTaskPriority::Urgent | ReferenceTaskPriority::High) { 2 } else { 1 };
     let body = fetch_semantic_scholar_json(
         &url,
         priority,
+        attempts,
         "Semantic Scholar found no reliable title match",
         cancellation,
     )?;
@@ -832,7 +700,7 @@ pub fn semantic_scholar_title_match(title: &str) -> Result<Option<SemanticSchola
     url.query_pairs_mut()
         .append_pair("query", &query)
         .append_pair("fields", "title,authors,year,externalIds");
-    let body = match fetch_semantic_scholar_json(&url, ReferenceTaskPriority::Low, NOT_FOUND, &CancellationToken::active()) {
+    let body = match fetch_semantic_scholar_json(&url, ReferenceTaskPriority::Low, 1, NOT_FOUND, &CancellationToken::active()) {
         Ok(body) => body,
         Err(error) if error == NOT_FOUND => return Ok(None),
         Err(error) => return Err(error),
@@ -1777,20 +1645,63 @@ mod tests {
         );
     }
 
-    #[test]
-    fn missing_rate_headers_use_bounded_exponential_backoff() {
-        assert_eq!(semantic_scholar_fallback_delay(1), Duration::from_secs(2));
-        assert_eq!(semantic_scholar_fallback_delay(2), Duration::from_secs(4));
-        assert_eq!(semantic_scholar_fallback_delay(5), Duration::from_secs(32));
-        assert_eq!(
-            semantic_scholar_fallback_delay(100),
-            SEMANTIC_SCHOLAR_MAX_BACKOFF
-        );
+    fn base_record() -> ScholarlyMetadata {
+        ScholarlyMetadata {
+            source: ScholarlySource::OpenAlex,
+            sources: vec![ScholarlySource::OpenAlex],
+            title: "Base".to_owned(),
+            abstract_text: None,
+            tldr_text: None,
+            authors: Vec::new(),
+            year: None,
+            journal: None,
+            journal_short: None,
+            journal_url: None,
+            doi: Some("10.1000/base".to_owned()),
+            open_access: None,
+            full_text_url: None,
+            landing_url: None,
+            certainty: None,
+        }
     }
 
     #[test]
-    fn reset_header_supports_relative_seconds() {
-        assert_eq!(reset_header_delay(9), Duration::from_secs(9));
+    fn a_clicked_doi_skips_semantic_scholar_while_it_cools_down() {
+        let gate = RequestGate::new(Duration::from_millis(1_100));
+        gate.cool_down(Duration::from_secs(30));
+        let started = Instant::now();
+        let filled = fill_doi_gaps(base_record(), true, Some(&gate), || panic!("Semantic Scholar must not be asked"));
+        assert_eq!(filled, base_record());
+        assert!(started.elapsed() < Duration::from_millis(50));
+        // Background enrichment still fills the gap (it may wait for the cooldown).
+        let tldr = ScholarlyMetadata { tldr_text: Some("Short".to_owned()), sources: vec![ScholarlySource::SemanticScholar], ..base_record() };
+        let filled = fill_doi_gaps(base_record(), false, Some(&gate), || Ok(tldr.clone()));
+        assert_eq!(filled.tldr_text.as_deref(), Some("Short"));
+        assert!(filled.sources.contains(&ScholarlySource::SemanticScholar));
+    }
+
+    #[test]
+    fn a_clicked_doi_waits_at_most_one_slot_for_gap_filling() {
+        // The gate's next slot is far away (another caller just took one): the person's
+        // lookup gives up on it within its short deadline and shows the base record.
+        let gate = RequestGate::new(Duration::from_secs(20));
+        gate.acquire(Priority::Background, None, &CancellationToken::active()).unwrap();
+        let started = Instant::now();
+        let filled = fill_doi_gaps(base_record(), true, Some(&gate), || {
+            gate.acquire(Priority::Interactive, key_safe_http::current_deadline(), &CancellationToken::active())
+                .map_err(|error| format!("{error:?}"))
+                .map(|()| base_record())
+        });
+        assert_eq!(filled, base_record());
+        assert!(started.elapsed() <= INTERACTIVE_GAP_FILL_WAIT + Duration::from_millis(200), "{:?}", started.elapsed());
+    }
+
+    #[test]
+    fn reference_priorities_map_onto_network_priorities() {
+        assert_eq!(network_priority(ReferenceTaskPriority::Urgent), Priority::Interactive);
+        assert_eq!(network_priority(ReferenceTaskPriority::High), Priority::High);
+        assert_eq!(network_priority(ReferenceTaskPriority::Low), Priority::Background);
+        assert!(semantic_scholar_gate().is_some());
     }
 
     #[test]

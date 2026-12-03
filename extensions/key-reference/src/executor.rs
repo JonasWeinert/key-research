@@ -303,7 +303,10 @@ impl ReferenceDocumentScope {
             priority,
             Box::new(move || {
                 if !cancellation.is_cancelled() {
-                    task(cancellation);
+                    // The task's requests wait at a host's gate in this order too.
+                    key_safe_http::with_priority(crate::scholarly::network_priority(priority), || {
+                        task(cancellation);
+                    });
                 }
             }),
         )
