@@ -43,19 +43,20 @@ it("hides every agent surface while it is off and brings them back", async () =>
   expect(surfaces()).toEqual(ON);
 });
 
-it("the sidebar reaches the agent through its typed actions, in the panel's workspace", async () => {
+it("the sidebar reaches the agent through its typed app actions, naming no workspace but the window's", async () => {
   const calls: [string, Record<string, unknown>][] = [];
   (globalThis as { key?: object }).key = { on: () => () => {}, invoke: async () => null, action: async (name: string, params: Record<string, unknown>) => (calls.push([name, params]), name === "agent.threads" ? [] : {}) };
   const { agentApi } = await import("../ui/useAgent");
-  const api = agentApi("w1")!;
+  const api = agentApi()!;
   await api.threads();
   await api.respond("t1", "r1", "allow", { scope: "thread" });
   await api.configure!("t1", { model: null });
   await api.openWindow("w1", null);
   expect(calls).toEqual([
-    ["agent.threads", { workspaceId: "w1" }],
-    ["agent.respond", { workspaceId: "w1", id: "t1", requestId: "r1", decision: "allow", scope: "thread" }],
-    ["agent.configure", { workspaceId: "w1", id: "t1", model: null }],
+    ["agent.threads", {}],
+    ["agent.respond", { id: "t1", requestId: "r1", decision: "allow", scope: "thread" }],
+    ["agent.configure", { id: "t1", model: null }],
+    // The agent window opens on a workspace: its address names it.
     ["agent.openWindow", { workspaceId: "w1", threadId: null }],
   ]);
 });
@@ -67,13 +68,15 @@ it("stops main's half with the plugin and starts it again", async () => {
   await plugins.activate(() => ({ directory: "/tmp/key-agent-test" }) as never);
   expect(plugins.handlesAction("agent.openLink")).toBe(true);
   // Running: its handler checks the link.
-  await expect(plugins.runAction("agent.openLink", { workspaceId: "w1", url: "file:///etc/passwd" })).rejects.toThrow("Unknown link");
+  await expect(plugins.runAction("agent.openLink", { url: "file:///etc/passwd" })).rejects.toThrow("Unknown link");
+  // Threads are the app's (`scope: "app"`): a call names no workspace.
+  await expect(plugins.runAction("agent.openLink", { workspaceId: "w1", url: "https://example.org" })).rejects.toMatchObject({ failure: { code: "invalid_params", message: "params.workspaceId is not a parameter" } });
   await plugins.stateChanged({ id: AGENT, state: "disabled" });
   expect(plugins.running).toBe(false);
-  await expect(plugins.runAction("agent.openLink", { workspaceId: "w1", url: "https://example.org" })).rejects.toMatchObject({ failure: { code: "target_unavailable" } });
+  await expect(plugins.runAction("agent.openLink", { url: "https://example.org" })).rejects.toMatchObject({ failure: { code: "target_unavailable" } });
   await plugins.stateChanged({ id: AGENT, state: "enabled" });
-  await expect(plugins.runAction("agent.openLink", { workspaceId: "w1", url: "file:///etc/passwd" })).rejects.toThrow("Unknown link");
+  await expect(plugins.runAction("agent.openLink", { url: "file:///etc/passwd" })).rejects.toThrow("Unknown link");
   // Closed parameters, checked against the manifest before the handler runs.
-  await expect(plugins.runAction("agent.send", { workspaceId: "w1", id: "t1" })).rejects.toMatchObject({ failure: { code: "invalid_params" } });
+  await expect(plugins.runAction("agent.send", { id: "t1" })).rejects.toMatchObject({ failure: { code: "invalid_params" } });
   await plugins.stop();
 });

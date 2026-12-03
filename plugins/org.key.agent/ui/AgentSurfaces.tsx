@@ -88,6 +88,6 @@ function WindowSurface({ api }: { api: AgentApi }) {
 }
 
 export function AgentWindowPage() {
-  const api = agentApi(fromHash().workspaceId);
+  const api = agentApi();
   return api ? <WindowSurface api={api} /> : null;
 }
