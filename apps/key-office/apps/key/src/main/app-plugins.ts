@@ -57,8 +57,8 @@ export interface MainPluginContext {
   provide(seam: string, service: object): () => void;
   service<T extends object>(seam: string): T | undefined;
   /** A request every workspace host runs when it starts, ahead of any other (its prelude),
-   *  for as long as the plugin is on. */
-  hostPrelude(request: () => HostRequest): () => void;
+   *  for as long as the plugin is on; none when the request answers undefined (not ready yet). */
+  hostPrelude(request: () => HostRequest | undefined): () => void;
   /** Sends one of the plugin's own host commands to every running workspace host. */
   broadcast(command: string, args: Record<string, unknown>): Promise<void>;
   /** Runs one of the plugin's own host commands in one workspace's host (its main-side actions'
@@ -126,7 +126,7 @@ export class MainPlugins {
   private starts = new Set<() => void>();
   private commands = new Set<(command: string, args: Record<string, unknown>, result: unknown, workspaceId: string) => void>();
   private seams = new Map<string, { owner: string; service: object }>();
-  private preludes = new Set<() => HostRequest>();
+  private preludes = new Set<() => HostRequest | undefined>();
   private handlers = new Map<string, { owner: string; run: MainActionHandler }>();
   private active: { id: string; handle: MainPluginHandle; owned: (() => void)[] }[] = [];
   private bus?: EventBus;
@@ -139,7 +139,7 @@ export class MainPlugins {
   /** A host command finished: the active plugins that listen hear it. */
   commandCompleted(command: string, args: Record<string, unknown>, result: unknown, workspaceId: string): void { for (const listener of this.commands) listener(command, args, result, workspaceId); }
   /** What the active plugins ask a starting workspace host to run first. */
-  preludeRequests(): HostRequest[] { return [...this.preludes].map((request) => request()); }
+  preludeRequests(): HostRequest[] { return [...this.preludes].flatMap((request) => request() ?? []); }
   private context?: (id: string) => Omit<MainPluginContext, KernelSupplied>;
   /** Activates every plugin the kernel has on; one failing plugin is reported and the others
    *  still start. The kernel's `plugin.stateChanged` starts and stops them later. */

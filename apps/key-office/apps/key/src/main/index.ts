@@ -169,7 +169,7 @@ type OwnedView = {
   /** Find PDF sent this browser tab (or the tab that led to this PDF) for a library source
    * without a file: a PDF captured from it is attached to that source. */
   pdfFor?: { workspaceId: string; sourceId: string; title?: string };
-  /** The banner over a Find PDF tab: what the publisher's page offers (find-pdf-pages.ts). */
+  /** The banner over a Find PDF tab: what the publisher's page offers (plugins/org.key.pdf/main/find-pdf-pages.ts). */
   findPdf?: FindPdfBanner;
   /** A browser shown inside another view (a review's full-text pane), not as a tab of its own:
    * placed where that view's renderer says, for one review record's Find PDF attempt. */
