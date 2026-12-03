@@ -18,7 +18,19 @@ by default.
 ## Runtime boundary
 
 - **PDF.js** parses the visible document and paints bounded
-  512-physical-pixel Canvas2D tiles.
+  512-physical-pixel Canvas2D tiles. PDF.js draws on the window's UI thread
+  (about 15 ms per frame for each render under way), so every raster the
+  reader makes takes a slot of one queue (`pdfjs/render-scheduler.ts`): one
+  render at a time while the person scrolls, zooms or pans, two once they
+  pause. Visible tiles go first, nearest the centre first; then the soft
+  fallbacks of visible pages, reading mode's figure regions and the rail's
+  page thumbnails (these two only after a pause, and they hand their slot
+  back to visible tiles if the person moves again); then the overscan ring.
+  Regions and thumbnails are dropped when they leave the view or their
+  component unmounts. Text layers load for the latest view only (an older
+  scroll frame's loop stops). Scrolling also tells every workspace host the
+  person is busy (`processing_interaction`, throttled), as typing and
+  scrolling in documents, notes and tables do.
 - **PDFium** supplies the canonical character sequence and normalized geometry
   used by selection, annotations, search, links, references, and citations.
 - **Rust preprocessing** starts alongside PDF.js. Initial document/text data is
