@@ -73,6 +73,8 @@ const parts = (file) => execFileSync("unzip", ["-Z1", file], { encoding: "utf8" 
     assert.match(xml, /ZOTERO_ITEM CSL_CITATION/);
     assert.match(xml, /ZOTERO_BIBL/);
     assert.doesNotMatch(xml, /key:\/\//);
+    // Nor Key's public reference links (docs/citation-links.md).
+    assert.doesNotMatch(part(file, "word/_rels/document.xml.rels"), /\/r\/[^"?]+\?k=/);
     assert.doesNotMatch(parts(file), /keyCitations/);
     assert.match(part(file, "docProps/custom.xml"), /ZOTERO_PREF_1/);
 
@@ -101,7 +103,8 @@ const parts = (file) => execFileSync("unzip", ["-Z1", file], { encoding: "utf8" 
     await page.waitForFunction((id) => !window.__keyDocx[id].state.dirty, viewId, { timeout: 30000 });
     xml = part(file, "word/document.xml");
     assert.doesNotMatch(xml, /ZOTERO_ITEM/);
-    assert.match(part(file, "word/_rels/document.xml.rels"), /key:\/\/source\//);
+    // Key citations link to the public reference page (docs/citation-links.md).
+    assert.match(part(file, "word/_rels/document.xml.rels"), /Target="https:\/\/[^"\/]+\/r\/[^"?]+\?k=[^"]*cite=/);
     assert.match(parts(file), /keyCitations/);
 
     await page.evaluate((id) => window.key.tabAction("close-view", { viewId: id }), viewId);
