@@ -2250,7 +2250,7 @@ function PdfJsBenchmarkApp({
       });
       controller.onVisiblePages(pages => {
         const demand = pages.flatMap(page => [page - 1, page, page + 1]);
-        void overlay.ensurePages(
+        void overlay.ensureVisiblePages(
           demand.filter(page => page >= 0 && page < documentProxy.numPages),
         );
       });
