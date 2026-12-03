@@ -55,8 +55,32 @@ it("retains legacy review/file notifications and leaves reads silent", async () 
 });
 function catalogue(transport: ActionHosts["desktop"], fixture = notifications()) {
   const service = new ActionCatalogueService({ desktop: transport, office: { list: vi.fn(), run: vi.fn() }, completed: (dispatch, workspace, result) => fixture.notify(dispatch.command, dispatch.args, result, workspace) });
+  // Replies come before delivery: these checks read the events once what was begun is delivered.
+  const reply = service.reply.bind(service), run = service.run.bind(service);
+  service.reply = async (...args) => { const answer = await reply(...args); await service.delivered(); return answer; };
+  service.run = (async (...args: Parameters<typeof run>) => { const answer = await run(...args); await service.delivered(); return answer; }) as typeof service.run;
   return { service, ...fixture };
 }
+it("answers the caller before the command's facts are journaled and delivered, which follow in order", async () => {
+  const transport = vi.fn(async (command: string, args: Record<string, unknown>): Promise<unknown> => command === "actions_list" ? desktop : { ok: true, result: { id: String((args.params as { body: string }).body), sourceId: null }, dispatch: { command: "store_note_save", args: {} } });
+  const delivered: string[] = [];
+  const gates: (() => void)[] = [];
+  const service = new ActionCatalogueService({ desktop: transport as ActionHosts["desktop"], office: { list: vi.fn(), run: vi.fn() }, completed: (_dispatch, _workspace, result) => new Promise<void>(resolve => gates.push(() => { delivered.push((result as { id: string }).id); resolve(); })) });
+  // A slow kernel or a long queue of host events: the reply does not wait for them.
+  expect(await service.reply("note.save", { workspaceId: "one", body: "A" })).toEqual({ ok: true, result: { id: "A", sourceId: null } });
+  expect(await service.reply("note.save", { workspaceId: "one", body: "B" })).toEqual({ ok: true, result: { id: "B", sourceId: null } });
+  expect(delivered).toEqual([]);
+  for (const open of gates) open();
+  await service.delivered();
+  expect(delivered).toEqual(["A", "B"]);
+  // A completion that fails is reported, and later ones still go.
+  const failing = new ActionCatalogueService({ desktop: transport as ActionHosts["desktop"], office: { list: vi.fn(), run: vi.fn() }, completed: () => { throw new Error("kernel down"); } });
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  expect(await failing.reply("note.save", { workspaceId: "one", body: "C" })).toMatchObject({ ok: true });
+  await failing.delivered();
+  expect(warn).toHaveBeenCalledWith(expect.stringContaining("store_note_save"), expect.any(Error));
+  warn.mockRestore();
+});
 const desktopOnly = JSON.parse(readFileSync(new URL("../../../../../../crates/key-actions/fixtures/desktop.json", import.meta.url), "utf8"));
 // The host lists its plugin packages' actions with its own (key-plugin): notes' `note.*` among them.
 const notes = JSON.parse(readFileSync(new URL("../../../../../../plugins/org.key.notes/manifest.json", import.meta.url), "utf8")) as { contributes: { actions: Record<string, unknown>[] } };

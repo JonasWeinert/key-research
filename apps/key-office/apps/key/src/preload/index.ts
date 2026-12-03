@@ -1,5 +1,8 @@
 import { contextBridge, ipcRenderer, webUtils } from "electron";
 import { actionCaller, rendererActionBridge } from "./actions";
+import { markGesture, recentInput } from "./gesture";
+// A call made within moments of a click or key press answers it (preload/gesture.ts).
+const answersInput = recentInput(window);
 contextBridge.exposeInMainWorld("key", {
   // Automated checks run without first-use tips unless they ask for them (renderer/explain.tsx).
   automation: process.env.KEY_SKIP_ONBOARDING === "1" && process.env.KEY_SHOW_TIPS !== "1",
@@ -12,7 +15,7 @@ contextBridge.exposeInMainWorld("key", {
     options?: unknown,
   ) =>
     // A call made right after a click or key press is the user's: the host serves it first.
-    ipcRenderer.invoke("key:invoke", command, args, workspaceId, navigator.userActivation?.isActive ? { ...(options as object | undefined), gesture: true } : options),
+    ipcRenderer.invoke("key:invoke", command, args, workspaceId, markGesture(options as object | undefined, answersInput)),
   workspaces: () => ipcRenderer.invoke("key:workspaces"),
   // The kernel's plugin lifecycle (main/kernel/ipc.ts), for Settings › Plugins.
   kernelStatus: () => ipcRenderer.invoke("key:kernel-status"),
@@ -97,7 +100,7 @@ contextBridge.exposeInMainWorld("key", {
   officeActions: (kind?: string) => ipcRenderer.invoke("key:office-actions", kind),
   officeAction: (name: string, params?: Record<string, unknown>) => ipcRenderer.invoke("key:office-action", name, params),
   actions: (workspaceId: string) => ipcRenderer.invoke("key:actions", workspaceId),
-  action: actionCaller(ipcRenderer, () => navigator.userActivation?.isActive ?? false),
+  action: actionCaller(ipcRenderer, answersInput),
   ...rendererActionBridge(ipcRenderer),
   readerBack: () => ipcRenderer.invoke("key:reader-back"),
   readerDismiss: () => ipcRenderer.invoke("key:reader-dismiss"),

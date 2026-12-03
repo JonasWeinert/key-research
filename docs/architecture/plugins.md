@@ -502,6 +502,22 @@ Types: [`scheduler.rs`](../../crates/key-plugin-api/src/scheduler.rs).
 | Residency | B1's `library.database.residency` and main's viewer residency become one kernel request, `scheduler.residency.set {target, state: shown/warm/putAway}` |
 | Safety limits | per call: WASM fuel and epoch deadline, worker wall time; per instance: memory ceiling (default 32 MB, as `key-extension-wasm` sets). These are safety limits that stop runaways, not resource caps: the user can raise them per plugin in the monitor [Q7] |
 
+#### UX-first scheduling
+
+What the person clicks and sees goes ahead of background work, and slow background work never
+brings the app down. Where that holds outside the hosts:
+
+| Where | Rule |
+|---|---|
+| Gesture mark (`preload/gesture.ts`) | a call made within 300 ms of a trusted click or key press carries `gesture: true` (raised to interactive by the bridge); a caller's own `gesture` or `priority` is never changed |
+| Bridge lanes (`main/rust-bridge.ts`) | six regular requests in flight, interactive quick calls four beyond that, background two. Slow work (the host's `slowPrefixes`, manifest `scheduling.commands` `slow`): at most three not the person's, background at most two of those, and the person's own slow requests (a gesture or `interactive`, capped at foreground) one slot beyond (`SLOW_USER_RESERVED`), going first within their class |
+| Deadlines (`rust-bridge.ts`) | a quick request has 60 s (queue time included; the caller's `timeoutMs` wins). Past it, the request fails alone ("timed out; reload state before retrying"), its late answer is dropped and its slot freed; the process goes on. Slow and background work waits at most ten minutes to be sent and has no deadline once sent |
+| Liveness (`rust-bridge.ts` `Liveness`) | a process is ended only when wedged: while requests wait on it and it has written nothing for 15 s, the workspace host is sent `host_priority_table` (answered on its reader thread, ahead of every lane); no output 45 s after that ends it, every waiting request fails, and the next call starts it again. Hosts without a probe (kernel, office, agent, plugin host) are ended after a request past its deadline and two minutes of silence |
+| Batch tags | Find PDF over many (`through: "many"`: the library's bulk run, Find PDF after an add, a review's full texts) goes to the host with `$background: true` (`main/web-search`) |
+| Action replies (`main/actions.ts`) | an action's caller is answered as soon as the host's result is known; the kernel's facts and main's notices for it follow in order on the bus (`delivered()` resolves once they are out) |
+| Browser route (`org.key.access` `access-route.ts`) | one fetch holds the browser; Find PDF for one article goes ahead of a run's waiting items, a run's item steps aside between its steps for it, and lets it go while waiting for the person. One article may skip a publisher's pause once, never twice in a row |
+| AI provider (`org.key.ai` `scheduler.ts`) | one gate for the app: remote providers four requests, background (fill) at most three; while an ask of the person's waits, fill sends nothing new; a local model takes one, and the person's ask is next. A 429 holds every request back (Retry-After, else 1 s doubling to a minute) |
+
 ### 2.10 Activity monitor
 
 Settings › Plugins › Activity, modelled on macOS Activity Monitor; also readable as

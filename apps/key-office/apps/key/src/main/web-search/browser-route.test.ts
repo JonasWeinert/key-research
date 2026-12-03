@@ -29,9 +29,12 @@ describe("Find PDF through the browser", () => {
   it("hands a review's record the same file, as the host's own download would be", async () => {
     const { search, invoke, fetch, attachPdf } = setup(behindPage, got);
     expect(await search.handle("web_find_pdf_for", { doi: "10.1016/x", title: "A paper", through: "many" }, "w")).toMatchObject({ status: "downloaded", path: "/tmp/job/Article.pdf", mime: "application/pdf", via: "browser", url: "https://cdn.example/a.pdf" });
-    expect(invoke).toHaveBeenCalledWith("web_find_pdf_for", { doi: "10.1016/x", title: "A paper" }, "w");
+    // A run over many is background work in the host's bridge: a click's Find PDF goes first.
+    expect(invoke).toHaveBeenCalledWith("web_find_pdf_for", { doi: "10.1016/x", title: "A paper", $background: true }, "w");
     expect(fetch).toHaveBeenCalledWith("w", "https://doi.org/10.1016/x", { interactive: false, title: "A paper" });
     expect(attachPdf).not.toHaveBeenCalled();
+    await search.handle("web_find_pdf", { id: "s2", title: "Another", through: "many" }, "w");
+    expect(invoke).toHaveBeenCalledWith("web_find_pdf", { id: "s2", $background: true }, "w");
   });
 
   it("leaves the host's answer alone when it found the PDF itself, or found nothing to open", async () => {

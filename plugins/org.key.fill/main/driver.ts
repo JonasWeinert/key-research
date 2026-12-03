@@ -179,7 +179,8 @@ export class FillDriver {
             throttle.run(async () => {
               if (signal.aborted) return;
               try {
-                const answer = await ai.ask(request, signal);
+                // Background: while the person waits for an answer of their own, no new request goes.
+                const answer = await ai.ask(request, signal, { lane: "background" });
                 await invoke("store_fill_run_answer", { runId, sourceId: request.sourceId, content: answer.content, tokensIn: answer.tokensIn, tokensOut: answer.tokensOut });
               } catch (error) {
                 if (signal.aborted) return;

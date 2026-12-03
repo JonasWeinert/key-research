@@ -9,7 +9,8 @@
 // (and for what is open after all) that is all it takes. Fetches from one publisher are spaced (Settings; 2–3 seconds, 5–7 for Elsevier), and a
 // publisher that refuses, or asks for the person when nobody is there, is left alone for a
 // while. Without a connected browser the answer says so ("not-connected": the extension is
-// offered) and the page opens in Key's browser as before.
+// offered) and the page opens in Key's browser as before. One fetch holds the browser at a time,
+// and a request for one article goes ahead of a run over many (`Turns`).
 import type { AccessSetting } from "../../../apps/key-office/apps/key/src/shared/access";
 import type { BridgeConnection, FetchFailure, PersonNeeded } from "../../org.key.browser-bridge/main/api";
 import { Pacer } from "./access-pace";
@@ -48,10 +49,55 @@ const hostOf = (url: string | undefined) => {
   }
 };
 
+/** Whose turn it is with the browser: one fetch at a time (the pauses are between fetches, and a
+ * browser is one person's), the person's first. A request for one article goes ahead of a run's
+ * waiting items; a run's item steps aside between its steps while one is waiting, and while it
+ * waits for the person in their browser it lets one go ahead (no other item of the run starts). */
+class Turns {
+  private held = false;
+  /** Run items waiting for the person, the turn given up meanwhile. */
+  private away = 0;
+  private readonly one: (() => void)[] = [];
+  private readonly many: (() => void)[] = [];
+  oneWaiting() {
+    return this.one.length > 0;
+  }
+  take(interactive: boolean, front = false): Promise<void> {
+    return new Promise((resolve) => {
+      const list = interactive ? this.one : this.many;
+      if (front) list.unshift(resolve);
+      else list.push(resolve);
+      this.next();
+    });
+  }
+  give() {
+    this.held = false;
+    this.next();
+  }
+  stepAway() {
+    this.away++;
+    this.give();
+  }
+  back() {
+    this.away--;
+    this.next();
+  }
+  private next() {
+    if (this.held) return;
+    const go = this.one.shift() ?? (this.away === 0 ? this.many.shift() : undefined);
+    if (!go) return;
+    this.held = true;
+    go();
+  }
+}
+/** One fetch's hold on its turn. */
+type Turn = { held: boolean; away: boolean; interactive: boolean };
+
 export class AccessRoute {
   private readonly pacer: Pacer;
-  /** One fetch at a time: the pauses are between fetches, and a browser is one person's. */
-  private chain: Promise<unknown> = Promise.resolve();
+  private readonly turns = new Turns();
+  /** Publishers whose pause a request for one article skipped: the next one waits it out. */
+  private readonly hurried = new Set<string>();
 
   constructor(
     private readonly deps: {
@@ -87,13 +133,37 @@ export class AccessRoute {
 
   /** The PDF of the article whose page is at `landing`, through the connected browser.
    * `interactive`: the person asked for this one article and is there to sign in if needed. */
-  fetch(workspaceId: string, landing: string, options: { interactive?: boolean; title?: string } = {}): Promise<BrowserRouteResult> {
-    const run = this.chain.then(() => this.fetchNow(workspaceId, landing, options));
-    this.chain = run.catch(() => undefined);
-    return run;
+  async fetch(workspaceId: string, landing: string, options: { interactive?: boolean; title?: string } = {}): Promise<BrowserRouteResult> {
+    const turn: Turn = { held: false, away: false, interactive: !!options.interactive };
+    await this.turns.take(turn.interactive);
+    turn.held = true;
+    try {
+      return await this.fetchNow(workspaceId, landing, options, turn);
+    } finally {
+      if (turn.held) this.turns.give();
+      if (turn.away) this.turns.back();
+    }
   }
 
-  private async fetchNow(workspaceId: string, landing: string, options: { interactive?: boolean; title?: string }): Promise<BrowserRouteResult> {
+  /** A run's item between two steps: a request for one article that waits goes first. */
+  private async stepAside(turn: Turn) {
+    if (turn.interactive || !turn.held || !this.turns.oneWaiting()) return;
+    turn.held = false;
+    this.turns.give();
+    await this.turns.take(false, true);
+    turn.held = true;
+  }
+  /** The pause before the next fetch from `publisher`. A request for one article may skip it
+   * once; the one after waits it out, so no host is asked twice in a hurry. */
+  private async pace(publisher: string, turn: Turn) {
+    await this.stepAside(turn);
+    const wait = this.pacer.wait(publisher);
+    if (!wait) return void this.hurried.delete(publisher);
+    if (turn.interactive && !this.hurried.has(publisher)) return void this.hurried.add(publisher);
+    await (this.deps.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms))))(wait);
+  }
+
+  private async fetchNow(workspaceId: string, landing: string, options: { interactive?: boolean; title?: string }, turn: Turn): Promise<BrowserRouteResult> {
     const settings = this.deps.settings();
     const browser = settings.browserRoute ? this.deps.bridge.connected(settings.browser) : undefined;
     const institution = settings.institution;
@@ -113,8 +183,7 @@ export class AccessRoute {
     if (this.deps.direct && !REFUSES_KEY.has(publisher)) {
       // The PDF's own address first, where the site's addresses give it, then the page.
       for (const address of [...new Set([found.pdf, target].filter((a): a is string => !!a))]) {
-        const wait = this.pacer.wait(publisher);
-        if (wait) await (this.deps.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms))))(wait);
+        await this.pace(publisher, turn);
         const path = await this.deps.direct(address).catch(() => undefined);
         this.pacer.done(publisher, found.pace);
         if (path) return { status: "fetched", path, from: address, browser: "Key’s own browser", route: address === target ? "The page as it is" : "The PDF’s own address", publisher };
@@ -130,8 +199,7 @@ export class AccessRoute {
     // Two ways at most: a page that shows no PDF through the proxy may show it after the
     // publisher's own sign-in. A refusal, a sign-in or a check ends it: not a second try.
     for (const route of routes.slice(0, 2)) {
-      const wait = this.pacer.wait(publisher);
-      if (wait) await (this.deps.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms))))(wait);
+      await this.pace(publisher, turn);
       // The person is told when the tab needs them and taken there on request. For one article
       // they asked for, it waits ten minutes, also on a page they have to click through; in a
       // run over many, three minutes for a sign-in or a check (the run goes on after it).
@@ -146,7 +214,16 @@ export class AccessRoute {
         stay: !!options.interactive,
         waitForPersonMs: options.interactive ? WAIT_FOR_ONE : WAIT_IN_A_RUN,
         timeoutMs: 90_000,
-        onNeedsYou: (need) => (waiting.add(need.jobId), this.deps.needsYou?.({ ...need, title: options.title ?? "" })),
+        onNeedsYou: (need) => {
+          waiting.add(need.jobId);
+          // A run's item waiting for the person: a request for one article goes meanwhile.
+          if (!turn.interactive && turn.held) {
+            turn.held = false;
+            turn.away = true;
+            this.turns.stepAway();
+          }
+          this.deps.needsYou?.({ ...need, title: options.title ?? "" });
+        },
       });
       for (const jobId of waiting) this.deps.needsYou?.({ jobId, over: true });
       this.pacer.done(publisher, found.pace);
