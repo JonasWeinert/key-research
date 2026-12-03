@@ -330,8 +330,9 @@ export interface HostCommands {
   "render.tile": { args: { doc: DocId; page: number; scale: number; tx: number; ty: number; size: number; dark?: boolean; prio?: RenderPrio }; result: { rev: number; w: number; h: number } };
   /** Page thumbnail fitting `maxW`×`maxH` px; binary RGBA8 (background priority). */
   "render.thumb": { args: { doc: DocId; page: number; maxW: number; maxH: number; prio?: RenderPrio }; result: { rev: number; w: number; h: number } };
-  /** Waiting tiles the view no longer shows (all of the document's without `tiles`) answer "Cancelled". */
-  "render.cancel": { args: { doc: DocId; tiles?: { page: number; scale: number; tx: number; ty: number }[] }; result: { cancelled: number } };
+  /** Waiting tiles and thumbnails the view no longer shows answer "Cancelled": `tiles` by place,
+   *  `thumbs` by page (`true`: every waiting thumbnail); neither: all of the document's work. */
+  "render.cancel": { args: { doc: DocId; tiles?: { page: number; scale: number; tx: number; ty: number }[]; thumbs?: number[] | true }; result: { cancelled: number } };
   /** The document is put away (a background tab): its waiting work and cached tiles go. */
   "render.release": { args: { doc: DocId }; result: { cancelled: number } };
   "render.stats": { args: {}; result: Record<string, number> };
