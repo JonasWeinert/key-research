@@ -148,6 +148,65 @@ describe("AccessRoute", () => {
     expect(order).toEqual(["start 0", "end", "start 2", "end"]);
   });
 
+  it("lets a request for one article go ahead of a run's waiting items", async () => {
+    const order: string[] = [];
+    const { route, fetchPdf } = setup([], { routes: wiley });
+    fetchPdf.mockImplementation(async (url) => {
+      order.push(url);
+      await new Promise((r) => setTimeout(r, 5));
+      return ok;
+    });
+    const at = (doi: string) => `https://doi.org/${doi}`;
+    const wileyFor = (doi: string) => ({ ...wiley, routes: [{ ...wiley.routes[0], url: `https://onlinelibrary.wiley.com/doi/${doi}` }] });
+    (route as unknown as { deps: { routes(args: { url: string }): Promise<AccessRoutes> } }).deps.routes = async ({ url }) => wileyFor(url.slice("https://doi.org/".length));
+    const run = ["10.1/a", "10.1/b", "10.1/c"].map((doi) => route.fetch("w", at(doi)));
+    await new Promise((r) => setTimeout(r, 1));
+    const asked = route.fetch("w", at("10.1/mine"), { interactive: true });
+    await Promise.all([...run, asked]);
+    // The run's first item was under way; the person's article went next, then the rest.
+    expect(order.map((u) => u.split("/doi/")[1])).toEqual(["10.1/a", "10.1/mine", "10.1/b", "10.1/c"]);
+  });
+
+  it("has a run's item step aside between its steps, and while it waits for the person", async () => {
+    const order: string[] = [];
+    let release!: () => void;
+    const direct = vi.fn(async (url: string) => void order.push(`direct ${url.includes("mine") ? "mine" : "run"}`));
+    const { route, fetchPdf } = setup([], { routes: wiley, direct });
+    (route as unknown as { deps: { routes(args: { url: string }): Promise<AccessRoutes> } }).deps.routes = async ({ url }) => ({ ...wiley, target: url.replace("doi.org", "onlinelibrary.wiley.com/doi"), routes: [{ ...wiley.routes[0], url: url.replace("doi.org", "onlinelibrary.wiley.com/doi") }] });
+    fetchPdf.mockImplementation(async (url, options) => {
+      const mine = url.includes("mine");
+      order.push(`browser ${mine ? "mine" : "run"}`);
+      if (mine || url.includes("run2")) return ok;
+      // The run's first item needs a sign-in: it waits for the person, who first asks for one article.
+      options?.onNeedsYou?.({ jobId: "j", what: "sign-in", host: "login.example", browser: { id: "chrome", name: "Google Chrome" } });
+      await new Promise<void>((r) => (release = r));
+      order.push("run signed in");
+      return ok;
+    });
+    const first = route.fetch("w", "https://doi.org/10.1/run1");
+    const second = route.fetch("w", "https://doi.org/10.1/run2");
+    await vi.waitFor(() => expect(order).toContain("browser run"));
+    // The person's request goes while the run's item waits; the run's next item does not start.
+    expect(await route.fetch("w", "https://doi.org/10.1/mine", { interactive: true })).toMatchObject({ status: "fetched" });
+    expect(order).toEqual(["direct run", "browser run", "direct mine", "browser mine"]);
+    release();
+    await first;
+    await second;
+    expect(order.slice(4)).toEqual(["run signed in", "direct run", "browser run"]);
+  });
+
+  it("lets a request for one article skip a publisher's pause once, never twice in a row", async () => {
+    const { route, sleep } = setup([ok, ok, ok, ok]);
+    await route.fetch("w", "https://doi.org/10.1/x");
+    await route.fetch("w", "https://doi.org/10.1/y", { interactive: true });
+    expect(sleep).not.toHaveBeenCalled();
+    await route.fetch("w", "https://doi.org/10.1/z", { interactive: true });
+    expect(sleep).toHaveBeenCalledWith(5000);
+    // A run's item always waits.
+    await route.fetch("w", "https://doi.org/10.1/w");
+    expect(sleep).toHaveBeenCalledTimes(2);
+  });
+
   it("leaves a publisher alone after a refusal, without a second try", async () => {
     const { route, fetchPdf, advance } = setup([{ ok: false, reason: "refused", detail: "403", host: "www.sciencedirect.com", browser: "chrome" }, ok]);
     expect(await route.fetch("w", "https://doi.org/10.1/x")).toMatchObject({ status: "failed", reason: "refused" });
