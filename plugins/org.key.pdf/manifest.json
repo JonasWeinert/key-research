@@ -50,9 +50,6 @@
     "commands": [
       "pdf.*"
     ],
-    "paths": [
-      "apps/key-office/apps/key/src/main/find-pdf-pages.ts"
-    ],
     "crates": [
       "key-pdf",
       "key-pdf-core",

@@ -107,7 +107,7 @@ import { PageActions } from "./browser/page-actions";
 import { DEFAULT_MAX_BYTES, DEFAULT_TTL, TempPdfs, isPdfFile, type TempPdf } from "./browser/temp-pdfs";
 import { hostLabel, pdfTitle, safeFileName, systemUrl, webUrl } from "./browser/urls";
 import { FIND_PDF_BANNER_HEIGHT, webPageRect } from "../shared/browser-layout";
-import { FindPdfPages, shortTitle, type FindPdfBanner } from "./find-pdf-pages";
+import type { FindPdfAppServices, FindPdfBanner, FindPdfPagesService } from "../../../../../../plugins/org.key.pdf/main/api";
 import { pointAtPdf, showPdfPointer } from "./browser/pdf-pointer";
 import { powerStateRequest, watchPowerState } from "./power-state";
 import { TabSwitcher } from "./tab-switcher";
@@ -1214,7 +1214,20 @@ function webView(url: string, title?: string): OwnedView {
   };
 }
 // ── Find PDF on a publisher's page: the banner over its tab (renderer FindPdfBanner) ──
-let findPdfPages: FindPdfPages | undefined;
+/** Find PDF's pages (plugins/org.key.pdf/main) while PDF is on: what a publisher's page offers
+ *  and its snapshot kept for the attempt. Off, a tab on such a page reads nothing in it. */
+const findPdfPages = () => appPlugins.service<FindPdfPagesService>("org.key.pdf.findPages");
+const PDF_OFF = "PDF is turned off in Settings › Plugins.";
+function needFindPdfPages(): FindPdfPagesService {
+  const pages = findPdfPages();
+  if (!pages) throw Error(PDF_OFF);
+  return pages;
+}
+/** A banner's title: the source's, short. */
+function shortTitle(title: string | undefined) {
+  const t = (title || "this source").replace(/\s+/g, " ").trim();
+  return t.length > 60 ? `${t.slice(0, 57).replace(/\s+\S*$/, "")}…` : t;
+}
 function findPdfBanner(pdfFor: NonNullable<OwnedView["pdfFor"]>): FindPdfBanner {
   return { title: shortTitle(pdfFor.title), stage: "looking", links: [], wall: false, abstractOnly: false, snapshot: false };
 }
@@ -1235,7 +1248,7 @@ function findPdfStage(pdfFor: { workspaceId: string; sourceId: string }, stage: 
 /** A page of the attempt loaded: what it offers, and its snapshot (once). */
 async function findPdfLanded(record: OwnedView, challenge?: boolean) {
   const contents = record.view?.webContents;
-  if (!record.pdfFor || !record.findPdf || !contents || !findPdfPages || challenge) return;
+  if (!record.pdfFor || !record.findPdf || !contents || !findPdfPages() || challenge) return;
   if (record.findPdf.stage === "attached" || record.findPdf.stage === "saved" || record.findPdf.stage === "saving") return;
   const pdfFor = record.pdfFor;
   // The page did not open (the tab shows its error page): say so, nothing to read there.
@@ -1243,7 +1256,7 @@ async function findPdfLanded(record: OwnedView, challenge?: boolean) {
     record.findPdf = { ...record.findPdf, error: "The publisher’s page didn’t open. Reload it, or try it through your library." };
     return findPdfChanged(record);
   }
-  const landing = await findPdfPages.landed(pdfFor, contents).catch(() => undefined);
+  const landing = await findPdfPages()?.landed(pdfFor, contents).catch(() => undefined);
   if (!landing || !record.findPdf) return;
   record.findPdf = {
     ...record.findPdf,
@@ -1267,7 +1280,7 @@ async function findPdfLanded(record: OwnedView, challenge?: boolean) {
 }
 async function findPdfLandedSnapshot(v: OwnedView) {
   if (!v.pdfFor) return;
-  const kept = await findPdfPages?.kept(v.pdfFor.workspaceId, v.pdfFor.sourceId).catch(() => undefined);
+  const kept = await findPdfPages()?.kept(v.pdfFor.workspaceId, v.pdfFor.sourceId).catch(() => undefined);
   if (v.findPdf?.stage === "landed" && !!kept !== v.findPdf.snapshot) {
     v.findPdf = { ...v.findPdf, snapshot: !!kept };
     findPdfChanged(v);
@@ -1344,7 +1357,7 @@ async function findPdfOp(w: ShellWindow, record: OwnedView, op: string, url?: st
     record.findPdf = { ...record.findPdf, busy: "saving", error: undefined };
     findPdfChanged(record);
     try {
-      const saved = await findPdfPages!.saveAsFullText(pdfFor, contents);
+      const saved = await needFindPdfPages().saveAsFullText(pdfFor, contents);
       emit("library-changed");
       for (const v of findPdfTabs(pdfFor)) {
         v.findPdf = { ...v.findPdf!, stage: "saved", busy: undefined, snapshot: false, abstractOnly: saved.abstractOnly };
@@ -1355,7 +1368,7 @@ async function findPdfOp(w: ShellWindow, record: OwnedView, op: string, url?: st
       findPdfChanged(record);
     }
   } else if (op === "unavailable" || op === "dismiss") {
-    if (op === "unavailable") await findPdfPages?.discard(pdfFor.workspaceId, pdfFor.sourceId);
+    if (op === "unavailable") await findPdfPages()?.discard(pdfFor.workspaceId, pdfFor.sourceId);
     for (const v of op === "unavailable" ? findPdfTabs(pdfFor) : [record]) {
       v.findPdf = undefined;
       findPdfChanged(v);
@@ -1367,7 +1380,7 @@ async function findPdfOp(w: ShellWindow, record: OwnedView, op: string, url?: st
 /** Find PDF's scratch pages, as commands the shell calls (SourcePage, the bulk results, the review tool). */
 const FIND_PDF_PAGE_COMMANDS = new Set(["find_pdf_page", "find_pdf_page_save", "find_pdf_page_discard", "saved_page_capture", "embedded_browser_pdf"]);
 async function findPdfPageCommand(command: string, args: any, workspaceId: string) {
-  if (!findPdfPages) throw Error("The browser is not ready yet");
+  if (!browserService) throw Error("The browser is not ready yet");
   // The PDF a review's browser caught: where it is, and its bytes for the review to read (up to 60 MB).
   if (command === "embedded_browser_pdf") {
     const pdf = views.get(String(args?.id ?? ""))?.embedded?.pdf;
@@ -1375,33 +1388,34 @@ async function findPdfPageCommand(command: string, args: any, workspaceId: strin
     return { path: pdf.path, name: pdf.name, size: pdf.size, url: pdf.url, base64: pdf.size <= 60 * 1024 * 1024 && args?.bytes !== false ? (await readFile(pdf.path)).toString("base64") : null };
   }
   const sourceId = args?.sourceId ? String(args.sourceId) : "";
+  // While PDF is off no attempt's page is kept (the library's source page shows none).
   if (command === "find_pdf_page") {
-    const kept = sourceId ? await findPdfPages.kept(workspaceId, sourceId) : undefined;
+    const kept = sourceId ? await findPdfPages()?.kept(workspaceId, sourceId) : undefined;
     return kept ? { kept: true, title: kept.title, url: kept.url, capturedAt: kept.capturedAt, abstractOnly: kept.abstractOnly, fullText: kept.fullText } : { kept: false };
   }
   if (command === "find_pdf_page_save") {
-    const saved = await findPdfPages.saveAsFullText({ workspaceId, sourceId });
+    const saved = await needFindPdfPages().saveAsFullText({ workspaceId, sourceId });
     emit("library-changed");
     findPdfStage({ workspaceId, sourceId }, "saved");
     return saved;
   }
-  if (command === "find_pdf_page_discard") return void (await findPdfPages.discard(workspaceId, sourceId));
+  if (command === "find_pdf_page_discard") return void (await needFindPdfPages().discard(workspaceId, sourceId));
   // saved_page_capture: a snapshot for the review tool, no library source. From the attempt's
-  // kept page, an open tab, or a page loaded off screen with the browser's profile.
+  // kept page (PDF's), an open tab, or a page loaded off screen with the browser's profile.
   if (sourceId) {
-    const out = await findPdfPages.copyOut(workspaceId, sourceId);
+    const out = await needFindPdfPages().copyOut(workspaceId, sourceId);
     if (!out) throw Error("No copy of that page is kept");
     return { path: out.path, title: out.kept.title, url: out.kept.url, capturedAt: out.kept.capturedAt, meta: out.kept.meta, abstractOnly: out.kept.abstractOnly, fullText: out.kept.fullText };
   }
   const view = args?.viewId ? views.get(String(args.viewId)) : undefined;
-  if (view?.kind === "web" && view.view && !view.view.webContents.isDestroyed()) return findPdfPages.captureTo(view.view.webContents);
+  if (view?.kind === "web" && view.view && !view.view.webContents.isDestroyed()) return browserService.captureToFile(view.view.webContents);
   const url = webUrl(args?.url);
   if (!url || !browserService) throw Error("Give a web address to save");
   return withLibraryAccess(url, (target) =>
     browserService.withLoadedPage(target, async (contents) => {
       const html = String(await contents.executeJavaScript("document.documentElement.outerHTML", false));
       const landing: any = await registry.invoke("web_landing_page", { html, url: contents.getURL() }, workspaceId).catch(() => undefined);
-      return { value: await findPdfPages!.captureTo(contents, landing), access: { access: "unknown" as const, reason: "", telling: false } };
+      return { value: await browserService.captureToFile(contents, landing), access: { access: "unknown" as const, reason: "", telling: false } };
     }),
   );
 }
@@ -1454,7 +1468,7 @@ function embeddedClose(id: string) {
   const { pdfFor } = record;
   const pdf = record.embedded.pdf;
   const w = shellOfView(id);
-  if (pdfFor) void findPdfPages?.discard(pdfFor.workspaceId, pdfFor.sourceId).catch(() => undefined);
+  if (pdfFor) void findPdfPages()?.discard(pdfFor.workspaceId, pdfFor.sourceId).catch(() => undefined);
   if (pdf) void rm(pdf.directory, { recursive: true, force: true }).catch(() => undefined);
   nativeKinds.web.dispose(record);
   views.delete(id);
@@ -1797,7 +1811,7 @@ async function addTempToLibrary(temp: OwnedView) {
       await registry.invoke("store_attach_file", { id: temp.pdfFor.sourceId, path, keepPrevious: true, carryFrom: scratch ? join(scratch.root, ".key") : null }, workspaceId);
       await carryTempWork(entry, workspaceId, temp.pdfFor.sourceId);
       // The page Find PDF landed on labels the PDF's structure, and its snapshot goes.
-      await findPdfPages?.fold(temp.pdfFor).catch((error) => console.warn("Key: the page could not be folded into the PDF", error));
+      await findPdfPages()?.fold(temp.pdfFor).catch((error) => console.warn("Key: the page could not be folded into the PDF", error));
       emit("library-changed");
       await swapToLibrary(temp, workspaceId, entry.hash, "added");
       return { status: "attached" };
@@ -4135,9 +4149,14 @@ else
       watchPowerState((command, args) => void registry.broadcast(command, args).catch(() => undefined));
       serveNoteMedia(registry, (id) => themes.font(id));
       tempPdfs = new TempPdfs(browserCache(), { workspace: scratchWorkspace, invoke: (c, a, id) => registry.invoke(c, a, id) });
-      findPdfPages = new FindPdfPages(join(browserCache(), "find-pdf-pages"), (c, a, id) => registry.invoke(c, a, id), () => {
-        for (const v of views.values()) if (v.findPdf && v.pdfFor) void findPdfLandedSnapshot(v);
-      });
+      // What PDF's main half (plugins/org.key.pdf/main/plugin.ts) is lent for Find PDF's pages.
+      appPlugins.provideHost("org.key.shell.findPdf", {
+        directory: join(browserCache(), "find-pdf-pages"),
+        invoke: (c, a, id) => registry.invoke(c, a, id),
+        changed: () => {
+          for (const v of views.values()) if (v.findPdf && v.pdfFor) void findPdfLandedSnapshot(v);
+        },
+      } satisfies FindPdfAppServices);
       void tempPdfs.list().catch(() => undefined);
       browserService = new BrowserService((id) => tempPdfs.incomingPath(id), {
         pdf: (contents, file) => void openDownloadedPdf(contents, file),
@@ -4255,8 +4274,8 @@ else
       setInterval(() => void cleanTempPdfs().catch(() => undefined), cleanupEvery).unref();
       // An attempt open in a tab never times out; closed ones go after a while.
       const openAttempts = () => [...views.values()].flatMap((v) => (v.pdfFor && v.findPdf ? [v.pdfFor] : []));
-      setInterval(() => void findPdfPages?.cleanup(undefined, openAttempts()).catch(() => undefined), 60 * 60_000).unref();
-      setTimeout(() => void findPdfPages?.cleanup(undefined, openAttempts()).catch(() => undefined), 20_000);
+      setInterval(() => void findPdfPages()?.cleanup(undefined, openAttempts()).catch(() => undefined), 60 * 60_000).unref();
+      setTimeout(() => void findPdfPages()?.cleanup(undefined, openAttempts()).catch(() => undefined), 20_000);
       webSources = new WebSources(
         (c, a, w) => registry.invoke(c, a, w),
         (id) => {
@@ -4274,13 +4293,14 @@ else
         savesPdfs: async (name) => (await bridgeConnection()?.savesPdfs(name)) === true,
         keepPage: async (workspaceId, sourceId, page, title) => {
           try {
-            if (!findPdfPages || !browserService) return false;
+            const pages = findPdfPages();
+            if (!pages || !browserService) return false;
             const html = await readFile(page.path, "utf8");
             const pdfFor = { workspaceId, sourceId, title };
             const snapshot = await browserService.snapshotOf(html, page.url);
             const landing: any = await registry.invoke("web_landing_page", { html, url: page.url }, workspaceId).catch(() => undefined);
-            await findPdfPages.keep(pdfFor, snapshot, landing);
-            await findPdfPages.saveAsFullText(pdfFor);
+            await pages.keep(pdfFor, snapshot, landing);
+            await pages.saveAsFullText(pdfFor);
             pageSavedNotification(title);
             return true;
           } catch (error) {

@@ -25,7 +25,6 @@
     "apps/key-office/apps/key/src/main/index.ts -> apps/key-office/apps/key/src/main/database-row-reveal.ts (org.key.kernel -> org.key.databases)",
     "apps/key-office/apps/key/src/main/index.ts -> apps/key-office/apps/key/src/main/deep-links.ts (org.key.kernel -> org.key.shell)",
     "apps/key-office/apps/key/src/main/index.ts -> apps/key-office/apps/key/src/main/dismiss-relay.ts (org.key.kernel -> org.key.shell)",
-    "apps/key-office/apps/key/src/main/index.ts -> apps/key-office/apps/key/src/main/find-pdf-pages.ts (org.key.kernel -> org.key.pdf)",
     "apps/key-office/apps/key/src/main/index.ts -> apps/key-office/apps/key/src/main/launcher.ts (org.key.kernel -> org.key.shell)",
     "apps/key-office/apps/key/src/main/index.ts -> apps/key-office/apps/key/src/main/spelling.ts (org.key.kernel -> org.key.shell)",
     "apps/key-office/apps/key/src/main/index.ts -> apps/key-office/apps/key/src/main/status-items.ts (org.key.kernel -> org.key.shell)",

@@ -3,7 +3,11 @@
 // data, and a Content-Security-Policy that blocks any network access when it is shown.
 import type { WebContents } from "electron";
 import { browserSession } from "./profile";
+import { mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { properUrlOf } from "./proxy-service";
+import { safeFileName } from "./urls";
 
 export interface PageMeta {
   title: string;
@@ -215,4 +219,14 @@ export async function capturePage(contents: WebContents, { url }: { url?: string
     `<meta name="key-snapshot" content="${escape(JSON.stringify({ url: collected.meta.url, capturedAt }))}">`;
   html = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (m) => m + head) : head + html;
   return { html, meta: collected.meta, capturedAt };
+}
+
+/** A snapshot of a page for someone else to keep (the review tool's full text): a file in a
+ *  temporary folder of its own, no library source. `landing` is what the host read in the page. */
+export async function capturePageToFile(contents: WebContents, landing?: { abstractOnly?: boolean; fullText?: boolean }) {
+  const snapshot = await capturePage(contents);
+  const directory = await mkdtemp(join(tmpdir(), "key-web-page-"));
+  const path = join(directory, `${safeFileName(snapshot.meta.title || "Web page").slice(0, 80) || "Web page"}.html`);
+  await writeFile(path, snapshot.html, "utf8");
+  return { path, title: snapshot.meta.title, url: properUrlOf(snapshot.meta.url), capturedAt: snapshot.capturedAt, meta: snapshot.meta, abstractOnly: !!landing?.abstractOnly, fullText: !!landing?.fullText };
 }
