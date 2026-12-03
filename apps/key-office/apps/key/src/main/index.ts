@@ -4,7 +4,6 @@ import { helpMenu, menuCommands, projectCommandMenus, type MenuCommand } from ".
 import { recordDrag, recordShare, testMode, testWindowOptions } from "./test-mode";
 import { routeDatabaseHistory } from "./database-edit-menu";
 import { startupMark } from "./startup-marks";
-import { placeSearchResultBeside, placeSearchResultTab } from "../shared/search-preview-model";
 import {
   app,
   BrowserWindow,
@@ -108,6 +107,7 @@ import { DEFAULT_MAX_BYTES, DEFAULT_TTL, TempPdfs, isPdfFile, type TempPdf } fro
 import { hostLabel, pdfTitle, safeFileName, systemUrl, webUrl } from "./browser/urls";
 import { FIND_PDF_BANNER_HEIGHT, webPageRect } from "../shared/browser-layout";
 import type { FindPdfAppServices, FindPdfBanner, FindPdfPagesService } from "../../../../../../plugins/org.key.pdf/main/api";
+import type { SearchMain } from "../../../../../../plugins/org.key.search/main/api";
 import { pointAtPdf, showPdfPointer } from "./browser/pdf-pointer";
 import { powerStateRequest, watchPowerState } from "./power-state";
 import { TabSwitcher } from "./tab-switcher";
@@ -141,6 +141,8 @@ import {
   tabsToClose,
   MAX_GROUPS,
   PANEL_RATIO,
+  placeSearchResultBeside,
+  placeSearchResultTab,
   type GroupSide,
   type TabGroup,
   type WorkspaceTab,
@@ -1213,6 +1215,9 @@ function webView(url: string, title?: string): OwnedView {
     web: { url, title: title ?? "", canGoBack: false, canGoForward: false, loading: true, committed: false },
   };
 }
+/** Search's main half (plugins/org.key.search/main) while it is on: reading a source again, the
+ *  analysis options, a source's analysis and Re-run. Off, none of it happens. */
+const searchMain = () => appPlugins.service<SearchMain>("org.key.search.main");
 // ── Find PDF on a publisher's page: the banner over its tab (renderer FindPdfBanner) ──
 /** Find PDF's pages (plugins/org.key.pdf/main) while PDF is on: what a publisher's page offers
  *  and its snapshot kept for the attempt. Off, a tab on such a page reads nothing in it. */
@@ -4470,7 +4475,7 @@ else
           },
           // Read again for search and links; key-index waits until the writing pauses.
           sourceSaved: (workspaceId, sourceId) =>
-            void registry.invoke("store_index_control", { action: "reindex", ids: [sourceId] }, workspaceId).catch(() => undefined),
+            void searchMain()?.reindex(workspaceId, [sourceId]).catch(() => undefined),
           fileMoved: async (workspaceId, from, to) => void (await registry.invoke("store_document_moved", { from, to }, workspaceId)),
           changed: (view) => {
             const owner = shellOfView(view.id);
@@ -4711,7 +4716,7 @@ else
         // Running library hosts pick up the layout setting at once.
         if (before.layoutModel !== next.layoutModel)
           for (const workspace of await registry.list())
-            void registry.invoke("store_analysis_options", { layoutModel: next.layoutModel }, workspace.id).catch(() => {});
+            void searchMain()?.analysisOptions(workspace.id, { layoutModel: next.layoutModel }).catch(() => {});
         if (before.modelsOwnSourcesOnly !== next.modelsOwnSourcesOnly)
           for (const workspace of await registry.list())
             void registry.invoke("store_models_options", { ownSourcesOnly: next.modelsOwnSourcesOnly }, workspace.id).catch(() => {});
@@ -5016,12 +5021,14 @@ else
           if (w) tabsChanged(w);
         }
         // The analysis is org.key.search's: none while it is off (the reader shows no progress).
-        return registry.invoke("store_analysis", { id: source.id }, v.workspaceId).catch(() => null);
+        return (await searchMain()?.analysis(v.workspaceId ?? "", source.id).catch(() => null)) ?? null;
       });
       ipcMain.handle("key:reader-reanalyze", async (event) => {
         const { v, source } = await readerSource(event.sender.id);
         if (!source) throw Error("This PDF is not in the library");
-        await registry.invoke("store_reanalyze", { id: source.id }, v.workspaceId);
+        const search = searchMain();
+        if (!search) throw Error("Search is turned off in Settings › Plugins");
+        await search.reanalyze(v.workspaceId ?? "", source.id);
       });
       ipcMain.handle("key:reader-open-source", async (event, sourceId: string) => {
         const v = bound(event.sender.id);

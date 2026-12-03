@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { placeSearchResultBeside, placeSearchResultTab } from "./search-preview-model";
+import { placeSearchResultBeside, placeSearchResultTab } from "./tab-model";
 import { activeWorkspaceTab, newTabGroup, type WorkspaceTab, type WorkspaceTabsState } from "./tab-model";
 const tab = (id: string, viewId: string): WorkspaceTab => ({ id, viewId });
 const state = (...groups: WorkspaceTab[][]): WorkspaceTabsState => {

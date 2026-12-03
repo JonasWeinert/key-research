@@ -570,9 +570,6 @@
       "search.*",
       "library.find"
     ],
-    "paths": [
-      "apps/key-office/apps/key/src/shared/search-preview-model.ts"
-    ],
     "crates": [
       "key-search",
       "key-index",

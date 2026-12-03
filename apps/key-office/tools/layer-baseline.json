@@ -35,7 +35,6 @@
     "apps/key-office/apps/key/src/main/index.ts -> apps/key-office/apps/key/src/shared/browser-layout.ts (org.key.kernel -> org.key.shell)",
     "apps/key-office/apps/key/src/main/index.ts -> apps/key-office/apps/key/src/shared/command-keys.ts (org.key.kernel -> org.key.shell)",
     "apps/key-office/apps/key/src/main/index.ts -> apps/key-office/apps/key/src/shared/plain-error.ts (org.key.kernel -> org.key.shell)",
-    "apps/key-office/apps/key/src/main/index.ts -> apps/key-office/apps/key/src/shared/search-preview-model.ts (org.key.kernel -> org.key.search)",
     "apps/key-office/apps/key/src/main/index.ts -> apps/key-office/apps/key/src/shared/spelling.ts (org.key.kernel -> org.key.shell)",
     "apps/key-office/apps/key/src/main/index.ts -> apps/key-office/apps/key/src/shared/status-items.ts (org.key.kernel -> org.key.shell)",
     "apps/key-office/apps/key/src/main/index.ts -> apps/key-office/apps/key/src/shared/tab-model.ts (org.key.kernel -> org.key.shell)",
