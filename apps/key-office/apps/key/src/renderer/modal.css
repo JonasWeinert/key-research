@@ -42,12 +42,16 @@
   bottom: 0;
   margin-block: auto;
 }
-.key-global-drawer.key-modal[data-presentation="dialog"] {
+/* The presentations' default sizes stay below each sheet's own (`:has(...)`) whichever
+   stylesheet loads first: a plugin package's CSS can come before this file. */
+.key-global-drawer.key-modal:where([data-presentation="dialog"]) {
   --kx-modal-width: 600px;
 }
-.key-global-drawer.key-modal[data-presentation="window"] {
+.key-global-drawer.key-modal:where([data-presentation="window"]) {
   --kx-modal-width: 880px;
   --kx-modal-min-height: 560px;
+}
+.key-global-drawer.key-modal[data-presentation="window"] {
   overflow: hidden;
 }
 /* Content fills the held height, so a view that shrinks (filtering, a shorter step) leaves
