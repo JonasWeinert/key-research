@@ -6,7 +6,7 @@
 // The kernel never imports the shell: it finds the shell's entry by the bundler's glob and
 // meets it through main/kernel-services.ts, where the shell answers what the kernel asks of it.
 import { fileRequest } from "./file-transport";
-import { recordDrag, recordShare, testMode } from "./test-mode";
+import { recordDrag, recordKernelOs, recordShare, testMode } from "./test-mode";
 import { startupMark } from "./startup-marks";
 import { app, BrowserWindow, webContents, ipcMain } from "electron";
 import { existsSync } from "node:fs";
@@ -162,6 +162,7 @@ else
         },
       });
       kernelClientRef = kernelClient;
+      if (testMode) recordKernelOs(() => kernelClient.os.fakeCalls());
       useKernel(kernelClient);
       // Workspace hosts take background slots from the kernel's ledger and report to it.
       schedulerBridge = new SchedulerBridge({

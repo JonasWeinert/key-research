@@ -1,5 +1,5 @@
 // Settings › About Key shows Key's licence and opens the bundled third-party notices.
-// shell.openPath is stubbed, so nothing opens outside the app.
+// Test mode's kernel records the open (its fake platform), so nothing opens outside the app.
 const { electron } = require("./lib/launch.cjs");
 const { mkdtemp, mkdir } = require("node:fs/promises");
 const { tmpdir } = require("node:os");
@@ -18,10 +18,6 @@ const assert = require("node:assert/strict");
   try {
     const page = await app.firstWindow();
     await page.getByRole("region", { name: "Home", exact: true }).waitFor();
-    await app.evaluate(({ shell }) => {
-      globalThis.__opened = [];
-      shell.openPath = async (p) => (globalThis.__opened.push(p), "");
-    });
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().forEach((w) => w.webContents.send("open-settings")));
     const settings = page.locator(".kx-settings");
     await settings.getByRole("button", { name: "About Key" }).click();
@@ -32,7 +28,7 @@ const assert = require("node:assert/strict");
     await open.click();
     let opened = [];
     for (let i = 0; i < 50 && opened.length === 0; i++) {
-      opened = await app.evaluate(() => globalThis.__opened);
+      opened = (await app.evaluate(() => globalThis.__keyTest.kernelOs())).filter((c) => c.call === "open").map((c) => c.path);
       if (opened.length === 0) await page.waitForTimeout(100);
     }
     assert.equal(opened.length, 1);
