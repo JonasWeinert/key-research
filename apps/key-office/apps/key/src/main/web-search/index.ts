@@ -2,6 +2,10 @@
 // providers, filters, merging, caching, retries and the keyed fallback. The main process only
 // routes the renderer's `web_*` commands to the host of the right workspace, and tells every
 // host the user's keys and Settings over its IPC channel (`web_options`, see services/setup.ts).
+// It is the kernel's, as the host's web module is: Find PDF (PDF's buttons, the review's bulk
+// full texts through `org.key.web.findPdf`), identifier lookups and adding works (the library)
+// all come through here and keep working while org.key.web is off; web's own search and reader
+// run as its `web.*` actions (plugins/org.key.web/main).
 import type { AppSettings } from "../app-settings";
 import type { WebResult } from "../../../../../../../plugins/org.key.web/ui/web-hits";
 import type { AccessRouteSeam, BrowserRouteResult } from "../../../../../../../plugins/org.key.access/main/api";
