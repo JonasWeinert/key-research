@@ -37,17 +37,18 @@ const assert = require("node:assert/strict");
         let items = Menu.getApplicationMenu().items;
         let item;
         for (const label of labels) {
-          item = items.find((i) => i.label === label);
+          item = items.find((i) => i.label === label || i.id === label);
           items = item?.submenu?.items ?? [];
         }
-        return item ? { accelerator: item.accelerator ?? null } : null;
+        // Projected from the command catalogue, an accelerator names the Mac key (Command+…).
+        return item ? { accelerator: item.accelerator?.replace(/^Command\+/, "CmdOrCtrl+") ?? null } : null;
       }, labels);
     const clickMenu = (...labels) =>
       app.evaluate(({ Menu }, labels) => {
         let items = Menu.getApplicationMenu().items;
         let item;
         for (const label of labels) {
-          item = items.find((i) => i.label === label);
+          item = items.find((i) => i.label === label || i.id === label);
           items = item?.submenu?.items ?? [];
         }
         item.click();
@@ -187,7 +188,7 @@ const assert = require("node:assert/strict");
     await until(async () => (await tabsNow()).groups[0].tabIds[1] === readerTab.id, "Option-Right moves the tab");
 
     const shortcuts = {
-      splitRight: await menuItem("View", "Split Right"),
+      splitRight: await menuItem("View", "command:split"),
       focusLeft: await menuItem("View", "Focus Group", "Left"),
       moveRight: await menuItem("View", "Move Tab to Group", "Right"),
       close: await menuItem("File", "Close Tab"),

@@ -75,12 +75,13 @@ const assert = require("node:assert/strict");
       let items = Menu.getApplicationMenu().items;
       let item;
       for (const label of labels) {
-        item = items.find((i) => i.label === label);
+        item = items.find((i) => i.label === label || i.id === label);
         items = item?.submenu?.items ?? [];
       }
       if (!item) throw Error(`No menu item ${labels.join(" › ")}`);
       item.click();
-      return item.accelerator ?? null;
+      // Projected from the command catalogue, an accelerator names the Mac key (Command+…).
+      return item.accelerator?.replace(/^Command\+/, "CmdOrCtrl+") ?? null;
     }, labels);
   const pdfBounds = () =>
     app.evaluate(({ BrowserWindow }) =>
@@ -120,7 +121,7 @@ const assert = require("node:assert/strict");
     for (const reader of app.windows().filter((p) => p.url().endsWith("/pdf.html"))) await reader.waitForFunction(() => window.__PDFJS_READY__ === true);
 
     // View › Split Right (⌘\): the focused tab moves into a new group to the right.
-    assert.equal(await clickMenu("View", "Split Right"), "CmdOrCtrl+\\");
+    assert.equal(await clickMenu("View", "command:split"), "CmdOrCtrl+\\");
     await until(async () => (await tabs()).groups.length === 2, "two groups");
     state = await tabs();
     const [left, right] = state.groups;
