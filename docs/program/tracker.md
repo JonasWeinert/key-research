@@ -1032,6 +1032,29 @@ store). Layer baseline 91 → 54.
 - `host.test.ts` (agent) needs `key-agent-host` built first; the test should build or skip clearly.
 - ~~The literature host test called review's v1 `review_db_runs`, gone with review v2.~~ Fixed: it calls `review_search_runs` (`review.search.runs`).
 
+## Modular closeout, part A (`wave/modular-closeout`)
+
+The kernel, host and shell no longer name plugins' commands and files. Layer baseline 51 → 37,
+and none of the 37 names a plugin's file except bibtex's crate dependency; every entry now has a
+written reason in `tools/layer-baseline.json` (`reasons`), and `check-layers` fails on an entry
+without one.
+
+| Item | Status |
+|---|---|
+| Host class tables (`priority.rs`, `scheduler_host.rs`, `events.rs`, `backend.rs` `immediate`) and the kernel's `facts.rs`: every package command's class, slow, quick, source-change, generation, booking, `immediate` and notices are its manifest's `scheduling.commands` (new facts: prefixes ending in `_`, `immediate`, `notices`, `followSharedFiles`). 1,222 command names compared before and after: identical, except bookings that now follow the crate that answers (`library_journal_step` → review, `store_bib_link*`/`store_autoexport_*` → bibtex, `metadata_*`, `search_*`, `pdf_engine` → their packages) and two bridge slow-lane fixes (`store_duplicates_summary`, `store_file_mirror_config` were slow in the bridge only). Tests: key-desktop-host (216), key-kernel (with `tests/fixtures/command-notices.txt`), key-scheduler, key-plugin-api, 14 packages' lifecycle | done |
+| Main menus and document IPC: new main-plugin points `menu(slot)`, `tabActions`, `content(section)` and an owned `ipc` (plugin-packages.md §5); Office's documents' tabs are `main/document-tabs.ts` (§30). Labels, accelerators, tab actions and IPC channels diffed against ea50afbc: none lost | done |
+| Find PDF pages: `plugins/org.key.pdf/main/` with `main/plugin.ts` (`org.key.shell.findPdf` → `org.key.pdf.findPages`) | done |
+| Search's raw calls: `org.key.search.main` (`reindex`, `analysisOptions`, `analysis`, `reanalyze`); `search-preview-model.ts` folded into the shell's `tab-model.ts` | done |
+| Browser bridge: citations' typed actions (`library.cite.*`, `library.bibliography.*`, `library.citationKey.get`) | done |
+| App-scoped actions: `contributes.actions[].scope: "app"`; agent.*, browserBridge.* and the four sync-all actions | done |
+| `database-row-reveal.ts` and `main/web-search/` are the kernel's; `web-sources.ts` is org.key.web's (`org.key.web.pages`); `db_options` is sent by literature's main half | done |
+| `key-reflow` stays the kernel's; `fill.property.*` stays in key-actions (reasons in their rows and §14) | decided |
+| The kernel's renderer actions (`actions-library.ts`, `-react`, `-workspace`) take the preload bridge from a kernel module (`renderer/preload-bridge.ts`) and the shell's kit types with `import type` (they were inline `import("…").T` types the lint read as runtime imports) | done |
+| `shell-review*` specimen timeouts: pass (light, dark) | done |
+| `key_scheduler::first_party::parse` reads `manifest.scheduler`, but manifests write `scheduling`, so the host's own ledger never applies a manifest's share, idle unload or memory (the kernel's ledger is unaffected). Reading `scheduling` as it is would also drop core plugins' layer default share (100) to the request's default (10) for manifests that name no share: apply only the fields a manifest states | open |
+| While Office is off its menu entries, tab actions and IPC handlers are gone rather than answering "Office is turned off": nothing in the UI sends them then (document tabs show Turn on Office); File › Save on such a tab does nothing instead of showing that error | accept |
+| The 33 `main/index.ts → shell` entries: split the composition root (a kernel entry and a shell-owned window, tab and menu module) or give `index.ts` to the shell; lead's call | open |
+
 ## K5 JS UI runtime (`wave/k5-jsui`)
 ## Plugin data (K2, `wave/k2-data`)
 
