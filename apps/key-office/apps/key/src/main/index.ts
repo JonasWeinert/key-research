@@ -85,8 +85,9 @@ installErrorHandlers();
 // Hosts still running for the workspaces window's sake (a summary) end with the app. The
 // document engine ends with org.key.office (its stop, with the other plugins'): its documents
 // close (their recovery copies go) and it exits once it has written what it was writing.
-let pluginsStopped = false;
-let kernelStopped = false;
+/** Quitting's stop of the plugins' main halves and the kernel, once begun; `stopped` once done. */
+let stopping: Promise<void> | undefined;
+let stopped = false;
 let kernelClientRef: KernelClient | undefined;
 let registryRef: Registry | undefined;
 // Plugin themes (K10): the kernel keeps the choice; every Key window applies it live.
@@ -98,15 +99,19 @@ const themes = new ThemeService({
 });
 bus.on((event) => themes.send(event.payload as Parameters<ThemeService["send"]>[0]), (event) => event.name === "theme.changed");
 app.on("will-quit", (event) => {
-  // With no kernel client yet (a second instance quits before ready) the app still quits.
-  if (!kernelStopped) {
-    kernelStopped = true; event.preventDefault();
-    void (async () => { if (!pluginsStopped && appPlugins.running) { pluginsStopped = true; await appPlugins.stop().catch(() => undefined); } })().finally(() => { void Promise.resolve(kernelClientRef?.shutdown()).finally(() => app.quit()); });
-    return;
-  }
-  if (!pluginsStopped && appPlugins.running) {
-    pluginsStopped = true; event.preventDefault();
-    void appPlugins.stop().finally(() => app.quit());
+  // Quitting stops the plugins' main halves (Office saves and closes its documents and ends its
+  // engine), then the kernel, and quits once they are done: a quit asked again meanwhile (the
+  // last window closing) waits for them too. With no kernel client yet (a second instance quits
+  // before ready) the app still quits.
+  if (!stopped) {
+    event.preventDefault();
+    stopping ??= (async () => {
+      if (appPlugins.running) await appPlugins.stop().catch(() => undefined);
+      await Promise.resolve(kernelClientRef?.shutdown()).catch(() => undefined);
+    })().finally(() => {
+      stopped = true;
+      app.quit();
+    });
     return;
   }
   if (!shell.windows().length) registryRef?.close();
