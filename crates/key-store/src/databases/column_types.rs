@@ -144,8 +144,9 @@ impl ColumnType for Text {
     fn operators(&self) -> &'static [&'static str] {
         TEXT_OPS
     }
-    fn convert(&self, v: &Json, _: &str, _: &Json) -> Option<Json> {
-        string_conversion(v)
+    fn convert(&self, v: &Json, from: &str, _: &Json) -> Option<Json> {
+        // A plugin column's structured value becomes its compact JSON text.
+        string_conversion(v).or_else(|| (from == "plugin").then(|| Json::String(v.to_string())))
     }
 }
 struct Url;
@@ -632,6 +633,7 @@ pub fn column_type(kind: &str) -> Option<&'static dyn ColumnType> {
         "formula" => Some(&Formula),
         "rollup" => Some(&Rollup),
         "personCell" => Some(&super::person_cells::PersonCell),
+        "plugin" => Some(&PluginValue),
         _ => None,
     }
 }
@@ -786,5 +788,94 @@ impl ColumnType for Lookup {
         &[
             "is", "isNot", "empty", "notEmpty", "contains", "greater", "less",
         ]
+    }
+}
+
+/// The largest cell a plugin column takes, as compact JSON.
+pub const PLUGIN_CELL_MAX_BYTES: usize = 16 * 1024;
+
+/// A plugin's column type (`contributes.columnTypes`, plugins.md §2.6), config
+/// `{plugin, type, title, value, sortPath?}`. The cell is JSON of the plugin's declared shape
+/// (`value`, a JSON Schema checked on every write, at most 16 KB), never a new SQL column.
+/// `sortPath` (`$.a.b`) picks what sorts, filters and groups; without it the value's text
+/// does. The plugin draws the cell; the store keeps the JSON whether the plugin is on or off.
+struct PluginValue;
+impl PluginValue {
+    /// The value at `sortPath`, or the whole value; `None` when the path is absent.
+    fn key<'a>(v: &'a Json, config: &Json) -> Option<&'a Json> {
+        match config.get("sortPath").and_then(Json::as_str) {
+            Some(path) => path
+                .strip_prefix('$')
+                .unwrap_or(path)
+                .split('.')
+                .filter(|part| !part.is_empty())
+                .try_fold(v, |at, part| at.get(part)),
+            None => Some(v),
+        }
+    }
+}
+impl ColumnType for PluginValue {
+    fn valid(&self, v: &Json, config: &Json) -> bool {
+        if v.is_null() {
+            return true;
+        }
+        if serde_json::to_vec(v).map_or(true, |b| b.len() > PLUGIN_CELL_MAX_BYTES) {
+            return false;
+        }
+        match config.get("value") {
+            Some(schema) if schema.is_object() => crate::plugin_data::schema_check::violation(schema, v).is_none(),
+            _ => true,
+        }
+    }
+    fn valid_filter(&self, op: &str, value: &Json, _: &Json) -> bool {
+        // Filters compare against the sort key, a scalar.
+        matches!(op, "empty" | "notEmpty") || value.is_null() || value.is_string() || value.is_number() || value.is_boolean()
+    }
+    fn sort_key(&self, v: &Json, config: &Json) -> SortKey {
+        match Self::key(v, config) {
+            None => SortKey::Null,
+            Some(Json::Number(n)) => SortKey::Number(n.as_f64().unwrap_or(0.0)),
+            Some(Json::Bool(b)) => SortKey::Bool(*b),
+            Some(other) => basic_key(&Json::String(self.text(other, &Json::Null))),
+        }
+    }
+    fn matches(&self, value: &Json, op: &str, expected: &Json, config: &Json) -> bool {
+        let blank = Self::key(value, config).is_none_or(empty);
+        let order = || self.sort_key(value, config).compare(&basic_key(expected));
+        match op {
+            "empty" => blank,
+            "notEmpty" => !blank,
+            "is" => !blank && order() == Ordering::Equal,
+            "isNot" => blank || order() != Ordering::Equal,
+            "greater" => !blank && order() == Ordering::Greater,
+            "less" => !blank && order() == Ordering::Less,
+            "contains" => !blank && self.text(value, config).to_lowercase().contains(&self.text(expected, &Json::Null).to_lowercase()),
+            _ => false,
+        }
+    }
+    fn group(&self, v: &Json, config: &Json) -> Json {
+        match Self::key(v, config) {
+            None | Some(Json::Null) => Json::Null,
+            Some(key) if key.is_string() || key.is_number() || key.is_boolean() => key.clone(),
+            Some(_) => Json::String(self.text(v, config)),
+        }
+    }
+    fn text(&self, v: &Json, config: &Json) -> String {
+        match Self::key(v, config) {
+            None | Some(Json::Null) => String::new(),
+            Some(Json::String(s)) => s.clone(),
+            Some(other) => other.to_string(),
+        }
+    }
+    fn operators(&self) -> &'static [&'static str] {
+        &["is", "isNot", "empty", "notEmpty", "contains", "greater", "less"]
+    }
+    fn convert(&self, v: &Json, _: &str, config: &Json) -> Option<Json> {
+        if self.valid(v, config) {
+            return Some(v.clone());
+        }
+        // Text holding JSON (a plugin cell turned to text and back) returns when it fits.
+        let parsed: Json = serde_json::from_str(v.as_str()?).ok()?;
+        self.valid(&parsed, config).then_some(parsed)
     }
 }
