@@ -19,10 +19,6 @@
       "library.web.*",
       "library.source.importUrl",
       "web.*"
-    ],
-    "paths": [
-      "apps/key-office/apps/key/src/main/web-search/**",
-      "apps/key-office/apps/key/src/main/web-sources.ts"
     ]
   },
   "contributes": {

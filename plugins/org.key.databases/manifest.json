@@ -1903,7 +1903,6 @@
       "key-databases"
     ],
     "paths": [
-      "apps/key-office/apps/key/src/main/database-row-reveal.ts",
       "apps/key-office/apps/key/src/renderer/DatabaseSpecimen.tsx",
       "apps/key-office/apps/key/src/renderer/database-specimen-actions.ts",
       "apps/key-office/apps/key/src/renderer/database-specimen-library.ts",

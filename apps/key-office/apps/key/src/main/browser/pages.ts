@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { browserSession } from "./profile";
-import { capturePage } from "./snapshot";
+import { capturePage, capturePageToFile } from "./snapshot";
 import { isPdfFile } from "./temp-pdfs";
 import { citationPdfUrl, looksLikePdf, navigable, pdfTitle, safeFileName, systemUrl, uniqueName, webUrl } from "./urls";
 
@@ -142,6 +142,12 @@ export class BrowserService {
       await wait(settleMs);
       return work(contents);
     });
+  }
+
+  /** A snapshot of a page for someone else to keep (the review tool's full text): a file in a
+   *  temporary folder of its own, no library source. */
+  captureToFile(contents: WebContents, landing?: { abstractOnly?: boolean; fullText?: boolean }) {
+    return capturePageToFile(contents, landing);
   }
 
   /** A page another browser handed over as HTML (the person's own, where they are signed in),

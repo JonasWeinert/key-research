@@ -1,6 +1,6 @@
 // A source's full texts on its page: a PDF, a saved web page or both, one of them primary (what
 // Read opens and what is indexed; key-store full_text.rs), and the copy of the publisher's page a
-// Find PDF attempt kept (main/find-pdf-pages.ts), offered as the full text when no PDF came.
+// Find PDF attempt kept (org.key.pdf's main/find-pdf-pages.ts), offered as the full text when no PDF came.
 import { useCallback, useEffect, useState } from "react";
 import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { Explain } from "../../../apps/key-office/apps/key/src/renderer/explain";
