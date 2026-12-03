@@ -105,13 +105,13 @@ function png(width, height, [r, g, b]) {
     await page.keyboard.press("Enter");
     await page.locator(".kx-inspector .kx-page-note a[href^='key://source/']").waitFor();
     let body = "";
-    for (let i = 0; i < 40 && !body.includes("key://source/"); i++) {
+    for (let i = 0; i < 40 && !body.includes("&cite="); i++) {
       await page.waitForTimeout(150);
       body = (await call("store_notes", { sourceId: created.id }))[0]?.body ?? "";
     }
     assert.match(body, /^```callout tone="info"\n/m);
-    // @ cites: the link keeps the cited work in its `cite` parameter.
-    assert.match(body, new RegExp(`\\]\\(key://source/${created.id}\\?cite=[^)]+\\)`));
+    // @ cites: the link (the public reference page's, docs/citation-links.md) keeps the cited work in its `cite` parameter.
+    assert.match(body, new RegExp(`\\]\\(https://[^/)]+/r/[^?)]+\\?k=${created.id}&[^)]*&cite=[^)]+\\)`));
     // Keys typed in a note never reach the list: Backspace must not trash, Enter must not open.
     await page.keyboard.press("Enter");
     await page.keyboard.type("x");

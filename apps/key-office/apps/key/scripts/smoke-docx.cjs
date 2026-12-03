@@ -7,7 +7,7 @@
 // Citations item and ⌃⌘⇧C show and hide the pane, its list scrolls and a click on a row puts its
 // card away, a style change with a Zotero citation in the document asks to convert it first, the
 // tab shows unsaved changes, File › Save writes the file (the tab's dot goes) and the saved document.xml holds
-// the text and the `key://source/…?cite=` link. Needs the host built: npm run build:backend.
+// the text and the public reference page's `…/r/…&cite=` link (docs/citation-links.md). Needs the host built: npm run build:backend.
 const { electron } = require("./lib/launch.cjs");
 const { execFileSync } = require("node:child_process");
 const { existsSync, mkdtempSync, mkdirSync, writeFileSync } = require("node:fs");
@@ -97,7 +97,7 @@ const documentXml = (file) => execFileSync("unzip", ["-p", file, "word/document.
       if (!cited) await page.waitForTimeout(100);
     }
     assert.ok(cited, "the citation was formatted");
-    assert.match(cited.href, /^key:\/\/source\/[^?]+\?cite=/);
+    assert.match(cited.href, /^https:\/\/[^/]+\/r\/[^?]+\?k=[^&]+&w=[^&]+&m=[^&]+&cite=/, "the public reference page's link (docs/citation-links.md)");
     assert.deepEqual(
       cited.items.map((i) => i.locator ?? null),
       [null, "4"],
