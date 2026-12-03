@@ -493,6 +493,7 @@ Types: [`scheduler.rs`](../../crates/key-plugin-api/src/scheduler.rs).
 |---|---|
 | Class of work | inherited from its trigger: a user gesture runs interactive; rendering a shown panel runs foreground or visible; events run at their subscription's class (background by default); jobs run idle. A plugin cannot raise its class |
 | Foreground first | a higher class always goes first; background loops yield (`yield_if_needed`) as today |
+| The person is busy | `processing_interaction` (a reader's scroll or zoom, and office input and scrolling, library tables and notes) marks a burst of input: while it lasts (input under 500 ms apart) no background or idle work starts and running work yields; layout helpers are frozen (SIGSTOP) and bulk embedding sends no batch. A burst longer than 5 s lets background work through in slices, 1 s in every 5 s, so it never starves (`Scheduler::reading`); stopping frees it at once |
 | Shares, not caps | within a class, plugins with pending work get CPU slots, store connections and network concurrency in proportion to `share` (1–100, default 10; first-party core 100), by stride scheduling. A share is a floor under contention, never a ceiling [U] |
 | Borrowing | capacity a class does not use goes to the next class down; capacity a plugin does not use goes to the others in its class [U] |
 | On-demand activation | the first trigger loads the instance ([§2.2](#22-plugin-lifecycle-and-manifest)) |

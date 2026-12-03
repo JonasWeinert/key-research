@@ -1132,6 +1132,21 @@ Open:
 - Database stylesheets: 469 `check:ui-standards --all` violations remain (db-ux). (db-ux)
 - The browser extension's specimen (`extensions/key-browser/test/specimen.mjs`) times out waiting for "Connected to Key" at b3edcf02, so `specimen:baselines` cannot complete.
 
+## UX-first scheduling
+
+Background compute yields to whatever the person is doing and never hogs the CPU, GPU or
+memory. Rows from the read-only audit; each agent adds its own.
+
+| Item | Status |
+|---|---|
+| Search: bulk embedding sends no batch while the person reads (no 250 ms cap; the scheduler's slices keep it moving), 2,048-token GPU jobs on the bulk llama-server (same vectors: cosine 1.000000), bulk server clamped to utility QoS and not started (or stopped) under memory pressure | done (key-embed, key-index; `loader.rs` tests; throughput measured, see the report: 48 → 56 passages/s unclamped on a loaded Mac, utility clamp slower while 50–150 compile jobs ran) |
+| Search: the model loads off the lock (one loader, 30 s retry); searches go by keywords until it is there, and a query vector over 400 ms is dropped for keywords | done (`tests/model_loading.rs` with a stand-in llama-server); the 39-query comparison suite is not in the repository, so it was not rerun: the vector path and ranking are unchanged when the vector arrives |
+| Layout helpers: one for the person plus one background at most; background helpers clamped to utility QoS (measured: children and new threads ran at the default QoS, PRI 31 → 20 with the clamp) | done (key-desktop-host `layout_helper.rs` tests) |
+| An opened document the person moved on from: its layout helper is demoted while it runs (lowered, frozen while they read, the one background helper that runs; its foreground slot freed), its vectors become bulk work per batch | done (key-index `current_class`, key-search `text.rs`, host `layoutClass`) |
+| PDF engine: two-lane queue (reader first, background after 1 s at most); a find stops between pages when a newer find in the document arrives or the reader's `$supersede` cancels it | done (key-pdf `engine.rs` tests, reader-model test) |
+| Scheduler: a scroll longer than 5 s lets background work through 1 s in every 5 s instead of resuming fully | done (`tests/ledger.rs`) |
+| `processing_interaction` from office input and scroll, library tables and notes: the consumers (scheduler reading, layout freeze, bulk-embed gate, work queues) react to any sender; the host handles it whatever plugin is off | done (consumer side); senders are the rendering agent's |
+
 ## Decisions on record
 
 - 2026-12-01: Settings › Layout stays its own page, not folded into Appearance.
