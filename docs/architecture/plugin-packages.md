@@ -36,7 +36,7 @@ host ledger's build script (`key-scheduler/build.rs`), the renderer
 | `owns.actions` | `["<namespace>.*"]`, so the kernel refuses them by name while the plugin is off |
 | `owns.crates` | the package's crates |
 | `scheduling.jobs` | anything that ran on a timer: `{id, action, everySecs, class}` running one of its own actions (first-party plugins may name an action they own in Key's catalogue, `owns.actions`). Needs the `background` permission. Main asks the ledger again when the next job is due. While the person uses the Mac a due job waits a grace (half its period, at least a minute); `grace: "period"` opts in to one period (a job under a minute that keeps its pace) and, first party only, `grace: "none"` runs it when due like a timer. `scope: "app"` runs it once (a main-side action that looks after every workspace) instead of in each running workspace. A job's action may answer `{ nextRunInMs }` to set its own pace for the next run (1 s to a week), and the plugin may ask to run its own job now (`scheduler.job.run {job}`, for example when a window gets focus). The activity monitor shows each job's cadence, last run and next run |
-| `scheduling.commands` | first party: how the desktop host schedules the host commands the crate answers, `{command, class?, slow?, changesSources?, keepsGeneration?}` by exact name (class default foreground). The host's priority table, the bridge's slow lane (and its fallback before the table arrives), source-change refreshes, the change generation (`keepsGeneration`: a command that changes nothing views read, or announces its own changes, leaves it as it is) and the ledger's booking read these (`key_scheduler::first_party::commands`), so no host table names the package's commands. Used by org.key.access, org.key.reading and org.key.notes; feeds, review and the others still sit in the host's tables |
+| `scheduling.commands` | first party: how the desktop host schedules the host commands the crate answers and what the kernel announces after them, `{command, class?, slow?, changesSources?, keepsGeneration?, immediate?, notices?, followSharedFiles?}`. `command` is an exact name, or a family prefix ending in `_` (as `register!`'s) for the commands no entry names: an exact entry wins, then the longest prefix (`review_` gives every review write its `review-changed`; `store_zotero_` makes Zotero's commands slow, with `store_zotero_status` and the other quick ones listed). Class default foreground. `keepsGeneration`: changes nothing views read, or announces its own changes, so the change generation stays. `immediate`: answered at once, ahead of the queue, as a cancel is (`backend.rs` `immediate()` dispatches it through `Plugins`). `notices`: in order, each `{channel, payload?, when?}`: `payload` maps a field to paths whose first present, non-null value it takes (`args.reviewId`, `result.id`, `args.snapshot.definition.0`, `command`), after `workspaceId`, which every payload carries; no `payload` is a bare notice (`library-changed`); `when: {path, equals?}` holds when the value is truthy or equals `equals` (a `*` segment: any item of a list). `followSharedFiles`: open readers of a linked pair's shared file follow. The host's priority table, the bridge's slow lane and quick list (and its fallback before the table arrives), source-change refreshes, the change generation, immediate answers and the kernel's notices (`facts.rs`) read these (`key_scheduler::first_party::command`); the ledger books a command to the package whose manifest or `register!` list has it. Every package declares its commands here: the host's tables, its booking families and the kernel's notice lists name only the host's and the kernel's own, and guard tests check them against every `register!` list |
 | `permissions` | what it asks for, each with a reason (`background` for jobs) |
 
 ## 3. Rust
@@ -194,8 +194,9 @@ network and power watcher (`main/plugin.ts`); its tests.
 
 Stayed, on purpose or for a decision:
 
-- **The host's scheduling tables** still name feeds' own `feeds_*` commands for their class and
-  ledger family (`priority.rs`, `scheduler_host.rs`).
+- **Scheduling** (done in the modular closeout): feeds' own `feeds_*` commands' classes and slow
+  lane are its manifest's `scheduling.commands`, and the ledger books them by its `register!`
+  list; `priority.rs` and `scheduler_host.rs` no longer name them.
 - **Timing.** Polling waits for the ledger's job instead of a 60-second thread tick that
   started 20 seconds after the host: the first check after launch comes a minute or two later,
   on battery up to about five. A follow, an import or a changed subscription is still checked
@@ -300,8 +301,14 @@ Stayed, on purpose or for a decision:
 
 - **The reviews file** (`reviews.sqlite3` beside the library) was always the review's own; it
   stays where it is and dormant while the plugin is off.
-- **Scheduling tables** in the host (`priority.rs`) and the kernel's facts (`facts.rs`: which
-  `review_*` commands change a review) still name review commands by name.
+- **Scheduling and notices** (done in the modular closeout): the review's commands' classes, slow
+  lane and notices are its manifest's `scheduling.commands`: a `review_` entry gives every
+  command no entry names its `review-changed`; reads have entries without notices; screening
+  decisions, resolutions and judgements declare their facts (`review-decided`, with
+  `review-conflict` when the result's state is `conflict`). `priority.rs`, `scheduler_host.rs`
+  and the kernel's `facts.rs` no longer name review commands (`crates/key-kernel/tests/events.rs`
+  checks each against the kernel's earlier output). The channels' fact names
+  (`org.key.review.decided`, …) are still the kernel's `CHANNELS`.
 - **Main's review browser** (a browser in the review's full-text pane, `index.ts`) and
   `review_reader_follow` stay in main: they are window and browser glue.
 - **The add-to-review selection action** was already a contribution owned by the review.
@@ -341,6 +348,12 @@ are BibTeX files': their section of Workspace Settings › Citations & export, t
 status item and the export sheet's "Keep exported…" (through `org.key.bibtex.autoExport`) leave
 with it.
 
+Their commands' classes and slow lanes are their manifests' `scheduling.commands` (`store_zotero_`
+and `store_autoexport_` slow family prefixes, with the quick status, progress, location and
+targets commands listed), and the ledger books them by their `register!` lists, so
+`store_bib_link*` and `store_autoexport_*` now count as BibTeX files' work rather than the
+library's.
+
 ## 13. org.key.literature
 
 Moved whole: `crates/key-connectors`, the connector specs, fixtures and trust root (`connectors/`) (with the host's database search as `search.rs`), 28
@@ -353,6 +366,9 @@ main half that re-sends `db_options` on enable. It reaches the library through t
 React need the app's tsconfig `paths` and Vite `dedupe` (`@tanstack/react-virtual`,
 `@key/design-system`); vitest
 compiles package JSX with the automatic runtime (`esbuild.jsx`).
+Its `db_*` commands' classes and slow lane are the manifest's `scheduling.commands`;
+`db_search_cancel` and `db_estimate_cancel` are `immediate`, so the host answers them ahead of
+the queue through `Plugins` without naming them.
 
 ## 14. org.key.fill
 
@@ -364,7 +380,9 @@ on first use; a library event it must follow while off is recorded by a trigger 
 (`fill_renames`). A consumer that wraps children in a provider's component uses
 `useSeam(…)?.X ?? Passthrough`. The driver is the package's main part (`main/driver.ts`) with its
 `fill.driver.*` actions (`"target": "main"`) and automatic recipes as the `auto` job, asking main's
-AI service through `org.key.ai.completion`. Stayed: `fill.property.*` (see the tracker).
+AI service through `org.key.ai.completion`. Its `store_fill_*` commands' classes and
+source-change refreshes are the manifest's `scheduling.commands`. Stayed: `fill.property.*`
+(see the tracker).
 
 ## 15. org.key.api and org.key.cli
 
