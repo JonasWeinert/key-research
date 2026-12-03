@@ -60,8 +60,8 @@ function SidebarPanel({ plugin, panel, cx }: { plugin: PluginSummary; panel: Pan
     try { localStorage.setItem(key, String(!folded)); } catch { /* private mode */ }
   };
   return (
-    <section className="key-sidebar-section kx-kit-sidebar" data-plugin={plugin.id} aria-label={panel.title}>
-      <button type="button" className="kx-section-title kx-nav-item" aria-expanded={!folded} onClick={fold}>
+    <section className="kx-kit-sidebar" data-plugin={plugin.id} aria-label={panel.title}>
+      <button type="button" className="kx-kit-sidebar-title" aria-expanded={!folded} onClick={fold}>
         <Icon name={folded ? "chevronRight" : "chevronDown"} size={12} />
         <span>{panel.title}</span>
       </button>

@@ -284,9 +284,45 @@
 }
 .kx-stacked-panel > .kx-kit-panel > .kx-kit-surface { padding: var(--kx-space-3, 12px); }
 /* A section among the sidebar's (`sidebar`). */
+/* Its title reads like the sidebar's own section titles; the chevron folds it. */
 .kx-kit-sidebar { margin-top: 12px; }
-.kx-kit-sidebar > .kx-section-title.kx-nav-item { gap: 4px; align-items: center; }
-.kx-kit-sidebar-body > .kx-kit-surface { padding: 2px 6px 4px 8px; }
+.kx-kit-sidebar-title {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  height: 26px;
+  padding: 0 8px 0 4px;
+  border: 0;
+  border-radius: var(--kx-radius-sm);
+  background: transparent;
+  color: var(--kx-text-3);
+  font: inherit;
+  font-size: var(--kx-font-size-caption);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  text-align: left;
+}
+.kx-kit-sidebar-title > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kx-kit-sidebar-title > svg { flex: none; opacity: 0; transition: opacity 120ms; }
+.key-sidebar:hover .kx-kit-sidebar-title > svg,
+.kx-kit-sidebar-title:focus-visible > svg,
+.kx-kit-sidebar-title[aria-expanded="false"] > svg { opacity: 1; }
+.kx-kit-sidebar-title:hover { color: var(--kx-text-2); }
+.kx-kit-sidebar .kx-kit-sidebar-body > .kx-kit-surface { padding: 2px 8px 6px 12px; background: transparent; }
+/* A panel's Hide button. */
+.kx-kit-panel > header .kx-icon-button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--kx-radius-sm);
+  background: transparent;
+}
+.kx-kit-panel > header .kx-icon-button:hover { background: var(--kx-fill-2); color: var(--kx-text); }
 /* A plugin column's editor in the cell popup. */
 .kx-kit-column-editor { min-width: 200px; padding: 8px; }
 .kx-kit-panel > .kx-kit-surface,
@@ -322,7 +358,7 @@
   color: var(--kx-accent-ink);
 }
 .kx-confirm-sheet[data-destructive] .kx-confirm-icon {
-  background: var(--kx-capsule-red);
+  background: color-mix(in srgb, var(--kx-red) 14%, transparent);
   color: var(--kx-red-text);
 }
 .kx-confirm-sheet h2 {
@@ -371,4 +407,14 @@
   gap: 8px;
   align-self: stretch;
   margin-top: 8px;
+}
+/* The destructive answer reads as one: red, like a Mac alert's destructive button (and a
+   plugin's own `danger` buttons the same way). */
+.kx-kit-surface .kui-button[data-variant="danger"],
+.kx-confirm-buttons > .kui-button[data-variant="danger"] {
+  color: var(--kx-red-text);
+  font-weight: 600;
+}
+.kx-confirm-buttons > .kui-button[data-variant="danger"]:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--kx-red) 10%, transparent);
 }
