@@ -3,6 +3,7 @@
 use crate::bridge::{Bridge, CallError};
 use crate::frame::{read_frame, write_frame};
 use crate::host::{Host, Limits, Snapshot};
+use crate::net::{FetchRequest, NetService};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -107,6 +108,13 @@ struct Deliver {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
+struct NetFetch {
+    plugin_id: String,
+    request: FetchRequest,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct Reply {
     call: u64,
     ok: bool,
@@ -166,11 +174,13 @@ fn immediate(host: &Host, bridge: &StdioBridge, packages: &Value, command: &str,
             _ => return Err(format!("Unknown plugin host command: {command}")),
         })
     })())
-    .filter(|_| !matches!(command, "actions.run" | "extract.page" | "hooks.run" | "events.deliver"))
+    .filter(|_| !matches!(command, "actions.run" | "extract.page" | "hooks.run" | "events.deliver" | "net.fetch"))
 }
 
 /// Serves main on stdin/stdout until stdin closes.
 pub fn serve_stdio(host: Arc<Host>, bridge: Arc<StdioBridge>, packages: Value, reader: &mut impl Read) -> io::Result<()> {
+    // The `net` service's transport: one hop per `net.fetch`, after the kernel allowed it.
+    let net = Arc::new(NetService::new());
     while let Some(frame) = read_frame(reader)? {
         let id = frame.get("id").and_then(Value::as_u64).filter(|id| *id > 0).ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "Invalid request identifier"))?;
         let command = frame.get("command").and_then(Value::as_str).unwrap_or_default().to_string();
@@ -188,8 +198,10 @@ pub fn serve_stdio(host: Arc<Host>, bridge: Arc<StdioBridge>, packages: Value, r
         }
         // Long calls run on their own thread so `calls.reply` keeps flowing while they wait.
         let host = host.clone();
+        let net = net.clone();
         std::thread::spawn(move || {
             let r = match command.as_str() {
+                "net.fetch" => args::<NetFetch>(a).map(|f| outcome(net.fetch(&f.plugin_id, &f.request))),
                 "actions.run" => args::<RunAction>(a).map(|c| outcome(host.run_action(&c.plugin_id, &c.action, &c.params))),
                 "hooks.run" => args::<HookRun>(a).map(|h| outcome(host.run_hook(&h.plugin_id, &h.hook, &h.value))),
                 "events.deliver" => args::<Deliver>(a).map(|d| outcome(host.deliver(&d.plugin_id, &d.events).map(|()| json!({})))),
@@ -242,4 +254,53 @@ pub fn serve_socket(host: Arc<Host>, path: &std::path::Path) -> io::Result<()> {
         }
     });
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[derive(Clone, Default)]
+    struct Shared(Arc<Mutex<Vec<u8>>>);
+    impl Write for Shared {
+        fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+            self.0.lock().unwrap().extend_from_slice(buf);
+            Ok(buf.len())
+        }
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    /// `net.fetch` runs off the stdin loop and answers in the threaded commands' shape; a
+    /// refused hop never reaches the network.
+    #[test]
+    fn net_fetch_answers_off_the_loop_with_the_outcome_shape() {
+        let out = Shared::default();
+        let bridge = StdioBridge::new(Box::new(out.clone()));
+        let host = Arc::new(Host::new(bridge.clone()).unwrap());
+        let mut input = Vec::new();
+        write_frame(&mut input, &json!({"id": 7, "command": "net.fetch", "args": {"pluginId": "org.example.a", "request": {"method": "GET", "url": "http://example.org/", "headers": []}}})).unwrap();
+        write_frame(&mut input, &json!({"id": 8, "command": "net.fetch", "args": {"pluginId": "org.example.a", "request": {"method": "GET", "url": "https://127.0.0.1/", "headers": []}}})).unwrap();
+        serve_stdio(host, bridge, json!({}), &mut io::Cursor::new(input)).unwrap();
+        let mut replies = BTreeMap::new();
+        for _ in 0..200 {
+            let bytes = out.0.lock().unwrap().clone();
+            let mut reader = io::Cursor::new(bytes);
+            replies.clear();
+            while let Ok(Some(frame)) = read_frame(&mut reader) {
+                replies.insert(frame["id"].as_u64().unwrap(), frame);
+            }
+            if replies.len() == 2 {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        for id in [7, 8] {
+            let reply = &replies[&id];
+            assert_eq!(reply["ok"], true, "{reply}");
+            assert_eq!(reply["result"]["ok"], false, "{reply}");
+            assert_eq!(reply["result"]["code"], "scope_denied", "{reply}");
+        }
+    }
 }
