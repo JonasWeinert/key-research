@@ -2,7 +2,8 @@
 // kernel. It runs each plugin's component under its safety limits with only the interfaces
 // its grants allow. What a plugin reaches outside its sandbox arrives here as a `plugin.call`
 // event and is decided by the kernel as `plugin:<id>`: actions through `KernelGate.reply`,
-// network through `net.decide` and this file's bounded fetch. `<pluginId>.*` actions the
+// network through `net.decide` and the host's own one-hop safe HTTP (net.ts, shared with JS
+// workers' `key.net.fetch`). `<pluginId>.*` actions the
 // kernel routes to `plugin` come back through `KernelGate.useRuntime`. The kernel's ledger
 // turns plugins on and off and unloads idle instances; workspace hosts reach the
 // `metadata.extractors` seam on the host's socket (KEY_PLUGIN_HOST_SOCKET).
@@ -11,6 +12,7 @@ import { dirname, join } from "node:path";
 import { ActionRunError, type ActionErrorCode, type ActionReply } from "../../shared/actions";
 import type { Caller, FactBatch, HookResult, Verdict } from "../../shared/kernel";
 import { RustHost } from "../rust-bridge";
+import { PluginNet, type NetRequest, type NetResponse } from "./net";
 
 /** The package folders under a packages root (each with a manifest.json). */
 export function packageFolders(root: string): string[] {
@@ -43,17 +45,11 @@ export interface WasmHostOptions {
   socket?: string;
   kernel: WasmKernel;
   gate: WasmGate;
-  /** The bounded fetch behind the `net` service (tests replace it). */
-  fetch?: typeof fetch;
   log?(pluginId: string, level: string, message: string): void;
   crashed?(pluginId: string, message: string, quarantined: boolean): void;
 }
 
 interface PluginCall { call: number; pluginId: string; kind: string; action?: string; params?: Record<string, unknown>; request?: NetRequest; name?: string }
-interface NetRequest { method: string; url: string; headers: { name: string; value: string }[]; body?: string | null; secret?: unknown }
-
-const MAX_RESPONSE = 8 * 1024 * 1024;
-const MAX_REDIRECTS = 5;
 
 type Reply = { ok: true; result: unknown } | { ok: false; code: string; message: string };
 
@@ -61,7 +57,16 @@ export class WasmPluginHost {
   private host?: RustHost;
   private ids = new Set<string>();
   private stopEvents?: () => void;
-  constructor(private readonly options: WasmHostOptions) {}
+  /** The `net` service: the kernel decides each hop, this process fetches it. */
+  readonly net: PluginNet;
+  constructor(private readonly options: WasmHostOptions) {
+    this.net = new PluginNet({
+      decide: (pluginId, url) => this.options.kernel.invoke<Verdict>("net.decide", { pluginId, url }),
+      hop: (pluginId, request) => this.invoke<{ ok: true; result: NetResponse & { location?: string } } | { ok: false; code: string; message: string }>("net.fetch", { pluginId, request }),
+    });
+  }
+  /** Whether the process that fetches for plugins is up. */
+  running(): boolean { return !!this.host; }
 
   available(): boolean { return existsSync(this.options.executable); }
   owns(pluginId: string): boolean { return this.ids.has(pluginId); }
@@ -192,39 +197,8 @@ export class WasmPluginHost {
       const reply = await this.options.gate.reply(caller, call.action, call.params ?? {});
       return reply.ok ? { ok: true, result: reply.result } : { ok: false, code: reply.error.code, message: reply.error.message };
     }
-    if (call.kind === "net" && call.request) return this.net(call.pluginId, call.request);
+    if (call.kind === "net" && call.request) return this.net.fetch(call.pluginId, call.request);
     if (call.kind === "secrets.has") return { ok: true, result: false };
     return { ok: false, code: "invalid_params", message: `Unknown plugin request ${call.kind}` };
-  }
-
-  /** The `net` service: HTTPS to hosts the kernel allows for the plugin, every redirect
-   *  decided again, bounded in size and time, no cookies or credentials of the person's. */
-  private async net(pluginId: string, request: NetRequest): Promise<Reply> {
-    if (request.secret) return { ok: false, code: "unauthorized", message: "Plugin secrets in requests are not available yet" };
-    const doFetch = this.options.fetch ?? fetch;
-    let url = request.url;
-    for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-      const verdict = await this.options.kernel.invoke<Verdict>("net.decide", { pluginId, url });
-      if (verdict.verdict !== "allow") {
-        return { ok: false, code: verdict.verdict === "refuse" ? verdict.code : "scope_denied", message: verdict.verdict === "refuse" ? verdict.message : `${url} is outside the plugin's network grant` };
-      }
-      const response = await doFetch(url, {
-        method: hop === 0 ? request.method : "GET",
-        headers: Object.fromEntries(request.headers.filter((h) => !/^(cookie|authorization|host)$/i.test(h.name)).map((h) => [h.name, h.value])),
-        body: hop === 0 && request.body ? Buffer.from(request.body, "base64") : undefined,
-        redirect: "manual", credentials: "omit", signal: AbortSignal.timeout(30_000),
-      });
-      const location = response.headers.get("location");
-      if (response.status >= 300 && response.status < 400 && location) {
-        url = new URL(location, url).toString();
-        continue;
-      }
-      const bytes = new Uint8Array(await response.arrayBuffer());
-      if (bytes.byteLength > MAX_RESPONSE) return { ok: false, code: "execution_failed", message: "The response is larger than 8 MB" };
-      const headers: { name: string; value: string }[] = [];
-      response.headers.forEach((value, name) => headers.push({ name, value }));
-      return { ok: true, result: { status: response.status, headers, body: Buffer.from(bytes).toString("base64") } };
-    }
-    return { ok: false, code: "execution_failed", message: "Too many redirects" };
   }
 }

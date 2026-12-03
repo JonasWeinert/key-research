@@ -79,7 +79,9 @@ import { serveStatusItems } from "./status-items";
 import { STATUS_BAR_HEIGHT } from "../shared/status-items";
 import { registerMediaScheme, routeEmbeddedMedia, serveNoteMedia } from "./note-media";
 import { devPluginFolders, loadDevPlugin } from "./plugin-runtime/dev-loader";
-import { fileSettingsStore, startPluginHost } from "./plugin-runtime/ipc";
+import { legacySettingsFile, startPluginHost } from "./plugin-runtime/ipc";
+import { kernelSettingsStore, migratePluginSettings } from "./plugin-runtime/services";
+import { ConfirmSheet, gateSheets } from "./kernel/confirm-sheet";
 import { connectKernel, gateBridge } from "./plugin-runtime/kernel-wiring";
 import { KernelGate } from "./kernel/gate";
 import { workspaceSheet } from "./kernel/workspace-sheet";
@@ -4002,6 +4004,13 @@ else
       // Plugin data: declarations ahead of everything in each host, and the ledger's due jobs.
       pluginData = new PluginDataLifecycle({ kernel, actions: () => actionCatalogue, running: () => registry?.running() ?? [] });
       if (kernelClient.available()) pluginData.start();
+      // Plugin settings live in the kernel's store; main's old file moves there once (what the
+      // kernel does not know yet stays in it for the next start).
+      if (kernelClient.available()) {
+        void migratePluginSettings(kernelClient, legacySettingsFile(join(app.getPath("userData"), "plugin-settings.json")))
+          .then((moved) => { if (moved?.imported.length) console.log(`[plugins] settings moved to the kernel: ${moved.imported.join(", ")}`); })
+          .catch((error) => console.error(`[plugins] settings not moved: ${error instanceof Error ? error.message : error}`));
+      }
       // Native OS services: the kernel decides and builds them; main only draws window-bound ones.
       const presenter = testMode
         ? new RecordingPresenter({
@@ -4083,12 +4092,34 @@ else
       const devFolders = devPluginFolders();
       // One gate for every sandboxed runtime: each takes the `<pluginId>.*` route for its own plugins.
       let wasmManifests: BrowserManifest[] = [];
-      // A plugin's first call in a workspace asks the person in Key's sheet (Q13, K9).
-      const runtimeGate = new KernelGate(actionCatalogue, workspaceSheet({
+      // A plugin's first call in a workspace asks the person in the native question sheet (Q13,
+      // K9); a destructive, sealed or other confirmation in Key's own sheet over the window.
+      const pluginName = (id: string) => wasmManifests.find((m) => m.id === id)?.name ?? (pluginHost?.runtime.manifest(id) as { name?: string } | undefined)?.name ?? id;
+      const workspaceName = (id: string) => knownWorkspaces.find((w) => w.id === id)?.name ?? id;
+      const confirmSheet = new ConfirmSheet({
+        target: () => {
+          const shell = liveShells().length ? focusedShell() : undefined;
+          const contents = shell?.window.webContents;
+          if (!shell || !contents || contents.isDestroyed()) return undefined;
+          return {
+            id: contents.id,
+            send: (channel, request) => { if (!contents.isDestroyed()) contents.send(channel, request); },
+            isDestroyed: () => contents.isDestroyed(),
+            onGone: (listener) => { contents.once("destroyed", listener); return () => contents.removeListener("destroyed", listener); },
+          };
+        },
+        pluginName, workspaceName,
+        actionTitle: async (action, workspaceId) => {
+          const ws = workspaceId ?? focusedShell()?.workspaceId ?? knownWorkspaces[0]?.id;
+          return ws ? (await actionCatalogue.describe(action, ws))?.title : undefined;
+        },
+      });
+      ipcMain.on("plugin-ui:confirm-answer", (event, id: unknown, allowed: unknown) => confirmSheet.answer(event.sender.id, id, allowed));
+      app.on("before-quit", () => confirmSheet.dismissAll());
+      const runtimeGate = new KernelGate(actionCatalogue, gateSheets(workspaceSheet({
         window: () => BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0],
-        pluginName: (id) => wasmManifests.find((m) => m.id === id)?.name ?? (pluginHost?.runtime.manifest(id) as { name?: string } | undefined)?.name ?? id,
-        workspaceName: (id) => knownWorkspaces.find((w) => w.id === id)?.name ?? id,
-      }));
+        pluginName, workspaceName,
+      }), confirmSheet.ask));
       // WASM plugins (crates/key-plugin-host), on the kernel's grants, limits and ledger.
       wasmHost = new WasmPluginHost({
         executable: wasmHostExecutable, kernel: kernelClient, gate: runtimeGate,
@@ -4115,7 +4146,9 @@ else
           activated: (id) => void ledger.activate(id).catch(() => undefined),
           window: (contents) => BrowserWindow.fromWebContents(contents),
           log: (pluginId, level, message) => console.log(`[plugin ${pluginId}] ${level}: ${message}`),
-          settings: fileSettingsStore(join(app.getPath("userData"), "plugin-settings.json")),
+          settings: kernelSettingsStore(ledger),
+          net: { fetch: (pluginId, request) => wasmHost ? wasmHost.net.fetch(pluginId, request) : Promise.resolve({ ok: false as const, code: "target_unavailable", message: "Key's network service for plugins is not running" }) },
+          publish: (pluginId, events) => ledger.events.publish(events, { kind: "plugin", pluginId }),
         }, plugins);
         connectKernel(pluginHost.runtime, gate, ledger, { enable: plugins.map((p) => p.manifest.id) });
         if (testMode) (globalThis as { __keyPlugins?: unknown }).__keyPlugins = pluginHost;

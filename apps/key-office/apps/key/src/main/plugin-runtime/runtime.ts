@@ -6,9 +6,12 @@
 //   - runs the plugin's own actions in its worker under a wall-time budget.
 // A crashed renderer's plugins re-activate on demand: surfaces still mounted are mounted again.
 import type { Manifest } from "@key/plugin-api";
-import type { FromPlugin, Patch, ToPlugin } from "../../../../../packages/plugin-ui/src/protocol";
+import type { FromPlugin, Patch, PluginEvent, ToPlugin } from "../../../../../packages/plugin-ui/src/protocol";
 import { pluginCaller, type KernelBridge, type KernelReply } from "./kernel-bridge";
 import type { RendererPool, Tier } from "./pool";
+import { serviceCall, type PluginSettingsStore, type ServiceDeps } from "./services";
+
+export type { PluginSettingsStore } from "./services";
 
 /** A port as both ends use it (Electron's MessagePortMain, Node's MessagePort in tests). */
 export interface PortEnd {
@@ -38,12 +41,9 @@ export interface SurfaceSink {
 export type SurfaceMessage =
   | { t: "patch"; surface: string; patches: Patch[] }
   | { t: "error"; surface: string; message: string }
-  | { t: "state"; surface: string; state: "starting" | "running" | "restarting" | "stopped"; message?: string };
-
-export interface PluginSettingsStore {
-  get(pluginId: string): Record<string, unknown>;
-  set(pluginId: string, values: Record<string, unknown>): void;
-}
+  | { t: "state"; surface: string; state: "starting" | "running" | "restarting" | "stopped"; message?: string }
+  /** A value the surface committed (a column type's editor). */
+  | { t: "value"; surface: string; value: unknown; done: boolean };
 
 /** The setting names a plugin's pages declare; values for anything else are dropped. */
 export function settingNames(manifest: Manifest): Set<string> {
@@ -63,8 +63,12 @@ export interface RuntimeOptions {
   /** Wall time for one call into the plugin (activation, an action). */
   callBudgetMs?: number;
   log?(pluginId: string, level: string, message: string): void;
-  /** Each plugin's own settings values (its `contributes.settings` pages). */
+  /** Each plugin's own settings values (its `contributes.settings` pages), kept by the kernel. */
   settings?: PluginSettingsStore;
+  /** `key.net.fetch` (the kernel's net service; the WASM plugin host's safe HTTP). */
+  net?: ServiceDeps["net"];
+  /** `key.events.publish`: the plugin's own facts on the bus. */
+  publish?: ServiceDeps["publish"];
   /** Crashes in the window after which a plugin is stopped rather than restarted. */
   stopAfterCrashes?: number;
   /** A worker started (on demand): the kernel's ledger marks the plugin active. */
@@ -198,6 +202,29 @@ export class PluginRuntime {
     });
   }
 
+  /** Delivers facts the plugin subscribes to (K6) to its worker, starting it on demand; resolves
+   *  once its handlers ran (the caller then acknowledges them to the kernel). */
+  async deliverEvents(pluginId: string, events: PluginEvent[]): Promise<KernelReply> {
+    const action = `${pluginId}.events`;
+    try {
+      await this.activate(pluginId);
+    } catch (error) {
+      return { ok: false, error: { action, code: "target_unavailable", message: (error as Error).message } };
+    }
+    const connection = this.connections.get(pluginId);
+    if (!connection) return { ok: false, error: { action, code: "target_unavailable", message: "The plugin stopped" } };
+    const id = ++this.seq;
+    return new Promise<KernelReply>((resolve) => {
+      const timer = setTimeout(() => {
+        connection.pending.delete(id);
+        resolve({ ok: false, error: { action, code: "execution_failed", message: `${pluginId}'s event handlers ran longer than ${this.budget} ms; the plugin was stopped` } });
+        this.overrun(pluginId);
+      }, this.budget);
+      connection.pending.set(id, { resolve, timer });
+      connection.port.post({ t: "events", id, events } as ToPlugin);
+    });
+  }
+
   private received(connection: Connection, message: FromPlugin, ready: () => void) {
     if (connection.closed || !message || typeof message !== "object") return;
     const { pluginId } = connection;
@@ -222,6 +249,14 @@ export class PluginRuntime {
         if (!mounted || mounted.pluginId !== pluginId || !mounted.sink.alive()) return;
         if (message.t === "ui.commit") mounted.sink.send({ t: "patch", surface: message.surface, patches: message.patches });
         else mounted.sink.send({ t: "error", surface: message.surface, message: String(message.message).slice(0, 2000) });
+        return;
+      }
+      case "ui.value": {
+        const mounted = this.surfaces.get(message.surface);
+        if (!mounted || mounted.pluginId !== pluginId || !mounted.sink.alive()) return;
+        let value: unknown;
+        try { value = JSON.parse(JSON.stringify(message.value ?? null)); } catch { return; }
+        mounted.sink.send({ t: "value", surface: message.surface, value, done: message.done !== false });
         return;
       }
       case "action.result": {
@@ -264,20 +299,15 @@ export class PluginRuntime {
     return this.options.kernel.reply(pluginCaller(pluginId), name, params, { gesture: true, ...(typeof params.workspaceId === "string" ? { workspaceId: params.workspaceId } : {}) });
   }
 
-  /** A worker's API call: `actions.run` goes to the kernel as this plugin; the kernel services
-   *  that land later (`data.*`, `settings.*`, `net.fetch`) answer unknown until then. */
+  /** A worker's API call, as this plugin: `actions.run` goes to the kernel; `data.*`,
+   *  `events.*`, `settings.*` and `net.fetch` are the kernel's services (services.ts). */
   private async call(pluginId: string, method: string, params: unknown): Promise<KernelReply> {
-    if (method === "settings.get" || method === "settings.set") {
-      const manifest = this.packages.get(pluginId)?.manifest;
-      const store = this.options.settings;
-      if (!manifest || !store) return { ok: false, error: { action: method, code: "target_unavailable", message: "No settings store" } };
-      if (method === "settings.get") return { ok: true, result: store.get(pluginId) };
-      const values = cleanSettings(manifest, (params as { values?: unknown } | null)?.values);
-      if (!values) return { ok: false, error: { action: method, code: "invalid_params", message: "settings.set takes {values}" } };
-      store.set(pluginId, { ...store.get(pluginId), ...values });
-      return { ok: true, result: store.get(pluginId) };
-    }
-    if (method !== "actions.run") return { ok: false, error: { action: method, code: "unknown_action", message: `The kernel has no method ${method} yet` } };
+    const service = await serviceCall(
+      { kernel: this.options.kernel, manifest: this.manifest, settings: this.options.settings, net: this.options.net, publish: this.options.publish },
+      pluginId, method, params,
+    );
+    if (service) return service;
+    if (method !== "actions.run") return { ok: false, error: { action: method, code: "unknown_action", message: `The kernel has no method ${method}` } };
     const p = params as { name?: unknown; params?: unknown } | null;
     const args = p?.params ?? {};
     if (!p || typeof p !== "object" || typeof p.name !== "string" || !args || typeof args !== "object" || Array.isArray(args)) return { ok: false, error: { action: method, code: "invalid_params", message: "actions.run takes {name, params}" } };

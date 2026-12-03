@@ -281,8 +281,8 @@ export class ActionCatalogueService {
   /** Preserve structured failures across Electron's error serialization boundary. `decision`:
    *  a call the kernel already approved for its caller (B2's dispatcher decides with the
    *  client's grant first); otherwise main's own call, decided for `main`. */
-  async reply(name: string, params: Record<string, unknown>, options?: ActionTransportOptions, decision?: KernelDecision): Promise<ActionReply> {
-    return this.settle(name, decision ? this.execute(decision, options) : this.run(name, params, options));
+  async reply(name: string, params: Record<string, unknown>, options?: ActionTransportOptions, decision?: KernelDecision, caller?: Caller): Promise<ActionReply> {
+    return this.settle(name, decision ? this.execute(decision, options, caller) : this.run(name, params, options));
   }
   /** `runAs` with failures as data: the IPC, plugin-port and API paths. */
   replyAs(caller: Caller, name: string, params: Record<string, unknown>, options?: ActionTransportOptions, extra?: DecideExtra): Promise<ActionReply> {

@@ -24,12 +24,24 @@ export class KernelGate {
     const extra = options.workspaceId ? { workspaceId: options.workspaceId } : {};
     if (!this.ask) return this.catalogue.replyAs(caller, action, params, transport, extra);
     let decision: KernelDecision = await this.catalogue.decide(caller, action, params, extra);
-    if (decision.verdict === "confirm" && decision.by === "key") {
-      const workspaceId = options.workspaceId ?? (typeof params.workspaceId === "string" ? params.workspaceId : undefined);
-      const answer = await this.ask({ caller, action: decision.action, reason: decision.reason, ...(workspaceId ? { workspaceId } : {}) });
-      if (answer) decision = await this.catalogue.decide(caller, action, params, { ...extra, confirmed: true, ...(answer === "allWorkspaces" ? { grantScope: "all" as const } : {}) });
+    const workspaceId = options.workspaceId ?? (typeof params.workspaceId === "string" ? params.workspaceId : undefined);
+    // Each question in its own sheet: allowing a workspace (Q13) does not also approve a
+    // destructive call, so once the workspace is allowed the call is decided again and anything
+    // else it needs (a destructive or sealed confirmation) is asked for on its own.
+    for (let round = 0; round < 2 && decision.verdict === "confirm" && decision.by === "key"; round++) {
+      const reason = decision.reason;
+      const answer = await this.ask({ caller, action: decision.action, reason, ...(workspaceId ? { workspaceId } : {}) });
+      if (!answer) break;
+      const approved = await this.catalogue.decide(caller, action, params, { ...extra, confirmed: true, ...(answer === "allWorkspaces" ? { grantScope: "all" as const } : {}) });
+      if (reason === "workspace" && approved.verdict === "allow") {
+        const again = await this.catalogue.decide(caller, action, params, extra) as KernelDecision | undefined;
+        if (again?.verdict === "confirm" && again.by === "key" && again.reason !== "workspace") { decision = again; continue; }
+      }
+      decision = approved;
+      break;
     }
-    return this.catalogue.reply(decision.action, params, transport, decision);
+    // The caller goes along: a plugin's own data calls run as it (`$plugin`) once approved.
+    return this.catalogue.reply(decision.action, params, transport, decision, caller);
   }
   /** Where plugins' hook listeners run (`action.run` interceptors before a call; K6). */
   useHooks(run: HookRun, owns?: (pluginId: string) => boolean): void {
