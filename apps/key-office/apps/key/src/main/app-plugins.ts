@@ -82,7 +82,7 @@ export interface MainPluginContext {
   actions(handlers: Record<string, MainActionHandler>): () => void;
 }
 /** A package's main-side action: parameters checked against its manifest, workspaceId included
- *  unless the action declares none (an app-wide job's). */
+ *  unless it is about the whole app (manifest `scope: "app"`). */
 export type MainActionHandler = (params: Record<string, unknown>, options?: ActionTransportOptions) => Promise<unknown>;
 /** Where the app's menus take plugins' entries: the File menu's group after Open… (new and open
  *  entries) and its group after Share… (print and export entries). */
@@ -303,9 +303,9 @@ export class MainPlugins {
     if (!spec) throw new ActionRunError({ action: name, code: "unknown_action", message: "No such action" });
     const invalid = checkSchema(spec.params, params);
     if (invalid) throw new ActionRunError({ action: name, code: "invalid_params", message: invalid });
-    // An app-wide action (a scheduled job with app scope) names no workspace; any other names one.
-    const app = !((spec.params as { required?: string[] }).required ?? []).includes("workspaceId") && !("workspaceId" in ((spec.params as { properties?: object }).properties ?? {}));
-    if (!app && (typeof params.workspaceId !== "string" || !params.workspaceId.trim() || params.workspaceId === "all")) throw new ActionRunError({ action: name, code: "invalid_params", message: "workspaceId must name one workspace" });
+    // An app action (manifest `scope: "app"`: threads, pairings, syncs over every workspace)
+    // names no workspace; any other names one.
+    if (spec.scope !== "app" && (typeof params.workspaceId !== "string" || !params.workspaceId.trim() || params.workspaceId === "all")) throw new ActionRunError({ action: name, code: "invalid_params", message: "workspaceId must name one workspace" });
     const handler = this.handlers.get(name);
     if (!handler) throw new ActionRunError({ action: name, code: "target_unavailable", message: "Its plugin is not running" });
     return handler.run(params, options);

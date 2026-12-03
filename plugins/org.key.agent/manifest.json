@@ -85,17 +85,11 @@
         "mutates": false,
         "personOnly": true,
         "target": "main",
+        "scope": "app",
         "params": {
           "type": "object",
           "additionalProperties": false,
-          "properties": {
-            "workspaceId": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "workspaceId"
-          ]
+          "properties": {}
         },
         "result": {
           "type": "array"
@@ -108,17 +102,11 @@
         "mutates": false,
         "personOnly": true,
         "target": "main",
+        "scope": "app",
         "params": {
           "type": "object",
           "additionalProperties": false,
-          "properties": {
-            "workspaceId": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "workspaceId"
-          ]
+          "properties": {}
         },
         "result": {
           "type": "array"
@@ -131,19 +119,16 @@
         "mutates": false,
         "personOnly": true,
         "target": "main",
+        "scope": "app",
         "params": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "workspaceId": {
-              "type": "string"
-            },
             "id": {
               "type": "string"
             }
           },
           "required": [
-            "workspaceId",
             "id"
           ]
         },
@@ -158,13 +143,11 @@
         "mutates": true,
         "personOnly": true,
         "target": "main",
+        "scope": "app",
         "params": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "workspaceId": {
-              "type": "string"
-            },
             "title": {
               "type": "string"
             },
@@ -231,7 +214,6 @@
             }
           },
           "required": [
-            "workspaceId",
             "provider",
             "access",
             "context"
@@ -248,13 +230,11 @@
         "mutates": true,
         "personOnly": true,
         "target": "main",
+        "scope": "app",
         "params": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "workspaceId": {
-              "type": "string"
-            },
             "id": {
               "type": "string"
             },
@@ -263,7 +243,6 @@
             }
           },
           "required": [
-            "workspaceId",
             "id",
             "message"
           ]
@@ -279,19 +258,16 @@
         "mutates": true,
         "personOnly": true,
         "target": "main",
+        "scope": "app",
         "params": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "workspaceId": {
-              "type": "string"
-            },
             "id": {
               "type": "string"
             }
           },
           "required": [
-            "workspaceId",
             "id"
           ]
         },
@@ -306,13 +282,11 @@
         "mutates": true,
         "personOnly": true,
         "target": "main",
+        "scope": "app",
         "params": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "workspaceId": {
-              "type": "string"
-            },
             "id": {
               "type": "string"
             },
@@ -338,7 +312,6 @@
             }
           },
           "required": [
-            "workspaceId",
             "id",
             "requestId",
             "decision"
@@ -355,13 +328,11 @@
         "mutates": true,
         "personOnly": true,
         "target": "main",
+        "scope": "app",
         "params": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "workspaceId": {
-              "type": "string"
-            },
             "id": {
               "type": "string"
             },
@@ -370,7 +341,6 @@
             }
           },
           "required": [
-            "workspaceId",
             "id",
             "title"
           ]
@@ -386,13 +356,11 @@
         "mutates": true,
         "personOnly": true,
         "target": "main",
+        "scope": "app",
         "params": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "workspaceId": {
-              "type": "string"
-            },
             "id": {
               "type": "string"
             },
@@ -401,7 +369,6 @@
             }
           },
           "required": [
-            "workspaceId",
             "id",
             "archived"
           ]
@@ -418,19 +385,16 @@
         "destructive": true,
         "personOnly": true,
         "target": "main",
+        "scope": "app",
         "params": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "workspaceId": {
-              "type": "string"
-            },
             "id": {
               "type": "string"
             }
           },
           "required": [
-            "workspaceId",
             "id"
           ]
         },
@@ -445,13 +409,11 @@
         "mutates": true,
         "personOnly": true,
         "target": "main",
+        "scope": "app",
         "params": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "workspaceId": {
-              "type": "string"
-            },
             "id": {
               "type": "string"
             },
@@ -471,7 +433,6 @@
             }
           },
           "required": [
-            "workspaceId",
             "id"
           ]
         },
@@ -486,13 +447,11 @@
         "mutates": true,
         "personOnly": true,
         "target": "main",
+        "scope": "app",
         "params": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "workspaceId": {
-              "type": "string"
-            },
             "id": {
               "type": "string"
             },
@@ -534,7 +493,6 @@
             }
           },
           "required": [
-            "workspaceId",
             "id",
             "revision",
             "context"
@@ -551,19 +509,16 @@
         "mutates": false,
         "personOnly": true,
         "target": "main",
+        "scope": "app",
         "params": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "workspaceId": {
-              "type": "string"
-            },
             "url": {
               "type": "string"
             }
           },
           "required": [
-            "workspaceId",
             "url"
           ]
         },
@@ -578,19 +533,16 @@
         "mutates": false,
         "personOnly": true,
         "target": "main",
+        "scope": "app",
         "params": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "workspaceId": {
-              "type": "string"
-            },
             "url": {
               "type": "string"
             }
           },
           "required": [
-            "workspaceId",
             "url"
           ]
         },
@@ -605,6 +557,7 @@
         "mutates": false,
         "personOnly": true,
         "target": "main",
+        "scope": "app",
         "params": {
           "type": "object",
           "additionalProperties": false,

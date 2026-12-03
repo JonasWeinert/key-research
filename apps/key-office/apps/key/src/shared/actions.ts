@@ -12,6 +12,9 @@ export interface ActionSpec {
   result: Record<string, unknown>;
   contexts: string[];
   target: ActionTarget;
+  /** A package action about the whole app (manifest `scope: "app"`): it takes no `workspaceId`
+   *  and the kernel skips the workspace checks for it. Absent: about one workspace. */
+  scope?: "workspace" | "app";
 }
 export interface ActionCatalogue { version: 1; actions: ActionSpec[] }
 /** Scheduling belongs to transport, outside the closed action parameter schema. */

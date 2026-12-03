@@ -49047,6 +49047,7 @@
       "title": "Sync every workspace with its linked .bib files",
       "description": "Ask each workspace that linked a BibTeX file to sync both ways (each answers at once unless a file or the library changed). Run by the plugin's scheduled `sync` job every 15 seconds and when a window gets focus. Returns how many workspaces synced.",
       "mutates": true,
+      "scope": "app",
       "params": {
         "type": "object",
         "properties": {},
@@ -49078,6 +49079,7 @@
       "title": "Sync every workspace with its EndNote library",
       "description": "Ask each workspace that imported from EndNote to sync (each answers at once unless sync is on and the library's file changed). Run by the plugin's scheduled `sync` job every 30 seconds and when a window gets focus. Returns how many workspaces synced.",
       "mutates": true,
+      "scope": "app",
       "params": {
         "type": "object",
         "properties": {},
@@ -49754,6 +49756,7 @@
       "title": "Sync every Zotero workspace through Key Sync",
       "description": "Ask each workspace set up to sync with Zotero to sync through the Key Sync plugin; the hosts pace it (steady while Zotero answers, backing off while it is not running). Run by the plugin's scheduled `sync` job and when a window gets focus. Returns how many workspaces synced and, as nextRunInMs, when to ask again.",
       "mutates": true,
+      "scope": "app",
       "params": {
         "type": "object",
         "properties": {},
@@ -49789,6 +49792,7 @@
       "title": "Sync every workspace with Zotero's database",
       "description": "While Zotero sync is on, ask each workspace that follows Zotero's database to sync (each reads zotero.sqlite again only when the file changed). Run by the plugin's scheduled `database` job every 30 seconds. Returns how many workspaces synced.",
       "mutates": true,
+      "scope": "app",
       "params": {
         "type": "object",
         "properties": {},

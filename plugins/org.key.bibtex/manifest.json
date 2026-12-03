@@ -337,6 +337,7 @@
         "description": "Ask each workspace that linked a BibTeX file to sync both ways (each answers at once unless a file or the library changed). Run by the plugin's scheduled `sync` job every 15 seconds and when a window gets focus. Returns how many workspaces synced.",
         "mutates": true,
         "target": "main",
+        "scope": "app",
         "params": {
           "type": "object",
           "properties": {},

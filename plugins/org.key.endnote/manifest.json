@@ -260,6 +260,7 @@
         "description": "Ask each workspace that imported from EndNote to sync (each answers at once unless sync is on and the library's file changed). Run by the plugin's scheduled `sync` job every 30 seconds and when a window gets focus. Returns how many workspaces synced.",
         "mutates": true,
         "target": "main",
+        "scope": "app",
         "params": {
           "type": "object",
           "properties": {},

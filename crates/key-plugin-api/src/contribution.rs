@@ -159,6 +159,28 @@ pub struct ActionContribution {
     /// as asking the AI service.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub target: Option<ActionTarget>,
+    /// What the action is about: one workspace (the default; it names it in `workspaceId` and
+    /// the caller's workspace grant must cover it) or the whole app (threads, pairings, syncs
+    /// over every workspace). An app action takes no `workspaceId`; the kernel skips the
+    /// workspace checks for it and still applies the caller's action grants and refuses it while
+    /// its plugin is off.
+    #[serde(default, skip_serializing_if = "ActionScope::is_default")]
+    pub scope: ActionScope,
+}
+
+/// What an action is about (see [`ActionContribution::scope`]).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum ActionScope {
+    #[default]
+    Workspace,
+    App,
+}
+
+impl ActionScope {
+    fn is_default(&self) -> bool {
+        *self == ActionScope::Workspace
+    }
 }
 
 /// Where a package's action runs (see [`ActionContribution::target`]).

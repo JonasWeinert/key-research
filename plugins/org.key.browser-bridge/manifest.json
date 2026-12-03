@@ -34,17 +34,11 @@
         "mutates": false,
         "personOnly": true,
         "target": "main",
+        "scope": "app",
         "params": {
           "type": "object",
           "additionalProperties": false,
-          "properties": {
-            "workspaceId": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "workspaceId"
-          ]
+          "properties": {}
         },
         "result": {
           "type": "object"
@@ -57,19 +51,16 @@
         "mutates": true,
         "personOnly": true,
         "target": "main",
+        "scope": "app",
         "params": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "workspaceId": {
-              "type": "string"
-            },
             "browser": {
               "type": "string"
             }
           },
           "required": [
-            "workspaceId",
             "browser"
           ]
         },
@@ -84,19 +75,16 @@
         "mutates": false,
         "personOnly": true,
         "target": "main",
+        "scope": "app",
         "params": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "workspaceId": {
-              "type": "string"
-            },
             "jobId": {
               "type": "string"
             }
           },
           "required": [
-            "workspaceId",
             "jobId"
           ]
         },
@@ -111,19 +99,16 @@
         "mutates": true,
         "personOnly": true,
         "target": "main",
+        "scope": "app",
         "params": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "workspaceId": {
-              "type": "string"
-            },
             "browser": {
               "type": "string"
             }
           },
           "required": [
-            "workspaceId",
             "browser"
           ]
         },

@@ -51,9 +51,9 @@ export const defaultProvider = (): ProviderId | null => { const v = read(PROVIDE
 export const defaultModel = (provider: ProviderId): string | null => read(MODEL_KEY(provider));
 export const rememberChoice = (provider: ProviderId, model: string | null) => { write(PROVIDER_KEY, provider); write(MODEL_KEY(provider), model); };
 
-/** The agent's API for a workspace's window: its typed actions (actions.ts). Specimens and
- *  component tests stand in a fake as window.keyAgent. */
-export const agentApi = (workspaceId: string): AgentApi | undefined => (window as unknown as { keyAgent?: AgentApi }).keyAgent ?? agentActions(workspaceId);
+/** The agent's API for a Key window: its typed actions (actions.ts). Specimens and component
+ *  tests stand in a fake as window.keyAgent. */
+export const agentApi = (): AgentApi | undefined => (window as unknown as { keyAgent?: AgentApi }).keyAgent ?? agentActions();
 
 const lastThreadKey = (workspaceId: string) => `key.agent.thread.${workspaceId}`;
 const clean = (e: Error) => e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "");

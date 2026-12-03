@@ -57,9 +57,11 @@ it("listens, provides its seams and runs its actions while on", async () => {
   expect(await reachable()).toBe(true);
   expect(plugins.service<BridgeConnection>(`${BRIDGE}.connection`)).toBeDefined();
   expect(plugins.service<BridgeOutbox>(`${BRIDGE}.outbox`)!.put({ block: { kind: "paragraph", text: "PRISMA flow" } })).toMatchObject({ queued: true, connected: false });
-  const status = await plugins.runAction("browserBridge.status", { workspaceId: "w1" }) as { listening: boolean; browsers: { id: string }[] };
+  const status = await plugins.runAction("browserBridge.status", {}) as { listening: boolean; browsers: { id: string }[] };
   expect(status.listening).toBe(true);
   expect(status.browsers.map((b) => b.id)).toEqual(["chrome"]);
+  // Pairings are the app's (`scope: "app"`): a call names no workspace.
+  await expect(plugins.runAction("browserBridge.status", { workspaceId: "w1" })).rejects.toMatchObject({ failure: { code: "invalid_params" } });
 });
 
 it("closes the listener, withdraws its seams and actions while off, and comes back with the same pairings", async () => {
@@ -69,13 +71,13 @@ it("closes the listener, withdraws its seams and actions while off, and comes ba
   expect(await reachable()).toBe(false);
   expect(plugins.service(`${BRIDGE}.connection`)).toBeUndefined();
   expect(plugins.service(`${BRIDGE}.outbox`)).toBeUndefined();
-  await expect(plugins.runAction("browserBridge.status", { workspaceId: "w1" })).rejects.toMatchObject({ failure: { code: "target_unavailable" } });
+  await expect(plugins.runAction("browserBridge.status", {})).rejects.toMatchObject({ failure: { code: "target_unavailable" } });
   // The pairings are kept, untouched.
   expect(JSON.parse(await readFile(join(dir, "browser-bridge.json"), "utf8")).browsers.map((b: { id: string }) => b.id)).toEqual(["chrome"]);
 
   await plugins.stateChanged({ id: BRIDGE, state: "enabled" });
   expect(await reachable()).toBe(true);
-  const status = await plugins.runAction("browserBridge.status", { workspaceId: "w1" }) as { listening: boolean; browsers: { id: string }[] };
+  const status = await plugins.runAction("browserBridge.status", {}) as { listening: boolean; browsers: { id: string }[] };
   expect(status).toMatchObject({ listening: true });
   expect(status.browsers.map((b) => b.id)).toEqual(["chrome"]);
 });

@@ -290,7 +290,10 @@ pub fn office_refusal(grant: &Grant, workspace_id: &str, name: &str, params: &se
 
 /// The grant-dependent part of a decision for a caller with a grant (external or plugin).
 pub(crate) fn decide_granted(call: &Call, grant: &Grant, name: &str, params: &Value, facts: Option<&Facts>, route: Option<Route>) -> Verdict {
-    let workspace = call.workspace_id.as_deref();
+    // An app-scoped action (`scope: "app"`) is about no workspace: the request's workspace, if
+    // any, is not checked against the grant nor held against the parameters.
+    let app = facts.is_some_and(|f| f.app_scope);
+    let workspace = call.workspace_id.as_deref().filter(|_| !app);
     if let Some(ws) = workspace
         && !grant.workspace_allowed(ws)
     {

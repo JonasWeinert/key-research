@@ -38,7 +38,7 @@ contributeHost(OWNER, { id: "sign-in-card", slot: "web.chrome", order: 30 }, {
 
 /** A PDF fetched through the person's browser waits for them there (a sign-in, a check, a click
  *  through to the PDF): said in the window until it is over, with the way to that tab. */
-function NeedsYou({ workspaceId }: { workspaceId?: string }) {
+function NeedsYou() {
   useEffect(
     () =>
       (window as unknown as { key: { on(event: string, cb: (v: unknown) => void): () => void } }).key.on("access-needs-you", (value) => {
@@ -48,10 +48,10 @@ function NeedsYou({ workspaceId }: { workspaceId?: string }) {
         const browser = need.browser?.name ?? "your browser";
         const article = need.title ? `“${need.title.length > 60 ? `${need.title.slice(0, 58)}…` : need.title}”` : "this article";
         const what = need.what === "check" ? `${need.host || "The site"} wants to check that you are human` : need.what === "page" ? `${need.host || "The page"} does not show the PDF by itself: open it there` : `Sign in${need.host ? ` at ${need.host}` : ""}`;
-        stayingToast(name, `${what} in ${browser} to get ${article}.`, { label: `Show in ${browser}`, run: () => void (workspaceId ? accessAction("browserBridge.show", { workspaceId, jobId: need.jobId }).catch(() => undefined) : undefined) });
+        stayingToast(name, `${what} in ${browser} to get ${article}.`, { label: `Show in ${browser}`, run: () => void accessAction("browserBridge.show", { jobId: need.jobId }).catch(() => undefined) });
       }),
-    [workspaceId],
+    [],
   );
   return null;
 }
-contributeHost(OWNER, { id: "needs-you", slot: "app.end", order: 90 }, { render: ({ workspaceId }) => <NeedsYou workspaceId={workspaceId} /> });
+contributeHost(OWNER, { id: "needs-you", slot: "app.end", order: 90 }, { render: () => <NeedsYou /> });

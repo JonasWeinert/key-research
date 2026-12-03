@@ -43,13 +43,15 @@ export interface AccessActionContract {
   "access.proxy.save": [{ proxy: Record<string, unknown> }, ProxySnapshot];
   "access.proxy.remove": [{ id: string }, ProxySnapshot];
   "access.proxy.network": [{ op: "forget" | "choose" | "choose-site"; id: string; proxyId?: string; host?: string; access?: "direct" | "proxy" | null }, ProxySnapshot];
-  // The browser bridge's (org.key.browser-bridge), refused while it is off.
+  // The browser bridge's (org.key.browser-bridge), refused while it is off. Pairings are the
+  // app's (manifest `scope: "app"`): these name no workspace.
   "browserBridge.pair": [{ browser: string }, Record<string, unknown>];
   "browserBridge.unpair": [{ browser: string }, unknown];
   "browserBridge.show": [{ jobId: string }, { shown: boolean }];
 }
 
-type Params<K extends keyof AccessActionContract> = { workspaceId: string } & (AccessActionContract[K][0] extends Empty ? object : AccessActionContract[K][0]);
+type AppScoped = `browserBridge.${string}`;
+type Params<K extends keyof AccessActionContract> = (K extends AppScoped ? object : { workspaceId: string }) & (AccessActionContract[K][0] extends Empty ? object : AccessActionContract[K][0]);
 export function accessAction<K extends keyof AccessActionContract>(name: K, params: Params<K>): Promise<AccessActionContract[K][1]> {
   return bridge().action(name, params as Record<string, unknown>);
 }
