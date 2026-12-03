@@ -1204,7 +1204,9 @@ export class PdfJsTileController {
    *  fallbacks of visible pages, reading mode's regions and the rail's thumbnails (once the
    *  person pauses), then the overscan ring's tiles. */
   private pump(revision: number) {
-    if (this.destroyed || this.suspended) return;
+    if (this.destroyed) return;
+    // A suspended reader draws no tiles, but regions and thumbnails asked of it still come.
+    if (this.suspended) return this.scheduler.pumpBackground(false);
     this.startTiles(revision, true);
     this.warmFallbackWhenIdle();
     this.scheduler.pumpBackground(this.foregroundWaiting());
