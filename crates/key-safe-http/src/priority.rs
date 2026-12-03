@@ -96,11 +96,15 @@ pub fn interactive_in_flight() -> usize {
     INTERACTIVE.load(Ordering::Acquire)
 }
 
-/// Counts one interactive request until dropped.
-pub(crate) struct InteractiveFlight(bool);
+/// Counts one interactive request until dropped. The safe client counts its own; a caller that
+/// makes the person wait on the network another way (a loopback mock, a non-HTTP transport)
+/// can count it too.
+#[must_use]
+pub struct InteractiveFlight(bool);
 
 impl InteractiveFlight {
-    pub(crate) fn begin(priority: Priority) -> Self {
+    /// Counts the request when `priority` is interactive (else does nothing).
+    pub fn begin(priority: Priority) -> Self {
         let counted = priority == Priority::Interactive;
         if counted {
             INTERACTIVE.fetch_add(1, Ordering::AcqRel);

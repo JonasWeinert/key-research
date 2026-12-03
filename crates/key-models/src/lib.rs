@@ -18,6 +18,11 @@
 // which must match the same hash, unless the user asked for Key's own repositories only
 // (`set_own_sources_only`, `KEY_MODELS_OWN_ONLY=1`). Which source each file came from is kept
 // (`<root>/<id>/<revision>/.sources`) and shown.
+//
+// UX first: a download the person started runs at full speed. One Key starts by itself runs
+// one at a time (`AUTOMATIC`), at background network priority, and pauses between ranges while
+// the person waits on the network (key-safe-http's `interactive_in_flight`). Any download can
+// be cancelled (`cancel`); its ranges share one kept-alive connection.
 mod fetch;
 
 use serde::{Deserialize, Serialize};
@@ -49,6 +54,21 @@ const LOCK_STALE: Duration = Duration::from_secs(20);
 /// Background retries after a failure; then the model waits for the user (or the next launch).
 const RETRY_DELAYS: [u64; 4] = [5, 30, 120, 600];
 const GIVE_UP_FOR: Duration = Duration::from_secs(30 * 60);
+/// An automatic download's longest pause between two ranges while the person waits on the
+/// network (it then takes one range and looks again).
+const YIELD_AT_MOST: Duration = Duration::from_secs(10);
+
+/// Automatic downloads run one at a time; the person's own run beside them.
+static AUTOMATIC: Mutex<()> = Mutex::new(());
+
+/// How a download runs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Mode {
+    /// Someone waits for it (the person asked, or a caller blocks on `ensure`): full speed.
+    Now,
+    /// Key started it by itself: background priority, yielding to the person's requests.
+    Automatic,
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -460,6 +480,32 @@ impl Models {
     /// Downloads the model if it is missing and returns its folder; blocks until done. Callers
     /// in this process share one download; another process's download is waited for.
     pub fn ensure(&self, id: &str) -> Result<PathBuf> {
+        self.ensure_as(id, Mode::Now)
+    }
+
+    /// `ensure` as a download Key starts by itself: one automatic download at a time, at
+    /// background network priority, pausing between ranges while the person waits on the
+    /// network. A download the person asked for meanwhile is not held back by it.
+    pub fn ensure_automatic(&self, id: &str) -> Result<PathBuf> {
+        let _one_at_a_time = AUTOMATIC.lock().unwrap_or_else(|e| e.into_inner());
+        key_safe_http::with_priority(key_safe_http::Priority::Background, || self.ensure_as(id, Mode::Automatic))
+    }
+
+    /// Cancels the model's download in flight in this process (its transfer stops at once,
+    /// the part fetched so far is kept for a later resume) and any retries waiting. Answers
+    /// whether one was running.
+    pub fn cancel(&self, id: &str) -> bool {
+        let Ok(spec) = self.spec(id) else { return false };
+        let key = self.key(spec);
+        let retrying = running().lock().unwrap_or_else(|e| e.into_inner()).remove(&key);
+        let source = cancels().lock().unwrap_or_else(|e| e.into_inner()).get(&key).cloned();
+        if let Some(source) = &source {
+            source.cancel();
+        }
+        retrying || source.is_some()
+    }
+
+    fn ensure_as(&self, id: &str, mode: Mode) -> Result<PathBuf> {
         let spec = self.spec(id)?.clone();
         let gate = gate(&self.key(&spec));
         let _held = gate.lock().map_err(|_| "model lock poisoned".to_string())?;
@@ -475,7 +521,7 @@ impl Models {
                     if waited && self.ready(id) {
                         return self.dir(id);
                     }
-                    let result = self.download_locked(&spec, &lock);
+                    let result = self.download_locked(&spec, &lock, mode);
                     drop(lock);
                     return result.map(|()| self.model_root(&spec).join(&spec.revision));
                 }
@@ -497,7 +543,16 @@ impl Models {
         }
     }
 
-    fn download_locked(&self, spec: &Spec, lock: &Lock) -> Result<()> {
+    fn download_locked(&self, spec: &Spec, lock: &Lock, mode: Mode) -> Result<()> {
+        let key = self.key(spec);
+        let source = key_safe_http::CancellationSource::new();
+        cancels().lock().unwrap_or_else(|e| e.into_inner()).insert(key.clone(), source.clone());
+        let result = self.download_with(spec, lock, mode, &source.token());
+        cancels().lock().unwrap_or_else(|e| e.into_inner()).remove(&key);
+        result
+    }
+
+    fn download_with(&self, spec: &Spec, lock: &Lock, mode: Mode, cancel: &key_safe_http::CancellationToken) -> Result<()> {
         let dir = self.model_root(spec).join(&spec.revision);
         fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
         let mut progress = Progress { state: "downloading".into(), received: self.received(spec), total: spec.size(), ..Default::default() };
@@ -508,7 +563,7 @@ impl Models {
                 if self.file_verified(spec, &stamp, file) {
                     continue;
                 }
-                self.fetch_file(spec, file, &dir, &mut progress, lock)?;
+                self.fetch_file(spec, file, &dir, &mut progress, lock, mode, cancel)?;
                 let mut stamp = self.stamp(spec);
                 stamp.insert(file.path.clone(), file.sha256.clone());
                 self.write_stamp(spec, &stamp)?;
@@ -540,7 +595,8 @@ impl Models {
         sources
     }
 
-    fn fetch_file(&self, spec: &Spec, file: &FileSpec, dir: &Path, progress: &mut Progress, lock: &Lock) -> Result<()> {
+    #[allow(clippy::too_many_arguments)]
+    fn fetch_file(&self, spec: &Spec, file: &FileSpec, dir: &Path, progress: &mut Progress, lock: &Lock, mode: Mode, cancel: &key_safe_http::CancellationToken) -> Result<()> {
         let target = dir.join(&file.path);
         let part = dir.join(format!("{}.part", file.path));
         if let Some(parent) = target.parent() {
@@ -550,8 +606,10 @@ impl Models {
         for (at, source) in self.sources(spec, file).into_iter().enumerate() {
             // A file that arrives with the wrong hash is thrown away and fetched once more.
             for _ in 0..2 {
-                match self.fetch_part(spec, file, &source, &part, progress, lock) {
+                match self.fetch_part(spec, file, &source, &part, progress, lock, mode, cancel) {
                     Ok(()) => {}
+                    // Cancelled: no other source is tried.
+                    Err(error) if cancel.is_cancelled() => return Err(error),
                     Err(error) => {
                         last = error;
                         break;
@@ -571,7 +629,8 @@ impl Models {
         Err(last)
     }
 
-    fn fetch_part(&self, spec: &Spec, file: &FileSpec, source: &str, part: &Path, progress: &mut Progress, lock: &Lock) -> Result<()> {
+    #[allow(clippy::too_many_arguments)]
+    fn fetch_part(&self, spec: &Spec, file: &FileSpec, source: &str, part: &Path, progress: &mut Progress, lock: &Lock, mode: Mode, cancel: &key_safe_http::CancellationToken) -> Result<()> {
         let mut offset = fs::metadata(part).map(|m| m.len()).unwrap_or(0);
         if offset > file.size {
             let _ = fs::remove_file(part);
@@ -582,9 +641,26 @@ impl Models {
         let mut drops = 0;
         let mut reported = Instant::now();
         while offset < file.size {
+            if mode == Mode::Automatic {
+                // The person waits on the network: give way between ranges (a while at most).
+                let paused = Instant::now();
+                while key_safe_http::interactive_in_flight() > 0 && paused.elapsed() < YIELD_AT_MOST && !cancel.is_cancelled() {
+                    thread::sleep(Duration::from_millis(25));
+                }
+            }
+            if cancel.is_cancelled() {
+                out.sync_all().ok();
+                self.write_progress(spec, progress);
+                return Err(fetch::FetchError::Cancelled.to_string());
+            }
             let end = (offset + self.chunk).min(file.size) - 1;
-            let chunk = match fetch::range(&current, offset, end, REQUEST_TIMEOUT) {
+            let chunk = match fetch::range(&current, offset, end, REQUEST_TIMEOUT, cancel) {
                 Ok(chunk) => chunk,
+                Err(fetch::FetchError::Cancelled) => {
+                    out.sync_all().ok();
+                    self.write_progress(spec, progress);
+                    return Err(fetch::FetchError::Cancelled.to_string());
+                }
                 // A CDN address from an earlier range may have expired: ask the source again.
                 Err(_) if current != source => {
                     current = source.to_string();
@@ -662,10 +738,15 @@ impl Models {
         thread::spawn(move || {
             let mut attempt = 0;
             let outcome = loop {
-                match scheduled(used_by(&id), explicit, || models.ensure(&id)) {
+                let attempt_now = || if explicit { models.ensure(&id) } else { models.ensure_automatic(&id) };
+                match scheduled(used_by(&id), explicit, attempt_now) {
                     Ok(_) => break true,
                     Err(error) => {
                         eprintln!("Key model {id}: {error}");
+                        // Cancelled: no retries; the person decides again.
+                        if !running().lock().map(|r| r.contains(&models.key(&spec))).unwrap_or(false) {
+                            break false;
+                        }
                         let Some(delay) = RETRY_DELAYS.get(attempt).copied() else { break false };
                         attempt += 1;
                         let mut progress: Progress = fs::read(models.progress_path(&spec)).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
@@ -779,6 +860,11 @@ fn now_secs() -> u64 {
 fn gate(key: &str) -> Arc<Mutex<()>> {
     static GATES: OnceLock<Mutex<HashMap<String, Arc<Mutex<()>>>>> = OnceLock::new();
     GATES.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner()).entry(key.to_string()).or_default().clone()
+}
+/// The cancel switch of each download in flight in this process.
+fn cancels() -> &'static Mutex<HashMap<String, key_safe_http::CancellationSource>> {
+    static CANCELS: OnceLock<Mutex<HashMap<String, key_safe_http::CancellationSource>>> = OnceLock::new();
+    CANCELS.get_or_init(Default::default)
 }
 fn running() -> &'static Mutex<HashSet<String>> {
     static RUNNING: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();

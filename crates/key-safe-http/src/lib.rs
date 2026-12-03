@@ -37,7 +37,7 @@ pub use policy::{
     SchemePolicy,
 };
 pub use priority::{
-    Priority, current_deadline, current_priority, explicit_priority, interactive_in_flight,
+    InteractiveFlight, Priority, current_deadline, current_priority, explicit_priority, interactive_in_flight,
     with_deadline, with_priority,
 };
 pub use request::{HttpMethod, HttpRequest, HttpResponse, RequestHeader, ResponseHeader};

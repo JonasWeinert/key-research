@@ -18,6 +18,8 @@ struct Behaviour {
     corrupt: usize,
     /// Requests that send only half of the range and then close.
     drop_after_half: usize,
+    /// Each answer waits this long first (a slow connection).
+    delay_ms: u64,
 }
 
 struct Mock {
@@ -62,6 +64,8 @@ fn serve(mut stream: TcpStream, files: &HashMap<String, Vec<u8>>, log: &Mutex<Ve
         .to_string();
     count.fetch_add(1, Ordering::SeqCst);
     log.lock().unwrap().push((path.clone(), range.clone()));
+    let delay = how.lock().unwrap().delay_ms;
+    thread::sleep(std::time::Duration::from_millis(delay));
     let Some(bytes) = files.get(&path) else {
         let _ = stream.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n");
         return;
@@ -303,4 +307,49 @@ fn the_real_hub_serves_the_reader_model() {
     let models = Models::with_manifest(root.path(), vec![spec], None);
     let dir = models.ensure(key_models::READER_EMBEDDINGS).unwrap();
     assert!(dir.join("onnx/model_quantized.onnx").is_file());
+}
+
+#[test]
+fn a_cancelled_download_stops_at_once_and_resumes_later() {
+    let model = payload(20_000, 7);
+    let (_root, models, server) = setup("m-cancel", &[("model.bin", model.clone())]);
+    server.behaviour.lock().unwrap().delay_ms = 40;
+    let running = models.clone();
+    let download = thread::spawn(move || running.ensure("m-cancel"));
+    while server.hits.load(Ordering::SeqCst) < 2 {
+        thread::sleep(std::time::Duration::from_millis(5));
+    }
+    assert!(models.cancel("m-cancel"));
+    let error = download.join().unwrap().unwrap_err();
+    assert!(error.contains("cancelled"), "{error}");
+    let asked = server.hits.load(Ordering::SeqCst);
+    assert!(asked < 10, "stopped long before the 20 ranges ({asked})");
+    assert_eq!(models.status("m-cancel").unwrap().state, "failed");
+    // Asked again, it resumes after what arrived.
+    server.behaviour.lock().unwrap().delay_ms = 0;
+    let dir = models.ensure("m-cancel").unwrap();
+    assert_eq!(std::fs::read(dir.join("model.bin")).unwrap(), model);
+    assert!(server.hits.load(Ordering::SeqCst) - asked < 20);
+    assert!(!models.cancel("m-cancel"), "nothing runs now");
+}
+
+#[test]
+fn an_automatic_download_waits_while_the_person_waits_on_the_network() {
+    let model = payload(3_000, 9);
+    let (_root, models, server) = setup("m-yield", &[("model.bin", model.clone())]);
+    // The person's request in flight: the automatic download does not take a range yet.
+    let person = key_safe_http::InteractiveFlight::begin(key_safe_http::Priority::Interactive);
+    let automatic = models.clone();
+    let download = thread::spawn(move || automatic.ensure_automatic("m-yield"));
+    thread::sleep(std::time::Duration::from_millis(300));
+    assert_eq!(server.hits.load(Ordering::SeqCst), 0, "no range while the person waits");
+    drop(person);
+    let dir = download.join().unwrap().unwrap();
+    assert_eq!(std::fs::read(dir.join("model.bin")).unwrap(), model);
+    // A download someone waits for never pauses.
+    let (_root, models, server) = setup("m-now", &[("model.bin", model.clone())]);
+    let person = key_safe_http::InteractiveFlight::begin(key_safe_http::Priority::Interactive);
+    models.ensure("m-now").unwrap();
+    drop(person);
+    assert!(server.hits.load(Ordering::SeqCst) >= 3);
 }
