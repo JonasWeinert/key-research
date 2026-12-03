@@ -84,7 +84,24 @@ pub fn dispatch_with_fetch(
                 }
                 store.source(&source.id)?.ok_or("Video disappeared")?
             } else {
-                store.import_url_resource(&url, Some(&title), fetch(&url)?)?
+                key_store::media::import::public_url(&url)?;
+                match fetch(&url) {
+                    Ok(resource) => store.import_url_resource(&url, Some(&title), resource)?,
+                    // A page that cannot be fetched now (offline, refused, gone) is still added
+                    // as its link, as before snapshots, so a dropped address is never lost.
+                    Err(_) => {
+                        let mut candidate = key_store::web_meta::extract("", &url)?.candidate;
+                        candidate.fields.insert("title".into(), json!(title));
+                        store
+                            .ingest(&key_store::ingest::IngestRequest {
+                                candidate,
+                                origin,
+                                ..Default::default()
+                            })?
+                            .source
+                            .ok_or("No imported source")?
+                    }
+                }
             };
             if let Some(collection) = field::<Option<String>>(args, "collectionId")? {
                 store.set_membership(&collection, std::slice::from_ref(&source.id), true)?;
@@ -209,6 +226,27 @@ mod tests {
         .unwrap()
         .unwrap();
         assert_eq!(web["kind"], "web");
+        // A page that cannot be fetched is still added, as its link.
+        let offline = dispatch_with_fetch(
+            &store,
+            "store_source_import_url",
+            &json!({"url":"https://example.org/gone"}),
+            &|_| Err("Source server returned HTTP 404".into()),
+            &|_| Err("Media is turned off".into()),
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(offline["kind"], "web");
+        assert_eq!(offline["url"], "https://example.org/gone");
+        assert!(dispatch_with_fetch(
+            &store,
+            "store_source_import_url",
+            &json!({"url":"file:///etc/hosts"}),
+            &|_| Err("refused".into()),
+            &|_| Err("Media is turned off".into()),
+        )
+        .unwrap()
+        .is_err());
     }
     #[test]
     fn extraction_dispatch_and_media_left_to_the_plugin() {
