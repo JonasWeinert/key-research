@@ -62,10 +62,13 @@ function Thumbnail({ rail, page }: { rail: PdfReaderRail; page: number }) {
   const [src, setSrc] = useState<string | null>(null);
   useEffect(() => {
     let alive = true;
+    // Unmounted (the preview moved on): a thumbnail still waiting is dropped, not drawn.
+    const leave = new AbortController();
     setSrc(null);
-    void rail.preview(page).then((url) => alive && setSrc(url));
+    void rail.preview(page, leave.signal).then((url) => alive && setSrc(url));
     return () => {
       alive = false;
+      leave.abort();
     };
   }, [rail, page]);
   return (
