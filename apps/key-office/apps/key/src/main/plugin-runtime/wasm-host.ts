@@ -7,7 +7,9 @@
 // kernel routes to `plugin` come back through `KernelGate.useRuntime`. The kernel's ledger
 // turns plugins on and off and unloads idle instances; workspace hosts reach the
 // `metadata.extractors` seam on the host's socket (KEY_PLUGIN_HOST_SOCKET).
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { ActionRunError, type ActionErrorCode, type ActionReply } from "../../shared/actions";
 import type { Caller, FactBatch, HookResult, Verdict } from "../../shared/kernel";
@@ -52,6 +54,19 @@ export interface WasmHostOptions {
 interface PluginCall { call: number; pluginId: string; kind: string; action?: string; params?: Record<string, unknown>; request?: NetRequest; name?: string }
 
 type Reply = { ok: true; result: unknown } | { ok: false; code: string; message: string };
+
+/** Where the host serves the extractor socket: under `userData`, or, when that path is past
+ *  the 104 bytes a Unix socket's path may have (SUN_LEN; a deep profile folder), in a folder of
+ *  its own (the host makes the socket's folder private) named after `userData` in the temp
+ *  folder, or in /tmp when that is deep too. A host that cannot open its socket does not start. */
+export function extractorSocket(userData: string): string {
+  const fits = (path: string) => Buffer.byteLength(path) < 104;
+  const at = join(userData, "plugin-host", "extract.sock");
+  if (fits(at)) return at;
+  const folder = `key-plugin-host-${createHash("sha256").update(userData).digest("hex").slice(0, 16)}`;
+  const temp = join(tmpdir(), folder, "extract.sock");
+  return fits(temp) ? temp : join("/tmp", folder, "extract.sock");
+}
 
 export class WasmPluginHost {
   private host?: RustHost;

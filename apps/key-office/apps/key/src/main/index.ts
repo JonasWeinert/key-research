@@ -37,7 +37,7 @@ import { ConfirmSheet, gateSheets } from "./kernel/confirm-sheet";
 import { connectKernel, gateBridge } from "./plugin-runtime/kernel-wiring";
 import { KernelGate } from "./kernel/gate";
 import { workspaceSheet } from "./kernel/workspace-sheet";
-import { WasmPluginHost, packageFolders } from "./plugin-runtime/wasm-host";
+import { WasmPluginHost, extractorSocket, packageFolders } from "./plugin-runtime/wasm-host";
 import { POOL_SCHEME_PRIVILEGES } from "./plugin-runtime/sandbox";
 import { WEBVIEW_SCHEME_PRIVILEGES } from "./plugin-runtime/webview";
 import type { BrowserManifest } from "./plugin-runtime/browser-contributions";
@@ -131,7 +131,7 @@ else
       const wasmPackages = app.isPackaged ? join(process.resourcesPath, "plugin-packages") : join(root, "plugins/packages");
       const wasmHostExecutable = process.env.KEY_PLUGIN_HOST_EXECUTABLE ?? (app.isPackaged ? join(process.resourcesPath, "backend/key-plugin-host") : join(root, "target/backend/debug/key-plugin-host"));
       // Workspace hosts reach the `metadata.extractors` seam on the plugin host's socket.
-      if (existsSync(wasmHostExecutable)) process.env.KEY_PLUGIN_HOST_SOCKET ??= join(app.getPath("userData"), "plugin-host", "extract.sock");
+      if (existsSync(wasmHostExecutable)) process.env.KEY_PLUGIN_HOST_SOCKET ??= extractorSocket(app.getPath("userData"));
       const kernelClient = new KernelClient({
         firstPartyPackages: packageFolders(wasmPackages),
         executable: process.env.KEY_KERNEL_EXECUTABLE ?? (app.isPackaged ? join(process.resourcesPath, "backend/key-kernel-host") : join(root, "target/backend/debug/key-kernel-host")),
