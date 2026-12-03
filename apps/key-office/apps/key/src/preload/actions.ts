@@ -1,11 +1,12 @@
 import type { IpcRenderer } from "electron";
 import type { RendererActionBridge, RendererActionRequest } from "../shared/actions-ui";
 import { unwrapActionReply, type ActionTransportOptions } from "../shared/actions";
+import { markGesture } from "./gesture";
 
 /** Capture activation when called, before asynchronous discovery can consume it. */
 export function actionCaller(ipc: Pick<IpcRenderer, "invoke">, activated: () => boolean) {
   return <T = unknown>(name: string, params: Record<string, unknown>, options?: ActionTransportOptions): Promise<T> =>
-    ipc.invoke("key:action", name, params, activated() ? { ...options, gesture: true } : options).then(unwrapActionReply<T>);
+    ipc.invoke("key:action", name, params, markGesture(options, activated)).then(unwrapActionReply<T>);
 }
 
 /** Dedicated channels: renderers cannot choose an arbitrary IPC channel to reply on. */

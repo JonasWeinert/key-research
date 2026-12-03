@@ -56,7 +56,7 @@ const plugin: MainPlugin = {
       handlers[action] = async ({ workspaceId, ...args }) => ai.handle(command, strip(args), String(workspaceId));
     const offActions = context.actions(handlers);
     const offSeam = context.provide(AI_COMPLETION_SEAM, {
-      ask: (request, signal) => ai.ask(request, signal),
+      ask: (request, signal, options) => ai.ask(request, signal, options),
       status: () => ai.status(),
       ready: () => ai.ready(),
       cost: (provider, model, tokensIn, tokensOut) => ai.cost(provider, model, tokensIn, tokensOut),

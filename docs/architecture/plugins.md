@@ -493,6 +493,11 @@ Types: [`scheduler.rs`](../../crates/key-plugin-api/src/scheduler.rs).
 |---|---|
 | Class of work | inherited from its trigger: a user gesture runs interactive; rendering a shown panel runs foreground or visible; events run at their subscription's class (background by default); jobs run idle. A plugin cannot raise its class |
 | Foreground first | a higher class always goes first; background loops yield (`yield_if_needed`) as today |
+| Short writes | the store has one writer: bulk writes (`insert_sources` for imports and Inbox adds, `replace_chunks`, vectors, the stem rebuild) commit `WRITE_BATCH` (200) rows per transaction with `yield_if_needed` between, and do their CPU work (stemming, language detection) before taking the writer. Pure reads (`meta`, `source_by_hash`) use the readers. `Store::open` runs schema migrations only; one-time backfills and log trims run after it (`maintain_after_open`, batched) |
+| Across workspaces | each host reports a user's click, keystroke or scroll to the kernel's ledger (`scheduler.report {kind: interaction}`, at most every 250 ms). The ledger's preemptions (the person is at it, better work waits, a plugin paused, pressure) become `scheduler.permit.yield {host, ticket}`, carried by main's scheduler bridge to the host as `scheduler_remote {yield}`; the host's next checkpoint in that background loop (`yield_if_needed`, never while it holds a connection) gives the slot back and waits for a new one |
+| Work queues | per-document queues (key-scheduler `queue`) take the ledger slot while the job is still theirs to give back: while a background job waits for its slot, an urgent job (`priority > 0`, the opened document's analysis and lookups) that outranks it takes the worker, and the waiting job goes back in the queue with its age. The opened document's jobs also start while the person reads |
+| Events | a database's `database-changed` goes out at once and then at most every 150 ms during bulk work, the last revision always last |
+| The person is busy | `processing_interaction` (a reader's scroll or zoom, and office input and scrolling, library tables and notes) marks a burst of input: while it lasts (input under 500 ms apart) no background or idle work starts and running work yields; layout helpers are frozen (SIGSTOP) and bulk embedding sends no batch. A burst longer than 5 s lets background work through in slices, 1 s in every 5 s, so it never starves (`Scheduler::reading`); stopping frees it at once |
 | Shares, not caps | within a class, plugins with pending work get CPU slots, store connections and network concurrency in proportion to `share` (1–100, default 10; first-party core 100), by stride scheduling. A share is a floor under contention, never a ceiling [U] |
 | Borrowing | capacity a class does not use goes to the next class down; capacity a plugin does not use goes to the others in its class [U] |
 | On-demand activation | the first trigger loads the instance ([§2.2](#22-plugin-lifecycle-and-manifest)) |
@@ -501,6 +506,22 @@ Types: [`scheduler.rs`](../../crates/key-plugin-api/src/scheduler.rs).
 | Scheduled jobs | the kernel wakes the plugin for `jobs[]`: never early, delayed under battery or load (`power-state.ts`), a missed run runs once later [U] |
 | Residency | B1's `library.database.residency` and main's viewer residency become one kernel request, `scheduler.residency.set {target, state: shown/warm/putAway}` |
 | Safety limits | per call: WASM fuel and epoch deadline, worker wall time; per instance: memory ceiling (default 32 MB, as `key-extension-wasm` sets). These are safety limits that stop runaways, not resource caps: the user can raise them per plugin in the monitor [Q7] |
+
+#### UX-first scheduling
+
+What the person clicks and sees goes ahead of background work, and slow background work never
+brings the app down. Where that holds outside the hosts:
+
+| Where | Rule |
+|---|---|
+| Gesture mark (`preload/gesture.ts`) | a call made within 300 ms of a trusted click or key press carries `gesture: true` (raised to interactive by the bridge); a caller's own `gesture` or `priority` is never changed |
+| Bridge lanes (`main/rust-bridge.ts`) | six regular requests in flight, interactive quick calls four beyond that, background two. Slow work (the host's `slowPrefixes`, manifest `scheduling.commands` `slow`): at most three not the person's, background at most two of those, and the person's own slow requests (a gesture or `interactive`, capped at foreground) one slot beyond (`SLOW_USER_RESERVED`), going first within their class |
+| Deadlines (`rust-bridge.ts`) | a quick request has 60 s (queue time included; the caller's `timeoutMs` wins). Past it, the request fails alone ("timed out; reload state before retrying"), its late answer is dropped and its slot freed; the process goes on. Slow and background work waits at most ten minutes to be sent and has no deadline once sent |
+| Liveness (`rust-bridge.ts` `Liveness`) | a process is ended only when wedged: while requests wait on it and it has written nothing for 15 s, the workspace host is sent `host_priority_table` (answered on its reader thread, ahead of every lane); no output 45 s after that ends it, every waiting request fails, and the next call starts it again. Hosts without a probe (kernel, office, agent, plugin host) are ended after a request past its deadline and two minutes of silence |
+| Batch tags | Find PDF over many (`through: "many"`: the library's bulk run, Find PDF after an add, a review's full texts) goes to the host with `$background: true` (`main/web-search`) |
+| Action replies (`main/actions.ts`) | an action's caller is answered as soon as the host's result is known; the kernel's facts and main's notices for it follow in order on the bus (`delivered()` resolves once they are out) |
+| Browser route (`org.key.access` `access-route.ts`) | one fetch holds the browser; Find PDF for one article goes ahead of a run's waiting items, a run's item steps aside between its steps for it, and lets it go while waiting for the person. One article may skip a publisher's pause once, never twice in a row |
+| AI provider (`org.key.ai` `scheduler.ts`) | one gate for the app: remote providers four requests, background (fill) at most three; while an ask of the person's waits, fill sends nothing new; a local model takes one, and the person's ask is next. A 429 holds every request back (Retry-After, else 1 s doubling to a minute) |
 
 ### 2.10 Activity monitor
 

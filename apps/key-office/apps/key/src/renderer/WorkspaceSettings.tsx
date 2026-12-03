@@ -271,6 +271,8 @@ function General({ invoke, workspace, ws, onClose, onChanged, onRemoved }: { inv
 function Indexing({ invoke, workspaceId, ws }: { invoke: Invoke; workspaceId: string; ws: Ws }) {
   const status = useLibraryStatus(invoke, workspaceId);
   const [message, setMessage] = useState("");
+  // Which button's work is being queued: it shows at once, before the host answers.
+  const [queuing, setQueuing] = useState<"retry" | "analyse">();
   // The switch answers at once; the next status poll confirms it.
   const [pausing, setPausing] = useState<boolean>();
   const paused = pausing ?? !!status?.activity?.paused;
@@ -349,13 +351,22 @@ function Indexing({ invoke, workspaceId, ws }: { invoke: Invoke; workspaceId: st
         <Row label="Retry failed sources" detail={failed ? `${failed.toLocaleString()} could not be read, often a damaged or password-protected PDF` : "None failed"}>
           <button
             className="kx-settings-button"
-            disabled={!failed}
+            disabled={!failed || !!queuing}
+            aria-busy={queuing === "retry"}
             onClick={async () => {
-              const count = await libraryAction("search.index.control", { workspaceId, action: "retry_failed" });
-              setMessage(count ? `Queued ${count} ${count === 1 ? "source" : "sources"} again.` : "Nothing to retry.");
+              setQueuing("retry");
+              setMessage("Queuing failed sources again…");
+              try {
+                const count = await libraryAction("search.index.control", { workspaceId, action: "retry_failed" });
+                setMessage(count ? `Queued ${count} ${count === 1 ? "source" : "sources"} again.` : "Nothing to retry.");
+              } catch (error) {
+                setMessage(`Could not retry: ${error instanceof Error ? error.message : String(error)}`);
+              } finally {
+                setQueuing(undefined);
+              }
             }}
           >
-            Retry
+            {queuing === "retry" ? "Retrying…" : "Retry"}
           </button>
         </Row>
         <Row
@@ -370,14 +381,23 @@ function Indexing({ invoke, workspaceId, ws }: { invoke: Invoke; workspaceId: st
         >
           <button
             className="kx-settings-button"
-            disabled={!outdated}
+            disabled={!outdated || !!queuing}
+            aria-busy={queuing === "analyse"}
             onClick={async () => {
-              const result = await libraryAction("search.analysis.options", { workspaceId, reanalyzeOutdated: true });
-              setMessage(`Queued ${outdated?.toLocaleString()} PDFs for analysis.`);
-              setOutdated(result.outdated);
+              setQueuing("analyse");
+              setMessage(`Queuing ${outdated?.toLocaleString()} PDFs for analysis…`);
+              try {
+                const result = await libraryAction("search.analysis.options", { workspaceId, reanalyzeOutdated: true });
+                setMessage(`Queued ${outdated?.toLocaleString()} PDFs for analysis.`);
+                setOutdated(result.outdated);
+              } catch (error) {
+                setMessage(`Could not queue the analysis: ${error instanceof Error ? error.message : String(error)}`);
+              } finally {
+                setQueuing(undefined);
+              }
             }}
           >
-            Analyse
+            {queuing === "analyse" ? "Queuing…" : "Analyse"}
           </button>
         </Row>
       </Group>

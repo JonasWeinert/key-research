@@ -275,8 +275,23 @@ export class ActionCatalogueService {
     const hints = options && { ...(options.gesture === undefined ? {} : { gesture: options.gesture }), ...(options.priority === undefined ? {} : { priority: options.priority }) };
     const reply = await (hints && Object.keys(hints).length ? this.hosts.desktop<ActionReply<T>>("actions_run", args, workspaceId, hints) : this.hosts.desktop<ActionReply<T>>("actions_run", args, workspaceId));
     const result = unwrapActionReply(reply);
-    if (reply.ok && reply.dispatch) await this.hosts.completed?.(reply.dispatch, workspaceId, result);
+    // The caller has its answer now; what the command changed is journaled and delivered after,
+    // in order (the bus's chain), with nobody waiting on it.
+    if (reply.ok && reply.dispatch) this.complete(reply.dispatch, workspaceId, result);
     return result;
+  }
+  private delivering: Promise<void> = Promise.resolve();
+  /** Resolves once every completion begun so far is journaled and delivered. */
+  delivered(): Promise<void> {
+    return this.delivering;
+  }
+  private complete(dispatch: ActionDispatch, workspaceId: string, result: unknown): void {
+    if (!this.hosts.completed) return;
+    let done: Promise<void>;
+    try { done = Promise.resolve(this.hosts.completed(dispatch, workspaceId, result)); }
+    catch (error) { done = Promise.reject(error); }
+    const settled = done.catch(error => console.warn(`Key could not deliver what ${dispatch.command} changed:`, error));
+    this.delivering = Promise.all([this.delivering, settled]).then(() => undefined);
   }
   /** Preserve structured failures across Electron's error serialization boundary. `decision`:
    *  a call the kernel already approved for its caller (B2's dispatcher decides with the

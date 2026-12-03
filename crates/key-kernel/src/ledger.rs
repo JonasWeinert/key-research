@@ -34,6 +34,9 @@ pub enum Report {
     Usage { plugin: String, usage: Usage },
     /// A view shows, keeps warm or puts away a target (a database).
     Residency { plugin: String, target: String, state: String },
+    /// The person clicked, typed, scrolled or zoomed in a host's window: background work in
+    /// every host gives way until they pause (`Scheduler::mark_interaction`).
+    Interaction,
 }
 
 #[derive(Debug, Deserialize)]
@@ -104,6 +107,10 @@ impl Kernel {
                     };
                     self.scheduler.set_residency(&plugin, &target, residency, now).is_ok()
                 }
+                Report::Interaction => {
+                    self.scheduler.mark_interaction(now);
+                    true
+                }
             };
             booked += usize::from(ok);
         }
@@ -152,11 +159,25 @@ impl Kernel {
             self.permits.granted.insert(task);
             self.events.push(KernelEvent { name: "scheduler.permit.granted".into(), payload: json!({"host": host, "ticket": ticket, "task": task.0}) });
         }
+        let preempted = self.scheduler.preemptions(now);
+        self.forward_preemptions(&preempted);
         let held: Vec<String> = self.registry.order().iter().filter(|id| self.scheduler.held(id, Class::Background)).cloned().collect();
         let state = (held, self.scheduler.class_limit(Class::Background));
         if self.permits.held.as_ref() != Some(&state) {
             self.events.push(KernelEvent { name: "scheduler.held".into(), payload: json!({"held": state.0, "backgroundLimit": state.1}) });
             self.permits.held = Some(state);
+        }
+    }
+
+    /// Running permits the ledger wants back (better work waits, the person is at the
+    /// keyboard, a plugin was paused, pressure shrank the limit): each host is told
+    /// `scheduler.permit.yield {host, ticket}` once, and its background loop gives the slot
+    /// back at its next checkpoint and waits for a new one.
+    pub(crate) fn forward_preemptions(&mut self, tasks: &[TaskId]) {
+        for task in tasks {
+            if let Some((host, ticket)) = self.permits.tasks.get(task) {
+                self.events.push(KernelEvent { name: "scheduler.permit.yield".into(), payload: json!({"host": host, "ticket": ticket, "task": task.0}) });
+            }
         }
     }
 

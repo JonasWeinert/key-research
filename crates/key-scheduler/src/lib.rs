@@ -163,8 +163,12 @@ pub struct Scheduler {
 pub const INTERACTION_GAP_MS: Ms = 750;
 /// Background work waits until the reader has been still this long…
 pub const INTERACTION_QUIET_MS: Ms = 500;
-/// …or has kept going this long (a long scroll does not starve indexing).
+/// …and holds it fully for the first this long of one burst…
 pub const INTERACTION_BURST_MS: Ms = 5_000;
+/// …after which a long scroll lets background work run in slices, so it never starves: open
+/// for [`INTERACTION_SLICE_MS`] at the start of every [`INTERACTION_PERIOD_MS`].
+pub const INTERACTION_SLICE_MS: Ms = 1_000;
+pub const INTERACTION_PERIOD_MS: Ms = 5_000;
 
 impl Scheduler {
     pub fn new(policy: Policy) -> Self {
@@ -239,18 +243,27 @@ impl Scheduler {
         self.signals = signals;
     }
 
-    /// The person scrolled, zoomed or turned a page in a reader. While they keep at it (input
-    /// less than [`INTERACTION_QUIET_MS`] ago, in a burst shorter than [`INTERACTION_BURST_MS`])
-    /// no background or idle work starts and running work is asked to yield
-    /// ([`Scheduler::preemptions`]); what the user asked for runs as before.
+    /// The person scrolled, zoomed or turned a page (a reader, an office document, a table, a
+    /// note). While they keep at it (input less than [`INTERACTION_QUIET_MS`] ago) no background
+    /// or idle work starts and running work is asked to yield ([`Scheduler::preemptions`]); what
+    /// the user asked for runs as before. A burst longer than [`INTERACTION_BURST_MS`] lets
+    /// background work through in short slices ([`Scheduler::reading`]).
     pub fn mark_interaction(&mut self, now: Ms) {
         let first = self.interaction.filter(|(_, last)| now.saturating_sub(*last) < INTERACTION_GAP_MS).map_or(now, |(first, _)| first);
         self.interaction = Some((first, now));
     }
 
-    /// Whether the person is reading now (see [`Scheduler::mark_interaction`]).
+    /// Whether the person is reading now (see [`Scheduler::mark_interaction`]): input within
+    /// [`INTERACTION_QUIET_MS`], except in the open slice of each [`INTERACTION_PERIOD_MS`] once
+    /// the burst has lasted [`INTERACTION_BURST_MS`] (background work runs then, then gives way).
     pub fn reading(&self, now: Ms) -> bool {
-        self.interaction.is_some_and(|(first, last)| now.saturating_sub(last) < INTERACTION_QUIET_MS && now.saturating_sub(first) < INTERACTION_BURST_MS)
+        self.interaction.is_some_and(|(first, last)| {
+            if now.saturating_sub(last) >= INTERACTION_QUIET_MS {
+                return false;
+            }
+            let held = now.saturating_sub(first);
+            held < INTERACTION_BURST_MS || (held - INTERACTION_BURST_MS) % INTERACTION_PERIOD_MS >= INTERACTION_SLICE_MS
+        })
     }
 
     /// The plugin a call to `action` belongs to.

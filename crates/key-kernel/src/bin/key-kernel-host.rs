@@ -49,7 +49,7 @@ fn run() -> Result<(), String> {
     let bus = Bus::open(data.clone(), EVENTS_LIMIT).unwrap_or_else(|_| Bus::memory());
     let kernel = Kernel::open(registry, audit, Some(data.join("plugins.json")), bus).with_permissions(Permissions::open(data.join("permissions.json")));
     let secrets = secrets_dir.map(|dir| SecretStore::open(dir, backend));
-    Host::new(kernel, secrets).serve(&mut std::io::stdin().lock(), &mut std::io::stdout().lock()).map_err(|e| e.to_string())
+    Host::new(kernel, secrets).serve(&mut std::io::stdin(), &mut std::io::stdout().lock()).map_err(|e| e.to_string())
 }
 
 fn main() {

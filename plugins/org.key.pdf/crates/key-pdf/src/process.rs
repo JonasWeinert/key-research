@@ -83,7 +83,7 @@ fn receive(
         .map_err(|e| format!("Interactive PDF response timed out or disconnected: {e}"))?
 }
 
-pub(crate) fn run_bridge(receiver: Receiver<Request>, input: ProcessInput) {
+pub(crate) fn run_bridge(receiver: impl IntoIterator<Item = Request>, input: ProcessInput) {
     let mut child = None;
     let mut output = None;
     // File paths are sufficient to recover handles after a native crash.
@@ -95,6 +95,13 @@ pub(crate) fn run_bridge(receiver: Receiver<Request>, input: ProcessInput) {
         if let Request::Render { cancellation, .. } = &request {
             if cancellation.is_cancelled() {
                 let _ = reply.send(Err("Render cancelled".into()));
+                continue;
+            }
+        }
+        // A find a newer one replaced while it waited is not sent.
+        if let Request::Search { cancellation, .. } = &request {
+            if cancellation.is_cancelled() {
+                let _ = reply.send(Err(crate::engine::SEARCH_CANCELLED.into()));
                 continue;
             }
         }
@@ -292,21 +299,27 @@ fn serve() -> Result<(), String> {
             Message::Request(mut request) => {
                 let (reply, response) = mpsc::channel();
                 *request.reply_mut() = reply;
-                let id = if let Request::Render {
-                    request_id,
-                    cancellation,
-                    ..
-                } = &mut request
-                {
-                    *cancellation = cancellations
-                        .lock()
-                        .unwrap()
-                        .entry(*request_id)
-                        .or_default()
-                        .clone();
-                    Some(*request_id)
-                } else {
-                    None
+                // Renders and finds can be cancelled while they run (`Message::Cancel`).
+                let id = match &mut request {
+                    Request::Render {
+                        request_id,
+                        cancellation,
+                        ..
+                    }
+                    | Request::Search {
+                        request_id,
+                        cancellation,
+                        ..
+                    } => {
+                        *cancellation = cancellations
+                            .lock()
+                            .unwrap()
+                            .entry(*request_id)
+                            .or_default()
+                            .clone();
+                        Some(*request_id)
+                    }
+                    _ => None,
                 };
                 results.send((id, response)).map_err(|e| e.to_string())?;
                 sender.send(request).map_err(|e| e.to_string())?;

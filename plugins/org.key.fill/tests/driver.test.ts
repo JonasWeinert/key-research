@@ -47,7 +47,7 @@ async function fixture(configured = true) {
   });
   const fetch = vi.fn(async (_url: string, _options: RequestInit) => new Response(JSON.stringify({ choices: [{ message: { content: '{"value":false}' } }], usage: { prompt_tokens: 7, completion_tokens: 2 } }), { status: 200, headers: { "content-type": "application/json" } }));
   const service = new AiService({ settingsPath, secrets: () => undefined, invoke: (() => Promise.reject(Error("unused"))) as never, emit: () => {}, fetch });
-  const ai: AiCompletionSeam = { ask: (request, signal) => service.ask(request, signal), status: () => service.status(), ready: () => service.ready(), cost: estimateCost };
+  const ai: AiCompletionSeam = { ask: (request, signal, options) => service.ask(request, signal, options), status: () => service.status(), ready: () => service.ready(), cost: estimateCost };
   const driver = new FillDriver({ invoke, ai: () => ai, emit: (event, value) => events.push({ event, value }), notify: (message) => notices.push(message) });
   const progress = () => events.filter((e) => e.event === "fill-progress");
   const finished = () => vi.waitFor(() => { expect(progress().at(-1)?.value.run?.status).toBe("done"); expect(progress().filter((e) => e.value.run?.status === "done").length).toBeGreaterThanOrEqual(2); });

@@ -109,6 +109,17 @@ impl KeyStore for KeychainKey {
     }
 }
 
+/// Stands in while an unlock has the real key store on another thread.
+struct Unlocking;
+impl KeyStore for Unlocking {
+    fn load(&self) -> Result<Option<[u8; 32]>, String> {
+        Err("The stored keys are being unlocked".into())
+    }
+    fn save(&self, _: &[u8; 32]) -> Result<(), String> {
+        Err("The stored keys are being unlocked".into())
+    }
+}
+
 pub const KEYCHAIN_SERVICE: &str = "Key Secrets";
 pub const KEYCHAIN_ACCOUNT: &str = "kernel.secrets";
 
@@ -316,9 +327,35 @@ impl SecretStore {
 
     /// Reads secrets left locked, when the person asks (may prompt once).
     pub fn unlock(&mut self) -> SecretsStatus {
+        match self.begin_unlock() {
+            Some(keys) => {
+                let loaded = keys.load();
+                self.finish_unlock(keys, loaded)
+            }
+            None => self.status(),
+        }
+    }
+
+    /// The part of an unlock that may wait on the person (a Keychain prompt), to run off the
+    /// kernel's request thread: the key store, lent out until `finish_unlock` (meanwhile the
+    /// store stays locked, so nothing else needs it). None when nothing is locked.
+    pub fn begin_unlock(&mut self) -> Option<Box<dyn KeyStore + Send>> {
+        if !self.locked {
+            return None;
+        }
+        Some(std::mem::replace(&mut self.keys, Box::new(Unlocking)))
+    }
+
+    /// Ends an unlock with what `keys.load()` answered on the other thread.
+    pub fn finish_unlock(&mut self, keys: Box<dyn KeyStore + Send>, loaded: Result<Option<[u8; 32]>, String>) -> SecretsStatus {
+        self.keys = keys;
         if self.locked {
-            match self.open_all() {
-                Ok(()) => {
+            let opened = loaded
+                .and_then(|key| key.ok_or_else(|| "The key that encrypts stored API keys is missing".to_string()))
+                .and_then(|key| self.file.iter().map(|(name, stored)| Ok((name.clone(), open(&key, &stored.value)?))).collect::<Result<BTreeMap<_, _>, String>>());
+            match opened {
+                Ok(values) => {
+                    self.values = values;
                     self.locked = false;
                     self.error = None;
                     let _ = self.persist();

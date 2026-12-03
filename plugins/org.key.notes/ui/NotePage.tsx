@@ -51,6 +51,8 @@ function NotePageBody({ invoke, workspaceId, noteId, viewId, properties }: Props
   const [source, setSource] = useState<Source>();
   const [error, setError] = useState("");
   const [saved, setSaved] = useState<"saved" | "saving">("saved");
+  /** Deleting the note ("Deleting…"), or why it was not deleted: shown where "Saved" is. */
+  const [deleting, setDeleting] = useState<string>();
   const [sheet, setSheet] = useState<PropertySheetState>();
   // The note's own citation style and language (kept with its page header), else Settings'.
   const [citationStyle, setCitationStyle] = useState<{ style?: string; locale?: string }>({});
@@ -204,7 +206,7 @@ function NotePageBody({ invoke, workspaceId, noteId, viewId, properties }: Props
               )}
               <span className="kx-spacer" />
               <span className="kx-note-saved" aria-live="polite">
-                {saved === "saving" ? "Saving…" : `Saved · ${new Date(note.updatedAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}`}
+                {deleting ?? (saved === "saving" ? "Saving…" : `Saved · ${new Date(note.updatedAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}`)}
               </span>
               <details className="kx-menu kx-source-more">
                 <summary className="kx-icon-button" title="More" aria-label="More">
@@ -212,9 +214,17 @@ function NotePageBody({ invoke, workspaceId, noteId, viewId, properties }: Props
                 </summary>
                 <div className="kx-menu-popover" onClick={(e) => (e.currentTarget.parentElement as HTMLDetailsElement).removeAttribute("open")}>
                   <button
+                    disabled={deleting === "Deleting…"}
                     onClick={async () => {
                       if (!window.confirm("Delete this note? This cannot be undone.")) return;
-                      await libraryAction("note.delete", { id: noteId, workspaceId });
+                      // Said at once; the host's answer follows.
+                      setDeleting("Deleting…");
+                      try {
+                        await libraryAction("note.delete", { id: noteId, workspaceId });
+                      } catch (e) {
+                        setDeleting(`Not deleted: ${e instanceof Error ? e.message : String(e)}`);
+                        return;
+                      }
                       notesChanged();
                       setError("This note was deleted.");
                       setNote(undefined);

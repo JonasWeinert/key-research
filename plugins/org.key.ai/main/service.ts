@@ -9,6 +9,8 @@ import { randomUUID } from "node:crypto";
 import type { Secrets } from "../../../apps/key-office/apps/key/src/main/secrets";
 import { AiError, Throttle, complete, listModels, type Completion, type CompletionRequest, type Endpoint, type Fetch } from "./client";
 import { PROVIDERS, checkBaseUrl, estimateCost, providerInfo } from "./providers";
+import { AiScheduler, type AiLane } from "./scheduler";
+export type { AiLane } from "./scheduler";
 
 /** The part of Key's sealed secret store the AI service may use: its own `ai:<provider>` names only
  *  (main lends it scoped, `org.key.shell.ai`). */
@@ -51,8 +53,12 @@ export function migrateSettings(stored: any): { settings: AiSettingsFile; keys: 
 
 /** The AI seam (`org.key.ai.completion`) plugins ask for by name: one request to the configured
  *  provider, and which provider and model that is (for their own logs). Keys stay here. */
+export interface AskOptions {
+  /** `background` for runs over many (org.key.fill): they wait while the person's asks do. */
+  lane?: AiLane;
+}
 export interface AiCompletionSeam {
-  ask(request: CompletionRequest, signal?: AbortSignal): Promise<Completion>;
+  ask(request: CompletionRequest, signal?: AbortSignal, options?: AskOptions): Promise<Completion>;
   /** `local`: a model on this Mac (one request at a time); `reason`: why none is available. */
   status(): { provider?: string; providerName?: string; model?: string; available: boolean; local?: boolean; reason?: string };
   /** Settings read (status() is current after it). */
@@ -66,6 +72,8 @@ export class AiService {
   private settings: AiSettingsFile = { version: 2, provider: null, providers: {} };
   private loaded?: Promise<void>;
   private modelCache = new Map<string, { at: number; models: string[] }>();
+  /** One per app: the service is (org.key.ai's plugin starts one). */
+  private readonly scheduler: AiScheduler;
 
   constructor(
     private deps: {
@@ -79,8 +87,12 @@ export class AiService {
       fetch?: Fetch;
       /** Kept for callers; fill's automatic recipes run on org.key.fill's scheduled job. */
       noTimers?: boolean;
+      /** The gate requests go through (tests give one with their own clock). */
+      scheduler?: AiScheduler;
     },
-  ) {}
+  ) {
+    this.scheduler = deps.scheduler ?? new AiScheduler();
+  }
 
   /** What tokens cost with a provider's model (for the seam's `cost`). */
   cost(provider: string, model: string, tokensIn: number, tokensOut: number) {
@@ -279,12 +291,22 @@ export class AiService {
     return { suggested: info.models, live, error };
   }
 
-  /** One request to the configured provider. */
-  async ask(request: CompletionRequest, signal?: AbortSignal): Promise<Completion> {
+  /** One request to the configured provider, through the app's one gate (scheduler.ts): the
+   *  person's asks (`interactive`, the default) before background runs, and every request held
+   *  back while the provider rate-limits. */
+  async ask(request: CompletionRequest, signal?: AbortSignal, options: AskOptions = {}): Promise<Completion> {
     await this.load();
     const { endpoint, reason, name } = this.endpoint();
     if (!endpoint) throw Error(reason);
-    return complete(endpoint, request, { fetch: this.deps.fetch, signal, name });
+    const send = this.deps.fetch ?? fetch;
+    const gated: Fetch = async (url, init) => {
+      await this.scheduler.ready(signal);
+      const response = await send(url, init);
+      const after = Number(response.headers?.get?.("retry-after"));
+      this.scheduler.answered(response.status, Number.isFinite(after) && after > 0 ? Math.min(after * 1000, 60_000) : undefined);
+      return response;
+    };
+    return this.scheduler.run(options.lane ?? "interactive", !!endpoint.local, () => complete(endpoint, request, { fetch: gated, signal, name }), signal);
   }
 
   // ---- Tag merge suggestions (the tag manager) ----------------------------------------------

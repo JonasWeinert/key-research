@@ -130,8 +130,19 @@ pub fn reading() -> bool {
     READING.get().is_some_and(|signal| signal())
 }
 
+/// The host's part of a checkpoint: where the scheduler's ledger (the kernel's, across every
+/// workspace's host) asked this thread's background slot back, it gives the slot back and
+/// waits for a new one (key-desktop-host's `scheduler_host::checkpoint`).
+static CHECKPOINT: std::sync::OnceLock<fn()> = std::sync::OnceLock::new();
+
+/// The host tells the store what its checkpoints also do; set once.
+pub fn set_checkpoint(checkpoint: fn()) {
+    let _ = CHECKPOINT.set(checkpoint);
+}
+
 /// A checkpoint for background loops between small steps: pauses while better work runs or
-/// waits, up to `MAX_YIELD`. Answers how long it paused.
+/// waits in this process, up to `MAX_YIELD`, and gives the thread's ledger slot back where
+/// the ledger asked (a click in another workspace's window). Answers how long it paused.
 pub fn yield_if_needed() -> Duration {
     let class = current();
     if class < Class::Background {
@@ -140,6 +151,11 @@ pub fn yield_if_needed() -> Duration {
     let started = Instant::now();
     while pressure_above(class) && started.elapsed() < MAX_YIELD {
         std::thread::sleep(Duration::from_millis(3));
+    }
+    // Never while holding one of the store's connections: waiting for a slot must not keep
+    // the writer from anyone.
+    if let Some(checkpoint) = CHECKPOINT.get().filter(|_| HELD.with(|h| h.get()) == 0) {
+        checkpoint();
     }
     started.elapsed()
 }

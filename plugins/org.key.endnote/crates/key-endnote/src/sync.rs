@@ -313,6 +313,10 @@ impl Run<'_> {
         let total = candidates.len();
         let mut new: Vec<(SourceInput, &Record, Map<String, Json>)> = Vec::new();
         for (done, record) in candidates.into_iter().enumerate() {
+            // Short writes, a record at a time: a user action goes first between them.
+            if done % 50 == 0 && done > 0 {
+                key_store::priority::yield_if_needed();
+            }
             if done % 250 == 0 {
                 progress(Progress::new("items", done, total));
             }
@@ -573,6 +577,9 @@ impl Run<'_> {
         let notes = std::mem::take(&mut self.notes);
         let total = notes.len();
         for (done, (record, field, title, body)) in notes.iter().enumerate() {
+            if done % 50 == 0 && done > 0 {
+                key_store::priority::yield_if_needed();
+            }
             if done % 250 == 0 {
                 progress(Progress::new("notes", done, total));
             }

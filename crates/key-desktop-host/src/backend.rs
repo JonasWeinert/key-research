@@ -497,7 +497,7 @@ pub(crate) struct Booked {
 impl Booked {
     fn new(name: &str, workers: usize, plugin: &'static str) -> Self {
         let gate: key_scheduler::queue::Gate = Arc::new(|| !scheduler_host::reading());
-        let slot: key_scheduler::queue::Slot = Arc::new(|plugin: &str, task| scheduler_host::background(plugin, task));
+        let slot: key_scheduler::queue::Slot = Arc::new(|plugin: &str, task: key_scheduler::queue::Task, give_up: &dyn Fn() -> bool| scheduler_host::background_unless(plugin, give_up, task).err());
         Self { queue: key_scheduler::queue::WorkQueue::new(name, workers, gate, slot), plugin }
     }
     pub(crate) fn submit(&self, document: String, stage: &str, priority: i64, task: impl FnOnce() + Send + 'static) {
@@ -510,6 +510,11 @@ impl Booked {
         self.queue.is_idle()
     }
 }
+
+/// The opened document's reference lookups: above zero, so they run while the person reads,
+/// need no ledger slot and take the worker from a refresh waiting for one (below the
+/// document's own analysis, 10).
+const OPENED_LOOKUPS: i64 = 5;
 
 /// Reference lookups for a reader's analysis and the scholarly cache's refreshes
 /// (org.key.metadata's), one at a time.
@@ -569,7 +574,7 @@ fn begin_store_companion_analysis(
         if references.is_empty() {
             return store.storage.finish(&hash, generation);
         }
-        enrichment_scheduler().submit(hash.clone(), "references", 0, move || {
+        enrichment_scheduler().submit(hash.clone(), "references", OPENED_LOOKUPS, move || {
             // The legacy library only lends its lookup cache: this document isn't in it.
             enrich_reference_metadata_streaming(&store, &library, &hash, generation, &mut references, false);
             store.storage.finish(&hash, generation);
@@ -594,7 +599,7 @@ fn install_stored_companion_analysis(
     if !lookups_pending || references.is_empty() {
         return store.storage.finish(&hash, generation);
     }
-    enrichment_scheduler().submit(hash.clone(), "references", 0, move || {
+    enrichment_scheduler().submit(hash.clone(), "references", OPENED_LOOKUPS, move || {
         enrich_reference_metadata_streaming(&store, &library, &hash, generation, &mut references, false);
         store.storage.finish(&hash, generation);
     });
@@ -1371,6 +1376,8 @@ impl Host {
         legacy.adopt_legacy_manifests()?;
         // Background checkpoints (the indexer's, key_store::priority) give way while the person reads.
         key_store::priority::set_reading_signal(scheduler_host::reading);
+        // ... and give their ledger slot back where the kernel asks (a click in any window).
+        key_store::priority::set_checkpoint(scheduler_host::checkpoint);
         // org.key.pdf's engine, reached through the packages once they exist (bound below).
         let native = NativePdfService::default();
         // The workspace library lives in key-store; the legacy pipeline is kept but no
@@ -1433,7 +1440,21 @@ impl Host {
         };
         scholarly_resolver::start_retry_worker(host.legacy.clone());
         host.start_legacy_migration();
+        host.start_store_upkeep();
         Ok(host)
+    }
+    /// What `Store::open` leaves for later (a large library's one-time title-lookup marking,
+    /// trimming a change log) runs here, in the background after the request loop started.
+    fn start_store_upkeep(&self) {
+        let library = self.library.clone();
+        let _ = thread::Builder::new().name("key-store-upkeep".into()).spawn(move || {
+            key_store::priority::set_thread_class(key_store::priority::Class::Background);
+            match library.store.maintain_after_open() {
+                Ok(0) => {}
+                Ok(_) => library.openalex.wake(),
+                Err(error) => eprintln!("Key: library upkeep after opening: {error}"),
+            }
+        });
     }
     /// The older library's documents come into key-store once, and its search index goes once
     /// Search has read them all (legacy_library.rs); checked every minute until it is gone.
@@ -1623,9 +1644,15 @@ impl Host {
     fn prioritize(&self, hash: &str) {
         analysis_scheduler().prioritize(hash);
         enrichment_scheduler().prioritize(hash);
-        if let Ok(Some(source)) = self.library.store.source_by_hash(hash) {
-            self.library.indexer.prioritize(std::slice::from_ref(&source.id), "opened");
-        }
+        // The database read runs off the thread that reads every request (an immediate
+        // command answers at once); the indexer hears of the source a moment later.
+        let (library, hash) = (self.library.clone(), hash.to_string());
+        let _ = thread::Builder::new().name("key-prioritize".into()).spawn(move || {
+            key_store::priority::set_thread_class(key_store::priority::Class::Foreground);
+            if let Ok(Some(source)) = library.store.source_by_hash(&hash) {
+                library.indexer.prioritize(std::slice::from_ref(&source.id), "opened");
+            }
+        });
     }
     pub async fn dispatch(
         &self,
