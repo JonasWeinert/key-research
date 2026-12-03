@@ -233,12 +233,14 @@ export class Registry {
           workspaceRoot: canonical,
         })
         hostId = info.id
-        this.adoptPrelude(host)
         if (this.closed) throw new Error('Workspace registry is closed')
         if (this.entries.some((w) => w.id === info.id))
           throw new Error(
             'This copied workspace has the same identity as an existing workspace; open the original',
           )
+        // Running from its prelude on: a job its plugins ask for now runs in it too.
+        this.hosts.set(info.id, host)
+        this.adoptPrelude(host)
         // Resolve against the opened path rather than trusting a stale root stored in a moved database.
         const entry = { ...info, root: canonical }
         this.entries.push(entry)
@@ -248,10 +250,10 @@ export class Registry {
           this.entries.pop()
           throw error
         }
-        this.hosts.set(entry.id, host)
         this.lastUsed.set(entry.id, Date.now())
         return { ...entry }
       } catch (error) {
+        if (hostId && this.hosts.get(hostId) === host) this.hosts.delete(hostId)
         host.close()
         throw error
       }
@@ -282,13 +284,15 @@ export class Registry {
       const info = await host.invoke<WorkspaceInfo>('workspace_initialize', { name, workspaceRoot: canonical })
       hostId = info.id
       if (this.entries.some((w) => w.id === info.id)) throw new Error('This library is already a workspace')
+      // Running from its prelude on: a job its plugins ask for now runs in it too.
+      this.hosts.set(info.id, host)
       this.adoptPrelude(host)
       const entry: HiddenWorkspace = { id: info.id, name: info.name, root: canonical, env }
       this.hidden.set(entry.id, entry)
-      this.hosts.set(entry.id, host)
       this.lastUsed.set(entry.id, Date.now())
       return { id: entry.id, name: entry.name, root: entry.root }
     } catch (error) {
+      if (hostId && this.hosts.get(hostId) === host) this.hosts.delete(hostId)
       host.close()
       throw error
     }
