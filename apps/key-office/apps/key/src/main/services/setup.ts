@@ -4,7 +4,7 @@
 // (`store_enrich_options` for the library's OpenAlex lookups, `web_options` for web search).
 // What the hosts asked with a key comes back with `store_key_usage` and `web_key_usage`.
 // Plugins that tell their hosts the keys themselves read them with `hostKeys` and hear changes
-// with `onHostKeysChanged` (org.key.literature's `db_options`).
+// with `onHostKeysChanged` (org.key.literature's database search).
 import { app, safeStorage, shell } from "electron";
 import { join, resolve } from "node:path";
 import type { AppSettingsStore } from "../app-settings";

@@ -136,7 +136,13 @@ beside the workspace actions in `index.ts`) checks the closed parameters against
 and runs them, and `context.invoke(workspaceId, command, args)` runs the plugin's own host
 commands for the steps that belong in Rust. Areas main still owns reach plugins as seams the app
 provides (`MainPlugins.provideHost`): the AI service is `org.key.ai.completion`
-(`AiCompletionSeam` in `main/ai/service.ts`: `ask`, `status`); keys stay in main.
+(`AiCompletionSeam` in `main/ai/service.ts`: `ask`, `status`); keys stay in main. What the app
+lends a main half is an `org.key.shell.*` seam typed in the package's `main/api.ts`
+(`org.key.shell.documents`, `.library`, `.findPdf`, `.web`); the half provides its services under
+its own id (`org.key.office.main`, `org.key.library.main`, `org.key.pdf.findPages`,
+`org.key.web.pages`, `org.key.search.main`) and `main/index.ts` asks for them at each use with an
+`import type` of that `api.ts`. A prelude request may answer undefined (not ready yet) and is
+then left out.
 
 ## 6. Disabling
 
@@ -346,7 +352,10 @@ with it.
 Moved whole: `crates/key-connectors`, the connector specs, fixtures and trust root (`connectors/`) (with the host's database search as `search.rs`), 28
 `literature.*` actions, the update check as the `checkUpdates` job, the Database search tab and
 everything it draws (`ui/`), Settings' connectors group (through a seam Settings draws), and a
-main half that re-sends `db_options` on enable. It reaches the library through the host's
+main half that tells hosts `db_options` itself (2026-12-03: a starting host's prelude, running
+hosts when it starts and whenever the keys are told again, from the kernel's
+`services/setup.ts` `hostKeys` and `onHostKeysChanged`; the shell's key requests no longer name
+it, and nothing is sent while literature is off). It reaches the library through the host's
 `library.add` seam and other plugins' UI through `org.key.library.works`, `org.key.pdf.find`,
 `org.key.library.sourceMove` and `org.key.review.send`; review reaches it through
 `org.key.literature.search` and the host's `Plugins`. A package's bare npm imports other than
@@ -613,16 +622,27 @@ network), the shapes the host answers with (`shared/web-search.ts` is `ui/web-hi
   `.search`, `.searchCancel`, `.merge`, `.filters` and the reader's `web.page.html`, `.page.fetch`,
   `web.reflow.document`, `.resource`, `.locate`, `.project` and `web.references.detect`. The
   package's `main/plugin.ts` runs each as the host command it was (`WEB_COMMANDS`; a merge goes in
-  the binary frame, `MainPluginContext.invoke` takes `{ binary }`). The renderer calls them from
+  the binary frame, `MainPluginContext.invoke` takes `{ binary }`), except `web.page.html` and
+  `.page.fetch`, which its saved pages run (below; they had been sent to the host, which never
+  answered them, so the reader opened no saved page and Save web page did nothing). The renderer calls them from
   `ui/actions.ts`; it makes no raw `web_*`, `saved_page_*` or `store_web_*` call for the area. They
   are person-only because they were never in the public catalogue (`docs/api` is unchanged).
 - **Stayed in the host and main.** The Rust (`crates/key-desktop-host/src/web_search`: providers,
   filters, merging, caching, the keyed fallback; `web_reflow_commands.rs`) stays the host's: it is
   also Find PDF, identifier lookups and the `web.openalex` and `web.identifiers` seams feeds and
-  review use while web is off. Main's `main/web-search/` (Find PDF through the person's browser,
-  adding works) and `main/web-sources.ts` (saving a browser tab's page) stay main's, still owned
-  by org.key.web through `owns.paths`; `web_find_pdf*`, `web_add_to_library`,
+  review use while web is off. Main's `main/web-search/` (routing the shell's raw `web_*` commands
+  to that module: Find PDF through the person's browser, identifier lookups, adding works, and
+  `web_options`, which `services/setup.ts` builds from it) is the kernel's with it (2026-12-03):
+  PDF's Find PDF, the review's bulk full texts (`org.key.web.findPdf`) and the library reach it,
+  and it keeps working while web is off; `web_find_pdf*`, `web_add_to_library`,
   `web_add_identifiers` and `web_read_identifiers` are the library's and Find PDF's.
+- **Saved web pages are the package's main half** (2026-12-03): `main/web-sources.ts` (a browser
+  tab's page saved to the library, a source's page fetched, a saved page's HTML for the reader)
+  moved to the package. `main/plugin.ts` makes it over what the app lends (`org.key.shell.web`:
+  the hosts, a tab's page by view id, the library changed, a page loaded off screen) and provides
+  it as `org.key.web.pages` (`main/api.ts`); `main/index.ts` reaches it there for the shell's
+  `saved_page_*` commands and File › Save Page to Library (⌘D). Test: `tests/web-sources.test.ts`
+  and the main half's case in `tests/disable.test.tsx`.
 - **Seams it provides.** `org.key.web.search` (`ui/api.ts`: the hooks and parts the search page
   and the search picker draw web search with) and `org.key.web.reader` (open a saved page or a
   search hit in it, the Save web page offer, a web PDF's control), beside `org.key.web.browserBar`.
@@ -642,7 +662,10 @@ network), the shapes the host answers with (`shared/web-search.ts` is `ui/web-hi
   row), the reader's tab and panel, a browser tab's bar and Key Settings › Web & browser leave. A
   saved web page stays in the library as a plain source: its page offers no Read or Show on page
   and opens as its file; notes open it as a source; Find PDF still offers to save a page through
-  the host's own copy. Turning it on brings all of it back. Tests: `tests/disable.test.tsx` (4) and
+  the host's own copy. `org.key.web.pages` goes: File › Save Page to Library (⌘D) stays in the
+  menu and says "Web is turned off in Settings › Plugins." (it saved the page before), and the
+  shell's `saved_page_*` commands answer the same. Turning it on brings all of it back. Tests:
+  `tests/disable.test.tsx` (5) and
   `crates/key-kernel/tests/web_package.rs` (2).
 
 ## 23. org.key.ai
@@ -939,9 +962,24 @@ every Find PDF button, the bulk run, "Find PDFs after adding" and the reader's d
 On again, all of it returns. A PDF tab opened while off shows that from its first paint (main
 opens it with `?pdf=off`); Workspace Settings' "Find PDFs automatically" is disabled and says why.
 Adding a PDF from a web address (`main/download-pdf.ts`) is the library's and works while PDF is
-off. Main's Find PDF pages (`main/find-pdf-pages.ts`) stay in the app, owned by the package
-(`owns.paths`), until a seam takes them out of `main/index.ts` (tracker.md).
-Tests: `crates/key-pdf/tests/lifecycle.rs` (kernel and host),
+off.
+
+**Main half** (2026-12-03). Find PDF's pages (`main/find-pdf-pages.ts`, moved from the app: what
+a publisher's page offers when Find PDF lands there, read by the host's `web_landing_page`, and
+the page's snapshot kept for the attempt, folded into the PDF's structure or saved as the source's
+full text) are the package's `main/plugin.ts`'s: it makes them over what the app lends
+(`org.key.shell.findPdf`: the scratch folder, the hosts, the banners told a snapshot was kept) and
+provides them as `org.key.pdf.findPages` (`main/api.ts`). `main/index.ts` keeps the tabs, the
+banner's state and its buttons and asks the seam at each use. A snapshot of a page for the review
+(`saved_page_capture` from a tab or an address) is the browser's (`BrowserService.captureToFile`,
+`browser/snapshot.ts`) and works while PDF is off. Turned off, the seam goes: a tab on a
+publisher's page reads nothing in it and keeps no snapshot (its banner, PDF's UI, is gone anyway),
+a PDF fetched in such a tab is attached without the page's structure hints, `find_pdf_page`
+answers that none is kept, saving or deleting a kept page says "PDF is turned off in Settings ›
+Plugins.", a page from the person's browser is not kept for Find PDF, and kept snapshots wait on
+disk (not cleaned) until PDF is on again.
+Tests: `crates/key-pdf/tests/lifecycle.rs` (kernel and host), `tests/main-disable.test.ts` (2: the
+seam over the app's services, off and on again, the kept page read again; no start without them),
 `tests/host.rs` (over the real host: page commands through the package, refused while off, the
 stored analysis read back), `tests/disable.test.tsx` (renderer).
 
@@ -1027,6 +1065,17 @@ keeps its id, owned by search now).
     and CPU-load limits are replaced by the ledger's pressure policy.
   - *Gone with no caller:* `preprocess_paper`, `preprocess_paper_disposable` and the
     `semanticOnnx` flag. `library_prioritize` and `processing_interaction` stay as names.
+- **Main half** (2026-12-03). `main/plugin.ts` provides `org.key.search.main` (`main/api.ts`:
+  `reindex`, `analysisOptions`, `analysis`, `reanalyze`), which runs the package's own
+  `store_index_control`, `store_analysis_options`, `store_analysis` and `store_reanalyze` with
+  `context.invoke`; `main/index.ts` (a saved document read again, Settings' layout model, the
+  reader's analysis and Re-run) asks it at each use and names none of them. Off: nothing is read
+  again, the reader's analysis is null and Re-run says "Search is turned off in Settings ›
+  Plugins" without asking the host (the host refused them before, with the same words). Result
+  tabs' placement (`placeSearchResultTab`, `placeSearchResultBeside`, was
+  `shared/search-preview-model.ts`, search-owned) is the shell's `shared/tab-model.ts`: it is the
+  tab model's (a tab after or beside another, reused), main's search navigation is window state,
+  and nothing in it is Search's. Test: `tests/main-disable.test.ts` (1), `shared/tab-model-results.test.ts`.
 - **Seams it uses.** The host lends it `pdf.text` (`crates/key-desktop-host/src/search.rs`: a PDF's
   page text and document info from the engine (`pdf_engine`), the layout helper with its live
   progress, a document's text from the office engine) and `library.search` (`find`: the search
@@ -1200,7 +1249,10 @@ of them leave the host's change generation as it is (`keepsGeneration`) too: the
   the library's lists, a source's properties and formula columns work while Databases is off.
   `library.property.*` and the eight generic `database.formula.*` actions (catalog, status,
   evaluate, analyze, preview, format, prompt, parseAnswer) are `org.key.library`'s. The database
-  specimen and `main/database-row-reveal.ts` stay in the app, owned by the package (`owns.paths`).
+  specimen stays in the app, owned by the package (`owns.paths`). `main/database-row-reveal.ts`
+  is the kernel's (2026-12-03): opening a content tab turns a link's `row:` anchor into the tab
+  spec's `rowReveal`, which the database page only reads; with Databases off the tab opens to its
+  placeholder and the anchor goes unused.
 - **Auto-add follows changes through the scheduler.** Nothing polls. The instance's waiter sleeps
   in `library.events` `wait` until the change generation moves, then asks the kernel's scheduler
   to run the `autoAdd` job (`scheduler.jobs` `runNow`, as metadata does); changes while a run is
