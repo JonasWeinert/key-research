@@ -99,7 +99,7 @@ const item = (n, doi) => `<item><title>Inbox work number ${n} on cell tracking</
     const reading = await call("store_collection_create", { name: "Reading group" });
 
     // The sidebar's Inbox row, under Library: nothing followed yet.
-    const row = page.locator(".kx-inbox-row button");
+    const row = page.locator(".kx-sidebar-item[aria-label=\"Inbox\"] .kx-tree-label");
     await row.waitFor();
     await row.click();
     const inbox = page.locator(".kx-inbox");
@@ -143,7 +143,7 @@ const item = (n, doi) => `<item><title>Inbox work number ${n} on cell tracking</
     await rows.first().waitFor();
     assert.equal(await rows.count(), 2, "both items arrived");
     assert.equal(await rows.first().locator(".kx-work-title").textContent(), "Inbox work number 2 on cell tracking");
-    await page.locator(".kx-inbox-row small", { hasText: "2" }).waitFor();
+    await page.locator(".kx-sidebar-item[aria-label=\"Inbox\"] small", { hasText: "2" }).waitFor();
 
     // A new item on the next check; unchanged checks are answered 304.
     await inbox.getByRole("button", { name: "Check now" }).click();

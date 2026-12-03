@@ -798,7 +798,7 @@ function optimise(file) {
     // (j) The Inbox: a followed journal's new articles.
     await scene("inbox", async () => {
       await closeAll();
-      const row = shell.locator(".kx-inbox-row button");
+      const row = shell.locator(".kx-sidebar-item[aria-label=\"Inbox\"] .kx-tree-label");
       await row.click();
       const inbox = shell.locator(".kx-inbox");
       await inbox.getByRole("heading", { name: "Nothing followed yet" }).waitFor();
