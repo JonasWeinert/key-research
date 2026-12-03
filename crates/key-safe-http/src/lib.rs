@@ -16,8 +16,10 @@ mod cache;
 mod cancellation;
 mod client;
 mod error;
+mod gate;
 mod network;
 mod policy;
+mod priority;
 mod request;
 mod transport;
 
@@ -25,13 +27,22 @@ pub use cache::{DocumentCache, DocumentCacheEntry, DocumentCacheLimits, Document
 pub use cancellation::{CancellationSource, CancellationToken};
 pub use client::{MonotonicClock, SafeHttpClient, SystemClock};
 pub use error::{HttpError, TimeoutStage};
+pub use gate::{
+    CROSSREF_HOST, GateError, MAX_COOLDOWN, OPENALEX_HOST, Pacer, RequestGate, SEMANTIC_SCHOLAR_HOST,
+    fallback_delay, gate_for_host, register_host_gate, reset_header_delay, sleep_until,
+};
 pub use network::is_public_ip;
 pub use policy::{
     ContentTypePolicy, ContentTypeRule, ExactHostAllowlist, HttpLimits, HttpPolicy, RateLimit,
     SchemePolicy,
 };
+pub use priority::{
+    Priority, current_deadline, current_priority, explicit_priority, interactive_in_flight,
+    with_deadline, with_priority,
+};
 pub use request::{HttpMethod, HttpRequest, HttpResponse, RequestHeader, ResponseHeader};
 pub use transport::{
-    HttpTransport, ReqwestTransport, ResolveRequest, ResolvedEndpoint, Resolver, SystemResolver,
-    TransportHeader, TransportRequest, TransportResponse,
+    DNS_CACHE_TTL, HttpTransport, MAX_POOLED_CLIENTS, ReqwestTransport, ResolveRequest,
+    ResolvedEndpoint, Resolver, SystemResolver, TransportHeader, TransportRequest,
+    TransportResponse, pooled_clients_built,
 };

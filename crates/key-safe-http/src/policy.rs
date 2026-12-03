@@ -259,6 +259,10 @@ pub struct HttpLimits {
     pub request_timeout: Duration,
     /// Sliding-window transport-hop allowance.
     pub rate: RateLimit,
+    /// How long a call waits for a free concurrency or rate slot before it fails with
+    /// [`HttpError::ConcurrencyLimit`] or [`HttpError::RateLimited`]. Zero (the default) fails
+    /// at once; a client shared by many callers usually wants a short queue instead.
+    pub queue_timeout: Duration,
 }
 
 impl Default for HttpLimits {
@@ -276,6 +280,7 @@ impl Default for HttpLimits {
                 requests: 30,
                 window: Duration::from_secs(60),
             },
+            queue_timeout: Duration::ZERO,
         }
     }
 }
@@ -310,6 +315,12 @@ impl HttpLimits {
         validate_duration("resolve timeout", self.resolve_timeout)?;
         validate_duration("connect timeout", self.connect_timeout)?;
         validate_duration("request timeout", self.request_timeout)?;
+        if self.queue_timeout > HARD_MAX_TIMEOUT {
+            return Err(HttpError::InvalidPolicy(format!(
+                "queue timeout cannot exceed {} seconds",
+                HARD_MAX_TIMEOUT.as_secs()
+            )));
+        }
         RateLimit::new(self.rate.requests, self.rate.window)?;
         Ok(())
     }

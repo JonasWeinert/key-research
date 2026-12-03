@@ -194,6 +194,7 @@ impl NetService {
             connect_timeout: Duration::from_secs(10).min(self.limits.timeout),
             request_timeout: self.limits.timeout,
             rate: RateLimit { requests: self.limits.per_minute.max(1), window: Duration::from_secs(60) },
+            queue_timeout: Duration::ZERO,
         };
         let policy = HttpPolicy::new(hosts, ContentTypePolicy::any()).with_manual_redirects(true).with_limits(limits).map_err(|e| fail("execution_failed", e.to_string()))?;
         let _slot = self.acquire(plugin_id)?;
