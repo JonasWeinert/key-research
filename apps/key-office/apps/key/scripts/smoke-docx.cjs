@@ -276,7 +276,8 @@ const documentXml = (file) => execFileSync("unzip", ["-p", file, "word/document.
     assert.match(xml, /Attention shapes reading/);
     assert.match(xml, /Doe/);
     const rels = execFileSync("unzip", ["-p", file, "word/_rels/document.xml.rels"], { encoding: "utf8" });
-    assert.match(rels, /key:\/\/source\//);
+    // The citation links the public reference page (docs/citation-links.md).
+    assert.match(rels, /Target="https:\/\/[^"\/]+\/r\/[^"?]+\?k=[^"]*cite=/);
 
     // Closing a saved document asks nothing; its document leaves the host.
     await page.evaluate((id) => window.key.tabAction("close-view", { viewId: id }), viewId);
