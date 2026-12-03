@@ -437,6 +437,11 @@
 .key-db-url-cell a svg { vertical-align: middle; }
 .key-ui-root .key-db-url-cell .kui-button[data-size] { min-height: 0; margin-left: auto; padding: 2px; border: 0; background: transparent; }
 .key-db-url-cell:focus-visible { outline: 2px solid var(--kx-accent); outline-offset: -2px; }
+/* A plugin's column: its cell surface fills the cell; while the plugin is off, quiet text. */
+.key-db-plugin-cell { display: flex; align-items: center; min-width: 0; height: 100%; overflow: hidden; }
+.key-db-plugin-cell[data-plugin-off] { color: var(--kx-text-3); white-space: nowrap; text-overflow: ellipsis; }
+.key-db-plugin-cell:focus-visible { outline: 2px solid var(--kx-accent); outline-offset: -2px; }
+.key-db-plugin-editor { min-width: 240px; max-height: var(--key-popup-max, 360px); overflow: auto; }
 .key-db-cell-editor { height: 100%; }
 .key-ui-root .key-db-cell-editor > input[type="date"] { width: 24px; flex: 0 0 24px; }
 .key-db-date-editor { display: grid; grid-template-columns: minmax(130px, 1fr) minmax(130px, 1fr); gap: 6px; width: min(420px, 90vw); }

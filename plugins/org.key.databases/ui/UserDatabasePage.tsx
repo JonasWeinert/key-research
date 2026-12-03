@@ -666,8 +666,22 @@ export default function UserDatabasePage(
           x={columnPicker.x}
           y={columnPicker.y}
           onClose={() => setColumnPicker(undefined)}
-          onChoose={(type) =>
+          onChoose={(type, pluginConfig) =>
             void rowAction(async () => {
+              // A plugin's column type: a `plugin` column whose config names it and its value shape.
+              if (type === "plugin" && pluginConfig) {
+                if (columnPicker.column) {
+                  const column = columnPicker.column;
+                  const views = column.type === "plugin" ? [] : viewsWithoutColumn(column.id, false);
+                  await client.apply([...views.map((view) => ({ type: "updateView" as const, view })), { type: "updateColumn", column: { ...column, type, config: pluginConfig } }]);
+                } else {
+                  const column = { id: `c_${crypto.randomUUID()}`, name: pluginConfig.title, type, config: pluginConfig };
+                  const saved = client.apply([{ type: "addColumn", column }]);
+                  setRenameColumnId(column.id);
+                  await saved;
+                }
+                return;
+              }
               if (["formula", "rollup"].includes(type)) {
                 const column = columnPicker.column ? { ...columnPicker.column, type, config: columnPicker.column.type === type ? columnPicker.column.config : {} } : columnOfType(`c_${crypto.randomUUID()}`, type);
                 setComputedEditor({ column, creating: !columnPicker.column });
