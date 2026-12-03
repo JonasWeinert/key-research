@@ -373,6 +373,13 @@ const libraryMain = () => {
   return library;
 };
 const OFFICE_OFF = "Office is turned off in Settings › Plugins.";
+/** Save / Save As for a plugin's tab; a document tab whose plugin is off says so, as before the move. */
+async function saveTabContent(w: ShellWindow, view: OwnedView, saveAs: boolean) {
+  const handler = appPlugins.contentHandler(view.content?.section);
+  if (handler?.save) return handler.save(w, view.id, saveAs);
+  if (view.content?.section === "document")
+    await dialog.showMessageBox(w.window, { type: "warning", message: `“${view.title}” could not be saved`, detail: OFFICE_OFF });
+}
 function needOffice(): OfficeMain {
   const on = office();
   if (!on) throw Error(OFFICE_OFF);
@@ -3370,7 +3377,7 @@ function baseMenu() {
               const id = activeViewId(w);
               const view = views.get(id ?? "");
               if (view?.content?.section === "record") emitTo(w, "save-content", id);
-              else if (view) void appPlugins.contentHandler(view.content?.section)?.save?.(w, view.id, false);
+              else if (view) void saveTabContent(w, view, false);
             },
           },
           {
@@ -3379,7 +3386,7 @@ function baseMenu() {
             click: () => {
               const w = focusedShell();
               const view = views.get(activeViewId(w) ?? "");
-              if (view) void appPlugins.contentHandler(view.content?.section)?.save?.(w, view.id, true);
+              if (view) void saveTabContent(w, view, true);
             },
           },
           // One Share for every tab (renderer/share): what the focused tab shows, or what is selected in it.
