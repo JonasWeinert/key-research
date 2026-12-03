@@ -16,12 +16,28 @@ fn parse(text: &str) -> Option<Registration> {
         return None;
     }
     let mut registration = Registration::new(manifest["id"].as_str()?, manifest["name"].as_str()?, layer);
-    if let Some(request) = manifest.get("scheduler").and_then(|r| serde_json::from_value::<SchedulerRequest>(r.clone()).ok()) {
-        registration.request = request;
-    }
+    apply_stated(&mut registration.request, &manifest["scheduling"]);
     registration.actions = manifest["owns"]["actions"].as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect()).unwrap_or_default();
     registration.sandboxed = false;
     Some(registration)
+}
+
+/// The manifest's `scheduling` fields it states, over the layer's defaults (a core plugin that
+/// names no share keeps 100). Jobs stay the kernel ledger's, which runs them, so a host's own
+/// ledger never runs them a second time.
+fn apply_stated(request: &mut SchedulerRequest, scheduling: &serde_json::Value) {
+    if let Some(share) = scheduling["share"].as_u64() {
+        request.share = share.clamp(1, 100) as u8;
+    }
+    if let Some(secs) = scheduling["idleUnloadSecs"].as_u64() {
+        request.idle_unload_secs = secs.min(u32::MAX as u64) as u32;
+    }
+    if let Some(mb) = scheduling["memoryMb"].as_u64() {
+        request.memory_mb = Some(mb.min(u32::MAX as u64) as u32);
+    }
+    if let Some(resident) = scheduling.get("resident").and_then(|r| serde_json::from_value(r.clone()).ok()) {
+        request.resident = Some(resident);
+    }
 }
 
 /// The host commands first-party packages schedule themselves (manifest `scheduling.commands`),
@@ -57,6 +73,25 @@ mod tests {
         let pdf = all.iter().find(|r| r.plugin == "org.key.pdf").unwrap();
         assert_eq!(pdf.request.share, 100, "first-party core plugins have share 100");
         assert!(all.iter().all(|r| !r.sandboxed));
+    }
+
+    #[test]
+    fn applies_only_the_scheduling_fields_a_manifest_states() {
+        let mut core = crate::Registration::new("x.core", "Core", crate::Layer::Core).request;
+        super::apply_stated(&mut core, &serde_json::json!({ "idleUnloadSecs": 120, "memoryMb": 300, "jobs": [] }));
+        assert_eq!((core.share, core.idle_unload_secs, core.memory_mb), (100, 120, Some(300)), "a core plugin naming no share keeps 100");
+        assert!(core.jobs.is_empty(), "jobs stay the kernel ledger's");
+        let mut app = crate::Registration::new("x.app", "App", crate::Layer::App).request;
+        super::apply_stated(&mut app, &serde_json::json!({ "share": 40 }));
+        assert_eq!((app.share, app.idle_unload_secs), (40, 60));
+        // Every package's stated share reaches the ledger.
+        for text in super::MANIFESTS {
+            let manifest: serde_json::Value = serde_json::from_str(text).unwrap();
+            if let Some(share) = manifest["scheduling"]["share"].as_u64() {
+                let r = super::registrations().into_iter().find(|r| manifest["id"] == r.plugin.as_str()).unwrap();
+                assert_eq!(r.request.share as u64, share, "{}", manifest["id"]);
+            }
+        }
     }
 
     #[test]
