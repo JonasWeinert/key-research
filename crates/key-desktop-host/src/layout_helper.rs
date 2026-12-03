@@ -6,13 +6,24 @@
 // and background analysis is frozen (SIGSTOP) while the person reads and resumed after.
 // The helper writes the document's blocks (reading order, kind, geometry, sentences) and its
 // Markdown as JSON; the indexer turns them into passages.
+//
+// Each helper holds the layout model (about 1 GB), so few run at once: one for what the person
+// is looking at (the opened document, reading mode's pages near the reader) and one for
+// background work (bulk indexing, reading mode's far pages); a third waits for its slot. A
+// document the person moved on from (`set_class`) becomes background work while it runs:
+// lowered, frozen while they read, and the only background helper that runs (bulk analysis
+// started earlier is frozen until it is done), so nothing it did is lost. Background helpers
+// start with their QoS clamped to utility (`taskpolicy`): a child process does not inherit the
+// QoS of the thread that starts it, and the layout model's threads would run at the default.
 use key_reflow::Layout;
 use key_reflow::reflow_regions::FoundRegions;
 use key_scheduler::helper::{HelperError, Watch, supervise};
+use key_store::priority::Class;
 use std::{
     env,
     path::{Path, PathBuf},
     process::Command,
+    sync::{Condvar, Mutex},
     time::Duration,
 };
 
@@ -44,26 +55,154 @@ pub fn model_path() -> Option<PathBuf> {
 const PROGRESS_ENV: &str = "KEY_LAYOUT_PROGRESS";
 /// The priority class the helper runs at (key-store's priority.rs).
 const CLASS_ENV: &str = "KEY_LAYOUT_CLASS";
+/// A file the host writes a new class to while the helper runs (a document the person moved on
+/// from becomes background work); the helper looks at it per page.
+const CLASS_FILE_ENV: &str = "KEY_LAYOUT_CLASS_FILE";
 
-/// The helper's command at the caller's class: half the cores at most for the document the user
-/// opened; bulk indexing fewer still (one on small machines), and at a lower QoS.
-fn command(flag: &str) -> Result<(Command, key_store::priority::Class), String> {
-    let mut command = Command::new(env::current_exe().map_err(|e| e.to_string())?);
+/// `taskpolicy` (macOS), to start background helpers with their QoS clamped to utility.
+fn taskpolicy() -> Option<&'static Path> {
+    let path = Path::new("/usr/sbin/taskpolicy");
+    (cfg!(target_os = "macos") && path.is_file()).then_some(path)
+}
+
+/// Work for the person (opened, selected, on screen) as against background work.
+fn foreground(class: Class) -> bool {
+    class < Class::Background
+}
+
+/// The helper's command at `class`: half the cores at most for the document the user opened;
+/// bulk indexing fewer still (one on small machines), clamped to utility QoS.
+fn command(flag: &str, class: Class, class_file: &Path) -> Result<Command, String> {
+    let exe = env::current_exe().map_err(|e| e.to_string())?;
+    let mut command = match taskpolicy().filter(|_| !foreground(class)) {
+        Some(taskpolicy) => {
+            // `taskpolicy` execs the helper: the supervisor's pid is the helper's.
+            let mut command = Command::new(taskpolicy);
+            command.args(["-c", "utility"]).arg(exe);
+            command
+        }
+        None => Command::new(exe),
+    };
     command.arg(flag);
-    let class = key_store::priority::current();
-    let threads = if class <= key_store::priority::Class::Foreground {
+    let threads = if foreground(class) {
         std::thread::available_parallelism().map(|n| (n.get() / 2).clamp(1, 4)).unwrap_or(2)
     } else {
         key_store::priority::background_threads()
     };
     command.env("KEY_LAYOUT_THREADS", threads.to_string());
     command.env(CLASS_ENV, class.name());
-    Ok((command, class))
+    command.env(CLASS_FILE_ENV, class_file);
+    Ok(command)
 }
 
-/// Background analysis gives way while the person reads (key-scheduler's reading signal).
-fn freezes(class: key_store::priority::Class) -> bool {
-    class >= key_store::priority::Class::Background && key_store::priority::reading()
+// ── How many run at once ────────────────────────────────────
+
+struct Running {
+    id: u64,
+    path: PathBuf,
+    class: Class,
+    /// Started for the person, then they moved on.
+    demoted: bool,
+    class_file: PathBuf,
+}
+
+#[derive(Default)]
+struct Table {
+    running: Vec<Running>,
+    next: u64,
+}
+
+impl Table {
+    /// Whether a helper of `class` may start: one for the person's work and one for
+    /// background work run at once (a document demoted while it runs counts as background).
+    fn fits(&self, class: Class) -> bool {
+        !self.running.iter().any(|r| foreground(r.class) == foreground(class))
+    }
+
+    fn add(&mut self, path: &Path, class: Class, class_file: &Path) -> u64 {
+        self.next += 1;
+        self.running.push(Running { id: self.next, path: path.to_path_buf(), class, demoted: false, class_file: class_file.to_path_buf() });
+        self.next
+    }
+
+    /// Records `path`'s new class; answers the class files to tell.
+    fn set_class(&mut self, path: &Path, class: Class) -> Vec<PathBuf> {
+        let mut files = Vec::new();
+        for running in self.running.iter_mut().filter(|r| r.path == path && r.class != class) {
+            if foreground(running.class) && !foreground(class) {
+                running.demoted = true;
+            } else if foreground(class) {
+                running.demoted = false;
+            }
+            running.class = class;
+            files.push(running.class_file.clone());
+        }
+        files
+    }
+
+    /// Whether helper `id` is frozen now: background work while the person reads, and every
+    /// background helper but one (a demoted document's first, then the oldest).
+    fn frozen(&self, id: u64, reading: bool) -> bool {
+        let Some(me) = self.running.iter().find(|r| r.id == id) else { return false };
+        if foreground(me.class) {
+            return false;
+        }
+        if reading {
+            return true;
+        }
+        let runner = self.running.iter().filter(|r| !foreground(r.class)).min_by_key(|r| (!r.demoted, r.id)).map(|r| r.id);
+        runner != Some(id)
+    }
+}
+
+fn table() -> &'static (Mutex<Table>, Condvar) {
+    static TABLE: std::sync::OnceLock<(Mutex<Table>, Condvar)> = std::sync::OnceLock::new();
+    TABLE.get_or_init(Default::default)
+}
+
+/// A helper's place among those running; dropping it frees the slot.
+struct Slot(u64);
+
+impl Drop for Slot {
+    fn drop(&mut self) {
+        let (lock, changed) = table();
+        if let Ok(mut table) = lock.lock() {
+            table.running.retain(|r| r.id != self.0);
+        }
+        changed.notify_all();
+    }
+}
+
+/// Waits for a slot of `class`'s kind ([`Table::fits`]).
+fn admit(path: &Path, class: Class, class_file: &Path) -> Slot {
+    let (lock, changed) = table();
+    let mut table = lock.lock().unwrap_or_else(|e| e.into_inner());
+    while !table.fits(class) {
+        table = changed.wait(table).unwrap_or_else(|e| e.into_inner());
+    }
+    Slot(table.add(path, class, class_file))
+}
+
+/// The document at `path` changed class while its helper runs (the indexer says so through
+/// `pdf.text`'s `layoutClass`: the person opened another one, or this one again). Moving from
+/// the person's work to background work demotes it: the helper lowers itself (its class file),
+/// freezes while they read and runs as the one background helper, and its slot for the
+/// person's work is free for the next document.
+pub fn set_class(path: &Path, class: Class) {
+    let (lock, changed) = table();
+    let files = match lock.lock() {
+        Ok(mut table) => table.set_class(path, class),
+        Err(_) => return,
+    };
+    for file in files {
+        let _ = std::fs::write(file, class.name());
+    }
+    changed.notify_all();
+}
+
+fn freezes(id: u64) -> bool {
+    let reading = key_store::priority::reading();
+    table().0.lock().is_ok_and(|table| table.frozen(id, reading))
 }
 
 fn failure(error: HelperError) -> String {
@@ -79,7 +218,10 @@ fn failure(error: HelperError) -> String {
 pub fn analyze_with_progress(path: &Path, model: bool, progress: &dyn Fn(&str, usize, usize)) -> Result<Layout, String> {
     let output = tempfile::NamedTempFile::new().map_err(|e| e.to_string())?;
     let progress_file = tempfile::NamedTempFile::new().map_err(|e| e.to_string())?;
-    let (mut command, class) = command(FLAG)?;
+    let class_file = tempfile::NamedTempFile::new().map_err(|e| e.to_string())?;
+    let class = key_store::priority::current();
+    let slot = admit(path, class, class_file.path());
+    let mut command = command(FLAG, class, class_file.path())?;
     command.arg(path).arg(output.path());
     if model {
         if let Some(model) = model_path() {
@@ -99,8 +241,9 @@ pub fn analyze_with_progress(path: &Path, model: bool, progress: &dyn Fn(&str, u
         }
         Some(line)
     };
-    let freeze = || freezes(class);
+    let freeze = || freezes(slot.0);
     supervise(command, Watch { stall: STALL, limit: Some(TIMEOUT), progress: &mut marker, stop: &|| None, freeze: &freeze, tick: &mut || {}, poll: Duration::from_millis(100) }).map_err(failure)?;
+    drop(slot);
     let bytes = std::fs::read(output.path()).map_err(|e| e.to_string())?;
     serde_json::from_slice(&bytes).map_err(|e| e.to_string())
 }
@@ -113,7 +256,10 @@ pub type PageRegions = FoundRegions;
 pub fn regions(path: &Path, model: &Path, pages: &[i64], mut each: impl FnMut(PageRegions)) -> Result<(), String> {
     let output = tempfile::NamedTempFile::new().map_err(|e| e.to_string())?;
     let list = pages.iter().map(|p| (p + 1).to_string()).collect::<Vec<_>>().join(",");
-    let (mut command, class) = command(REGIONS_FLAG)?;
+    let class_file = tempfile::NamedTempFile::new().map_err(|e| e.to_string())?;
+    let class = key_store::priority::current();
+    let slot = admit(path, class, class_file.path());
+    let mut command = command(REGIONS_FLAG, class, class_file.path())?;
     command.arg(path).arg(output.path()).arg(model).arg(list);
     let mut read = |seen: &mut usize| {
         let text = std::fs::read_to_string(output.path()).unwrap_or_default();
@@ -132,9 +278,72 @@ pub fn regions(path: &Path, model: &Path, pages: &[i64], mut each: impl FnMut(Pa
         read(&mut count);
         done.set(count);
     };
-    let freeze = || freezes(class);
+    let freeze = || freezes(slot.0);
     let result = supervise(command, Watch { stall: STALL, limit: Some(TIMEOUT), progress: &mut marker, stop: &|| None, freeze: &freeze, tick: &mut tick, poll: Duration::from_millis(120) });
+    drop(slot);
     let mut seen = done.get();
     read(&mut seen);
     result.map(|_| ()).map_err(failure)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn one_helper_for_the_person_and_one_for_background_work() {
+        let mut table = Table::default();
+        let file = Path::new("/tmp/class");
+        let bulk = table.add(Path::new("/bulk.pdf"), Class::Background, file);
+        // A second background helper (reading mode's far pages, another bulk document) waits.
+        assert!(!table.fits(Class::Background));
+        assert!(!table.fits(Class::Idle));
+        // The opened document's starts beside it; a second opened one waits for it.
+        assert!(table.fits(Class::Foreground));
+        let opened = table.add(Path::new("/opened.pdf"), Class::Foreground, file);
+        assert!(!table.fits(Class::Visible));
+        // Background work freezes while the person reads; theirs never does.
+        assert!(table.frozen(bulk, true) && !table.frozen(bulk, false));
+        assert!(!table.frozen(opened, true));
+        table.running.retain(|r| r.id != bulk);
+        assert!(table.fits(Class::Background));
+    }
+
+    #[test]
+    fn a_document_the_person_moved_on_from_becomes_background_work_without_losing_its_place() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("class");
+        let mut table = Table::default();
+        let bulk = table.add(Path::new("/bulk.pdf"), Class::Background, &dir.path().join("bulk"));
+        let first = table.add(Path::new("/first.pdf"), Class::Foreground, &file);
+        // They open another document: the first one's helper keeps running as background work…
+        assert_eq!(table.set_class(Path::new("/first.pdf"), Class::Background), vec![file.clone()]);
+        assert!(table.frozen(first, true), "frozen while they read");
+        // …the only background helper that runs (bulk analysis waits, frozen, keeping its work)…
+        assert!(!table.frozen(first, false));
+        assert!(table.frozen(bulk, false));
+        // …and the next opened document gets its slot at once; new bulk work waits.
+        assert!(table.fits(Class::Foreground));
+        assert!(!table.fits(Class::Background));
+        // Done: the bulk helper runs again.
+        table.running.retain(|r| r.id != first);
+        assert!(!table.frozen(bulk, false));
+        // Unchanged classes tell nobody.
+        assert!(table.set_class(Path::new("/bulk.pdf"), Class::Background).is_empty());
+    }
+
+    #[test]
+    fn background_helpers_start_clamped_to_utility_qos() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("class");
+        let background = command(FLAG, Class::Background, &file).unwrap();
+        let opened = command(FLAG, Class::Foreground, &file).unwrap();
+        let args = |c: &Command| c.get_args().map(|a| a.to_string_lossy().into_owned()).collect::<Vec<_>>();
+        if taskpolicy().is_some() {
+            assert_eq!(background.get_program(), "/usr/sbin/taskpolicy");
+            assert_eq!(args(&background)[..2], ["-c", "utility"]);
+            assert_eq!(args(&background).last().map(String::as_str), Some(FLAG));
+        }
+        assert_eq!(args(&opened), [FLAG]);
+    }
 }

@@ -14,7 +14,9 @@ in the PDF pipeline, while both forks stay cheap to merge from upstream?
 1. **One host process, `key-office-host`**, links both engines: wordcraft (key-docx) and
    deckcraft (key-pptx). It shares the framing, the dev WebSocket, the router, **one render queue
    with one worker pool, one tile cache and one byte budget**, idle trimming, priorities and
-   extraction. There is no separate `key-pptx-host`.
+   extraction. One worker is kept for the caret's and visible tiles, workers drawing thumbnails
+   run at utility QoS, and the DOCX back-end opens files on opener threads, off the command
+   thread that answers typing (see [host-protocol.md](host-protocol.md)). There is no separate `key-pptx-host`.
 2. **Both forks pin the same craft-libs revision**, and Key checks this. With one revision the
    combined graph has each of its 46 craft-libs crates once. With two, 10 of them (craft-pdf,
    craft-drawingml, craft-opc, craft-xml, …) would be built twice.
@@ -314,7 +316,7 @@ becomes `main/office-host.ts`.
 | Indexing | `key-office-host --extract`: one passage group per slide (`slide:<id>` anchor, title as heading, body paragraphs, notes marked as notes, hidden flag). key-index adds the PPTX extensions to its document list | 6 decks (5 real): 10–80 ms, 12–60 MB peak; titles and notes come out right |
 | Linking to slides | `key://source/<id>#slide:<KEY_SLIDE>`. Key gives each slide a stable id in its tags on first save; slide numbers are the fallback. The host resolves an anchor to an index (`query`) | Slide tags round-trip (test) |
 | Citations | Run hyperlink `key://source/<id>?cite=…` with the formatted text as the run. Deck tag `KEY_CITATION_DATA` holds CSL-JSON for document-only works, a shape tag lists citation ids (fast listing), and a bibliography text box is tagged `KEY_BIBLIOGRAPHY` and rewritten by the host. `cite.*` takes the DOCX host's commands and the shared citations UI | Round trip of the run link, shape tags and deck tags passes; the link target is in `slide1.xml.rels` |
-| Thumbnails and slide sorter | `render.thumb` at background priority on the shared queue. Per-slide revisions keep unchanged slides' thumbnails | Slide 0 is not re-rendered after `slide.new`. **To do:** key the cache by slide id rather than index. Inserting a slide into a 9-slide deck marked slides 1–9 changed because the indices shifted |
+| Thumbnails and slide sorter | `render.thumb` at background priority on the shared queue (a newer request for a page supersedes a waiting one; `render.cancel {doc, thumbs}` drops those scrolled away). Per-slide revisions keep unchanged slides' thumbnails | Slide 0 is not re-rendered after `slide.new`. **To do:** key the cache by slide id rather than index. Inserting a slide into a 9-slide deck marked slides 1–9 changed because the indices shifted |
 | Presenting | A show window (`BrowserWindow`, full screen on the chosen display) plus a presenter view in Key's window. The host renders slide frames at display size (top priority, cached). Transitions and animation state come from deckcraft (`anim::timeline`, `transition_frame`, `render::composite_transition`) as frames or layers, so the show logic stays in Rust; the renderer only composites and plays. Media uses deckcraft's decoders | Not built; deckcraft has the CPU compositor and the state machine |
 
 ## Migration steps (wave 0)

@@ -42,6 +42,18 @@ it("books hosts' reports in the kernel and tells every host what is held", async
   await kernel().scheduler.action("scheduler.plugin.resume", { plugin: "org.key.metadata" });
 });
 
+it("asks a host's running slot back when the person works in another window", async () => {
+  const ticket = 501;
+  bridge.hostEvent("w1", "scheduler.permit.request", { ticket, plugin: "org.key.feeds", class: "background", kind: "work" });
+  await settle();
+  expect(grantsTo("w1")).toContain(ticket);
+  bridge.hostEvent("w2", "scheduler.report", { reports: [{ kind: "interaction" }] });
+  await settle();
+  expect(sent.filter((m) => m.host === "w1" && Array.isArray(m.args.yield)).flatMap((m) => m.args.yield as number[])).toContain(ticket);
+  bridge.hostEvent("w1", "scheduler.permit.finish", { ticket, usage: { cpuMs: 1, wallMs: 1, netBytes: 0, tokens: 0 }, ok: true });
+  await settle();
+});
+
 it("asks the kernel to run a host package's own job now, as that plugin", async () => {
   const woken: unknown[] = [];
   const off = kernel().onEvent((name, result) => void (name === "scheduler.jobs.wake" && woken.push(result)));

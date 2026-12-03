@@ -22,6 +22,10 @@ export function webOptions(settings: AppSettings, keys: Record<string, { key?: s
   return { mailto: settings.openalexMailto ?? "", providers, keys, engines };
 }
 
+/** A run over many (the library's bulk Find PDF, Find PDF after an add, a review's full texts)
+ *  is background work in the host's bridge: it never takes the slow slot a click needs. */
+const batch = (args: Record<string, unknown>, through: unknown) => (through === "many" ? { ...args, $background: true } : args);
+
 export class WebSearch {
   constructor(
     private readonly deps: {
@@ -82,7 +86,7 @@ export class WebSearch {
    * attached here. What is left opens in Key's browser as before. */
   private async findPdf(args: { id?: string; title?: string; through?: "one" | "many" }, workspaceId: string) {
     const { title, through, ...rest } = args;
-    let result = await this.deps.invoke("web_find_pdf", rest, workspaceId);
+    let result = await this.deps.invoke("web_find_pdf", batch(rest, through), workspaceId);
     const fetched = typeof rest.id === "string" && this.deps.attachPdf ? await this.throughBrowser(result, workspaceId, through, title) : undefined;
     if (fetched?.status === "fetched") {
       await this.deps.attachPdf!(workspaceId, rest.id!, fetched.path, typeof title === "string" ? title : "");
@@ -103,7 +107,7 @@ export class WebSearch {
    * the browser, either way a file in a temporary folder of its own that the caller takes. */
   private async findPdfFor(args: { through?: "one" | "many" } & Record<string, unknown>, workspaceId: string) {
     const { through, ...rest } = args;
-    const result = await this.deps.invoke("web_find_pdf_for", rest, workspaceId);
+    const result = await this.deps.invoke("web_find_pdf_for", batch(rest, through), workspaceId);
     const fetched = await this.throughBrowser(result, workspaceId, through, rest.title);
     if (fetched?.status === "fetched") return { ...result, status: "downloaded", path: fetched.path, mime: "application/pdf", via: "browser", browser: fetched.browser, url: fetched.from || result.url };
     // A review's record keeps no page here: the review's own browser saves one when asked.

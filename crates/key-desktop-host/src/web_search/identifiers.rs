@@ -4,11 +4,15 @@
 // an arXiv id in arXiv's API, else OpenAlex by its arXiv DOI; an ISBN in Open Library. Base
 // URLs can point at a test's mock (KEY_WEB_CROSSREF_URL, KEY_WEB_ARXIV_URL, KEY_WEB_NCBI_URL,
 // KEY_WEB_OPENLIBRARY_URL), as the web search providers' can.
+//
+// Adding by identifier is something the person waits on: unless the caller set another network
+// priority (a background job), its requests run at interactive priority, ahead of background
+// lookups at the same API's gate (key-safe-http).
 use super::http::Base;
 use super::library::{creator_of, source_input};
 use super::types::{Ids, WebResult};
 use super::{Library, WebSearch};
-use key_safe_http::CancellationToken;
+use key_safe_http::{CancellationToken, Priority, explicit_priority, with_priority};
 use key_store::smart_query::{Identifier, read_identifiers};
 use serde_json::{Value as Json, json};
 
@@ -201,8 +205,17 @@ pub fn open_library_book(body: &Json, isbn: &str) -> Option<(WebResult, Json)> {
 
 // ── Resolving and adding ─────────────────────────────────────────────────────
 
+/// The network priority of an identifier lookup: the caller's, else interactive.
+fn priority() -> Priority {
+    explicit_priority().unwrap_or(Priority::Interactive)
+}
+
 /// The work an identifier names, with any extra fields for its source; None when unknown.
 pub fn resolve(web: &WebSearch, id: &Identifier) -> Result<Option<(WebResult, Json)>, String> {
+    with_priority(priority(), || resolve_at_priority(web, id))
+}
+
+fn resolve_at_priority(web: &WebSearch, id: &Identifier) -> Result<Option<(WebResult, Json)>, String> {
     let plain = |w: Option<WebResult>| w.filter(|w| !w.title.trim().is_empty()).map(|w| (w, json!({})));
     match id.kind {
         "doi" => {
@@ -260,6 +273,10 @@ fn match_query(id: &Identifier) -> Json {
 
 /// Adds every identifier in `text` that the library does not have; one result per entry.
 pub fn add_all(web: &WebSearch, library: &dyn Library, text: &str, collection: Option<&str>, find_pdf: bool) -> Vec<Json> {
+    with_priority(priority(), || add_all_at_priority(web, library, text, collection, find_pdf))
+}
+
+fn add_all_at_priority(web: &WebSearch, library: &dyn Library, text: &str, collection: Option<&str>, find_pdf: bool) -> Vec<Json> {
     let mut seen: Vec<(String, String)> = Vec::new();
     let mut out = Vec::new();
     for pasted in read_identifiers(text) {
@@ -374,6 +391,22 @@ mod tests {
 
     const CROSSREF: &str = r#"{"message": {"DOI": "10.5555/XYZ", "title": ["A Crossref-only paper"], "author": [{"given": "Ada", "family": "Lovelace"}],
         "issued": {"date-parts": [[1843, 1]]}, "container-title": ["Notes"], "type": "journal-article", "URL": "https://doi.org/10.5555/xyz"}}"#;
+
+    #[test]
+    fn adding_by_identifier_runs_at_interactive_priority_unless_the_caller_said() {
+        use std::sync::Arc;
+        let seen: Arc<Mutex<Vec<Priority>>> = Arc::default();
+        let record = seen.clone();
+        let transport: Box<super::super::http::Transport> = Box::new(move |_, _, _, _| {
+            record.lock().unwrap().push(key_safe_http::current_priority());
+            Ok(super::super::http::Response { status: 404, ..Default::default() })
+        });
+        let web = WebSearch::with(Vec::new(), transport, Box::new(super::super::http::wait));
+        let isbn = read_identifiers("9780262033848").into_iter().find_map(|p| p.identifier).unwrap();
+        assert!(resolve(&web, &isbn).unwrap().is_none());
+        with_priority(Priority::Background, || resolve(&web, &isbn)).unwrap();
+        assert_eq!(*seen.lock().unwrap(), [Priority::Interactive, Priority::Background]);
+    }
 
     #[test]
     fn reads_each_services_record() {

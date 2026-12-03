@@ -20,7 +20,30 @@ export interface RustHostOptions {
   /** The process ended or was given up on with requests unanswered or documents open: what
    *  it held is gone (the next call starts a new one). Not called for `close()`. */
   onExit?: (error: Error) => void;
+  /** How the bridge tells a wedged process from a busy one (see `Liveness`). */
+  liveness?: Partial<Liveness>;
 }
+/** A request past its deadline fails alone; the process is ended only when it is wedged: requests
+ *  are waiting on it and it has said nothing at all for a long time. With a `probe` (a command the
+ *  host answers from its reader thread, ahead of every lane: the workspace host's
+ *  `host_priority_table`), silence for `probeAfterMs` sends the probe, and a probe that brings no
+ *  output within `probeDeadlineMs` means wedged. Without one, a request past its deadline and
+ *  `silentMs` of silence do. */
+export interface Liveness {
+  probe?: HostRequest;
+  probeAfterMs: number;
+  probeDeadlineMs: number;
+  silentMs: number;
+  /** How often the watchdog looks, while requests are waiting on the process. */
+  everyMs: number;
+  /** A quick request's deadline when the caller names none (queue time included). */
+  deadlineMs: number;
+  /** How long slow and background work may wait to be sent; once sent it has no deadline. */
+  queuedMs: number;
+}
+const LIVENESS: Liveness = { probeAfterMs: 15_000, probeDeadlineMs: 45_000, silentMs: 120_000, everyMs: 5_000, deadlineMs: 60_000, queuedMs: 10 * 60_000 };
+/** Long commands that are neither slow nor background: more time than a minute. */
+const LONG_DEADLINES: Record<string, number> = { workspace_scan_linked_folder: 300_000, store_endnote_import: 30 * 60_000 };
 export interface HostRequest {
   command: string;
   args: Record<string, unknown>;
@@ -31,7 +54,7 @@ export interface InvokeOptions {
   binary?: Uint8Array;
   headers?: Record<string, string>;
   timeoutMs?: number;
-  /** The call follows a click or keystroke (the preload passes `navigator.userActivation`). */
+  /** The call answers a click or keystroke (the preload marks calls made within moments of one). */
   gesture?: boolean;
   /** A priority class for this call (see the host's priority.rs); else the host's table. */
   priority?: PriorityClass;
@@ -71,7 +94,13 @@ type Pending = {
   rank: number;
   /** Waits on the network or runs long: a few at a time, so quick calls always find a slot. */
   slow: boolean;
+  /** The person asked for it (a gesture, or `interactive` named): a slow one keeps a slot of its own. */
+  user: boolean;
   queuedAt: number;
+  /** Its deadline passed after it was sent: its caller was told, and its answer is dropped. */
+  abandoned?: boolean;
+  /** The liveness probe: counts toward no limit and answers no one. */
+  probe?: boolean;
   /** A newer request with the same key replaces this one while it waits (`$supersede`). */
   supersede?: string;
   /** Identical background requests waiting together share one answer. */
@@ -91,7 +120,12 @@ const BACKGROUND = new Set(["store_status", "store_refresh", "store_zotero_sync"
 const IN_FLIGHT = 6;
 const INTERACTIVE_HEADROOM = 4;
 const BACKGROUND_IN_FLIGHT = 2;
+/** Slow work in flight, per lane: background at most two, everything not the person's at most
+ *  three, and the person's own slow requests one slot beyond those, so a click's network command
+ *  never waits for a batch (docs/architecture/plugins.md, "UX-first scheduling"). */
 const SLOW_IN_FLIGHT = 3;
+const SLOW_BACKGROUND_IN_FLIGHT = 2;
+const SLOW_USER_RESERVED = 1;
 const BACKGROUND_QUEUED = 64;
 /** Waiting this long counts as one class better, so background work still moves. */
 const AGING_MS = 2000;
@@ -106,15 +140,18 @@ export function setPackageSlowCommands(commands: Iterable<string>) {
 const slowFallback = (command: string) => SLOW_FALLBACK.test(command) || packageSlow.has(command);
 
 /** Host-supplied action routes preserve legacy scheduling without duplicating the map. */
-export function classifyHostRequest(command: string, args: Record<string, unknown>, options: InvokeOptions, table?: PriorityTable): { rank: number; slow: boolean } {
+export function classifyHostRequest(command: string, args: Record<string, unknown>, options: InvokeOptions, table?: PriorityTable): { rank: number; slow: boolean; user: boolean } {
   const effective = command === "actions_run" && typeof args.action === "string" ? table?.actionRoutes?.[args.action] ?? command : command;
   const slow = table ? !table.quick.includes(effective) && table.slowPrefixes.some(p => effective.startsWith(p)) : slowFallback(effective);
   let name: PriorityClass | undefined = (typeof args.$priority === "string" && CLASSES.includes(args.$priority as PriorityClass) ? args.$priority as PriorityClass : undefined) ?? options.priority;
   if (!name && args.$background === true) name = "background";
   if (!name) name = table?.classes[effective] ?? (BACKGROUND.has(effective) ? "background" : table?.default ?? "foreground");
   if (options.gesture && (name === "foreground" || name === "visible")) name = "interactive";
+  // The person's slow request keeps their mark (its own slow slot), but never takes the
+  // interactive lane's workers: the cap still makes it foreground.
+  const user = name === "interactive";
   if (slow && name === "interactive") name = "foreground";
-  return { rank: CLASSES.indexOf(name), slow };
+  return { rank: CLASSES.indexOf(name), slow, user };
 }
 
 /** One supervised host per workspace. Failed operations are never replayed implicitly. */
@@ -132,10 +169,18 @@ export class RustHost {
   private headerLength?: number;
   private response?: Response;
   private table?: PriorityTable;
-  constructor(private readonly options: RustHostOptions) {}
+  private readonly liveness: Liveness;
+  /** When the process last wrote anything (an answer, an event, part of either). */
+  private lastOutput = 0;
+  private watchdog?: ReturnType<typeof setInterval>;
+  constructor(private readonly options: RustHostOptions) {
+    // The workspace host (started with `--library`) answers `host_priority_table` from its reader.
+    const probe = options.args ? undefined : { command: "host_priority_table", args: {} };
+    this.liveness = { ...LIVENESS, ...(probe ? { probe } : {}), ...options.liveness };
+  }
 
   /** The class and lane of a call: the caller's hint, then the host's table. */
-  private classify(command: string, args: Record<string, unknown>, options: InvokeOptions): { rank: number; slow: boolean } {
+  private classify(command: string, args: Record<string, unknown>, options: InvokeOptions): { rank: number; slow: boolean; user: boolean } {
     return classifyHostRequest(command, args, options, this.table);
   }
 
@@ -173,7 +218,7 @@ export class RustHost {
     if (bytes - (binary?.length ?? 0) > MAX_JSON - 1024)
       return Promise.reject(new Error("Control request exceeds 1 MiB"));
     const urgent = URGENT.has(command);
-    const { rank, slow } = this.classify(command, args, options);
+    const { rank, slow, user } = this.classify(command, args, options);
     const background = !urgent && rank >= CLASSES.indexOf("background");
     const supersede = typeof args.$supersede === "string" ? args.$supersede : undefined;
     if ("$background" in args || "$priority" in args || "$supersede" in args) {
@@ -218,6 +263,7 @@ export class RustHost {
         background,
         rank,
         slow,
+        user,
         queuedAt: Date.now(),
         supersede,
         key,
@@ -236,7 +282,11 @@ export class RustHost {
         };
         signal.addEventListener("abort", abort, { once: true });
       }
-      // Deadlines include queue time. A timed-out sent mutation has an unknown outcome and is not replayed.
+      // Deadlines include queue time. A sent request past its deadline fails alone (its outcome
+      // is unknown and it is not replayed); the process goes on with everything else. Slow and
+      // background work without the caller's deadline waits at most `queuedMs` to be sent and
+      // then as long as it takes: the watchdog ends a process that stopped answering.
+      const open = options.timeoutMs === undefined && (slow || background);
       request.timer = setTimeout(
         () => {
           const index = this.queue.indexOf(request);
@@ -246,13 +296,13 @@ export class RustHost {
             this.settle(request, undefined, new Error(`${command} timed out while queued`));
             return;
           }
-          if (this.pending.has(request.id))
-            this.fail(
-              new Error(`${command} timed out; reload state before retrying`),
-            );
+          if (open || !this.pending.has(request.id) || request.abandoned) return;
+          request.abandoned = true;
+          this.settle(request, undefined, new Error(`${command} timed out; reload state before retrying`));
+          // Its slot is free for others: the host still answers it, and that answer is dropped.
+          this.drain();
         },
-        options.timeoutMs ??
-          (command === "workspace_scan_linked_folder" ? 300_000 : 60_000),
+        options.timeoutMs ?? (open ? this.liveness.queuedMs : LONG_DEADLINES[command] ?? this.liveness.deadlineMs),
       );
       // Urgent first, then by class (interactive, foreground, visible, background, idle),
       // in order within a class.
@@ -291,10 +341,13 @@ export class RustHost {
       },
     );
     this.child = child;
+    this.lastOutput = Date.now();
     this.queuePrelude();
     this.fetchTable();
+    this.watch();
     child.stdout.on("data", (data: Buffer) => {
       if (this.child !== child) return;
+      this.lastOutput = Date.now();
       this.chunks.push(data);
       this.available += data.length;
       try {
@@ -331,7 +384,7 @@ export class RustHost {
     for (const { command, args } of requests.reverse()) {
       const bytes = Buffer.byteLength(JSON.stringify(args));
       this.queuedBytes += bytes;
-      this.queue.unshift({ id: this.nextId++, command, args, options: {}, resolve: () => {}, reject: () => {}, urgent: true, background: false, rank: 0, slow: false, queuedAt: Date.now(), bytes });
+      this.queue.unshift({ id: this.nextId++, command, args, options: {}, resolve: () => {}, reject: () => {}, urgent: true, background: false, rank: 0, slow: false, user: false, queuedAt: Date.now(), bytes });
     }
   }
   /** Asks the host for its priority table (an older host does not know it: the fallbacks stay). */
@@ -352,11 +405,39 @@ export class RustHost {
       background: false,
       rank: 0,
       slow: false,
+      user: false,
       queuedAt: Date.now(),
       bytes: 2,
     };
     this.queuedBytes += request.bytes;
     this.queue.unshift(request);
+  }
+  /** The watchdog: while requests wait on the process, it checks that the process still answers
+   *  (see `Liveness`). Silence alone is no reason: slow work may take minutes. */
+  private watch(): void {
+    clearInterval(this.watchdog);
+    this.watchdog = setInterval(() => this.check(), this.liveness.everyMs);
+    this.watchdog.unref?.();
+  }
+  private check(now = Date.now()): void {
+    if (!this.child) return void clearInterval(this.watchdog);
+    const waiting = [...this.pending.values()].filter((p) => !p.probe);
+    if (!waiting.length) return;
+    const silent = now - this.lastOutput;
+    const { probe, probeAfterMs, probeDeadlineMs, silentMs } = this.liveness;
+    const wedged = () => this.fail(new Error(`${this.label} stopped answering (nothing for ${Math.round(silent / 1000)} s); it starts again with the next request`));
+    if (probe) {
+      const out = [...this.pending.values()].find((p) => p.probe);
+      if (out && out.queuedAt >= this.lastOutput && now - out.queuedAt >= probeDeadlineMs) return wedged();
+      if (!out && silent >= probeAfterMs) this.sendProbe(probe);
+      return;
+    }
+    if (silent >= silentMs && waiting.some((p) => p.abandoned)) wedged();
+  }
+  private sendProbe(probe: HostRequest): void {
+    const request: Pending = { id: this.nextId++, command: probe.command, args: probe.args, options: {}, resolve: () => {}, reject: () => {}, urgent: true, background: false, rank: 0, slow: false, user: false, queuedAt: Date.now(), bytes: 0, probe: true };
+    this.pending.set(request.id, request);
+    this.write(request);
   }
   /** The class a waiting request goes at now: one better per AGING_MS waited, up to foreground
    *  (never level with a user action, which would let a pile of older background work go first). */
@@ -367,26 +448,40 @@ export class RustHost {
   private drain(): void {
     if (!this.child) return;
     while (this.queue.length) {
-      const sent = [...this.pending.values()];
+      // Abandoned requests and the probe hold no slot: the host's own admission still bounds it.
+      const sent = [...this.pending.values()].filter((p) => !p.abandoned && !p.probe);
       const regular = sent.filter((p) => !p.urgent).length;
       const background = sent.filter((p) => p.background).length;
-      const slow = sent.filter((p) => p.slow && !p.urgent).length;
+      const slowSent = sent.filter((p) => p.slow && !p.urgent);
+      const slow = slowSent.length;
+      const slowOthers = slowSent.filter((p) => !p.user).length;
+      const slowBackground = slowSent.filter((p) => p.background).length;
       const urgent = sent.length - regular;
       const allowed = (p: Pending) =>
         p.urgent
           ? urgent < 8
-          : p.slow && slow >= SLOW_IN_FLIGHT
-            ? false
+          : p.slow
+            ? p.user
+              ? slow < SLOW_IN_FLIGHT + SLOW_USER_RESERVED && regular < IN_FLIGHT + SLOW_USER_RESERVED
+              : slowOthers < SLOW_IN_FLIGHT &&
+                slow < SLOW_IN_FLIGHT + SLOW_USER_RESERVED &&
+                regular < IN_FLIGHT &&
+                (!p.background || (slowBackground < SLOW_BACKGROUND_IN_FLIGHT && background < BACKGROUND_IN_FLIGHT))
             : p.background
               ? regular < IN_FLIGHT && background < BACKGROUND_IN_FLIGHT
-              : regular < IN_FLIGHT + (p.rank === 0 && !p.slow ? INTERACTIVE_HEADROOM : 0);
-      // The best request that may go now: urgent, then by class with aging, then in order.
+              : regular < IN_FLIGHT + (p.rank === 0 ? INTERACTIVE_HEADROOM : 0);
+      // The best request that may go now: urgent, then by class with aging, then the person's
+      // own before others of the same class, then in order.
       const now = Date.now();
       let index = -1;
       for (let i = 0; i < this.queue.length; i++) {
         const p = this.queue[i];
         if (!allowed(p)) continue;
-        if (index < 0 || (!this.queue[index].urgent && (p.urgent || this.effectiveRank(p, now) < this.effectiveRank(this.queue[index], now)))) index = i;
+        if (index < 0) index = i;
+        else if (!this.queue[index].urgent) {
+          const best = this.queue[index], mine = this.effectiveRank(p, now), theirs = this.effectiveRank(best, now);
+          if (p.urgent || mine < theirs || (mine === theirs && p.user && !best.user)) index = i;
+        }
         if (p.urgent) break;
       }
       if (index < 0) break;
@@ -394,6 +489,13 @@ export class RustHost {
       // Once sent it is no longer a twin later requests can join.
       request.key = undefined;
       this.pending.set(request.id, request);
+      if (!this.write(request)) return;
+    }
+  }
+  /** Writes one request's frame. False when it could not be (the process was given up on). */
+  private write(request: Pending): boolean {
+    if (!this.child) return false;
+    {
       const header = Buffer.from(
         JSON.stringify({
           id: request.id,
@@ -405,7 +507,7 @@ export class RustHost {
       );
       if (header.length > MAX_JSON) {
         this.fail(new Error("Control frame exceeds 1 MiB"));
-        return;
+        return false;
       }
       const prefix = Buffer.allocUnsafe(4);
       prefix.writeUInt32LE(header.length);
@@ -417,6 +519,7 @@ export class RustHost {
         this.child.stdin.write(request.options.binary);
       this.child.stdin.uncork();
     }
+    return true;
   }
   private take(length: number): Buffer {
     const out = Buffer.allocUnsafe(length);
@@ -477,6 +580,11 @@ export class RustHost {
       this.queuedBytes -= request.bytes;
       clearTimeout(request.timer);
       const bytes = binary && new Uint8Array(binary.buffer, binary.byteOffset, binary.byteLength);
+      // A late answer to a request whose caller was already told it timed out: dropped.
+      if (request.abandoned || request.probe) {
+        this.drain();
+        continue;
+      }
       if (response.ok)
         this.settle(
           request,
@@ -507,11 +615,12 @@ export class RustHost {
         this.options.onExit?.(error);
       } catch {}
     this.child = undefined;
+    clearInterval(this.watchdog);
     child?.stdin.destroy();
     child?.kill();
     for (const request of [...this.queue, ...this.pending.values()]) {
       clearTimeout(request.timer);
-      this.settle(request, undefined, error);
+      if (!request.abandoned) this.settle(request, undefined, error);
     }
     this.queue = [];
     this.pending.clear();

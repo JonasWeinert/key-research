@@ -3,13 +3,13 @@ use crate::policy::canonical_host;
 use crate::{
     CancellationToken, HttpError, HttpMethod, HttpPolicy, HttpRequest, HttpResponse, HttpTransport,
     RequestHeader, ResolveRequest, ResolvedEndpoint, Resolver, ResponseHeader, SystemResolver,
-    TransportHeader, TransportRequest,
+    TimeoutStage, TransportHeader, TransportRequest,
 };
-use std::collections::{HashSet, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::io::Read;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use url::{Host, Url};
 
@@ -97,14 +97,52 @@ impl SafeHttpClient {
         }
     }
 
+    /// A client shared by every caller that asks with the same `purpose` and an equal policy,
+    /// so its concurrency and rate limits hold across them (and its clones). Uses the OS
+    /// resolver and the pooled, address-pinning reqwest transport. Callers that share a client
+    /// usually want [`HttpLimits::queue_timeout`] so a busy client makes them wait rather than
+    /// fail.
+    #[must_use]
+    pub fn shared(purpose: &str, policy: HttpPolicy) -> Self {
+        const MAX_SHARED: usize = 128;
+        static SHARED: OnceLock<Mutex<HashMap<String, SafeHttpClient>>> = OnceLock::new();
+        let key = format!("{purpose}\u{0}{policy:?}");
+        let mut shared = SHARED.get_or_init(Mutex::default).lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(client) = shared.get(&key) {
+            return client.clone();
+        }
+        if shared.len() >= MAX_SHARED {
+            // Idle entries only: a client someone still holds keeps its limits for them.
+            shared.retain(|_, client| Arc::strong_count(&client.inner) > 1);
+        }
+        let client = Self::new(policy);
+        if shared.len() < MAX_SHARED {
+            shared.insert(key, client.clone());
+        }
+        client
+    }
+
+    /// The policy this client enforces.
+    #[must_use]
+    pub fn policy(&self) -> &HttpPolicy {
+        &self.inner.policy
+    }
+
     /// Executes a request, buffering no more than the configured response cap.
+    ///
+    /// The request runs at the thread's network [`Priority`](crate::Priority). A hop to a host
+    /// with a [`RequestGate`](crate::RequestGate) waits for its turn there (best priority
+    /// first, never past the thread's deadline) and its answer teaches the gate about rate
+    /// limits.
     pub fn execute(
         &self,
         request: HttpRequest,
         cancellation: &CancellationToken,
     ) -> Result<HttpResponse, HttpError> {
         check_cancelled(cancellation)?;
-        let _active = ActiveRequest::acquire(&self.inner)?;
+        let priority = crate::priority::current_priority();
+        let _flight = crate::priority::InteractiveFlight::begin(priority);
+        let _active = ActiveRequest::acquire(&self.inner, cancellation)?;
         let (mut method, mut url, mut headers, mut body) = request.into_parts();
         let mut visited = HashSet::new();
 
@@ -121,7 +159,15 @@ impl SafeHttpClient {
             if !visited.insert(loop_key) {
                 return Err(HttpError::Redirect("redirect loop detected".to_owned()));
             }
-            self.inner.acquire_rate_slot()?;
+            let gate = url.host_str().and_then(crate::gate::gate_for_host);
+            if let Some(gate) = &gate {
+                let deadline = crate::priority::current_deadline().unwrap_or_else(|| Instant::now() + default_gate_wait(priority));
+                gate.acquire(priority, Some(deadline), cancellation).map_err(|error| match error {
+                    crate::GateError::Cancelled => HttpError::Cancelled,
+                    crate::GateError::Busy { retry_after } => HttpError::RateLimited { retry_after },
+                })?;
+            }
+            self.inner.acquire_rate_slot(cancellation)?;
             let endpoint = self.resolve_endpoint(&url, cancellation)?;
             let transport_request = TransportRequest::new(
                 method,
@@ -129,11 +175,17 @@ impl SafeHttpClient {
                 headers.clone(),
                 body.clone(),
                 endpoint,
-                self.inner.policy.limits().connect_timeout,
-                self.inner.policy.limits().request_timeout,
+                within_time_limit(self.inner.policy.limits().connect_timeout, TimeoutStage::Connect)?,
+                within_time_limit(self.inner.policy.limits().request_timeout, TimeoutStage::Request)?,
                 cancellation.clone(),
             );
             let response = self.inner.transport.execute(transport_request)?;
+            if let Some(gate) = &gate {
+                gate.observe(
+                    response.status,
+                    response.headers.iter().filter_map(|header| Some((header.name.as_str(), std::str::from_utf8(&header.value).ok()?))).collect::<Vec<_>>(),
+                );
+            }
             check_cancelled(cancellation)?;
             let validated_headers = validate_response_headers(
                 response.headers,
@@ -264,7 +316,7 @@ impl SafeHttpClient {
             Host::Domain(_) => self.inner.resolver.resolve(ResolveRequest::new(
                 canonical.clone(),
                 port,
-                self.inner.policy.limits().resolve_timeout,
+                within_time_limit(self.inner.policy.limits().resolve_timeout, TimeoutStage::Resolve)?,
                 cancellation.clone(),
             ))?,
             Host::Ipv4(address) => vec![IpAddr::V4(address)],
@@ -294,8 +346,51 @@ impl SafeHttpClient {
     }
 }
 
+/// How long a request waits at a host's gate when its thread set no deadline: a person
+/// waiting gets an answer (or a clear "busy") soon; background work may wait out a cooldown.
+fn default_gate_wait(priority: crate::Priority) -> Duration {
+    match priority {
+        crate::Priority::Interactive => Duration::from_secs(10),
+        crate::Priority::High => Duration::from_secs(30),
+        crate::Priority::Normal => Duration::from_secs(60),
+        crate::Priority::Background => Duration::from_secs(120),
+    }
+}
+
+/// Polls a slot until it is free, `queue_timeout` passes, or the caller cancels.
+fn queued<T>(
+    queue_timeout: Duration,
+    cancellation: &CancellationToken,
+    mut attempt: impl FnMut() -> Result<T, HttpError>,
+) -> Result<T, HttpError> {
+    let started = Instant::now();
+    loop {
+        match attempt() {
+            Err(error @ (HttpError::ConcurrencyLimit { .. } | HttpError::RateLimited { .. }))
+                if started.elapsed() < queue_timeout =>
+            {
+                check_cancelled(cancellation)?;
+                let pause = match error {
+                    HttpError::RateLimited { retry_after } => retry_after,
+                    _ => Duration::from_millis(5),
+                };
+                std::thread::sleep(
+                    pause
+                        .min(queue_timeout.saturating_sub(started.elapsed()))
+                        .clamp(Duration::from_millis(1), Duration::from_millis(25)),
+                );
+            }
+            other => return other,
+        }
+    }
+}
+
 impl ClientInner {
-    fn acquire_rate_slot(&self) -> Result<(), HttpError> {
+    fn acquire_rate_slot(&self, cancellation: &CancellationToken) -> Result<(), HttpError> {
+        queued(self.policy.limits().queue_timeout, cancellation, || self.try_rate_slot())
+    }
+
+    fn try_rate_slot(&self) -> Result<(), HttpError> {
         let now = self.clock.now();
         let rate = self.policy.limits().rate;
         let mut history = self
@@ -325,14 +420,17 @@ struct ActiveRequest<'a> {
 }
 
 impl<'a> ActiveRequest<'a> {
-    fn acquire(inner: &'a ClientInner) -> Result<Self, HttpError> {
+    fn acquire(inner: &'a ClientInner, cancellation: &CancellationToken) -> Result<Self, HttpError> {
         let limit = inner.policy.limits().max_concurrent;
-        inner
-            .active
-            .fetch_update(Ordering::AcqRel, Ordering::Acquire, |active| {
-                (active < limit).then_some(active + 1)
-            })
-            .map_err(|_| HttpError::ConcurrencyLimit { limit })?;
+        queued(inner.policy.limits().queue_timeout, cancellation, || {
+            inner
+                .active
+                .fetch_update(Ordering::AcqRel, Ordering::Acquire, |active| {
+                    (active < limit).then_some(active + 1)
+                })
+                .map(|_| ())
+                .map_err(|_| HttpError::ConcurrencyLimit { limit })
+        })?;
         Ok(Self {
             active: &inner.active,
         })
@@ -482,6 +580,17 @@ fn same_origin(left: &Url, right: &Url) -> bool {
     left.scheme() == right.scheme()
         && left.host() == right.host()
         && left.port_or_known_default() == right.port_or_known_default()
+}
+
+/// `timeout`, shortened to what is left of the thread's time limit; a spent limit times out.
+fn within_time_limit(timeout: Duration, stage: TimeoutStage) -> Result<Duration, HttpError> {
+    match crate::priority::current_time_limit() {
+        None => Ok(timeout),
+        Some(limit) => {
+            let left = limit.saturating_duration_since(Instant::now());
+            if left.is_zero() { Err(HttpError::Timeout(stage)) } else { Ok(timeout.min(left)) }
+        }
+    }
 }
 
 fn check_cancelled(cancellation: &CancellationToken) -> Result<(), HttpError> {
@@ -1260,5 +1369,140 @@ mod tests {
             ),
             Err(HttpError::RequestTooLarge { limit: 32 })
         ));
+    }
+
+    #[test]
+    fn a_rate_limited_answer_holds_the_hosts_gate_and_an_interactive_request_fails_fast() {
+        let host = "api.gated-one.example";
+        let gate = Arc::new(crate::RequestGate::new(Duration::ZERO));
+        crate::register_host_gate(host, Arc::clone(&gate));
+        let resolver = Arc::new(FakeResolver::default());
+        resolver.answer(host, vec![PUBLIC_ONE]);
+        let transport = Arc::new(FakeTransport::default());
+        transport.push(ResponseSpec {
+            status: 429,
+            headers: vec![
+                TransportHeader { name: "retry-after".to_owned(), value: b"7200".to_vec() },
+                TransportHeader { name: "content-type".to_owned(), value: b"application/json".to_vec() },
+            ],
+            body: Box::new(Cursor::new(Vec::new())),
+        });
+        let client = make_client(policy(&[host]), resolver, Arc::clone(&transport), Arc::new(FakeClock::default()));
+        let url = format!("https://{host}/works");
+
+        let first = client.execute(HttpRequest::get(&url).unwrap(), &CancellationToken::active()).unwrap();
+        assert_eq!(first.status(), 429);
+        // Two hours asked; the cap holds every caller back for a minute at most.
+        let left = gate.cooldown_remaining().unwrap();
+        assert!(left <= crate::MAX_COOLDOWN && left > Duration::from_secs(50), "{left:?}");
+
+        // The person's request does not sit out the cooldown: it says "busy" at once.
+        let started = Instant::now();
+        let error = crate::with_priority(crate::Priority::Interactive, || client.execute(HttpRequest::get(&url).unwrap(), &CancellationToken::active())).unwrap_err();
+        assert!(matches!(error, HttpError::RateLimited { retry_after } if retry_after > Duration::from_secs(50)));
+        assert!(started.elapsed() < Duration::from_millis(500));
+        assert_eq!(transport.requests.lock().unwrap().len(), 1, "nothing was sent during the cooldown");
+    }
+
+    #[test]
+    fn gated_hops_wait_by_priority_and_stay_within_the_deadline() {
+        let host = "api.gated-two.example";
+        let gate = Arc::new(crate::RequestGate::new(Duration::from_millis(60)));
+        crate::register_host_gate(host, Arc::clone(&gate));
+        let resolver = Arc::new(FakeResolver::default());
+        resolver.answer(host, vec![PUBLIC_ONE]);
+        let transport = Arc::new(FakeTransport::default());
+        for _ in 0..4 {
+            transport.push(ResponseSpec::json(200, b"{}"));
+        }
+        let limits = HttpLimits { max_concurrent: 8, ..HttpLimits::default() };
+        let client = make_client(policy(&[host]).with_limits(limits).unwrap(), resolver, Arc::clone(&transport), Arc::new(FakeClock::default()));
+        let url = format!("https://{host}/a");
+        // The first request takes the gate's slot; two background requests and then an
+        // interactive one queue behind it, and the interactive one goes next.
+        client.execute(HttpRequest::get(&url).unwrap(), &CancellationToken::active()).unwrap();
+        let order = Arc::new(Mutex::new(Vec::new()));
+        let mut threads = Vec::new();
+        for (delay, priority) in [(0, crate::Priority::Background), (5, crate::Priority::Background), (15, crate::Priority::Interactive)] {
+            let (client, url, order) = (client.clone(), url.clone(), Arc::clone(&order));
+            threads.push(thread::spawn(move || {
+                thread::sleep(Duration::from_millis(delay));
+                crate::with_priority(priority, || client.execute(HttpRequest::get(&url).unwrap(), &CancellationToken::active())).unwrap();
+                order.lock().unwrap().push(priority);
+            }));
+        }
+        for thread in threads {
+            thread.join().unwrap();
+        }
+        assert_eq!(order.lock().unwrap()[0], crate::Priority::Interactive);
+
+        // A deadline shorter than the spacing: refused without being sent.
+        gate.acquire(crate::Priority::Normal, None, &CancellationToken::active()).unwrap();
+        let sent = transport.requests.lock().unwrap().len();
+        let error = crate::with_deadline(Instant::now() + Duration::from_millis(5), || client.execute(HttpRequest::get(&url).unwrap(), &CancellationToken::active()));
+        assert!(matches!(error, Err(HttpError::RateLimited { .. })));
+        assert_eq!(transport.requests.lock().unwrap().len(), sent);
+    }
+
+    #[test]
+    fn a_queue_timeout_waits_for_a_free_slot_instead_of_failing() {
+        struct Slow(FakeTransport);
+        impl HttpTransport for Slow {
+            fn execute(&self, request: TransportRequest) -> Result<TransportResponse, HttpError> {
+                thread::sleep(Duration::from_millis(40));
+                self.0.execute(request)
+            }
+        }
+        let resolver = Arc::new(FakeResolver::default());
+        resolver.answer("api.example.com", vec![PUBLIC_ONE]);
+        let transport = Arc::new(Slow(FakeTransport::default()));
+        transport.0.push(ResponseSpec::json(200, b"{}"));
+        transport.0.push(ResponseSpec::json(200, b"{}"));
+        let mut limits = HttpLimits { max_concurrent: 1, ..HttpLimits::default() };
+        let strict = SafeHttpClient::with_components(policy(&["api.example.com"]).with_limits(limits.clone()).unwrap(), resolver.clone(), transport.clone(), Arc::new(FakeClock::default()));
+        limits.queue_timeout = Duration::from_secs(2);
+        let queued = SafeHttpClient::with_components(policy(&["api.example.com"]).with_limits(limits).unwrap(), resolver, transport.clone(), Arc::new(FakeClock::default()));
+        for (client, waits) in [(strict, false), (queued, true)] {
+            let other = client.clone();
+            let busy = thread::spawn(move || other.execute(HttpRequest::get("https://api.example.com/1").unwrap(), &CancellationToken::active()));
+            thread::sleep(Duration::from_millis(10));
+            let second = client.execute(HttpRequest::get("https://api.example.com/2").unwrap(), &CancellationToken::active());
+            assert!(busy.join().unwrap().is_ok());
+            if waits {
+                assert!(second.is_ok(), "{second:?}");
+            } else {
+                assert!(matches!(second, Err(HttpError::ConcurrencyLimit { limit: 1 })));
+                transport.0.push(ResponseSpec::json(200, b"{}"));
+            }
+        }
+    }
+
+    #[test]
+    fn a_time_limit_shortens_each_hops_timeouts_and_a_spent_one_refuses() {
+        let resolver = Arc::new(FakeResolver::default());
+        resolver.answer("api.example.com", vec![PUBLIC_ONE]);
+        let transport = Arc::new(FakeTransport::default());
+        transport.push(ResponseSpec::json(200, br#"{"ok":true}"#));
+        let client = make_client(policy(&["api.example.com"]), resolver, Arc::clone(&transport), Arc::new(FakeClock::default()));
+        let get = || HttpRequest::get("https://api.example.com/work").unwrap();
+        crate::with_time_limit(Instant::now() + Duration::from_millis(500), || client.execute(get(), &CancellationToken::active())).unwrap();
+        let sent = transport.requests.lock().unwrap().pop().unwrap();
+        assert!(sent.request_timeout() <= Duration::from_millis(500), "{:?}", sent.request_timeout());
+        assert!(sent.connect_timeout() <= Duration::from_millis(500));
+        let spent = crate::with_time_limit(Instant::now(), || client.execute(get(), &CancellationToken::active()));
+        assert!(matches!(spent, Err(HttpError::Timeout(_))), "{spent:?}");
+        assert!(transport.requests.lock().unwrap().is_empty(), "nothing sent once the limit passed");
+    }
+
+    #[test]
+    fn shared_clients_are_one_per_purpose_and_policy() {
+        let a = SafeHttpClient::shared("test.purpose", policy(&["api.example.com"]));
+        let b = SafeHttpClient::shared("test.purpose", policy(&["api.example.com"]));
+        let other_purpose = SafeHttpClient::shared("test.other", policy(&["api.example.com"]));
+        let other_policy = SafeHttpClient::shared("test.purpose", policy(&["api.example.org"]));
+        assert!(Arc::ptr_eq(&a.inner, &b.inner));
+        assert!(!Arc::ptr_eq(&a.inner, &other_purpose.inner));
+        assert!(!Arc::ptr_eq(&a.inner, &other_policy.inner));
+        assert!(a.policy().hosts().allows("api.example.com"));
     }
 }

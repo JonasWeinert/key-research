@@ -28,3 +28,33 @@ describe('backend character hit testing', () => {
     expect(characterIndexAtPoint(page, 0.8, 0.8, 1_000, 1_400)).toBeNull();
   });
 });
+
+describe('visible text layer demand', () => {
+  it('stops an older load loop once a newer view asks for its pages', async () => {
+    const { PdfJsTextOverlayManager } = await import('../../ui/reader/pdfjs/text-overlays');
+    const manager = Object.create(PdfJsTextOverlayManager.prototype) as {
+      destroyed: boolean;
+      visibleDemand: number;
+      ensurePage: (page: number) => Promise<void>;
+      ensureVisiblePages: (pages: Iterable<number>) => Promise<void>;
+    };
+    manager.destroyed = false;
+    manager.visibleDemand = 0;
+    const loaded: number[] = [];
+    const gates = new Map<number, () => void>();
+    manager.ensurePage = (page: number) =>
+      new Promise<void>(resolve => {
+        loaded.push(page);
+        gates.set(page, resolve);
+      });
+    const first = manager.ensureVisiblePages([1, 2, 3]);
+    const second = manager.ensureVisiblePages([9, 10]);
+    // Page 1 was under way when the view moved on; the old loop stops after it.
+    gates.get(1)!();
+    gates.get(9)!();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    gates.get(10)!();
+    await Promise.all([first, second]);
+    expect(loaded).toEqual([1, 9, 10]);
+  });
+});

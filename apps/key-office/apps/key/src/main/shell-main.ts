@@ -137,6 +137,7 @@ import {
   type WorkspaceTabsState,
 } from "../shared/tab-model";
 import { couldNot } from "../shared/plain-error";
+import { userBusyBroadcaster } from "./user-busy";
 
 type OwnedView = {
   id: string;
@@ -4018,6 +4019,7 @@ async function start(services: KernelServices): Promise<unknown> {
   appPlugins.onMenuChange(() => refreshMenu());
   const stopActionReplies = registerRendererActionReplies(ipcMain, rendererActionRouter, sender => shellBySender(sender)?.window.id);
   app.once("will-quit", () => { stopActionReplies(); rendererActionRouter.dispose(); });
+  const userBusy = userBusyBroadcaster((command, args) => registry.broadcast(command, args));
   ipcMain.handle(
     "key:invoke",
     async (event, command, args, workspaceId, options) => {
@@ -4027,6 +4029,8 @@ async function start(services: KernelServices): Promise<unknown> {
       const targetWorkspace = record?.workspaceId ?? workspaceId;
       // The browser's scratch library is the readers' own; the shell never reaches it.
       if (!record && registry.isHidden(workspaceId)) throw Error("Workspace is not registered");
+      // The person is busy (any view): every workspace's background work gives way.
+      if (command === "processing_interaction") return userBusy();
       if (command === "workspace_set_appearance") {
         shell(event.sender.id);
         return workspaceActions.setAppearance(workspaceId, args.icon, args.color);

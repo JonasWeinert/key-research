@@ -2,6 +2,10 @@
 // public addresses, at most 64 MB per response), so a file is fetched in ranges that also
 // make resuming natural. A loopback base URL (tests, smokes, a local mirror) gets a plain
 // HTTP/1.1 GET instead, as the web search mocks do.
+//
+// Requests share one safe client per host set, so a download's ranges reuse one kept-alive
+// connection (and, behind the hub's redirect, one to the CDN) instead of a new TLS handshake
+// per range. A cancelled download stops at once: the token ends the transfer in flight.
 use key_safe_http::{
     CancellationToken, ContentTypePolicy, ContentTypeRule, ExactHostAllowlist, HttpError, HttpLimits, HttpPolicy, HttpRequest,
     RateLimit, SafeHttpClient, SchemePolicy,
@@ -29,12 +33,15 @@ pub(crate) enum FetchError {
     /// The network or host could not be reached: worth trying again later.
     Offline(String),
     Failed(String),
+    /// The download was cancelled.
+    Cancelled,
 }
 
 impl std::fmt::Display for FetchError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Offline(m) | Self::Failed(m) => f.write_str(m),
+            Self::Cancelled => f.write_str("The download was cancelled"),
         }
     }
 }
@@ -49,16 +56,20 @@ pub(crate) fn is_loopback(url: &Url) -> bool {
 }
 
 /// Bytes `start..=end` of `url`.
-pub(crate) fn range(url: &str, start: u64, end: u64, timeout: Duration) -> Result<Chunk, FetchError> {
+pub(crate) fn range(url: &str, start: u64, end: u64, timeout: Duration, cancel: &CancellationToken) -> Result<Chunk, FetchError> {
+    if cancel.is_cancelled() {
+        return Err(FetchError::Cancelled);
+    }
     let parsed = Url::parse(url).map_err(|e| FetchError::Failed(format!("{url}: {e}")))?;
     if is_loopback(&parsed) {
-        return loopback_range(&parsed, start, end, timeout);
+        return loopback_range(&parsed, start, end, timeout, cancel);
     }
-    safe_range(&parsed, start, end, timeout)
+    safe_range(&parsed, start, end, timeout, cancel)
 }
 
-fn safe_range(url: &Url, start: u64, end: u64, timeout: Duration) -> Result<Chunk, FetchError> {
+fn safe_range(url: &Url, start: u64, end: u64, timeout: Duration, cancel: &CancellationToken) -> Result<Chunk, FetchError> {
     let failed = |e: HttpError| match e {
+        HttpError::Cancelled => FetchError::Cancelled,
         HttpError::Resolve(_) | HttpError::Timeout(_) | HttpError::Transport(_) => FetchError::Offline(e.to_string()),
         other => FetchError::Failed(other.to_string()),
     };
@@ -68,11 +79,12 @@ fn safe_range(url: &Url, start: u64, end: u64, timeout: Duration) -> Result<Chun
     let limits = HttpLimits {
         max_response_bytes: (end - start + 1) as usize + 1024,
         max_redirects: 5,
-        max_concurrent: 2,
+        max_concurrent: 4,
         connect_timeout: Duration::from_secs(20),
         resolve_timeout: Duration::from_secs(20),
         request_timeout: timeout,
         rate: RateLimit::new(600, Duration::from_secs(60)).map_err(failed)?,
+        queue_timeout: Duration::from_secs(30),
         ..HttpLimits::default()
     };
     // Hugging Face answers a file with a redirect to its CDN; the file's hash is what is
@@ -87,7 +99,7 @@ fn safe_range(url: &Url, start: u64, end: u64, timeout: Duration) -> Result<Chun
             .and_then(|r| r.with_header("range", format!("bytes={start}-{end}")))
             .and_then(|r| r.with_header("user-agent", USER_AGENT))
             .map_err(failed)?;
-        match SafeHttpClient::new(policy).execute(request, &CancellationToken::active()) {
+        match SafeHttpClient::shared("models", policy).execute(request, cancel) {
             Ok(response) => {
                 return Ok(Chunk {
                     status: response.status(),
@@ -102,7 +114,7 @@ fn safe_range(url: &Url, start: u64, end: u64, timeout: Duration) -> Result<Chun
     }
 }
 
-fn loopback_range(url: &Url, start: u64, end: u64, timeout: Duration) -> Result<Chunk, FetchError> {
+fn loopback_range(url: &Url, start: u64, end: u64, timeout: Duration, cancel: &CancellationToken) -> Result<Chunk, FetchError> {
     let offline = |e: std::io::Error| FetchError::Offline(format!("Couldn't reach {}: {e}", url.host_str().unwrap_or("")));
     let ip: IpAddr = match url.host() {
         Some(url::Host::Ipv4(ip)) => ip.into(),
@@ -121,9 +133,23 @@ fn loopback_range(url: &Url, start: u64, end: u64, timeout: Duration) -> Result<
         url.host_str().unwrap_or("127.0.0.1")
     );
     stream.write_all(request.as_bytes()).map_err(offline)?;
+    // Read in short waits so a cancel ends the transfer; the overall timeout still applies.
+    stream.set_read_timeout(Some(Duration::from_millis(50))).map_err(offline)?;
+    let started = std::time::Instant::now();
     let mut raw = Vec::new();
+    let mut buffer = [0u8; 64 * 1024];
     // A dropped connection keeps what arrived, so the next attempt resumes after it.
-    let read = stream.read_to_end(&mut raw);
+    let read = loop {
+        if cancel.is_cancelled() {
+            return Err(FetchError::Cancelled);
+        }
+        match stream.read(&mut buffer) {
+            Ok(0) => break Ok(raw.len()),
+            Ok(n) => raw.extend_from_slice(&buffer[..n]),
+            Err(e) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) && started.elapsed() < timeout => {}
+            Err(e) => break Err(e),
+        }
+    };
     let split = raw.windows(4).position(|w| w == b"\r\n\r\n").ok_or_else(|| match &read {
         Err(e) => FetchError::Offline(format!("Couldn't reach {}: {e}", url.host_str().unwrap_or(""))),
         Ok(_) => FetchError::Failed("The server sent no response".into()),

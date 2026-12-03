@@ -124,6 +124,21 @@ it("the canvas page loads, saves its document and title, and deletes through its
   expect(container.textContent).toContain("This canvas was deleted.");
 });
 
+it("says it is deleting the canvas at once, and why not when the host refuses", async () => {
+  let refuse!: (error: Error) => void;
+  const fixture = host({ store_canvas: { id: "c1", title: "Plan", doc: blank, createdAt: 1, updatedAt: 1 }, store_canvas_delete: () => new Promise((_resolve, reject) => (refuse = reject)) });
+  await act(async () => root.render(<CanvasPage invoke={fixture.invoke} workspaceId={ws} canvasId="c1" viewId="view-1" />));
+  await flush();
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  await act(async () => button("Delete canvas").click()); await flush();
+  // The host has not answered: the page already says so, and a second click does nothing.
+  expect(container.textContent).toContain("Deleting…");
+  expect(button("Delete canvas").disabled).toBe(true);
+  await act(async () => refuse(new Error("Disk full"))); await flush();
+  expect(container.textContent).toContain("Not deleted: Disk full");
+  expect(button("Delete canvas").disabled).toBe(false);
+});
+
 it("canvas source cards read the source, then unfold its notes and highlights", async () => {
   const fixture = host({
     store_canvas: { id: "c2", title: "", doc: doc([card("s", sourceRef, { face: "notes" })]), createdAt: 1, updatedAt: 1 },

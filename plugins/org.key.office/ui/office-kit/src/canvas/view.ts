@@ -238,6 +238,8 @@ export class CanvasView {
 
   /** Sends an op through the ordered input queue. */
   send<R>(op: Op<R>): void {
+    // Typing, clicking, dragging: the host's background work gives way (throttled by the host).
+    this.editor.host.userBusy?.();
     this.queue.push(op);
   }
 
@@ -668,6 +670,13 @@ export class CanvasView {
         this.pageEls.delete(i);
       }
     }
+    // Rough pictures still waiting for pages scrolled away: cancelled, so the workers draw the
+    // ones now in view.
+    const gone = [...this.thumbsInFlight.keys()].filter((i) => !keep.has(i));
+    if (gone.length) {
+      for (const i of gone) this.thumbsInFlight.delete(i);
+      void this.editor.client.run("render.cancel", { doc: this.state.doc, thumbs: gone }).catch(() => {});
+    }
     for (const i of keep) {
       let p = this.pageEls.get(i);
       if (!p) {
@@ -695,7 +704,8 @@ export class CanvasView {
 
   // ── thumbnails: a page's rough picture under its tiles while they render (fast scrolling) ──
   private thumbs = new Map<number, { rev: number; img: HTMLImageElement; url: string }>();
-  private thumbsInFlight = new Set<number>();
+  /** Pages whose rough picture is asked for, each with its request's token. */
+  private thumbsInFlight = new Map<number, object>();
 
   private placeThumb(i: number, p: PageEl): void {
     const t = this.thumbs.get(i);
@@ -710,7 +720,8 @@ export class CanvasView {
     const doc = this.state.doc;
     const size = this.state.pages[i];
     if (!size) return;
-    this.thumbsInFlight.add(i);
+    const token = {};
+    this.thumbsInFlight.set(i, token);
     perf.count("render.thumb");
     const maxW = Math.round(Math.min(240, size.w * 0.4));
     void this.editor.client
@@ -735,7 +746,9 @@ export class CanvasView {
         this.schedule();
       })
       .catch(() => {})
-      .finally(() => this.thumbsInFlight.delete(i));
+      .finally(() => {
+        if (this.thumbsInFlight.get(i) === token) this.thumbsInFlight.delete(i);
+      });
   }
 
   private positionTile(t: TileEntry): void {
@@ -1085,6 +1098,7 @@ export class CanvasView {
 
   // ── scrolling and zoom ──────────────────────────────────────────────
   private onScroll = () => {
+    this.editor.host.userBusy?.();
     this.dirty.overlay = true;
     this.hideTooltip();
     this.schedule();
@@ -1099,6 +1113,7 @@ export class CanvasView {
 
   /** ⌘-scroll and pinch (ctrl+wheel in Chromium) zoom: scaled at once on the compositor, laid out when it settles. */
   private onWheel = (e: WheelEvent) => {
+    this.editor.host.userBusy?.();
     if (!e.ctrlKey && !e.metaKey) return;
     e.preventDefault();
     const current = this.gesture?.target ?? this.zoom;

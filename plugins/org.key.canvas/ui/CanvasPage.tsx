@@ -79,7 +79,8 @@ const TOOLS: { tool: Tool; icon: IconName; label: string; key: string }[] = [
   { tool: "connector", icon: "connector", label: "Connector", key: "a" },
   { tool: "pen", icon: "pen", label: "Draw", key: "p" },
 ];
-const ITEM_ICON: Record<string, IconName> = { note: "note", canvas: "canvas", record: "doc", source: "doc" };
+const DELETING = "Deleting…";
+const ITEM_ICON: Record<string, IconName> ={ note: "note", canvas: "canvas", record: "doc", source: "doc" };
 const SOURCE_ICON: Record<string, IconName> = { book: "book", web: "globe", image: "image", video: "video", audio: "audio" };
 /** A new card's size: notes and pages are big enough to read, sources leave room for a preview. */
 type Gesture =
@@ -131,6 +132,8 @@ export default function CanvasPage({ invoke, workspaceId, canvasId, viewId }: { 
   const [adding, setAdding] = useState(false);
   const [live, setLive] = useState<Map<string, LinkEnd>>(new Map());
   const [saved, setSaved] = useState<"saved" | "saving">("saved");
+  /** Deleting the canvas (`DELETING`), or why it was not deleted: shown where "Saved" is. */
+  const [deleting, setDeleting] = useState<string>();
   const [color, setColor] = useState<string>("ink");
   const [space, setSpace] = useState(false);
   const spacePanned = useRef(false);
@@ -1035,15 +1038,24 @@ export default function CanvasPage({ invoke, workspaceId, canvasId, viewId }: { 
         <Icon name="canvas" size={14} />
         <input className="kx-canvas-title" aria-label="Canvas title" placeholder="Untitled canvas" value={title} onChange={(e) => rename(e.target.value)} />
         <span className="kx-note-saved" aria-live="polite">
-          {saved === "saving" ? "Saving…" : "Saved"}
+          {deleting ?? (saved === "saving" ? "Saving…" : "Saved")}
         </span>
         <button
           className="kx-icon-button"
           title="Delete canvas"
           aria-label="Delete canvas"
+          disabled={deleting === DELETING}
+          aria-busy={deleting === DELETING}
           onClick={async () => {
             if (!window.confirm("Delete this canvas? Links from it are removed. This cannot be undone.")) return;
-            await libraryAction("library.canvas.delete", { workspaceId, id: canvasId });
+            // Said at once; the host's answer follows.
+            setDeleting(DELETING);
+            try {
+              await libraryAction("library.canvas.delete", { workspaceId, id: canvasId });
+            } catch (e) {
+              setDeleting(`Not deleted: ${e instanceof Error ? e.message : String(e)}`);
+              return;
+            }
             canvasesChanged();
             setError("This canvas was deleted.");
           }}

@@ -11,6 +11,9 @@ use key_store::{
     icons::{Fetched, IconLink, IconRef, Want},
 };
 use serde_json::{Value, json};
+use std::collections::VecDeque;
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 /// The shared store: `KEY_ICON_DIR` (Key's app data, set by the app), else beside this
@@ -19,8 +22,18 @@ pub fn icon_store(store: &Store) -> IconStore {
     IconStore::from_env(&store.root().join("icons"))
 }
 
+/// How long one icon request may take.
+const ICON_TIMEOUT: Duration = Duration::from_secs(6);
+
 /// One bounded GET: public HTTP(S) only, at most five hosts across redirects.
 pub fn fetch(raw: &str, want: Want) -> Result<Fetched> {
+    fetch_within(raw, want, ICON_TIMEOUT)
+}
+
+/// `fetch` that gives up after `timeout` (each hop's resolve, connect and transfer, and the
+/// redirects together), so a caller's budget holds inside a request too.
+fn fetch_within(raw: &str, want: Want, timeout: Duration) -> Result<Fetched> {
+    let started = Instant::now();
     let url = key_store::media::import::public_url(raw)?;
     let mut hosts = vec![url.host_str().ok_or("URL has no host")?.to_string()];
     let mut rules = vec![ContentTypeRule::type_wildcard("image"), ContentTypeRule::exact("application/octet-stream"), ContentTypeRule::exact("text/plain")];
@@ -36,7 +49,19 @@ pub fn fetch(raw: &str, want: Want) -> Result<Fetched> {
         Want::Page => key_store::web_meta::MAX_HTML_BYTES,
     };
     loop {
-        let limits = HttpLimits { max_response_bytes: max, max_redirects: 5, max_concurrent: 1, request_timeout: Duration::from_secs(6), ..Default::default() };
+        let left = timeout.saturating_sub(started.elapsed()).min(ICON_TIMEOUT);
+        if left < Duration::from_millis(50) {
+            return Err("Icon lookup took too long".into());
+        }
+        let limits = HttpLimits {
+            max_response_bytes: max,
+            max_redirects: 5,
+            max_concurrent: 1,
+            resolve_timeout: left.min(Duration::from_secs(4)),
+            connect_timeout: left.min(Duration::from_secs(4)),
+            request_timeout: left,
+            ..Default::default()
+        };
         let policy = HttpPolicy::new(ExactHostAllowlist::new(&hosts).map_err(|e| e.to_string())?, types.clone())
             .with_schemes(SchemePolicy::HttpAndHttps)
             .with_limits(limits)
@@ -54,10 +79,14 @@ pub fn fetch(raw: &str, want: Want) -> Result<Fetched> {
     }
 }
 
-/// `fetch`, refusing once `budget` has passed: one icon never holds a save for long.
+/// `fetch`, refusing once `budget` has passed and cutting each request short at the budget's
+/// end: one icon never holds a save for long.
 pub fn within(budget: Duration) -> impl Fn(&str, Want) -> Result<Fetched> {
     let start = Instant::now();
-    move |url, want| if start.elapsed() > budget { Err("Icon lookup took too long".into()) } else { fetch(url, want) }
+    move |url, want| {
+        let left = budget.saturating_sub(start.elapsed());
+        if left.is_zero() { Err("Icon lookup took too long".into()) } else { fetch_within(url, want, left) }
+    }
 }
 
 /// The candidates the browser extension collected (`icons`), validated: at most 32, each an
@@ -113,6 +142,53 @@ pub fn backfill(store: &Store, id: &str) {
     let _ = store.backfill_icon(&icon_store(store), id, Some(&fetch));
 }
 
+/// Sources waiting for `backfill` on the icons' background queue, oldest first.
+static QUEUE: Mutex<VecDeque<(Store, String)>> = Mutex::new(VecDeque::new());
+/// Whether the queue's worker thread runs.
+static WORKER: AtomicBool = AtomicBool::new(false);
+/// The most sources that wait at once (a large Update metadata queues the first ones).
+const MAX_QUEUED: usize = 500;
+
+/// `backfill` later, on one background thread that works through the queue one source at a
+/// time (at background priority, yielding to the person's work), so the caller's answer never
+/// waits for icon fetches. A source already waiting is not queued twice.
+pub fn backfill_later(store: Store, id: String) {
+    {
+        let mut queue = QUEUE.lock().unwrap_or_else(|e| e.into_inner());
+        if queue.len() >= MAX_QUEUED || queue.iter().any(|(s, i)| *i == id && s.root() == store.root()) {
+            return;
+        }
+        queue.push_back((store, id));
+    }
+    if WORKER.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let spawned = std::thread::Builder::new().name("key-icon-backfill".into()).spawn(|| {
+        key_store::priority::set_thread_class(key_store::priority::Class::Background);
+        key_safe_http::with_priority(key_safe_http::Priority::Background, || loop {
+            let next = QUEUE.lock().unwrap_or_else(|e| e.into_inner()).pop_front();
+            let Some((store, id)) = next else {
+                WORKER.store(false, Ordering::SeqCst);
+                // Queued between the last pop and the flag: take it on, unless another worker did.
+                if QUEUE.lock().unwrap_or_else(|e| e.into_inner()).is_empty() || WORKER.swap(true, Ordering::SeqCst) {
+                    return;
+                }
+                continue;
+            };
+            key_store::priority::yield_if_needed();
+            backfill(&store, &id);
+        });
+    });
+    if spawned.is_err() {
+        WORKER.store(false, Ordering::SeqCst);
+    }
+}
+
+/// How many sources wait on the icons' background queue.
+pub fn backfill_queued() -> usize {
+    QUEUE.lock().unwrap_or_else(|e| e.into_inner()).len()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -122,6 +198,25 @@ mod tests {
             assert!(fetch(url, Want::Icon).is_err(), "{url}");
         }
     }
+    #[test]
+    fn a_spent_budget_refuses_before_asking_and_backfills_queue_without_waiting() {
+        let fetch = within(Duration::ZERO);
+        let started = Instant::now();
+        assert_eq!(fetch("https://example.org/favicon.ico", Want::Icon).err().as_deref(), Some("Icon lookup took too long"));
+        assert!(started.elapsed() < Duration::from_millis(50));
+        // Queuing returns at once; a source already waiting is queued once.
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let started = Instant::now();
+        let before = backfill_queued();
+        let mut queue = QUEUE.lock().unwrap();
+        queue.push_back((store.clone(), "held".into()));
+        drop(queue);
+        backfill_later(store.clone(), "held".into());
+        assert!(started.elapsed() < Duration::from_millis(50));
+        assert!(backfill_queued() <= before + 1);
+    }
+
     #[test]
     fn extension_candidates_are_validated() {
         let args = json!({"icons": [

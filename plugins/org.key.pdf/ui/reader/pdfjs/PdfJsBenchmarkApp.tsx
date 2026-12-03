@@ -57,6 +57,8 @@ import {
   type TextRange,
 } from './reader-model';
 import { PdfJsTextOverlayManager } from './text-overlays';
+import { RenderScheduler, renderUntilAborted } from './render-scheduler';
+import { reportUserBusy } from '../../../../../apps/key-office/apps/key/src/renderer/user-busy';
 import { readerHorizontalGeometry, readerPageWindow } from './reader-layout';
 import {
   preprocessedScholarlyEntries,
@@ -108,7 +110,6 @@ if (readableStreamPrototype && !readableStreamPrototype[Symbol.asyncIterator]) {
 const TILE_PHYSICAL_PX = 512;
 const THUMBNAIL_WIDTH = 168;
 const MAX_FALLBACK_BYTES = 8 * 1024 * 1024;
-const MAX_CONCURRENT_RENDERS = 2;
 const PAGE_GAP_CSS_PX = 16;
 const PAGE_PADDING_CSS_PX = 24;
 /** Matches the `top/right/bottom` inset of `.key-panel-shell` in styles.css. */
@@ -260,7 +261,18 @@ export class PdfJsTileController {
   private readonly cache = new Map<string, TileRecord>();
   private readonly pending = new Map<string, PendingTile>();
   private readonly fallbackTasks = new Map<number, RenderTask>();
-  private readonly thumbnails = new Map<number, Promise<string | null>>();
+  /** Pages whose fallback is being made (loading the page or rendering). */
+  private readonly fallbackPages = new Set<number>();
+  /** Finished thumbnails, kept for the document's life. */
+  private readonly thumbnails = new Map<number, string>();
+  /** Thumbnails asked for and not drawn yet, with how many still want each. */
+  private readonly thumbnailLoads = new Map<
+    number,
+    { promise: Promise<string | null>; wanted: number; abort: AbortController }
+  >();
+  /** Every raster takes a slot here (render-scheduler.ts): one at a time while the person
+   *  scrolls, two otherwise; regions and thumbnails after visible tiles and fallbacks. */
+  private readonly scheduler = new RenderScheduler({ onSlotFree: () => this.pump(this.revision) });
   private readonly fallbackKeys = new Set<string>();
   private desiredVisible = new Set<string>();
   private desiredAll = new Set<string>();
@@ -285,7 +297,6 @@ export class PdfJsTileController {
   private zoomAnimation = 0;
   private destroyed = false;
   private suspended = false;
-  private activeRenders = 0;
   private visiblePagesListener?: (pages: number[]) => void;
   private zoomListener?: (zoom: number) => void;
   private viewStateListener?: (state: PdfJsViewState) => void;
@@ -385,40 +396,88 @@ export class PdfJsTileController {
 
   preparePage(index: number) { return this.loadPage(index); }
 
-  /** A small JPEG of a page for previews, rendered once and kept for the document's life. */
-  thumbnail(index: number): Promise<string | null> {
-    let pending = this.thumbnails.get(index);
-    if (!pending) {
-      pending = this.loadPage(index)
-        .then(async page => {
-          if (this.destroyed) return null;
-          const base = page.getViewport({ scale: 1 });
-          const viewport = page.getViewport({ scale: (THUMBNAIL_WIDTH * this.dpr) / base.width });
-          const canvas = document.createElement('canvas');
-          canvas.width = Math.ceil(viewport.width);
-          canvas.height = Math.ceil(viewport.height);
-          await page.render({
-            canvas: null,
-            canvasContext: canvas.getContext('2d', { alpha: false })!,
-            viewport,
-            background: '#ffffff',
-          }).promise;
-          return canvas.toDataURL('image/jpeg', 0.82);
-        })
-        .catch(() => {
-          this.thumbnails.delete(index);
-          return null;
-        });
-      this.thumbnails.set(index, pending);
+  /** A small JPEG of a page for previews, rendered once and kept for the document's life.
+   *  Background work: drawn after the visible tiles once the person pauses; null when `signal`
+   *  aborts first (the preview left the view) or the reader closes. */
+  thumbnail(index: number, signal?: AbortSignal): Promise<string | null> {
+    const done = this.thumbnails.get(index);
+    if (done) return Promise.resolve(done);
+    if (this.destroyed || signal?.aborted || !this.pages[index]) return Promise.resolve(null);
+    let load = this.thumbnailLoads.get(index);
+    if (!load) {
+      const abort = new AbortController();
+      const entry = {
+        wanted: 0,
+        abort,
+        promise: this.scheduler
+          .enqueue('thumbnail', attempt => this.drawThumbnail(index, attempt), abort.signal)
+          .catch(() => null)
+          .then(url => {
+            if (this.thumbnailLoads.get(index) === entry) this.thumbnailLoads.delete(index);
+            if (url) this.thumbnails.set(index, url);
+            return url;
+          }),
+      };
+      load = entry;
+      this.thumbnailLoads.set(index, entry);
     }
-    return pending;
+    const shared = load;
+    shared.wanted += 1;
+    if (!signal) return shared.promise;
+    return new Promise(resolve => {
+      const leave = () => {
+        resolve(null);
+        shared.wanted -= 1;
+        // Nobody else wants it: it leaves the queue (or stops drawing).
+        if (shared.wanted <= 0 && this.thumbnailLoads.get(index) === shared) {
+          this.thumbnailLoads.delete(index);
+          shared.abort.abort();
+        }
+      };
+      signal.addEventListener('abort', leave, { once: true });
+      void shared.promise.then(url => {
+        signal.removeEventListener('abort', leave);
+        resolve(url);
+      });
+    });
+  }
+
+  private async drawThumbnail(index: number, signal: AbortSignal): Promise<string | null> {
+    const page = await this.loadPage(index);
+    if (this.destroyed || signal.aborted) return null;
+    const base = page.getViewport({ scale: 1 });
+    const viewport = page.getViewport({ scale: (THUMBNAIL_WIDTH * this.dpr) / base.width });
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.ceil(viewport.width);
+    canvas.height = Math.ceil(viewport.height);
+    try {
+      await renderUntilAborted(
+        page.render({
+          canvas: null,
+          canvasContext: canvas.getContext('2d', { alpha: false })!,
+          viewport,
+          background: '#ffffff',
+        }),
+        signal,
+      );
+      return canvas.toDataURL('image/jpeg', 0.82);
+    } finally {
+      canvas.width = 0;
+      canvas.height = 0;
+    }
   }
 
   /** A region of a page as an image (reading mode's figures and tables); `rect` is
-   * [x, y, width, height] in 0–65535 of the page, `width` the image's CSS width. */
-  async renderRegion(index: number, rect: number[], width: number): Promise<string | null> {
-    if (this.destroyed) return null;
+   * [x, y, width, height] in 0–65535 of the page, `width` the image's CSS width. Background
+   * work, after visible tiles; null when `signal` aborts first or the reader closes. */
+  renderRegion(index: number, rect: number[], width: number, signal?: AbortSignal): Promise<string | null> {
+    if (this.destroyed || !this.pages[index]) return Promise.resolve(null);
+    return this.scheduler.enqueue('region', attempt => this.drawRegion(index, rect, width, attempt), signal);
+  }
+
+  private async drawRegion(index: number, rect: number[], width: number, signal: AbortSignal): Promise<string | null> {
     const page = await this.loadPage(index);
+    if (this.destroyed || signal.aborted) return null;
     const base = page.getViewport({ scale: 1 });
     const [x, y, w, h] = rect.map(v => v / 65535);
     const scale = Math.min(4, (width * this.dpr) / Math.max(1, base.width * w));
@@ -429,14 +488,22 @@ export class PdfJsTileController {
     const context = canvas.getContext('2d', { alpha: false })!;
     context.fillStyle = '#ffffff';
     context.fillRect(0, 0, canvas.width, canvas.height);
-    await page.render({
-      canvas: null,
-      canvasContext: context,
-      viewport,
-      transform: [1, 0, 0, 1, -viewport.width * x, -viewport.height * y],
-      background: '#ffffff',
-    }).promise;
-    return canvas.toDataURL('image/png');
+    try {
+      await renderUntilAborted(
+        page.render({
+          canvas: null,
+          canvasContext: context,
+          viewport,
+          transform: [1, 0, 0, 1, -viewport.width * x, -viewport.height * y],
+          background: '#ffffff',
+        }),
+        signal,
+      );
+      return canvas.toDataURL('image/png');
+    } finally {
+      canvas.width = 0;
+      canvas.height = 0;
+    }
   }
 
   pageCount() {
@@ -817,6 +884,9 @@ export class PdfJsTileController {
     if (this.scrollFrame) cancelAnimationFrame(this.scrollFrame);
     if (this.resizeFrame) cancelAnimationFrame(this.resizeFrame);
     this.cancelPending();
+    this.scheduler.dispose();
+    for (const load of this.thumbnailLoads.values()) load.abort.abort();
+    this.thumbnailLoads.clear();
     for (const task of this.fallbackTasks.values()) task.cancel();
     this.fallbackTasks.clear();
     this.fallbackKeys.clear();
@@ -827,13 +897,11 @@ export class PdfJsTileController {
     await this.document.loadingTask.destroy();
   }
 
-  private lastInteractionReport = -Infinity;
+  /** The person scrolled, zoomed or panned: renders go one at a time until they pause, and
+   *  every workspace host's background work yields (throttled, user-busy.ts). */
   private reportInteraction() {
-    const now = performance.now();
-    if (isTauri() && now - this.lastInteractionReport >= 250) {
-      this.lastInteractionReport = now;
-      void invoke('processing_interaction').catch(() => undefined);
-    }
+    this.scheduler.markInteraction();
+    reportUserBusy();
   }
 
   private readonly onScroll = () => {
@@ -890,6 +958,7 @@ export class PdfJsTileController {
 
   private readonly onTouchMove = (event: TouchEvent) => {
     if (!this.gestureStart || event.touches.length !== 2) return;
+    this.reportInteraction();
     const [first, second] = [event.touches[0], event.touches[1]];
     const distance = Math.hypot(
       first.clientX - second.clientX,
@@ -926,6 +995,7 @@ export class PdfJsTileController {
   private readonly onPointerMove = (event: PointerEvent) => {
     if (!this.panStart || event.pointerId !== this.panStart.pointerId) return;
     event.preventDefault();
+    this.reportInteraction();
     this.scroll.scrollLeft =
       this.panStart.scrollLeft - (event.clientX - this.panStart.clientX);
     this.scroll.scrollTop =
@@ -1127,31 +1197,48 @@ export class PdfJsTileController {
     this.queue = specs.filter(spec => !this.cache.has(spec.key) && !this.pending.has(spec.key));
     this.evict();
     this.pump(revision);
-    this.warmFallbackWhenIdle();
     this.cleanOffscreenPages();
   }
 
+  /** Fills free render slots, best first: visible tiles (nearest the centre first), the
+   *  fallbacks of visible pages, reading mode's regions and the rail's thumbnails (once the
+   *  person pauses), then the overscan ring's tiles. */
   private pump(revision: number) {
-    while (
-      !this.destroyed &&
-      !this.suspended &&
-      this.activeRenders < MAX_CONCURRENT_RENDERS &&
-      this.queue.length > 0
-    ) {
-      const spec = this.queue.shift();
-      if (!spec || !this.desiredAll.has(spec.key) || this.cache.has(spec.key)) continue;
+    if (this.destroyed) return;
+    // A suspended reader draws no tiles, but regions and thumbnails asked of it still come.
+    if (this.suspended) return this.scheduler.pumpBackground(false);
+    this.startTiles(revision, true);
+    this.warmFallbackWhenIdle();
+    this.scheduler.pumpBackground(this.foregroundWaiting());
+    this.startTiles(revision, false);
+  }
+
+  private startTiles(revision: number, visibleOnly: boolean) {
+    while (!this.destroyed && !this.suspended && this.scheduler.hasSlot() && this.queue.length > 0) {
+      if (visibleOnly && !this.queue[0].visible) return;
+      const spec = this.queue.shift()!;
+      if (!this.desiredAll.has(spec.key) || this.cache.has(spec.key) || this.pending.has(spec.key)) continue;
       void this.render(spec, revision);
     }
+  }
+
+  /** Visible tiles still to start, or a visible page without its fallback. */
+  private foregroundWaiting() {
+    return this.queue.some(spec => spec.visible) || this.fallbackWanted() !== undefined;
+  }
+
+  private fallbackWanted() {
+    return [...this.currentVisiblePages].find(index => !this.pages[index]?.fallbackCanvas);
   }
 
   private async render(spec: TileSpec, revision: number) {
     const pageState = this.pages[spec.pageIndex];
     if (!pageState) return;
     if (!this.loadedPages.has(spec.pageIndex)) {
-      this.activeRenders += 1;
+      this.scheduler.begin();
       try { await this.loadPage(spec.pageIndex); }
       catch (error) { console.error("PDF page load failed", error); this.suspended = true; }
-      finally { this.activeRenders -= 1; if (!this.destroyed) this.replaceDemand(); }
+      finally { this.scheduler.end(); if (!this.destroyed) this.replaceDemand(); }
       return;
     }
     const canvas = document.createElement('canvas');
@@ -1170,7 +1257,7 @@ export class PdfJsTileController {
       background: '#ffffff',
     });
     this.pending.set(spec.key, { task, revision });
-    this.activeRenders += 1;
+    this.scheduler.begin();
     try {
       await task.promise;
       if (
@@ -1205,9 +1292,8 @@ export class PdfJsTileController {
       canvas.height = 0;
     } finally {
       if (this.pending.get(spec.key)?.revision === revision) this.pending.delete(spec.key);
-      this.activeRenders = Math.max(0, this.activeRenders - 1);
-      this.pump(this.revision);
-      this.warmFallbackWhenIdle();
+      // Starts what waits (tiles first, render-scheduler.ts).
+      this.scheduler.end();
       this.cleanOffscreenPages();
     }
   }
@@ -1284,28 +1370,32 @@ export class PdfJsTileController {
       this.suspended ||
       !page ||
       page.fallbackCanvas ||
-      this.fallbackTasks.has(pageIndex)
+      this.fallbackPages.has(pageIndex)
     ) {
       return;
     }
-    if (!this.loadedPages.has(pageIndex)) { await this.loadPage(pageIndex); if (this.destroyed || this.suspended) return; }
-    // About 0.35 MiB for an A4/Letter page: deliberately soft while scaled,
-    // but large enough that page structure remains recognizable during pinch.
-    const rasterWidth = 256;
-    const scale = rasterWidth / page.baseWidth;
-    const viewport = page.page.getViewport({ scale });
-    const canvas = document.createElement('canvas');
-    canvas.className = 'pdfjs-page-fallback';
-    canvas.width = Math.max(1, Math.ceil(viewport.width));
-    canvas.height = Math.max(1, Math.ceil(viewport.height));
-    const task = page.page.render({
-      canvas: null,
-      canvasContext: canvas.getContext('2d', { alpha: false })!,
-      viewport,
-      background: '#ffffff',
-    });
-    this.fallbackTasks.set(pageIndex, task);
+    // A render slot from here on, loading the page included (render-scheduler.ts).
+    this.fallbackPages.add(pageIndex);
+    this.scheduler.begin();
+    let canvas: HTMLCanvasElement | undefined;
     try {
+      if (!this.loadedPages.has(pageIndex)) { await this.loadPage(pageIndex); if (this.destroyed || this.suspended) return; }
+      // About 0.35 MiB for an A4/Letter page: deliberately soft while scaled,
+      // but large enough that page structure remains recognizable during pinch.
+      const rasterWidth = 256;
+      const scale = rasterWidth / page.baseWidth;
+      const viewport = page.page.getViewport({ scale });
+      canvas = document.createElement('canvas');
+      canvas.className = 'pdfjs-page-fallback';
+      canvas.width = Math.max(1, Math.ceil(viewport.width));
+      canvas.height = Math.max(1, Math.ceil(viewport.height));
+      const task = page.page.render({
+        canvas: null,
+        canvasContext: canvas.getContext('2d', { alpha: false })!,
+        viewport,
+        background: '#ffffff',
+      });
+      this.fallbackTasks.set(pageIndex, task);
       await task.promise;
       if (this.destroyed || this.suspended || page.fallbackCanvas) {
         canvas.width = 0;
@@ -1326,27 +1416,30 @@ export class PdfJsTileController {
       if ((error instanceof Error ? error.name : '') !== 'RenderingCancelledException') {
         console.warn('PDF.js fallback render failed', error);
       }
-      canvas.width = 0;
-      canvas.height = 0;
+      if (canvas) {
+        canvas.width = 0;
+        canvas.height = 0;
+      }
     } finally {
       this.fallbackTasks.delete(pageIndex);
-      this.warmFallbackWhenIdle();
+      this.fallbackPages.delete(pageIndex);
+      // Starts what waits, the next visible page's fallback among it.
+      this.scheduler.end();
     }
   }
 
+  /** One fallback at a time, for a visible page, once no visible tile waits for a slot. */
   private warmFallbackWhenIdle() {
     if (
       this.destroyed ||
       this.suspended ||
-      this.activeRenders > 0 ||
-      this.queue.length > 0 ||
-      this.fallbackTasks.size > 0
+      !this.scheduler.hasSlot() ||
+      this.queue.some(spec => spec.visible) ||
+      this.fallbackPages.size > 0
     ) {
       return;
     }
-    const pageIndex = [...this.currentVisiblePages].find(
-      index => !this.pages[index]?.fallbackCanvas,
-    );
+    const pageIndex = this.fallbackWanted();
     if (pageIndex !== undefined) void this.ensurePageFallback(pageIndex);
   }
 
@@ -1671,8 +1764,9 @@ export interface PdfReaderRail {
   position(): PdfReaderRailPosition;
   subscribe(listener: () => void): () => void;
   goTo(page: number, top?: number): void;
-  /** A small rendering of the page as a data URL, cached per document. */
-  preview(page: number): Promise<string | null>;
+  /** A small rendering of the page as a data URL, cached per document; drawn after the visible
+   *  page once the person pauses, and dropped (null) when `signal` aborts first. */
+  preview(page: number, signal?: AbortSignal): Promise<string | null>;
   openOutline(): void;
 }
 
@@ -1724,8 +1818,9 @@ export interface PdfReaderHandle {
   closePanel(): void;
   /** Scrolls `page` into view with `top` (a fraction down it) at the top. */
   goTo(page: number, top?: number): void;
-  /** Reading mode: a page region drawn as an image (`rect` [x, y, width, height] in 0–65535). */
-  renderRegion(page: number, rect: number[], width: number): Promise<string | null>;
+  /** Reading mode: a page region drawn as an image (`rect` [x, y, width, height] in 0–65535);
+   *  background work, dropped (null) when `signal` aborts first. */
+  renderRegion(page: number, rect: number[], width: number, signal?: AbortSignal): Promise<string | null>;
   /** Reading mode: a highlight on a text range the host located; its id. */
   addHighlightAt(range: TextRange, text: string, color: HighlightColor, comment?: string): string | undefined;
   /** Reading mode: a highlight's colour or comment changed; false when it is not here. */
@@ -2157,7 +2252,7 @@ function PdfJsBenchmarkApp({
       });
       controller.onVisiblePages(pages => {
         const demand = pages.flatMap(page => [page - 1, page, page + 1]);
-        void overlay.ensurePages(
+        void overlay.ensureVisiblePages(
           demand.filter(page => page >= 0 && page < documentProxy.numPages),
         );
       });
@@ -3005,7 +3100,7 @@ function PdfJsBenchmarkApp({
           top,
           bottom: top,
         }),
-      preview: page => controllerRef.current?.thumbnail(page) ?? Promise.resolve(null),
+      preview: (page, signal) => controllerRef.current?.thumbnail(page, signal) ?? Promise.resolve(null),
       openOutline: () => setActivePanel('outline'),
     };
   }, [activeSearchPage, annotations, ready, renderRail, searchMatches, toc]);
@@ -3108,7 +3203,7 @@ function PdfJsBenchmarkApp({
       closePanel: () => setActivePanel(null),
       goTo: (page, top = 0) =>
         controllerRef.current?.scrollToBounds(page, { left: 0, right: 0, top, bottom: top }),
-      renderRegion: (page, rect, width) => controllerRef.current?.renderRegion(page, rect, width) ?? Promise.resolve(null),
+      renderRegion: (page, rect, width, signal) => controllerRef.current?.renderRegion(page, rect, width, signal) ?? Promise.resolve(null),
       addHighlightAt: (range, text, color, comment) => {
         const documentId = documentIdRef.current;
         if (!documentId) return undefined;

@@ -36,12 +36,24 @@ Requests for one document are handled in order; tile renders may run on worker t
 out of order (match by `id`). So do a deck's `show.frame` and `show.previewFrame`: the PPTX command
 thread takes what the frame needs (the deck, the show's state) and a render worker draws it
 (`render::Job::Task`, priority `caret`, not cached), so the next click or edit doesn't wait for it. A newer `render.tile` for the same `(doc, page, scale, tx, ty)`
-supersedes a waiting one.
+supersedes a waiting one, and a newer `render.thumb` for the same `(doc, page)` (any size)
+supersedes a waiting thumbnail; the older request answers "Superseded".
+
+The DOCX back-end opens files off its command thread: `doc.open`/`doc.openBytes` read, parse
+and lay out the file on an opener thread of their own, and the command thread only adds the
+ready document, so requests for documents already open (typing) are answered meanwhile. An
+open may therefore answer after requests sent later; the new document's id exists only once it
+has answered. Opens still under way when the host closes are answered before it ends.
 
 Render scheduling follows Key's PDF pipeline: `render.tile`/`render.thumb` take `prio`
 (`caret`, `visible`, `prefetch`, `background`; thumbnails default to background); workers take
-the best waiting job and documents take turns within a priority. `render.cancel {doc, tiles?}`
-answers the waiting tiles named (all the document's without `tiles`) "Cancelled";
+the best waiting job and documents take turns within a priority. One worker is kept for
+`caret` and `visible` work, so prefetch and thumbnails never hold every worker; a worker
+drawing `background` work runs at macOS's utility QoS while it does. A job already running
+is never interrupted. `render.cancel {doc, tiles?, thumbs?}` answers the waiting jobs named
+"Cancelled" and returns `{cancelled: n}`: `tiles: [{page, scale, tx, ty}]` names tiles,
+`thumbs: [page, …]` thumbnails of those pages (`thumbs: true`: every waiting thumbnail of the
+document); with neither, every waiting job of the document goes, thumbnails included.
 `render.release {doc}` also drops its cached tiles (a tab put away). Both, and `render.stats`,
 are answered at once on the reader thread. The tile cache is one byte budget for all documents
 of every engine (64 MiB, `KEY_OFFICE_TILE_CACHE_MB` or `KEY_DOCX_TILE_CACHE_MB`), least recently used out first, trimmed to 16 MiB once

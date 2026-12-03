@@ -610,13 +610,16 @@ impl Store {
         icons::ensure_schema(&conn)?;
         plugin_data::on_open(&conn)?;
         // Once: sources the library already has with a title and authors but no identifier
-        // join the lookups, behind everything else.
-        if conn.query_row("SELECT 1 FROM meta WHERE key = 'titleLookupBackfill'", [], |_| Ok(())).optional().map_err(e)?.is_none() {
-            conn.execute(&format!("UPDATE sources SET enrich_status = 'backfill' WHERE enrich_status IS NULL AND {TITLE_LOOKUP}"), []).map_err(e)?;
-            conn.execute("INSERT OR REPLACE INTO meta(key, value) VALUES ('titleLookupBackfill', '1')", []).map_err(e)?;
+        // join the lookups, behind everything else. Only which sources those are is noted
+        // here (the last row id now); marking them is `maintain_after_open`'s, in batches, so
+        // a large library's window answers at once. A new library has none.
+        if conn.query_row("SELECT 1 FROM meta WHERE key IN ('titleLookupBackfill', 'titleLookupBackfillUpTo')", [], |_| Ok(())).optional().map_err(e)?.is_none() {
+            let last: Option<i64> = conn.query_row("SELECT max(rowid) FROM sources", [], |r| r.get(0)).map_err(e)?;
+            match last {
+                Some(last) => conn.execute("INSERT OR REPLACE INTO meta(key, value) VALUES ('titleLookupBackfillUpTo', ?1)", [last.to_string()]).map_err(e)?,
+                None => conn.execute("INSERT OR REPLACE INTO meta(key, value) VALUES ('titleLookupBackfill', '1')", []).map_err(e)?,
+            };
         }
-        // The change log only serves the duplicate index (duplicates.rs), which rebuilds when it lags further.
-        conn.execute("DELETE FROM source_key_changes WHERE seq <= (SELECT max(seq) FROM source_key_changes) - 20000", []).map_err(e)?;
         let readers = (0..READERS)
             .map(|_| {
                 let reader = Connection::open(root.join("key.db")).map_err(|error| format!("{error}: {}", root.join("key.db").display()))?;
@@ -651,8 +654,11 @@ impl Store {
         f(&db)
     }
 
+    /// A stored setting: a pure read, so on a reader (the sidebar's layout must not wait
+    /// behind an import holding the writer). Writes commit before they answer, so a reader
+    /// sees every `set_meta` that returned.
     pub fn meta(&self, key: &str) -> Result<Option<String>> {
-        self.db()?
+        self.read()?
             .query_row("SELECT value FROM meta WHERE key = ?", [key], |r| r.get(0))
             .optional()
             .map_err(e)
@@ -665,6 +671,49 @@ impl Store {
             )
             .map(|_| ())
             .map_err(e)
+    }
+
+    /// One-time and routine upkeep that `open` leaves for later, so the host answers before it
+    /// ran: the title-lookup backfill's marking, and trimming the duplicate index's change log.
+    /// Run once after open, on a background thread: each step is a short write with a pause
+    /// for user actions between (`yield_if_needed`), and a step cut short is redone next time.
+    /// Answers how many sources joined the lookups (the lookup worker wakes for them).
+    pub fn maintain_after_open(&self) -> Result<usize> {
+        const ROWS: i64 = 2000;
+        let mut marked = 0;
+        if let Some(last) = self.meta("titleLookupBackfillUpTo")?.and_then(|v| v.parse::<i64>().ok()) {
+            let mut after = 0;
+            while after < last {
+                let to = (after + ROWS).min(last);
+                marked += self
+                    .db()?
+                    .execute(&format!("UPDATE sources SET enrich_status = 'backfill' WHERE rowid > ?1 AND rowid <= ?2 AND enrich_status IS NULL AND {TITLE_LOOKUP}"), params![after, to])
+                    .map_err(e)?;
+                after = to;
+                priority::yield_if_needed();
+            }
+            let db = self.db()?;
+            let tx = db.unchecked_transaction().map_err(e)?;
+            tx.execute("INSERT OR REPLACE INTO meta(key, value) VALUES ('titleLookupBackfill', '1')", []).map_err(e)?;
+            tx.execute("DELETE FROM meta WHERE key = 'titleLookupBackfillUpTo'", []).map_err(e)?;
+            tx.commit().map_err(e)?;
+        }
+        // The change log only serves the duplicate index (duplicates.rs), which rebuilds when
+        // it lags further: the oldest rows past the last 20,000 go, a batch at a time.
+        let keep_from: Option<i64> = self.read()?.query_row("SELECT max(seq) - 20000 FROM source_key_changes", [], |r| r.get(0)).map_err(e)?;
+        if let Some(keep_from) = keep_from {
+            loop {
+                let gone = self
+                    .db()?
+                    .execute("DELETE FROM source_key_changes WHERE seq IN (SELECT seq FROM source_key_changes WHERE seq <= ?1 ORDER BY seq LIMIT ?2)", params![keep_from, ROWS * 5])
+                    .map_err(e)?;
+                if gone == 0 {
+                    break;
+                }
+                priority::yield_if_needed();
+            }
+        }
+        Ok(marked)
     }
 
     // ── Sources ─────────────────────────────────────────────
@@ -690,15 +739,34 @@ impl Store {
         self.source(&id)?.ok_or_else(|| "Source was not saved".into())
     }
 
-    /// Inserts many sources in one transaction (used by importers). Returns ids in input order.
+    /// Inserts or updates many sources (importers, Inbox adds). Returns ids in input order.
+    ///
+    /// Written `WRITE_BATCH` at a time, each batch its own transaction with a pause for user
+    /// actions between (`yield_if_needed`), so a click never waits for a whole import. An
+    /// input with an `origin` and `originKey` updates the source that has them, including one
+    /// an earlier batch of the same call wrote (committed by then), so the call stays
+    /// idempotent. A call cut short (a crash) keeps the batches it committed: importers redo
+    /// by origin key (EndNote, Zotero) or by their duplicate check (BibTeX, the Inbox), and an
+    /// import's journal entry is written after its last batch.
     pub fn insert_sources(&self, inputs: Vec<SourceInput>) -> Result<Vec<String>> {
+        let mut ids = Vec::with_capacity(inputs.len());
+        for (batch, list) in inputs.chunks(WRITE_BATCH).enumerate() {
+            if batch > 0 {
+                priority::yield_if_needed();
+            }
+            ids.extend(self.insert_sources_batch(list)?);
+        }
+        Ok(ids)
+    }
+
+    fn insert_sources_batch(&self, inputs: &[SourceInput]) -> Result<Vec<String>> {
         let db = self.db()?;
         let tx = db.unchecked_transaction().map_err(e)?;
         let now = now_ms();
-        // People new to the library get their merge suggestions once, at the end.
+        // People new to the library get their merge suggestions once per batch, at its end.
         let ids = graph::with_batched_suggestions(&tx, || {
         let mut ids = Vec::with_capacity(inputs.len());
-        for input in &inputs {
+        for input in inputs {
             let existing: Option<String> = match (&input.origin, &input.origin_key) {
                 (Some(origin), Some(key)) => tx
                     .query_row(
@@ -797,7 +865,7 @@ impl Store {
     }
 
     pub fn source_by_hash(&self, hash: &str) -> Result<Option<Source>> {
-        let db = self.db()?;
+        let db = self.read()?;
         db.query_row(
             &format!("{} WHERE s.file_hash = ?1 OR s.id = ?1 ORDER BY s.trashed_at IS NOT NULL LIMIT 1", select_sources()),
             [hash],
@@ -1189,11 +1257,45 @@ impl Store {
         tx.commit().map_err(e)
     }
 
-    /// Fills the keyword index's stems for passages written before them, `batch` at a time
-    /// (stem.rs); true once every passage has its stems.
+    /// Fills the keyword index's stems for sources and passages written before them (or under
+    /// another stemmer version), up to `batch` rows per call (stem.rs); true once all have them.
+    ///
+    /// Rows are read on a reader and stemmed (language detection included) outside any write;
+    /// only the finished stems are written, `WRITE_BATCH` rows per transaction with a pause
+    /// for user actions between (`yield_if_needed`). The cursor is stored with each write, so
+    /// a rebuild cut short (the app quits) goes on where it stopped.
     pub fn backfill_stems(&self, batch: usize) -> Result<bool> {
-        let db = self.db()?;
-        stem::backfill(&db, batch)
+        let mut left = batch.max(1);
+        let mut first = true;
+        loop {
+            if !first {
+                priority::yield_if_needed();
+            }
+            first = false;
+            let phase = stem::phase(&*self.read()?)?;
+            match phase {
+                stem::Phase::Done => return Ok(true),
+                stem::Phase::Start => stem::start(&*self.db()?)?,
+                stem::Phase::Sources(after) => {
+                    let rows = stem::stem_sources(&*self.read()?, after, WRITE_BATCH)?;
+                    stem::write_sources(&*self.db()?, &rows, rows.len() < WRITE_BATCH, after)?;
+                    left = left.saturating_sub(rows.len().max(1));
+                }
+                stem::Phase::Chunks(after) => {
+                    let take = WRITE_BATCH.min(left);
+                    let rows = stem::stem_chunks(&*self.read()?, after, take)?;
+                    let done = rows.len() < take;
+                    stem::write_chunks(&*self.db()?, &rows, done, after)?;
+                    if done {
+                        return Ok(true);
+                    }
+                    left = left.saturating_sub(rows.len());
+                }
+            }
+            if left == 0 {
+                return Ok(false);
+            }
+        }
     }
 
     /// Notes edited since their passages were cut (or never cut, like imported ones).

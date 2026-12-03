@@ -1224,3 +1224,150 @@ fn a_finished_analysis_is_carried_to_another_library_once() {
     assert_eq!(carried.chunks[1].rects, vec![[1, 2, 3, 4]]);
     assert!(store.take_carried_analysis("h1").unwrap().is_none());
 }
+
+/// While a user action runs, a large import pauses between its batches; each batch commits on
+/// its own, so the writer is free between them. Ids come back in input order, and an origin
+/// key a later batch repeats updates the source an earlier batch wrote.
+#[test]
+fn large_imports_commit_in_batches_and_pause_for_user_actions() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    let n = WRITE_BATCH * 2 + 7;
+    let inputs: Vec<SourceInput> = (0..n)
+        .map(|i| {
+            let key = if i == n - 1 { 0 } else { i };
+            input(json!({"kind": "reference", "title": format!("Imported {i}"), "creators": [{"family": format!("Author{}", i % 13)}], "origin": "test", "originKey": format!("K{key}")}))
+        })
+        .collect();
+    let action = priority::begin(priority::Class::Interactive);
+    let importer = store.clone();
+    let (ready, started) = std::sync::mpsc::channel();
+    let worker = std::thread::spawn(move || {
+        priority::set_thread_class(priority::Class::Background);
+        ready.send(()).unwrap();
+        importer.insert_sources(inputs).unwrap()
+    });
+    started.recv().unwrap();
+    let count = || -> i64 { store.read().unwrap().query_row("SELECT count(*) FROM sources", [], |r| r.get(0)).unwrap() };
+    let mut partial = None;
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+    while partial.is_none() && !worker.is_finished() && std::time::Instant::now() < deadline {
+        let now = count();
+        if now > 0 && now < (n - 1) as i64 {
+            partial = Some(now);
+            // The writer is free while the import pauses: a user's write goes through now.
+            store.set_meta("test.between", "1").unwrap();
+        }
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+    drop(action);
+    let ids = worker.join().unwrap();
+    assert_eq!(partial.map(|p| p % WRITE_BATCH as i64), Some(0), "a whole batch committed while the rest waited: {partial:?}");
+    assert_eq!(ids.len(), n);
+    assert_eq!(ids[n - 1], ids[0], "the repeated origin key updated the first batch's source");
+    assert_eq!(ids.iter().collect::<std::collections::HashSet<_>>().len(), n - 1);
+    assert_eq!(count(), (n - 1) as i64);
+    for (i, id) in ids.iter().enumerate().skip(1).take(n - 2) {
+        assert_eq!(store.source(id).unwrap().unwrap().title(), format!("Imported {i}"));
+    }
+    assert_eq!(store.source(&ids[0]).unwrap().unwrap().title(), format!("Imported {}", n - 1));
+    // Again: idempotent by origin key, same ids in the same order.
+    let again: Vec<SourceInput> = (0..n - 1).map(|i| input(json!({"kind": "reference", "title": format!("Imported {i}"), "origin": "test", "originKey": format!("K{i}")}))).collect();
+    assert_eq!(store.insert_sources(again).unwrap(), ids[..n - 1].to_vec());
+    assert_eq!(count(), (n - 1) as i64);
+}
+
+/// Rebuilding the stems (a new stemmer version) is resumable: sources first, then passages,
+/// a short write at a time, and what was edited meanwhile keeps the stems its edit wrote.
+#[test]
+fn the_stem_rebuild_runs_in_short_resumable_steps() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    let a = store.insert_source(input(json!({"kind": "pdf", "title": "Predicting outcomes", "language": "en"}))).unwrap();
+    let chunks: Vec<ChunkInput> = (0..WRITE_BATCH + 50).map(|i| ChunkInput { text: format!("predictions number {i}"), ..Default::default() }).collect();
+    store.replace_chunks(&a.id, &chunks).unwrap();
+    let hits = |store: &Store, text: &str| store.search(&SearchQuery { text: text.into(), ..Default::default() }, None).unwrap().hits.len();
+    assert_eq!(hits(&store, "predicted"), 1);
+    // An older version's stems: the rebuild starts over.
+    store.set_meta("stemIndex", "0").unwrap();
+    assert!(!store.backfill_stems(1).unwrap(), "one call does a bounded share");
+    assert_eq!(stem::phase(&store.read().unwrap()).unwrap(), stem::Phase::Chunks(0), "sources first, cleared at once");
+    assert!(!store.backfill_stems(WRITE_BATCH).unwrap());
+    let stemmed: i64 = store.read().unwrap().query_row("SELECT max(id) FROM chunks WHERE id <= (SELECT min(id) FROM chunks) + ?", [WRITE_BATCH as i64 - 1], |r| r.get(0)).unwrap();
+    assert_eq!(stem::phase(&store.read().unwrap()).unwrap(), stem::Phase::Chunks(stemmed));
+    // A store opened again goes on where it stopped.
+    drop(store);
+    let store = Store::open(dir.path()).unwrap();
+    assert!(store.backfill_stems(10_000).unwrap());
+    assert_eq!(stem::phase(&store.read().unwrap()).unwrap(), stem::Phase::Done);
+    assert_eq!(hits(&store, "predicted"), 1);
+    let stems: i64 = store.read().unwrap().query_row("SELECT count(*) FROM chunks_stem WHERE chunks_stem MATCH 'predict'", [], |r| r.get(0)).unwrap();
+    assert_eq!(stems, (WRITE_BATCH + 50) as i64);
+    // Passages rewritten between the rebuild's read and its write keep the stems their own
+    // write gave them: the stale ones are not written.
+    let rows = stem::stem_chunks(&store.read().unwrap(), 0, 10).unwrap();
+    assert_eq!(rows.len(), 10);
+    store.replace_chunks(&a.id, &[ChunkInput { text: "entirely different words".into(), ..Default::default() }]).unwrap();
+    stem::write_chunks(&store.db().unwrap(), &rows, true, 0).unwrap();
+    let stale: i64 = store.read().unwrap().query_row("SELECT count(*) FROM chunks_stem WHERE chunks_stem MATCH 'predict'", [], |r| r.get(0)).unwrap();
+    assert_eq!(stale, 0);
+    assert_eq!(hits(&store, "different"), 1);
+}
+
+/// A large library (50,000 sources with titles and authors but no identifier, and 100,000
+/// rows of the duplicate index's change log) from before the one-time title-lookup backfill,
+/// opened again: prints how long `Store::open` takes (`--nocapture`).
+#[test]
+fn opening_a_large_library_measured() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    let started = std::time::Instant::now();
+    store
+        .plugin_tables(|db| {
+            db.execute_batch(
+                "BEGIN;
+                 WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 50000)
+                 INSERT INTO sources(id, kind, title, creators, added_at, updated_at)
+                 SELECT printf('s%06d', i), 'reference', printf('A synthetic source about topic %d', i), '[{\"family\":\"Doe\",\"given\":\"Jane\"}]', i, i FROM n;
+                 WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 100000)
+                 INSERT INTO source_key_changes(source_id) SELECT printf('s%06d', 1 + i % 50000) FROM n;
+                 DELETE FROM meta WHERE key = 'titleLookupBackfill';
+                 COMMIT;",
+            )
+            .map_err(e)
+        })
+        .unwrap();
+    eprintln!("filled 50,000 sources in {:?}", started.elapsed());
+    drop(store);
+    let started = std::time::Instant::now();
+    let store = Store::open(dir.path()).unwrap();
+    eprintln!("Store::open on 50,000 sources: {:?}", started.elapsed());
+    let counts = |store: &Store| -> (i64, i64) {
+        let db = store.read().unwrap();
+        let queued = db.query_row("SELECT count(*) FROM sources WHERE enrich_status = 'backfill'", [], |r| r.get(0)).unwrap();
+        let log = db.query_row("SELECT count(*) FROM source_key_changes", [], |r| r.get(0)).unwrap();
+        (queued, log)
+    };
+    // Open leaves the marking and the log's trim to the upkeep after it.
+    let (queued, log) = counts(&store);
+    assert_eq!(queued, 0);
+    assert!(log > 100_000, "{log}");
+    // A source added before the upkeep ran is not one the library had: it is not marked.
+    let later = store.insert_source(input(json!({"kind": "reference", "title": "A source added after opening", "creators": [{"family": "Roe"}]}))).unwrap();
+    let started = std::time::Instant::now();
+    assert_eq!(store.maintain_after_open().unwrap(), 50_000);
+    eprintln!("maintain_after_open (in the background): {:?}", started.elapsed());
+    let (queued, log) = counts(&store);
+    assert_eq!(queued, 50_000);
+    assert!(log <= 20_001, "{log}");
+    assert_ne!(store.source(&later.id).unwrap().unwrap().field("enrichStatus"), Some("backfill"));
+    assert_eq!(store.meta("titleLookupBackfill").unwrap().as_deref(), Some("1"));
+    assert_eq!(store.meta("titleLookupBackfillUpTo").unwrap(), None);
+    // Done once: nothing more to mark.
+    assert_eq!(store.maintain_after_open().unwrap(), 0);
+    drop(store);
+    let started = std::time::Instant::now();
+    let store = Store::open(dir.path()).unwrap();
+    eprintln!("Store::open again (nothing pending): {:?}", started.elapsed());
+    assert_eq!(store.meta("titleLookupBackfillUpTo").unwrap(), None);
+}

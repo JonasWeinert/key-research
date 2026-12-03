@@ -7,7 +7,13 @@
 // (KEY_WEB_OPENALEX_URL, KEY_WEB_S2_URL, KEY_WEB_SERPAPI_URL), for tests and smokes. Only then,
 // and only for a loopback address, does a request leave the safe client: a plain HTTP/1.0
 // GET to that port.
-use key_safe_http::{CancellationToken, ContentTypePolicy, ContentTypeRule, ExactHostAllowlist, HttpError, HttpLimits, HttpMethod, HttpPolicy, HttpRequest, RateLimit, SafeHttpClient, SchemePolicy};
+//
+// UX first: requests share one safe client per purpose (JSON, XML, PDF, feeds) and host, so
+// connections are reused and the limits hold across callers; OpenAlex, Crossref and Semantic
+// Scholar requests pass their host's gate in key-safe-http, where the person's searches and
+// lookups go ahead of background work. A request runs at its thread's network priority; a
+// thread that set none (a search the person typed) runs at high priority.
+use key_safe_http::{CancellationToken, ContentTypePolicy, ContentTypeRule, ExactHostAllowlist, HttpError, HttpLimits, HttpMethod, HttpPolicy, HttpRequest, Priority, RateLimit, SafeHttpClient, SchemePolicy, explicit_priority, with_priority};
 use serde_json::Value as Json;
 use std::{
     collections::HashMap,
@@ -93,7 +99,12 @@ pub fn send(base: &Base, url: &Url, headers: &[(&str, &str)], cancel: &Cancellat
     if base.overridden && is_loopback(url) {
         return loopback_get(url, headers, cancel);
     }
-    safe_get(url, headers, cancel)
+    with_priority(priority(), || safe_get(url, headers, cancel))
+}
+
+/// The thread's network priority, else high (web search is something the person typed).
+pub(crate) fn priority() -> Priority {
+    explicit_priority().unwrap_or(Priority::High)
 }
 
 /// One POST of a JSON body, through the safe client (or to a test's loopback mock).
@@ -104,7 +115,7 @@ pub fn send_post(base: &Base, url: &Url, headers: &[(&str, &str)], body: &[u8], 
     if base.overridden && is_loopback(url) {
         return loopback_request("POST", url, headers, Some(body), cancel);
     }
-    safe_request(HttpMethod::Post, url, headers, Some(body), cancel)
+    with_priority(priority(), || safe_request(HttpMethod::Post, url, headers, Some(body), cancel))
 }
 
 pub(crate) fn is_loopback(url: &Url) -> bool {
@@ -142,12 +153,17 @@ fn safe_request(method: HttpMethod, url: &Url, headers: &[(&str, &str)], body: O
     } else {
         ContentTypePolicy::json()
     };
+    // One shared client per kind and host (`purpose`): a few requests at once, a burst
+    // allowance well above what the APIs' gates let through, and a short queue instead of an
+    // error when it is busy.
+    let purpose = if pdf { "web-search.pdf" } else if accept.contains("xml") { "web-search.xml" } else { "web-search.json" };
     let limits = HttpLimits {
         max_response_bytes: if pdf { MAX_PDF_BYTES } else { MAX_BYTES },
         max_redirects: if pdf { 8 } else { 3 },
-        max_concurrent: 1,
+        max_concurrent: 6,
         request_timeout: if pdf { Duration::from_secs(60) } else { TIMEOUT },
-        rate: RateLimit::new(30, Duration::from_secs(60)).map_err(failed)?,
+        rate: RateLimit::new(if pdf { 120 } else { 600 }, Duration::from_secs(60)).map_err(failed)?,
+        queue_timeout: TIMEOUT,
         ..HttpLimits::default()
     };
     let mut hosts = vec![host.to_string()];
@@ -164,7 +180,7 @@ fn safe_request(method: HttpMethod, url: &Url, headers: &[(&str, &str)], body: O
         if let Some(body) = body {
             request = request.with_header("content-type", "application/json").and_then(|r| r.with_body(body.to_vec())).map_err(failed)?;
         }
-        match SafeHttpClient::new(policy).execute(request, cancel) {
+        match SafeHttpClient::shared(purpose, policy).execute(request, cancel) {
             Ok(response) => break response,
             // A PDF link redirected to another public host (a publisher's CDN, a repository):
             // that host is allowed too and the request starts again, a few times at most.
@@ -199,9 +215,10 @@ pub fn feed_get(url: &Url, headers: &[(&str, &str)], cancel: &CancellationToken)
     let limits = HttpLimits {
         max_response_bytes: MAX_BYTES,
         max_redirects: 5,
-        max_concurrent: 1,
+        max_concurrent: 4,
         request_timeout: TIMEOUT,
-        rate: RateLimit::new(30, Duration::from_secs(60)).map_err(failed)?,
+        rate: RateLimit::new(60, Duration::from_secs(60)).map_err(failed)?,
+        queue_timeout: TIMEOUT,
         ..HttpLimits::default()
     };
     let mut hosts = vec![host.to_string()];
@@ -214,7 +231,7 @@ pub fn feed_get(url: &Url, headers: &[(&str, &str)], cancel: &CancellationToken)
         for (name, value) in headers {
             request = request.with_header(*name, *value).map_err(failed)?;
         }
-        match SafeHttpClient::new(policy).execute(request, cancel) {
+        match SafeHttpClient::shared("web-search.feed", policy).execute(request, cancel) {
             Ok(response) => break response,
             Err(HttpError::HostDenied(next)) if hosts.len() < 4 && !hosts.contains(&next) => hosts.push(next),
             Err(error) => return Err(failed(error)),
@@ -651,6 +668,13 @@ mod tests {
         assert_eq!((plain.status, plain.body.as_slice(), plain.retry_after()), (200, &b"{\"a\":1}"[..], Some(Duration::from_secs(2))));
         let chunked = parse_http(b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n3\r\n{\"a\r\n4\r\n\":1}\r\n0\r\n\r\n").unwrap();
         assert_eq!(chunked.body, b"{\"a\":1}");
+    }
+
+    #[test]
+    fn web_search_runs_at_high_priority_unless_its_caller_said() {
+        assert_eq!(priority(), Priority::High);
+        assert_eq!(with_priority(Priority::Background, priority), Priority::Background);
+        assert_eq!(with_priority(Priority::Interactive, priority), Priority::Interactive);
     }
 
     #[test]

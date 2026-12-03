@@ -20,11 +20,13 @@
 // passages of the sections it touched.
 mod chunk;
 mod layout;
+mod loader;
 mod note;
 use key_reflow::html_align;
 pub use chunk::{PageText, TextChar, chunk_pages, page_lines};
 pub use layout::{Layout, LayoutBlock, LayoutPage, LayoutSentence, chunk_layout};
 pub use key_store::note_links::{note_links, parse_href};
+pub use loader::{Loader, wait_for_turn};
 pub use note::chunk_note;
 
 use key_embed::{Embedder, ModelDir};
@@ -66,6 +68,19 @@ pub fn checkpoint() {
     priority::yield_if_needed();
 }
 
+/// The longest a user action (not reading) holds one bulk embedding batch back.
+const BULK_PRESSURE_WAIT: Duration = Duration::from_secs(2);
+/// How long indexing waits for the search model to come up before going on without vectors
+/// (they are back-filled once it is there).
+const MODEL_WAIT: Duration = Duration::from_secs(120);
+
+/// Bulk embedding's turn, before every batch it sends: none while the person scrolls, zooms
+/// or types (the host's reading signal: the scheduler opens one-second slices in a long
+/// scroll, so bulk work never starves), and briefly while a user action runs.
+fn bulk_turn() {
+    wait_for_turn(priority::reading, || priority::pressure_above(Class::Background), BULK_PRESSURE_WAIT, Duration::from_millis(20));
+}
+
 /// Page text for a PDF on disk. Implemented by the host, which owns PDFium.
 /// `progress(done, total)` is called as pages are read.
 pub trait PdfText: Send + Sync + 'static {
@@ -79,6 +94,12 @@ pub trait PdfText: Send + Sync + 'static {
     /// "layout" reads the page geometry, "layout-model" runs the layout model.
     fn layout_with_progress(&self, path: &Path, hash: &str, model: bool, _progress: &dyn Fn(&str, usize, usize)) -> Result<Option<Layout>> {
         self.layout(path, hash, model)
+    }
+    /// `layout_with_progress` for a job whose class can change while it runs: `class` says what
+    /// it is now (the person opened another document: the analysis becomes background work,
+    /// lowered and frozen while they read, without losing what it has done).
+    fn layout_with_class(&self, path: &Path, hash: &str, model: bool, progress: &dyn Fn(&str, usize, usize), _class: &(dyn Fn() -> Class + Sync)) -> Result<Option<Layout>> {
+        self.layout_with_progress(path, hash, model, progress)
     }
     /// The document information and the text of the first pages and the last, for
     /// identifying an added PDF. `None` when the host cannot read them.
@@ -255,7 +276,10 @@ struct Signal {
 pub struct Indexer {
     store: Store,
     models: ModelDir,
-    embedder: Arc<Mutex<Option<Arc<Embedder>>>>,
+    /// The search model, loaded on a thread of its own (searches never wait for it).
+    embedder: Arc<Loader<Embedder>>,
+    /// A thread is bringing a lost search server back.
+    reconnecting: Arc<AtomicBool>,
     signal: Arc<Signal>,
     paused: Arc<AtomicBool>,
     /// Held by the host's power policy: only prioritised sources are indexed.
@@ -288,6 +312,7 @@ impl Indexer {
             store,
             models,
             embedder: Arc::default(),
+            reconnecting: Arc::default(),
             signal: Arc::default(),
             paused: Arc::default(),
             held: Arc::default(),
@@ -508,18 +533,33 @@ impl Indexer {
     fn priority_of(&self, id: &str) -> Option<Priority> {
         self.priorities.lock().ok()?.get(id).map(|(p, _)| *p)
     }
+
+    /// The class `id`'s work runs at now: foreground while it is the document the person opened
+    /// last (or selected last, with nothing opened since), visible while its row is on screen,
+    /// else background: they moved on, so its analysis and vectors give way like bulk work.
+    pub fn current_class(&self, id: &str) -> Class {
+        let Ok(wanted) = self.priorities.lock() else { return Class::Background };
+        let Some(&(priority, at)) = wanted.get(id).filter(|(p, at)| at.elapsed() <= p.lifetime()) else { return Class::Background };
+        let overtaken = |by: &[Priority]| {
+            wanted.iter().any(|(other, (p, t))| other != id && !other.starts_with(FILE_PREFIX) && *t > at && by.contains(p) && t.elapsed() <= p.lifetime())
+        };
+        match priority {
+            Priority::Opened if overtaken(&[Priority::Opened]) => Class::Background,
+            Priority::Selected if overtaken(&[Priority::Opened, Priority::Selected]) => Class::Background,
+            priority => job_class(Some(priority)),
+        }
+    }
     pub fn model_status(&self) -> key_embed::ModelStatus {
         self.models.status()
     }
 
     /// Stops the search model (its files were removed); it starts again when next needed.
     pub fn unload_embedder(&self) {
-        if let Ok(mut slot) = self.embedder.lock() {
-            *slot = None;
-        }
+        self.embedder.clear();
     }
 
-    /// The loaded embedder, loading it once the files exist.
+    /// The loaded embedder, or `None` at once while it is not there yet: its loading starts
+    /// (once the files exist) on a thread of its own, and the indexer wakes when it is ready.
     pub fn embedder(&self) -> Option<Arc<Embedder>> {
         if !self.embeddings.load(Ordering::SeqCst) {
             return None;
@@ -534,14 +574,15 @@ impl Indexer {
             })));
             return None;
         }
-        let mut slot = self.embedder.lock().ok()?;
-        if slot.is_none() {
-            match Embedder::load(&self.models) {
-                Ok(embedder) => *slot = Some(Arc::new(embedder)),
-                Err(error) => eprintln!("Key search model: {error}"),
-            }
-        }
-        slot.clone()
+        let models = self.models.clone();
+        let signal = self.clone();
+        self.embedder.get_or_start(move || Embedder::load(&models), move || signal.wake())
+    }
+
+    /// The embedder for indexing, which can wait for it to come up (up to `MODEL_WAIT`, on a
+    /// condition variable: a search asking meanwhile is answered at once).
+    fn indexing_embedder(&self) -> Option<Arc<Embedder>> {
+        self.embedder().or_else(|| self.embedder.wait(MODEL_WAIT))
     }
 
     /// Cuts a note into passages and records its links. Unchanged passages keep their
@@ -597,8 +638,31 @@ impl Indexer {
         !files.is_empty()
     }
 
+    /// A person's query as a vector, or `None` at once when the model is not ready and after
+    /// `key_embed::QUERY_TIMEOUT` when the server is slow: the search then goes by keywords,
+    /// and the next one has vectors again.
     pub fn embed_query(&self, text: &str) -> Option<Vec<f32>> {
-        self.embedder()?.embed_query(text).ok()
+        let embedder = self.embedder()?;
+        match embedder.embed_query_within(text, key_embed::QUERY_TIMEOUT) {
+            Ok(vector) => Some(vector),
+            Err(_) => {
+                // The server may have gone (it exits with the host that started it): bring it
+                // back on a thread of its own, once.
+                if !self.reconnecting.swap(true, Ordering::SeqCst) {
+                    let flag = self.reconnecting.clone();
+                    let spawned = thread::Builder::new().name("key-search-model".into()).spawn(move || {
+                        if let Err(error) = embedder.reconnect() {
+                            eprintln!("Key search model: {error}");
+                        }
+                        flag.store(false, Ordering::SeqCst);
+                    });
+                    if spawned.is_err() {
+                        self.reconnecting.store(false, Ordering::SeqCst);
+                    }
+                }
+                None
+            }
+        }
     }
 
     fn wait(&self, timeout: Duration) {
@@ -612,10 +676,7 @@ impl Indexer {
     fn run(self, pdf: Arc<dyn PdfText>) {
         // A model already on disk starts now, so the first search does not wait for it.
         if self.embeddings.load(Ordering::SeqCst) && self.models.is_ready() {
-            let signal = self.clone();
-            thread::spawn(move || {
-                let _ = signal.embedder();
-            });
+            let _ = self.embedder();
         }
         // Two stages: extraction of the next documents overlaps embedding of the current one.
         let (sender, receiver) = mpsc::sync_channel::<Prepared>(2);
@@ -664,7 +725,7 @@ impl Indexer {
                         *live = Live::default();
                     }
                     // The bulk embedding server goes once it has been idle a minute.
-                    if let Some(embedder) = self.embedder.lock().ok().and_then(|e| e.clone()) {
+                    if let Some(embedder) = self.embedder.get() {
                         embedder.stop_bulk_server_if_idle(Duration::from_secs(60));
                     }
                     // Idle: older PDFs are identified in the background, one at a time with
@@ -751,13 +812,13 @@ impl Indexer {
 
     /// Embeds up to one batch of chunks that were indexed before the model was ready.
     fn backfill_vectors(&self) -> bool {
-        let Some(embedder) = self.embedder() else { return false };
+        let Some(embedder) = self.indexing_embedder() else { return false };
         let Ok(rows) = self.store.chunks_without_vectors(64) else { return false };
         if rows.is_empty() {
             return false;
         }
         let items: Vec<(&str, &str)> = rows.iter().map(|(_, title, text)| (title.as_str(), text.as_str())).collect();
-        match embedder.embed_bulk(&items) {
+        match embedder.embed_bulk_gated(&items, &bulk_turn) {
             Ok(vectors) => {
                 let pairs: Vec<(i64, Vec<f32>)> = rows.iter().map(|(id, _, _)| *id).zip(vectors).collect();
                 self.store.set_chunk_vectors(&pairs).is_ok()
@@ -828,6 +889,7 @@ impl Indexer {
                 self.set_reading(Some(Job { stage: "analysing".into(), ..job.clone() }));
                 let model = self.layout_model();
                 let steps = if model { 2 } else { 1 };
+                let class = || self.current_class(id);
                 let progress = |phase: &str, done: usize, total: usize| {
                     // The layout model runs first (its memory is freed before the pages are read).
                     let step = if phase == "layout-model" || steps == 1 { 1 } else { 2 };
@@ -841,7 +903,7 @@ impl Indexer {
                         ..job.clone()
                     }))
                 };
-                match pdf.layout_with_progress(&path, &hash, model, &progress) {
+                match pdf.layout_with_class(&path, &hash, model, &progress, &class) {
                     Ok(layout) => analysed = layout,
                     Err(error) => eprintln!("Key layout analysis for {id} fell back to PDF text: {error}"),
                 }
@@ -1073,17 +1135,19 @@ impl Indexer {
             priority: self.priority_of(&prepared.id),
             ..Default::default()
         };
-        if let Some(embedder) = self.embedder().filter(|_| total > 0) {
+        if let Some(embedder) = (total > 0).then(|| self.indexing_embedder()).flatten() {
             if let Ok(mut live) = self.live.lock() {
                 live.embedding = Some(job.clone());
             }
             let mut done = 0;
-            let class = job_class(job.priority);
             for batch in prepared.chunks.chunks_mut(32) {
+                // Looked at per batch: a document the person opens meanwhile goes first, one
+                // they moved on from becomes bulk work.
+                let class = self.current_class(&prepared.id);
                 priority::with_class(class, priority::yield_if_needed);
                 let items: Vec<(&str, &str)> = batch.iter().map(|c| (prepared.title.as_str(), c.text.as_str())).collect();
-                // Background documents ask the shared server at background priority.
-                let vectors = if class == Class::Background { embedder.embed_bulk(&items)? } else { embedder.embed_documents(&items)? };
+                // Background documents go to the bulk server, and wait while the person reads.
+                let vectors = if class >= Class::Background { embedder.embed_bulk_gated(&items, &bulk_turn)? } else { embedder.embed_documents(&items)? };
                 for (chunk, vector) in batch.iter_mut().zip(vectors) {
                     chunk.embedding = Some(vector);
                 }
@@ -1283,6 +1347,7 @@ mod tests {
             store: store.clone(),
             models: ModelDir::new(models),
             embedder: Arc::default(),
+            reconnecting: Arc::default(),
             signal: Arc::default(),
             paused: Arc::default(),
             held: Arc::default(),
@@ -1319,6 +1384,61 @@ mod tests {
         assert!(!indexer.claim(&opened));
         assert_eq!(job_class(indexer.priority_of(&opened)), Class::Foreground);
         assert_eq!(job_class(indexer.priority_of(&bulk)), Class::Background);
+    }
+
+    #[test]
+    fn an_opened_documents_work_becomes_background_once_the_person_moves_on() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let indexer = idle(&store, dir.path());
+        let ids = |id: &str| vec![id.to_string()];
+        indexer.prioritize(&ids("a"), Priority::Opened);
+        assert_eq!(indexer.current_class("a"), Class::Foreground);
+        assert_eq!(indexer.current_class("never-asked"), Class::Background);
+        // Selecting rows in the library does not take the open document's place…
+        thread::sleep(Duration::from_millis(2));
+        indexer.prioritize(&ids("s"), Priority::Selected);
+        assert_eq!(indexer.current_class("a"), Class::Foreground);
+        assert_eq!(indexer.current_class("s"), Class::Foreground);
+        indexer.prioritize(&ids("v"), Priority::Visible);
+        assert_eq!(indexer.current_class("v"), Class::Visible);
+        // …opening another one does: the first one's analysis and vectors give way.
+        thread::sleep(Duration::from_millis(2));
+        indexer.prioritize(&ids("b"), Priority::Opened);
+        assert_eq!(indexer.current_class("a"), Class::Background);
+        assert_eq!(indexer.current_class("s"), Class::Background);
+        assert_eq!(indexer.current_class("b"), Class::Foreground);
+        // Opened again, it goes first again.
+        thread::sleep(Duration::from_millis(2));
+        indexer.prioritize(&ids("a"), Priority::Opened);
+        assert_eq!(indexer.current_class("a"), Class::Foreground);
+        assert_eq!(indexer.current_class("b"), Class::Background);
+    }
+
+    #[test]
+    fn a_running_layout_follows_the_documents_class() {
+        // A layout reader that asks for the class as a host's polling loop does.
+        struct Watching(std::sync::Mutex<Vec<Class>>);
+        impl PdfText for Watching {
+            fn pages(&self, _: &Path, _: &str, _: &dyn Fn(usize, usize)) -> Result<Vec<PageText>> {
+                Ok(Vec::new())
+            }
+            fn layout_with_class(&self, _: &Path, _: &str, _: bool, _: &dyn Fn(&str, usize, usize), class: &(dyn Fn() -> Class + Sync)) -> Result<Option<Layout>> {
+                self.0.lock().unwrap().push(class());
+                Ok(None)
+            }
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let indexer = idle(&store, dir.path());
+        indexer.prioritize(&["a".to_string()], Priority::Opened);
+        let pdf = Watching(Default::default());
+        let class = || indexer.current_class("a");
+        pdf.layout_with_class(Path::new("/a.pdf"), "h", true, &|_, _, _| {}, &class).unwrap();
+        thread::sleep(Duration::from_millis(2));
+        indexer.prioritize(&["b".to_string()], Priority::Opened);
+        pdf.layout_with_class(Path::new("/a.pdf"), "h", true, &|_, _, _| {}, &class).unwrap();
+        assert_eq!(*pdf.0.lock().unwrap(), [Class::Foreground, Class::Background]);
     }
 
     #[test]
