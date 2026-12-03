@@ -198,6 +198,10 @@ export interface HostIntegration {
   onStatus?(status: { dirty: boolean; title: string }): void;
   /** Key's toast/notice surface. */
   notify?(message: string, kind?: "info" | "warning" | "error"): void;
+  /** The person is typing, scrolling or zooming in the document: the host's background work
+   *  gives way (Key: `processing_interaction` to every workspace host). Called per event; the
+   *  host throttles. */
+  userBusy?(): void;
   /** Key manages files: no File tab. What would open a File page (ui.backstage, the Share button, engine
    *  requests for Print/Save As/Open/Export…) comes here with the page id (home, new, open, info, save,
    *  saveAs, print, export, close, options). Answer false to let the editor show that one page itself,

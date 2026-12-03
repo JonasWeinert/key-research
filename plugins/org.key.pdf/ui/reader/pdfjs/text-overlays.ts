@@ -289,6 +289,18 @@ export class PdfJsTextOverlayManager {
     for (const page of new Set(pages)) { if (this.destroyed) return; await this.ensurePage(page); }
   }
 
+  private visibleDemand = 0;
+  /** The text layers of the pages in view (and beside them), nearest first. A newer call
+   *  replaces this one: during a fast scroll only the latest view's pages load, not every
+   *  frame's on the way. */
+  async ensureVisiblePages(pages: Iterable<number>) {
+    const demand = (this.visibleDemand += 1);
+    for (const page of new Set(pages)) {
+      if (this.destroyed || demand !== this.visibleDemand) return;
+      await this.ensurePage(page);
+    }
+  }
+
   async search(query: string, cancelled: () => boolean): Promise<ReaderSearchMatch[]> {
     const matches: ReaderSearchMatch[] = [];
     for (let page = 0; page < this.hosts.length; page += 1) {

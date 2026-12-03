@@ -429,13 +429,30 @@ function Crop({ item, reader, width }: { item: Item; reader: RefObject<PdfReader
     const el = box.current;
     if (!el) return;
     let alive = true;
+    // Drawn as it comes near the view; dropped if it leaves (or unmounts) before its turn.
+    let pending: AbortController | null = null;
+    let drawn = false;
     const observer = new IntersectionObserver(
       (entries) => {
-        if (!entries.some((e) => e.isIntersecting)) return;
-        observer.disconnect();
-        void reader.current
-          ?.renderRegion(crop.page, crop.rect, width)
-          .then((url) => alive && setSrc(url))
+        const near = entries.some((e) => e.isIntersecting);
+        if (!near) {
+          pending?.abort();
+          pending = null;
+          return;
+        }
+        const handle = reader.current;
+        if (drawn || pending || !handle) return;
+        const request = new AbortController();
+        pending = request;
+        void handle
+          .renderRegion(crop.page, crop.rect, width, request.signal)
+          .then((url) => {
+            if (pending === request) pending = null;
+            if (!alive || !url) return;
+            drawn = true;
+            observer.disconnect();
+            setSrc(url);
+          })
           .catch(() => {});
       },
       { rootMargin: "600px 0px" },
@@ -443,6 +460,7 @@ function Crop({ item, reader, width }: { item: Item; reader: RefObject<PdfReader
     observer.observe(el);
     return () => {
       alive = false;
+      pending?.abort();
       observer.disconnect();
     };
   }, [crop.page, crop.rect, reader, width]);

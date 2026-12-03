@@ -1,5 +1,6 @@
 //! The DOCX back-end: every request but `render.*` (the kit's router answers those on the shared
-//! renderer) runs in order on one command thread that owns the engine sessions.
+//! renderer) runs in order on one command thread that owns the engine sessions; opening a file
+//! is read, parsed and laid out on an opener thread first (`prepare_open`).
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -30,17 +31,37 @@ pub const KIND: &str = "docx";
 pub const EXTENSIONS: &[&str] = &["docx", "dotx", "docm", "dotm", "doc", "odt", "rtf"];
 
 /// The DOCX back-end behind the kit's router: everything but `render.*` runs in order on one
-/// command thread that owns the engine sessions ([`Core`]).
+/// command thread that owns the engine sessions ([`Core`]). Opening a file is the exception:
+/// it is read, parsed and laid out on an opener thread of its own, so typing in the documents
+/// already open is answered meanwhile, and the command thread only adds the ready session.
 pub struct Docx {
-    tx: std::sync::Mutex<Option<mpsc::Sender<(Envelope, Vec<u8>)>>>,
+    /// The command thread's queue. Shared with the command thread, which hands each opener a
+    /// clone while it runs: once `close` takes it, the queue disconnects when the last opener
+    /// has sent its document, and the command thread ends.
+    tx: Arc<std::sync::Mutex<Option<mpsc::Sender<Msg>>>>,
     commands: std::sync::Mutex<Option<std::thread::JoinHandle<()>>>,
+}
+
+/// What the command thread's queue carries.
+enum Msg {
+    /// A request from the router.
+    Request(Envelope, Vec<u8>),
+    /// A document an opener thread made ready for request `id` (`prepare_open`).
+    Opened { id: u64, command: String, result: Result<Box<Opened>, String> },
+}
+
+/// Whether a request opens a file (on an opener thread, `prepare_open`).
+fn opens_file(command: &str) -> bool {
+    matches!(command, "doc.open" | "doc.openBytes")
 }
 
 /// Starts the DOCX back-end on the process's renderer ([`key_office_kit::host::StartBackend`]).
 pub fn start(renderer: Arc<Renderer>, sink: Arc<dyn Sink>) -> Arc<dyn Backend> {
     let snaps = Arc::new(Snapshots::default());
     renderer.register(KIND, Arc::new(crate::render::DocxTiles::new(snaps.clone())));
-    let (tx, rx) = mpsc::channel::<(Envelope, Vec<u8>)>();
+    let (tx, rx) = mpsc::channel::<Msg>();
+    let tx = Arc::new(std::sync::Mutex::new(Some(tx)));
+    let queue = tx.clone();
     let settings = key_office_kit::Settings::from_env();
     // The Language packs Key ships (spelling and hyphenation beyond the embedded English).
     key_office_kit::proof::configure(&settings);
@@ -53,11 +74,20 @@ pub fn start(renderer: Arc<Renderer>, sink: Arc<dyn Sink>) -> Arc<dyn Backend> {
         core.set_identity(settings.author, settings.app_name);
         loop {
             match rx.recv_timeout(std::time::Duration::from_millis(400)) {
-                Ok((env, bin)) => {
-                    // `doc.autosave` answers from its worker, later.
-                    if let Some(result) = core.request(env.id, &env.command, &env.args, &bin) {
+                Ok(Msg::Request(env, bin)) => {
+                    // Opening goes to an opener thread while the host takes requests (the
+                    // queue's sender is there); once it is closing, it runs here.
+                    let opener = if opens_file(&env.command) { queue.lock().ok().and_then(|q| q.clone()) } else { None };
+                    if let Some(back) = opener {
+                        open_elsewhere(&core, env, bin, back, &sink);
+                    } else if let Some(result) = core.request(env.id, &env.command, &env.args, &bin) {
+                        // `doc.autosave` answers from its worker, later.
                         sink.send(encode_response(env.id, result));
                     }
+                }
+                Ok(Msg::Opened { id, command, result }) => {
+                    let result = core.finish_open(&command, result);
+                    sink.send(encode_response(id, result));
                 }
                 Err(mpsc::RecvTimeoutError::Timeout) => core.idle(),
                 Err(mpsc::RecvTimeoutError::Disconnected) => break,
@@ -66,7 +96,44 @@ pub fn start(renderer: Arc<Renderer>, sink: Arc<dyn Sink>) -> Arc<dyn Backend> {
         }
         core.finish();
     });
-    Arc::new(Docx { tx: std::sync::Mutex::new(Some(tx)), commands: std::sync::Mutex::new(commands.ok()) })
+    Arc::new(Docx { tx, commands: std::sync::Mutex::new(commands.ok()) })
+}
+
+/// Dropped without `close` (a router let go of): the command thread still ends, once the queue
+/// is drained, as it did when it held no sender of its own.
+impl Drop for Docx {
+    fn drop(&mut self) {
+        if let Ok(mut tx) = self.tx.lock() {
+            tx.take();
+        }
+    }
+}
+
+/// Runs [`prepare_open`] for request `env` on an opener thread, which sends the ready document
+/// back to the command thread through `back` (and then lets go of it).
+fn open_elsewhere(core: &Core, env: Envelope, bin: Vec<u8>, back: mpsc::Sender<Msg>, sink: &Arc<dyn Sink>) {
+    let (id, command) = (env.id, env.command.clone());
+    let ctx = core.open_context();
+    let spawned = std::thread::Builder::new().name("key-docx-open".into()).spawn(move || {
+        let t0 = std::time::Instant::now();
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| prepare_open(&ctx, &env.command, &env.args, &bin)))
+            .unwrap_or_else(|p| Err(panicked(&env.command, p.as_ref())))
+            .map(Box::new);
+        if std::env::var_os("KEY_DOCX_TRACE").is_some() {
+            eprintln!("{} (opener thread): {:?}", env.command, t0.elapsed());
+        }
+        let _ = back.send(Msg::Opened { id, command: env.command, result });
+    });
+    if let Err(e) = spawned {
+        sink.send(encode_response(id, Err(format!("{command}: the opener thread did not start: {e}"))));
+    }
+}
+
+/// What a panic in `command` answers.
+fn panicked(command: &str, p: &(dyn std::any::Any + Send)) -> String {
+    let msg = p.downcast_ref::<&str>().map(|s| s.to_string()).or_else(|| p.downcast_ref::<String>().cloned()).unwrap_or_default();
+    log::error!("{command} panicked: {msg}");
+    format!("{command} failed inside the editor: {msg}")
 }
 
 impl Backend for Docx {
@@ -77,10 +144,10 @@ impl Backend for Docx {
         EXTENSIONS
     }
     fn submit(&self, env: Envelope, bin: Vec<u8>) -> bool {
-        self.tx.lock().ok().and_then(|tx| tx.as_ref().map(|tx| tx.send((env, bin)).is_ok())).unwrap_or(false)
+        self.tx.lock().ok().and_then(|tx| tx.as_ref().map(|tx| tx.send(Msg::Request(env, bin)).is_ok())).unwrap_or(false)
     }
-    /// Stops taking requests and lets the command thread finish (autosaves under way, recovery
-    /// copies settled).
+    /// Stops taking requests and lets the command thread finish (opens under way answered,
+    /// autosaves under way written, recovery copies settled).
     fn close(&self) {
         if let Ok(mut tx) = self.tx.lock() {
             tx.take();
@@ -199,6 +266,106 @@ pub fn open_error(e: String) -> String {
     }
 }
 
+/// Recovery copies for `s` in `dir`, when there is one.
+fn with_recovery(dir: Option<&std::path::PathBuf>, s: &mut Session) {
+    if let Some(dir) = dir
+        && let Err(e) = s.enable_recovery(dir.clone(), Arc::new(|| {}))
+    {
+        log::warn!("recovery: {e}");
+    }
+}
+
+/// The embedding app's user signs the session's new comments and tracked changes.
+fn set_author(s: &mut Session, author: Option<&str>) {
+    if let Some(name) = author {
+        let _ = s.run("file.setAuthor", &json!({"name": name}));
+    }
+}
+
+/// What opening a document needs from [`Core`], taken on the command thread.
+struct OpenContext {
+    recovery_dir: Option<std::path::PathBuf>,
+    author: Option<String>,
+}
+
+/// A document [`prepare_open`] read, parsed and laid out: ready to become an entry.
+struct Opened {
+    s: Session,
+    format: String,
+    kept: Option<(crate::package::KeptSources, Vec<wordcraft_doc::Source>, Option<String>)>,
+    roundtrip: Option<crate::roundtrip::RoundTrip>,
+}
+
+/// `doc.open`/`doc.openBytes` up to the entry: reads the file, moves EndNote's field data and
+/// keeps Word's sources part (`package`), opens it in a session of its own, sets up its recovery
+/// copy, author and proofing, and lays it out, so adding it on the command thread is quick. Needs
+/// nothing of [`Core`], so it runs on an opener thread while the command thread goes on.
+fn prepare_open(ctx: &OpenContext, command: &str, a: &Value, bin: &[u8]) -> Result<Opened, String> {
+    let mut s = Session::new(wordcraft_engine::blank_document(&wordcraft_geom::Region::default()));
+    let mut params = json!({});
+    let name = if command == "doc.open" {
+        let path = arg_str(a, "path").ok_or("`path` is required")?;
+        params["path"] = json!(path);
+        path.to_string()
+    } else {
+        let name = arg_str(a, "name").ok_or("`name` is required")?;
+        if bin.is_empty() {
+            return Err("doc.openBytes needs the file's bytes".into());
+        }
+        params["path"] = json!(name);
+        params["data"] = json!(base64::engine::general_purpose::STANDARD.encode(bin));
+        name.to_string()
+    };
+    if let Some(pw) = arg_str(a, "password") {
+        params["password"] = json!(pw);
+    }
+    // EndNote's field data moves into its field codes, where the engine keeps it, and Word's
+    // sources part is kept for saving back.
+    let mut kept = None;
+    let mut long_tags = None;
+    if is_word_package(&name) {
+        let read;
+        let bytes: Option<&[u8]> = if command == "doc.open" {
+            read = std::fs::read(&name).ok();
+            read.as_deref()
+        } else {
+            Some(bin)
+        };
+        if let Some(bytes) = bytes {
+            kept = crate::package::kept_sources(bytes);
+            let prepared = crate::package::prepare(bytes);
+            if let Some(b) = prepared.bytes {
+                params["data"] = json!(base64::engine::general_purpose::STANDARD.encode(b));
+            }
+            long_tags = prepared.long_tags;
+        }
+    }
+    let first = s.document_id();
+    s.run("file.open", &params).map_err(|e| open_error(e.to_string()))?;
+    if s.document_id() != first {
+        let _ = s.close_document(first);
+    }
+    if command == "doc.openBytes" {
+        // Bytes have no place on disk to save back to.
+        s.file_name = Some(name.clone());
+        s.path = None;
+    }
+    // Long content control tags (Mendeley Cite's): the engine keeps placeholders, the document
+    // the tags (see `package`).
+    if let Some(t) = long_tags {
+        s.doc.passthrough.insert(crate::package::LONG_TAGS.into(), std::sync::Arc::new(t.into_bytes()));
+    }
+    let roundtrip = open_round_trip(&mut s, &name, a);
+    s.dirty = false;
+    with_recovery(ctx.recovery_dir.as_ref(), &mut s);
+    let kept = kept.map(|k| (k, s.doc.sources.clone(), s.doc.settings.bib_style.clone()));
+    // What `Core::add` does before the entry exists, then the layout its first patch needs.
+    set_author(&mut s, ctx.author.as_deref());
+    crate::spell::prepare(&mut s);
+    s.layout();
+    Ok(Opened { s, format: ext_of(&name), kept, roundtrip })
+}
+
 impl Core {
     pub fn new(snaps: Arc<Snapshots>, renderer: Arc<Renderer>, sink: Arc<dyn Sink>) -> Core {
         Core {
@@ -225,11 +392,7 @@ impl Core {
     }
 
     fn with_recovery(&self, s: &mut Session) {
-        if let Some(dir) = &self.recovery_dir
-            && let Err(e) = s.enable_recovery(dir.clone(), Arc::new(|| {}))
-        {
-            log::warn!("recovery: {e}");
-        }
+        with_recovery(self.recovery_dir.as_ref(), s);
     }
 
     /// One request: `None` when the answer comes later (`doc.autosave`, from its writer).
@@ -463,12 +626,32 @@ impl Core {
         }
         match r {
             Ok(r) => r.map_err(|e| self.branded(&e)),
-            Err(p) => {
-                let msg = p.downcast_ref::<&str>().map(|s| s.to_string()).or_else(|| p.downcast_ref::<String>().cloned()).unwrap_or_default();
-                log::error!("{command} panicked: {msg}");
-                Err(self.branded(&format!("{command} failed inside the editor: {msg}")))
-            }
+            Err(p) => Err(self.branded(&panicked(command, p.as_ref()))),
         }
+    }
+
+    /// What opening a document needs from the command thread (`prepare_open`).
+    fn open_context(&self) -> OpenContext {
+        OpenContext { recovery_dir: self.recovery_dir.clone(), author: self.author.clone() }
+    }
+
+    /// The command thread's half of `doc.open`/`doc.openBytes`: the document an opener thread
+    /// made ready becomes an entry, with its first patch (its layout is already made).
+    fn finish_open(&mut self, command: &str, prepared: Result<Box<Opened>, String>) -> Result<Reply, String> {
+        let r = prepared
+            .and_then(|o| std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.add_opened(*o))).map_err(|p| panicked(command, p.as_ref())));
+        self.recovery_events();
+        r.map(Reply::json).map_err(|e| self.branded(&e))
+    }
+
+    fn add_opened(&mut self, o: Opened) -> Value {
+        let Opened { s, format, kept, roundtrip } = o;
+        let v = self.add_ready(s, &format);
+        if let Some(e) = v["doc"].as_u64().and_then(|id| self.docs.get_mut(&id)) {
+            e.kept_sources = kept;
+            e.roundtrip = roundtrip;
+        }
+        v
     }
 
     fn entry(&mut self, a: &Value) -> Result<&mut DocEntry, String> {
@@ -484,12 +667,16 @@ impl Core {
 
     fn add(&mut self, s: Session, format: &str) -> Value {
         let mut s = s;
-        if let Some(name) = &self.author {
-            let _ = s.run("file.setAuthor", &json!({"name": name}));
-        }
+        set_author(&mut s, self.author.as_deref());
+        crate::spell::prepare(&mut s);
+        self.add_ready(s, format)
+    }
+
+    /// As [`Core::add`], for a session that has its author and proofing set up already.
+    fn add_ready(&mut self, s: Session, format: &str) -> Value {
         // From the process's allocator: unique across the engines.
         let id = self.renderer.ids().alloc(KIND);
-        let mut e = DocEntry::new(id, s, format);
+        let mut e = DocEntry::prepared(id, s, format);
         let patch = e.patch(&self.snaps, true, false);
         let v = opened(&e, &patch);
         self.docs.insert(id, e);
@@ -560,71 +747,10 @@ impl Core {
                 self.with_recovery(&mut s);
                 j(self.add(s, "docx"))
             }
+            // In the host these run on an opener thread (`start`); called here, they open in place.
             "doc.open" | "doc.openBytes" => {
-                let mut s = Session::new(wordcraft_engine::blank_document(&wordcraft_geom::Region::default()));
-                let mut params = json!({});
-                let name = if command == "doc.open" {
-                    let path = arg_str(a, "path").ok_or("`path` is required")?;
-                    params["path"] = json!(path);
-                    path.to_string()
-                } else {
-                    let name = arg_str(a, "name").ok_or("`name` is required")?;
-                    if bin.is_empty() {
-                        return Err("doc.openBytes needs the file's bytes".into());
-                    }
-                    params["path"] = json!(name);
-                    params["data"] = json!(base64::engine::general_purpose::STANDARD.encode(bin));
-                    name.to_string()
-                };
-                if let Some(pw) = arg_str(a, "password") {
-                    params["password"] = json!(pw);
-                }
-                // EndNote's field data moves into its field codes, where the engine keeps it, and
-                // Word's sources part is kept for saving back.
-                let mut kept = None;
-                let mut long_tags = None;
-                if is_word_package(&name) {
-                    let read;
-                    let bytes: Option<&[u8]> = if command == "doc.open" {
-                        read = std::fs::read(&name).ok();
-                        read.as_deref()
-                    } else {
-                        Some(bin)
-                    };
-                    if let Some(bytes) = bytes {
-                        kept = crate::package::kept_sources(bytes);
-                        let prepared = crate::package::prepare(bytes);
-                        if let Some(b) = prepared.bytes {
-                            params["data"] = json!(base64::engine::general_purpose::STANDARD.encode(b));
-                        }
-                        long_tags = prepared.long_tags;
-                    }
-                }
-                let first = s.document_id();
-                s.run("file.open", &params).map_err(|e| open_error(e.to_string()))?;
-                if s.document_id() != first {
-                    let _ = s.close_document(first);
-                }
-                if command == "doc.openBytes" {
-                    // Bytes have no place on disk to save back to.
-                    s.file_name = Some(name.clone());
-                    s.path = None;
-                }
-                // Long content control tags (Mendeley Cite's): the engine keeps placeholders,
-                // the document the tags (see `package`).
-                if let Some(t) = long_tags {
-                    s.doc.passthrough.insert(crate::package::LONG_TAGS.into(), std::sync::Arc::new(t.into_bytes()));
-                }
-                let roundtrip = open_round_trip(&mut s, &name, a);
-                s.dirty = false;
-                self.with_recovery(&mut s);
-                let kept = kept.map(|k| (k, s.doc.sources.clone(), s.doc.settings.bib_style.clone()));
-                let v = self.add(s, &ext_of(&name));
-                if let Some(e) = v["doc"].as_u64().and_then(|id| self.docs.get_mut(&id)) {
-                    e.kept_sources = kept;
-                    e.roundtrip = roundtrip;
-                }
-                j(v)
+                let o = prepare_open(&self.open_context(), command, a, bin)?;
+                j(self.add_opened(o))
             }
             "doc.save" => {
                 let e = self.entry(a)?;

@@ -87,6 +87,12 @@ impl DocEntry {
     pub fn new(id: DocId, s: Session, format: &str) -> Self {
         let mut s = s;
         crate::spell::prepare(&mut s);
+        DocEntry::prepared(id, s, format)
+    }
+
+    /// As [`DocEntry::new`], for a session [`crate::spell::prepare`] already ran on (one opened
+    /// off the command thread).
+    pub fn prepared(id: DocId, s: Session, format: &str) -> Self {
         DocEntry {
             id,
             s,

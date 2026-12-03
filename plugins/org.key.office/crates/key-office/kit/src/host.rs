@@ -269,7 +269,8 @@ impl Shared {
         if command == "render.release" {
             return Ok(Reply::json(json!({"cancelled": self.renderer.release(doc)})));
         }
-        // `tiles`: [{page, scale, tx, ty}] (none: every waiting job of the document).
+        // `tiles`: [{page, scale, tx, ty}]; `thumbs`: [page, …] or `true` (every waiting
+        // thumbnail). Neither: every waiting job of the document.
         let places: Option<Vec<TilePlace>> = a.get("tiles").and_then(Value::as_array).map(|list| {
             list.iter()
                 .filter_map(|t| {
@@ -278,7 +279,21 @@ impl Shared {
                 })
                 .collect()
         });
-        Ok(Reply::json(json!({"cancelled": self.renderer.cancel(doc, places.as_deref())})))
+        let thumbs: Option<Option<Vec<usize>>> = match a.get("thumbs") {
+            Some(Value::Array(pages)) => {
+                Some(Some(pages.iter().filter_map(Value::as_f64).filter(|p| (0.0..1e6).contains(p)).map(|p| p as usize).collect()))
+            }
+            Some(Value::Bool(true)) => Some(None),
+            _ => None,
+        };
+        let cancelled = match (&places, &thumbs) {
+            (None, None) => self.renderer.cancel(doc, None),
+            _ => {
+                places.as_deref().map_or(0, |p| self.renderer.cancel(doc, Some(p)))
+                    + thumbs.as_ref().map_or(0, |pages| self.renderer.cancel_thumbs(doc, pages.as_deref()))
+            }
+        };
+        Ok(Reply::json(json!({"cancelled": cancelled})))
     }
 }
 

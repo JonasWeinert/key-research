@@ -1,7 +1,7 @@
 // Slide pictures for the rail and the sorter: one ThumbStore per deck (the kit's), kept by slide
 // id when the back-end gives ids (moving a slide keeps its picture), drawn at the slide's
 // revision (its `thumbRev`, else the page revision patches bump).
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { ThumbStore } from "@key/office-kit/canvas/thumbs";
 import { useEditorState } from "@key/office-kit/state/editor";
 import type { SlideInfo } from "../engine/deck";
@@ -27,6 +27,12 @@ export function SlideThumb({ editor, slide, index }: { editor: PptxController; s
   const aspect = size ? size.h / size.w : 0.5625;
   const known = slide && slide.id >= 0;
   const rev = known ? slide.thumbRev : pageRev;
-  const t = store.get(index, rev, aspect, known ? `id:${slide.id}` : `page:${index}`);
+  const key = known ? `id:${slide.id}` : `page:${index}`;
+  // Scrolled out of the rail or sorter: its picture is no longer drawn for it.
+  useEffect(() => {
+    store.show(key);
+    return () => store.hide(key);
+  }, [store, key]);
+  const t = store.get(index, rev, aspect, key);
   return t ? <img className="kpx-thumb-img" src={t.url} alt="" draggable={false} /> : <span className="kpx-thumb-blank" aria-hidden="true" />;
 }

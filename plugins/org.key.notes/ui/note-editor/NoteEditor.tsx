@@ -1,5 +1,6 @@
 import { registerEditorCommands } from "../../../../apps/key-office/apps/key/src/renderer/commands/registry";
 import { attachNoteVim } from "../../../../apps/key-office/apps/key/src/renderer/vim/prosemirror";
+import { reportUserBusy } from "../../../../apps/key-office/apps/key/src/renderer/user-busy";
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import type { JSX } from "react";
@@ -357,6 +358,11 @@ export default function NoteEditor(props: NoteEditorProps): JSX.Element {
       shouldRerenderOnTransaction: false,
       editorProps: {
         attributes: { class: "ne-prose", spellcheck: props.readOnly ? "false" : "true", "aria-label": "Note" },
+        // Typing and scrolling in a note hold every workspace's background work back (throttled).
+        handleDOMEvents: {
+          keydown: () => (reportUserBusy(), false),
+          wheel: () => (reportUserBusy(), false),
+        },
       },
       onUpdate: () => {
         dirty.current = true;

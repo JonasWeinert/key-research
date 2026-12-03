@@ -2,7 +2,9 @@
 // priority, one image per page at the page's revision, a few requests at a time, the least
 // recently shown dropped first. A page whose revision moved on keeps its old image until the new
 // one arrives. Images are kept by a key the caller gives (a slide's id, so moving slides keeps
-// their pictures; the page index by default).
+// their pictures; the page index by default). A picture nobody shows any more (scrolled out of a
+// virtualised list, `hide`) is no longer asked for, and one still waiting in the host's render
+// queue is cancelled there, so the workers draw what is on screen.
 import type { EngineClient } from "../engine/client";
 import type { DocId } from "../engine/protocol";
 import { rgbaImage } from "./tiles";
@@ -18,7 +20,10 @@ export class ThumbStore {
   private thumbs = new Map<string, Thumb>();
   /** key → the page to draw and the revision wanted. */
   private wanted = new Map<string, { page: number; rev: number }>();
-  private inFlight = new Set<string>();
+  /** key → the page asked for. */
+  private inFlight = new Map<string, number>();
+  /** key → how many places show it now (`show`/`hide`). */
+  private shown = new Map<string, number>();
   private listeners = new Set<() => void>();
   private destroyed = false;
   version = 0;
@@ -53,6 +58,25 @@ export class ThumbStore {
     return t;
   }
 
+  /** A place shows `key`'s picture (a mounted slide); `hide` when it no longer does. */
+  show(key: string): void {
+    this.shown.set(key, (this.shown.get(key) ?? 0) + 1);
+  }
+
+  /** No place shows `key` any more: it isn't drawn, and a request still waiting is cancelled. */
+  hide(key: string): void {
+    const n = (this.shown.get(key) ?? 0) - 1;
+    if (n > 0) return void this.shown.set(key, n);
+    this.shown.delete(key);
+    this.wanted.delete(key);
+    const page = this.inFlight.get(key);
+    if (page === undefined || this.destroyed) return;
+    // Its slot goes to a picture someone shows; the answer, if it was drawn already, is kept.
+    this.inFlight.delete(key);
+    void this.client.run("render.cancel", { doc: this.doc, thumbs: [page] }).catch(() => {});
+    this.pump();
+  }
+
   private aspect = 0.5625;
   private pump(aspect?: number): void {
     if (aspect) this.aspect = aspect;
@@ -60,7 +84,7 @@ export class ThumbStore {
       if (this.inFlight.size >= this.parallel) return;
       if (this.inFlight.has(key)) continue;
       this.wanted.delete(key);
-      this.inFlight.add(key);
+      this.inFlight.set(key, page);
       const maxW = this.aspect <= 1 ? this.size : Math.round(this.size / this.aspect);
       const maxH = this.aspect <= 1 ? Math.round(this.size * this.aspect) : this.size;
       void this.client
@@ -82,7 +106,7 @@ export class ThumbStore {
         })
         .catch(() => {})
         .finally(() => {
-          this.inFlight.delete(key);
+          if (this.inFlight.get(key) === page) this.inFlight.delete(key);
           this.pump();
         });
     }

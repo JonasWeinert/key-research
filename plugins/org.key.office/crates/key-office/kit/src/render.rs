@@ -9,8 +9,11 @@
 //! (`prio`: the tile under the caret, visible, prefetch; thumbnails are background), workers take
 //! the best waiting one, documents take turns within a priority (across engines), and the UI
 //! cancels what it no longer shows (`render.cancel`) or everything of a document it put away
-//! (`render.release`). The tile cache is one byte budget for every document, least recently used
-//! out first, and shrinks once rendering has been idle a while.
+//! (`render.release`). One worker is kept for the caret's and visible tiles, so thumbnails and
+//! prefetch never take every worker, and a worker drawing a thumbnail runs at macOS's utility
+//! QoS while it does. A newer thumbnail of a page supersedes one still waiting, as tiles do. The
+//! tile cache is one byte budget for every document, least recently used out first, and shrinks
+//! once rendering has been idle a while.
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -199,12 +202,22 @@ impl Job {
             }
         }
     }
-    fn supersede_key(&self) -> Option<TilePlace> {
+    /// What a newer request for the same thing supersedes.
+    fn supersede_key(&self) -> Option<Place> {
         match self {
-            Job::Tile { doc, page, scale, tx, ty, .. } => Some((*doc, *page, scale.to_bits(), *tx, *ty)),
-            Job::Thumb { .. } | Job::Task { .. } => None,
+            Job::Tile { doc, page, scale, tx, ty, .. } => Some(Place::Tile((*doc, *page, scale.to_bits(), *tx, *ty))),
+            Job::Thumb { doc, page, .. } => Some(Place::Thumb(*doc, *page)),
+            Job::Task { .. } => None,
         }
     }
+}
+
+/// What a waiting job draws, for superseding it: a tile's place, or a page's thumbnail (whatever
+/// its size: the newest request wins).
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Place {
+    Tile(TilePlace),
+    Thumb(DocId, usize),
 }
 
 /// (doc, page key, page revision, scale bits, tx, ty, size, dark).
@@ -298,11 +311,15 @@ struct Queue {
     trimmed: bool,
 }
 
+/// The lowest priority the reserved worker takes: the caret's and visible tiles (and a show's
+/// frames, at caret priority).
+const RESERVED_UP_TO: Prio = Prio::Visible;
+
 impl Queue {
     /// The best waiting job: highest priority, then another document than the last one's, then
-    /// in order.
-    fn pop(&mut self) -> Option<Waiting> {
-        let best = self.jobs.iter().map(|w| w.prio).min()?;
+    /// in order. The `reserved` worker takes only jobs at [`RESERVED_UP_TO`] or better.
+    fn pop(&mut self, reserved: bool) -> Option<Waiting> {
+        let best = self.jobs.iter().map(|w| w.prio).filter(|p| !reserved || *p <= RESERVED_UP_TO).min()?;
         let last = self.last_doc;
         let pick = |rotate: bool| {
             self.jobs
@@ -330,7 +347,11 @@ struct Stats {
 
 pub struct Renderer {
     queue: Mutex<Queue>,
+    /// Wakes a worker that takes anything.
     ready: Condvar,
+    /// Wakes the reserved worker (caret and visible work only). Apart from `ready`, so a
+    /// thumbnail never takes a wake-up meant for a worker that could draw it.
+    urgent: Condvar,
     cache: Mutex<Cache>,
     stats: Mutex<Stats>,
     /// Each engine's snapshots, by engine kind.
@@ -355,6 +376,7 @@ impl Renderer {
         Renderer {
             queue: Mutex::new(Queue { jobs: Vec::new(), seq: 0, last_doc: None, closed: false, last_work: Instant::now(), trimmed: true }),
             ready: Condvar::new(),
+            urgent: Condvar::new(),
             cache: Mutex::new(Cache::new(budget)),
             stats: Mutex::new(Stats::default()),
             sources: RwLock::default(),
@@ -365,13 +387,14 @@ impl Renderer {
     }
 
     /// The process's renderer and its workers (one fewer than the cores, 2 to 6), shared by every
-    /// engine.
+    /// engine. Worker 0 is reserved for the caret's and visible tiles; the others take anything,
+    /// best first.
     pub fn start(sink: Arc<dyn Sink>) -> Arc<Renderer> {
         let workers = std::thread::available_parallelism().map(|n| n.get().saturating_sub(1)).unwrap_or(2).clamp(2, 6);
         let r = Arc::new(Renderer { workers, ..Renderer::new(sink, budget()) });
         for i in 0..workers {
             let r = r.clone();
-            let _ = std::thread::Builder::new().name(format!("key-office-render-{i}")).spawn(move || r.work());
+            let _ = std::thread::Builder::new().name(format!("key-office-render-{i}")).spawn(move || r.work(i == 0));
         }
         r
     }
@@ -397,8 +420,8 @@ impl Renderer {
         self.sources.read().unwrap_or_else(std::sync::PoisonError::into_inner).iter().find(|(k, _)| *k == kind).map(|(_, s)| s.clone())
     }
 
-    /// Queues a job at `prio`; a waiting tile with the same place and scale answers "Superseded"
-    /// at once.
+    /// Queues a job at `prio`; a waiting tile with the same place and scale, or a waiting
+    /// thumbnail of the same page, answers "Superseded" at once.
     pub fn submit(&self, id: u64, job: Job, prio: Prio) {
         let mut q = lock(&self.queue);
         if let Some(key) = job.supersede_key()
@@ -413,15 +436,31 @@ impl Renderer {
         q.jobs.push(Waiting { id, job, prio, seq });
         q.trimmed = false;
         drop(q);
+        // One wake-up per job for the workers that take anything, and one for the reserved
+        // worker too when it may take it: whichever gets there first runs it, the other finds
+        // nothing and sleeps again.
+        if prio <= RESERVED_UP_TO {
+            self.urgent.notify_one();
+        }
         self.ready.notify_one();
     }
 
-    /// Drops the waiting jobs of `doc` at `places` (all of them when it is `None`):
-    /// each answers "Cancelled". A job a worker already runs finishes. Returns how many went.
+    /// Drops the waiting jobs of `doc` at `places` (all of them, thumbnails too, when it is
+    /// `None`): each answers "Cancelled". A job a worker already runs finishes. Returns how many
+    /// went.
     pub fn cancel(&self, doc: DocId, places: Option<&[TilePlace]>) -> usize {
+        self.cancel_where(|w| w.job.doc() == doc && places.is_none_or(|p| matches!(w.job.supersede_key(), Some(Place::Tile(k)) if p.contains(&k))))
+    }
+
+    /// Drops the waiting thumbnails of `doc` of `pages` (all of them when it is `None`), as
+    /// [`Renderer::cancel`] does tiles: pages scrolled out of a list.
+    pub fn cancel_thumbs(&self, doc: DocId, pages: Option<&[usize]>) -> usize {
+        self.cancel_where(|w| matches!(&w.job, Job::Thumb { doc: d, page, .. } if *d == doc && pages.is_none_or(|p| p.contains(page))))
+    }
+
+    fn cancel_where(&self, gone: impl Fn(&Waiting) -> bool) -> usize {
         let mut q = lock(&self.queue);
-        let gone = |w: &Waiting| w.job.doc() == doc && places.is_none_or(|p| w.job.supersede_key().is_some_and(|k| p.contains(&k)));
-        let (out, keep): (Vec<Waiting>, Vec<Waiting>) = std::mem::take(&mut q.jobs).into_iter().partition(gone);
+        let (out, keep): (Vec<Waiting>, Vec<Waiting>) = std::mem::take(&mut q.jobs).into_iter().partition(|w| gone(w));
         q.jobs = keep;
         drop(q);
         lock(&self.stats).cancelled += out.len() as u64;
@@ -483,22 +522,28 @@ impl Renderer {
     pub fn close(&self) {
         lock(&self.queue).closed = true;
         self.ready.notify_all();
+        self.urgent.notify_all();
     }
 
-    fn work(&self) {
+    /// A worker's loop: the `reserved` one takes only the caret's and visible work. A worker
+    /// drawing background work (thumbnails) does it at utility QoS.
+    fn work(&self, reserved: bool) {
+        let wake = if reserved { &self.urgent } else { &self.ready };
+        let mut qos = qos::Worker::default();
         loop {
-            let Waiting { id, job, .. } = {
+            let Waiting { id, job, prio, .. } = {
                 let mut q = lock(&self.queue);
                 loop {
-                    if let Some(j) = q.pop() {
+                    if let Some(j) = q.pop(reserved) {
                         break j;
                     }
                     if q.closed {
                         return;
                     }
-                    q = self.ready.wait(q).unwrap_or_else(std::sync::PoisonError::into_inner);
+                    q = wake.wait(q).unwrap_or_else(std::sync::PoisonError::into_inner);
                 }
             };
+            qos.background(prio >= Prio::Background);
             let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.run(&job)))
                 .unwrap_or_else(|_| Err("the renderer failed on this page".into()));
             self.sink.send(encode_response(id, result));
@@ -549,6 +594,85 @@ impl Renderer {
     }
 }
 
+/// Thread QoS (macOS): a worker drawing background work (thumbnails) runs at utility QoS, which
+/// the system schedules after the app's interactive work (on Apple silicon, on the efficiency
+/// cores when it can), and goes back to its own class for the next tile. Utility, not
+/// background: background QoS throttles disk reads hard. A thread may raise its own QoS again
+/// (`pthread_set_qos_class_self_np` lowers and raises); it goes back to the class it had before
+/// it was lowered (inherited from the thread that started the renderer), or `QOS_CLASS_DEFAULT`
+/// when that was unspecified. Elsewhere this does nothing.
+pub mod qos {
+    #[cfg(target_os = "macos")]
+    #[allow(unsafe_code)]
+    mod sys {
+        unsafe extern "C" {
+            fn pthread_set_qos_class_self_np(qos_class: u32, relative_priority: i32) -> i32;
+            fn qos_class_self() -> u32;
+        }
+        pub const UTILITY: u32 = 0x11;
+        pub const DEFAULT: u32 = 0x15;
+        /// Sets the calling thread's QoS class; whether the system took it.
+        pub fn set(class: u32) -> bool {
+            // SAFETY: changes the calling thread's own QoS; no pointers involved.
+            unsafe { pthread_set_qos_class_self_np(class, 0) == 0 }
+        }
+        /// The calling thread's QoS class (0: unspecified).
+        pub fn current() -> u32 {
+            // SAFETY: reads the calling thread's own QoS; no arguments.
+            unsafe { qos_class_self() }
+        }
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    mod sys {
+        pub const UTILITY: u32 = 0;
+        pub const DEFAULT: u32 = 0;
+        pub fn set(_class: u32) -> bool {
+            true
+        }
+        pub fn current() -> u32 {
+            0
+        }
+    }
+
+    /// The calling thread's QoS class (macOS's `qos_class_t`; 0 when unspecified, and elsewhere).
+    pub fn current() -> u32 {
+        sys::current()
+    }
+
+    /// One worker thread's QoS: changed only when it moves between background and other work.
+    #[derive(Default)]
+    pub struct Worker {
+        /// The class to go back to, while lowered.
+        lowered_from: Option<u32>,
+    }
+
+    impl Worker {
+        /// Utility QoS for background work, the thread's own class again for anything else.
+        /// Whether the system took the change (true when nothing had to change).
+        pub fn background(&mut self, on: bool) -> bool {
+            match (on, self.lowered_from) {
+                (true, None) => {
+                    let own = match sys::current() {
+                        0 => sys::DEFAULT,
+                        c => c,
+                    };
+                    let ok = sys::set(sys::UTILITY);
+                    if ok {
+                        self.lowered_from = Some(own);
+                    }
+                    ok
+                }
+                (false, Some(own)) => {
+                    self.lowered_from = None;
+                    sys::set(own)
+                }
+                _ => true,
+            }
+        }
+    }
+}
+
 /// `px` (`sw`×`sh` straight RGBA8) as exactly `w`×`h`: rounding in an engine gave a pixel more or
 /// less.
 pub fn fit(px: Vec<u8>, sw: u32, sh: u32, w: u32, h: u32) -> Vec<u8> {
@@ -592,7 +716,7 @@ mod tests {
             (tile(2, 1), Prio::Visible),
             (tile(1, 4), Prio::Caret),
         ]);
-        let order: Vec<u64> = std::iter::from_fn(|| q.pop().map(|w| w.id)).collect();
+        let order: Vec<u64> = std::iter::from_fn(|| q.pop(false).map(|w| w.id)).collect();
         // The caret's tile, then visible tiles taking turns between the documents (the other one
         // first: document 1 just went), then prefetch, then the thumbnail.
         assert_eq!(order, vec![6, 5, 3, 4, 1, 2]);
@@ -673,5 +797,129 @@ mod tests {
         let (h, bin) = crate::ipc::read_frame(&mut lock(&sink.0)[0].as_slice()).unwrap().unwrap();
         assert_eq!((h["id"].as_u64(), h["result"]["w"].as_u64(), bin.len()), (Some(7), Some(1), 4), "{h}");
         r.close();
+    }
+
+    fn thumb(doc: DocId, page: usize) -> Job {
+        Job::Thumb { doc, page, max_w: 100, max_h: 100 }
+    }
+
+    #[test]
+    fn the_reserved_worker_takes_only_caret_and_visible_work() {
+        let mut q = queue(&[(thumb(1, 1), Prio::Background), (tile(1, 2), Prio::Prefetch), (tile(1, 3), Prio::Visible), (tile(2, 1), Prio::Caret)]);
+        let reserved: Vec<u64> = std::iter::from_fn(|| q.pop(true).map(|w| w.id)).collect();
+        assert_eq!(reserved, vec![4, 3]);
+        assert_eq!(q.jobs.len(), 2, "prefetch and the thumbnail wait for the other workers");
+        let rest: Vec<u64> = std::iter::from_fn(|| q.pop(false).map(|w| w.id)).collect();
+        assert_eq!(rest, vec![2, 1]);
+    }
+
+    /// The ids the sink got answers for, in order.
+    fn answered(sink: &Collect) -> Vec<u64> {
+        lock(&sink.0).iter().filter_map(|f| crate::ipc::read_frame(&mut f.as_slice()).ok().flatten().and_then(|(h, _)| h["id"].as_u64())).collect()
+    }
+
+    fn wait_for(sink: &Collect, id: u64) {
+        let end = Instant::now() + Duration::from_secs(10);
+        while !answered(sink).contains(&id) {
+            assert!(Instant::now() < end, "no answer to {id}");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+    }
+
+    fn task(f: impl Fn() + Send + Sync + 'static) -> Job {
+        Job::Task {
+            doc: 1,
+            task: Task::new(move || {
+                f();
+                Ok(Reply::json(json!({})))
+            }),
+        }
+    }
+
+    #[test]
+    fn visible_tiles_are_drawn_while_background_work_holds_the_other_workers() {
+        let sink = Arc::new(Collect::default());
+        let r = Arc::new(Renderer::new(sink.clone(), CACHE_BYTES));
+        let spawn = |reserved: bool| {
+            let r = r.clone();
+            std::thread::spawn(move || r.work(reserved))
+        };
+        let reserved = spawn(true);
+        // Background work alone never wakes the reserved worker into taking it.
+        r.submit(1, task(|| {}), Prio::Background);
+        r.submit(2, task(|| {}), Prio::Prefetch);
+        std::thread::sleep(Duration::from_millis(50));
+        assert!(answered(&sink).is_empty(), "the reserved worker took background work");
+        // A visible tile is taken at once, ahead of them.
+        r.submit(3, task(|| {}), Prio::Visible);
+        wait_for(&sink, 3);
+        assert_eq!(answered(&sink), vec![3]);
+        // A worker that takes anything runs the rest; while it is held by a long thumbnail, the
+        // caret's tile still goes to the reserved worker.
+        let general = spawn(false);
+        wait_for(&sink, 1);
+        wait_for(&sink, 2);
+        let (hold, held) = std::sync::mpsc::channel::<()>();
+        let held = Mutex::new(held);
+        let (started_tx, started) = std::sync::mpsc::channel::<()>();
+        let started_tx = Mutex::new(started_tx);
+        r.submit(
+            4,
+            task(move || {
+                let _ = lock(&started_tx).send(());
+                let _ = lock(&held).recv();
+            }),
+            Prio::Background,
+        );
+        started.recv_timeout(Duration::from_secs(10)).unwrap();
+        r.submit(5, task(|| {}), Prio::Caret);
+        wait_for(&sink, 5);
+        assert!(!answered(&sink).contains(&4));
+        hold.send(()).unwrap();
+        wait_for(&sink, 4);
+        r.close();
+        reserved.join().unwrap();
+        general.join().unwrap();
+    }
+
+    #[test]
+    fn a_newer_thumbnail_supersedes_a_waiting_one_and_thumbnails_cancel_by_page() {
+        let sink = Arc::new(Collect::default());
+        let r = Renderer::new(sink.clone(), CACHE_BYTES);
+        r.submit(1, thumb(1, 1), Prio::Background);
+        r.submit(2, thumb(1, 2), Prio::Background);
+        r.submit(3, thumb(2, 1), Prio::Background);
+        r.submit(4, tile(1, 1), Prio::Visible);
+        // The same page again, at another size: the newer request wins.
+        r.submit(5, Job::Thumb { doc: 1, page: 1, max_w: 200, max_h: 150 }, Prio::Background);
+        assert_eq!(answered(&sink), vec![1]);
+        assert_eq!(r.stats()["superseded"], 1);
+        // Thumbnails of pages scrolled away go; the tile and the other document's stay.
+        assert_eq!(r.cancel_thumbs(1, Some(&[2, 9])), 1);
+        assert_eq!(answered(&sink), vec![1, 2]);
+        assert_eq!(r.cancel_thumbs(1, None), 1);
+        assert_eq!(answered(&sink), vec![1, 2, 5]);
+        let waiting: Vec<u64> = lock(&r.queue).jobs.iter().map(|w| w.id).collect();
+        assert_eq!(waiting.len(), 2);
+        assert!(waiting.contains(&3) && waiting.contains(&4));
+        // Cancelling tiles by place leaves thumbnails alone.
+        assert_eq!(r.cancel(2, Some(&[(2, 1, 2.0f32.to_bits(), 0, 0)])), 0);
+        assert_eq!(r.cancel(2, None), 1, "everything of a document still includes its thumbnails");
+    }
+
+    #[test]
+    fn a_worker_lowers_its_qos_for_background_work_and_raises_it_again() {
+        let own = qos::current();
+        let mut w = qos::Worker::default();
+        assert!(w.background(true));
+        assert!(w.background(true), "already lowered: nothing to change");
+        if cfg!(target_os = "macos") {
+            assert_eq!(qos::current(), 0x11, "utility");
+        }
+        assert!(w.background(false));
+        if cfg!(target_os = "macos") {
+            assert_eq!(qos::current(), if own == 0 { 0x15 } else { own }, "back to the thread's own class");
+        }
+        assert!(w.background(false));
     }
 }

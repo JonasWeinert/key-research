@@ -5,8 +5,20 @@ edition.workspace = true
 license.workspace = true
 description = "Host plumbing Key's office engines share: framing, dev WebSocket, router, one render queue, tile cache and budget"
 
-[lints]
-workspace = true
+# The workspace's lints, but `unsafe_code` denied rather than forbidden: render.rs allows it for
+# the two calls that set and read a render worker's QoS on macOS (`render::qos`), which no safe
+# crate in the lock offers. Keep the rest as the workspace's `[workspace.lints]`.
+[lints.rust]
+unsafe_code = "deny"
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(coverage)"] }
+
+[lints.clippy]
+cognitive_complexity = "deny"
+wildcard_imports = "deny"
+dbg_macro = "warn"
+todo = "warn"
+too_many_arguments = "deny"
+type_complexity = "allow"
 
 [dependencies]
 serde = { workspace = true }
