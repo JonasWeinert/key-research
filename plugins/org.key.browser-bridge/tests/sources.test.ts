@@ -41,8 +41,9 @@ describe("browser source plumbing", () => {
     expect(invoke).toHaveBeenCalledWith("store_import_files", { paths: ["/tmp/Article.pdf"] }, "w");
   });
   it("uses the DOCX search operation, Rust formatting, keys and A3 links", async () => {
-    const invoke = vi.fn(async c => c === "store_cite_render" ? { citations: [{ text: "(Doe, 2024)" }], missing: [] } : c === "store_cite_links" ? ["https://cite.test/r/doi%3A10.1%2Fx?k=s&w=w"] : c === "store_find" ? { titles: [{ id: "s" }], text: [], meaning: [] } : c === "store_citation_key" ? { key: "doe2024" } : c === "store_biblio_copy" ? "@article{doe2024}" : { items: [{ id: "s" }] });
-    const action = vi.fn(async (name: string, args: Record<string, unknown>) => name === "library.find" ? { titles: [{ id: "s" }], text: [{ id: "s", snippet: "again" }, { id: "t", snippet: "…the <b>Doe</b> effect…" }], meaning: [{ id: "u" }] } : { items: (args.ids as string[] ?? ["n"]).map(id => ({ id, title: id })) });
+    const invoke = vi.fn(async () => { throw Error("No host command expected"); });
+    const action = vi.fn(async (name: string, args: Record<string, unknown>) => name === "library.cite.render" ? { citations: [{ text: "(Doe, 2024)" }], missing: [] } : name === "library.cite.links" ? ["https://cite.test/r/doi%3A10.1%2Fx?k=s&w=w"] : name === "library.citationKey.get" ? { key: "doe2024" } : name === "library.bibliography.copy" ? "@article{doe2024}"
+      : name === "library.find" ? { titles: [{ id: "s" }], text: [{ id: "s", snippet: "again" }, { id: "t", snippet: "…the <b>Doe</b> effect…" }], meaning: [{ id: "u" }] } : { items: (args.ids as string[] ?? ["n"]).map(id => ({ id, title: id })) });
     const api = browserExtensionApi({ invoke: invoke as any, action: action as any, workspace, changed() {} });
     // The app's own search: titles first, then passages (with their context), then by meaning.
     expect(await api.search("Doe", "w")).toEqual({ workspace: expect.anything(), items: [{ id: "s", title: "s" }, { id: "t", title: "t", match: { via: "text", context: "…the <b>Doe</b> effect…" } }, { id: "u", title: "u" }] });
@@ -50,7 +51,10 @@ describe("browser source plumbing", () => {
     expect(action).toHaveBeenCalledWith("library.source.list", { workspaceId: "w", ids: ["s", "t", "u"], limit: 3, offset: 0, scope: "all" });
     expect(((await api.search(" ", "w")) as { items: unknown[] }).items).toEqual([{ id: "n", title: "n" }]);
     expect(await api.cite(["s"], "w")).toMatchObject({ text: "(Doe, 2024)", href: expect.stringContaining("/r/"), keys: ["doe2024"] });
-    expect(invoke).toHaveBeenCalledWith("store_cite_links", { citations: [{ items: [{ id: "s" }] }], workspaceId: "w" }, "w");
+    expect(action).toHaveBeenCalledWith("library.cite.links", { workspaceId: "w", citations: [{ items: [{ id: "s" }] }] });
+    expect(action).toHaveBeenCalledWith("library.bibliography.copy", { workspaceId: "w", ids: ["s"], format: "bibtex" });
+    expect(action).toHaveBeenCalledWith("library.citationKey.get", { workspaceId: "w", id: "s" });
+    expect(invoke).not.toHaveBeenCalled();
   });
 });
 
@@ -66,13 +70,13 @@ it("passes the extension academic fixture unchanged to the single Rust clip comm
 
 it("hands bibliography text to Rust through temporary files and cleans up", async () => {
   const paths: string[] = [];
-  const invoke = vi.fn(async (command: string, args: Record<string, unknown>, workspaceId: string) => {
-    expect(command).toBe("store_biblio_upsert"); expect(workspaceId).toBe("w");
+  const action = vi.fn(async (name: string, args: Record<string, unknown>) => {
+    expect(name).toBe("library.bibliography.upsert"); expect(args.workspaceId).toBe("w");
     paths.push(String(args.existingPath), String(args.incomingPath));
     expect(await readFile(paths[0], "utf8")).toBe("unsaved"); expect(await readFile(paths[1], "utf8")).toBe("new entries");
     return { text: "patched" };
   });
-  const service = browserExtensionApi({ invoke: invoke as any, action: unused, workspace, changed() {} });
+  const service = browserExtensionApi({ invoke: unused, action: action as any, workspace, changed() {} });
   expect(await service.bibliography!("unsaved", "new entries", "w")).toEqual({ text: "patched" });
   for (const path of paths) await expect(access(path)).rejects.toThrow();
 });
@@ -116,11 +120,11 @@ it("preserves selection capture through the new Save route's existing annotation
 
 it("hands citation options and style to Rust unchanged and uses the same group for D1 links",async()=>{
  const items=[{id:'s',locator:'12',label:'page',prefix:'see',suffix:'for details',suppressAuthor:true}];
- const invoke=vi.fn(async(c:string)=>c==='store_cite_render'?{citations:[{text:'Rust formatted'}],missing:[]}:c==='store_cite_links'?['https://cite.test/r/-']:c==='store_citation_key'?{key:'doe2024'}:'@article{doe2024}');
- const action=vi.fn(async(n:string)=>n==='library.cite.styles'?{styles:[{id:'apa'}],locales:[{code:'en-GB'}],folder:'/private/styles'}:null);
+ const invoke=vi.fn();
+ const action=vi.fn(async(n:string)=>n==='library.cite.render'?{citations:[{text:'Rust formatted'}],missing:[]}:n==='library.cite.links'?['https://cite.test/r/-']:n==='library.citationKey.get'?{key:'doe2024'}:n==='library.bibliography.copy'?'@article{doe2024}':n==='library.cite.styles'?{styles:[{id:'apa'}],locales:[{code:'en-GB'}],folder:'/private/styles'}:null);
  const service=browserExtensionApi({invoke:invoke as any,action:action as any,workspace,changed(){}});
  expect(await service.cite(['s'],'w',{items,style:'apa',locale:'en-GB'})).toMatchObject({text:'Rust formatted',items});
- expect(invoke).toHaveBeenCalledWith('store_cite_render',{citations:[{items}],bibliography:true,style:'apa',locale:'en-GB'},'w');expect(invoke).toHaveBeenCalledWith('store_cite_links',{citations:[{items}],workspaceId:'w'},'w');
+ expect(action).toHaveBeenCalledWith('library.cite.render',{workspaceId:'w',citations:[{items}],bibliography:true,style:'apa',locale:'en-GB'});expect(action).toHaveBeenCalledWith('library.cite.links',{workspaceId:'w',citations:[{items}]});expect(invoke).not.toHaveBeenCalled();
  expect(await service.styles!('w')).not.toHaveProperty('folder');expect(action).toHaveBeenCalledWith('library.cite.styles',{workspaceId:'w'});
 });
 
@@ -167,4 +171,18 @@ it("says Media is turned off in Key when a transcript is refused for it, and pas
  expect(changed).not.toHaveBeenCalled();
  action.mockImplementationOnce(async()=>{throw new Error("The captions have no lines");});
  await expect(service.transcript!(input as any)).rejects.toThrow("The captions have no lines");
+});
+
+it("reaches citations only through its typed actions, so the kernel refuses them while Citations is off",async()=>{
+ const source=await readFile(new URL("../main/sources.ts",import.meta.url),"utf8")+await readFile(new URL("../main/document.ts",import.meta.url),"utf8");
+ expect(source).not.toMatch(/store_cite|store_biblio|store_citation_key/);
+ // Off: the info check answers canCite false, as before.
+ const refused=Object.assign(new Error("Citations is turned off"),{failure:{code:"plugin_disabled"}});
+ const action=vi.fn(async(n:string)=>{if(n.startsWith("library.cite."))throw refused;return {};});
+ const invoke=vi.fn(async()=>({}));
+ const service=browserExtensionApi({invoke:invoke as any,action:action as any,workspace,changed(){}});
+ expect(await service.info!()).toMatchObject({canClip:true,canCite:false});
+ expect(action).toHaveBeenCalledWith("library.cite.links",{workspaceId:"w",citations:[]});
+ action.mockImplementation(async()=>[]);
+ expect(await service.info!()).toMatchObject({canCite:true});
 });

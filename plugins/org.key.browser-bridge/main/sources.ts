@@ -70,7 +70,8 @@ export function browserExtensionApi(o: {
       try { workspace = o.workspace(); } catch { return { canClip: false, canCite: false, readingList, ...(theme ? { theme } : {}) }; }
       const [canClip, canCite] = await Promise.all([
         o.invoke("store_web_meta_extract", { html: "", url: "https://example.invalid/" }, workspace.id).then(() => true, () => false),
-        o.invoke("store_cite_links", { citations: [], workspaceId: workspace.id }, workspace.id).then(() => true, () => false),
+        // Citations' typed actions, refused by the kernel while Citations is off.
+        o.action("library.cite.links", { workspaceId: workspace.id, citations: [] }).then(() => true, () => false),
       ]);
       return { workspace, canClip, canCite, readingList, ...(theme ? { theme } : {}) };
     },
@@ -156,7 +157,7 @@ export function browserExtensionApi(o: {
       try {
         const existingPath = join(directory, "existing.bib"), incomingPath = join(directory, "incoming.bib");
         await Promise.all([writeFile(existingPath, existing, "utf8"), writeFile(incomingPath, incoming, "utf8")]);
-        return await o.invoke<{ text: string }>("store_biblio_upsert", { existingPath, incomingPath }, workspace.id);
+        return await o.action<{ text: string }>("library.bibliography.upsert", { workspaceId: workspace.id, existingPath, incomingPath });
       } finally { await rm(directory, { recursive: true, force: true }); }
     },
     document: (input) => documentState(o.action, o.workspace(input.workspaceId), input),
@@ -168,12 +169,13 @@ export function browserExtensionApi(o: {
     async cite(ids, workspaceId, options) {
       const w = o.workspace(workspaceId);
       const citations = [{ items: options?.items ?? ids.map(id => ({ id })) }];
-      const rendered = await o.invoke<{ citations: { text: string }[]; bibliography?: unknown; missing: string[] }>("store_cite_render", { citations, bibliography: true, ...(options?.style ? { style: options.style } : {}), ...(options?.locale ? { locale: options.locale } : {}) }, w.id);
+      // Citations' typed actions (org.key.citations), decided by the kernel: refused while it is off.
+      const rendered = await o.action<{ citations: { text: string }[]; bibliography?: unknown; missing: string[] }>("library.cite.render", { workspaceId: w.id, citations, bibliography: true, ...(options?.style ? { style: options.style } : {}), ...(options?.locale ? { locale: options.locale } : {}) });
       if (rendered.missing?.length) throw Error("One of these sources is no longer in the library");
-      const links = await o.invoke<string[]>("store_cite_links", { citations, workspaceId: w.id }, w.id);
+      const links = await o.action<string[]>("library.cite.links", { workspaceId: w.id, citations });
       if (!links[0]) throw Error("Key did not return a citation link");
-      const bibtex = await o.invoke<string>("store_biblio_copy", { ids, format: "bibtex" }, w.id);
-      const keys = await Promise.all(ids.map(id => o.invoke<{ key: string | null }>("store_citation_key", { id }, w.id).then(value => value.key)));
+      const bibtex = await o.action<string>("library.bibliography.copy", { workspaceId: w.id, ids, format: "bibtex" });
+      const keys = await Promise.all(ids.map(id => o.action<{ key: string | null }>("library.citationKey.get", { workspaceId: w.id, id }).then(value => value.key)));
       return { keys, bibtex, workspace: w, text: rendered.citations[0]?.text ?? "", href: links[0], ids, items: citations[0].items, bibliography: rendered.bibliography };
     },
   };
