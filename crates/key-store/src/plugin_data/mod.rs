@@ -476,6 +476,44 @@ fn check_revision(stored: Option<u64>, expected: Option<u64>) -> Result<()> {
     }
 }
 
+/// The largest single value (one field or record), in bytes of JSON.
+pub const MAX_VALUE_BYTES: usize = 1024 * 1024;
+/// The hard ceiling on a plugin's data in one workspace when it declares no quota.
+pub const DEFAULT_HARD_QUOTA_BYTES: u64 = 64 * 1024 * 1024;
+/// The hard ceiling never goes past this, whatever the plugin declares.
+pub const MAX_HARD_QUOTA_BYTES: u64 = 512 * 1024 * 1024;
+
+/// Where writes stop (plugins.md §2.8): the declared `quotaBytes` stays soft (writes past it
+/// succeed and `plugin.data.list` says so), up to sixteen times it (at least 16 MB); without a
+/// declared quota, 64 MB. Never more than 512 MB.
+pub fn hard_quota(declaration: &Declaration) -> u64 {
+    declaration.quota_bytes.map_or(DEFAULT_HARD_QUOTA_BYTES, |q| q.saturating_mul(16).max(16 * 1024 * 1024)).min(MAX_HARD_QUOTA_BYTES)
+}
+
+fn check_size(data: &Json, what: &str) -> Result<String> {
+    let text = data.to_string();
+    if text.len() > MAX_VALUE_BYTES {
+        return Err(format!("quota_exceeded: {what} is {} bytes; one value may take at most {MAX_VALUE_BYTES}", text.len()));
+    }
+    Ok(text)
+}
+
+/// Fails the write (its transaction rolls back) when the plugin's data would pass its hard ceiling.
+fn check_quota(db: &Connection, plugin: &PluginId, declaration: &Declaration) -> Result<()> {
+    let bytes: i64 = db
+        .query_row(
+            "SELECT coalesce((SELECT sum(length(data)) FROM plugin_fields WHERE plugin_id = ?1), 0) + coalesce((SELECT sum(length(data)) FROM plugin_records WHERE plugin_id = ?1), 0)",
+            params![plugin.as_str()],
+            |r| r.get(0),
+        )
+        .map_err(e)?;
+    let limit = hard_quota(declaration);
+    if bytes as u64 > limit {
+        return Err(format!("quota_exceeded: {plugin}'s data in this workspace would take {bytes} bytes; its limit is {limit}"));
+    }
+    Ok(())
+}
+
 fn check_schema(schema: &Json, data: &Json, what: &str) -> Result<()> {
     match schema_check::violation(schema, data) {
         Some(problem) => Err(format!("{what}: {problem}")),
@@ -837,6 +875,7 @@ impl Store {
                 }
                 let schema = declaration.field_schema(&w.field).ok_or_else(|| format!("{plugin} does not declare the field “{}”", w.field))?;
                 check_schema(&schema, &w.data, &w.field)?;
+                let text = check_size(&w.data, &w.field)?;
                 if checked_items.insert((w.item.kind.clone(), w.item.id.clone())) {
                     check_item(db, &w.item, &fields.kinds)?;
                 }
@@ -845,10 +884,11 @@ impl Store {
                 check_revision(stored, w.expected_revision)?;
                 let revision = stored.unwrap_or(0) + 1;
                 write
-                    .execute(params![plugin.as_str(), w.field, w.item.id, w.item.kind, declaration.version, revision as i64, w.data.to_string(), now])
+                    .execute(params![plugin.as_str(), w.field, w.item.id, w.item.kind, declaration.version, revision as i64, text, now])
                     .map_err(e)?;
                 revisions.push(revision);
             }
+            check_quota(db, plugin, &declaration)?;
             Ok(revisions)
         })
     }
@@ -926,6 +966,7 @@ impl Store {
                     (_, None) => {}
                 }
                 check_schema(&collection.schema, &w.data, &w.collection)?;
+                let text = check_size(&w.data, &w.collection)?;
                 let stored: Option<(i64, Option<String>)> = read.query_row(params![plugin.as_str(), w.collection, id], |r| Ok((r.get(0)?, r.get(1)?))).optional().map_err(e)?;
                 check_revision(stored.as_ref().map(|s| s.0 as u64), w.expected_revision)?;
                 let revision = stored.map_or(0, |s| s.0 as u64) + 1;
@@ -939,12 +980,13 @@ impl Store {
                         w.item.as_ref().map(|i| i.id.clone()),
                         declaration.version,
                         revision as i64,
-                        w.data.to_string(),
+                        text,
                         now
                     ])
                     .map_err(e)?;
                 out.push((id, revision));
             }
+            check_quota(db, plugin, &declaration)?;
             Ok(out)
         })
     }

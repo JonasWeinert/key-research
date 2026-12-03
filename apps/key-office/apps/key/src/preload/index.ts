@@ -47,6 +47,13 @@ contextBridge.exposeInMainWorld("key", {
       ipcRenderer.on("plugin-ui:message", listener);
       return () => ipcRenderer.removeListener("plugin-ui:message", listener);
     },
+    // Key's confirmation sheet for a plugin's destructive or sealed call (main/kernel/confirm-sheet.ts).
+    onConfirm: (callback: (request: unknown) => void) => {
+      const listener = (_: unknown, request: unknown) => callback(request);
+      ipcRenderer.on("plugin-ui:confirm", listener);
+      return () => ipcRenderer.removeListener("plugin-ui:confirm", listener);
+    },
+    answerConfirm: (id: number, allowed: boolean) => ipcRenderer.send("plugin-ui:confirm-answer", id, allowed),
   },
   // Settings › Plugins › Activity (main/scheduler-activity.ts).
   scheduler: {

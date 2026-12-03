@@ -36,6 +36,8 @@
       "react-dom/server": ["../../node_modules/@types/react-dom/server.d.ts"],
       // Plugin packages live outside this package: their bare imports resolve here.
       "electron": ["../../node_modules/electron/electron.d.ts"],
+      // Example JS plugins (plugins/examples/*, run by the specimens) import the kit by name.
+      "@key/plugin-ui": ["../../packages/plugin-ui/src/index.ts"],
       "vitest": ["../../node_modules/vitest/dist/index.d.ts"],
       "@tanstack/react-virtual": ["../../node_modules/@tanstack/react-virtual"],
       "motion/react": ["../../node_modules/motion/dist/react.d.ts"],

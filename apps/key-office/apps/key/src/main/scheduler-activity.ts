@@ -5,10 +5,15 @@
 // kernel. A pause, a limit or a resident grant applies to the plugin everywhere.
 import type { IpcMain } from "electron";
 import type { SchedulerActivity, SchedulerControl, SchedulerHostActivity } from "../shared/scheduler";
+import { withWorkerRows, type RendererUsage } from "./plugin-runtime/worker-usage";
 
 export interface SchedulerActivityDeps {
   /** The catalogue's action runner (the same path every caller takes). */
   run(name: string, params: Record<string, unknown>): Promise<unknown>;
+  /** Sandboxed JS plugins' hidden renderers, measured by main (none while no JS plugin runs). */
+  workers?(): RendererUsage[];
+  /** A plugin's name, for a worker the ledger has no row for. */
+  pluginName?(id: string): string;
 }
 
 /** The ledger's one answer, labelled as the kernel's. */
@@ -24,13 +29,16 @@ const CONTROLS: Record<SchedulerControl["kind"], string> = {
 
 /** The kernel's activity. */
 export async function listActivity(deps: SchedulerActivityDeps): Promise<SchedulerHostActivity[]> {
-  return [{ workspaceId: KERNEL_LEDGER, activity: (await deps.run("scheduler.activity.list", {})) as SchedulerActivity }];
+  const activity = (await deps.run("scheduler.activity.list", {})) as SchedulerActivity;
+  const workers = deps.workers?.() ?? [];
+  return [{ workspaceId: KERNEL_LEDGER, activity: workers.length ? withWorkerRows(activity, workers, deps.pluginName ?? ((id) => id)) : activity }];
 }
 
 /** One control, applied in the kernel's ledger; answers the new activity. */
 export async function control(deps: SchedulerActivityDeps, request: SchedulerControl): Promise<SchedulerHostActivity[]> {
   const name = CONTROLS[request.kind];
   if (!name || typeof request.plugin !== "string") throw Error("Unknown scheduler control");
+  if (request.plugin.startsWith("renderer:")) throw Error("A plugin renderer is not controlled on its own: pause or unload its plugins");
   const { kind: _kind, ...params } = request;
   await deps.run(name, params);
   return listActivity(deps);

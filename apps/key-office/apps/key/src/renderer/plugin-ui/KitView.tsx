@@ -4,7 +4,7 @@
 import { createContext, Fragment, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Badge, Button, Checkbox, EmptyState, FieldRow, Input, List, ListRow, Select, Textarea, Toolbar } from "@key/design-system";
 import type { Json, Node } from "@key/plugin-ui/kit";
-import { Icon, type IconName } from "../icons";
+import { Icon, isIconName, type IconName } from "../icons";
 
 export interface KitHost {
   /** Calls a `$handler` with JSON arguments. */
@@ -13,8 +13,11 @@ export interface KitHost {
   action(name: string, params: Record<string, unknown>): void;
   /** A package image as a data URL (null when it is not one). */
   asset(path: string): Promise<string | null>;
-  /** An item's title for ItemRow (null when it cannot be read). */
-  item(itemId: string): Promise<{ title: string; subtitle?: string } | null>;
+  /** An item's title for ItemRow (null when it cannot be read): a `key://<kind>/<id>` link,
+   *  or a source's id. */
+  item(itemId: string): Promise<{ title: string; subtitle?: string; icon?: string } | null>;
+  /** An `Image.src` of `item:…`: the item's thumbnail as a data URL (null without one). */
+  itemImage?(src: string): Promise<string | null>;
 }
 const Host = createContext<KitHost | null>(null);
 const useHost = () => useContext(Host)!;
@@ -93,7 +96,8 @@ function ImageView({ props }: { props: Props }) {
   const path = str(props.src) ?? "";
   useEffect(() => {
     let live = true;
-    void host.asset(path).then((url) => live && setSrc(url));
+    const read = path.startsWith("item:") ? (host.itemImage?.(path) ?? Promise.resolve(null)) : host.asset(path);
+    void read.then((url) => live && setSrc(url), () => live && setSrc(null));
     return () => void (live = false);
   }, [host, path]);
   return src ? <img className="kx-kit-image" src={src} alt={str(props.alt) ?? ""} width={num(props.width)} height={num(props.height)} /> : null;
@@ -104,14 +108,14 @@ function ItemRowView({ node }: { node: Node }) {
   const props = node.props ?? {};
   const itemId = str(props.itemId) ?? "";
   const onPress = useCall(props, "onPress");
-  const [item, setItem] = useState<{ title: string; subtitle?: string } | null>(null);
+  const [item, setItem] = useState<{ title: string; subtitle?: string; icon?: string } | null>(null);
   useEffect(() => {
     let live = true;
     void host.item(itemId).then((found) => live && setItem(found));
     return () => void (live = false);
   }, [host, itemId]);
   return (
-    <ListRow as="button" leading={<Icon name="doc" size={14} />} detail={item?.subtitle} trailing={slot(node, "trailing")} onClick={() => onPress?.()}>
+    <ListRow as="button" leading={<Icon name={item?.icon && isIconName(item.icon) ? item.icon : "doc"} size={14} />} detail={item?.subtitle} trailing={slot(node, "trailing")} onClick={() => onPress?.()}>
       {item?.title ?? "Untitled"}
     </ListRow>
   );

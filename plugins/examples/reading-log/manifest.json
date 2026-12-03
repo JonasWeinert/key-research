@@ -1,0 +1,67 @@
+{
+  "manifestVersion": 1,
+  "id": "com.example.reading-log",
+  "name": "Reading Log",
+  "version": "0.1.0",
+  "publisher": { "id": "com.example", "name": "Example Plugins" },
+  "description": "Logs reading sessions on sources, shows them in the sidebar, inspector, a drawer and a dashboard, adds a Reading time database column and looks sources up on Crossref.",
+  "license": "MIT",
+  "layer": "user",
+  "keyApi": "^0.1",
+  "runtime": { "kind": "jsWorker", "entry": "dist/main.js" },
+  "permissions": [
+    { "permission": { "kind": "itemsRead", "kinds": ["source", "note"] }, "reason": "Shows the sources and notes you logged time on." },
+    { "permission": { "kind": "network", "hosts": ["api.crossref.org"] }, "reason": "Looks a source's title up on Crossref." },
+    { "permission": { "kind": "actions", "patterns": ["library.source.get", "plugin.data.delete"] }, "reason": "Reads sources, and deletes its own log when you ask." }
+  ],
+  "events": [{ "event": "library.sources.changed", "batchMs": 2000 }],
+  "data": {
+    "version": 1,
+    "quotaBytes": 1048576,
+    "itemFields": {
+      "kinds": ["source"],
+      "schema": { "type": "object", "properties": { "minutes": { "type": "number", "minimum": 0 } } },
+      "queryable": [{ "field": "minutes", "label": "Minutes read", "type": "number" }]
+    },
+    "collections": [
+      {
+        "name": "sessions",
+        "scope": "plugin",
+        "schema": {
+          "type": "object",
+          "properties": { "item": { "type": "string" }, "minutes": { "type": "number" }, "at": { "type": "string" } },
+          "required": ["item", "minutes", "at"]
+        },
+        "indexes": [{ "name": "byItem", "paths": ["$.item"] }]
+      },
+      { "name": "stats", "scope": "cache", "schema": { "type": "object" } }
+    ]
+  },
+  "contributes": {
+    "panels": [
+      { "id": "com.example.reading-log.today", "title": "Reading today", "icon": "clock", "location": "sidebar", "ui": { "kind": "tree", "render": "Today" }, "when": "workspace.open" },
+      { "id": "com.example.reading-log.selection", "title": "Reading log", "icon": "clock", "location": "inspector", "ui": { "kind": "tree", "render": "Selection" } },
+      { "id": "com.example.reading-log.sessions", "title": "Reading sessions", "icon": "list", "location": "drawer", "ui": { "kind": "tree", "render": "Sessions" } },
+      { "id": "com.example.reading-log.lookup", "title": "Crossref lookup", "icon": "globe", "location": "agentSidebar", "ui": { "kind": "tree", "render": "Lookup" } }
+    ],
+    "views": [
+      { "id": "com.example.reading-log.dashboard", "title": "Reading dashboard", "icon": "activity", "ui": { "kind": "tree", "render": "Dashboard" } }
+    ],
+    "columnTypes": [
+      { "id": "minutes", "title": "Reading time", "icon": "clock", "value": { "type": "object", "properties": { "minutes": { "type": "number" } } }, "cell": { "kind": "tree", "render": "MinutesCell" }, "editor": { "kind": "tree", "render": "MinutesEditor" }, "sortKey": "$.minutes" }
+    ],
+    "settings": [
+      {
+        "id": "general",
+        "title": "Reading Log",
+        "icon": "clock",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "dailyGoal": { "type": "number", "title": "Daily goal", "description": "Minutes of reading a day.", "minimum": 5, "maximum": 600, "default": 60 }
+          }
+        }
+      }
+    ]
+  }
+}

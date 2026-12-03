@@ -205,6 +205,13 @@
   font-size: var(--kx-font-size-caption);
   color: var(--kx-text-3);
 }
+/* A JS worker's estimate, or a plugin renderer's worker count, under the name. */
+.kx-activity-name small.kx-activity-kind {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .kx-activity-flag {
   display: inline-flex;
   color: var(--kx-amber);

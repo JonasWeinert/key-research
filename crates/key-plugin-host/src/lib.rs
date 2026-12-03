@@ -8,6 +8,7 @@ pub mod bridge;
 pub mod catalogue;
 pub mod frame;
 pub mod host;
+pub mod net;
 pub mod serve;
 
 pub use bridge::{Bridge, CallError, Closed};

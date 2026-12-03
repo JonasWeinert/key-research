@@ -565,3 +565,32 @@ fn a_hundred_thousand_items_stay_fast() {
     assert!(filter.as_secs() < 10, "filter {filter:?}");
     assert!(export.as_secs() < 30, "export {export:?}");
 }
+
+#[test]
+fn writes_stop_at_the_hard_ceiling_and_roll_back() {
+    use super::{Declaration, hard_quota, MAX_VALUE_BYTES};
+    assert_eq!(hard_quota(&Declaration { quota_bytes: Some(2_000), ..Default::default() }), 16 * 1024 * 1024, "at least 16 MB past a small soft quota");
+    assert_eq!(hard_quota(&Declaration { quota_bytes: Some(10 * 1024 * 1024), ..Default::default() }), 160 * 1024 * 1024);
+    assert_eq!(hard_quota(&Declaration::default()), 64 * 1024 * 1024);
+    assert_eq!(hard_quota(&Declaration { quota_bytes: Some(u64::MAX), ..Default::default() }), 512 * 1024 * 1024);
+    let (_dir, store) = store();
+    let plugin = PluginId::new("org.example.bulky").unwrap();
+    let declaration: Declaration = serde_json::from_value(json!({
+        "version": 1, "quotaBytes": 1000,
+        "collections": [{"name": "blobs", "scope": "plugin", "schema": {"type": "object"}}]
+    }))
+    .unwrap();
+    store.declare_plugin_data(&plugin, &declaration).unwrap();
+    let put = |id: &str, size: usize| store.put_plugin_record(&plugin, &RecordWrite { collection: "blobs".into(), id: Some(id.into()), item: None, data: json!({"b": "x".repeat(size)}), expected_revision: None }, false);
+    let too_big = put("one", MAX_VALUE_BYTES + 1).unwrap_err();
+    assert!(too_big.starts_with("quota_exceeded: "), "{too_big}");
+    // Past the soft quota (1000 bytes) writes still succeed, up to the 16 MB ceiling.
+    for i in 0..16 {
+        put(&format!("r{i}"), 1_000_000).unwrap();
+    }
+    let over = put("last", 1_000_000).unwrap_err();
+    assert!(over.starts_with("quota_exceeded: "), "{over}");
+    assert!(store.plugin_record(&plugin, "blobs", "last", &NoUpgrader).unwrap().is_none(), "the refused write rolled back");
+    let usage = store.plugin_data_usage().unwrap();
+    assert!(usage.iter().any(|u| u.plugin == "org.example.bulky" && u.over_quota && u.bytes <= 16 * 1024 * 1024));
+}

@@ -90,7 +90,15 @@ void app.whenReady().then(async () => {
     destructive: (name) => name === "library.source.delete",
     window: (contents) => BrowserWindow.fromWebContents(contents),
     log: (pluginId, level, message) => logs.push({ pluginId, level, message }),
-    settings: { get: (id) => ({ ...(settings.get(id) ?? {}) }), set: (id, values) => void settings.set(id, values) },
+    settings: {
+      get: async (id) => ({ ...(settings.get(id) ?? {}) }),
+      set: async (id, values) => {
+        const next = { ...(settings.get(id) ?? {}), ...values };
+        for (const [name, value] of Object.entries(values)) if (value === null) delete next[name];
+        settings.set(id, next);
+        return { ...next };
+      },
+    },
     audit: (caller, action, ok) => void audit.push({ caller: `${caller.kind}:${caller.pluginId}`, action, ok }),
     callBudgetMs: Number(process.env.KEY_HARNESS_BUDGET) || undefined,
     stopAfterCrashes: Number(process.env.KEY_HARNESS_STOP_AFTER) || undefined,

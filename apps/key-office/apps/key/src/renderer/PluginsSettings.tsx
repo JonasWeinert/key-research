@@ -19,6 +19,7 @@ import { panels } from "./contributions/panels";
 import { sidebar } from "./contributions/sidebar";
 import { statusItems } from "./contributions/status";
 import { inspectorSections } from "./contributions/inspector";
+import { columnTypes } from "./contributions/column-types";
 import { seam, SHELL_SHARE_TARGETS, type ShellShareTargets } from "./contributions/seams";
 import "./plugins-settings.css";
 
@@ -38,6 +39,7 @@ function contributions(id: string): { label: string; items: string[] }[] {
     { label: "Panels", items: of(panels, (d) => d.title) },
     { label: "Status bar", items: of(statusItems, (d) => d.id) },
     { label: "Inspector", items: of(inspectorSections, (d) => d.title) },
+    { label: "Database columns", items: of(columnTypes, (d) => d.title) },
     { label: "Settings", items: pages.map((c) => `${c.native.window === "workspace" ? "Workspace Settings" : "Key Settings"} › ${c.data.title}`) },
     { label: "Commands and menus", items: [...new Set(of(menus, (d) => d.title ?? d.action))] },
     { label: "Share", items: shareTargets ? of(shareTargets, (d) => d.title) : [] },

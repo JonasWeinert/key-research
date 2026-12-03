@@ -225,7 +225,8 @@ export class KernelClient {
       this.invoke<{ notices: BusEvent[]; followSharedFiles: boolean }>("events.command", { command, args: projected(args), result: projected(result), workspaceId }),
     /** A desktop host's own event (`library-changed`, `database-changed`). */
     host: (workspaceId: string, name: string, result: unknown) => this.invoke<{ notices: BusEvent[] }>("events.host", { workspaceId, name, result: projected(result) }),
-    publish: async (events: { name: string; workspaceId?: string; context?: Record<string, unknown>; data?: unknown }[]) => (await this.invoke<{ events: KernelFact[] }>("events.publish", { events })).events,
+    /** `source`: the plugin publishing (the kernel takes only its own `<id>.*` facts from it). */
+    publish: async (events: { name: string; workspaceId?: string; context?: Record<string, unknown>; data?: unknown }[], source?: Caller) => (await this.invoke<{ events: KernelFact[] }>("events.publish", { events, ...(source ? { source } : {}) })).events,
     subscribe: (consumer: string, filters: EventFilter[] = [], from?: number) => this.invoke<{ cursor: number; last: number }>("events.subscribe", { consumer, filters, ...(from === undefined ? {} : { from }) }),
     read: (consumer: string, limit = 100, redeliver = false) => this.invoke<FactBatch>("events.read", { consumer, limit, redeliver }),
     replay: (after: number, filters: EventFilter[] = [], limit = 100) => this.invoke<FactBatch>("events.replay", { after, filters, limit }),

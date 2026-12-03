@@ -1,0 +1,39 @@
+/* The plugin-surfaces specimen's frame only: a window-sized shell around the real surfaces. */
+html, body, #root { height: 100%; margin: 0; background: var(--kx-bg); }
+.kx-surfaces-specimen { height: 100vh; overflow: hidden; }
+.kx-specimen-sidebar {
+  flex: none;
+  width: 240px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--kx-sidebar-solid);
+  border-right: 0.5px solid var(--kx-line);
+}
+.kx-specimen-workspace {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 16px;
+  color: var(--kx-text);
+  font-size: var(--kx-font-size-small);
+}
+.kx-specimen-sidebar .kx-sidebar-scroll { flex: 1; min-height: 0; overflow: auto; }
+.kx-specimen-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.kx-specimen-content { flex: 1; min-height: 0; overflow: auto; padding: 0 20px; }
+.kx-specimen-content h2 { margin: 12px 0 8px; font-size: var(--kx-font-size-title3); color: var(--kx-text); }
+.kx-specimen-rows { list-style: none; margin: 0; padding: 0; }
+.kx-specimen-rows li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 6px;
+  color: var(--kx-text);
+  font-size: var(--kx-font-size-small);
+}
+.kx-specimen-rows li[aria-selected="true"] { background: var(--kx-sidebar-selected); }
+.kx-specimen-rows small { margin-left: auto; color: var(--kx-text-3); }
+.kx-surfaces-specimen .kx-dock { height: 100%; }

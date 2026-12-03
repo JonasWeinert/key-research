@@ -20,7 +20,7 @@ import { setShellContext, toast } from "./item-actions";
 import { ContributedSidebar, revealSidebarSection } from "./contributions/sidebar";
 import { ItemLayer, onShowInInspector, selectItems, useSelectedItems } from "./item-ui";
 import Inspector from "./Inspector";
-import { EdgePanels, usePanels } from "./contributions/panels";
+import { EdgePanels, panelLocation, usePanels } from "./contributions/panels";
 import { entryBinding, entryLabel, menus, PALETTE_LEAD, runEntry, type PaletteContext } from "./contributions/menus";
 import { ContributedHosts, DockedPanel, WebChrome, windowDropFor, type AppHostContext } from "./contributions/hosts";
 import CommandCenter from "./CommandCenter";
@@ -481,6 +481,14 @@ export default function App() {
   const [inspectorOpen, setInspectorOpen] = useState(() => localStorage.getItem("key.inspector.open") === "true");
   // Contributed panels at the agent-sidebar edge sit beside the inspector; native views make room for both.
   const edgePanels = usePanels("agentSidebar", { view: String(activeView?.content?.section ?? "home") });
+  // Panels at `drawer` run across the bottom of the content, whatever the layout docks.
+  const drawerPanels = usePanels("drawer", { view: String(activeView?.content?.section ?? "home") });
+  /** Shows or hides a contributed panel wherever it is placed (an `inspector` one opens the inspector). */
+  const togglePanel = (id: string) => {
+    const opening = !edgePanels.isOpen(id);
+    edgePanels.toggle(id);
+    if (opening && panelLocation(id) === "inspector") setInspectorOpen(true);
+  };
   const edgeWidth = workspaceId ? edgePanels.width : 0;
   const inspectorWidth = (inspectorOpen ? INSPECTOR_WIDTH : 0) + edgeWidth;
   useEffect(() => {
@@ -669,7 +677,7 @@ export default function App() {
   );
   // Rows plugins contribute to the palette: their lead group before the window's own rows.
   const paletteRows = (() => {
-    const cx: PaletteContext = { workspaceId, projectId, invoke, panelOpen: edgePanels.isOpen, togglePanel: edgePanels.toggle };
+    const cx: PaletteContext = { workspaceId, projectId, invoke, panelOpen: edgePanels.isOpen, togglePanel };
     const when = { view: String(activeView?.content?.section ?? "home"), "workspace.open": !!workspaceId };
     const rows = menus.visible(when, (d) => d.menu === "palette").map((entry) => ({
       lead: entry.data.group === PALETTE_LEAD,
@@ -707,7 +715,7 @@ export default function App() {
       setTimeout(() => revealSidebarSection(id), 240);
     },
     panelOpen: (id) => edgePanels.isOpen(id),
-    togglePanel: (id) => edgePanels.toggle(id),
+    togglePanel,
     openSettings: () => setSettingsSection("general"),
   };
   const activityEl = L.activityBar !== "off" && (
@@ -728,21 +736,17 @@ export default function App() {
       style={{ width: sideTabsWidth, ...lightsClear("tabs") } as React.CSSProperties}
     />
   );
-  const panelsEl = workspaceId && (
-    <EdgePanels
-      state={edgePanels}
-      dock={L.panels}
-      cx={{
-        workspaceId,
-        content: activeView?.content as { section?: string; path?: string } | undefined,
-        documentViewId,
-        selection: selected.map((item) => item.id).filter((id): id is string => typeof id === "string"),
-      }}
-    />
-  );
+  const panelCx = workspaceId ? {
+    workspaceId,
+    content: activeView?.content as { section?: string; path?: string } | undefined,
+    documentViewId,
+    selection: selected.map((item) => item.id).filter((id): id is string => typeof id === "string"),
+  } : undefined;
+  const panelsEl = panelCx && <EdgePanels state={edgePanels} dock={L.panels} cx={panelCx} />;
+  const drawerEl = panelCx && <EdgePanels state={drawerPanels} dock="bottom" cx={panelCx} />;
   const inspectorEl = inspectorOpen && (
     <div className="kx-dock-inspector" data-side={L.inspector} style={{ "--kx-inspector-width": `${INSPECTOR_WIDTH}px` } as React.CSSProperties}>
-      <Inspector invoke={invoke} workspaceId={workspaceId} items={selected} onClose={() => setInspectorOpen(false)} documentViewId={documentViewId} />
+      <Inspector invoke={invoke} workspaceId={workspaceId} items={selected} onClose={() => setInspectorOpen(false)} documentViewId={documentViewId} content={activeView?.content as { section?: string } | undefined} />
     </div>
   );
   /** A side of the content: the inspector outermost, edge panels nearer the content. */
@@ -1054,6 +1058,7 @@ export default function App() {
         </div>
       </div>
       {L.panels === "bottom" && panelsEl}
+      {drawerEl}
       </div>
       {dockEls("right")}
       </div>

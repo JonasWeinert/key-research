@@ -27,6 +27,10 @@ export type FromPlugin =
   | { t: "log"; level: "debug" | "info" | "warn" | "error"; message: string }
   | { t: "ui.commit"; surface: string; patches: Patch[] }
   | { t: "ui.error"; surface: string; message: string }
+  /** A surface's value for the shell (a column type's editor committing its cell; `done`
+   *  closes the editor). */
+  | { t: "ui.value"; surface: string; value: Json; done: boolean }
+  /** Answers `action.run` and `events` (same ids). */
   | { t: "action.result"; id: number; ok: true; result: Json } | { t: "action.result"; id: number; ok: false; error: Failure };
 
 /** Main → worker. */
@@ -37,7 +41,13 @@ export type ToPlugin =
   | { t: "ui.update"; surface: string; props: Json }
   | { t: "ui.unmount"; surface: string }
   | { t: "ui.event"; surface: string; handler: string; args: Json[] }
-  | { t: "action.run"; id: number; name: string; params: Json };
+  | { t: "action.run"; id: number; name: string; params: Json }
+  /** Facts the plugin's manifest subscribes to (K6), in journal order; answered with
+   *  `action.result` once its handlers ran (main then acknowledges them to the kernel). */
+  | { t: "events"; id: number; events: PluginEvent[] };
+
+/** One fact delivered to a plugin. */
+export interface PluginEvent { seq: number; name: string; workspaceId?: string; data?: Json; at?: string }
 
 /** What the worker bootstrap hands the plugin: its one channel, frozen. */
 export interface HostChannel {

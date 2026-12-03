@@ -2,14 +2,14 @@
 // the IPC the shell's plugin surfaces use. The shell may mount only a component the plugin's
 // manifest contributes, and events reach a surface only from the window that mounted it.
 import { app, ipcMain, type BrowserWindow, type WebContents } from "electron";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import { extname } from "node:path";
 import type { Manifest, UiSource } from "@key/plugin-api";
 import type { ActionReply } from "../../shared/actions";
 import { InterimKernel, type KernelBridge, type PluginCaller } from "./kernel-bridge";
 import { RendererPool, type PoolOptions } from "./pool";
-import { cleanSettings, PluginRuntime, type PluginSettingsStore, type SurfaceSink } from "./runtime";
+import { cleanSettings, PluginRuntime, type PluginSettingsStore, type RuntimeOptions, type SurfaceSink } from "./runtime";
 import { ElectronSandbox, electronChannel } from "./sandbox";
 import { packageFile, WebviewHost } from "./webview";
 import type { DevPlugin } from "./dev-loader";
@@ -27,28 +27,31 @@ export interface PluginHostDeps {
   /** K1's gate when it lands; the interim kernel otherwise. */
   kernel?: KernelBridge;
   log?(pluginId: string, level: string, message: string): void;
+  /** The kernel's per-plugin settings store. */
   settings?: PluginSettingsStore;
+  /** `key.net.fetch`: the kernel's net service. */
+  net?: RuntimeOptions["net"];
+  /** `key.events.publish`: the plugin's own facts on the kernel's bus. */
+  publish?: RuntimeOptions["publish"];
   /** The kernel's ledger: a worker started on demand. */
   activated?(pluginId: string): void;
   /** Every plugin call the kernel answered (K1's sealed audit log takes this over). */
   audit?(caller: PluginCaller, action: string, ok: boolean): void;
 }
 
-/** Plugin settings in one JSON file (userData/plugin-settings.json), until K2's plugin data. */
-export function fileSettingsStore(path: string): PluginSettingsStore {
-  let all: Record<string, Record<string, unknown>> = {};
-  try { all = JSON.parse(readFileSync(path, "utf8")); } catch { /* none yet */ }
+/** The settings file main kept before the kernel's store (userData/plugin-settings.json), for
+ *  `migratePluginSettings`: what is left after the import stays in it; an emptied file is
+ *  renamed `plugin-settings.json.migrated`. */
+export function legacySettingsFile(path: string) {
   return {
-    get: (id) => ({ ...(all[id] ?? {}) }),
-    set: (id, values) => {
-      all = { ...all, [id]: values };
-      try { writeFileSync(path, JSON.stringify(all, null, 2)); } catch (error) { console.error(`[plugins] settings not saved: ${(error as Error).message}`); }
-    },
+    read: () => (existsSync(path) ? readFileSync(path, "utf8") : undefined),
+    write: (text: string) => writeFileSync(path, text, { mode: 0o600 }),
+    retire: () => renameSync(path, `${path}.migrated`),
   };
 }
 
 /** What the shell is told about a running third-party plugin. */
-export interface PluginSummary { id: string; name: string; version: string; contributes: Manifest["contributes"] }
+export interface PluginSummary { id: string; name: string; version: string; contributes: Manifest["contributes"]; permissions: Manifest["permissions"] }
 
 const tree = (ui: UiSource | null | undefined) => (ui?.kind === "tree" ? ui.render : undefined);
 /** Every component name a manifest lets the shell mount. */
@@ -87,7 +90,7 @@ export function startPluginHost(deps: PluginHostDeps, plugins: DevPlugin[]) {
       return reply;
     },
   };
-  const runtime: PluginRuntime = new PluginRuntime({ pool, kernel, channel: electronChannel, callBudgetMs: deps.callBudgetMs, stopAfterCrashes: deps.stopAfterCrashes, activated: deps.activated, log: deps.log, settings: deps.settings });
+  const runtime: PluginRuntime = new PluginRuntime({ pool, kernel, channel: electronChannel, callBudgetMs: deps.callBudgetMs, stopAfterCrashes: deps.stopAfterCrashes, activated: deps.activated, log: deps.log, settings: deps.settings, net: deps.net, publish: deps.publish });
   const roots = new Map<string, string>();
   for (const plugin of plugins) {
     runtime.register(plugin);
@@ -112,7 +115,7 @@ export function startPluginHost(deps: PluginHostDeps, plugins: DevPlugin[]) {
 
   ipcMain.handle("plugin-ui:plugins", (): PluginSummary[] => runtime.pluginIds().map((id) => {
     const m = runtime.manifest(id)!;
-    return { id, name: m.name, version: m.version, contributes: m.contributes ?? {} };
+    return { id, name: m.name, version: m.version, contributes: m.contributes ?? {}, permissions: m.permissions ?? [] };
   }));
   ipcMain.on("plugin-ui:mount", (event, surface, pluginId, render, props) => {
     const manifest = str(pluginId) ? runtime.manifest(pluginId) : undefined;
@@ -136,14 +139,20 @@ export function startPluginHost(deps: PluginHostDeps, plugins: DevPlugin[]) {
     if (!manifest || !(manifest.contributes?.menus ?? []).some((m) => m.action === name)) return { ok: false, error: { action: String(name), code: "unknown_action", message: "Not a menu action of this plugin" } };
     return runtime.menuAction(pluginId, name, (json(params) ?? {}) as Record<string, unknown>);
   });
-  ipcMain.handle("plugin-ui:settings", (_event, pluginId, values) => {
+  ipcMain.handle("plugin-ui:settings", async (_event, pluginId, values) => {
     const manifest = str(pluginId) ? runtime.manifest(pluginId) : undefined;
     if (!manifest || !deps.settings) return null;
-    if (values !== undefined) {
-      const clean = cleanSettings(manifest, json(values));
-      if (clean) deps.settings.set(pluginId, { ...deps.settings.get(pluginId), ...clean });
+    try {
+      if (values !== undefined) {
+        const clean = cleanSettings(manifest, json(values));
+        if (clean && Object.keys(clean).length) return await deps.settings.set(pluginId, clean);
+      }
+      return await deps.settings.get(pluginId);
+    } catch (error) {
+      // The kernel refused a value (type, range, size): the form shows what is kept.
+      deps.log?.(pluginId, "warn", `settings: ${(error as Error).message}`);
+      return await deps.settings.get(pluginId).catch(() => null);
     }
-    return deps.settings.get(pluginId);
   });
   ipcMain.on("plugin-ui:restart", (_event, pluginId) => { if (str(pluginId) && runtime.manifest(pluginId)) runtime.restart(pluginId); });
   ipcMain.handle("plugin-ui:asset", async (_event, pluginId, path) => {

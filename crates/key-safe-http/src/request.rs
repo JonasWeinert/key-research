@@ -10,6 +10,33 @@ pub enum HttpMethod {
     Head,
     /// Submit a bounded body.
     Post,
+    /// Replace a resource with a bounded body.
+    Put,
+    /// Partially update a resource with a bounded body.
+    Patch,
+    /// Delete a resource; may carry a bounded body.
+    Delete,
+}
+
+impl HttpMethod {
+    /// Whether requests with this method may carry a body (GET and HEAD may not).
+    #[must_use]
+    pub fn accepts_body(self) -> bool {
+        matches!(self, Self::Post | Self::Put | Self::Patch | Self::Delete)
+    }
+
+    /// The method's name on the wire.
+    #[must_use]
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Get => "GET",
+            Self::Head => "HEAD",
+            Self::Post => "POST",
+            Self::Put => "PUT",
+            Self::Patch => "PATCH",
+            Self::Delete => "DELETE",
+        }
+    }
 }
 
 /// A validated request header.
@@ -103,9 +130,9 @@ impl HttpRequest {
     ///
     /// GET and HEAD requests intentionally cannot carry a body.
     pub fn with_body(mut self, body: impl Into<Vec<u8>>) -> Result<Self, HttpError> {
-        if self.method != HttpMethod::Post {
+        if !self.method.accepts_body() {
             return Err(HttpError::InvalidRequest(
-                "only POST requests may include a body".to_owned(),
+                "only POST, PUT, PATCH and DELETE requests may include a body".to_owned(),
             ));
         }
         self.body = body.into();
@@ -305,5 +332,20 @@ mod tests {
                 .with_body(b"accepted".to_vec())
                 .is_ok()
         );
+        for method in [HttpMethod::Put, HttpMethod::Patch, HttpMethod::Delete] {
+            assert!(
+                HttpRequest::new(method, "https://example.com")
+                    .unwrap()
+                    .with_body(b"accepted".to_vec())
+                    .is_ok()
+            );
+        }
+        assert!(
+            HttpRequest::new(HttpMethod::Head, "https://example.com")
+                .unwrap()
+                .with_body(b"unexpected".to_vec())
+                .is_err()
+        );
+        assert_eq!(HttpMethod::Patch.as_str(), "PATCH");
     }
 }

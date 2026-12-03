@@ -14,6 +14,8 @@ import { DatabaseRelationEditor } from "./DatabaseRelationEditor";
 import { DatabaseRelationChips, openDatabaseReference } from "./DatabaseRelationChips";
 import type { Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 import { DatabaseProgress, databaseProgress } from "./DatabaseProgress";
+import { useContributionPoint } from "../../../apps/key-office/apps/key/src/renderer/contributions/registry";
+import { columnTypeFor, columnTypes, pluginCellText, type ColumnCellContext } from "../../../apps/key-office/apps/key/src/renderer/contributions/column-types";
 
 type CellAnchor = { contextElement: Element; getBoundingClientRect(): DOMRect };
 
@@ -88,7 +90,10 @@ export function DatabaseCell({ column, row, position, onSelect, onMove, onCommit
   const newEmptyTitle = useRef(false);
   const [anchor, setAnchor] = useState<CellAnchor | null>(null);
   const value = row.cells[column.id];
-  const editable = cellEditable(column, row);
+  // A plugin column draws with its plugin's binding; while the plugin is off it is read-only text.
+  useContributionPoint(columnTypes);
+  const pluginType = column.type === "plugin" ? columnTypeFor(column.config) : undefined;
+  const editable = cellEditable(column, row) && (column.type !== "plugin" || !!pluginType?.native.editor);
   useEffect(() => { if (editing) input.current?.focus(); }, [editing]);
   const begin = (typed?: string) => {
     if (!editable) return;
@@ -171,6 +176,14 @@ export function DatabaseCell({ column, row, position, onSelect, onMove, onCommit
     <Input type="date" aria-label={`${column.name} date picker`} value={/^\d{4}-\d{2}-\d{2}/.test(draft) ? draft.slice(0, 10) : ""} onChange={event => setDraft(event.target.value ? event.target.value + (draft.length > 10 ? draft.slice(10) : "") : "")} onBlur={event => { if (!event.currentTarget.parentElement?.contains(event.relatedTarget)) save(undefined, false); }} />
     <Input type="date" aria-label={`${column.name} end date picker`} value={/^\d{4}-\d{2}-\d{2}/.test(end) ? end.slice(0, 10) : ""} onChange={event => setEnd(event.target.value ? event.target.value + (end.length > 10 ? end.slice(10) : "") : "")} onBlur={event => { if (!event.currentTarget.parentElement?.contains(event.relatedTarget)) save(undefined, false); }} />
   </CellPopup>;
+  const pluginCx: ColumnCellContext = { workspaceId, databaseId: databaseId ?? "", rowId: row.id, columnId: column.id, value: value ?? null };
+  if (editing && column.type === "plugin" && pluginType?.native.editor && anchor) {
+    const cancel = () => { setEditing(false); onReturn(); };
+    return <CellPopup anchor={anchor} className="key-db-cell-popup key-db-plugin-editor" height={360}
+      onKeyDown={event => { event.stopPropagation(); if (event.key === "Escape") { event.preventDefault(); cancel(); } }}>
+      {pluginType.native.editor({ ...pluginCx, commit: next => { save(next); }, cancel })}
+    </CellPopup>;
+  }
   if (editing && ["title", "text", "number", "url"].includes(column.type)) return <span className="key-db-cell-editor" onKeyDown={key}>
     <Input ref={input as React.RefObject<HTMLInputElement>} aria-label={`Edit ${column.name}`} value={draft} onChange={event => setDraft(event.target.value)} onBlur={event => { if (!event.currentTarget.parentElement?.contains(event.relatedTarget)) save(undefined, false); }} />
   </span>;
@@ -179,6 +192,11 @@ export function DatabaseCell({ column, row, position, onSelect, onMove, onCommit
   </span> : column.type === "url" && safeDatabaseUrl(value) ? <span ref={relation} tabIndex={0} role="gridcell" className="key-db-url-cell" data-db-row={position.row} data-db-column={position.column} onFocus={onSelect} onKeyDown={key} onDoubleClick={event => { event.stopPropagation(); begin(); }}>
     <a href={safeDatabaseUrl(value)!} target="_blank" rel="noopener noreferrer" onMouseDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}>{String(value)} <Icon name="external" size={11} /></a>
     {editable && <Button type="button" aria-label={`Edit ${column.name}`} onMouseDown={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); begin(); }}><Icon name="pen" size={11} /></Button>}
+  </span> : column.type === "plugin" ? <span ref={relation} tabIndex={0} role="gridcell" className="key-db-plugin-cell" data-db-row={position.row} data-db-column={position.column} data-plugin-off={pluginType ? undefined : true}
+    title={pluginType ? undefined : `${(column.config as { title?: unknown } | null)?.title ?? column.name} is turned off`}
+    aria-label={`${column.name}: ${pluginCellText(value, column.config) || "Empty"}${editable ? "" : ", read only"}`}
+    onFocus={onSelect} onKeyDown={key} onDoubleClick={event => { event.stopPropagation(); begin(); }}>
+    {pluginType ? pluginType.native.cell(pluginCx) : pluginCellText(value, column.config)}
   </span> : column.type === "relation" || (column.type === "title" && row.subject) ? <span ref={relation} tabIndex={0} role="gridcell" className="key-db-relation-cell" data-db-row={position.row} data-db-column={position.column} onFocus={onSelect} onKeyDown={key} onDoubleClick={event => { event.stopPropagation(); begin(); }}>
     <DatabaseRelationChips value={column.type === "title" ? [row.subject] : value} refs={refs} invoke={invoke} workspaceId={workspaceId} onMore={editable ? () => begin() : undefined} />
     {column.type === "relation" && editable && <Button type="button" className="key-db-relation-edit" aria-label={`Edit ${column.name}`} onMouseDown={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); begin(); }} onKeyDown={event => event.stopPropagation()}>+</Button>}

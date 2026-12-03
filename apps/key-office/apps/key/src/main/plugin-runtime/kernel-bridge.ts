@@ -10,7 +10,9 @@ import type { ActionReply, ActionErrorCode } from "../../shared/actions";
 
 /** B1's reply, plus the authority's refusals (B2's REST codes; K1's shared/kernel.ts types
  *  them for every caller when it lands). */
-export type KernelErrorCode = ActionErrorCode | "scope_denied" | "confirmation_required";
+export type KernelErrorCode = ActionErrorCode | "scope_denied" | "confirmation_required"
+  /** A plugin service refused for size or rate (plugin data past its ceiling, `net.fetch`). */
+  | "quota_exceeded" | "rate_limited" | "timed_out";
 export type KernelReply = Extract<ActionReply, { ok: true }> | { ok: false; error: { action: string; code: KernelErrorCode; message: string } };
 import type { Manifest, Permission } from "@key/plugin-api";
 

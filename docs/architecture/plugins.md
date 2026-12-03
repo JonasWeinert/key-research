@@ -479,7 +479,7 @@ built in key-store's [`plugin_data`](../../crates/key-store/src/plugin_data/mod.
 | Scope `plugin` | the plugin's own data: exported and synced with the workspace (`workspace` in early sketches, still read) |
 | Scope `cache` | rebuildable cache data only (API responses, thumbnails, derived lookups); stays on this device, never synced or exported, may be dropped at any time. Anything that cannot be rebuilt must use `item` or `plugin` [Q9] |
 | Queryable fields | `itemFields.queryable` fields appear as properties: the search bar's field syntax, filters (`field: "plugin"`, `key: "<plugin>#<field>"`), sorts and groups (`plugin:<plugin>#<field>`) and table columns (`plugin.data.columns`, `plugin.data.columnValues`) |
-| Quota | soft `quotaBytes`; over it, writes still succeed and `plugin.data.list` says so |
+| Quota | soft `quotaBytes`; over it, writes still succeed and `plugin.data.list` says so. A hard ceiling stops writes (`quota_exceeded`, the write rolls back): sixteen times the declared quota (at least 16 MB), 64 MB without one, never more than 512 MB; one value is at most 1 MB (`hard_quota`, `MAX_VALUE_BYTES`) |
 | Uninstall | a sheet offers **Keep** (default; data stays dormant, still exported and synced, reattached on reinstall; its indexes and cache go), **Export, then delete** (JSON in `<library>/Plugin data/`), **Delete** (`plugin.data.delete`, destructive; undoable until the journal entry is compacted, then purged by `plugin.data.sweep`) |
 
 ### 2.9 Scheduler
@@ -516,6 +516,11 @@ Settings › Plugins › Activity, modelled on macOS Activity Monitor; also read
 
 Row actions: Unload now, Disable, Revoke a permission, Reset share, Raise limits (time and memory, [Q7]). A plugin over budget or
 quarantined shows why in one line.
+
+JS workers have no per-worker heap measure ([§3.3](#33-sandboxed-js-worker)): each pooled
+renderer is its own row ("JS plugin renderer N", its tier and workers, measured from
+`app.getAppMetrics()`; it can't be paused or unloaded), and each JS plugin's row carries an even
+share of its renderer, marked as an estimate (`main/plugin-runtime/worker-usage.ts`).
 
 ### 2.11 Native OS services
 
@@ -645,6 +650,26 @@ renderer and its `key-plugin-pool:` scheme, `runtime.ts` the port router, `kerne
 Shell: `renderer/plugin-ui/` (validator, `KitView`, `PluginSurface`, contributions). Example:
 `plugins/examples/reading-time`.
 
+**The worker's services (modular closeout).** Every service call runs in the kernel as the
+caller `plugin:<id>`; a missing permission is refused there, never in the worker
+(`main/plugin-runtime/services.ts`).
+
+| API | What runs |
+|---|---|
+| `key.data.field.get/list/set/delete`, `key.data.record.get/put/delete/list`, `key.data.query`, `key.data.clearCache` | `plugin.data.*` in the workspace's plugin store ([§2.8](#28-plugin-data)): the manifest's `data` schema and collections, its quota and the hard ceiling past it, revisions. A call is at most 2 MB and a fact 64 KB; errors keep their codes (`quota_exceeded`, `scope_denied`, …) |
+| `key.events.on(name, handler)`, `PluginDefinition.events` | the kernel's event log ([§2.5](#25-events-and-hooks)): after `events.wake` main reads the plugin's batch with `events.read` under its own id (only the events its manifest subscribes to and its permissions allow), delivers it to the worker and acknowledges it once the handlers ran (`kernel-wiring.ts`, `eventDrainer`) |
+| `key.events.publish(name, data, workspaceId?)` | `events.publish` with the plugin as source, only under its own `<id>.` prefix |
+| `key.net.fetch(url, init?)` | `net.decide` on every hop (HTTPS to a host its `network` permission lists, no `secret` headers, at most 5 redirects, fails closed), then the WASM host's key-safe-http fetch (`net.ts`). The worker itself still has no network |
+| `key.settings.get/set` | the kernel's app-wide `plugins.settings.*`, validated against the plugin's settings schema. Values kept in `userData/plugin-settings.json` before are imported once at start; entries the kernel can't take yet stay in the file, which is retired as `.migrated` once empty |
+
+A destructive or `confirm` call (`plugin.data.delete`, any action marked so) is asked in Key's
+sheet: `KernelGate` asks, main sends `plugin-ui:confirm` to the focused window, the shell's
+`PluginConfirmHost` shows a full-window sheet (plugin, workspace, action; Don't Allow focused, a
+destructive answer in red), and the gate decides again with the answer. Closing the window or
+quitting answers no. The workspace question stays the native dialog. Example:
+`plugins/examples/reading-log` uses every service, every panel location, a view, a column type
+and the sheet; `scripts/plugin-surfaces-specimen.cjs` draws it, light and dark.
+
 ### 3.4 Sandboxed webviews
 
 | Aspect | Choice |
@@ -714,6 +739,23 @@ Share popover and Settings render the union of contributions, ordered and filter
 B1 item 18 ("consolidate duplicate controls") becomes: each duplicated control is one shell
 surface fed by contributions, and the consolidated component is a kit component
 ([§11](#11-migration-plan-after-b1), M4).
+
+A sandboxed plugin's declared UI lands in the same frames (`renderer/plugin-ui/register.tsx`):
+
+| Contribution | Where it shows |
+|---|---|
+| `panels` at `sidebar` | a section among the sidebar's, under a title that folds it (kept per panel) |
+| `panels` at `inspector` | stacked under the inspector's card; showing one opens the inspector |
+| `panels` at `drawer` | across the bottom of the content, resizable |
+| `panels` at `agentSidebar` | at the content's edge, as before |
+| `views` | a sidebar row and an "Open …" palette entry, both opening the view in the window |
+| `columnTypes` | the database view's type menu; the cell is the plugin's surface, the editor commits with `useCommitValue` |
+
+Panels other than the sidebar's have a Hide button and a Show/Hide palette entry; their open
+state is one per window. `ItemRow` names any item by its link (`key://note/<id>`, a bare id is
+a source) and `Image src="item:<link>"` draws its thumbnail; the shell reads and draws both, only
+for a plugin with a required `itemsRead`, and the plugin never receives what was read
+(`plugin-ui/items.ts`).
 
 ---
 

@@ -13,7 +13,8 @@ import { validateTree } from "./validate";
 export type SurfaceMessage =
   | { t: "patch"; surface: string; patches: Patch[] }
   | { t: "error"; surface: string; message: string }
-  | { t: "state"; surface: string; state: "starting" | "running" | "restarting" | "stopped"; message?: string };
+  | { t: "state"; surface: string; state: "starting" | "running" | "restarting" | "stopped"; message?: string }
+  | { t: "value"; surface: string; value: unknown; done: boolean };
 
 export interface PluginUiBridge {
   plugins(): Promise<unknown>;
@@ -58,13 +59,17 @@ export interface SurfaceProps {
   props: Json;
   /** Reads an item's title for ItemRow. */
   item?: KitHost["item"];
+  /** Reads an item's thumbnail for `Image.src: "item:…"`. */
+  itemImage?: KitHost["itemImage"];
+  /** A value the plugin committed (`useCommitValue`: a column type's editor). */
+  onValue?(value: unknown, done: boolean): void;
   /** Fills the space (a view or panel) rather than sizing to content (a section). */
   fill?: boolean;
 }
 
 type Status = { state: "starting" | "running" | "restarting" | "stopped"; message?: string };
 
-export function PluginSurface({ pluginId, pluginName, render, props, item, fill }: SurfaceProps) {
+export function PluginSurface({ pluginId, pluginName, render, props, item, itemImage, onValue, fill }: SurfaceProps) {
   const bridge = pluginUiBridge();
   const surface = useMemo(() => `${pluginId}/${render}/${++surfaceSeq}`, [pluginId, render]);
   const [tree, setTree] = useState<Node | null>(null);
@@ -72,6 +77,8 @@ export function PluginSurface({ pluginId, pluginName, render, props, item, fill 
   const [refused, setRefused] = useState<string | null>(null);
   const current = useRef<Node | null>(null);
   const propsJson = JSON.stringify(props);
+  const valueSink = useRef(onValue);
+  valueSink.current = onValue;
 
   useEffect(() => {
     if (!bridge) return;
@@ -80,6 +87,8 @@ export function PluginSurface({ pluginId, pluginName, render, props, item, fill 
       if (message.t === "state") {
         setStatus({ state: message.state, message: message.message });
         if (message.state === "restarting") { current.current = null; setTree(null); }
+      } else if (message.t === "value") {
+        valueSink.current?.(message.value, message.done);
       } else if (message.t === "error") {
         console.warn(`[plugin ${pluginId}] ${message.message}`);
       } else if (message.t === "patch") {
@@ -121,7 +130,8 @@ export function PluginSurface({ pluginId, pluginName, render, props, item, fill 
     action: (name, params) => void bridge?.action(surface, name, params).then((reply) => { if (!reply.ok) console.warn(`[plugin ${pluginId}] ${name}: ${reply.error?.message}`); }),
     asset: (path) => bridge?.asset(pluginId, path) ?? Promise.resolve(null),
     item: item ?? (() => Promise.resolve(null)),
-  }), [bridge, surface, pluginId, item]);
+    itemImage,
+  }), [bridge, surface, pluginId, item, itemImage]);
 
   if (!bridge) return null;
   if (status.state === "stopped")

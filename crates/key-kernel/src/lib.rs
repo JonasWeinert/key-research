@@ -14,6 +14,7 @@ pub mod ledger;
 pub mod native;
 pub mod os;
 pub mod permissions;
+pub mod plugin_settings;
 pub mod policy;
 pub mod register;
 pub mod registry;
@@ -151,6 +152,8 @@ pub struct Kernel {
     pub bus: Bus,
     /// Hook listeners and the runs main is stepping through (K6).
     pub hooks: Hooks,
+    /// Plugins' settings values (K2's per-plugin store in the kernel).
+    pub settings: plugin_settings::SettingsStore,
     /// Lifecycle changes become facts once start-up is over.
     started: bool,
 }
@@ -209,6 +212,7 @@ impl Kernel {
             .and_then(|t| serde_json::from_str(&t).ok())
             .unwrap_or_default();
         let workspace_grants = workspaces::WorkspaceGrants::open(choices_path.as_ref().and_then(|p| p.parent()).map(|d| d.join("workspace-grants.json")));
+        let settings = choices_path.as_ref().and_then(|p| p.parent()).map_or_else(plugin_settings::SettingsStore::memory, |d| plugin_settings::SettingsStore::open(d.join("plugin-settings.json")));
         let mut kernel = Kernel {
             registry,
             register: Register::new(),
@@ -227,6 +231,7 @@ impl Kernel {
             permits: ledger::Permits::default(),
             bus,
             hooks: Hooks::new(),
+            settings,
             started: false,
         };
         for id in kernel.registry.order().to_vec() {
@@ -930,7 +935,7 @@ impl Kernel {
         let (fact, wake) = self.bus.append(draft, source);
         let now = now_ms();
         for plugin in wake {
-            if !self.registry.is_on(&plugin) || !self.bus.should_wake(&plugin, now) {
+            if !self.registry.is_on(&plugin) || !self.may_receive(&plugin, &fact) || !self.bus.should_wake(&plugin, now) {
                 continue;
             }
             let _ = self.scheduler.activate(&plugin, key_scheduler::Trigger::Event(fact.name.clone()), now);
@@ -941,6 +946,49 @@ impl Kernel {
             self.events.push(KernelEvent { name: "events.wake".into(), payload: json!({"plugin": plugin, "event": fact.name, "cursor": fact.seq}) });
         }
         fact
+    }
+
+    /// Whether a plugin may receive a fact (K6, plugins.md §2.5 "read grant for the data in the
+    /// event"): its own facts always; another plugin's with a `pluginData` grant to read it;
+    /// lifecycle facts (`plugin.*`, `workspace.*`) always; annotations with `annotationsRead`,
+    /// files with `filesRead`, everything else about the library with `itemsRead`. A
+    /// third-party plugin hears a workspace's facts only once the person allowed it there (Q13).
+    pub fn may_receive(&self, plugin: &str, fact: &Fact) -> bool {
+        let Some(m) = self.registry.manifest(plugin) else { return false };
+        if m.publisher.id == "org.key" && matches!(m.runtime, key_plugin_api::Runtime::Rust { .. }) {
+            return true;
+        }
+        if let Some(ws) = fact.workspace_id.as_deref()
+            && !self.first_party(plugin)
+            && !self.workspace_grants.allowed(plugin, ws)
+        {
+            return false;
+        }
+        let name = fact.name.as_str();
+        if name.len() > plugin.len() && name.starts_with(plugin) && name.as_bytes()[plugin.len()] == b'.' {
+            return true;
+        }
+        let holds = |want: &dyn Fn(&Permission) -> bool| m.permissions.iter().any(|r| !r.optional && want(&r.permission));
+        if let Some(other) = self.registry.order().iter().find(|id| name.len() > id.len() && name.starts_with(id.as_str()) && name.as_bytes()[id.len()] == b'.') {
+            return holds(&|p| matches!(p, Permission::PluginData { plugin: o, .. } if o == other));
+        }
+        let family = name.split('.').next().unwrap_or_default();
+        match family {
+            "plugin" | "workspace" => true,
+            "annotation" => holds(&|p| matches!(p, Permission::AnnotationsRead | Permission::AnnotationsWrite)),
+            "file" => holds(&|p| matches!(p, Permission::FilesRead { .. })),
+            _ => holds(&|p| matches!(p, Permission::ItemsRead { .. } | Permission::ItemsWrite { .. })),
+        }
+    }
+
+    /// A consumer's next batch: a plugin's holds only the facts it may receive (the cursor
+    /// still passes the rest).
+    pub fn read_events(&mut self, consumer: &str, limit: usize, redeliver: bool) -> Result<bus::Batch, bus::ReplayExpired> {
+        let mut batch = self.bus.read(consumer, limit, redeliver)?;
+        if self.registry.manifest(consumer).is_some() {
+            batch.events.retain(|f| self.may_receive(consumer, f));
+        }
+        Ok(batch)
     }
 
     /// Checks a publisher's facts: known names; a plugin only its own `<id>.*`.

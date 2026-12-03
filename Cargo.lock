@@ -1403,6 +1403,7 @@ dependencies = [
  "key-extension-package",
  "key-extension-wasm",
  "key-plugin-api",
+ "key-safe-http",
  "key-scheduler",
  "key-store",
  "serde",

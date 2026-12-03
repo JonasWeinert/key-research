@@ -1,5 +1,6 @@
 import { relationItems, relationMore } from "./database-relation-model";
 import type { DatabaseColumn, DatabaseRow, ResolvedDatabaseRef } from "../../../apps/key-office/apps/key/src/renderer/database-client";
+import { pluginCellText } from "../../../apps/key-office/apps/key/src/renderer/contributions/column-types";
 
 export interface CellPosition { row: number; column: number }
 /** Grid movement never sorts or filters the host's row order. */
@@ -108,6 +109,7 @@ export function displayCell(column: DatabaseColumn, row: DatabaseRow, refs: Reso
   }
   if (column.type === "checkbox") return value ? "Checked" : "Unchecked";
   if (column.type === "relation") return [...relationItems(value).map(label), ...(relationMore(value) ? [`+${relationMore(value)} more`] : [])].join(", ");
+  if (column.type === "plugin") return pluginCellText(value, column.config);
   return typeof value === "string" ? value : JSON.stringify(value);
 }
 
