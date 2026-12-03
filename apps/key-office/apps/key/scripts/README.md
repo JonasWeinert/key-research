@@ -44,8 +44,11 @@ Every script starts Key through `lib/launch.cjs`, which turns on the app's test 
 - the clipboard is per run, in memory, for main (`clipboard`) and pages (copy, cut, paste,
   `navigator.clipboard`);
 - native context menus, global shortcuts, file drags and `shell.open*` are recorded in
-  `globalThis.__keyTest` (`menus[i].pick(label)` runs an item) instead of happening; message
-  boxes and open/save panels answer themselves (`app-notices.ts`);
+  `globalThis.__keyTest` (`menus[i].pick(label)` runs an item) instead of happening; the
+  kernel's OS calls (files and links it opens, …) are recorded by its fake platform and read
+  with `await globalThis.__keyTest.kernelOs()`; message boxes and open/save panels answer
+  themselves (`app-notices.ts`), a panel with what a smoke put in `dialog.showOpenDialog` or
+  `dialog.showSaveDialog`;
 - the app losing the foreground only happens when a test says so:
   `app.evaluate(() => globalThis.__keyTest.resignActive())`;
 - Zotero folders, browser profiles to import from and the workspace parent default to empty
