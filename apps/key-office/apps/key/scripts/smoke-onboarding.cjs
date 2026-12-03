@@ -85,9 +85,12 @@ const assert = require("node:assert/strict");
     assert.equal(await settings.locator("[data-settings-scope]").textContent(), "Applies to Key on this Mac");
     await page.waitForTimeout(300);
     await shot(page, "6-settings-general-dark");
-    await settings.getByRole("radio", { name: /Automatic/ }).click();
-    await page.emulateMedia({ colorScheme: "light" });
+    // The theme is chosen in Settings › Appearance.
     const nav = settings.getByRole("navigation", { name: "Key Settings sections" });
+    await nav.getByRole("button", { name: "Appearance", exact: true }).click();
+    await settings.getByRole("heading", { name: "Appearance", level: 1 }).waitFor();
+    await settings.getByRole("radiogroup", { name: "Appearance" }).getByRole("radio", { name: /Automatic/ }).click();
+    await page.emulateMedia({ colorScheme: "light" });
     // No workspace pickers inside Key Settings: what belongs to one workspace is elsewhere.
     for (const section of ["Workspaces", "Citations", "Search & indexing", "Privacy & network"]) {
       await nav.getByRole("button", { name: section, exact: true }).click();
@@ -119,8 +122,11 @@ const assert = require("node:assert/strict");
     await shot(page, "9-settings-ai");
     // Arrow keys move through the sections; the search narrows them and opens the first match.
     await nav.getByRole("button", { name: "AI assistant" }).focus();
+    // Agent (org.key.agent) comes after AI assistant; other plugin pages sit before About Key.
     await page.keyboard.press("ArrowDown");
-    await settings.getByText(/^Version /).waitFor();
+    await settings.getByRole("heading", { name: "Agent", level: 1 }).waitFor();
+    await nav.getByRole("button", { name: "About Key", exact: true }).click();
+    await settings.getByText(/^Version .* · Electron /).waitFor();
     await shot(page, "10-settings-about");
     const search = settings.getByRole("searchbox", { name: "Search Key Settings" });
     await search.fill("proxy");
