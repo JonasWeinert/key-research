@@ -448,6 +448,21 @@ export function toggleQuickLookEntry(entry: LookEntry, options?: LookOptions) {
 }
 /** What Quick Look shows now, if it is open. */
 export const quickLookEntry = () => lookState()?.entry;
+
+type LookTarget = { item: ItemLink; title?: string; el?: HTMLElement };
+let lookTargetNow: ((space: boolean) => LookTarget | null | undefined) | undefined;
+/** What Space (`space`) or ⌘Y previews now: the focused row after keys, the row under the
+ *  pointer after it moved, else the selection (`lookTarget`). `null` when Space belongs to a
+ *  focused control, undefined when there is nothing to preview. */
+export const quickLookTarget = (space: boolean) => lookTargetNow?.(space);
+/** The Quick Look command (selection.quick-look, bound to Space and ⌘Y) previews what the
+ *  window's keys would (`quickLookTarget`); false when there is nothing. */
+export function quickLookCurrent(): boolean {
+  const target = lookTargetNow?.(false);
+  if (!target) return false;
+  quickLook({ ...target.item, title: target.title }, target.el ? { from: target.el } : undefined);
+  return true;
+}
 const QuickLookPanel = lazy(() => import("./quick-look"));
 
 // ── Inspector and send-to requests (handled by App) ──────────────────────────
@@ -588,21 +603,25 @@ export function ItemLayer() {
       const chosen = selection.some((s) => itemHref(s) === itemHref(found.item)) && selection.length > 1 ? selection.map((s) => ({ item: s as ItemLink, title: s.title })) : [{ item: found.item, title: found.title ?? "Untitled" }];
       setMenu({ x: e.clientX, y: e.clientY, entries: itemMenuEntries(chosen, [], found.el) });
     };
+    const targetFor = (space: boolean): LookTarget | null | undefined => {
+      const active = document.activeElement;
+      if (typing(active)) return undefined;
+      // The row the focus is on (a library row, a sidebar item, a search result); a plain
+      // button or tab keeps Space for itself.
+      const focusedEl = active && active !== document.body ? itemElementOf(active) : null;
+      if (space && !focusedEl && control(active)) return null;
+      const focused = focusedEl ? itemAt(focusedEl) : undefined;
+      const hovered = pointed.current?.el.isConnected ? pointed.current : undefined;
+      const chosen = selection[0] ? { item: selection[0] as ItemLink, title: selection[0].title, el: undefined } : undefined;
+      return lookTarget<LookTarget>({ focused, pointed: hovered, selected: chosen, lastInput: lastInput.current });
+    };
+    lookTargetNow = targetFor;
     const key = (e: KeyboardEvent) => {
       if (e.key.startsWith("Arrow") || e.key === "Tab" || e.key === "j" || e.key === "k") lastInput.current = "keys";
       const space = e.key === " " && !e.metaKey && !e.ctrlKey && !e.altKey;
       const commandY = e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "y";
       if (!(space || commandY) || e.repeat || e.defaultPrevented) return;
-      const active = document.activeElement;
-      if (typing(active)) return;
-      // The row the focus is on (a library row, a sidebar item, a search result); a plain
-      // button or tab keeps Space for itself.
-      const focusedEl = active && active !== document.body ? itemElementOf(active) : null;
-      if (space && !focusedEl && control(active)) return;
-      const focused = focusedEl ? itemAt(focusedEl) : undefined;
-      const hovered = pointed.current?.el.isConnected ? pointed.current : undefined;
-      const chosen = selection[0] ? { item: selection[0] as ItemLink, title: selection[0].title, el: undefined } : undefined;
-      const target = lookTarget<{ item: ItemLink; title?: string; el?: HTMLElement }>({ focused, pointed: hovered, selected: chosen, lastInput: lastInput.current });
+      const target = targetFor(space);
       if (!target) return;
       e.preventDefault();
       setHover(undefined);
@@ -648,6 +667,7 @@ export function ItemLayer() {
       document.removeEventListener("click", click, true);
       window.removeEventListener("keydown", key);
       window.removeEventListener("blur", hide);
+      if (lookTargetNow === targetFor) lookTargetNow = undefined;
     };
   }, []);
   return (
