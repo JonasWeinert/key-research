@@ -528,6 +528,17 @@ fn background_gives_way_while_the_person_reads_and_comes_back_when_they_pause() 
     for t in (2_000..=7_500).step_by(250) {
         s.mark_interaction(t);
     }
-    assert!(!s.reading(7_500), "a five-second burst no longer holds background work");
+    assert!(!s.reading(7_500), "a five-second burst lets background work through");
     assert_eq!(s.background_limit(7_500), 2);
+    // …in slices: one second open in every five while the scroll goes on, never all the time.
+    let mut open = 0;
+    for t in (7_750..22_750).step_by(250) {
+        s.mark_interaction(t);
+        if !s.reading(t) {
+            open += 250;
+        }
+    }
+    assert_eq!(open, 3 * 1_000, "three one-second slices in fifteen seconds of scrolling, held the rest");
+    // Stopping still frees it at once.
+    assert!(!s.reading(23_100));
 }
