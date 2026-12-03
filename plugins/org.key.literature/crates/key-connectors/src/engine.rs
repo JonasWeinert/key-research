@@ -104,6 +104,10 @@ pub struct RunControl {
     pub on_wait: Box<dyn Fn(Duration) + Send + Sync>,
     /// Called between requests: background runs yield to interactive work here.
     pub yield_now: Box<dyn Fn() + Send + Sync>,
+    /// The person waits on this run: its requests take the next free slot of the connector's
+    /// spacing ahead of background runs' reservations, and run at interactive network priority.
+    /// Background runs (saved-search alerts) set this to false.
+    pub interactive: bool,
 }
 
 impl RunControl {
@@ -118,6 +122,7 @@ impl RunControl {
             }),
             on_wait: Box::new(|_| {}),
             yield_now: Box::new(|| {}),
+            interactive: true,
         }
     }
     /// No real waiting (tests).
@@ -272,8 +277,43 @@ impl SearchState {
     }
 }
 
+/// A connector's spacing between requests. Slots are reserved atomically under the lock and
+/// waited for outside it, so two threads never both see an empty wait. A background request
+/// reserves the next slot after every other reservation; an interactive one takes the first
+/// slot after the last request that went (or is about to go), ahead of background
+/// reservations, which then move back if it landed too close to them.
+#[derive(Default)]
 struct Throttle {
+    /// The slot of the last request that went or is committed to go.
     last: Option<Instant>,
+    /// The end of the background reservations.
+    next: Option<Instant>,
+}
+
+impl Throttle {
+    /// Reserves a slot; answers when it starts.
+    fn reserve(&mut self, interval: Duration, interactive: bool, now: Instant) -> Instant {
+        let after_last = self.last.map_or(now, |last| (last + interval).max(now));
+        if interactive {
+            self.last = Some(after_last);
+            self.next = Some(self.next.map_or(after_last + interval, |next| next.max(after_last + interval)));
+            after_last
+        } else {
+            let slot = self.next.map_or(after_last, |next| next.max(after_last));
+            self.next = Some(slot + interval);
+            slot
+        }
+    }
+
+    /// At a background reservation's slot: commits it, or answers false when an interactive
+    /// request took a slot too close to it meanwhile (then it reserves again).
+    fn commit(&mut self, slot: Instant, interval: Duration) -> bool {
+        if self.last.is_some_and(|last| last + interval > slot) {
+            return false;
+        }
+        self.last = Some(self.last.map_or(slot, |last| last.max(slot)));
+        true
+    }
 }
 
 pub struct Engine {
@@ -406,6 +446,37 @@ impl Engine {
         })
     }
 
+    /// Waits for this connector's next slot (see `Throttle`): reserved under the lock, slept
+    /// outside it.
+    fn wait_for_slot(&self, connector: &str, interval: Duration, ctl: &RunControl) -> Result<(), EngineError> {
+        // A background reservation moved back by an interactive request reserves again, a few
+        // times at most (each time later, so this ends).
+        for _ in 0..16 {
+            let slot = {
+                let mut throttles = self.throttles.lock().unwrap_or_else(|e| e.into_inner());
+                throttles.entry(connector.to_string()).or_default().reserve(interval, ctl.interactive, Instant::now())
+            };
+            let wait = slot.saturating_duration_since(Instant::now());
+            if !wait.is_zero() {
+                if wait > Duration::from_millis(900) {
+                    (ctl.on_wait)(wait);
+                }
+                (ctl.sleep)(wait, &ctl.cancel);
+            }
+            if ctl.cancel.is_cancelled() {
+                return Err(EngineError::cancelled());
+            }
+            if ctl.interactive {
+                return Ok(());
+            }
+            let mut throttles = self.throttles.lock().unwrap_or_else(|e| e.into_inner());
+            if throttles.entry(connector.to_string()).or_default().commit(slot, interval) {
+                return Ok(());
+            }
+        }
+        Ok(())
+    }
+
     /// Sends a request with the spec's politeness: spacing, retries, Retry-After, quotas, cache.
     pub fn fetch(&self, spec: &Spec, request: &Request, creds: &Credentials, ctl: &RunControl, cache: bool) -> Result<(Response, Option<u64>), EngineError> {
         let key = format!("{}|{}|{}|{}", spec.id, spec.version, request.url, String::from_utf8_lossy(&request.body));
@@ -425,18 +496,9 @@ impl Engine {
                 return Err(EngineError::cancelled());
             }
             (ctl.yield_now)();
-            let wait = {
-                let throttles = self.throttles.lock().unwrap_or_else(|e| e.into_inner());
-                throttles.get(&spec.id).and_then(|t| t.last).map(|last| interval.saturating_sub(last.elapsed())).unwrap_or_default()
-            };
-            if !wait.is_zero() {
-                if wait > Duration::from_millis(900) {
-                    (ctl.on_wait)(wait);
-                }
-                (ctl.sleep)(wait, &ctl.cancel);
-            }
-            self.throttles.lock().unwrap_or_else(|e| e.into_inner()).insert(spec.id.clone(), Throttle { last: Some(Instant::now()) });
-            let answer = self.transport.send(request, &ctl.cancel);
+            self.wait_for_slot(&spec.id, interval, ctl)?;
+            let priority = if ctl.interactive { key_safe_http::Priority::Interactive } else { key_safe_http::Priority::Background };
+            let answer = key_safe_http::with_priority(priority, || self.transport.send(request, &ctl.cancel));
             let retryable = attempt < spec.politeness.retries;
             let backoff = Duration::from_millis(spec.politeness.backoff_ms.saturating_mul(1 << attempt.min(6)));
             match answer {
@@ -1039,4 +1101,76 @@ pub fn redact(text: &str, creds: &Credentials) -> String {
 pub fn excerpt(body: &[u8]) -> String {
     let text = String::from_utf8_lossy(&body[..body.len().min(2000)]);
     text.chars().take(1500).collect()
+}
+
+
+#[cfg(test)]
+mod throttle_tests {
+    use super::*;
+
+    #[test]
+    fn concurrent_reservations_never_share_a_slot() {
+        let throttle = Arc::new(Mutex::new(Throttle::default()));
+        let interval = Duration::from_millis(100);
+        let now = Instant::now();
+        let slots: Vec<Instant> = std::thread::scope(|scope| {
+            let handles: Vec<_> = (0..8).map(|_| scope.spawn(|| throttle.lock().unwrap().reserve(interval, false, now))).collect();
+            handles.into_iter().map(|h| h.join().unwrap()).collect()
+        });
+        let mut slots = slots;
+        slots.sort();
+        assert_eq!(slots[0], now, "the first goes at once");
+        for pair in slots.windows(2) {
+            assert_eq!(pair[1] - pair[0], interval);
+        }
+    }
+
+    #[test]
+    fn an_interactive_request_goes_ahead_of_queued_background_reservations() {
+        let interval = Duration::from_millis(100);
+        let now = Instant::now();
+        let mut throttle = Throttle::default();
+        let first = throttle.reserve(interval, false, now);
+        assert!(throttle.commit(first, interval));
+        // Four background requests queue up behind the first.
+        let queued: Vec<Instant> = (0..4).map(|_| throttle.reserve(interval, false, now)).collect();
+        assert_eq!(queued[3], now + interval * 4);
+        // The person's request takes the first slot after the last one that went.
+        let mine = throttle.reserve(interval, true, now);
+        assert_eq!(mine, now + interval);
+        // The background reservation it displaced reserves again; later ones are unaffected.
+        assert!(!throttle.commit(queued[0], interval));
+        assert!(throttle.commit(queued[1], interval));
+        // Two interactive requests are still spaced.
+        let mut fresh = Throttle::default();
+        let a = fresh.reserve(interval, true, now);
+        let b = fresh.reserve(interval, true, now);
+        assert_eq!(b - a, interval);
+    }
+
+    #[test]
+    fn requests_are_spaced_in_real_time_across_threads() {
+        struct Clock(Mutex<Vec<Instant>>);
+        impl Transport for Clock {
+            fn send(&self, _: &Request, _: &CancellationToken) -> Result<Response, TransportError> {
+                self.0.lock().unwrap().push(Instant::now());
+                Ok(Response { status: 200, headers: Vec::new(), body: b"{}".to_vec() })
+            }
+        }
+        let transport = Arc::new(Clock(Mutex::new(Vec::new())));
+        let engine = Engine::new(transport.clone());
+        let mut spec: Spec = serde_json::from_value(serde_json::json!({ "format": 1, "id": "t", "name": "T", "version": "1", "hosts": ["api.example.org"] })).unwrap();
+        spec.politeness.min_interval_ms = 60;
+        let request = Request { connector: "t".into(), method: "GET".into(), url: Url::parse("https://api.example.org/").unwrap(), headers: Vec::new(), body: Vec::new(), format: "json".into(), hosts: vec!["api.example.org".into()], max_bytes: 1024 };
+        std::thread::scope(|scope| {
+            for _ in 0..4 {
+                scope.spawn(|| engine.fetch(&spec, &request, &Credentials::new(), &RunControl::new(CancellationToken::active()), false).unwrap());
+            }
+        });
+        let mut sent = transport.0.lock().unwrap().clone();
+        sent.sort();
+        for pair in sent.windows(2) {
+            assert!(pair[1] - pair[0] >= Duration::from_millis(55), "{:?}", pair[1] - pair[0]);
+        }
+    }
 }
