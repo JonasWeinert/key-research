@@ -51,45 +51,19 @@ pub fn release_waiters() {
     changed.notify_all();
 }
 
-// Default to treating a command as a write: newly added commands must opt into
+// Default to treating a command as a write: newly added host commands must opt into
 // this list when they cannot change data used by database views.
 // Packages' commands say so in their manifests (`scheduling.commands`, `keepsGeneration`).
+const HOST_READS: &[&str] = &[
+    "store_suggest", "store_parse_query", "store_filter_fields", "store_links", "store_link_targets", "store_journal", "store_page_chunk", "workspace_records", "workspace_record",
+    "library_source_info", "library_source_range", "host_priority_table", "store_ui_get", "host_can_suspend", "processing_interaction", "web_search_cancel", "library_prioritize",
+];
+
 fn read_only(command: &str) -> bool {
-    crate::priority::package_command(command).is_some_and(|(_, c)| c.keeps_generation) || matches!(
-        command,
-        "store_search"
-            | "store_suggest"
-            | "store_find"
-            | "store_parse_query"
-            | "store_filter_fields"
-            | "store_notes"
-            | "store_note"
-            | "store_canvas"
-            | "store_canvases"
-            | "store_links"
-            | "store_link_targets"
-            | "store_journal"
-            | "store_page_chunk"
-            | "workspace_records"
-            | "workspace_record"
-            | "library_source_info"
-            | "library_source_range"
-            | "host_priority_table"
-            | "native_render"
-            | "native_text"
-            | "native_search"
-            | "native_open_buffer"
-            | "native_close"
-            | "native_hibernate"
-            | "store_ui_get"
-            | "host_can_suspend"
-            | "native_cancel_render"
-            | "processing_interaction"
-            | "web_search_cancel"
-            | "db_search_cancel"
-            | "db_estimate_cancel"
-            | "library_prioritize"
-    )
+    match crate::priority::package_command(command) {
+        Some((_, facts)) => facts.keeps_generation,
+        None => HOST_READS.contains(&command),
+    }
 }
 /// Advance after a dispatched write, including failed commands that may have partly changed state.
 pub struct CommandGeneration(bool);
@@ -183,6 +157,20 @@ pub fn start<W: Write + Send + 'static>(out: Arc<Mutex<W>>) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn packages_say_which_of_their_commands_keep_the_generation() {
+        for plugin in crate::backend::plugins::first_party() {
+            for command in super::HOST_READS {
+                assert!(!plugin.answers(command), "{command} is {}'s: its manifest says keepsGeneration", plugin.id);
+            }
+        }
+        for command in ["store_notes", "store_note", "store_canvas", "store_canvases", "native_render", "native_cancel_render", "db_search_cancel", "db_estimate_cancel", "store_search", "store_find"] {
+            assert!(super::read_only(command), "{command}");
+        }
+        for command in ["store_note_save", "store_canvas_save", "db_run", "review_decide"] {
+            assert!(!super::read_only(command), "{command}");
+        }
+    }
     #[test]
     fn generation_tracks_writes_and_background_changes() {
         let before = super::generation();

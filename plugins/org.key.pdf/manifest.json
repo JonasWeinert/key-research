@@ -19,30 +19,38 @@
     "commands": [
       {
         "command": "native_open_buffer",
-        "class": "interactive"
+        "class": "interactive",
+        "keepsGeneration": true
       },
       {
         "command": "native_render",
-        "class": "interactive"
+        "class": "interactive",
+        "keepsGeneration": true
       },
       {
         "command": "native_text",
-        "class": "interactive"
+        "class": "interactive",
+        "keepsGeneration": true
       },
       {
         "command": "native_search",
-        "class": "interactive"
+        "class": "interactive",
+        "keepsGeneration": true
       },
       {
         "command": "native_close",
-        "class": "interactive"
+        "class": "interactive",
+        "keepsGeneration": true
       },
       {
         "command": "native_hibernate",
-        "class": "interactive"
+        "class": "interactive",
+        "keepsGeneration": true
       },
       {
-        "command": "native_cancel_render"
+        "command": "native_cancel_render",
+        "keepsGeneration": true,
+        "immediate": true
       }
     ]
   },

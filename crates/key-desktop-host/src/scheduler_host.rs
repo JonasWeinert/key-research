@@ -51,54 +51,66 @@ impl IntoStore for Class {
     }
 }
 
+/// Commands the host answers itself but books to the plugin whose work they are, by family.
+/// They stay here rather than in a manifest: a manifest's `scheduling.commands` describes only
+/// what its own crate answers (a guard test checks), and these run in the host (web search and
+/// pages, PDF.js and reflow, annotations, lookups, the library's remaining host commands).
+const FAMILIES: &[(&str, &str)] = &[
+    // Background lookups the host runs for metadata (its web lookups and the scholarly resolver).
+    ("store_web_meta_", "org.key.metadata"),
+    ("scholarly_", "org.key.metadata"),
+    ("library_update_metadata", "org.key.metadata"),
+    // The library's document list under its older names (key-store's sources now).
+    ("semantic_library", "org.key.library"),
+    // The reader's analysis and the person's reading are org.key.pdf's.
+    ("library_prioritize", "org.key.pdf"),
+    ("processing_interaction", "org.key.pdf"),
+    // Suggestions as the search box is typed in: the host's query parser for search.
+    ("store_suggest", "org.key.search"),
+    // A note's pasted image: the host saves it for notes.
+    ("store_note_image_save", "org.key.notes"),
+    // PDF.js companions, annotations and reflow: the host's PDF work.
+    ("pdfjs_", "org.key.pdf"),
+    ("begin_pdfjs", "org.key.pdf"),
+    ("library_annotations", "org.key.pdf"),
+    ("library_apply_annotations", "org.key.pdf"),
+    ("library_save_annotations", "org.key.pdf"),
+    ("library_import_annotations", "org.key.pdf"),
+    ("store_reflow", "org.key.pdf"),
+    ("store_web_reflow", "org.key.web"),
+    // Web search, pages and clipping: the host's web service.
+    ("web_", "org.key.web"),
+    // The library's commands the host still answers (store_links, store_page_chunk, …).
+    ("store_", "org.key.library"),
+    ("library_", "org.key.library"),
+    ("source_", "org.key.library"),
+];
+
+/// Kernel commands (status, undo, settings, power, workspace identity): not booked.
+const KERNEL: &[&str] = &[
+    "store_status", "store_undo", "store_redo", "store_ui_get", "store_ui_set", "store_power_", "store_workspace_settings", "store_journal", "workspace_info", "workspace_rename", "workspace_set_appearance", "host_", "actions_",
+    "scheduler_",
+];
+
+/// The registered packages' ids and the commands their crates answer (`register!`).
+fn registered() -> &'static [(&'static str, &'static [&'static str])] {
+    static REGISTERED: OnceLock<Vec<(&'static str, &'static [&'static str])>> = OnceLock::new();
+    REGISTERED.get_or_init(|| crate::backend::plugins::first_party().into_iter().map(|p| (p.id, p.commands)).collect())
+}
+
 /// The plugin a host command belongs to: the package that schedules it in its manifest
-/// (`scheduling.commands`), else its command family (plugins.md §1's layer map). Kernel commands
-/// (status, undo, settings, power, workspace identity) are not booked.
+/// (`scheduling.commands`) or whose crate answers it (`register!`), else, for the host's own
+/// commands, its family (plugins.md §1's layer map). Kernel commands are not booked.
 pub fn plugin_for_command(command: &str) -> Option<&'static str> {
     if let Some((plugin, _)) = crate::priority::package_command(command) {
         return Some(plugin.as_str());
     }
-    const FAMILIES: &[(&str, &str)] = &[
-        ("store_database_", "org.key.databases"),
-        ("store_fill_", "org.key.fill"),
-        ("feeds_", "org.key.feeds"),
-        ("review_", "org.key.review"),
-        ("store_zotero_", "org.key.zotero"),
-        ("store_import_zotero", "org.key.zotero"),
-        ("store_endnote_", "org.key.endnote"),
-        ("store_bib_sync", "org.key.bibtex"),
-        ("store_web_meta_", "org.key.metadata"),
-        ("scholarly_", "org.key.metadata"),
-        ("library_update_metadata", "org.key.metadata"),
-        // The library's document list under its older names (key-store's sources now).
-        ("semantic_library", "org.key.library"),
-        // The reader's analysis and the person's reading are org.key.pdf's.
-        ("library_prioritize", "org.key.pdf"),
-        ("processing_interaction", "org.key.pdf"),
-        ("store_suggest", "org.key.search"),
-        ("store_canvas", "org.key.canvas"),
-        ("store_note", "org.key.notes"),
-        ("native_", "org.key.pdf"),
-        ("pdfjs_", "org.key.pdf"),
-        ("begin_pdfjs", "org.key.pdf"),
-        ("library_annotations", "org.key.pdf"),
-        ("library_apply_annotations", "org.key.pdf"),
-        ("library_save_annotations", "org.key.pdf"),
-        ("library_import_annotations", "org.key.pdf"),
-        ("store_reflow", "org.key.pdf"),
-        ("store_web_reflow", "org.key.web"),
-        ("web_", "org.key.web"),
-        ("db_", "org.key.literature"),
-        ("store_", "org.key.library"),
-        ("library_", "org.key.library"),
-        ("source_", "org.key.library"),
-    ];
-    const KERNEL: &[&str] = &[
-        "store_status", "store_undo", "store_redo", "store_ui_get", "store_ui_set", "store_power_", "store_workspace_settings", "store_journal", "workspace_info", "workspace_rename", "workspace_set_appearance", "host_", "actions_",
-        "scheduler_",
-    ];
     if KERNEL.iter().any(|p| command.starts_with(p)) {
         return None;
+    }
+    let answers = |c: &&str| if c.ends_with('_') { command.starts_with(c) } else { command == *c };
+    if let Some((plugin, _)) = registered().iter().find(|(_, commands)| commands.iter().any(answers)) {
+        return Some(plugin);
     }
     FAMILIES.iter().find(|(prefix, _)| command.starts_with(prefix)).map(|(_, plugin)| *plugin)
 }
@@ -426,9 +438,22 @@ mod tests {
         assert_eq!(plugin_for_command("store_sources"), Some("org.key.library"));
         assert_eq!(plugin_for_command("store_status"), None, "kernel work is not a plugin's");
         assert_eq!(plugin_for_command("scheduler_activity"), None);
+        // Packages' commands are booked by their registration: no family names one.
+        for plugin in crate::backend::plugins::first_party() {
+            for (family, _) in FAMILIES {
+                assert!(!plugin.answers(family) && !plugin.commands.contains(family), "{family} is {}'s", plugin.id);
+            }
+            for command in plugin.commands {
+                assert_eq!(plugin_for_command(command), Some(plugin.id), "{command}");
+            }
+        }
+        assert_eq!(plugin_for_command("review_decide"), Some("org.key.review"));
+        assert_eq!(plugin_for_command("db_estimate_cancel"), Some("org.key.literature"));
+        assert_eq!(plugin_for_command("store_endnote_sync"), Some("org.key.endnote"));
+        assert_eq!(plugin_for_command("native_render"), Some("org.key.pdf"));
         // Every family names a registered first-party plugin.
         let known: Vec<String> = key_scheduler::first_party::registrations().into_iter().map(|r| r.plugin).collect();
-        for command in ["store_database_x", "store_fill_x", "feeds_x", "review_x", "store_zotero_x", "store_endnote_x", "store_bib_sync", "store_openalex_extra", "store_index_x", "store_cite_x", "store_canvas", "store_note", "native_x", "store_web_reflow", "web_x", "db_x", "store_x"] {
+        for command in ["store_database_x", "store_fill_x", "feeds_poll", "review_x", "store_zotero_x", "store_endnote_x", "store_bib_sync", "store_openalex_extra", "store_index_x", "store_cite_x", "store_canvas", "store_note", "native_render", "store_web_reflow", "web_x", "db_x", "store_x"] {
             let plugin = plugin_for_command(command).unwrap();
             assert!(known.iter().any(|k| k == plugin), "{command} -> {plugin}");
         }

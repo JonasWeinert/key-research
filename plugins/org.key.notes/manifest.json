@@ -345,23 +345,89 @@
     "commands": [
       {
         "command": "store_notes",
-        "class": "interactive"
+        "class": "interactive",
+        "keepsGeneration": true
       },
       {
         "command": "store_note",
-        "class": "interactive"
+        "class": "interactive",
+        "keepsGeneration": true
       },
       {
         "command": "store_note_save",
-        "class": "interactive"
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "note-changed",
+            "payload": {
+              "noteId": [
+                "result.id",
+                "args.id"
+              ],
+              "sourceId": [
+                "result.sourceId",
+                "args.sourceId"
+              ]
+            }
+          },
+          {
+            "channel": "links-changed",
+            "payload": {
+              "command": [
+                "command"
+              ]
+            }
+          }
+        ]
       },
       {
         "command": "store_note_meta",
-        "class": "interactive"
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "note-changed",
+            "payload": {
+              "noteId": [
+                "result.id",
+                "args.id"
+              ],
+              "sourceId": [
+                "result.sourceId",
+                "args.sourceId"
+              ]
+            }
+          }
+        ]
       },
       {
         "command": "store_note_delete",
-        "class": "interactive"
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "library-changed"
+          },
+          {
+            "channel": "note-changed",
+            "payload": {
+              "noteId": [
+                "result.id",
+                "args.id"
+              ],
+              "sourceId": [
+                "result.sourceId",
+                "args.sourceId"
+              ]
+            }
+          },
+          {
+            "channel": "links-changed",
+            "payload": {
+              "command": [
+                "command"
+              ]
+            }
+          }
+        ]
       }
     ]
   },

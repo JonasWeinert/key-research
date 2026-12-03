@@ -6,7 +6,8 @@
 // them from filling its in-flight slots. The bridge reads this table (`host_priority_table`)
 // and may pass a class per request in the `x-key-class` header (a user gesture, a timer).
 // Plugin packages schedule their own crate's commands in their manifests
-// (`scheduling.commands`); the tables below name none of those.
+// (`scheduling.commands`, exact names or family prefixes); the tables below name only the
+// host's own commands (a guard test checks them against every package's `register!` list).
 pub use key_store::priority::Class;
 use std::sync::OnceLock;
 
@@ -16,9 +17,10 @@ fn package_commands() -> &'static [(String, key_scheduler::CommandScheduling)] {
     COMMANDS.get_or_init(key_scheduler::first_party::commands)
 }
 
-/// A package's facts for one of its commands, with the plugin that declares them.
+/// A package's facts for one of its commands (its exact entry, else its family's prefix
+/// entry), with the plugin that declares them.
 pub fn package_command(command: &str) -> Option<&'static (String, key_scheduler::CommandScheduling)> {
-    package_commands().iter().find(|(_, c)| c.command == command)
+    key_scheduler::first_party::command(command)
 }
 
 fn package_class(class: key_scheduler::Class) -> Class {
@@ -33,111 +35,84 @@ fn package_class(class: key_scheduler::Class) -> Class {
 
 /// The user's own edits and the reads behind a click or keystroke.
 const INTERACTIVE: &[&str] = &[
-    // The library's own (store_sources, store_create, store_collection_*, …) are in its manifest.
-    "store_canvas_save", "store_canvas_create", "store_canvas_delete", "store_ui_get",
-    "store_ui_set", "store_undo", "store_redo",
-    "store_suggest", "store_parse_query", "store_filter_fields",
-    "store_canvas", "store_canvases", "store_links", "store_link_targets",
-    "store_note_image_save", "store_journal",
-    "store_page_chunk", "library_annotations",
-    "library_apply_annotations", "library_save_annotations", "library_import_annotations", "library_source_info", "library_source_range",
-    "library_set_labels", "library_update_metadata", "library_set_removed", "library_retag", "begin_pdfjs_companion_managed",
-    "resolve_search_target",
-    "workspace_save_record", "workspace_set_project_membership", "workspace_create_project",     "workspace_apply_property_proposal", "web_add_to_library", "web_library_match", "db_add_to_library", "db_translate", "db_search_start", "db_search_cancel", "db_estimate_cancel", "db_saved_save", "db_saved_delete", "db_parse", "db_query_parse", "db_query_format", "db_strategy", "db_run",
-    "web_read_identifiers", "web_filters",
-    // The source move (source_move.rs): "add to library / Inbox" from anywhere, and taking a conflict.
-        "store_fill_recipes", "store_fill_starters", "store_fill_recipe_save", "store_fill_recipe_delete", "store_fill_recipe_export",
-    "store_fill_recipe_import", "store_fill_validate", "store_fill_estimate", "store_fill_run_create", "store_fill_run_status", "store_fill_runs", "store_fill_run",
-    "store_fill_run_passages", "store_fill_review", "store_fill_run_undo", "store_fill_run_delete",
-    "store_fill_cell", "store_fill_cell_use_answer", "store_fill_cell_keep", "store_fill_again_ids", "store_fill_source_cells",
+    "store_ui_get", "store_ui_set", "store_undo", "store_redo", "store_suggest", "store_parse_query", "store_filter_fields", "store_links", "store_link_targets",
+    // A note's pasted image is saved by the host.
+    "store_note_image_save", "store_journal", "store_page_chunk",
+    "library_annotations", "library_apply_annotations", "library_save_annotations", "library_import_annotations", "library_source_info", "library_source_range",
+    "library_set_labels", "library_update_metadata", "library_set_removed", "library_retag", "begin_pdfjs_companion_managed", "resolve_search_target",
+    "workspace_save_record", "workspace_set_project_membership", "workspace_create_project", "workspace_apply_property_proposal",
+    "web_add_to_library", "web_library_match", "web_read_identifiers", "web_filters",
     // Reading mode: a highlight made in the text (store_reflow_document is a foreground read).
     "store_reflow_locate", "store_web_reflow_locate", "store_web_reflow_project",
     "store_power_continue",
-    // Systematic reviews (review_commands.rs): screening keystrokes and the reads behind them.
-    "review_get", "review_stamp", "review_record", "review_queue", "review_records", "review_decide", "review_undo", "review_retract", "review_resolve", "review_reopen",
-    "review_note", "review_labels", "review_flags_clear", "review_fulltext", "review_extract", "review_extraction", "review_pair_resolve", "review_create",
-    "review_rename", "review_team_save", "review_protocol_save", "review_protocol_impact", "review_complete_form", "review_parse_selection", "review_selection_targets",
-    "review_records_remove", "review_record_edit", "review_study_link", "review_duplicates", "review_fulltexts", "review_fulltext_bytes", "review_fulltext_info",
-    "review_fulltext_attach", "review_fulltext_detach", "review_fulltext_match",
-    // std-B: citation searching (the search itself runs on a background thread), AI use and audit,
-    // conduct checks, extraction pilots, contacts with authors.
-    "review_chase_view", "review_chase_start", "review_chase_status", "review_chase_cancel", "review_ai_use", "review_ai_audit_draw", "review_ai_audit_close",
-    "review_conduct", "review_conduct_dismiss", "review_xpilots", "review_xpilot_create", "review_xpilot_close", "review_contacts", "review_contact_save",
-    // std-A: reporting edits typed into fields
-    "review_checklist_note", "review_search_source", "review_search_peer_review", "review_search_prior", "review_protocol_register",
-    "review_fulltext_attach", "review_fulltext_detach", "review_fulltext_match", "review_fulltext_check",
-    // std-C: risk of bias and certainty, assessed key by key.
-    "review_rob_overview", "review_rob_assessment", "review_rob_answer", "review_rob_evidence", "review_rob_complete", "review_rob_final",
-    "review_grade_outcome", "review_grade_set",
-    // end std-C
-    // std-D: the conversion helper answers as a reviewer types.
-    "review_convert", "review_conversion_kinds",
-    // Linked records and the library: the record panel's comparison, its choices, undo, highlights.
-    "review_link_diff", "review_link_take", "review_link_confirm", "review_link_reject", "review_link_unlink", "review_link_undo", "review_link_changes",
-    "review_highlights", "review_highlights_apply", "review_highlights_carry", "review_fulltext_reconcile", "review_links_for_source", "review_link_suggestions_for_source",
 ];
 
 /// Polls behind what is on screen (the status bar, progress): after the user's own work, but
 /// not starved by bulk work, or progress would look frozen.
-const VISIBLE: &[&str] = &["store_status", "store_reflow_regions", "store_zotero_progress", "store_endnote_progress", "pdfjs_companion_snapshot"];
+const VISIBLE: &[&str] = &["store_status", "store_reflow_regions", "pdfjs_companion_snapshot"];
 
 /// Nobody waits on these: timers, syncs, bulk imports and maintenance.
 const BACKGROUND: &[&str] = &[
-    "store_zotero_sync", "store_zotero_status", "store_zotero_plugin_status", "store_zotero_plugin_sync", "store_endnote_sync", "store_bib_sync",
-    "store_import_zotero", "store_autoexport_run",     "web_key_usage", "web_options", "db_options", "feeds_refresh", "feeds_environment", "feeds_retention", "feeds_purge",
+    "web_key_usage", "web_options",
     // Scanning a project folder imports its PDFs (the kernel's legacy pipeline).
     "workspace_scan_linked_folder",
-    "pdfjs_companion_list", "host_can_suspend", "store_fill_run_next", "store_fill_run_answer", "store_fill_auto_candidates",
-    "store_fill_sync",
-    "store_power_state", "store_power_status",
+    "pdfjs_companion_list", "host_can_suspend", "store_power_state", "store_power_status",
 ];
 
 /// Focused database windows run at foreground (org.key.databases' manifest says so); the bridge can request visible for an unfocused tab.
 const FOREGROUND: &[&str] = &[];
 
 /// Network or long work: never interactive, and bounded in flight by the bridge.
-const SLOW_PREFIXES: &[&str] = &["web_clip_", "store_source_import_url", "store_web_clip_import", "store_web_meta_", "db_estimate", "db_connectors_check", "store_model_download", "store_model_import", "web_search", "web_lookup", "web_find_pdf", "web_add_identifiers", "web_merge", "feeds_find", "feeds_subscribe", "feeds_update", "feeds_unsubscribe", "feeds_refresh", "feeds_suggest", "feeds_preview", "feeds_discover", "feeds_opml_", "feeds_environment", "feeds_retention", "feeds_purge", "feeds_poll", "workspace_scan_linked_folder", "store_zotero_", "store_autoexport_", "store_web_page_find", "store_web_references_detect", "scholarly_", "semantic_library", "begin_pdfjs_companion", "disposable_", "library_import_file", "store_import_files", "store_import_zotero", "benchmark_", "web_read_page", "review_import", "review_link_library", "review_db_runs", "review_search_runs", "store_structure_hint", "web_landing_page", "store_full_text_add", "store_full_text_primary", "store_full_text_capture",
-    // std-B: importing a citation-searching round; the retraction check of included studies.
-    "review_chase_import", "review_conduct_retractions",
-    // std-D: the replication bundle, the advanced synthesis and moving a review in.
-    "review_bundle", "review_synthesis", "review_migrate"];
+const SLOW_PREFIXES: &[&str] = &[
+    "web_clip_", "store_source_import_url", "store_web_clip_import", "store_web_meta_", "store_model_download", "store_model_import", "web_search", "web_lookup", "web_find_pdf",
+    "web_add_identifiers", "web_merge", "workspace_scan_linked_folder", "store_web_page_find", "store_web_references_detect", "scholarly_", "semantic_library", "begin_pdfjs_companion",
+    "disposable_", "library_import_file", "store_import_files", "benchmark_", "web_read_page", "store_structure_hint", "web_landing_page", "store_full_text_add", "store_full_text_primary",
+    "store_full_text_capture",
+];
 
 /// Exceptions to the prefixes: quick despite their family.
-const QUICK: &[&str] = &["store_zotero_progress", "store_zotero_status", "store_zotero_location", "store_zotero_plugin_status", "begin_pdfjs_companion_managed", "web_search_cancel", "db_estimate_cancel", "store_autoexport_targets"];
+const QUICK: &[&str] = &["begin_pdfjs_companion_managed", "web_search_cancel"];
 
+/// A package's command is slow as its manifest says; the host's by the tables.
 pub fn is_slow(command: &str) -> bool {
-    !QUICK.contains(&command) && (SLOW_PREFIXES.iter().any(|p| command.starts_with(p)) || package_command(command).is_some_and(|(_, c)| c.slow))
+    match package_command(command) {
+        Some((_, facts)) => facts.slow,
+        None => !QUICK.contains(&command) && SLOW_PREFIXES.iter().any(|p| command.starts_with(p)),
+    }
 }
 
 /// The command's own class.
 pub fn class_of(command: &str) -> Class {
-    if INTERACTIVE.contains(&command) {
+    if let Some((_, facts)) = package_command(command) {
+        package_class(facts.class)
+    } else if INTERACTIVE.contains(&command) {
         Class::Interactive
     } else if VISIBLE.contains(&command) {
         Class::Visible
     } else if BACKGROUND.contains(&command) {
         Class::Background
-    } else if let Some((_, facts)) = package_command(command) {
-        package_class(facts.class)
     } else {
         Class::Foreground
     }
 }
 
-/// The class a request runs at: the caller's hint (`x-key-class`) where given, else the
-/// table's; slow work is at most foreground.
 /// Edits to sources' details: after one, open views of those sources elsewhere (a reader's
 /// docked details, its tab title, another window) refresh through the throttled
 /// `library-changed` event (events.rs).
 const SOURCE_EDITS: &[&str] = &[
-    // The library's own (store_update, store_trash, store_bulk_tag, …) say so in its manifest.
-    "store_undo", "store_redo",     "library_update_metadata", "library_set_labels",     "store_fill_cell_use_answer", "store_fill_cell_keep", "store_fill_review", "store_fill_run_undo",
+    // Packages' own (store_update, store_trash, store_fill_review, …) say so in their manifests.
+    "store_undo", "store_redo", "library_update_metadata", "library_set_labels",
 ];
 
 pub fn changes_sources(command: &str) -> bool {
-    SOURCE_EDITS.contains(&command) || package_command(command).is_some_and(|(_, c)| c.changes_sources)
+    match package_command(command) {
+        Some((_, facts)) => facts.changes_sources,
+        None => SOURCE_EDITS.contains(&command),
+    }
 }
 
+/// The class a request runs at: the caller's hint (`x-key-class`) where given, else the
+/// table's; slow work is at most foreground.
 pub fn resolve(command: &str, hint: Option<&str>) -> Class {
     let class = hint.and_then(Class::parse).unwrap_or_else(|| class_of(command));
     if class == Class::Interactive && is_slow(command) { Class::Foreground } else { class }
@@ -170,19 +145,30 @@ pub fn table() -> serde_json::Value {
     for command in BACKGROUND {
         classes.insert((*command).into(), Class::Background.name().into());
     }
-    // A package's commands by their exact names (slow ones as one-name prefixes).
+    // A package's commands by their exact names (slow ones, and slow family prefixes, as
+    // prefixes); a family prefix's class is the default (guarded below).
     let mut slow: Vec<&str> = SLOW_PREFIXES.to_vec();
     for (_, facts) in package_commands() {
-        classes.insert(facts.command.clone(), package_class(facts.class).name().into());
+        if !facts.is_prefix() {
+            classes.insert(facts.command.clone(), package_class(facts.class).name().into());
+        }
         if facts.slow {
             slow.push(&facts.command);
+        }
+    }
+    // The bridge reads every slow name as a prefix: a quick command under one says so
+    // (`db_estimate_cancel` under `db_estimate`, `store_zotero_status` under `store_zotero_`).
+    let mut quick: Vec<&str> = QUICK.to_vec();
+    for (_, facts) in package_commands() {
+        if !facts.slow && !facts.is_prefix() && slow.iter().any(|p| facts.command.starts_with(p)) {
+            quick.push(&facts.command);
         }
     }
     serde_json::json!({
         "default": Class::Foreground.name(),
         "classes": classes,
         "slowPrefixes": slow,
-        "quick": QUICK,
+        "quick": quick,
         "actionRoutes": action_routes(),
     })
 }
@@ -285,6 +271,31 @@ mod tests {
         for (_, facts) in package_commands() {
             let named = INTERACTIVE.iter().chain(VISIBLE).chain(BACKGROUND).chain(FOREGROUND).chain(SLOW_PREFIXES).chain(QUICK).chain(SOURCE_EDITS);
             assert!(!named.into_iter().any(|c| facts.command.starts_with(c)), "{} is the package's", facts.command);
+        }
+        // No table entry is a command a package's crate answers (its `register!` list), nor a
+        // prefix of one of its commands or families.
+        let plugins = crate::backend::plugins::first_party();
+        let named = INTERACTIVE.iter().chain(VISIBLE).chain(BACKGROUND).chain(FOREGROUND).chain(QUICK).chain(SOURCE_EDITS);
+        for entry in named.chain(SLOW_PREFIXES) {
+            for plugin in &plugins {
+                assert!(!plugin.answers(entry), "{entry} is {}'s: its manifest schedules it", plugin.id);
+                if SLOW_PREFIXES.contains(entry) {
+                    assert!(!plugin.commands.iter().any(|c| c.starts_with(entry)), "{entry} would cover {}'s commands", plugin.id);
+                }
+            }
+        }
+        // Each entry schedules a command its own package answers; a family prefix keeps the
+        // default class (the bridge's classes are by exact name).
+        for (plugin, facts) in package_commands() {
+            let own = plugins.iter().find(|p| p.id == plugin).unwrap_or_else(|| panic!("{plugin} has no crate"));
+            assert!(own.answers(&facts.command), "{plugin} schedules {} it does not answer", facts.command);
+            assert!(!facts.is_prefix() || facts.class == key_scheduler::Class::Foreground, "{}", facts.command);
+        }
+        // Bridge and host agree on what is slow.
+        let quick: Vec<&str> = table["quick"].as_array().unwrap().iter().filter_map(|p| p.as_str()).collect();
+        for command in ["db_estimate", "db_estimate_cancel", "store_zotero_status", "store_zotero_items", "store_zotero_progress", "store_autoexport_targets", "store_autoexport_run", "review_import_file", "review_note", "feeds_opml_export"] {
+            let bridge = !quick.contains(&command) && slow.iter().any(|p| command.starts_with(p));
+            assert_eq!(bridge, is_slow(command), "{command}");
         }
     }
 

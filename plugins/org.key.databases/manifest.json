@@ -1933,7 +1933,12 @@
       },
       {
         "command": "store_database_create",
-        "class": "interactive"
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "library-changed"
+          }
+        ]
       },
       {
         "command": "store_database_open",

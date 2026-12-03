@@ -27,11 +27,13 @@
     "commands": [
       {
         "command": "store_search",
-        "class": "interactive"
+        "class": "interactive",
+        "keepsGeneration": true
       },
       {
         "command": "store_find",
-        "class": "interactive"
+        "class": "interactive",
+        "keepsGeneration": true
       },
       {
         "command": "store_index_priority",

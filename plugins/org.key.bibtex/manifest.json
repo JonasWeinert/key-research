@@ -369,6 +369,24 @@
         "grace": "none",
         "scope": "app"
       }
+    ],
+    "commands": [
+      {
+        "command": "store_autoexport_",
+        "slow": true
+      },
+      {
+        "command": "store_autoexport_run",
+        "class": "background",
+        "slow": true
+      },
+      {
+        "command": "store_bib_sync",
+        "class": "background"
+      },
+      {
+        "command": "store_autoexport_targets"
+      }
     ]
   },
   "owns": {

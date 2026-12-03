@@ -69,7 +69,16 @@
         "slow": true
       },
       {
-        "command": "store_apply_metadata"
+        "command": "store_apply_metadata",
+        "notices": [
+          {
+            "channel": "source-metadata-changed",
+            "payload": {}
+          },
+          {
+            "channel": "library-changed"
+          }
+        ]
       },
       {
         "command": "store_add_published",

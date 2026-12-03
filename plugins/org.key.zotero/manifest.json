@@ -728,6 +728,42 @@
         "grace": "none",
         "scope": "app"
       }
+    ],
+    "commands": [
+      {
+        "command": "store_zotero_",
+        "slow": true
+      },
+      {
+        "command": "store_import_zotero",
+        "class": "background",
+        "slow": true
+      },
+      {
+        "command": "store_zotero_plugin_status",
+        "class": "background"
+      },
+      {
+        "command": "store_zotero_plugin_sync",
+        "class": "background",
+        "slow": true
+      },
+      {
+        "command": "store_zotero_progress",
+        "class": "visible"
+      },
+      {
+        "command": "store_zotero_status",
+        "class": "background"
+      },
+      {
+        "command": "store_zotero_sync",
+        "class": "background",
+        "slow": true
+      },
+      {
+        "command": "store_zotero_location"
+      }
     ]
   },
   "owns": {

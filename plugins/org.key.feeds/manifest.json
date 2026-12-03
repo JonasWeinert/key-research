@@ -625,6 +625,68 @@
         "everySecs": 60,
         "class": "background"
       }
+    ],
+    "commands": [
+      {
+        "command": "feeds_opml_export",
+        "slow": true
+      },
+      {
+        "command": "feeds_opml_import",
+        "slow": true
+      },
+      {
+        "command": "feeds_discover",
+        "slow": true
+      },
+      {
+        "command": "feeds_environment",
+        "class": "background",
+        "slow": true
+      },
+      {
+        "command": "feeds_find",
+        "slow": true
+      },
+      {
+        "command": "feeds_poll",
+        "slow": true
+      },
+      {
+        "command": "feeds_preview",
+        "slow": true
+      },
+      {
+        "command": "feeds_purge",
+        "class": "background",
+        "slow": true
+      },
+      {
+        "command": "feeds_refresh",
+        "class": "background",
+        "slow": true
+      },
+      {
+        "command": "feeds_retention",
+        "class": "background",
+        "slow": true
+      },
+      {
+        "command": "feeds_subscribe",
+        "slow": true
+      },
+      {
+        "command": "feeds_suggest",
+        "slow": true
+      },
+      {
+        "command": "feeds_unsubscribe",
+        "slow": true
+      },
+      {
+        "command": "feeds_update",
+        "slow": true
+      }
     ]
   },
   "owns": {

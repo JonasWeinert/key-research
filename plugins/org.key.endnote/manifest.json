@@ -292,6 +292,16 @@
         "grace": "none",
         "scope": "app"
       }
+    ],
+    "commands": [
+      {
+        "command": "store_endnote_progress",
+        "class": "visible"
+      },
+      {
+        "command": "store_endnote_sync",
+        "class": "background"
+      }
     ]
   },
   "owns": {

@@ -39,6 +39,13 @@ pub fn commands() -> Vec<(String, CommandScheduling)> {
         .collect()
 }
 
+/// The entry that schedules a host command (its exact entry, else its family's longest
+/// prefix entry), with the plugin that declares it.
+pub fn command(name: &str) -> Option<&'static (String, CommandScheduling)> {
+    static ALL: std::sync::OnceLock<Vec<(String, CommandScheduling)>> = std::sync::OnceLock::new();
+    key_plugin_api::command_entry(ALL.get_or_init(commands), name, |(_, c)| c)
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
@@ -50,6 +57,33 @@ mod tests {
         let pdf = all.iter().find(|r| r.plugin == "org.key.pdf").unwrap();
         assert_eq!(pdf.request.share, 100, "first-party core plugins have share 100");
         assert!(all.iter().all(|r| !r.sandboxed));
+    }
+
+    #[test]
+    fn every_manifests_commands_parse() {
+        // A manifest whose entries do not parse would lose all its commands' facts silently.
+        for text in super::MANIFESTS {
+            let manifest: serde_json::Value = serde_json::from_str(text).unwrap();
+            let declared = manifest["scheduling"]["commands"].as_array().map_or(0, Vec::len);
+            let read = super::commands().iter().filter(|(p, _)| manifest["id"] == p.as_str()).count();
+            assert_eq!(read, declared, "{}", manifest["id"]);
+        }
+        // Each command is scheduled once, by one package.
+        let all = super::commands();
+        for (i, (plugin, c)) in all.iter().enumerate() {
+            assert!(!all[..i].iter().any(|(_, o)| o.command == c.command), "{plugin}: {} twice", c.command);
+        }
+    }
+
+    #[test]
+    fn a_family_prefix_covers_the_commands_no_entry_names() {
+        let (plugin, note) = super::command("review_some_new_command").unwrap();
+        assert_eq!((plugin.as_str(), note.command.as_str()), ("org.key.review", "review_"));
+        assert_eq!(super::command("review_decide").unwrap().1.command, "review_decide");
+        let (_, cancel) = super::command("db_estimate_cancel").unwrap();
+        assert!(cancel.immediate && !cancel.slow);
+        assert!(super::command("store_zotero_items").unwrap().1.slow && !super::command("store_zotero_progress").unwrap().1.slow);
+        assert!(super::command("store_status").is_none());
     }
 
     #[test]
