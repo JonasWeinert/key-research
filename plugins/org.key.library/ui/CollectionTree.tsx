@@ -273,8 +273,10 @@ export default function CollectionTree({
               onKeyDown={(e) => {
                 if (e.key === "F2" || (e.key === "Enter" && e.metaKey)) setRenaming(c.id);
                 else if (e.key === "Backspace" && e.metaKey) remove(c);
-                else if (e.key === "ArrowRight" && kids.length) toggle(c.id, true);
-                else if (e.key === "ArrowLeft") toggle(c.id, false);
+                // → opens a closed collection and ← closes an open one; otherwise the tree
+                // moves into the collection or up to its parent.
+                else if (e.key === "ArrowRight" && kids.length && !open) toggle(c.id, true);
+                else if (e.key === "ArrowLeft" && open) toggle(c.id, false);
                 else return;
                 e.preventDefault();
               }}
@@ -316,6 +318,7 @@ export default function CollectionTree({
   };
 
   const navigationRoot = useRef<HTMLElement>(null);
+  // The tree's own arrows; a key a row's label already handled (→ opening it) is not moved on.
   const navigate = (key: string, count = 1) => {
     const root = navigationRoot.current;
     if (!root) return false;
@@ -350,7 +353,7 @@ export default function CollectionTree({
   const libraryCurrent = sourcesCurrent && !selection?.collectionId;
   return (
     <>
-      <nav ref={navigationRoot} onKeyDown={event => { if (!(event.target as HTMLElement).closest("input, textarea") && navigate(event.key)) { event.preventDefault(); event.stopPropagation(); } }} className="kx-tree kx-library-tree" role="tree" aria-label="Library">
+      <nav ref={navigationRoot} onKeyDown={event => { if (!event.defaultPrevented && !(event.target as HTMLElement).closest("input, textarea") && navigate(event.key)) { event.preventDefault(); event.stopPropagation(); } }} className="kx-tree kx-library-tree" role="tree" aria-label="Library">
         <div role="treeitem" aria-expanded={sectionOpen} aria-selected={libraryCurrent} aria-level={1}>
           <div
             className="kx-tree-row kx-library-row"
@@ -383,8 +386,8 @@ export default function CollectionTree({
                 })
               }
               onKeyDown={(e) => {
-                if (e.key === "ArrowRight") setSectionOpen(true);
-                else if (e.key === "ArrowLeft") setSectionOpen(false);
+                if (e.key === "ArrowRight" && !sectionOpen) setSectionOpen(true);
+                else if (e.key === "ArrowLeft" && sectionOpen) setSectionOpen(false);
                 else return;
                 e.preventDefault();
               }}
