@@ -127,3 +127,25 @@ it("withdraws main's web actions while it is off and runs them again after", asy
   expect(await plugins.runAction("web.providers", { workspaceId: "w1" })).toEqual([{ id: "openalex" }]);
   await plugins.stop();
 });
+
+it("provides saved web pages over the app's browser, runs the reader's page actions with them and withdraws them while off", async () => {
+  const { MainPlugins } = await import("../../../apps/key-office/apps/key/src/main/app-plugins");
+  const { default: web } = await import("../main/plugin");
+  const { WEB_APP_SEAM, WEB_PAGES_SEAM } = await import("../main/api");
+  const invoke = vi.fn(async () => null);
+  const app = { invoke: vi.fn(async () => null), page: () => undefined, changed: vi.fn(), load: vi.fn() };
+  const plugins = new MainPlugins([web]);
+  plugins.provideHost(WEB_APP_SEAM, app);
+  await plugins.activate(() => ({ invoke }) as never);
+  const pages = plugins.service<{ handles(command: string): boolean }>(WEB_PAGES_SEAM);
+  expect(["saved_page_save", "saved_page_find", "saved_page_html", "saved_page_fetch"].every((c) => pages?.handles(c))).toBe(true);
+  // The reader's HTML is read by main's saved pages, not asked of the host.
+  await expect(plugins.runAction("web.page.html", { workspaceId: "w1", id: "s1" })).rejects.toThrow("This source has no saved page");
+  expect(app.invoke).toHaveBeenCalledWith("store_source", { id: "s1" }, "w1");
+  expect(invoke).not.toHaveBeenCalled();
+  await plugins.stateChanged({ id: WEB, state: "disabled" });
+  expect(plugins.service(WEB_PAGES_SEAM)).toBeUndefined();
+  await plugins.stateChanged({ id: WEB, state: "enabled" });
+  expect(plugins.service(WEB_PAGES_SEAM)).toBeDefined();
+  await plugins.stop();
+});

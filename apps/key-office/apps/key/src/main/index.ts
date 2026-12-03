@@ -101,13 +101,13 @@ import { BROWSER_EXTENSION_SEAM, type BrowserExtensionHost } from "../shared/bro
 import type { BridgeConnection, PersonNeeded } from "../../../../../../plugins/org.key.browser-bridge/main/api";
 import { simulateNetwork } from "./browser/network";
 import { importProxies } from "./browser/proxy-import";
-import { WebSources } from "./web-sources";
 import { PageActions } from "./browser/page-actions";
 import { DEFAULT_MAX_BYTES, DEFAULT_TTL, TempPdfs, isPdfFile, type TempPdf } from "./browser/temp-pdfs";
 import { hostLabel, pdfTitle, safeFileName, systemUrl, webUrl } from "./browser/urls";
 import { FIND_PDF_BANNER_HEIGHT, webPageRect } from "../shared/browser-layout";
 import type { FindPdfAppServices, FindPdfBanner, FindPdfPagesService } from "../../../../../../plugins/org.key.pdf/main/api";
 import type { SearchMain } from "../../../../../../plugins/org.key.search/main/api";
+import type { WebAppServices, WebPages } from "../../../../../../plugins/org.key.web/main/api";
 import { pointAtPdf, showPdfPointer } from "./browser/pdf-pointer";
 import { powerStateRequest, watchPowerState } from "./power-state";
 import { TabSwitcher } from "./tab-switcher";
@@ -1554,7 +1554,6 @@ const scratchWorkspace = () =>
     throw error;
   }));
 let tempPdfs: TempPdfs;
-let webSources: WebSources;
 let browserService: BrowserService;
 let proxyService: ProxyService | undefined;
 const hostOfUrl = (url: string) => {
@@ -3571,13 +3570,18 @@ function moveTab(from: ShellWindow, tabId: string, to?: ShellWindow, at?: { x: n
   if (!allTabs(from.state).length) from.window.close();
   else layout(from);
 }
-/** Saves the focused browser tab's page to the window's library, offline (see web-sources.ts). */
+/** Saved web pages (plugins/org.key.web/main) while web is on. */
+const webPages = () => appPlugins.service<WebPages>("org.key.web.pages");
+const WEB_OFF = "Web is turned off in Settings › Plugins.";
+/** Saves the focused browser tab's page to the window's library, offline (web's web-sources.ts). */
 async function savePageToLibrary() {
   const w = focusedShell();
   const v = w && views.get(activeViewId(w) ?? "");
   if (v?.kind !== "web" || !v.view || !w.workspaceId) return;
   try {
-    const saved = await webSources.save(v.view.webContents, w.workspaceId);
+    const pages = webPages();
+    if (!pages) throw Error(WEB_OFF);
+    const saved = await pages.save(v.view.webContents, w.workspaceId);
     emitTo(w, "browser-notice", { message: saved.existing ? "Saved again to your library" : "Saved to your library" });
   } catch (error) {
     emitTo(w, "browser-notice", { message: couldNot("save the page", error) });
@@ -4281,15 +4285,16 @@ else
       const openAttempts = () => [...views.values()].flatMap((v) => (v.pdfFor && v.findPdf ? [v.pdfFor] : []));
       setInterval(() => void findPdfPages()?.cleanup(undefined, openAttempts()).catch(() => undefined), 60 * 60_000).unref();
       setTimeout(() => void findPdfPages()?.cleanup(undefined, openAttempts()).catch(() => undefined), 20_000);
-      webSources = new WebSources(
-        (c, a, w) => registry.invoke(c, a, w),
-        (id) => {
+      // What web's main half (plugins/org.key.web/main/plugin.ts) is lent for saved web pages.
+      appPlugins.provideHost("org.key.shell.web", {
+        invoke: (c, a, w) => registry.invoke(c, a, w),
+        page: (id) => {
           const v = views.get(id);
           return v?.kind === "web" && v.view && !v.view.webContents.isDestroyed() ? v.view.webContents : undefined;
         },
-        () => emit("library-changed"),
-        (url, work) => browserService.withLoadedPage(url, work),
-      );
+        changed: () => emit("library-changed"),
+        load: (url, work) => browserService.withLoadedPage(url, work),
+      } satisfies WebAppServices);
       const webSearch = (webSearchService = new WebSearch({
         invoke: (c, a, w, o) => registry.invoke(c, a, w, o),
         emit,
@@ -4604,9 +4609,14 @@ else
           if (webSearch.handles(command)) return webSearch.handle(command, args, targetWorkspace);
           if (keyedServices?.handles(command)) return keyedServices.handle(command, args);
           if (FIND_PDF_PAGE_COMMANDS.has(command)) return findPdfPageCommand(command, args, targetWorkspace);
-          if (webSources.handles(command)) {
-            if (record) throw Error("Saved pages are read by the shell");
-            return webSources.handle(command, args, targetWorkspace);
+          // Saved web pages are web's (plugins/org.key.web/main): said to be off while it is.
+          if (command.startsWith("saved_page_")) {
+            const pages = webPages();
+            if (!pages) throw Error(WEB_OFF);
+            if (pages.handles(command)) {
+              if (record) throw Error("Saved pages are read by the shell");
+              return pages.handle(command, args, targetWorkspace);
+            }
           }
           const request = fileRequest(command, args ?? {}, options);
           const operation = registry.invoke(

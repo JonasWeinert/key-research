@@ -21,8 +21,7 @@
       "web.*"
     ],
     "paths": [
-      "apps/key-office/apps/key/src/main/web-search/**",
-      "apps/key-office/apps/key/src/main/web-sources.ts"
+      "apps/key-office/apps/key/src/main/web-search/**"
     ]
   },
   "contributes": {
