@@ -12,7 +12,12 @@
 //!   mode's figures and tables).
 //!
 //! `KEY_LAYOUT_CLASS` is the priority class of the work that asked (key-store's priority.rs);
-//! background work also lowers the whole process (nice 10).
+//! background work also lowers the whole process (nice 10), and the host starts background
+//! helpers with their QoS clamped to utility (`taskpolicy -c utility`), which is what reaches
+//! the layout model's threads. A helper started for the person whose document they moved on
+//! from is told so through the file `KEY_LAYOUT_CLASS_FILE` names (looked at per page): it
+//! lowers itself as far as a running process can (nice 10, its worker thread to utility), and
+//! the host freezes it while the person reads.
 use key_reflow::reflow_regions::FoundRegions;
 use key_reflow::{Layout, LayoutBlock, LayoutPage, LayoutSentence};
 use opendataloader_pdf::{
@@ -29,23 +34,46 @@ const FLAG: &str = "--key-layout-helper";
 const REGIONS_FLAG: &str = "--key-layout-regions";
 const PROGRESS_ENV: &str = "KEY_LAYOUT_PROGRESS";
 const CLASS_ENV: &str = "KEY_LAYOUT_CLASS";
+const CLASS_FILE_ENV: &str = "KEY_LAYOUT_CLASS_FILE";
 static PROGRESS_FILE: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+/// This helper was lowered already (started as background work, or demoted since).
+static LOWERED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 fn write_progress(phase: &str, done: usize, total: usize) {
     if let Some(file) = PROGRESS_FILE.get() {
         let _ = std::fs::write(file, format!("{phase} {done} {total}"));
     }
+    follow_class();
+}
+
+/// Lowers this helper once the host says its document became background work (the person
+/// opened another one). A running process cannot clamp its own QoS: it lowers its niceness and
+/// the calling thread's QoS; the host freezes it while the person reads.
+fn follow_class() {
+    use std::sync::atomic::Ordering;
+    if LOWERED.load(Ordering::Relaxed) {
+        return;
+    }
+    let Some(file) = env::var_os(CLASS_FILE_ENV) else { return };
+    let class = std::fs::read_to_string(file).ok().and_then(|name| key_store::priority::Class::parse(name.trim()));
+    if class.is_some_and(|class| class >= key_store::priority::Class::Background) && !LOWERED.swap(true, Ordering::Relaxed) {
+        set_process_nice(std::process::id(), 10);
+        key_store::priority::set_thread_class(key_store::priority::Class::Background);
+    }
 }
 
 /// Runs the worker at the class that asked, on a thread with a generous stack (PDFium recurses
-/// into deep structure trees). A thread's QoS is not passed on to the threads it starts, so the
-/// worker sets it again.
+/// into deep structure trees). A thread's QoS is not passed on to the threads it starts
+/// (measured: they run at the default QoS), so the worker sets it again; the threads the
+/// layout model starts follow only the process's clamp, which the host sets for background
+/// helpers at spawn.
 fn at_class(work: impl FnOnce() -> Result<(), String> + Send + 'static) -> i32 {
     let class = env::var(CLASS_ENV).ok().as_deref().and_then(key_store::priority::Class::parse);
     if let Some(class) = class {
         key_store::priority::set_thread_class(class);
         if class >= key_store::priority::Class::Background {
             set_process_nice(std::process::id(), 10);
+            LOWERED.store(true, std::sync::atomic::Ordering::Relaxed);
         }
     }
     let worker = std::thread::Builder::new().stack_size(64 << 20).spawn(move || {
@@ -106,6 +134,7 @@ fn run_regions(input: &Path, output: &Path, model: &Path, pages: &str) -> Result
             })
             .collect();
         let line = serde_json::to_string(&FoundRegions { page, regions }).unwrap_or_default();
+        follow_class();
         if let Err(e) = writeln!(file, "{line}").and_then(|_| file.flush()) {
             failure = Some(e.to_string());
         }

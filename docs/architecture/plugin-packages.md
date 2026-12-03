@@ -974,7 +974,24 @@ too (2026-12-02): `crates/key-pdf/src/layout.rs` answers `--key-layout-helper IN
 root; the layout model's ONNX runtime is its `onnx` feature). The host starts it from its own
 executable and supervises it (`crates/key-desktop-host/src/layout_helper.rs`, key-scheduler's
 `helper::supervise`: a stall or the 10-minute limit ends it, background analysis is frozen while
-the person reads); search reaches it through the `pdf.text` seam. The older extraction helper
+the person reads); search reaches it through the `pdf.text` seam. Each helper holds the layout
+model (about 1 GB), so at most one runs for the person (the opened document, reading mode's near
+pages) and one for background work (bulk indexing, far pages); others wait for a slot. Background
+helpers start clamped to utility QoS (`taskpolicy -c utility`: measured, a child process and the
+threads a thread starts run at the default QoS, whatever their parent's, so the layout model's
+threads ran on the performance cores). A document the person moved on from (they opened another)
+is demoted while its helper runs (`pdf.text`'s `layoutClass`, `layout_helper::set_class`): it
+lowers itself (nice 10, its worker thread to utility, through the class file it reads per page),
+is frozen while the person reads, and is the one background helper that runs (bulk analysis is
+frozen until it is done), so nothing it did is lost; its slot is free for the next document.
+
+**The engine's queue.** One PDFium owner serves the reader and background work, with two lanes
+(`engine.rs` `RequestQueue`): the reader's commands (`native_*`) and `pdf_engine` asked at
+foreground or better go first; the indexer (which asks through `pdf.text` at visible at best),
+the reference worker and on-screen rows wait, and a background request waiting 1 s goes next.
+A find (`native_search`) stops between pages when a newer find in the same document arrives or
+the reader's request is superseded (`$supersede: find:<document>`, `key_store::cancel`); a
+superseded find is not searched again in the reader's own text. The older extraction helper
 (`--key-preprocess-helper`, `import_native_extraction`) went with key-processing (§29).
 
 **Seams.** The engine's shapes are key-store's (`key_store::pdf`: the page, text, search and
@@ -1112,6 +1129,22 @@ keeps its id, owned by search now).
     (`processing_interaction`, kept) holds background queues back and freezes background
     layout helpers (`Live::reading`, `key_store::priority::reading`). The old 384 MB-per-worker
     and CPU-load limits are replaced by the ledger's pressure policy.
+  - *UX first* (2026-12-03). Bulk embedding sends no batch while the person reads
+    (`key_index::wait_for_turn` before every request; up to 2 s for a user action), with no
+    250 ms cap: the scheduler's one-second slices in a long scroll keep it from starving. The bulk
+    llama-server runs with a 2,048-token physical batch (`KEY_EMBED_BULK_UBATCH`; the shared
+    server keeps 8,192), so one GPU job is about a quarter as long; vectors are the same (cosine
+    1.000000 against the shared server's). It starts clamped to utility QoS, and under memory
+    pressure (the kernel's pressure level, as `signals::Memory`) it is not started, or stopped,
+    and bulk work shares the search server. The search model loads on a thread of its own
+    (`key_index::Loader`, one loader, retried 30 s after a failure): a search asks without
+    waiting and goes by keywords until the model is there, and a query vector that takes over
+    400 ms (`key_embed::QUERY_TIMEOUT`) is dropped for keywords; a lost server is brought back
+    in the background. A document's class is looked at while it is indexed (`current_class`:
+    the last opened one is foreground, one the person moved on from is background), for its
+    layout helper and for each batch of its vectors. Tests: key-index `loader.rs`, key-search
+    `tests/model_loading.rs` (a stand-in llama-server), key-desktop-host `layout_helper.rs`,
+    key-pdf `engine.rs`, key-scheduler `tests/ledger.rs`.
   - *Gone with no caller:* `preprocess_paper`, `preprocess_paper_disposable` and the
     `semanticOnnx` flag. `library_prioritize` and `processing_interaction` stay as names.
 - **Main half** (2026-12-03). `main/plugin.ts` provides `org.key.search.main` (`main/api.ts`:

@@ -4,6 +4,7 @@
 // and a Word, OpenDocument or RTF document's text by heading. Without the seam (a store on its
 // own, tests) only text files are read.
 use key_index::{DocumentInfo, DocumentText, Layout, PageText, PdfText, TextChar};
+use key_store::priority::Class;
 use key_plugin::Service;
 use serde_json::{Value as Json, json};
 use std::path::Path;
@@ -61,7 +62,12 @@ impl PdfText for SeamText {
         self.layout_with_progress(path, hash, model, &|_, _, _| {})
     }
 
-    fn layout_with_progress(&self, path: &Path, _hash: &str, model: bool, progress: &dyn Fn(&str, usize, usize)) -> Result<Option<Layout>, String> {
+    fn layout_with_progress(&self, path: &Path, hash: &str, model: bool, progress: &dyn Fn(&str, usize, usize)) -> Result<Option<Layout>, String> {
+        let class = key_store::priority::current();
+        self.layout_with_class(path, hash, model, progress, &|| class)
+    }
+
+    fn layout_with_class(&self, path: &Path, _hash: &str, model: bool, progress: &dyn Fn(&str, usize, usize), class_now: &(dyn Fn() -> Class + Sync)) -> Result<Option<Layout>, String> {
         if self.0.is_none() {
             return Ok(None);
         }
@@ -71,8 +77,15 @@ impl PdfText for SeamText {
         let class = key_store::priority::current();
         let layout = std::thread::scope(|scope| {
             let running = scope.spawn(|| key_store::priority::with_class(class, || self.call("layout", json!({ "path": path, "model": model }))));
+            let mut told = class;
             while !running.is_finished() {
                 std::thread::sleep(Duration::from_millis(200));
+                // The person moved on from this document (or came back to it): the host demotes
+                // its helper (or lifts it) while it runs, keeping what it has done.
+                let now = class_now();
+                if now != told && self.call("layoutClass", json!({ "path": path, "class": now.name() })).is_ok() {
+                    told = now;
+                }
                 if let Ok(found) = self.call("layoutProgress", json!({ "path": path }))
                     && let (Some(phase), Some(at), Some(total)) = (found["phase"].as_str(), found["done"].as_u64(), found["total"].as_u64())
                 {
@@ -136,5 +149,25 @@ mod tests {
         }
         // Bulk indexing's helper stays background (lowered, frozen while the person reads).
         assert_eq!(*seen.lock().unwrap(), [Class::Background, Class::Foreground]);
+    }
+
+    #[test]
+    fn a_document_the_person_moves_on_from_is_demoted_while_its_layout_runs() {
+        let told = Arc::new(Mutex::new(Vec::new()));
+        let record = told.clone();
+        let seam: Service = Arc::new(move |method: &str, args: &Json| {
+            match method {
+                "layout" => std::thread::sleep(Duration::from_millis(700)),
+                "layoutClass" => record.lock().unwrap().push(args["class"].as_str().unwrap().to_string()),
+                _ => {}
+            }
+            Ok(Json::Null)
+        });
+        let text = SeamText(Some(seam));
+        let started = std::time::Instant::now();
+        // Opened at first; after 300 ms the person opens another document.
+        let class = || if started.elapsed() < Duration::from_millis(300) { Class::Foreground } else { Class::Background };
+        with_class(Class::Foreground, || text.layout_with_class(Path::new("/x.pdf"), "h", true, &|_, _, _| {}, &class)).unwrap();
+        assert_eq!(*told.lock().unwrap(), ["background"], "told once, when it changed");
     }
 }

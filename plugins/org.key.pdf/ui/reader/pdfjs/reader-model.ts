@@ -557,6 +557,12 @@ export function localMatches(
   return output;
 }
 
+/** A find a newer one replaced (the bridge's `$supersede`, or the engine stopping it). */
+export function isSupersededFind(error: unknown) {
+  const message = error instanceof Error ? error.message : String(error);
+  return /superseded|search was cancelled/i.test(message);
+}
+
 export async function searchReaderDocument(
   documentId: string,
   query: string,
@@ -582,16 +588,21 @@ export async function searchReaderDocument(
   }
   if (isTauri()) {
     try {
+      // A newer query in the same document replaces this one: still waiting, it is dropped
+      // (`$supersede`); running, the engine stops it between pages.
       const matches = await invoke<NativeSearchMatch[]>('native_search', {
         id: documentId,
         query,
+        $supersede: `find:${documentId}`,
       });
       return matches.map(match => ({
         ...match,
         bounds: harmonizeBounds(match.bounds),
         id: `${match.page}:${match.start}:${match.end}`,
       }));
-    } catch {
+    } catch (error) {
+      // Replaced by a newer query: its caller drops this answer, so no local search for it.
+      if (isSupersededFind(error)) throw error;
       return localMatches(pages, query);
     }
   }

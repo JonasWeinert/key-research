@@ -126,9 +126,18 @@ fn to_json<T: serde::Serialize>(value: T) -> Result<Json, ServiceError> {
     serde_json::to_value(value).map_err(|e| ServiceError::from(e.to_string()))
 }
 
+/// An engine request of the indexer's: in the PDF engine's background lane (the reader's pages
+/// go first), also for the document the person opened (indexed at foreground), since its own
+/// pages in the reader matter more than its index.
+fn indexing(native: &NativePdfService, request: Request) -> Result<Reply, String> {
+    use key_store::priority::{Class, current, with_class};
+    with_class(current().max(Class::Visible), || native.request(request))
+}
+
 /// `pdf.text`: what Search reads files with. PDFs page by page through the host's PDFium service
 /// (`open`, `page`, `close`), their layout through the layout helper (`layout`, with
-/// `layoutProgress` while it runs; the first need of the layout model asks for it), the first
+/// `layoutProgress` while it runs and `layoutClass` when the document's class changes; the
+/// first need of the layout model asks for it), the first
 /// and last pages and document information for identifying a PDF (`documentInfo`), and Word,
 /// OpenDocument and RTF documents' text by heading through the office engine (`documentText`).
 pub(super) fn text_seam(native: NativePdfService, request_layout: Arc<dyn Fn() + Send + Sync>) -> Service {
@@ -137,7 +146,7 @@ pub(super) fn text_seam(native: NativePdfService, request_layout: Arc<dyn Fn() +
             static NEXT: AtomicU64 = AtomicU64::new(1);
             let id = format!("index:{}", NEXT.fetch_add(1, Ordering::Relaxed));
             let path = path_arg(args)?;
-            let Reply::Document(document) = native.request(Request::OpenFile { id: id.clone(), path }).map_err(ServiceError::from)? else {
+            let Reply::Document(document) = indexing(&native, Request::OpenFile { id: id.clone(), path }).map_err(ServiceError::from)? else {
                 return Err(ServiceError::from("Unexpected PDF open reply".to_string()));
             };
             Ok(json!({ "id": id, "pages": document.pages.len(), "title": document.title, "metadata": document.metadata }))
@@ -145,14 +154,14 @@ pub(super) fn text_seam(native: NativePdfService, request_layout: Arc<dyn Fn() +
         "page" => {
             let id = args["id"].as_str().ok_or_else(|| ServiceError::from("Name the open PDF".to_string()))?.to_string();
             let page = args["page"].as_u64().ok_or_else(|| ServiceError::from("Name a page".to_string()))? as usize;
-            match native.request(Request::Text { id, page }).map_err(ServiceError::from)? {
+            match indexing(&native, Request::Text { id, page }).map_err(ServiceError::from)? {
                 Reply::Text(text) => Ok(page_text(page, text)),
                 _ => Ok(Json::Null),
             }
         }
         "close" => {
             let id = args["id"].as_str().ok_or_else(|| ServiceError::from("Name the open PDF".to_string()))?.to_string();
-            let _ = native.request(Request::Close { id });
+            let _ = indexing(&native, Request::Close { id });
             Ok(Json::Null)
         }
         "layout" => {
@@ -174,6 +183,14 @@ pub(super) fn text_seam(native: NativePdfService, request_layout: Arc<dyn Fn() +
             }
             to_json(result.map_err(ServiceError::from)?)
         }
+        // The document's class changed while its layout runs (the person opened another one):
+        // its helper becomes background work, or the person's again (layout_helper::set_class).
+        "layoutClass" => {
+            let path = path_arg(args)?;
+            let class = args["class"].as_str().and_then(key_store::priority::Class::parse).ok_or_else(|| ServiceError::from("Name a class".to_string()))?;
+            crate::layout_helper::set_class(&path, class);
+            Ok(Json::Null)
+        }
         "layoutProgress" => {
             let path = path_arg(args)?;
             let progress = layout_progress().lock().ok().and_then(|p| p.get(&path).cloned());
@@ -183,7 +200,7 @@ pub(super) fn text_seam(native: NativePdfService, request_layout: Arc<dyn Fn() +
             static NEXT: AtomicU64 = AtomicU64::new(1);
             let id = format!("identify:{}", NEXT.fetch_add(1, Ordering::Relaxed));
             let path = path_arg(args)?;
-            let Reply::Document(document) = native.request(Request::OpenFile { id: id.clone(), path }).map_err(ServiceError::from)? else {
+            let Reply::Document(document) = indexing(&native, Request::OpenFile { id: id.clone(), path }).map_err(ServiceError::from)? else {
                 return Err(ServiceError::from("Unexpected PDF open reply".to_string()));
             };
             let total = document.pages.len();
@@ -191,11 +208,11 @@ pub(super) fn text_seam(native: NativePdfService, request_layout: Arc<dyn Fn() +
             wanted.dedup();
             let mut pages = Vec::new();
             for page in wanted {
-                if let Ok(Reply::Text(text)) = native.request(Request::Text { id: id.clone(), page }) {
+                if let Ok(Reply::Text(text)) = indexing(&native, Request::Text { id: id.clone(), page }) {
                     pages.push(page_text(page, text));
                 }
             }
-            let _ = native.request(Request::Close { id });
+            let _ = indexing(&native, Request::Close { id });
             Ok(json!({ "title": document.title, "metadata": document.metadata, "pages": pages, "pageCount": total }))
         }
         "documentText" => {

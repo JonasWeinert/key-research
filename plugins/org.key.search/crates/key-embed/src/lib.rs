@@ -19,6 +19,14 @@ pub const MODEL_NAME: &str = "embeddinggemma-2";
 pub const DIMENSIONS: usize = 768;
 const MODEL_FILE: &str = "embeddinggemma-2-Q8_0.gguf";
 const BATCH: usize = 32;
+/// The shared server's physical batch: a whole passage of up to 4,096 tokens in one pass.
+const SHARED_UBATCH: usize = 8192;
+/// The bulk server's physical batch (`KEY_EMBED_BULK_UBATCH` overrides it): short GPU jobs, so
+/// the person's scrolling and drawing never wait long behind one. A rare passage longer than
+/// this goes to the shared server instead (the bulk server answers it with an error).
+const BULK_UBATCH: usize = 2048;
+/// How long a person's query waits for its vector before searching by keywords alone.
+pub const QUERY_TIMEOUT: Duration = Duration::from_millis(400);
 /// Each of the server's 8 slots holds 4,096 tokens; longer inputs are rejected. Text past
 /// this many characters (roughly 2,000–2,700 tokens) adds little to one passage's meaning.
 const MAX_INPUT_CHARS: usize = 8000;
@@ -174,6 +182,39 @@ pub fn set_process_nice(pid: u32, nice: i32) -> bool {
     }
 }
 
+/// Whether the Mac is short of memory (the kernel's pressure level warning or critical, the
+/// same signal key-scheduler's `signals::Memory` reads): no second server then.
+/// `KEY_EMBED_MEMORY_TIGHT=1` (or `0`) says so instead, for tests.
+pub fn memory_tight() -> bool {
+    if let Ok(forced) = std::env::var("KEY_EMBED_MEMORY_TIGHT") {
+        return forced == "1";
+    }
+    #[cfg(target_os = "macos")]
+    {
+        unsafe extern "C" {
+            fn sysctlbyname(name: *const std::ffi::c_char, old: *mut std::ffi::c_void, oldlen: *mut usize, new: *mut std::ffi::c_void, newlen: usize) -> i32;
+        }
+        let mut level: i32 = 0;
+        let mut len = std::mem::size_of::<i32>();
+        // SAFETY: reads one int into `level`.
+        let ok = unsafe { sysctlbyname(c"kern.memorystatus_vm_pressure_level".as_ptr(), (&mut level as *mut i32).cast(), &mut len, std::ptr::null_mut(), 0) } == 0;
+        ok && level >= 2
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        false
+    }
+}
+
+/// `taskpolicy`, which starts a program with its QoS clamped (macOS): every thread of the
+/// process and of the processes it starts runs at that QoS at most, on the efficiency cores
+/// first. A child process does not inherit its parent thread's QoS, nor a thread its
+/// creator's (measured: both run at the default QoS), so the clamp is set at spawn.
+pub fn taskpolicy() -> Option<&'static Path> {
+    let path = Path::new("/usr/sbin/taskpolicy");
+    (cfg!(target_os = "macos") && path.is_file()).then_some(path)
+}
+
 /// The child process a watchdog shell started (the server itself).
 fn child_of(shell: u32) -> Option<u32> {
     let output = Command::new("pgrep").args(["-P", &shell.to_string()]).output().ok()?;
@@ -247,16 +288,22 @@ impl Embedder {
     /// Document embeddings with the model's corpus prefix (`title: … | text: …`), as work
     /// someone is waiting for (an opened document).
     pub fn embed_documents(&self, items: &[(&str, &str)]) -> Result<Vec<Vec<f32>>> {
-        self.embed_documents_as(items, false)
+        self.embed_documents_as(items, false, &|| {})
     }
 
     /// The same as bulk work (indexing in the background, back-fill): the server runs at
     /// background priority while only bulk batches are in flight.
     pub fn embed_bulk(&self, items: &[(&str, &str)]) -> Result<Vec<Vec<f32>>> {
-        self.embed_documents_as(items, true)
+        self.embed_documents_as(items, true, &|| {})
     }
 
-    fn embed_documents_as(&self, items: &[(&str, &str)], bulk: bool) -> Result<Vec<Vec<f32>>> {
+    /// Bulk work that waits for its turn before every request it sends (`turn` returns once the
+    /// person has stopped scrolling: the indexer's gate), so no batch is sent while they read.
+    pub fn embed_bulk_gated(&self, items: &[(&str, &str)], turn: &dyn Fn()) -> Result<Vec<Vec<f32>>> {
+        self.embed_documents_as(items, true, turn)
+    }
+
+    fn embed_documents_as(&self, items: &[(&str, &str)], bulk: bool, turn: &dyn Fn()) -> Result<Vec<Vec<f32>>> {
         let inputs: Vec<String> = items
             .iter()
             .map(|(title, text)| {
@@ -266,6 +313,9 @@ impl Embedder {
             .collect();
         let mut out = Vec::with_capacity(inputs.len());
         for batch in inputs.chunks(BATCH) {
+            if bulk {
+                turn();
+            }
             // Bulk work goes to a second server of its own, at background priority, so a
             // query never queues behind a bulk batch; the shared one if that cannot start.
             if bulk && self.second {
@@ -280,9 +330,17 @@ impl Embedder {
         Ok(out)
     }
 
-    /// The bulk server's port, started on first need and stopped after a minute unused.
+    /// The bulk server's port, started on first need and stopped after a minute unused. Under
+    /// memory pressure there is none (a running one is stopped): bulk work shares the server.
     fn bulk_port(&self) -> Option<u16> {
         let mut slot = self.bulk.lock().ok()?;
+        if memory_tight() {
+            if let Some(server) = slot.take() {
+                eprintln!("Key embedding: memory is tight; the bulk server stops and bulk work shares the search server");
+                server.stop();
+            }
+            return None;
+        }
         if let Some(server) = slot.as_mut() {
             if server.child.try_wait().ok().flatten().is_none() {
                 server.used = Instant::now();
@@ -292,7 +350,10 @@ impl Embedder {
         }
         let binary = server_binary()?;
         let port = TcpListener::bind("127.0.0.1:0").and_then(|l| l.local_addr()).ok()?.port();
-        let child = match self.launch(&binary, port, "bulk-server.log", 8) {
+        let ubatch = std::env::var("KEY_EMBED_BULK_UBATCH").ok().and_then(|v| v.parse().ok()).filter(|n| *n >= 256).unwrap_or(BULK_UBATCH);
+        // Clamped to utility QoS from the start: its threads would otherwise run at the default
+        // QoS, on the performance cores, whatever the indexer's own thread runs at.
+        let child = match self.launch(&binary, port, "bulk-server.log", 8, ubatch, self.lower) {
             Ok(child) => child,
             Err(error) => {
                 eprintln!("Key embedding: the bulk server did not start ({error})");
@@ -385,6 +446,30 @@ impl Embedder {
         self.run(std::slice::from_ref(&input))?.pop().ok_or_else(|| "No embedding returned".into())
     }
 
+    /// A person's query: its vector within `timeout`, or an error at once when the server is
+    /// not there right now (starting, restarting). Never starts or waits for a server, so a
+    /// search falls back to keywords instead of waiting; [`Embedder::reconnect`] brings a lost
+    /// server back in the background.
+    pub fn embed_query_within(&self, query: &str, timeout: Duration) -> Result<Vec<f32>> {
+        let input = format!("task: search result | query: {}", clip(query.trim()));
+        let port = match self.port.try_lock() {
+            Ok(slot) => (*slot).ok_or("The search model is starting")?,
+            Err(_) => return Err("The search model is starting".into()),
+        };
+        let _lane = self.enter(false);
+        self.request_within(port, std::slice::from_ref(&input), Some(timeout))?.pop().ok_or_else(|| "No embedding returned".into())
+    }
+
+    /// Finds or starts the shared server again when it went away; blocks until it answers.
+    pub fn reconnect(&self) -> Result<()> {
+        let port = self.port.lock().ok().and_then(|p| *p);
+        if !port.is_some_and(|port| self.healthy(port)) {
+            *self.port.lock().map_err(|_| "Embedding server lock poisoned")? = None;
+            self.port()?;
+        }
+        Ok(())
+    }
+
     fn run(&self, inputs: &[String]) -> Result<Vec<Vec<f32>>> {
         match self.request(inputs) {
             Ok(vectors) => Ok(vectors),
@@ -402,6 +487,10 @@ impl Embedder {
     }
 
     fn request_at(&self, port: u16, inputs: &[String]) -> Result<Vec<Vec<f32>>> {
+        self.request_within(port, inputs, None)
+    }
+
+    fn request_within(&self, port: u16, inputs: &[String], timeout: Option<Duration>) -> Result<Vec<Vec<f32>>> {
         #[derive(Deserialize)]
         struct Item {
             embedding: Vec<f32>,
@@ -412,13 +501,11 @@ impl Embedder {
             data: Vec<Item>,
         }
         let body = serde_json::to_vec(&serde_json::json!({ "input": inputs })).map_err(|e| e.to_string())?;
-        let response = self
-            .client
-            .post(format!("http://127.0.0.1:{port}/v1/embeddings"))
-            .header("Content-Type", "application/json")
-            .body(body)
-            .send()
-            .map_err(|e| e.to_string())?;
+        let mut request = self.client.post(format!("http://127.0.0.1:{port}/v1/embeddings")).header("Content-Type", "application/json").body(body);
+        if let Some(timeout) = timeout {
+            request = request.timeout(timeout);
+        }
+        let response = request.send().map_err(|e| e.to_string())?;
         if !response.status().is_success() {
             let status = response.status();
             return Err(format!("Embedding server: HTTP {status} {}", response.text().unwrap_or_default()));
@@ -495,7 +582,7 @@ impl Embedder {
     fn spawn(&self) -> Result<u16> {
         let binary = server_binary().ok_or("llama-server is not bundled with this build")?;
         let port = TcpListener::bind("127.0.0.1:0").and_then(|l| l.local_addr()).map_err(|e| e.to_string())?.port();
-        let child = self.launch(&binary, port, "server.log", 8)?;
+        let child = self.launch(&binary, port, "server.log", 8, SHARED_UBATCH, false)?;
         if let Ok(mut pids) = SPAWNED.lock() {
             pids.push(child.id());
         }
@@ -542,8 +629,9 @@ impl Drop for LaneGuard<'_> {
 }
 
 impl Embedder {
-    /// Starts a llama-server on `port` and waits until it answers.
-    fn launch(&self, binary: &Path, port: u16, log_name: &str, parallel: usize) -> Result<Child> {
+    /// Starts a llama-server on `port` and waits until it answers. `ubatch` is the physical
+    /// batch (one GPU job's tokens at most); `clamp` starts it at utility QoS (macOS).
+    fn launch(&self, binary: &Path, port: u16, log_name: &str, parallel: usize, ubatch: usize, clamp: bool) -> Result<Child> {
         let log_path = self.dir.path().join(log_name);
         let log = fs::File::create(&log_path).map_err(|e| e.to_string())?;
         let mut arguments: Vec<String> = vec!["--model".into(), self.dir.model().to_string_lossy().into_owned()];
@@ -551,13 +639,22 @@ impl Embedder {
         arguments.extend(
             ["--embedding", "--pooling", "mean", "--host", "127.0.0.1", "--port", &port.to_string()]
                 .into_iter()
-                .chain(["--n-gpu-layers", "999", "--ctx-size", &(4096 * parallel.parse::<usize>().unwrap_or(8)).to_string(), "--batch-size", "8192", "--ubatch-size", "8192", "--parallel", &parallel])
+                .chain(["--n-gpu-layers", "999", "--ctx-size", &(4096 * parallel.parse::<usize>().unwrap_or(8)).to_string(), "--batch-size", "8192", "--ubatch-size", &ubatch.min(8192).to_string(), "--parallel", &parallel])
                 .map(String::from),
         );
+        let clamp = taskpolicy().filter(|_| clamp);
         let mut command = if cfg!(unix) {
             // A watchdog shell stops the server as soon as the host process is gone, however
-            // the host exits (Electron may kill it without running any cleanup).
-            let mut command = Command::new("/bin/sh");
+            // the host exits (Electron may kill it without running any cleanup). `taskpolicy`
+            // execs the shell (same process), and the clamp passes on to the server it starts.
+            let mut command = match clamp {
+                Some(taskpolicy) => {
+                    let mut command = Command::new(taskpolicy);
+                    command.args(["-c", "utility", "/bin/sh"]);
+                    command
+                }
+                None => Command::new("/bin/sh"),
+            };
             command
                 .arg("-c")
                 .arg(r#"server="$1"; shift; "$server" "$@" & child=$!; trap 'kill $child 2>/dev/null' EXIT TERM INT; while kill -0 "$KEY_HOST_PID" 2>/dev/null && kill -0 $child 2>/dev/null; do sleep 2; done"#)
@@ -600,6 +697,11 @@ impl Drop for Embedder {
         }
         if let Ok(mut slot) = self.child.lock() {
             if let Some(mut child) = slot.take() {
+                // The server first: killing its watchdog shell outright skips the shell's trap
+                // and would leave the server running on its own.
+                if let Some(pid) = child_of(child.id()) {
+                    let _ = Command::new("kill").arg(pid.to_string()).status();
+                }
                 let _ = child.kill();
                 let _ = child.wait();
             }
