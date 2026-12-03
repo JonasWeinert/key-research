@@ -142,6 +142,11 @@ fn run() -> Result<(), String> {
             Class::Foreground | Class::Visible => &foreground,
             Class::Background | Class::Idle => &background,
         };
+        // A click or keystroke here: background work in every workspace's host gives way
+        // (the kernel's ledger asks their slots back; throttled, never waits).
+        if class == Class::Interactive {
+            backend::scheduler_host::user_action();
+        }
         let generation = envelope.headers.get("x-key-supersede").map(|key| (key.clone(), supersede.issue(key)));
         let permit = lane.admission.clone().try_acquire_owned();
         let permit = match permit {

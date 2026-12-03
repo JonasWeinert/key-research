@@ -112,7 +112,60 @@ pub fn frame(name: &str) -> Vec<u8> {
     frame_with_result(name, serde_json::Value::Null)
 }
 
-/// Starts the event writer; library changes remain throttled and database events are immediate.
+/// At most one `database-changed` per database in this window: the first of a burst goes at
+/// once, the last one (its latest revision) when the window ends.
+const DATABASE_WINDOW: Duration = Duration::from_millis(150);
+const DATABASE_CHANGED: &str = "database-changed";
+
+/// Coalesces `database-changed` per database during bulk work (an import committing batch
+/// after batch): leading and trailing, so a single change is still immediate and the last
+/// event of a burst, with its payload, always arrives.
+#[derive(Default)]
+struct Coalesce {
+    sent: std::collections::HashMap<String, Instant>,
+    waiting: std::collections::HashMap<String, (Instant, serde_json::Value)>,
+}
+impl Coalesce {
+    /// An event to send now, or None while its database's window is open (it waits, newest wins).
+    fn offer(&mut self, payload: serde_json::Value, now: Instant) -> Option<serde_json::Value> {
+        let id = payload.get("databaseId").and_then(|v| v.as_str()).unwrap_or_default().to_string();
+        if let Some((_, waiting)) = self.waiting.get_mut(&id) {
+            *waiting = payload;
+            return None;
+        }
+        match self.sent.get(&id) {
+            Some(at) if now.duration_since(*at) < DATABASE_WINDOW => {
+                self.waiting.insert(id, (*at + DATABASE_WINDOW, payload));
+                None
+            }
+            _ => {
+                self.sent.insert(id, now);
+                Some(payload)
+            }
+        }
+    }
+    /// Events whose window ended by `now`.
+    fn due(&mut self, now: Instant) -> Vec<serde_json::Value> {
+        let ids: Vec<String> = self.waiting.iter().filter(|(_, (at, _))| *at <= now).map(|(id, _)| id.clone()).collect();
+        let mut out = Vec::new();
+        for id in ids {
+            if let Some((_, payload)) = self.waiting.remove(&id) {
+                self.sent.insert(id, now);
+                out.push(payload);
+            }
+        }
+        if self.sent.len() > 256 {
+            self.sent.retain(|_, at| now.duration_since(*at) < DATABASE_WINDOW);
+        }
+        out
+    }
+    fn next(&self) -> Option<Instant> {
+        self.waiting.values().map(|(at, _)| *at).min()
+    }
+}
+
+/// Starts the event writer; library changes remain throttled and database events are
+/// coalesced per database (`Coalesce`).
 pub fn start<W: Write + Send + 'static>(out: Arc<Mutex<W>>) {
     let (sender, receiver) = mpsc::channel::<(String, serde_json::Value)>();
     if EVENTS.set(sender).is_err() {
@@ -122,20 +175,35 @@ pub fn start<W: Write + Send + 'static>(out: Arc<Mutex<W>>) {
         .name("key-host-events".into())
         .spawn(move || {
             let mut deadline = Instant::now() + THROTTLE;
+            let mut databases = Coalesce::default();
+            let write = |name: &str, result: serde_json::Value| -> bool {
+                let Ok(mut out) = out.lock() else { return false };
+                out.write_all(&frame_with_result(name, result)).and_then(|()| out.flush()).is_ok()
+            };
             loop {
-                match receiver.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
+                let wake = databases.next().map_or(deadline, |at| at.min(deadline));
+                match receiver.recv_timeout(wake.saturating_duration_since(Instant::now())) {
                     Ok((name, result)) => {
-                        let Ok(mut out) = out.lock() else { return };
-                        if out
-                            .write_all(&frame_with_result(&name, result))
-                            .and_then(|()| out.flush())
-                            .is_err()
-                        {
-                            return;
+                        let result = if name == DATABASE_CHANGED { databases.offer(result, Instant::now()) } else { Some(result) };
+                        if let Some(result) = result {
+                            if !write(&name, result) {
+                                return;
+                            }
                         }
                     }
-                    Err(mpsc::RecvTimeoutError::Disconnected) => return,
+                    Err(mpsc::RecvTimeoutError::Disconnected) => {
+                        // The last of each burst still goes out.
+                        for result in databases.due(Instant::now() + DATABASE_WINDOW) {
+                            write(DATABASE_CHANGED, result);
+                        }
+                        return;
+                    }
                     Err(mpsc::RecvTimeoutError::Timeout) => {}
+                }
+                for result in databases.due(Instant::now()) {
+                    if !write(DATABASE_CHANGED, result) {
+                        return;
+                    }
                 }
                 if Instant::now() >= deadline {
                     if LIBRARY_CHANGED.swap(false, Ordering::Relaxed) {
@@ -225,6 +293,27 @@ mod tests {
             header["result"],
             serde_json::json!({"databaseId":"db", "revision":42})
         );
+    }
+    #[test]
+    fn database_events_are_coalesced_per_database_leading_and_trailing() {
+        use super::{Coalesce, DATABASE_WINDOW};
+        let change = |id: &str, revision: i64| serde_json::json!({"databaseId": id, "revision": revision});
+        let mut c = Coalesce::default();
+        let t0 = std::time::Instant::now();
+        // The first goes at once; a bulk import's next hundred commits wait as one.
+        assert_eq!(c.offer(change("a", 1), t0), Some(change("a", 1)));
+        for revision in 2..=100 {
+            assert_eq!(c.offer(change("a", revision), t0 + std::time::Duration::from_millis(revision as u64)), None);
+        }
+        // Another database has its own window.
+        assert_eq!(c.offer(change("b", 7), t0 + std::time::Duration::from_millis(5)), Some(change("b", 7)));
+        assert!(c.due(t0 + DATABASE_WINDOW / 2).is_empty());
+        assert_eq!(c.next(), Some(t0 + DATABASE_WINDOW));
+        // When the window ends: one event, the last revision.
+        assert_eq!(c.due(t0 + DATABASE_WINDOW), vec![change("a", 100)]);
+        assert!(c.due(t0 + DATABASE_WINDOW * 3).is_empty());
+        // Quiet for a window: the next change is immediate again.
+        assert_eq!(c.offer(change("a", 101), t0 + DATABASE_WINDOW * 3), Some(change("a", 101)));
     }
     #[test]
     fn database_event_frame_carries_id_and_revision() {

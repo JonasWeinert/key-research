@@ -204,45 +204,155 @@ pub(crate) fn delete_source(db: &Connection, id: &str) -> Result<()> {
     db.execute("DELETE FROM sources_stem WHERE rowid = (SELECT rowid FROM sources WHERE id = ?)", [id]).map(|_| ()).map_err(e)
 }
 
-/// Fills the stems of a library from before them, `batch` passages at a time: true when done.
-pub(crate) fn backfill(db: &Connection, batch: usize) -> Result<bool> {
+/// Where a rebuild of the stems stands (meta `stemIndex`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Phase {
+    /// Every source and passage has its stems.
+    Done,
+    /// The stems are from another version (or none): they are cleared, then refilled.
+    Start,
+    /// Sources' stems are refilled past this source row id ("VERSION:s:ROWID").
+    Sources(i64),
+    /// Passages' stems are refilled past this chunk id ("VERSION:ID").
+    Chunks(i64),
+}
+
+pub(crate) fn phase(db: &Connection) -> Result<Phase> {
     let state: Option<String> = db.query_row("SELECT value FROM meta WHERE key = ?", [META], |r| r.get(0)).optional().map_err(e)?;
     if state.as_deref() == Some(VERSION) {
-        return Ok(true);
+        return Ok(Phase::Done);
     }
-    // "VERSION:last chunk id" while it runs; a new version starts over.
-    let after = match state.as_deref().and_then(|s| s.split_once(':')).filter(|(v, _)| *v == VERSION) {
-        Some((_, last)) => last.parse::<i64>().unwrap_or(0),
-        None => {
-            db.execute_batch("DELETE FROM chunks_stem; DELETE FROM sources_stem;").map_err(e)?;
-            let ids: Vec<String> = {
-                let mut statement = db.prepare("SELECT id FROM sources").map_err(e)?;
-                let rows = statement.query_map([], |r| r.get(0)).map_err(e)?;
-                rows.collect::<std::result::Result<_, _>>().map_err(e)?
-            };
-            for id in ids {
-                refresh_source(db, &id)?;
-            }
-            0
-        }
+    let Some(rest) = state.as_deref().and_then(|s| s.split_once(':')).filter(|(v, _)| *v == VERSION).map(|(_, rest)| rest) else {
+        return Ok(Phase::Start);
     };
-    let rows: Vec<(i64, String, Option<String>, Option<String>)> = {
-        let mut statement = db
-            .prepare("SELECT c.id, c.text, s.language, s.title || ' ' || coalesce(s.abstract, '') FROM chunks c LEFT JOIN sources s ON s.id = c.source_id WHERE c.id > ?1 ORDER BY c.id LIMIT ?2")
+    Ok(match rest.strip_prefix("s:") {
+        Some(rowid) => Phase::Sources(rowid.parse().unwrap_or(0)),
+        None => Phase::Chunks(rest.parse().unwrap_or(0)),
+    })
+}
+
+fn set_phase(db: &Connection, phase: Phase) -> Result<()> {
+    let value = match phase {
+        Phase::Done => VERSION.to_string(),
+        Phase::Start => return Ok(()),
+        Phase::Sources(rowid) => format!("{VERSION}:s:{rowid}"),
+        Phase::Chunks(id) => format!("{VERSION}:{id}"),
+    };
+    db.execute("INSERT OR REPLACE INTO meta(key, value) VALUES (?1, ?2)", params![META, value]).map(|_| ()).map_err(e)
+}
+
+/// A new version: the old stems go at once (FTS5's `delete-all`, not row by row) and the
+/// sources are refilled first. One short write.
+pub(crate) fn start(db: &Connection) -> Result<()> {
+    let tx = db.unchecked_transaction().map_err(e)?;
+    tx.execute_batch("INSERT INTO chunks_stem(chunks_stem) VALUES ('delete-all'); INSERT INTO sources_stem(sources_stem) VALUES ('delete-all');").map_err(e)?;
+    set_phase(&tx, Phase::Sources(0))?;
+    tx.commit().map_err(e)
+}
+
+type SourceFields = ([Option<String>; 7], Option<String>);
+
+/// What one source's stems were worked out from, and the stems.
+pub(crate) struct SourceStems {
+    rowid: i64,
+    read: SourceFields,
+    stems: [String; 7],
+}
+
+const SOURCE_COLUMNS: &str = "f.title, f.creators, f.container, f.abstract, f.tags, f.notes, f.identifiers, s.language";
+
+fn source_fields(r: &rusqlite::Row) -> rusqlite::Result<SourceFields> {
+    Ok(([r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?], r.get(7)?))
+}
+
+/// Up to `limit` sources after `after` (by row id), read on a reader and stemmed outside any
+/// write.
+pub(crate) fn stem_sources(reader: &Connection, after: i64, limit: usize) -> Result<Vec<SourceStems>> {
+    let rows: Vec<(i64, SourceFields)> = {
+        let mut statement = reader
+            .prepare(&format!("SELECT {SOURCE_COLUMNS}, s.rowid FROM sources s JOIN sources_fts f ON f.rowid = s.rowid WHERE s.rowid > ?1 ORDER BY s.rowid LIMIT ?2"))
             .map_err(e)?;
-        let rows = statement.query_map(params![after, batch as i64], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).map_err(e)?;
+        let rows = statement.query_map(params![after, limit as i64], |r| Ok((r.get(8)?, source_fields(r)?))).map_err(e)?;
         rows.collect::<std::result::Result<_, _>>().map_err(e)?
     };
+    Ok(rows
+        .into_iter()
+        .map(|(rowid, read)| {
+            let fields = read.0.clone().map(Option::unwrap_or_default);
+            let language = language(read.1.as_deref(), &format!("{} {}", fields[0], fields[3]));
+            SourceStems { rowid, stems: fields.map(|f| stems(&f, language)), read }
+        })
+        .collect())
+}
+
+/// Writes sources' stems worked out by `stem_sources`, each only if the source still reads as
+/// it did (an edit since wrote its own, `refresh_source`), and moves the cursor; `done` goes
+/// on to the passages.
+pub(crate) fn write_sources(db: &Connection, rows: &[SourceStems], done: bool, after: i64) -> Result<()> {
     let tx = db.unchecked_transaction().map_err(e)?;
-    for (id, text, declared, sample) in &rows {
-        let language = language(declared.as_deref(), sample.as_deref().filter(|s| s.trim().len() > 40).unwrap_or(text));
-        index_chunk(&tx, *id, text, language)?;
+    for row in rows {
+        let now = tx
+            .prepare_cached(&format!("SELECT {SOURCE_COLUMNS} FROM sources s JOIN sources_fts f ON f.rowid = s.rowid WHERE s.rowid = ?"))
+            .and_then(|mut s| s.query_row([row.rowid], source_fields).optional())
+            .map_err(e)?;
+        if now.as_ref() != Some(&row.read) {
+            continue;
+        }
+        tx.execute("DELETE FROM sources_stem WHERE rowid = ?", [row.rowid]).map_err(e)?;
+        let s = &row.stems;
+        tx.prepare_cached("INSERT INTO sources_stem(rowid, title, creators, container, abstract, tags, notes, identifiers) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)")
+            .map_err(e)?
+            .execute(params![row.rowid, s[0], s[1], s[2], s[3], s[4], s[5], s[6]])
+            .map_err(e)?;
     }
-    let done = rows.len() < batch;
-    let value = if done { VERSION.to_string() } else { format!("{VERSION}:{}", rows.last().map(|r| r.0).unwrap_or(after)) };
-    tx.execute("INSERT OR REPLACE INTO meta(key, value) VALUES (?1, ?2)", params![META, value]).map_err(e)?;
-    tx.commit().map_err(e)?;
-    Ok(done)
+    let next = if done { Phase::Chunks(0) } else { Phase::Sources(rows.last().map(|r| r.rowid).unwrap_or(after)) };
+    set_phase(&tx, next)?;
+    tx.commit().map_err(e)
+}
+
+/// One passage's text and its stems.
+pub(crate) struct ChunkStems {
+    id: i64,
+    text: String,
+    stems: String,
+}
+
+/// Up to `limit` passages after `after`, read on a reader; the language is detected and the
+/// text stemmed outside any write.
+pub(crate) fn stem_chunks(reader: &Connection, after: i64, limit: usize) -> Result<Vec<ChunkStems>> {
+    let rows: Vec<(i64, String, Option<String>, Option<String>)> = {
+        let mut statement = reader
+            .prepare("SELECT c.id, c.text, s.language, s.title || ' ' || coalesce(s.abstract, '') FROM chunks c LEFT JOIN sources s ON s.id = c.source_id WHERE c.id > ?1 ORDER BY c.id LIMIT ?2")
+            .map_err(e)?;
+        let rows = statement.query_map(params![after, limit as i64], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).map_err(e)?;
+        rows.collect::<std::result::Result<_, _>>().map_err(e)?
+    };
+    Ok(rows
+        .into_iter()
+        .map(|(id, text, declared, sample)| {
+            let language = language(declared.as_deref(), sample.as_deref().filter(|s| s.trim().len() > 40).unwrap_or(&text));
+            ChunkStems { id, stems: stems(&text, language), text }
+        })
+        .collect())
+}
+
+/// Writes passages' stems worked out by `stem_chunks`, each only if the passage is still
+/// there with that text (one written since got its stems from `replace_chunks`), and moves
+/// the cursor; `done` marks the index current.
+pub(crate) fn write_chunks(db: &Connection, rows: &[ChunkStems], done: bool, after: i64) -> Result<()> {
+    let tx = db.unchecked_transaction().map_err(e)?;
+    for row in rows {
+        let same = tx
+            .prepare_cached("SELECT text = ?2 FROM chunks WHERE id = ?1")
+            .and_then(|mut s| s.query_row(params![row.id, row.text], |r| r.get::<_, bool>(0)).optional())
+            .map_err(e)?;
+        if same == Some(true) {
+            tx.prepare_cached("INSERT OR REPLACE INTO chunks_stem(rowid, text) VALUES (?1, ?2)").map_err(e)?.execute(params![row.id, row.stems]).map_err(e)?;
+        }
+    }
+    let next = if done { Phase::Done } else { Phase::Chunks(rows.last().map(|r| r.id).unwrap_or(after)) };
+    set_phase(&tx, next)?;
+    tx.commit().map_err(e)
 }
 
 #[cfg(test)]

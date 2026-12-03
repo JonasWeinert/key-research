@@ -916,6 +916,8 @@ impl Kernel {
     /// are reported for main to run.
     pub fn tick(&mut self) -> key_scheduler::Tick {
         let tick = self.scheduler.tick(now_ms());
+        // Named once (`preemptions`): the hosts holding them hear it now.
+        self.forward_preemptions(&tick.preempt);
         for id in &tick.unload {
             if self.registry.state(id) == Some(PluginState::Active) && !self.registry.manifest(id).is_some_and(|m| registry::always_on(m.layer)) {
                 self.registry.set_state(id, PluginState::Idle);

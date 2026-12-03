@@ -302,6 +302,11 @@
       {
         "command": "store_endnote_sync",
         "class": "background"
+      },
+      {
+        "command": "store_endnote_import",
+        "class": "background",
+        "slow": true
       }
     ]
   },

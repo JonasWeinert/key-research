@@ -2,7 +2,8 @@
 // only scheduler authority. A host asks for a background slot and returns it, and reports what
 // its calls, AI tokens and shown databases cost, as events on its own channel; main forwards
 // them to the kernel. The kernel's answers come back as `scheduler_remote` requests: a granted
-// slot (by ticket), and what every host holds (a paused plugin, critical pressure). Main keeps
+// slot (by ticket), a running slot it wants back (`yield`, a click in any window), and what
+// every host holds (a paused plugin, critical pressure). Main keeps
 // no ledger and decides nothing here: it only carries the messages.
 import type { HostRequest } from "./rust-bridge";
 import type { KernelClient } from "./kernel/client";
@@ -76,6 +77,12 @@ export class SchedulerBridge {
     const r = (result ?? {}) as Record<string, unknown>;
     if (name === "scheduler.permit.granted" && typeof r.host === "string") {
       void this.deps.toHost(r.host, { granted: [r.ticket] }).catch(() => undefined);
+      return true;
+    }
+    // The ledger wants a running slot back (the person is at the keyboard in some window,
+    // better work waits): the host's background loop yields at its next checkpoint.
+    if (name === "scheduler.permit.yield" && typeof r.host === "string") {
+      void this.deps.toHost(r.host, { yield: [r.ticket] }).catch(() => undefined);
       return true;
     }
     if (name === "scheduler.held") {

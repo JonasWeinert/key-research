@@ -98,6 +98,37 @@ fn reports_and_controls_reach_the_one_ledger_and_every_host_hears_what_is_held()
     assert_eq!(reply(3)["ok"], false, "notes has no such job");
 }
 
+/// A click in one workspace's window (its host reports the interaction) asks the background
+/// work another workspace's host runs to give its slot back, by event to that host and
+/// ticket, once; new background slots wait until the person pauses.
+#[test]
+fn a_users_interaction_in_one_host_preempts_background_work_in_another() {
+    let mut h = host();
+    let out = serve(&mut h, &[("scheduler.permit.request", json!({"host": "w1", "ticket": 7, "plugin": "org.key.feeds"}))]);
+    assert_eq!(out[0]["result"]["granted"], true);
+    let out = serve(&mut h, &[("scheduler.report", json!({"reports": [{"kind": "interaction"}]}))]);
+    assert_eq!(out.iter().find(|f| f["id"] == 1).unwrap()["result"]["booked"], 1);
+    let yields: Vec<&Value> = out.iter().filter(|f| f["event"] == "scheduler.permit.yield").collect();
+    assert_eq!(yields.len(), 1, "{out:?}");
+    assert_eq!(yields[0]["result"]["host"], "w1");
+    assert_eq!(yields[0]["result"]["ticket"], 7);
+    // Named once, not on every later command.
+    let out = serve(&mut h, &[("scheduler.tick", json!({}))]);
+    assert!(out.iter().all(|f| f["event"] != "scheduler.permit.yield"));
+    // The host gives the slot back and asks again: it waits while the person is at it.
+    let task = yields[0]["result"]["task"].as_u64().unwrap();
+    let out = serve(&mut h, &[
+        ("scheduler.permit.finish", json!({"task": task, "usage": {"cpuMs": 1, "wallMs": 1, "netBytes": 0, "tokens": 0}, "ok": true})),
+        ("scheduler.permit.request", json!({"host": "w1", "ticket": 8, "plugin": "org.key.feeds"})),
+    ]);
+    assert_eq!(out.iter().find(|f| f["id"] == 2).unwrap()["result"]["granted"], false);
+    std::thread::sleep(std::time::Duration::from_millis(key_scheduler::INTERACTION_QUIET_MS + 100));
+    let out = serve(&mut h, &[("scheduler.tick", json!({}))]);
+    let granted: Vec<&Value> = out.iter().filter(|f| f["event"] == "scheduler.permit.granted").collect();
+    assert_eq!(granted.len(), 1, "granted once the person paused: {out:?}");
+    assert_eq!(granted[0]["result"]["ticket"], 8);
+}
+
 /// Smoke runs' shorter job cadence: taken only in test mode, never from the environment of a
 /// person's Key, and never zero.
 #[test]

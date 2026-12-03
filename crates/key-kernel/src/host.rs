@@ -901,29 +901,92 @@ impl Host {
         })
     }
 
-    pub fn serve(&mut self, reader: &mut impl Read, writer: &mut impl Write) -> io::Result<()> {
-        while let Some(frame) = read_frame(reader)? {
-            let id = frame.get("id").and_then(Value::as_u64).filter(|id| *id > 0).ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "Invalid request identifier"))?;
-            if frame.get("binaryLength").and_then(Value::as_u64).is_some_and(|n| n != 0) {
-                return Err(io::Error::new(io::ErrorKind::InvalidData, "The kernel does not accept binary payloads"));
-            }
-            let command = frame.get("command").and_then(Value::as_str).unwrap_or_default().to_string();
-            let a = frame.get("args").cloned().unwrap_or(json!({}));
-            let reply = match self.dispatch(&command, a) {
-                Ok(result) => json!({"id": id, "ok": true, "result": result, "binaryLength": 0}),
-                Err(error) => json!({"id": id, "ok": false, "error": error, "binaryLength": 0}),
-            };
-            self.native.expire(crate::now_ms());
-            self.kernel.pump();
-            self.kernel.audit.flush();
-            self.kernel.bus.flush();
-            write_frame(writer, &reply)?;
-            for event in self.kernel.take_events() {
-                write_frame(writer, &json!({"id": 0, "event": event.name, "result": event.payload, "binaryLength": 0}))?;
-            }
+    /// Answers main's requests in order, on this thread. Frames are read on a thread of their
+    /// own, so work that waits on the person runs off this one: `secrets.unlock` (a Keychain
+    /// prompt that can stay open for minutes) is answered when it ends, and every other
+    /// request, action decisions included, goes on meanwhile.
+    pub fn serve(&mut self, reader: &mut (impl Read + Send), writer: &mut impl Write) -> io::Result<()> {
+        enum In {
+            Frame(u64, String, Value),
+            End(io::Result<()>),
+            Unlocked(Box<dyn crate::secrets::KeyStore + Send>, Result<Option<[u8; 32]>, String>),
         }
+        let (send, receive) = std::sync::mpsc::channel::<In>();
+        let result = std::thread::scope(|scope| -> io::Result<()> {
+            let frames = send.clone();
+            scope.spawn(move || {
+                let end = loop {
+                    let frame = match read_frame(reader) {
+                        Ok(Some(frame)) => frame,
+                        Ok(None) => break Ok(()),
+                        Err(e) => break Err(e),
+                    };
+                    let Some(id) = frame.get("id").and_then(Value::as_u64).filter(|id| *id > 0) else {
+                        break Err(io::Error::new(io::ErrorKind::InvalidData, "Invalid request identifier"));
+                    };
+                    if frame.get("binaryLength").and_then(Value::as_u64).is_some_and(|n| n != 0) {
+                        break Err(io::Error::new(io::ErrorKind::InvalidData, "The kernel does not accept binary payloads"));
+                    }
+                    let command = frame.get("command").and_then(Value::as_str).unwrap_or_default().to_string();
+                    if frames.send(In::Frame(id, command, frame.get("args").cloned().unwrap_or(json!({})))).is_err() {
+                        return;
+                    }
+                };
+                let _ = frames.send(In::End(end));
+            });
+            // Requests waiting for the unlock under way.
+            let mut unlocking: Vec<u64> = Vec::new();
+            let mut ended: Option<io::Result<()>> = None;
+            while ended.is_none() || !unlocking.is_empty() {
+                let Ok(incoming) = receive.recv() else { break };
+                let replies: Vec<Value> = match incoming {
+                    In::End(end) => {
+                        ended = Some(end);
+                        continue;
+                    }
+                    In::Frame(id, command, _) if command == "secrets.unlock" && !unlocking.is_empty() => {
+                        unlocking.push(id);
+                        continue;
+                    }
+                    In::Frame(id, command, a) => {
+                        if command == "secrets.unlock" {
+                            if let Some(keys) = self.secrets.as_mut().and_then(|s| s.begin_unlock()) {
+                                unlocking.push(id);
+                                let done = send.clone();
+                                scope.spawn(move || {
+                                    let loaded = keys.load();
+                                    let _ = done.send(In::Unlocked(keys, loaded));
+                                });
+                                continue;
+                            }
+                        }
+                        let reply = match self.dispatch(&command, a) {
+                            Ok(result) => json!({"id": id, "ok": true, "result": result, "binaryLength": 0}),
+                            Err(error) => json!({"id": id, "ok": false, "error": error, "binaryLength": 0}),
+                        };
+                        vec![reply]
+                    }
+                    In::Unlocked(keys, loaded) => {
+                        let status = self.secrets.as_mut().map(|s| s.finish_unlock(keys, loaded));
+                        let result = serde_json::to_value(status).unwrap_or(Value::Null);
+                        unlocking.drain(..).map(|id| json!({"id": id, "ok": true, "result": result, "binaryLength": 0})).collect()
+                    }
+                };
+                self.native.expire(crate::now_ms());
+                self.kernel.pump();
+                self.kernel.audit.flush();
+                self.kernel.bus.flush();
+                for reply in &replies {
+                    write_frame(writer, reply)?;
+                }
+                for event in self.kernel.take_events() {
+                    write_frame(writer, &json!({"id": 0, "event": event.name, "result": event.payload, "binaryLength": 0}))?;
+                }
+            }
+            ended.unwrap_or(Ok(()))
+        });
         // Main closed the pipe (Key quits): copies made only to be shared go now.
         self.native.clear();
-        Ok(())
+        result
     }
 }

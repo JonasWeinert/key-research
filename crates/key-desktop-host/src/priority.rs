@@ -249,6 +249,9 @@ mod tests {
         // A screening decision is a keystroke; an import of 20,000 records is long.
         assert_eq!(resolve("review_decide", None), Class::Interactive);
         assert!(is_slow("review_import_file") && !is_slow("review_record"));
+        // An EndNote import runs long, behind the user's work; its progress poll does not wait.
+        assert!(is_slow("store_endnote_import") && !is_slow("store_endnote_progress"));
+        assert_eq!((resolve("store_endnote_import", None), resolve("store_endnote_progress", None)), (Class::Background, Class::Visible));
         // Settings read the mirror's state at once; turning it on syncs.
         assert!(!is_slow("store_file_mirror_config") && is_slow("store_file_mirror") && is_slow("store_file_mirror_run"));
         // The library's file commands and files' own keep the classes the tables gave them, from
