@@ -6,7 +6,7 @@
 // whose export then carries each source's strategy and dates. No network. Screenshots (light
 // and dark) go to the printed temp folder.
 const { electron } = require("./lib/launch.cjs");
-const { reviewActions, importRecords, saveTeam } = require("./lib/review-actions.cjs");
+const { reviewActions, importRecords, saveTeam, openNewReviewSheet } = require("./lib/review-actions.cjs");
 const { mkdtemp, writeFile } = require("node:fs/promises");
 const { tmpdir } = require("node:os");
 const path = require("node:path");
@@ -44,9 +44,8 @@ const ris = STUDIES.map(([t, a, y, d]) => ["TY  - JOUR", `TI  - ${t}`, `AU  - ${
     const call = (command, args = {}) => page.evaluate(({ command, args, id }) => window.key.invoke(command, args, id), { command, args, id: ws.id });
     const act = reviewActions(page, ws.id);
 
-    await page.getByRole("navigation", { name: "Systematic reviews" }).getByRole("button", { name: "Reviews", exact: true }).click();
-    const sheet = page.getByRole("dialog", { name: "New systematic review" });
-    await sheet.getByRole("textbox", { name: "Review name" }).fill("Walking and blood pressure (smoke)");
+    const sheet = await openNewReviewSheet(app, page, ws.id);
+    await sheet.getByRole("textbox", { name: "Name", exact: true }).fill("Walking and blood pressure (smoke)");
     await sheet.getByRole("textbox", { name: "Your name" }).fill("Ana Example");
     await sheet.getByRole("button", { name: "Create review" }).click();
     await page.getByRole("heading", { name: "Walking and blood pressure (smoke)" }).waitFor();

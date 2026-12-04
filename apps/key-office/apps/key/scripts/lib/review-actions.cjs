@@ -24,7 +24,17 @@ function v2Params(params) {
 function reviewActions(page, workspaceId) {
   return (name, params = {}) => {
     if (!/^review\./.test(name)) throw Error(`Not a review action: ${name}`);
-    return page.evaluate(({ name, params }) => window.key.action(name, params), { name, params: { workspaceId, ...v2Params(params) } });
+    const p = v2Params(params);
+    // v1 named a new review `name` and answered `{reviewId, actor}`; v2 takes `title` and
+    // answers the review itself (its lead is the first member).
+    if (name === "review.create" && p.title === undefined && p.name !== undefined) {
+      p.title = p.name;
+      delete p.name;
+    }
+    // v1 screened each record once unless the protocol asked for more; v2 starts at two.
+    if (name === "review.create" && p.protocol === undefined) p.protocol = { reviewersPerRecord: 1 };
+    const answer = page.evaluate(({ name, params }) => window.key.action(name, params), { name, params: { workspaceId, ...p } });
+    return name === "review.create" ? answer.then((r) => ({ ...r, reviewId: r.id, actor: r.team?.[0]?.id })) : answer;
   };
 }
 
@@ -42,4 +52,14 @@ function saveTeam(act, { reviewId, members }) {
   return act("review.update", { reviewId, team: members.map((m) => ({ role: (m.roles ?? []).includes("owner") ? "lead" : "reviewer", ...m })) });
 }
 
-module.exports = { reviewActions, v2Params, importRecords, saveTeam };
+/** Opens v2's "New systematic review" sheet as the palette's "New systematic review…" does
+ *  (plugins/org.key.review/ui/v2/entry.tsx `newReview`; the sidebar's Reviews row shows only
+ *  once there is a review). */
+async function openNewReviewSheet(app, page, workspaceId) {
+  await page.evaluate((workspaceId) => window.dispatchEvent(new CustomEvent("key:review-sheet", { detail: { kind: "new", workspaceId } })), workspaceId);
+  const sheet = page.getByRole("dialog", { name: "New systematic review" });
+  await sheet.waitFor();
+  return sheet;
+}
+
+module.exports = { reviewActions, v2Params, importRecords, saveTeam, openNewReviewSheet };

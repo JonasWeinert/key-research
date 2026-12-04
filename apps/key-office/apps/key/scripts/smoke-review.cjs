@@ -12,7 +12,7 @@
 // database connectors replay their recorded fixtures for a search run inside the review.
 // Screenshots (light and dark) go to the printed temp folder.
 const { electron } = require("./lib/launch.cjs");
-const { reviewActions, importRecords, saveTeam } = require("./lib/review-actions.cjs");
+const { reviewActions, importRecords, saveTeam, openNewReviewSheet } = require("./lib/review-actions.cjs");
 const { mkdir, mkdtemp, readFile, readdir, writeFile } = require("node:fs/promises");
 const { createServer } = require("node:http");
 const { tmpdir } = require("node:os");
@@ -139,10 +139,9 @@ const ris = STUDIES.map(([title, author, year, doi, abstract]) => ["TY  - JOUR",
     await page.evaluate(() => window.key.setAppSettings({ openalexMailto: "smoke@example.org" }));
 
     // Create from the sidebar's Reviews row.
-    await page.getByRole("navigation", { name: "Systematic reviews" }).getByRole("button", { name: "Reviews", exact: true }).click();
-    const sheet = page.getByRole("dialog", { name: "New systematic review" });
+    const sheet = await openNewReviewSheet(app, page, ws.id);
     await sheet.waitFor();
-    await sheet.getByRole("textbox", { name: "Review name" }).fill("Exercise and health (smoke)");
+    await sheet.getByRole("textbox", { name: "Name", exact: true }).fill("Exercise and health (smoke)");
     await sheet.getByRole("textbox", { name: "Your name" }).fill("Ana Example");
     await shot(page, "01-new-review");
     await sheet.getByRole("button", { name: "Create review" }).click();
@@ -244,7 +243,7 @@ const ris = STUDIES.map(([title, author, year, doi, abstract]) => ["TY  - JOUR",
     protocol.criteria = [
       { id: "c-year", element: "other", label: "Published 2000 or later", reason: "Published before 2000", guidance: "", stages: ["ta"], link: { conditions: [{ field: "year", op: "ge", value: 2000 }], all: true, effect: "suggest" } },
     ];
-    protocol.forms.push((await act("review.forms.templates")).find((f) => f.id === "f-outcomes"));
+    protocol.forms.push((await act("review.forms.templates", { reviewId })).find((f) => f.id === "f-outcomes"));
     // Excluding at title and abstract asks for the first criterion not met.
     protocol.rules.ta.reasons = "first";
     // The country needs its place in the document; a conditional form for the design.

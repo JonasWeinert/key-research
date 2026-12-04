@@ -7,7 +7,7 @@
 // effects and certainty, and its export contains them. No network. Screenshots go to the
 // printed temp folder.
 const { electron } = require("./lib/launch.cjs");
-const { reviewActions, importRecords, saveTeam } = require("./lib/review-actions.cjs");
+const { reviewActions, importRecords, saveTeam, openNewReviewSheet } = require("./lib/review-actions.cjs");
 const { mkdtemp, writeFile } = require("node:fs/promises");
 const { tmpdir } = require("node:os");
 const path = require("node:path");
@@ -73,9 +73,8 @@ function pdfWith(lines) {
     const call = (command, args = {}) => page.evaluate(({ command, args, id }) => window.key.invoke(command, args, id), { command, args, id: ws.id });
     const act = reviewActions(page, ws.id);
 
-    await page.getByRole("navigation", { name: "Systematic reviews" }).getByRole("button", { name: "Reviews", exact: true }).click();
-    const sheet = page.getByRole("dialog", { name: "New systematic review" });
-    await sheet.getByRole("textbox", { name: "Review name" }).fill("Balance training and falls (smoke)");
+    const sheet = await openNewReviewSheet(app, page, ws.id);
+    await sheet.getByRole("textbox", { name: "Name", exact: true }).fill("Balance training and falls (smoke)");
     await sheet.getByRole("textbox", { name: "Your name" }).fill("Ana Example");
     await sheet.getByRole("button", { name: "Create review" }).click();
     await page.getByRole("heading", { name: "Balance training and falls (smoke)" }).waitFor();
@@ -90,7 +89,7 @@ function pdfWith(lines) {
     protocol.rules.ft.reviewers = 1;
     protocol.rules.extractors = 2;
     protocol.question.parts = { ...(protocol.question.parts ?? {}), i: "balance training" };
-    protocol.forms.push((await act("review.forms.templates")).find((f) => f.id === "f-outcomes"));
+    protocol.forms.push((await act("review.forms.templates", { reviewId })).find((f) => f.id === "f-outcomes"));
     await act("review.protocol.save", { reviewId, protocol, note: "", actor: ana, rescreen: false });
     await importRecords(act, { reviewId, records: STUDIES.map(([title, author, year]) => ({ title, authors: [author], year, abstractText: `${title}. Invented for a test.` })), batch: { group: "databases", name: "Example database" }, actor: ana });
     const ids = (await act("review.records.list", { reviewId, viewer: ana, query: { stage: "ta", filter: "all", scope: "sources" } })).rows.map((r) => r.id);

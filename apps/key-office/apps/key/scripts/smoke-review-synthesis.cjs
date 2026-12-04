@@ -82,7 +82,7 @@ const STUDIES = [
     // A review with an outcome form and a dose field, set up through the host.
     const { reviewId, actor } = await act("review.create", { name: "Programme trials (synthesis smoke)", ownerName: "Ana Example" });
     let s = await act("review.summary", { reviewId, viewer: actor });
-    const templates = await act("review.forms.templates");
+    const templates = await act("review.forms.templates", { reviewId });
     const outcomes = templates.find((f) => f.kind === "outcomes");
     const protocol = { ...s.protocol, rules: { ...s.protocol.rules, ta: { ...s.protocol.rules.ta, reviewers: 1 }, ft: { ...s.protocol.rules.ft, reviewers: 1 } } };
     protocol.forms = [

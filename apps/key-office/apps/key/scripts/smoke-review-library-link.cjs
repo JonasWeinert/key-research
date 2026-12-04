@@ -106,7 +106,8 @@ const pdfHtml = (title, extra = "") => `<!doctype html><html><head><title>${titl
     const idOf = (re) => all.find((r) => re.test(r.title)).id;
     await act("review.decideMany", { reviewId, recordIds: all.map((r) => r.id), stage: "ta", value: "include", reasons: [], note: "", actor: ana });
     // The walking trial is the library's (same DOI): linked. The others keep files of their own.
-    await act("review.links.confirm", { reviewId, recordId: idOf(/Walking/), sourceId: walk.id, actor: ana });
+    // v2 links a record with the library's DOI as it arrives; confirming it again is refused.
+    await act("review.links.confirm", { reviewId, recordId: idOf(/Walking/), sourceId: walk.id, actor: ana }).catch((e) => assert.match(String(e), /linked to that source already/));
     await act("review.fulltext.attach", { reviewId, recordId: idOf(/Stretching/), path: files.stretch, name: "stretch.pdf", origin: "upload", ownedTemp: false, actor: ana });
     await act("review.fulltext.attach", { reviewId, recordId: idOf(/yoga/), path: files.yoga, name: "yoga.pdf", origin: "upload", ownedTemp: false, actor: ana });
 
