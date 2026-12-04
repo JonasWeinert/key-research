@@ -1,0 +1,211 @@
+{
+  "id": "jbi-case-reports",
+  "name": "JBI: Case reports",
+  "title": "JBI critical appraisal checklist for case reports",
+  "version": "2020",
+  "design": "Case reports",
+  "level": "study",
+  "url": "https://jbi.global/critical-appraisal-tools",
+  "citation": {
+    "token": "[@moola2020jbietiology]",
+    "reference": "Moola S, Munn Z, Tufanaru C, Aromataris E, Sears K, Sfetcu R, et al. Chapter 7: Systematic reviews of etiology and risk. In: Aromataris E, Munn Z, editors. JBI Manual for Evidence Synthesis. JBI; 2020. doi:10.46658/JBIMES-20-08",
+    "csl": {
+      "id": "moola2020jbietiology",
+      "type": "chapter",
+      "title": "Chapter 7: Systematic reviews of etiology and risk",
+      "author": [
+        {
+          "family": "Moola",
+          "given": "Sandeep"
+        },
+        {
+          "family": "Munn",
+          "given": "Zachary"
+        },
+        {
+          "family": "Tufanaru",
+          "given": "Catalin"
+        },
+        {
+          "family": "Aromataris",
+          "given": "Edoardo"
+        },
+        {
+          "family": "Sears",
+          "given": "Kim"
+        },
+        {
+          "family": "Sfetcu",
+          "given": "Raluca"
+        },
+        {
+          "family": "Currie",
+          "given": "Marian"
+        },
+        {
+          "family": "Qureshi",
+          "given": "Rubab"
+        },
+        {
+          "family": "Mattis",
+          "given": "Patrick"
+        },
+        {
+          "family": "Lisy",
+          "given": "Karolina"
+        },
+        {
+          "family": "Mu",
+          "given": "Pei-Fan"
+        }
+      ],
+      "container-title": "JBI Manual for Evidence Synthesis",
+      "publisher": "JBI",
+      "issued": {
+        "date-parts": [
+          [
+            2020
+          ]
+        ]
+      },
+      "DOI": "10.46658/JBIMES-20-08"
+    }
+  },
+  "licence": {
+    "name": "JBI: free for research use, not for redistribution",
+    "url": "https://jbi.global/critical-appraisal-tools",
+    "source": "https://jbi.global/critical-appraisal-tools",
+    "checked": "2026-12-04",
+    "wording": "labels",
+    "attribution": "The official JBI checklist for case reports is JBI’s (jbi.global); Key shows only its own short labels. Use JBI’s form for each question’s wording and guidance."
+  },
+  "answers": {
+    "YNUNA": [
+      {
+        "id": "Y",
+        "label": "Yes"
+      },
+      {
+        "id": "N",
+        "label": "No"
+      },
+      {
+        "id": "U",
+        "label": "Unclear"
+      },
+      {
+        "id": "NA",
+        "label": "Not applicable"
+      }
+    ],
+    "appraisal": [
+      {
+        "id": "include",
+        "label": "Include"
+      },
+      {
+        "id": "exclude",
+        "label": "Exclude"
+      },
+      {
+        "id": "seek",
+        "label": "Seek further info"
+      }
+    ]
+  },
+  "levels": [],
+  "domains": [
+    {
+      "id": "q",
+      "short": "",
+      "label": "Questions",
+      "algorithm": "none",
+      "applicability": false,
+      "items": [
+        {
+          "id": "1",
+          "label": "Patient demographics described",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        },
+        {
+          "id": "2",
+          "label": "History told as a timeline",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        },
+        {
+          "id": "3",
+          "label": "Condition at presentation described",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        },
+        {
+          "id": "4",
+          "label": "Diagnostic tests and results described",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        },
+        {
+          "id": "5",
+          "label": "Intervention or treatment described",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        },
+        {
+          "id": "6",
+          "label": "Condition after the intervention described",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        },
+        {
+          "id": "7",
+          "label": "Adverse or unexpected events identified",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        },
+        {
+          "id": "8",
+          "label": "Takeaway lessons given",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        }
+      ]
+    },
+    {
+      "id": "appraisal",
+      "short": "",
+      "label": "Overall appraisal",
+      "algorithm": "none",
+      "applicability": false,
+      "items": [
+        {
+          "id": "appraisal",
+          "label": "Include, exclude or seek further info",
+          "wording": null,
+          "answers": "appraisal",
+          "ask": null,
+          "critical": false
+        }
+      ]
+    }
+  ],
+  "overall": "none",
+  "scored": false
+}

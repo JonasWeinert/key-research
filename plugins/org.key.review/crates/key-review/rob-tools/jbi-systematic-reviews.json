@@ -1,0 +1,217 @@
+{
+  "id": "jbi-systematic-reviews",
+  "name": "JBI: Systematic reviews and research syntheses",
+  "title": "JBI critical appraisal checklist for systematic reviews and research syntheses",
+  "version": "2020",
+  "design": "Systematic reviews and research syntheses",
+  "level": "study",
+  "url": "https://jbi.global/critical-appraisal-tools",
+  "citation": {
+    "token": "[@aromataris2015jbiumbrella]",
+    "reference": "Aromataris E, Fernandez R, Godfrey CM, Holly C, Khalil H, Tungpunkom P. Summarizing systematic reviews: methodological development, conduct and reporting of an umbrella review approach. Int J Evid Based Healthc. 2015;13(3):132–140. doi:10.1097/XEB.0000000000000055",
+    "csl": {
+      "id": "aromataris2015jbiumbrella",
+      "type": "article-journal",
+      "title": "Summarizing systematic reviews: methodological development, conduct and reporting of an umbrella review approach",
+      "author": [
+        {
+          "family": "Aromataris",
+          "given": "Edoardo"
+        },
+        {
+          "family": "Fernandez",
+          "given": "Ritin"
+        },
+        {
+          "family": "Godfrey",
+          "given": "Christina M."
+        },
+        {
+          "family": "Holly",
+          "given": "Cheryl"
+        },
+        {
+          "family": "Khalil",
+          "given": "Hanan"
+        },
+        {
+          "family": "Tungpunkom",
+          "given": "Patraporn"
+        }
+      ],
+      "container-title": "International Journal of Evidence-Based Healthcare",
+      "volume": "13",
+      "issue": "3",
+      "page": "132-140",
+      "issued": {
+        "date-parts": [
+          [
+            2015
+          ]
+        ]
+      },
+      "DOI": "10.1097/XEB.0000000000000055"
+    }
+  },
+  "licence": {
+    "name": "JBI: free for research use, not for redistribution",
+    "url": "https://jbi.global/critical-appraisal-tools",
+    "source": "https://jbi.global/critical-appraisal-tools",
+    "checked": "2026-12-04",
+    "wording": "labels",
+    "attribution": "The official JBI checklist for systematic reviews and research syntheses is JBI’s (jbi.global); Key shows only its own short labels. Use JBI’s form for each question’s wording and guidance."
+  },
+  "answers": {
+    "YNUNA": [
+      {
+        "id": "Y",
+        "label": "Yes"
+      },
+      {
+        "id": "N",
+        "label": "No"
+      },
+      {
+        "id": "U",
+        "label": "Unclear"
+      },
+      {
+        "id": "NA",
+        "label": "Not applicable"
+      }
+    ],
+    "appraisal": [
+      {
+        "id": "include",
+        "label": "Include"
+      },
+      {
+        "id": "exclude",
+        "label": "Exclude"
+      },
+      {
+        "id": "seek",
+        "label": "Seek further info"
+      }
+    ]
+  },
+  "levels": [],
+  "domains": [
+    {
+      "id": "q",
+      "short": "",
+      "label": "Questions",
+      "algorithm": "none",
+      "applicability": false,
+      "items": [
+        {
+          "id": "1",
+          "label": "Question clearly stated",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        },
+        {
+          "id": "2",
+          "label": "Inclusion criteria suit the question",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        },
+        {
+          "id": "3",
+          "label": "Search strategy appropriate",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        },
+        {
+          "id": "4",
+          "label": "Sources and resources adequate",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        },
+        {
+          "id": "5",
+          "label": "Appraisal criteria appropriate",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        },
+        {
+          "id": "6",
+          "label": "Appraised independently by two or more",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        },
+        {
+          "id": "7",
+          "label": "Methods to reduce extraction errors",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        },
+        {
+          "id": "8",
+          "label": "Studies combined appropriately",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        },
+        {
+          "id": "9",
+          "label": "Publication bias assessed",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        },
+        {
+          "id": "10",
+          "label": "Recommendations supported by the data",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        },
+        {
+          "id": "11",
+          "label": "Directions for research appropriate",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        }
+      ]
+    },
+    {
+      "id": "appraisal",
+      "short": "",
+      "label": "Overall appraisal",
+      "algorithm": "none",
+      "applicability": false,
+      "items": [
+        {
+          "id": "appraisal",
+          "label": "Include, exclude or seek further info",
+          "wording": null,
+          "answers": "appraisal",
+          "ask": null,
+          "critical": false
+        }
+      ]
+    }
+  ],
+  "overall": "none",
+  "scored": false
+}

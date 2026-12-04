@@ -1,0 +1,217 @@
+{
+  "id": "jbi-diagnostic-test-accuracy",
+  "name": "JBI: Diagnostic test accuracy studies",
+  "title": "JBI critical appraisal checklist for diagnostic test accuracy studies",
+  "version": "2020",
+  "design": "Diagnostic test accuracy studies",
+  "level": "study",
+  "url": "https://jbi.global/critical-appraisal-tools",
+  "citation": {
+    "token": "[@campbell2015jbidta]",
+    "reference": "Campbell JM, Klugar M, Ding S, Carmody DP, Hakonsen SJ, Jadotte YT, et al. Diagnostic test accuracy: methods for systematic review and meta-analysis. Int J Evid Based Healthc. 2015;13(3):154–162. doi:10.1097/XEB.0000000000000061",
+    "csl": {
+      "id": "campbell2015jbidta",
+      "type": "article-journal",
+      "title": "Diagnostic test accuracy: methods for systematic review and meta-analysis",
+      "author": [
+        {
+          "family": "Campbell",
+          "given": "Jared M."
+        },
+        {
+          "family": "Klugar",
+          "given": "Miloslav"
+        },
+        {
+          "family": "Ding",
+          "given": "Sandrine"
+        },
+        {
+          "family": "Carmody",
+          "given": "Dennis P."
+        },
+        {
+          "family": "Hakonsen",
+          "given": "Sasja J."
+        },
+        {
+          "family": "Jadotte",
+          "given": "Yuri T."
+        },
+        {
+          "family": "White",
+          "given": "Sarahlouise"
+        },
+        {
+          "family": "Munn",
+          "given": "Zachary"
+        }
+      ],
+      "container-title": "International Journal of Evidence-Based Healthcare",
+      "volume": "13",
+      "issue": "3",
+      "page": "154-162",
+      "issued": {
+        "date-parts": [
+          [
+            2015
+          ]
+        ]
+      },
+      "DOI": "10.1097/XEB.0000000000000061"
+    }
+  },
+  "licence": {
+    "name": "JBI: free for research use, not for redistribution",
+    "url": "https://jbi.global/critical-appraisal-tools",
+    "source": "https://jbi.global/critical-appraisal-tools",
+    "checked": "2026-12-04",
+    "wording": "labels",
+    "attribution": "The official JBI checklist for diagnostic test accuracy studies is JBI’s (jbi.global); Key shows only its own short labels. Use JBI’s form for each question’s wording and guidance."
+  },
+  "answers": {
+    "YNUNA": [
+      {
+        "id": "Y",
+        "label": "Yes"
+      },
+      {
+        "id": "N",
+        "label": "No"
+      },
+      {
+        "id": "U",
+        "label": "Unclear"
+      },
+      {
+        "id": "NA",
+        "label": "Not applicable"
+      }
+    ],
+    "appraisal": [
+      {
+        "id": "include",
+        "label": "Include"
+      },
+      {
+        "id": "exclude",
+        "label": "Exclude"
+      },
+      {
+        "id": "seek",
+        "label": "Seek further info"
+      }
+    ]
+  },
+  "levels": [],
+  "domains": [
+    {
+      "id": "q",
+      "short": "",
+      "label": "Questions",
+      "algorithm": "none",
+      "applicability": false,
+      "items": [
+        {
+          "id": "1",
+          "label": "Consecutive or random sample",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        },
+        {
+          "id": "2",
+          "label": "Case-control design avoided",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        },
+        {
+          "id": "3",
+          "label": "Inappropriate exclusions avoided",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        },
+        {
+          "id": "4",
+          "label": "Index test read without the reference result",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        },
+        {
+          "id": "5",
+          "label": "Threshold set in advance",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        },
+        {
+          "id": "6",
+          "label": "Reference standard likely to classify correctly",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        },
+        {
+          "id": "7",
+          "label": "Reference read without the index result",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        },
+        {
+          "id": "8",
+          "label": "Suitable interval between the tests",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        },
+        {
+          "id": "9",
+          "label": "Same reference standard for all",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        },
+        {
+          "id": "10",
+          "label": "All patients in the analysis",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        }
+      ]
+    },
+    {
+      "id": "appraisal",
+      "short": "",
+      "label": "Overall appraisal",
+      "algorithm": "none",
+      "applicability": false,
+      "items": [
+        {
+          "id": "appraisal",
+          "label": "Include, exclude or seek further info",
+          "wording": null,
+          "answers": "appraisal",
+          "ask": null,
+          "critical": false
+        }
+      ]
+    }
+  ],
+  "overall": "none",
+  "scored": false
+}

@@ -180,6 +180,19 @@ const PACKAGES: &[&str] = &[
     include_str!("../../rob-tools/casp-systematic-reviews.json"),
     include_str!("../../rob-tools/casp-systematic-reviews-meta-analysis-rct.json"),
     include_str!("../../rob-tools/casp-systematic-reviews-observational-studies.json"),
+    include_str!("../../rob-tools/jbi-rct.json"),
+    include_str!("../../rob-tools/jbi-quasi-experimental.json"),
+    include_str!("../../rob-tools/jbi-analytical-cross-sectional.json"),
+    include_str!("../../rob-tools/jbi-case-control.json"),
+    include_str!("../../rob-tools/jbi-cohort.json"),
+    include_str!("../../rob-tools/jbi-case-series.json"),
+    include_str!("../../rob-tools/jbi-case-reports.json"),
+    include_str!("../../rob-tools/jbi-prevalence.json"),
+    include_str!("../../rob-tools/jbi-qualitative.json"),
+    include_str!("../../rob-tools/jbi-diagnostic-test-accuracy.json"),
+    include_str!("../../rob-tools/jbi-economic-evaluations.json"),
+    include_str!("../../rob-tools/jbi-systematic-reviews.json"),
+    include_str!("../../rob-tools/jbi-text-and-opinion.json"),
 ];
 
 /// Official wording files, by tool id (item id → text), vendored by
@@ -285,7 +298,7 @@ mod tests {
     #[test]
     fn every_package_is_valid_and_cites_its_tool() {
         let tools = tools();
-        assert_eq!(tools.len(), 20);
+        assert_eq!(tools.len(), 33);
         // Licensed verbatim wording is loaded from the official documents, unmodified.
         for id in ["rob2", "amstar2", "robins-i", "robins-e", "robins-i-v2"] {
             let t = tool(id).unwrap();
@@ -352,6 +365,42 @@ mod tests {
         bad.licence.wording = "labels".into();
         bad.domains[0].items.iter_mut().for_each(|i| i.wording = None);
         assert!(bad.validate().unwrap_err().contains("licence"));
+    }
+
+    /// JBI's checklists (free for research, not for redistribution): Key's own short labels
+    /// only, JBI's form linked for the wording, the item counts of JBI's current forms, an
+    /// overall appraisal (include, exclude, seek further info) and the tool paper's citation.
+    #[test]
+    fn jbi_checklists_ship_labels_only_with_their_counts_and_citations() {
+        let counts = [
+            ("rct", 13), ("quasi-experimental", 9), ("analytical-cross-sectional", 8), ("case-control", 10), ("cohort", 11), ("case-series", 10), ("case-reports", 8),
+            ("prevalence", 9), ("qualitative", 10), ("diagnostic-test-accuracy", 10), ("economic-evaluations", 11), ("systematic-reviews", 11), ("text-and-opinion", 6),
+        ];
+        assert_eq!(tools().iter().filter(|t| t.id.starts_with("jbi-")).count(), counts.len());
+        for (id, n) in counts {
+            let t = tool(&format!("jbi-{id}")).unwrap();
+            let questions: Vec<&Item> = t.domains.iter().filter(|d| d.id != "appraisal").flat_map(|d| &d.items).collect();
+            assert_eq!(questions.len(), n, "{id}");
+            assert_eq!(questions.iter().map(|i| i.id.clone()).collect::<Vec<_>>(), (1..=n).map(|i| i.to_string()).collect::<Vec<_>>(), "{id}");
+            assert_eq!(t.licence.wording, "labels", "{id}");
+            assert_eq!(t.url, "https://jbi.global/critical-appraisal-tools");
+            assert!(t.licence.attribution.contains("JBI") && t.licence.attribution.contains("Key shows only its own short labels"), "{id}");
+            assert!(t.citation.token.starts_with("[@") && t.citation.reference.contains("doi:10."), "{id}");
+            assert_eq!(t.overall, "none");
+            assert_eq!(t.choices(questions[0]).iter().map(|c| c.label.as_str()).collect::<Vec<_>>(), ["Yes", "No", "Unclear", "Not applicable"]);
+            let (_, appraisal) = t.item("appraisal").unwrap();
+            assert_eq!(t.choices(appraisal).iter().map(|c| c.label.as_str()).collect::<Vec<_>>(), ["Include", "Exclude", "Seek further info"]);
+            // Labels, not questions: short, no question marks, no wording, hints or form text.
+            for i in t.domains.iter().flat_map(|d| &d.items) {
+                assert!(i.label.chars().count() <= 60 && !i.label.contains('?'), "{id} {}: {}", i.id, i.label);
+                assert!(i.wording.is_none() && i.hints.is_empty() && i.stem.is_none());
+            }
+            assert!(t.instructions.is_empty() && t.summary.is_empty());
+        }
+        // The revised RCT tool (Barker et al. 2023) groups its 13 questions in five domains.
+        let rct = tool("jbi-rct").unwrap();
+        assert_eq!(rct.domains.iter().filter(|d| d.id != "appraisal").map(|d| d.items.len()).collect::<Vec<_>>(), vec![3, 3, 3, 1, 3]);
+        assert!(rct.citation.reference.contains("JBI Evid Synth. 2023;21(3)"));
     }
 
     #[test]
