@@ -360,3 +360,12 @@ fn font_packages_ship_package_files_with_a_licence_and_never_urls() {
         assert!(found.iter().any(|i| i.contains(expected)), "{expected}\nin {found:#?}");
     }
 }
+
+/// Every component slot a theme may set is read by the shell: theme.css has a rule for it.
+#[test]
+fn every_slot_is_wired_in_the_shell() {
+    let css = std::fs::read_to_string(repo().join("apps/key-office/apps/key/src/renderer/theme/theme.css")).unwrap();
+    for slot in theme::THEME_SLOTS {
+        assert!(css.contains(&format!("data-kx-slots~=\"{slot}.")), "{slot} has no rule in theme.css");
+    }
+}
