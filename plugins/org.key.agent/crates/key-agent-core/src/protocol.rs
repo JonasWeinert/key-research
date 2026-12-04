@@ -91,6 +91,13 @@ pub struct ApprovalDecision {
     pub decision: Decision,
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct RevertFile {
+    pub session_id: String,
+    pub snapshot: String,
+}
+
 #[derive(Debug)]
 pub enum Command {
     Capabilities,
@@ -109,6 +116,8 @@ pub enum Command {
     ApprovalConsume(ApprovalCall),
     TranscriptAppend(AppendTranscript),
     TranscriptRead(SessionId),
+    SnapshotDirectory(SessionId),
+    FileRevert(RevertFile),
 }
 
 impl Envelope {
@@ -148,6 +157,8 @@ impl Envelope {
             "approvals.consume" => Ok(Command::ApprovalConsume(args(self.args)?)),
             "transcript.append" => Ok(Command::TranscriptAppend(args(self.args)?)),
             "transcript.read" => Ok(Command::TranscriptRead(args(self.args)?)),
+            "snapshots.directory" => Ok(Command::SnapshotDirectory(args(self.args)?)),
+            "files.revert" => Ok(Command::FileRevert(args(self.args)?)),
             _ => Err(format!("Unknown agent command: {}", self.command)),
         }
     }

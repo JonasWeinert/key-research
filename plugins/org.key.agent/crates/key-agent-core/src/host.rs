@@ -129,6 +129,14 @@ impl Host {
             Command::TranscriptRead(args) => {
                 answer(self.store.transcript_read(&args.session_id)?, None)
             }
+            Command::SnapshotDirectory(args) => answer(
+                json!({"directory": self.store.snapshot_directory(&args.session_id)?}),
+                None,
+            ),
+            Command::FileRevert(args) => answer(
+                self.store.revert_file(&args.session_id, &args.snapshot)?,
+                None,
+            ),
         }
     }
     pub fn serve(&mut self, reader: &mut impl Read, writer: &mut impl Write) -> io::Result<()> {
