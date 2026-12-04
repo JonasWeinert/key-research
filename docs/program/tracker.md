@@ -1413,6 +1413,42 @@ No leak and nothing slow enough to change in key-zotero. Notes:
 - In `--quick` the fixtures cap Zotero at 500 items at every size. The padded run above was a local one-off, not part of the suite.
 - The plugin route's first sync is slower in the 50k workspace (77 items/s) than in the 10k one (440/s): its 500 items merge into a library of 50,000. The Web route syncs into an empty workspace, so it does not show this.
 
+### Fixes on `wave/perf-start`, 2026-12-04
+
+Cold start and indexing throughput, the two budgets the merged build failed (`check10k`, 45 of 47). Runs: `--size 10k --quick --only indexing` on release hosts from this branch (`target-wave-perf-start/release`, with the search model's `llama/` folder beside them), load average 4–9 (25 at the first). Before is the merged build's `--size 10k --quick --heap` run, load average 7–21.
+
+| Metric | Budget | Before | After (two runs) |
+| --- | --- | --- | --- |
+| `start.cold.interactiveMs` | ≤3000 | 3583 | 629, 622 (610 in an earlier run) |
+| `start.warm.interactiveMs` | ≤3400 | 641 | 620, 617 |
+| `index.pagesPerSec` (text in, keyword-searchable) | ≥15 | 14.4 (15,903 vectors on the path) | 45.5, 45.5 (128 PDFs in 50 s) |
+| `index.vectorsPerSec` (new) | ≥40 | — | 110.7, 112 |
+| `index.vectorsDoneMs` (new) | ≤600,000 × K | — | 223,031, 220,309 (18,801 and 18,737 vectors) |
+| `index.avgCpuPct` | ≤400 | 147.7 | 104.6, 107.8 |
+| `index.peakHostRssMiB` | ≤1600 | 516 | 516, 515 (llama-server) |
+
+Cold start, what was wrong:
+
+- Measured, not guessed: a host started with `KEY_HOST_STARTUP_TRACE=1` (new, stderr marks) is ready in 46–56 ms on a fresh library, and `workspace_initialize` answers 7 ms later. But the first run of a newly built `key-desktop-host` took 0.9–2.3 s before `main` even ran, and the kernel's 0.4 s; later runs 5–25 ms. That is macOS checking an executable the first time it runs (it scales with size: 92 MB for the workspace host). The suite's cold start is the first launch after the hosts are built, and a fresh profile's first workspace waits on its host, so the check sat on the start's critical path (keys-loaded 611 → state-loaded 3139). After an install or update a person pays it the same way.
+- Main now runs `key-kernel-host --warm-up` and `key-desktop-host --warm-up` (both exit at once) at module load, before Electron is ready, so the check overlaps Electron's own start. a7f9da9d.
+- A fresh profile's first window and shell page no longer wait for the first workspace to be created: the listing runs, the window is created and the page loads, and the page's first asks (`key:tabs`, `key:workspaces`), the deep links and files given at launch wait for it (`firstWorkspace`). Known libraries, window restore, the launcher modes and `openAtLaunch` are unchanged (they list as before; the gate only applies when nothing is registered and the workspaces window is off). The suite notes a first window without a workspace. c6570e84.
+- Probe (`cold.cjs`, fresh copies of the hosts so each start pays the check): 3354 ms before; 881 and 777 ms after; 591–646 ms when the hosts were checked before.
+
+Indexing, what was wrong:
+
+- Embedding was on the indexing path. Stage two (`embed_inner`) embedded every passage of a document and only then set it `ready`; the reader fed it through a channel of two, so reading waited on the search model. The earlier 48.6 pages/s had 0 vectors (no model on its temp profile). With the model: 14.4 (before) and 16.6 (first try below), llama-server at 74–77% CPU.
+- A source now counts as indexed once its text is in. What the person opened or selected gets its vectors at once, at its class, after it is marked ready; everything else goes to the vector lane (the back-fill: 64 passages per batch, background class, the bulk server, gated on the person reading). Indexing no longer waits up to 2 min for the model to load. Hybrid search already fuses keyword and vector ranks, so a source without vectors is found by keywords. 99b34ca3.
+- First try: the back-fill still ran in every 3 s gap between documents and built 16,416 of 18,225 vectors during the text phase (16.6 pages/s). It now waits until bulk reading has nothing left and stops when text arrives. c8c0da36.
+- Index activity says passages gain meaning search in the background while vectors are pending and the model is ready.
+- Suite: `index.vectorsPerSec` (from the first new vector until none waits) and `index.vectorsDoneMs` (from resuming until no passage waits), UI probes during the vector lane, the idle stage also waits for the vector lane, and `--only` always runs the cold start. 8cef8aac.
+
+Notes:
+
+- `key-office-host` is the copy from `target-wave-perf-idle` (unchanged code): its craft submodules are not checked out in this worktree.
+- The 50k run needs `llama/` beside the hosts it is given, or the vector budgets stay unmeasured (the suite notes the model state).
+
+Tests: key-index (31, with `a_bulk_source_is_ready_after_its_text_and_its_passages_wait_on_the_vector_lane`), the app typecheck, `node --check` on the suite, the cold-start and first-workspace probes (`cold.cjs`, `wscheck.cjs`: the fresh window shows "Personal" and keeps it on the next launch).
+
 ## Decisions on record
 
 - 2026-12-04: every action is exposed to API/MCP/CLI by default; plugins may opt out per action; first-party plugins expose everything; sealed or permission-changing actions ask the person.

@@ -7,7 +7,7 @@
 // meets it through main/kernel-services.ts, where the shell answers what the kernel asks of it.
 import { fileRequest } from "./file-transport";
 import { recordDrag, recordKernelOs, recordShare, testMode } from "./test-mode";
-import { startupMark } from "./startup-marks";
+import { startupMark, warmUpExecutable } from "./startup-marks";
 import { app, BrowserWindow, webContents, ipcMain } from "electron";
 import { existsSync } from "node:fs";
 import { join, resolve, dirname } from "node:path";
@@ -76,6 +76,20 @@ const officeActions = {
   },
 };
 startupMark("main-evaluated");
+/** The kernel's executable (key-kernel-host). */
+const kernelExecutable = () =>
+  process.env.KEY_KERNEL_EXECUTABLE ??
+  (app.isPackaged ? join(process.resourcesPath, "backend/key-kernel-host") : join(resolve(app.getAppPath(), "../../../.."), "target/backend/debug/key-kernel-host"));
+/** The workspace host's executable (key-desktop-host). */
+const desktopHostExecutable = () =>
+  process.env.KEY_HOST_EXECUTABLE ??
+  (app.isPackaged ? join(process.resourcesPath, "backend/key-desktop-host") : join(resolve(app.getAppPath(), "../../../.."), "target/backend/debug/key-desktop-host"));
+// macOS checks an executable the first time it runs after it was installed or updated (about
+// 2 s for the workspace host, longer on a busy Mac), and a fresh profile's first workspace
+// waits on its host. Running it once now, with nothing to do, starts that check alongside
+// Electron's own start; an executable already checked exits within milliseconds.
+// The kernel goes first: main waits for it before anything else.
+if (process.platform === "darwin") for (const executable of [kernelExecutable(), desktopHostExecutable()]) warmUpExecutable(executable);
 app.setName("Key");
 registerMediaScheme(POOL_SCHEME_PRIVILEGES, WEBVIEW_SCHEME_PRIVILEGES);
 // The shell's early listeners: key:// links, a second instance, quitting, files given to Key.
@@ -146,7 +160,7 @@ else
       if (existsSync(wasmHostExecutable)) process.env.KEY_PLUGIN_HOST_SOCKET ??= extractorSocket(app.getPath("userData"));
       const kernelClient = new KernelClient({
         firstPartyPackages: packageFolders(wasmPackages),
-        executable: process.env.KEY_KERNEL_EXECUTABLE ?? (app.isPackaged ? join(process.resourcesPath, "backend/key-kernel-host") : join(root, "target/backend/debug/key-kernel-host")),
+        executable: kernelExecutable(),
         dataDir: join(app.getPath("userData"), "kernel"),
         // The first-party manifests; the packages' (plugins/org.key.*/manifest.json) sit beside them.
         plugins: join(app.isPackaged ? join(process.resourcesPath, "plugins") : join(root, "plugins"), "first-party"),
@@ -226,11 +240,7 @@ else
       registry = new Registry({
         registryDir: join(app.getPath("userData"), "workspaces"),
         defaultWorkspaceParent: workspaceParent,
-        hostExecutable:
-          process.env.KEY_HOST_EXECUTABLE ??
-          (app.isPackaged
-            ? join(process.resourcesPath, "backend/key-desktop-host")
-            : join(root, "target/backend/debug/key-desktop-host")),
+        hostExecutable: desktopHostExecutable(),
         pdfiumPath:
           process.env.PDFIUM_DYNAMIC_LIB_PATH ??
           (app.isPackaged

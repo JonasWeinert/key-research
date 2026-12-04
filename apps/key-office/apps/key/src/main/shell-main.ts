@@ -2667,6 +2667,9 @@ function visibleBounds(bounds: { x: number; y: number; width: number; height: nu
 
 // Workspaces, as last listed by the registry, for titles and menus.
 let knownWorkspaces: WorkspaceInfo[] = [];
+/** The first workspace of a fresh profile while it is being created (its host starting); the
+ *  first window shows it once it is there. Undefined otherwise. */
+let firstWorkspace: Promise<void> | undefined;
 async function refreshWorkspaces() {
   // The workspaces window can show an empty list; workspace windows always have one.
   const before = JSON.stringify(knownWorkspaces);
@@ -3839,7 +3842,12 @@ async function start(services: KernelServices): Promise<unknown> {
     menuChanged: () => refreshMenu(),
   });
   launcher.serve();
-  await refreshWorkspaces();
+  // The workspaces as listed. On a fresh profile (none registered yet) listing creates the
+  // first one, which starts its host: the window and the shell's page come up meanwhile, and
+  // the page's first asks (its tabs, the list) wait for it (`firstWorkspace`).
+  const listing = refreshWorkspaces();
+  if (!launcherMode && !(await registry.known()).length) firstWorkspace = listing.then(() => undefined, () => undefined);
+  else await listing;
   // Windows reopen where they were, on workspaces that still exist. With the workspaces
   // window on, that is one of three choices (Settings › When Key opens).
   const launchWith = launcherMode ? appSettings.get().openAtLaunch : "restore";
@@ -3856,8 +3864,17 @@ async function start(services: KernelServices): Promise<unknown> {
   const first = launcherMode && !restoring.length ? undefined : createShell({ load: false, workspaceId: knownWorkspaces[0]?.id, saved: restoring[0] });
   if (!first) launcher.show();
   startupMark("window-created");
+  // The fresh profile's first workspace, once created, is the first window's.
+  if (first && firstWorkspace)
+    firstWorkspace = firstWorkspace.then(() => {
+      if (first.workspaceId || first.closed) return;
+      first.workspaceId = knownWorkspaces[0]?.id ?? "";
+      titleWindow(first);
+      touchRecent(first.workspaceId);
+      tabsChanged(first);
+    });
   // key:// links from other apps, once the shell has had a moment to listen.
-  if (first) first.window.webContents.once("did-finish-load", () => setTimeout(() => deliverDeepLinks(sendItemLink), 1200));
+  if (first) first.window.webContents.once("did-finish-load", () => setTimeout(() => void (firstWorkspace ?? Promise.resolve()).then(() => deliverDeepLinks(sendItemLink)), 1200));
   else deliverDeepLinks(sendItemLink);
   const bound = (sender: number) =>
     [...views.values()].find((v) => v.view?.webContents.id === sender);
@@ -4227,6 +4244,7 @@ async function start(services: KernelServices): Promise<unknown> {
   });
   ipcMain.handle("key:workspaces", async (event) => {
     shell(event.sender.id);
+    await firstWorkspace;
     // Kept current for window titles and the File menu (onboarding and imports add workspaces).
     const list = await registry.list();
     if (JSON.stringify(list) !== JSON.stringify(knownWorkspaces)) void refreshWorkspaces();
@@ -4292,7 +4310,11 @@ async function start(services: KernelServices): Promise<unknown> {
       }
     }
   });
-  ipcMain.handle("key:tabs", (event) => snapshot(shell(event.sender.id)));
+  ipcMain.handle("key:tabs", async (event) => {
+    const w = shell(event.sender.id);
+    await firstWorkspace;
+    return snapshot(w);
+  });
   ipcMain.handle("key:reader-back", (event) => {
     const v = bound(event.sender.id);
     if (v?.kind !== "pdf") throw Error("Not a PDF reader");
@@ -5124,6 +5146,7 @@ async function start(services: KernelServices): Promise<unknown> {
   layout(first);
   for (const saved of restoring.slice(1)) createShell({ saved });
   if (restoring.length > 1) first.window.focus();
+  await firstWorkspace;
   // Files Finder gave Key while it started (Open With, the Dock) open now, in front.
   givenFiles.ready();
   void (officeTabs()?.reopenUnsaved(first, join(app.getPath("userData"), "document-recovery")) ?? Promise.resolve())

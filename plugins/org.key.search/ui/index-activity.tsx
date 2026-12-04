@@ -147,6 +147,8 @@ export function ActivityPanel({
             : "To save battery, Key waits to index the rest until this Mac is plugged in. Sources you open or select are still indexed. Change this in Workspace Settings › Indexing & lookups."
           : activity.vectorsPending > 0 && !modelReady
           ? `${activity.vectorsPending.toLocaleString()} passages are searchable by words now and gain meaning search once the search model is ready.`
+          : activity.vectorsPending > 0 && !activity.reading
+          ? `${activity.vectorsPending.toLocaleString()} passages are searchable by words now and gain meaning search in the background.`
           : "Sources you open, select or scroll to are indexed first."}
       </p>
     </div>

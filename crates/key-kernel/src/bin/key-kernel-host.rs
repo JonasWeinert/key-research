@@ -27,6 +27,10 @@ fn run() -> Result<(), String> {
     let mut backend = Backend::Local;
     // Packaging: Key's NSServices from the plugins' declared Services menu entries, as JSON.
     let mut services_plist = false;
+    // Main runs the kernel once at its start so macOS checks a new executable early: nothing to do.
+    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--warm-up")) {
+        return Ok(());
+    }
     let mut args = std::env::args_os().skip(1);
     while let Some(flag) = args.next() {
         let value = args.next().ok_or("Each option needs a value")?;
