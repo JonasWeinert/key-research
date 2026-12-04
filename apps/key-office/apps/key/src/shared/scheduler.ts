@@ -17,6 +17,9 @@ export interface ActivityRow {
    *  when the ledger will wake it as things stand (null while it runs, paused or held back). */
   jobs: { id: string; everySecs: number; lastRun: number | null; running: boolean; dueAt?: number; nextRun?: number | null }[];
   overBudget: string | null;
+  /** Background work that ran without a permit in the last hour: the kernel did not answer a
+   *  host within 120 s, so the host ran it anyway. */
+  permitFallbacks?: number; lastPermitFallback?: number | null;
   /** A sandboxed JS plugin: its share of its hidden renderer, estimated (main/plugin-runtime/worker-usage.ts). */
   worker?: { renderer: string; estimated: true };
   /** A hidden renderer that runs JS plugins' workers: its measured total. */
@@ -27,12 +30,12 @@ export interface SchedulerActivity {
   now: number; signals: SchedulerSignals; borrowing: boolean; pressure: "none" | "shed" | "critical";
   summary: string; slots: number; backgroundLimit: number; rows: ActivityRow[];
 }
-export interface SchedulerHostActivity { workspaceId: string; activity: SchedulerActivity }
 export type SchedulerControl =
   | { kind: "pause" | "resume" | "unload"; plugin: string }
   | ({ kind: "limits"; plugin: string } & SchedulerLimits)
   | { kind: "resident"; plugin: string; granted: boolean; budget?: ResidentBudget | null };
 export interface SchedulerBridge {
-  activity(): Promise<SchedulerHostActivity[]>;
-  control(request: SchedulerControl): Promise<SchedulerHostActivity[]>;
+  /** The kernel's ledger, the only one. */
+  activity(): Promise<SchedulerActivity>;
+  control(request: SchedulerControl): Promise<SchedulerActivity>;
 }

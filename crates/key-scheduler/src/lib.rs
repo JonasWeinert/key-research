@@ -141,6 +141,9 @@ pub struct Account {
     pub(crate) minutes: VecDeque<usage::Minute>,
     pub(crate) jobs: Vec<lifecycle::JobState>,
     pub(crate) loaded_since: Option<Ms>,
+    /// When a host ran this plugin's background work without a permit because the kernel did
+    /// not answer within its patience (120 s); the last hour's are kept.
+    pub(crate) permit_fallbacks: VecDeque<Ms>,
 }
 
 /// The ledger.
@@ -157,6 +160,8 @@ pub struct Scheduler {
     /// The person's last burst of reading (first and last input in it), from
     /// [`Scheduler::mark_interaction`].
     pub(crate) interaction: Option<(Ms, Ms)>,
+    /// Environment keys the kernel sets for jobs' `when` conditions (`network.online`).
+    pub(crate) context: BTreeMap<String, serde_json::Value>,
 }
 
 /// Input this close together is one burst of reading.
@@ -172,7 +177,7 @@ pub const INTERACTION_PERIOD_MS: Ms = 5_000;
 
 impl Scheduler {
     pub fn new(policy: Policy) -> Self {
-        Self { policy, signals: Signals::default(), accounts: BTreeMap::new(), tasks: BTreeMap::new(), next_task: 1, virtual_time: 0, test_cadence: None, interaction: None }
+        Self { policy, signals: Signals::default(), accounts: BTreeMap::new(), tasks: BTreeMap::new(), next_task: 1, virtual_time: 0, test_cadence: None, interaction: None, context: BTreeMap::new() }
     }
 
     /// For test mode only (the kernel takes it only there, `KEY_SCHEDULER_TEST_CADENCE_MS`):
@@ -213,6 +218,7 @@ impl Scheduler {
                         minutes: VecDeque::new(),
                         jobs,
                         loaded_since: None,
+                        permit_fallbacks: VecDeque::new(),
                     },
                 );
             }

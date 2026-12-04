@@ -2,8 +2,8 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
-import PluginActivity, { jobNext, mergeActivity } from "./PluginActivity";
-import type { ActivityRow, SchedulerActivity, SchedulerBridge, SchedulerHostActivity } from "../shared/scheduler";
+import PluginActivity, { jobNext } from "./PluginActivity";
+import type { ActivityRow, SchedulerActivity, SchedulerBridge } from "../shared/scheduler";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root, host: HTMLDivElement;
 afterEach(async () => { if (root) await act(async () => root.unmount()); host?.remove(); });
@@ -16,19 +16,21 @@ const row = (plugin: string, name: string, extra: Partial<ActivityRow> = {}): Ac
 });
 const activity = (rows: ActivityRow[]): SchedulerActivity => ({ now: 1, signals: { userIdleSecs: 0, onPower: true, lowPowerMode: false, thermal: "nominal", memory: "normal" }, borrowing: false, pressure: "none", summary: "Background work keeps to its share: you are using the Mac", slots: 8, backgroundLimit: 2, rows });
 
-it("merges hosts into one row per plugin: counts add up, the busiest state shows", () => {
-  const { rows } = mergeActivity([
-    { workspaceId: "a", activity: activity([row("org.key.feeds", "Feeds", { cpuMsMinute: 10, tokens: 5, state: "idle" })]) },
-    { workspaceId: "b", activity: activity([row("org.key.feeds", "Feeds", { cpuMsMinute: 30, tokens: 7, state: "active", overBudget: "Too much" })]) },
-  ]);
-  expect(rows).toHaveLength(1);
-  expect(rows[0]).toMatchObject({ cpuMsMinute: 40, tokens: 12, state: "active", overBudget: "Too much" });
+it("shows when a host ran a plugin's work without waiting for the kernel's slot", async () => {
+  host = document.createElement("div"); document.body.append(host); root = createRoot(host);
+  const rows = [row("org.key.metadata", "Metadata", { permitFallbacks: 1, lastPermitFallback: Date.UTC(2026, 11, 4, 9, 30), overBudget: "Its background work ran 1 time without a slot in the last hour: Key's kernel did not answer within 2 minutes" })];
+  const api: SchedulerBridge = { activity: vi.fn(async () => activity(rows)), control: vi.fn(async () => activity(rows)) };
+  await act(async () => root.render(<PluginActivity api={api} interval={60_000} />));
+  expect(host.textContent).toContain("1 over budget");
+  await act(async () => (host.querySelector("tbody tr") as HTMLElement).click());
+  expect(host.textContent).toContain("did not answer within 2 minutes");
+  expect(host.textContent).toContain("Last ran without a slot at");
 });
 
 it("sorts, flags over-budget plugins, pauses and raises limits through the scheduler", async () => {
   host = document.createElement("div"); document.body.append(host); root = createRoot(host);
   let rows = [row("org.key.feeds", "Feeds", { cpuMsMinute: 5 }), row("x.graph", "Citation Graph", { layer: "user", sandboxed: true, cpuMsMinute: 900, overBudget: "Uses 81 MB" }), row("org.key.pdf", "PDF", { layer: "core", cpuMsMinute: 50 })];
-  const answer = (): SchedulerHostActivity[] => [{ workspaceId: "w", activity: activity(structuredClone(rows)) }];
+  const answer = (): SchedulerActivity => activity(structuredClone(rows));
   const api: SchedulerBridge = {
     activity: vi.fn(async () => answer()),
     control: vi.fn(async (request) => {
@@ -75,7 +77,7 @@ it("shows each scheduled job's cadence, last run and next run", async () => {
     { id: "poll", everySecs: 3_600, lastRun: null, running: true, dueAt: now, nextRun: null },
   ];
   const rows = [row("org.key.bibtex", "BibTeX files", { jobs })];
-  const api: SchedulerBridge = { activity: vi.fn(async () => [{ workspaceId: "w", activity: { ...activity(rows), now } }]), control: vi.fn(async () => []) };
+  const api: SchedulerBridge = { activity: vi.fn(async () => ({ ...activity(rows), now })), control: vi.fn(async () => activity(rows)) };
   await act(async () => root.render(<PluginActivity api={api} interval={60_000} />));
   await act(async () => (host.querySelector("tbody tr") as HTMLElement).click());
   const lines = [...host.querySelectorAll(".kx-activity-jobs li")].map((li) => [...li.querySelectorAll("span")].map((s) => s.textContent));

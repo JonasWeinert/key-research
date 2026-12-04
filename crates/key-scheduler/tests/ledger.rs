@@ -556,3 +556,24 @@ fn background_gives_way_while_the_person_reads_and_comes_back_when_they_pause() 
     // Stopping still frees it at once.
     assert!(!s.reading(23_100));
 }
+
+#[test]
+fn a_jobs_when_condition_holds_it_until_it_is_true() {
+    let mut s = ledger(4, 1, &[]);
+    let mut sync = plugin("sync", 10);
+    let when = Some(key_plugin_api::When("power.onBattery == false && network.online".into()));
+    sync.request.jobs = vec![ScheduledJob { id: "pull".into(), action: "sync.pull".into(), every_secs: 60, class: Class::Background, when, grace: JobGrace::None, scope: Default::default() }];
+    s.register(sync, 0);
+    let due = |s: &Scheduler, now| s.due_jobs(now).len();
+    assert_eq!(due(&s, MIN), 1, "on power and online");
+    s.set_signals(Signals { on_power: false, ..Signals::default() });
+    assert_eq!((due(&s, MIN), s.next_job_at(MIN)), (0, None), "held on battery");
+    s.set_signals(Signals::default());
+    s.set_context("network.online", Some(serde_json::json!(false)));
+    assert_eq!(due(&s, MIN), 0, "held offline");
+    // Asked to run now, it runs whatever its condition.
+    s.run_now("sync", "pull").unwrap();
+    assert_eq!(due(&s, MIN), 1);
+    s.set_context("network.online", None);
+    assert_eq!(s.tick(MIN).jobs.len(), 1);
+}

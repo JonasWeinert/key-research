@@ -37,6 +37,9 @@ pub enum Report {
     /// The person clicked, typed, scrolled or zoomed in a host's window: background work in
     /// every host gives way until they pause (`Scheduler::mark_interaction`).
     Interaction,
+    /// A host ran a plugin's background work without a permit: the kernel's grant did not come
+    /// within the host's patience (120 s). The monitor shows it.
+    PermitFallback { plugin: String },
 }
 
 #[derive(Debug, Deserialize)]
@@ -111,6 +114,7 @@ impl Kernel {
                     self.scheduler.mark_interaction(now);
                     true
                 }
+                Report::PermitFallback { plugin } => self.scheduler.record_permit_fallback(&plugin, now).is_ok(),
             };
             booked += usize::from(ok);
         }
