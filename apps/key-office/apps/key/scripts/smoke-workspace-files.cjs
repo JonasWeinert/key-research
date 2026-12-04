@@ -448,7 +448,9 @@ async function until(what, check, timeout = 20000) {
     // ⌘C puts the file on the clipboard as Finder's; ⌘V on the Chapters folder copies it there.
     await finalRow.focus();
     await finalRow.dispatchEvent("copy");
-    const clip = await app.evaluate(({ clipboard }) => clipboard.read("NSFilenamesPboardType"));
+    // The copy reaches main's clipboard by an action, a moment after the event.
+    await page.locator(".kx-toast", { hasText: "Copied “Paper final.docx”" }).waitFor();
+    const clip = await until("the copied file on the clipboard", () => app.evaluate(({ clipboard }) => clipboard.read("NSFilenamesPboardType")));
     assert.match(clip, /Paper final\.docx<\/string>/);
     await row("Chapters").focus();
     await row("Chapters").dispatchEvent("paste");
