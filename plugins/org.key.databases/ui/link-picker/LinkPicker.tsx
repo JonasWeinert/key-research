@@ -4,11 +4,13 @@
 //   [ chips of what is chosen … | query ]
 //   All · Sources · Notes · People · Tags …          (⌘1–9)
 //   results by kind, each with its type icon; chosen ones are ticked
+//   + Add all that match “query”                      (a relation cell: matches decided by the host)
 //   + New row “query”                                 (when the column can create one)
 //
 // Keys: ↑↓ move · ↩ or Space (empty field) choose or unchoose · ⌘↩ Done · ⇥ Done and move
 // on (in a cell) · ⌫ in an empty field takes the last chip out · Esc cancels.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { OverflowTabs } from "@key/design-system/overflow";
 import { Icon } from "../../../../apps/key-office/apps/key/src/renderer/icons";
 import { itemIcon } from "../../../../apps/key-office/apps/key/src/renderer/item-actions";
 import type { ItemKind } from "../../../../apps/key-office/apps/key/src/renderer/item-link";
@@ -40,6 +42,9 @@ export interface LinkPickerProps {
   onLoadMore?: () => void;
   /** Creates an item named by the query and returns its ref ("New row “…”"). */
   onCreate?: { label: (text: string) => string; run: (text: string) => Promise<DatabaseRef | undefined> };
+  /** "Add all that match": every item the query matches (not only those listed) joins what
+   *  is chosen; saved with Done like any pick. */
+  onMatchAll?: (text: string) => Promise<{ refs: DatabaseRef[]; labels: ResolvedDatabaseRef[] } | undefined>;
   commitLabel?: string;
   /** In a sheet, the sheet's footer holds Cancel and the commit button: the picker draws no
    *  footer of its own and hands its commit to `commitRef`. */
@@ -50,7 +55,7 @@ export interface LinkPickerProps {
   onCancel(): void;
 }
 
-type Option = { type: "result"; result: LinkResult } | { type: "create"; text: string };
+type Option = { type: "result"; result: LinkResult } | { type: "create"; text: string } | { type: "all"; text: string };
 
 export function LinkPicker(props: LinkPickerProps) {
   const { invoke, workspaceId, label, kinds, targetDatabase, allowAnchors = true, single = false, busy = false } = props;
@@ -60,6 +65,7 @@ export function LinkPicker(props: LinkPickerProps) {
   const [only, setOnly] = useState<string | null>(null);
   const [active, setActive] = useState(0);
   const [creating, setCreating] = useState(false);
+  const [matching, setMatching] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const allowed = useMemo(() => (kinds?.length ? kinds.filter(kind => (LINK_KINDS as readonly string[]).includes(kind) || kind === "highlight") : [...LINK_KINDS]), [kinds]);
@@ -91,13 +97,14 @@ export function LinkPicker(props: LinkPickerProps) {
   }, [unlabelledKey, workspaceId]);
   const options: Option[] = useMemo(() => {
     const out: Option[] = results.map(result => ({ type: "result", result }));
+    if (props.onMatchAll && !single && query.trim() && results.length > 1) out.push({ type: "all", text: query.trim() });
     if (props.onCreate && query.trim() && !results.some(r => r.title.trim().toLowerCase() === query.trim().toLowerCase())) out.push({ type: "create", text: query.trim() });
     return out;
-  }, [results, query, props.onCreate]);
+  }, [results, query, props.onCreate, props.onMatchAll, single]);
   const groups = useMemo(() => {
     const out: { kind: string; options: { option: Option; index: number }[] }[] = [];
     options.forEach((option, index) => {
-      const kind = option.type === "create" ? "create" : targetDatabase ? "rows" : option.result.kind;
+      const kind = option.type !== "result" ? "create" : targetDatabase ? "rows" : option.result.kind;
       let group = out.find(g => g.kind === kind);
       if (!group) out.push(group = { kind, options: [] });
       group.options.push({ option, index });
@@ -145,9 +152,21 @@ export function LinkPicker(props: LinkPickerProps) {
       setQuery("");
     } finally { setCreating(false); input.current?.focus(); }
   };
+  const matchAll = async (text: string) => {
+    if (!props.onMatchAll || matching) return;
+    setMatching(true);
+    try {
+      const found = await props.onMatchAll(text);
+      if (!found) return;
+      setTitles(current => ({ ...current, ...Object.fromEntries(found.refs.map((ref, i) => [refKey(ref), found.labels[i]]).filter(([, end]) => end)) }));
+      setChosen(current => dedupe([...current, ...found.refs]));
+      setQuery("");
+    } finally { setMatching(false); input.current?.focus(); }
+  };
   const choose = (option: Option | undefined) => {
     if (!option) return;
     if (option.type === "create") void create(option.text);
+    else if (option.type === "all") void matchAll(option.text);
     else toggle(option.result);
   };
   const pills = !targetDatabase && allowed.length > 1 ? [null, ...allowed.filter(kind => kind !== "highlight")] : [];
@@ -192,17 +211,22 @@ export function LinkPicker(props: LinkPickerProps) {
           {loading && <span className="key-link-picker-spinner" aria-hidden />}
         </span>
       </div>
-      {pills.length > 0 && <div className="key-link-picker-kinds" role="group" aria-label="Kinds">
-        {pills.map((kind, index) => (
-          <button key={kind ?? "all"} type="button" aria-pressed={only === kind} title={index < 9 ? `⌘${index + 1}` : undefined}
-            onMouseDown={event => event.preventDefault()} onClick={() => setOnly(kind)}>{kind ? LINK_KIND_LABEL[kind] ?? kind : "All"}</button>
-        ))}
+      {/* Kinds that do not fit the picker's width go into a "N more" pop-up (the row used to
+          scroll without a scrollbar, hiding its last tabs). */}
+      {pills.length > 0 && <div className="key-link-picker-kinds key-ui-root" onMouseDown={event => { if ((event.target as HTMLElement).closest("[role=tab]")) event.preventDefault(); }}>
+        <OverflowTabs label="Kinds" size="small" value={only ?? "all"} onChange={id => setOnly(id === "all" ? null : id)}
+          tabs={pills.map((kind, index) => ({ id: kind ?? "all", label: kind ? LINK_KIND_LABEL[kind] ?? kind : "All", title: index < 9 ? `⌘${index + 1}` : undefined }))} />
       </div>}
       <div ref={list} id="key-link-picker-results" className="key-link-picker-results" role="listbox" aria-multiselectable={!single} aria-label="Results">
         {groups.map(group => (
-          <div key={group.kind} role="group" aria-label={group.kind === "create" ? "Create" : group.kind === "rows" ? "Rows" : LINK_KIND_LABEL[group.kind] ?? group.kind}>
+          <div key={group.kind} role="group" aria-label={group.kind === "create" ? "Actions" : group.kind === "rows" ? "Rows" : LINK_KIND_LABEL[group.kind] ?? group.kind}>
             {group.kind !== "create" && group.kind !== "rows" && groups.length > 1 && <div className="key-link-picker-group" aria-hidden>{LINK_KIND_LABEL[group.kind] ?? group.kind}</div>}
-            {group.options.map(({ option, index }) => option.type === "create" ? (
+            {group.options.map(({ option, index }) => option.type === "all" ? (
+              <div key="all" id={`key-link-option-${index}`} data-index={index} role="option" aria-selected={false} aria-disabled={matching || undefined} className="key-link-picker-row key-link-picker-create key-link-picker-all" data-active={index === active || undefined}
+                onMouseMove={() => setActive(index)} onMouseDown={event => event.preventDefault()} onClick={() => choose(option)}>
+                <Icon name="plus" size={14} /><span className="key-link-picker-title">{matching ? "Adding…" : `Add all that match “${option.text}”`}</span>
+              </div>
+            ) : option.type === "create" ? (
               <div key="create" id={`key-link-option-${index}`} data-index={index} role="option" aria-selected={false} className="key-link-picker-row key-link-picker-create" data-active={index === active || undefined}
                 onMouseMove={() => setActive(index)} onMouseDown={event => event.preventDefault()} onClick={() => choose(option)}>
                 <Icon name="plus" size={14} /><span className="key-link-picker-title">{props.onCreate!.label(option.text)}</span>

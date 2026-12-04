@@ -16,6 +16,10 @@ use std::{
     time::{Duration, Instant},
 };
 
+/// At most this many items join a relation cell through one "add all that match".
+pub const LINK_MATCH_LIMIT: usize = 200;
+/// What a relation without its own kinds links to (the link picker's `LINK_KINDS`).
+const LINK_KINDS: [&str; 10] = ["source", "note", "record", "canvas", "file", "person", "venue", "topic", "tag", "collection"];
 const SNAPSHOT_BUDGET: usize = 256 * 1024 * 1024;
 const SNAPSHOT_IDLE: Duration = Duration::from_secs(5 * 60);
 const SNAPSHOT_CHUNK: usize = 256;
@@ -202,6 +206,15 @@ impl Lifecycle {
     pub fn suggestions(
         &self, store: &Store, library: &dyn Records, id: &str, search: &str,
     ) -> Result<serde_json::Value, String> {
+        let (title_column, window) = self.temporary_window(store, library, id, search, 30)?;
+        Ok(serde_json::json!({"titleColumn":title_column,"window":window}))
+    }
+
+    /// One search over a table's rows; its snapshot is let go after the last such request
+    /// unless a pane made the table shown or warm meanwhile.
+    fn temporary_window(
+        &self, store: &Store, library: &dyn Records, id: &str, search: &str, limit: usize,
+    ) -> Result<(String, ViewWindow), String> {
         struct Lease<'a> { lifecycle: &'a Lifecycle, id: &'a str }
         impl Drop for Lease<'_> {
             fn drop(&mut self) {
@@ -228,9 +241,9 @@ impl Lifecycle {
         let view = ViewSpec { search: search.to_string(), ..Default::default() };
         loop {
             let opened = self.open(store, library, id)?;
-            let window = self.window(store, library, id, &view, 0, 30)?;
+            let window = self.window(store, library, id, &view, 0, limit)?;
             if opened.revision == window.revision {
-                return Ok(serde_json::json!({"titleColumn":opened.schema.title_column,"window":window}));
+                return Ok((opened.schema.title_column, window));
             }
         }
     }
@@ -1240,6 +1253,61 @@ impl Lifecycle {
         Ok(result)
     }
 
+    /// "Add all that match" for one relation cell: the items the cell's column can link to whose
+    /// title matches `search` (a target database's rows, or Key's title search over the
+    /// column's kinds, as its link picker searches), at most `LINK_MATCH_LIMIT`. With `apply`,
+    /// they join the cell after its links as one undoable step (`addCellRefs`, two-way
+    /// partners mirrored); without, the caller gets them to show and save itself.
+    #[allow(clippy::too_many_arguments)]
+    pub fn link_matching(
+        &self, store: &Store, library: &dyn Records, id: &str, row_id: &str, column_id: &str, search: &str, apply: bool,
+    ) -> Result<serde_json::Value, String> {
+        let text = search.trim();
+        if text.is_empty() { return Err("Type what the items should match first".into()); }
+        let schema = self.open(store, library, id)?.schema;
+        let column = schema.columns.iter().find(|c| c.id == column_id).ok_or("Unknown column")?;
+        if column.kind != "relation" { return Err(format!("{} is not a relation", column.name)); }
+        let kinds: Vec<String> = column.config.get("kinds").and_then(serde_json::Value::as_array)
+            .map(|k| k.iter().filter_map(|k| k.as_str().map(str::to_owned)).collect())
+            .filter(|k: &Vec<String>| !k.is_empty())
+            .unwrap_or_else(|| LINK_KINDS.iter().map(|k| k.to_string()).collect());
+        let mut refs: Vec<ItemRef> = Vec::new();
+        let mut capped = false;
+        if let Some(target) = column.config.get("targetDatabase").and_then(serde_json::Value::as_str) {
+            if kinds.iter().any(|k| k == "record") {
+                let (_, window) = self.temporary_window(store, library, target, text, LINK_MATCH_LIMIT)?;
+                capped = window.total > window.rows.len();
+                refs.extend(window.rows.iter().map(|row| ItemRef::new("record", target, Some(&format!("row:{}", row.id)))));
+            }
+        } else {
+            let ids: Vec<String> = library.record_titles(text, LINK_MATCH_LIMIT, 0)?.into_iter().map(|(id, _)| id).collect();
+            let records: Vec<PageRecord> = library.records_by_id(&ids)?.into_iter().map(|r| PageRecord { id: r.id, kind: r.kind, title: r.title }).collect();
+            let rows = if kinds.iter().any(|k| k == "record") { store.find_database_rows(text, LINK_MATCH_LIMIT)? } else { Vec::new() };
+            let query = key_store::find::FindQuery { text: text.to_string(), kinds: Some(kinds.clone()), titles_only: true, limit: Some(LINK_MATCH_LIMIT), phase: Some("titles".into()), ..Default::default() };
+            let found = store.find_with_database_rows(&query, &records, &rows, None)?;
+            capped = found.titles.len() >= LINK_MATCH_LIMIT;
+            for f in found.titles {
+                let highlight = f.anchor.as_deref().is_some_and(|a| a.starts_with("highlight:"));
+                let kind = if highlight { "highlight" } else { f.kind.as_str() };
+                if !(kinds.iter().any(|k| k == kind) || (highlight && kinds.iter().any(|k| k == "source"))) { continue; }
+                refs.push(ItemRef::new(&f.kind, &f.id, f.anchor.as_deref()));
+            }
+        }
+        let mut unique: Vec<ItemRef> = Vec::new();
+        for r in refs { if !unique.contains(&r) { unique.push(r); } }
+        let row = store.database_row(id, row_id)?.ok_or("Unknown database row")?;
+        let current: Vec<ItemRef> = row.cells.get(column_id).and_then(serde_json::Value::as_array)
+            .map(|refs| refs.iter().filter_map(|v| serde_json::from_value(v.clone()).ok()).collect()).unwrap_or_default();
+        let added = unique.iter().filter(|r| !current.contains(r)).count();
+        let result = if apply && added > 0 {
+            let revision = store.database(id)?.ok_or("Unknown database")?.revision;
+            let op = DatabaseOp::AddCellRefs { row_id: row_id.into(), column_id: column_id.into(), refs: unique.clone() };
+            Some(self.apply(store, library, id, revision, &[op])?)
+        } else { None };
+        let ends = resolve(store, library, &unique)?;
+        Ok(serde_json::json!({ "refs": unique, "resolvedRefs": ends, "added": added, "capped": capped, "applied": result }))
+    }
+
     pub fn auto_add_rules(&self, store: &Store, id: &str) -> Result<Vec<key_store::databases::AutoAddRule>, String> {
         store.database_auto_add_rules(id)
     }
@@ -2246,6 +2314,61 @@ mod tests {
         }
         assert!(lifecycle.suggestions(&store, &library, "missing", "").is_err());
         assert!(!lifecycle.0.cache.lock().unwrap().temporary_users.contains_key("missing"));
+    }
+
+    #[test]
+    fn add_all_that_match_fills_one_relation_cell_in_one_undo_step() {
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        let library = key_library::Library::open(root.path()).unwrap();
+        let lifecycle = Lifecycle::default();
+        let birds = lifecycle.create(&store, &library, "Birds").unwrap();
+        for (id, title) in [("a", "Sparrow"), ("b", "Sparrowhawk"), ("c", "Robin")] {
+            store.save_database_row(&birds.id, Some(id), id, None, json!({"title":title}).as_object().unwrap(), "").unwrap();
+        }
+        let notes = lifecycle.create(&store, &library, "Notes").unwrap();
+        let revision = store.database(&notes.id).unwrap().unwrap().revision;
+        let column = json!({"id":"seen","name":"Seen","type":"relation","config":{"targetDatabase":birds.id,"kinds":["record"]}});
+        let ops: Vec<DatabaseOp> = serde_json::from_value(json!([{"type":"addColumn","column":column},{"type":"addRow","rowId":"n","rank":"A","cells":{"title":"Walk","seen":[{"kind":"record","id":birds.id,"anchor":"row:c"}]}}])).unwrap();
+        lifecycle.apply(&store, &library, &notes.id, revision, &ops).unwrap();
+        // Without apply: the matches, for the picker to show and save itself.
+        let preview = lifecycle.link_matching(&store, &library, &notes.id, "n", "seen", "sparrow", false).unwrap();
+        assert_eq!((preview["refs"].as_array().unwrap().len(), preview["added"].as_u64()), (2, Some(2)));
+        assert!(preview["applied"].is_null());
+        assert_eq!(preview["resolvedRefs"].as_array().unwrap().len(), 2);
+        let cell = || store.database_row(&notes.id, "n").unwrap().unwrap().cells["seen"].as_array().unwrap().iter().map(|r| r["anchor"].as_str().unwrap().to_string()).collect::<Vec<_>>();
+        assert_eq!(cell(), vec!["row:c"]);
+        // Applied: after the cell's own link, as one undo step.
+        let applied = lifecycle.link_matching(&store, &library, &notes.id, "n", "seen", "sparrow", true).unwrap();
+        assert!(applied["applied"]["entry"].is_object());
+        assert_eq!(cell(), vec!["row:c", "row:a", "row:b"]);
+        // Again: nothing new to add, nothing written.
+        let again = lifecycle.link_matching(&store, &library, &notes.id, "n", "seen", "sparrow", true).unwrap();
+        assert_eq!((again["added"].as_u64(), again["applied"].is_null()), (Some(0), true));
+        store.undo().unwrap();
+        assert_eq!(cell(), vec!["row:c"]);
+        // An empty search would add everything: refused; so is a column that is not a relation.
+        assert!(lifecycle.link_matching(&store, &library, &notes.id, "n", "seen", "  ", true).is_err());
+        assert!(lifecycle.link_matching(&store, &library, &notes.id, "n", "title", "sparrow", true).is_err());
+    }
+
+    #[test]
+    fn add_all_that_match_searches_the_library_for_an_open_relation() {
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        let library = key_library::Library::open(root.path()).unwrap();
+        let lifecycle = Lifecycle::default();
+        for title in ["Malaria in Kenya", "Malaria vaccines", "Sleep spindles"] {
+            store.insert_source(serde_json::from_value(json!({"kind":"reference","title":title})).unwrap()).unwrap();
+        }
+        let table = lifecycle.create(&store, &library, "Reading").unwrap();
+        let revision = store.database(&table.id).unwrap().unwrap().revision;
+        let ops: Vec<DatabaseOp> = serde_json::from_value(json!([{"type":"addColumn","column":{"id":"refs","name":"Sources","type":"relation","config":{"kinds":["source"]}}},{"type":"addRow","rowId":"r","rank":"A","cells":{"title":"Row"}}])).unwrap();
+        lifecycle.apply(&store, &library, &table.id, revision, &ops).unwrap();
+        let result = lifecycle.link_matching(&store, &library, &table.id, "r", "refs", "malaria", true).unwrap();
+        assert_eq!(result["added"].as_u64(), Some(2));
+        let cell = store.database_row(&table.id, "r").unwrap().unwrap().cells["refs"].as_array().unwrap().len();
+        assert_eq!(cell, 2);
     }
 
     #[test]

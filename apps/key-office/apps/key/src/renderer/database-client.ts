@@ -31,7 +31,9 @@ export type DatabaseOp =
   | { type: "addColumn"; column: DatabaseColumn; index?: number } | { type: "updateColumn"; column: DatabaseColumn }
   | { type: "deleteColumn"; columnId: string } | { type: "reorderColumns"; columnIds: string[] }
   | { type: "addView" | "updateView"; view: Record<string, unknown> } | { type: "deleteView"; viewId: string }
-  | { type: "setCellLinks"; rowId: string; columnId: string; refs: DatabaseRef[] };
+  | { type: "setCellLinks"; rowId: string; columnId: string; refs: DatabaseRef[] }
+  /** Adds items to a relation cell after its links, each once (two-way partners mirror). */
+  | { type: "addCellRefs"; rowId: string; columnId: string; refs: DatabaseRef[] };
 /** The reserved cell holding links attached to any column: `{columnId: refs}`. */
 export const CELL_LINKS = "$links";
 export function cellLinks(cells: Record<string, unknown>, columnId: string): DatabaseRef[] {
@@ -64,6 +66,10 @@ export function databaseCommands(workspaceId: string, databaseAction: DatabaseAc
     formulaPreview: (databaseId: string, formula: string, rowIds: string[] | undefined, limit: number) => databaseAction("database.formula.previewRows", { workspaceId, databaseId, formula, ...(rowIds?.length ? { rowIds } : {}), limit }),
     rollupFields: (databaseId: string, relation: string) => databaseAction("database.rollupFields", { workspaceId, databaseId, relation }),
     suggestions: (databaseId: string, search: string) => databaseAction("database.suggestions", { workspaceId, databaseId, search }),
+    /** "Add all that match": what a relation cell can link to whose title matches `search`,
+     *  decided by the host; with `apply` they join the cell as one undoable step. */
+    linkMatching: (databaseId: string, rowId: string, columnId: string, search: string, apply = false) =>
+      databaseAction("database.cell.linkMatching", { workspaceId, databaseId, rowId, columnId, search, ...(apply ? { apply } : {}) }),
     open: (databaseId: string) => databaseAction("database.open", { workspaceId, databaseId }),
     window: (databaseId: string, view: DatabaseViewSpec, offset: number, limit: number, priority: "foreground" | "visible" = "foreground", group?: string) =>
       databaseAction("database.window", { workspaceId, databaseId, view, offset, limit, ...(group !== undefined ? { group } : {}) }, { priority }),

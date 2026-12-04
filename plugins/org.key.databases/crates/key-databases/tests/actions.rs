@@ -54,6 +54,8 @@ fn database_actions_prepare_exact_existing_commands_and_arguments() {
         ("database.resolve", json!({"refs":[{"kind":"source","id":"s"},{"kind":"record","id":"db","anchor":"row:r"},{"kind":"note","id":"n","anchor":null}]})),
         ("database.resolve", json!({"refs":[]})),
         ("database.suggestions", json!({"databaseId":"db","search":"Row"})),
+        ("database.cell.linkMatching", json!({"databaseId":"db","rowId":"r","columnId":"rel","search":"Row"})),
+        ("database.cell.linkMatching", json!({"databaseId":"db","rowId":"r","columnId":"rel","search":"Row","apply":true})),
         ("database.rankBetween", json!({"left":"A","right":null})),
         ("database.rankBetween", json!({})),
         ("database.operators", json!({"types":["number","checkbox","future"]})),
@@ -67,6 +69,7 @@ fn database_actions_prepare_exact_existing_commands_and_arguments() {
         let tail = match name {
             "database.formula.check" => "formulaCheck",
             "database.formula.previewRows" => "formulaPreview",
+            "database.cell.linkMatching" => "linkMatching",
             other => other.trim_start_matches("database."),
         };
         let snake: String = tail.chars().flat_map(|c| if c.is_ascii_uppercase() { vec!['_', c.to_ascii_lowercase()] } else { vec![c] }).collect();

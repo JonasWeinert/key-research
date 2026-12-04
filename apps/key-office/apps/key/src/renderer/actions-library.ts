@@ -93,6 +93,7 @@ export interface LibraryActionContract {
   "database.cellRefs": [DatabaseId & { rowId: string; columnId: string; offset: number; limit: number }, { refs: DB["DatabaseRef"][]; resolvedRefs: DB["ResolvedDatabaseRef"][]; total: number }];
   "database.resolve": [{ refs: DB["DatabaseRef"][] }, DB["ResolvedDatabaseRef"][]];
   "database.suggestions": [DatabaseId & { search: string }, { titleColumn: string; window: DB["DatabaseWindow"] }];
+  "database.cell.linkMatching": [DatabaseId & { rowId: string; columnId: string; search: string; apply?: boolean }, { refs: DB["DatabaseRef"][]; resolvedRefs: DB["ResolvedDatabaseRef"][]; added: number; capped: boolean; applied: DB["DatabaseApply"] | null }];
   "database.rankBetween": [{ left?: string | null; right?: string | null }, string];
   "database.operators": [{ types: string[] }, Record<string, string[]>];
   "database.formula.check": [DatabaseId & { formula: string; columnId?: string | null }, DB["DatabaseFormulaCheck"]];
