@@ -72,6 +72,9 @@ it("saves a table record's title and icon through the shared record header", asy
   document.body.appendChild(element);
   const root = createRoot(element);
   await act(async () => { root.render(<WorkspaceContent viewId="view" spec={{ section: "record", workspaceId: "workspace", record: original }} visible tabs={tabs} />); });
+  // The header's save waits for typing to pause; time passes only when the test says, so a busy
+  // machine cannot let it fire between the title and the icon.
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   const title = element.querySelector<HTMLInputElement>('input[aria-label="Page title"]')!;
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(title, "Research");
@@ -79,7 +82,8 @@ it("saves a table record's title and icon through the shared record header", asy
   });
   await act(async () => { [...element.querySelectorAll<HTMLButtonElement>("button")].find(button => button.textContent?.includes("Add icon"))!.click(); });
   await act(async () => { [...element.querySelectorAll<HTMLButtonElement>("button")].find(button => button.getAttribute("aria-label") === "Icon 📚")!.click(); });
-  await act(async () => { await new Promise(resolve => setTimeout(resolve, 400)); });
+  await act(async () => { await vi.advanceTimersByTimeAsync(400); });
+  vi.useRealTimers();
   expect(writes).toHaveLength(1);
   expect(writes[0]).toMatchObject({ title: "Research", expectedRevision: 1, properties: { table: true, extra: "preserved", appearance: { icon: "📚" } } });
   expect((writes[0].properties as Record<string, unknown>).view).toBeUndefined();

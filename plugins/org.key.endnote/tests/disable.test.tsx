@@ -3,19 +3,20 @@
 // renderer and main: the EndNote tile and panel and the followed library's section of Workspace Settings › Zotero go at once, the rest of the Add sheet
 // keeps working, main's sync timer stops, and turning it on brings all of it back without a reload. The
 // kernel's and the host's halves are tested in crates/key-endnote/tests/lifecycle.rs.
-import { afterEach, beforeAll, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { isPluginEnabled, kernelPlugins, resetPluginsForTest } from "../../../apps/key-office/apps/key/src/renderer/contributions/lifecycle";
 import { addManagers } from "../../../apps/key-office/apps/key/src/renderer/contributions/add-managers";
 import { contributedSettingsSections } from "../../../apps/key-office/apps/key/src/renderer/settings-catalog";
+vi.hoisted(() => { (globalThis as { key?: object }).key = { on: () => () => {} }; });
+// As the shell does: every plugin's renderer half, the packages' with them. Imported statically,
+// so loading them (slow under load) happens while the file is collected, under no hook's timeout.
+import { pluginModules } from "../../../apps/key-office/apps/key/src/renderer/plugin-index";
+import { MainPlugins } from "../../../apps/key-office/apps/key/src/main/app-plugins";
+import plugin from "../main/plugin";
 
 const electron = vi.hoisted(() => ({ app: { on: vi.fn(), off: vi.fn() } }));
 vi.mock("electron", () => electron);
 
-(globalThis as { key?: object }).key = { on: () => () => {} };
-beforeAll(async () => {
-  // As the shell does: every plugin's renderer half, the packages' with them.
-  await import("../../../apps/key-office/apps/key/src/renderer/plugin-index");
-});
 afterEach(resetPluginsForTest);
 
 const ID = "org.key.endnote";
@@ -25,7 +26,6 @@ const surfaces = () => ({
 });
 
 it("loads from the package through the shell's plugin index", async () => {
-  const { pluginModules } = await import("../../../apps/key-office/apps/key/src/renderer/plugin-index");
   expect(Object.keys(pluginModules).some((file) => file.endsWith("plugins/org.key.endnote/ui/index.tsx"))).toBe(true);
   expect(surfaces()).toEqual({ add: ["endnote"], settings: true });
 });
@@ -42,8 +42,6 @@ it("hides its tile and settings while it is off, keeps the other managers, and b
 
 it("runs its sync as the scheduler's job, asks for a run when a window gets focus, and stops with the plugin", async () => {
   vi.useFakeTimers();
-  const { MainPlugins } = await import("../../../apps/key-office/apps/key/src/main/app-plugins");
-  const { default: plugin } = await import("../main/plugin");
   const replyAs = vi.fn(async (_caller: unknown, name: string) => ({ ok: true, result: name === "scheduler.job.run" ? { queued: true } : { ran: false } }));
   // One workspace has synced before: its host keeps the sync's state.
   const { mkdtempSync, mkdirSync, writeFileSync } = await import("node:fs");
