@@ -181,7 +181,7 @@ html.kx-vibrancy .kx-launcher-side {
   display: flex;
   align-items: center;
   gap: 6px;
-  height: 28px;
+  height: var(--kx-control-h);
   padding: 0 8px;
   border-radius: var(--kx-radius-sm);
   background: var(--kx-fill);
@@ -454,7 +454,7 @@ html.kx-vibrancy .kx-launcher-side {
   padding-top: 4px;
 }
 .kx-launcher-sheet footer .kx-settings-button {
-  height: 28px;
+  height: var(--kx-control-h);
   padding: 0 16px;
   font-size: var(--kx-font-size-body);
 }
@@ -473,7 +473,7 @@ html.kx-vibrancy .kx-launcher-side {
   text-align: right;
 }
 .kx-launcher-field input {
-  height: 28px;
+  height: var(--kx-control-h);
   padding: 0 8px;
   border: 0;
   border-radius: var(--kx-radius-sm);
