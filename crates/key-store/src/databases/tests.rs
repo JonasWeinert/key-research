@@ -1739,6 +1739,14 @@ mod view_tests {
         for i in 0..1000 { snapshot.set_cell(&store, &format!("r{i}"), "n", json!(i + 1)).unwrap(); }
         #[cfg(any(target_os = "macos", target_os = "linux"))]
         let edits_again = resident_bytes();
+        // A third round: the allocator keeps some freed pages after the first rounds, so what
+        // a leak would show is growth that goes on from the second round to the third.
+        for i in 0..10 { snapshot.window(&filter(i * 2000), 0, 0).unwrap(); }
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
+        let filters_third = resident_bytes();
+        for i in 0..1000 { snapshot.set_cell(&store, &format!("r{i}"), "n", json!(i + 2)).unwrap(); }
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
+        let edits_third = resident_bytes();
         #[cfg(any(target_os = "macos", target_os = "linux"))]
         let peak = { sampling.store(false, std::sync::atomic::Ordering::Relaxed); sampler.join().unwrap() };
         drop((first, window, snapshot));
@@ -1747,11 +1755,13 @@ mod view_tests {
         println!("50,000 tree rows x 12 ({}): load {load:?}, sort {sort_time:?}, filter {filter_time:?}, cached window {window_time:?}", if cfg!(debug_assertions) { "debug" } else { "release" });
         #[cfg(any(target_os = "macos", target_os = "linux"))]
         {
-            println!("RSS bytes: before {before}, loaded {loaded}, peak {peak}, filters {filters}, edits {edits}, filters again {filters_again}, edits again {edits_again}, dropped {dropped}");
+            println!("RSS bytes: before {before}, loaded {loaded}, peak {peak}, filters {filters}, edits {edits}, filters again {filters_again}, edits again {edits_again}, filters third {filters_third}, edits third {edits_third}, dropped {dropped}");
             assert!(loaded.saturating_sub(before) <= 50_000_000, "loaded tree exceeded 1 KB per row");
             assert!(peak.saturating_sub(before) <= 100_000_000, "tree peak exceeded 2 KB per row");
-            assert!(filters_again.saturating_sub(filters) <= 8_000_000, "tree filters retained memory across rounds");
-            assert!(edits_again.saturating_sub(edits) <= 8_000_000, "tree edits retained memory across rounds");
+            assert!(filters_again.saturating_sub(filters) <= 16_000_000, "tree filters retained memory across rounds");
+            assert!(edits_again.saturating_sub(edits) <= 16_000_000, "tree edits retained memory across rounds");
+            assert!(filters_third.saturating_sub(filters_again) <= 8_000_000, "tree filters kept growing from the second round to the third");
+            assert!(edits_third.saturating_sub(edits_again) <= 8_000_000, "tree edits kept growing from the second round to the third");
             assert!(dropped < peak, "dropping the tree did not reduce RSS");
         }
         assert!(sort_time < Duration::from_millis(if cfg!(debug_assertions) { 3000 } else { 300 }));
