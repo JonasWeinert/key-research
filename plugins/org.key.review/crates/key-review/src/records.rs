@@ -216,6 +216,8 @@ pub struct Candidate {
     /// Identifiers by kind (pmid, pmcid, arxiv, openalex …).
     pub ids: Map<String, Json>,
     pub item_type: String,
+    /// Its web page (the publisher's), where a full text is looked for.
+    pub url: String,
     /// The library source it is or matches.
     pub library_id: Option<String>,
 }
@@ -238,6 +240,7 @@ impl Candidate {
             keywords: record.get("keywords").and_then(Json::as_array).map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect()).unwrap_or_default(),
             ids,
             item_type: record.get("recordType").or_else(|| record.get("kind")).and_then(Json::as_str).unwrap_or("").to_string(),
+            url: s("url"),
             library_id: record.get("inLibrary").and_then(Json::as_str).map(str::to_string),
         }
     }
@@ -276,6 +279,8 @@ impl Candidate {
         put("venue", &self.venue);
         put("abstract", &self.abstract_text);
         put("keywords", &self.keywords.join("; "));
+        put("itemType", &self.item_type);
+        put("url", &self.url);
         if let Some(doi) = self.doi_bare() {
             cells.insert("doi".into(), json!(format!("https://doi.org/{doi}")));
         }
@@ -301,6 +306,8 @@ impl Candidate {
             abstract_text: t("abstract"),
             keywords: t("keywords").split("; ").filter(|a| !a.is_empty()).map(str::to_string).collect(),
             ids: serde_json::from_str(&t("ids")).unwrap_or_default(),
+            item_type: t("itemType"),
+            url: t("url"),
             ..Default::default()
         }
     }
