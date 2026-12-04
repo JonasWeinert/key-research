@@ -98,7 +98,7 @@ describe("browser source plumbing", () => {
     expect(action).toHaveBeenCalledWith("library.source.tag", { workspaceId: "w", ids: ["s9"], add: ["to read"] });
     invoke.mockImplementationOnce(async () => [{ status: "exists", sourceId: "s1", title: "Had it" }]);
     expect(await api.addDoi!({ doi: "10.1016/x", url: "https://p.test/" })).toMatchObject({ id: "s1", existed: true });
-    invoke.mockImplementationOnce(async () => [{ status: "notFound", message: "No work has this DOI" }]);
+    invoke.mockImplementationOnce((async () => [{ status: "notFound", message: "No work has this DOI" }]) as never);
     await expect(api.addDoi!({ doi: "10.1016/nothing", url: "https://p.test/" })).rejects.toThrow("No work has this DOI");
   });
 });

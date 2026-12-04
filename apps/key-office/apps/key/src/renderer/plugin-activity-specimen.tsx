@@ -38,7 +38,7 @@ const activity: SchedulerActivity = {
   now, signals: { userIdleSecs: idle ? 780 : 4, onPower: true, lowPowerMode: false, thermal: "nominal", memory: "normal" }, borrowing: idle, pressure: "none",
   summary: idle ? "Idle Mac on power: background work uses spare capacity" : "Background work keeps to its share: you are using the Mac", slots: 12, backgroundLimit: idle ? 12 : 3, rows,
 };
-const api: SchedulerBridge = { activity: async () => [{ workspaceId: "w1", activity: structuredClone(activity) }], control: async () => [{ workspaceId: "w1", activity: structuredClone(activity) }] };
+const api: SchedulerBridge = { activity: async () => structuredClone(activity), control: async () => structuredClone(activity) };
 Object.assign(window, { key: { automation: true, scheduler: api, on: () => noop, actionWindowId: () => 1, action: async (name: string) => (name === "ui.overlay.open" ? { frames: [] } : {}) } });
 localStorage.setItem("key.tips", JSON.stringify({ off: true, seen: [] }));
 createRoot(document.getElementById("root")!).render(<main className="key-shell key-ui-root">
