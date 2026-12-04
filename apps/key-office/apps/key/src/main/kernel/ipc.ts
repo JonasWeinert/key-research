@@ -4,7 +4,7 @@
 import type { IpcMain } from "electron";
 import type { KernelClient } from "./client";
 
-export const KERNEL_CHANNELS = ["key:kernel-status", "key:kernel-plugins", "key:kernel-plugin-set", "key:kernel-site-grants", "key:kernel-site-revoke"] as const;
+export const KERNEL_CHANNELS = ["key:kernel-status", "key:kernel-plugins", "key:kernel-plugin-set", "key:kernel-site-grants", "key:kernel-site-revoke", "key:kernel-plugin-secrets", "key:kernel-plugin-secret-set"] as const;
 
 /** The sites each plugin may use page capabilities on: plugin id → origins. */
 export type SiteGrants = Record<string, string[]>;
@@ -30,6 +30,18 @@ export function registerKernelIpc(ipc: Pick<IpcMain, "handle" | "removeHandler">
     requireShell(event.sender.id);
     if (typeof pluginId !== "string" || !pluginId || (site !== undefined && site !== null && typeof site !== "string")) throw Error("Name a plugin and, to withdraw only one, its site");
     return siteList((await kernel().invoke<{ sites: unknown }>("browser.revoke", { pluginId, ...(typeof site === "string" ? { site } : {}) })).sites);
+  });
+  // A plugin's own secrets (kernel.secrets per plugin): names and hints only, never values.
+  ipc.handle(KERNEL_CHANNELS[5], async (event, pluginId: unknown) => {
+    requireShell(event.sender.id);
+    if (typeof pluginId !== "string" || !pluginId) throw Error("Name a plugin");
+    return (await kernel().invoke<{ secrets: unknown[] }>("secrets.plugin.list", { pluginId })).secrets;
+  });
+  // The person sets one (an empty value removes it); the kernel checks the plugin's grant.
+  ipc.handle(KERNEL_CHANNELS[6], async (event, pluginId: unknown, name: unknown, value: unknown) => {
+    requireShell(event.sender.id);
+    if (typeof pluginId !== "string" || typeof name !== "string" || typeof value !== "string") throw Error("Name a plugin, a secret and its value");
+    return (await kernel().invoke<{ secrets: unknown[] }>("secrets.plugin.set", { pluginId, name, value })).secrets;
   });
   return () => KERNEL_CHANNELS.forEach((channel) => ipc.removeHandler(channel));
 }

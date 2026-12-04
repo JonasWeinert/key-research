@@ -22,6 +22,7 @@ import { inspectorSections } from "./contributions/inspector";
 import { columnTypes } from "./contributions/column-types";
 import { seam, SHELL_SHARE_TARGETS, type ShellShareTargets } from "./contributions/seams";
 import { SiteAccess } from "./SiteAccess";
+import { PluginSecrets } from "./PluginSecrets";
 import "./plugins-settings.css";
 
 const LAYER_LABEL: Record<string, string> = { core: "Core plugin", app: "App plugin", user: "Installed plugin" };
@@ -246,6 +247,7 @@ function PluginDetail({ plugin, onBack, onToggle, note, failure }: { plugin: Plu
         )}
       </Group>
       <SiteAccess pluginId={plugin.id} nameOf={nameOf} />
+      {plugin.permissions?.some((p) => p.permission.kind === "secrets") && <PluginSecrets pluginId={plugin.id} pluginName={plugin.name} />}
       {(needs.length > 0 || neededBy.length > 0) && (
         <Group title="Depends on">
           {needs.map((id) => <Row key={id} label={nameOf(id)} detail={`${plugin.name} needs it to run.`} />)}
