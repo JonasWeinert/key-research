@@ -58,6 +58,41 @@ fn bcg_records() -> Vec<Json> {
     }).collect()
 }
 
+/// Records found by citation searching go down PRISMA 2020's separate other-methods column:
+/// sought, not retrieved, assessed and excluded on their own, then counted among the included.
+#[test]
+fn other_methods_have_their_own_prisma_column() {
+    let f = Fixture::new();
+    let records: Vec<Json> = bcg_records().into_iter().take(3).collect();
+    f.run("review_records_add", json!({ "label": "MEDLINE", "kind": "database", "records": records }));
+    let chased: Vec<Json> = bcg_records().into_iter().skip(3).take(4).collect();
+    f.run("review_records_add", json!({ "label": "Citation searching", "kind": "citations", "records": chased }));
+    let both = |row: &str, phase: &str, decision: &str, reason: Option<&str>| {
+        for p in ["ann", "bob"] {
+            f.run("review_decide", json!({ "rowId": row, "person": p, "phase": phase, "decision": decision, "reason": reason }));
+        }
+    };
+    let db: Vec<String> = (1..=3).map(|i| f.row(&trial_title(i))).collect();
+    let other: Vec<String> = (4..=7).map(|i| f.row(&trial_title(i))).collect();
+    for row in db.iter().chain(&other[..3]) {
+        both(row, "tiab", "in", None);
+    }
+    both(&other[3], "tiab", "out", None);
+    for row in &db {
+        both(row, "ft", "in", None);
+    }
+    f.run("review_records_retrieval", json!({ "rowId": other[0], "status": "notRetrieved" }));
+    both(&other[1], "ft", "in", None);
+    both(&other[2], "ft", "out", Some("design"));
+    let p = f.run("review_prisma", json!({}));
+    assert_eq!((p["identified"].as_u64(), p["identifiedOther"].as_u64()), (Some(3), Some(4)));
+    assert_eq!((p["screened"].as_u64(), p["sought"].as_u64(), p["assessed"].as_u64()), (Some(3), Some(3), Some(3)), "the main column holds database records only: {p}");
+    let o = &p["otherFlow"];
+    assert_eq!((o["screenedOut"].as_u64(), o["sought"].as_u64(), o["notRetrieved"].as_u64(), o["assessed"].as_u64(), o["excludedFulltext"].as_u64(), o["included"].as_u64()), (Some(1), Some(3), Some(1), Some(2), Some(1), Some(1)), "{p}");
+    assert_eq!(o["excludedReasons"], json!([["Not a controlled trial", 1]]));
+    assert_eq!((p["included"].as_u64(), p["pending"].as_u64()), (Some(4), Some(0)));
+}
+
 #[test]
 fn a_review_runs_from_search_to_documents() {
     let f = Fixture::new();
@@ -293,12 +328,14 @@ fn prisma_tikz_compiles() {
         eprintln!("SKIPPED prisma_tikz_compiles: pdflatex is not installed");
         return;
     };
-    let t = crate::outputs::prisma::tikz(&crate::outputs::prisma::tests::sample(), "key-review:t/prisma");
-    let dir = tempfile::tempdir().unwrap();
-    let doc = format!("\\documentclass{{article}}\n{}\n\\begin{{document}}\n{}\\end{{document}}\n", t.preamble.join("\n"), t.body.replace("[@page2021prisma]", "(Page et al. 2021)"));
-    std::fs::write(dir.path().join("p.tex"), doc).unwrap();
-    let out = std::process::Command::new(pdflatex).args(["-interaction=nonstopmode", "-halt-on-error", "p.tex"]).current_dir(dir.path()).output().unwrap();
-    assert!(out.status.success() && dir.path().join("p.pdf").is_file(), "{}", String::from_utf8_lossy(&out.stdout));
+    for sample in [crate::outputs::prisma::tests::sample(), crate::outputs::prisma::tests::sample_other()] {
+        let t = crate::outputs::prisma::tikz(&sample, "key-review:t/prisma");
+        let dir = tempfile::tempdir().unwrap();
+        let doc = format!("\\documentclass{{article}}\n{}\n\\begin{{document}}\n{}\\end{{document}}\n", t.preamble.join("\n"), t.body.replace("[@page2021prisma]", "(Page et al. 2021)"));
+        std::fs::write(dir.path().join("p.tex"), doc).unwrap();
+        let out = std::process::Command::new(&pdflatex).args(["-interaction=nonstopmode", "-halt-on-error", "p.tex"]).current_dir(dir.path()).output().unwrap();
+        assert!(out.status.success() && dir.path().join("p.pdf").is_file(), "{}", String::from_utf8_lossy(&out.stdout));
+    }
 }
 
 /// Writes every figure as SVG and PNG to `$KEY_REVIEW_SPECIMENS` for a visual check
