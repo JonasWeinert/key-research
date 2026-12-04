@@ -742,7 +742,14 @@ async function closeAllTabs(shell) {
       for (const tab of (await shell.evaluate(() => window.key.tabs())).tabs) await shell.evaluate((id) => window.key.tabAction("activate", { tabId: id }), tab.id);
       await closeAllTabs(shell);
       await delay(8000);
-      const second = await processes(app, mainPid);
+      // Main and the shell let go of the cycle's garbage at their own pace: the lowest of a
+      // few readings, so a collection that has not run yet is not counted as kept.
+      let second = await processes(app, mainPid);
+      for (let i = 0; i < 4; i++) {
+        await delay(3000);
+        const again = await processes(app, mainPid);
+        if (again.totalFootprintMiB < second.totalFootprintMiB) second = again;
+      }
       result.stages.afterPdfClose2 = second;
       r.footprintAfterMiB = second.totalFootprintMiB;
       r.memoryAfterCloseRatio = Math.round((second.totalFootprintMiB / after.totalFootprintMiB) * 100) / 100;
