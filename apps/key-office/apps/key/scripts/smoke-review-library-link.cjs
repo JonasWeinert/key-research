@@ -10,6 +10,7 @@
 //   - a highlight on a full text kept only with the review survives a restart, is listed as
 //     "My highlights" and is in the review's export.
 const { electron } = require("./lib/launch.cjs");
+const { reviewActions, importRecords, saveTeam } = require("./lib/review-actions.cjs");
 const { mkdir, mkdtemp, writeFile } = require("node:fs/promises");
 const { tmpdir } = require("node:os");
 const path = require("node:path");
@@ -55,6 +56,7 @@ const pdfHtml = (title, extra = "") => `<!doctype html><html><head><title>${titl
   try {
     let ws = await start();
     const call = (command, args = {}) => shell.evaluate(({ command, args, id }) => window.key.invoke(command, args, id), { command, args, id: ws.id });
+    const act = reviewActions(shell, ws.id);
     const shot = async (name) => {
       await wait(400);
       for (const scheme of ["light", "dark"]) {
@@ -87,10 +89,10 @@ const pdfHtml = (title, extra = "") => `<!doctype html><html><head><title>${titl
     const walk = await source({ title: WALK, doi: "10.5555/walk", date: "2016", containerTitle: "Journal of Examples", abstract: "Walking groups in four towns lowered blood pressure.", creators: [{ family: "Rivera", given: "Ana", role: "author" }] });
     const stretch = await source({ title: "Stretching breaks at work", date: "2019", creators: [{ family: "Okafor", given: "Ben", role: "author" }] });
     // The review: three records, all through title and abstract.
-    const reviewId = (await call("review_create", { name: "Movement review (smoke)", ownerName: "Ana Example" })).reviewId;
-    const ana = (await call("review_get", { reviewId, viewer: "" })).team[0].id;
+    const reviewId = (await act("review.create", { name: "Movement review (smoke)", ownerName: "Ana Example" })).reviewId;
+    const ana = (await act("review.summary", { reviewId, viewer: "" })).team[0].id;
     await shell.evaluate((id) => localStorage.setItem(`key.review.viewer:${id.r}`, id.a), { r: reviewId, a: ana });
-    await call("review_import_records", {
+    await importRecords(act, {
       reviewId,
       records: [
         { title: WALK, authors: ["Rivera, Ana"], year: 2016, doi: "10.5555/walk", journal: "Journal of Examples", abstractText: "Walking groups in four towns lowered blood pressure.", itemType: "journalArticle" },
@@ -100,13 +102,14 @@ const pdfHtml = (title, extra = "") => `<!doctype html><html><head><title>${titl
       batch: { group: "databases", name: "Mock" },
       actor: ana,
     });
-    const all = (await call("review_records", { reviewId, viewer: ana, query: { stage: "ta", filter: "all", text: "" } })).rows;
+    const all = (await act("review.records.list", { reviewId, viewer: ana, query: { stage: "ta", filter: "all", text: "" } })).rows;
     const idOf = (re) => all.find((r) => re.test(r.title)).id;
-    await call("review_decide", { reviewId, recordIds: all.map((r) => r.id), stage: "ta", value: "include", reasons: [], note: "", actor: ana });
+    await act("review.decideMany", { reviewId, recordIds: all.map((r) => r.id), stage: "ta", value: "include", reasons: [], note: "", actor: ana });
     // The walking trial is the library's (same DOI): linked. The others keep files of their own.
-    await call("review_link_confirm", { reviewId, recordId: idOf(/Walking/), sourceId: walk.id, actor: ana });
-    await call("review_fulltext_attach", { reviewId, recordId: idOf(/Stretching/), path: files.stretch, name: "stretch.pdf", origin: "upload", ownedTemp: false, actor: ana });
-    await call("review_fulltext_attach", { reviewId, recordId: idOf(/yoga/), path: files.yoga, name: "yoga.pdf", origin: "upload", ownedTemp: false, actor: ana });
+    // v2 links a record with the library's DOI as it arrives; confirming it again is refused.
+    await act("review.links.confirm", { reviewId, recordId: idOf(/Walking/), sourceId: walk.id, actor: ana }).catch((e) => assert.match(String(e), /linked to that source already/));
+    await act("review.fulltext.attach", { reviewId, recordId: idOf(/Stretching/), path: files.stretch, name: "stretch.pdf", origin: "upload", ownedTemp: false, actor: ana });
+    await act("review.fulltext.attach", { reviewId, recordId: idOf(/yoga/), path: files.yoga, name: "yoga.pdf", origin: "upload", ownedTemp: false, actor: ana });
 
     await shell.evaluate(({ ws, id }) => window.key.tabAction("open-content", { section: "review", workspaceId: ws, entityId: id, title: "Movement review (smoke)" }), { ws: ws.id, id: reviewId });
     await shell.getByRole("heading", { name: "Movement review (smoke)" }).waitFor();
@@ -115,7 +118,7 @@ const pdfHtml = (title, extra = "") => `<!doctype html><html><head><title>${titl
     await shell.locator(".kx-rv-record-row .kx-rv-list-main", { hasText: WALK }).click();
     const panel = shell.locator(".kx-rv-record-panel");
     await panel.locator("[data-linked]").waitFor();
-    const first = await call("review_link_diff", { reviewId, recordId: idOf(/Walking/) });
+    const first = await act("review.links.diff", { reviewId, recordId: idOf(/Walking/) });
     assert.equal(first.diff.pending, 0, `nothing differs yet: ${JSON.stringify(first.diff.fields)}`);
 
     // 1. The abstract edited in the library: the open record shows the difference at once.
@@ -132,7 +135,7 @@ const pdfHtml = (title, extra = "") => `<!doctype html><html><head><title>${titl
     await sheet.locator(".kx-link-diff-row[data-field=abstractText]").getByRole("radio", { name: "Library" }).click();
     await sheet.getByRole("button", { name: "Apply" }).click();
     await sheet.waitFor({ state: "detached" });
-    await until(async () => (await call("review_record", { reviewId, recordId: idOf(/Walking/), viewer: ana, stage: "ta" })).meta.abstractText.includes("five towns"), "the library's abstract in the record");
+    await until(async () => (await act("review.record", { reviewId, recordId: idOf(/Walking/), viewer: ana, stage: "ta" })).meta.abstractText.includes("five towns"), "the library's abstract in the record");
     await chip.waitFor({ state: "detached" });
     report.abstractFollowed = true;
 
@@ -150,7 +153,7 @@ const pdfHtml = (title, extra = "") => `<!doctype html><html><head><title>${titl
     await matches.getByRole("button", { name: "Done" }).click();
     const shared = await until(async () => (await call("store_source", { id: stretch.id }))?.filePath, "the review's PDF as the library source's file");
     assert.ok(shared);
-    const stretchRow = (await call("review_fulltexts", { reviewId })).rows.find((r) => r.id === idOf(/Stretching/));
+    const stretchRow = (await act("review.fulltext.list", { reviewId })).rows.find((r) => r.id === idOf(/Stretching/));
     assert.equal(stretchRow.file, null, "one file, the library's");
     report.matchConfirmed = true;
 
@@ -161,13 +164,13 @@ const pdfHtml = (title, extra = "") => `<!doctype html><html><head><title>${titl
     await shell.locator(".kx-rv-fulltext-table button", { hasText: STRETCH }).click();
     await shell.locator(".kx-rv-compact .kx-rv-record-title", { hasText: STRETCH }).waitFor();
     await shell.locator(".kx-rv-reader[data-kind=pdf]").waitFor({ timeout: 40000 });
-    const before = (await call("review_fulltext_info", { reviewId, recordId: idOf(/Stretching/) })).hash;
+    const before = (await act("review.fulltext.info", { reviewId, recordId: idOf(/Stretching/) })).hash;
     await call("store_attach_file", { id: stretch.id, path: files.stretch2 });
     const notice = shell.locator("[data-reader-notice]");
     await notice.waitFor({ timeout: 20000 });
     assert.match(await notice.innerText(), /replaced/);
     await shell.locator(".kx-rv-reader[data-kind=pdf]").waitFor({ timeout: 40000 });
-    const after = (await call("review_fulltext_info", { reviewId, recordId: idOf(/Stretching/) })).hash;
+    const after = (await act("review.fulltext.info", { reviewId, recordId: idOf(/Stretching/) })).hash;
     assert.notEqual(before, after);
     await shot("reader-replaced");
     report.readerFollowed = true;
@@ -184,7 +187,7 @@ const pdfHtml = (title, extra = "") => `<!doctype html><html><head><title>${titl
     await libSheet.getByRole("button", { name: "Apply" }).click();
     await libSheet.waitFor({ state: "detached" });
     await until(async () => (await call("store_source", { id: walk.id }))?.title === WALK, "the review's title in the library");
-    const pending = async () => (await call("review_link_diff", { reviewId, recordId: idOf(/Walking/) })).diff.pending;
+    const pending = async () => (await act("review.links.diff", { reviewId, recordId: idOf(/Walking/) })).diff.pending;
     assert.equal(await pending(), 0);
     await call("store_undo", {});
     assert.equal((await call("store_source", { id: walk.id })).title, "Walking groups and blood pressure");
@@ -196,16 +199,16 @@ const pdfHtml = (title, extra = "") => `<!doctype html><html><head><title>${titl
 
     // 5. A highlight on the yoga PDF, kept only with the review (as its reader saves it).
     const highlight = { id: "smoke-h1", documentId: "yoga", text: "Chair yoga for older office workers", color: "yellow", comment: "Main question", range: { start: { page: 0, index: 0 }, end: { page: 0, index: 35 } }, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
-    await call("review_highlights_apply", { reviewId, recordId: idOf(/yoga/), upserts: [highlight], deleted: [], actor: ana });
+    await act("review.highlights.apply", { reviewId, recordId: idOf(/yoga/), upserts: [highlight], deleted: [], actor: ana });
     await app.close();
     app = await electron.launch({ args: [path.resolve(__dirname, "..")], env });
     ws = await start();
-    const kept = await call("review_highlights", { reviewId, recordId: idOf(/yoga/) });
+    const kept = await act("review.highlights", { reviewId, recordId: idOf(/yoga/) });
     assert.equal(kept.length, 1);
     assert.equal(kept[0].comment, "Main question");
-    const csv = (await call("review_export", { reviewId, kind: "highlights", viewer: ana })).content;
+    const csv = (await act("review.export", { reviewId, kind: "highlights", viewer: ana })).content;
     assert.match(csv, /Chair yoga for older office workers,Main question/);
-    const file = (await call("review_export", { reviewId, kind: "review", viewer: ana })).content;
+    const file = (await act("review.export", { reviewId, kind: "review", viewer: ana })).content;
     assert.ok(file.includes('"highlight.set"'), "in the review file's events");
     await shell.evaluate(({ ws, id }) => window.key.tabAction("open-content", { section: "review", workspaceId: ws, entityId: id, title: "Movement review (smoke)" }), { ws: ws.id, id: reviewId });
     await shell.getByRole("heading", { name: "Movement review (smoke)" }).waitFor();

@@ -49,6 +49,24 @@ mod tests {
             assert!(run("review.rob.tools", json!({})).as_array().unwrap().iter().any(|t| t["id"] == "rob2"));
             let missing = reply("review.get", json!({"reviewId":"missing"}));
             assert_eq!(missing["ok"], false);
+            // An analysis reads its extraction database through the host's window
+            // (`library.databases.window`): a rollup over arms (sub-rows) feeds it.
+            let extraction = run("review.extraction.create", json!({"reviewId":review,"title":"Arms","fields":[
+                {"id":"events","label":"Events","kind":"number"},{"id":"n","label":"Participants","kind":"number"},{"id":"pooled","label":"Pooled","kind":"checkbox"}]}))["databaseId"].as_str().unwrap().to_string();
+            let rollup = |id: &str, field: &str| json!({"type":"addColumn","column":{"id": id, "name": id, "type": "rollup", "config": {"relation": "$subitems", "field": field, "fn": "sum"}}});
+            let ops = json!([rollup("e", "events"), rollup("total", "n"),
+                {"type":"addRow","rowId":"s1","rank":"A","cells":{"study":"Study 1","pooled":true}},
+                {"type":"addRow","rowId":"s1a","rank":"B","parentId":"s1","cells":{"events":3,"n":20}},
+                {"type":"addRow","rowId":"s1b","rank":"C","parentId":"s1","cells":{"events":5,"n":30}}]);
+            legacy("store_database_apply_as", json!({"id": extraction, "ops": ops, "actor": "ann"}));
+            run("review.analysis.save", json!({"reviewId":review,"analysis":{"id":"a1","label":"Arms","database":extraction,"mapping":{"columns":{"e1":"e","n1":"total"},"filter":["pooled",true]}}}));
+            let input = run("review.analysis.input", json!({"reviewId":review,"analysisId":"a1"}));
+            assert_eq!((input["studies"][0]["e1"].as_f64(), input["studies"][0]["n1"].as_f64()), (Some(8.0), Some(50.0)), "{input}");
+            // A finished R or Python run is announced through `library.events.emit` (only the
+            // review's own events go through it).
+            let events = crate::backend::seams::library_events();
+            assert!(events("emit", &json!({"event": "review-analysis-finished", "data": {"reviewId": review, "analysisId": "a1", "runner": "r", "ok": true}})).is_ok());
+            assert!(events("emit", &json!({"event": "library-changed", "data": {}})).is_err());
         });
     }
 }
