@@ -1251,6 +1251,36 @@ Notes:
 - Results move with machine load. Earlier runs, with other builds running, gave cold start up to 4.3 s, .bib link at 14–52 entries/s and keyword p50 at 921 ms.
 - Next: a full-size run (`--size 50k`, no `--quick`) on the merged build.
 
+### Fixes on `wave/perf-ui`, 2026-12-04
+
+Database scroll, bulk lookup and renderer memory. Indexing and the layout helper belong to `wave/perf-indexing` and were not touched. Re-run with `--size 10k --quick --only database,openKinds,pdf,lookup,idle --heap`. Indexing ran during the run.
+
+| Item | Before | After | Commits |
+| --- | --- | --- | --- |
+| Database scroll p95, 3,000 rows (suite) | 53 ms | 40.8–41.8 ms | fdd71375, d54a52fb |
+| Database scroll p95, probe without indexing (`scripts/perf-database-scroll.cjs`) | 3k rows: 42 ms | 3k rows: 26–28 ms; 50k rows: 28.3 ms; 120 px steps: 23 ms | fdd71375 |
+| Bulk lookup per item | 216 ms | 6 ms (200 items in 1.2 s) | c509cd75 |
+| Shell renderer footprint, after closing tabs and 30 s idle | 121 → 230 MiB | 125 → 201 MiB | 96e225ff |
+| Shell renderer DOM nodes / JS listeners, after vs before | 2,828 / 1,625 vs 2,271 / 738 | 2,573 / 1,245 vs 2,271 / 738 | 96e225ff |
+| Leftover about:blank web renderer | stays open | closed after 60 s idle | 96e225ff |
+
+What changed:
+
+- Database: a scroll inside the rows already loaded no longer redraws the page. Rows are memoised and keep stable objects. Number formats are cached. Relation chips find their ends through an index. Checkboxes are plain until hovered.
+- Lookup: a lookup the person starts runs at interactive class and priority. It asks OpenAlex for 50 works per request (by OpenAlex id, then by DOI) and fetches the next batch while the current one is written. Background lookups wait while it runs.
+- Memory: closed DOCX and PPTX tabs were kept alive by screen-resolution listeners and by the automation registry (`__keyDocx`, `__keyDeck`). Both now let go. The relation map cache (24) and the library match cache (5,000) have limits. The spelling worker closes after 60 s idle.
+- The suite takes `--only` and `--heap` (renderer heap, DOM and listener counts, detached nodes, heaviest objects; `--heap-dir` keeps the snapshots). 9a0f703c.
+
+Still open:
+
+- `idle.rssGrowthPct` is 126% and `pdf.memoryAfterCloseRatio` 1.56. Most of it is two layout helpers (504 → 695 and 741 MiB), which is `wave/perf-indexing`'s area. Without them, footprint grew 366 → 528 MiB (44%).
+- The shell renderer is still 61% over its start after idle. 273 detached DOM nodes remain after closing tabs. GPU grew 75 → 108 MiB. The office host (42 MiB) stays after its documents close.
+- Each new database row costs about 15 ms of style work per frame, because the app loads about 11,900 CSS selectors. Fewer global rules would help every view.
+- Seeding 50,000 database rows through `store_database_apply` took 378 s.
+- Unrelated: `the_kernel_refuses_metadata_actions_while_it_is_off` fails because `org.key.agent/manifest.json` has no `mutates` field.
+
+Tests: key-store and key-metadata lookups tests (`asked_lookups_go_to_openalex_fifty_at_a_time_at_interactive_priority`), `database-client.test.ts`, the library plugin tests, the office canvas and notes tests, and the typecheck.
+
 ## Decisions on record
 
 - 2026-12-04: every action is exposed to API/MCP/CLI by default; plugins may opt out per action; first-party plugins expose everything; sealed or permission-changing actions ask the person.
