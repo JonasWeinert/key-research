@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { withKeys } from "../../../apps/key-office/apps/key/src/renderer/contributions/shortcuts";
 import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { bridge } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 import { shellContext, toast } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
@@ -61,7 +62,7 @@ export function WebSaveButton({ viewId, url, loading, doi }: { viewId: string; u
       </button>
     );
   return (
-    <button type="button" className="key-web-save" title="Save a copy of this page itself to your library, to read, highlight and cite even if it changes or goes away (⌘D)" disabled={busy || loading} aria-busy={busy || undefined} onClick={() => void save()}>
+    <button type="button" className="key-web-save" title={withKeys("Save a copy of this page itself to your library, to read, highlight and cite even if it changes or goes away", "Mod+d")} disabled={busy || loading} aria-busy={busy || undefined} onClick={() => void save()}>
       <Icon name="bookmark" size={12} />
       <span>{busy ? "Saving…" : "Save to library"}</span>
     </button>
