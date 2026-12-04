@@ -32,6 +32,19 @@ function fixture() {
 async function settled() { await new Promise(resolve => setTimeout(resolve, 0)); }
 
 describe("database client", () => {
+  it("does not redraw views for a scroll inside the windows it holds", async () => {
+    const { client } = fixture();
+    client.setViewport({}, 0, 40);
+    await client.open();
+    await settled();
+    const redraws = vi.fn();
+    client.subscribe(redraws);
+    for (let offset = 1; offset < 120; offset += 7) client.setViewport({}, offset, 40);
+    expect(redraws).not.toHaveBeenCalled();
+    // Another view is something to show.
+    client.setViewport({ sorts: [{ column: "title", descending: true }] }, 0, 40);
+    expect(redraws).toHaveBeenCalled();
+  });
   it("passes each typed command and its workspace to the host", async () => {
     const calls: unknown[][] = [];
     const invoke: Invoke = async <T>(command: string, args?: Record<string, unknown>, workspaceId?: string) => {

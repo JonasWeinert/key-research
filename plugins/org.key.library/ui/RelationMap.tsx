@@ -67,6 +67,8 @@ function load(invoke: Invoke, workspaceId: string, center: MapCenter, cap: numbe
     const answer = libraryAction("library.relation.map", { workspaceId, kind, id: center.id, limit: cap });
     answer.catch(() => cache.delete(key));
     cache.set(key, answer);
+    // Re-centring back stays instant for the last few maps; older ones are let go.
+    while (cache.size > 24) cache.delete(cache.keys().next().value!);
   }
   return cache.get(key)!;
 }

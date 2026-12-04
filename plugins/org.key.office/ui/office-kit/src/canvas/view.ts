@@ -215,7 +215,7 @@ export class CanvasView {
         stats: () => ({ ...this.store.stats, waiting: this.store.waiting, tiles: this.store.entries.size, bytes: this.store.residentBytes, budget: this.store.budget, ...this.store.working, pages: this.pageEls.size, thumbs: this.thumbs.size, zoom: this.zoom }),
       }),
     );
-    matchMedia(`(resolution: ${this.dpr}dppx)`).addEventListener?.("change", this.onDprChange, { once: true });
+    this.watchDpr();
     this.schedule();
   }
 
@@ -417,6 +417,8 @@ export class CanvasView {
     this.sink.destroy();
     this.rulers.destroy();
     this.caret.destroy();
+    this.dprQuery?.removeEventListener?.("change", this.onDprChange);
+    this.dprQuery = null;
     this.editor.setViewport(null);
     this.editor.setFocusHandler(null);
     clearTimeout(this.hoverTimer);
@@ -1112,8 +1114,17 @@ export class CanvasView {
     this.dpr = devicePixelRatio;
     this.dirty.layout = true;
     this.schedule();
-    matchMedia(`(resolution: ${this.dpr}dppx)`).addEventListener?.("change", this.onDprChange, { once: true });
+    this.watchDpr();
   };
+
+  /** Redraws when the window moves to a screen of another resolution; let go in destroy (a
+   *  media query's listener would keep a closed document's canvas alive). */
+  private dprQuery: MediaQueryList | null = null;
+  private watchDpr(): void {
+    this.dprQuery?.removeEventListener?.("change", this.onDprChange);
+    this.dprQuery = typeof matchMedia === "function" ? matchMedia(`(resolution: ${this.dpr}dppx)`) : null;
+    this.dprQuery?.addEventListener?.("change", this.onDprChange, { once: true });
+  }
 
   /** ⌘-scroll and pinch (ctrl+wheel in Chromium) zoom: scaled at once on the compositor, laid out when it settles. */
   private onWheel = (e: WheelEvent) => {

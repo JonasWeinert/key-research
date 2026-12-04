@@ -146,7 +146,15 @@ pub struct Lookups {
     asked: Arc<AtomicBool>,
     last_backfill: Arc<Mutex<Option<Instant>>>,
     started: Instant,
+    /// Sources the person asked to look up (`store_enrich`): foreground work, looked up at once
+    /// on a thread of their own at interactive class, a batch of `ASKED_BATCH` per request.
+    asked_ids: Arc<Mutex<std::collections::VecDeque<String>>>,
+    asked_worker: Arc<AtomicBool>,
 }
+
+/// Sources per batched request of a lookup the person asked for (OpenAlex takes up to 50
+/// values in one `doi:` or `openalex:` filter).
+const ASKED_BATCH: usize = 50;
 
 /// This workspace's own lookups choice (Workspace Settings › Library, the host's
 /// `settings.workspace` meta): None follows the app.
@@ -172,6 +180,8 @@ impl Lookups {
             asked: Default::default(),
             last_backfill: Default::default(),
             started: Instant::now(),
+            asked_ids: Default::default(),
+            asked_worker: Default::default(),
         }
     }
 
@@ -225,6 +235,97 @@ impl Lookups {
             let run = self.clone();
             thread::Builder::new().name("key-openalex".into()).spawn(move || drop(run.run())).ok();
         }
+    }
+
+    /// The person asked for these lookups (Enrich, Update metadata on a selection): they are
+    /// foreground work, so they run at once at interactive class on their own thread, not on
+    /// the background job's pace or ledger slot. Batches of 50 go to OpenAlex in one request
+    /// each, and the next batch is fetched while this one's results are written.
+    pub fn ask(&self, ids: &[String]) {
+        if self.stopped() || ids.is_empty() {
+            return;
+        }
+        self.asked_ids.lock().unwrap_or_else(|e| e.into_inner()).extend(ids.iter().cloned());
+        if self.asked_worker.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        let run = self.clone();
+        if thread::Builder::new().name("key-openalex-asked".into()).spawn(move || run.run_asked()).is_err() {
+            // No thread: the background job takes them (they are `requested`, so first).
+            self.asked_worker.store(false, Ordering::SeqCst);
+            self.wake();
+        }
+    }
+
+    /// Whether lookups the person asked for wait or run.
+    fn asked_pending(&self) -> bool {
+        self.asked_worker.load(Ordering::SeqCst) || !self.asked_ids.lock().map(|q| q.is_empty()).unwrap_or(true)
+    }
+
+    fn take_asked(&self, n: usize) -> Vec<String> {
+        let mut queue = self.asked_ids.lock().unwrap_or_else(|e| e.into_inner());
+        let n = n.min(queue.len());
+        queue.drain(..n).collect()
+    }
+
+    fn run_asked(&self) {
+        key_store::priority::set_thread_class(key_store::priority::Class::Interactive);
+        loop {
+            with_priority(Priority::Interactive, || self.look_up_asked());
+            self.asked_worker.store(false, Ordering::SeqCst);
+            // Asked again while the last batch was written: go on (unless another thread did).
+            let empty = self.asked_ids.lock().map(|q| q.is_empty()).unwrap_or(true);
+            if empty || self.stopped() || self.asked_worker.swap(true, Ordering::SeqCst) {
+                break;
+            }
+        }
+        // What is left (failed, retried later) is the background job's again.
+        self.wake();
+    }
+
+    /// The next batch of asked sources with what one request found for them. None once the
+    /// queue is empty.
+    fn next_asked(&self, options: &Options) -> Option<(Vec<EnrichJob>, std::collections::HashMap<String, Json>)> {
+        let ids = self.take_asked(ASKED_BATCH);
+        if ids.is_empty() {
+            return None;
+        }
+        let jobs = self.store.enrichment_jobs(&ids).unwrap_or_default();
+        let found = batch_works(&jobs, options);
+        Some((jobs, found))
+    }
+
+    fn look_up_asked(&self) {
+        let options = self.options();
+        thread::scope(|scope| {
+            let mut current = self.next_asked(&options);
+            while let Some((jobs, mut found)) = current {
+                if self.stopped() {
+                    break;
+                }
+                // Pipelined: the next batch's request runs while this one is written.
+                let next = scope.spawn(|| {
+                    key_store::priority::set_thread_class(key_store::priority::Class::Interactive);
+                    with_priority(Priority::Interactive, || self.next_asked(&options))
+                });
+                for job in &jobs {
+                    if self.stopped() {
+                        break;
+                    }
+                    let result = match found.remove(&job.id) {
+                        Some(work) => enrich_found(&self.store, job, work, &options),
+                        // Not in the batch (no identifier, or another reading of it): the
+                        // single lookup, by every identifier and then by title.
+                        None => enrich(&self.store, job, &options),
+                    };
+                    settle(&self.store, job, result);
+                }
+                if !jobs.is_empty() {
+                    self.seams.library_changed();
+                }
+                current = next.join().ok().flatten();
+            }
+        });
     }
 
     /// Sources open in a view are looked up first.
@@ -284,6 +385,10 @@ impl Lookups {
             if self.stopped() || begun.elapsed() >= RUN_BUDGET {
                 return SOON;
             }
+            // The person's own lookups run on their thread; this run comes back after them.
+            if self.asked_pending() {
+                return SOON;
+            }
             key_store::priority::yield_if_needed();
             let options = self.options();
             let focus = self.focus.lock().map(|f| f.clone()).unwrap_or_default();
@@ -298,15 +403,7 @@ impl Lookups {
                     let result = with_deadline(run_deadline(begun), || self.seams.background(|| enrich(store, &job, &options)));
                     // Open library views refresh (throttled) as lookups fill sources in.
                     self.seams.library_changed();
-                    if let Err(fail) = result {
-                        let (status, retry) = match &fail {
-                            Fail::NotFound | Fail::Unlisted { .. } => ("not_found", None),
-                            // Busy: back off 1, 2, 4 … minutes, then give up until asked again.
-                            _ if job.attempts + 1 < ATTEMPTS => ("failed", Some(key_store::now_ms() + 60_000 * (1 << job.attempts.clamp(0, 10)))),
-                            _ => ("failed", None),
-                        };
-                        let _ = store.enrichment_failed(&job.id, status, &fail.message(), retry);
-                    }
+                    settle(store, &job, result);
                 }
                 Ok(None) | Err(_) => {
                     // Background lookups waiting: come back once the pace allows the next.
@@ -746,6 +843,72 @@ fn crossref_search(title: &str, options: &Options) -> Result<Vec<Json>, Fail> {
 /// Looks one source up and stores what OpenAlex knows, then the details of what it cites.
 /// An added PDF identified as a work the library holds without a file joins that source;
 /// its file-name title gives way to the work's.
+/// A lookup's outcome on the source: a failure is recorded, busy ones tried again later.
+fn settle(store: &Store, job: &EnrichJob, result: Result<(), Fail>) {
+    if let Err(fail) = result {
+        let (status, retry) = match &fail {
+            Fail::NotFound | Fail::Unlisted { .. } => ("not_found", None),
+            // Busy: back off 1, 2, 4 … minutes, then give up until asked again.
+            _ if job.attempts + 1 < ATTEMPTS => ("failed", Some(key_store::now_ms() + 60_000 * (1 << job.attempts.clamp(0, 10)))),
+            _ => ("failed", None),
+        };
+        let _ = store.enrichment_failed(&job.id, status, &fail.message(), retry);
+    }
+}
+
+/// Whether a value can go in a `|`-joined OpenAlex filter.
+fn batch_value(id: &str) -> bool {
+    !id.is_empty() && !id.contains(['|', ',', '&'])
+}
+
+/// One request per filter for a batch of sources: their works by OpenAlex id, then by DOI,
+/// keyed by source. A source missing here is looked up on its own (`enrich`).
+pub(crate) fn batch_works(jobs: &[EnrichJob], options: &Options) -> std::collections::HashMap<String, Json> {
+    let mut out = std::collections::HashMap::new();
+    let short = |v: &Json| v["id"].as_str().map(|id| id.rsplit('/').next().unwrap_or("").to_string()).unwrap_or_default();
+    let by_id: Vec<(&EnrichJob, String)> = jobs.iter().filter_map(|j| j.openalex_id.as_deref().filter(|w| w.starts_with('W') && batch_value(w)).map(|w| (j, w.to_string()))).collect();
+    if !by_id.is_empty() {
+        let mut ids: Vec<&str> = by_id.iter().map(|(_, w)| w.as_str()).collect();
+        ids.sort_unstable();
+        ids.dedup();
+        let filter = format!("openalex:{}", ids.join("|"));
+        if let Ok(page) = get("works", &[("filter", &filter), ("per-page", "50"), ("select", WORK_FIELDS)], options) {
+            for work in page["results"].as_array().into_iter().flatten() {
+                let w = short(work);
+                for (job, _) in by_id.iter().filter(|(_, id)| *id == w) {
+                    out.insert(job.id.clone(), work.clone());
+                }
+            }
+        }
+    }
+    let by_doi: Vec<(&EnrichJob, String)> = jobs
+        .iter()
+        .filter(|j| !out.contains_key(&j.id))
+        .filter_map(|j| j.doi.as_deref().map(bare_doi).map(|d| d.to_ascii_lowercase()).filter(|d| d.starts_with("10.") && batch_value(d)).map(|d| (j, d)))
+        .collect();
+    if !by_doi.is_empty() {
+        let mut dois: Vec<&str> = by_doi.iter().map(|(_, d)| d.as_str()).collect();
+        dois.sort_unstable();
+        dois.dedup();
+        let filter = format!("doi:{}", dois.join("|"));
+        if let Ok(page) = get("works", &[("filter", &filter), ("per-page", "50"), ("select", WORK_FIELDS)], options) {
+            for work in page["results"].as_array().into_iter().flatten() {
+                let Some(doi) = work["doi"].as_str().map(bare_doi).map(|d| d.to_ascii_lowercase()) else { continue };
+                for (job, _) in by_doi.iter().filter(|(_, d)| *d == doi) {
+                    out.insert(job.id.clone(), work.clone());
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Stores a work a batched request found for the source (as `enrich` does once it has it).
+pub(crate) fn enrich_found(store: &Store, job: &EnrichJob, work: Json, options: &Options) -> Result<(), Fail> {
+    let source = store.source(&job.id).map_err(Fail::Error)?;
+    store_work(store, job, source.as_ref(), work, None, options)
+}
+
 pub fn enrich(store: &Store, job: &EnrichJob, options: &Options) -> Result<(), Fail> {
     let record = store.identification(&job.id).map_err(Fail::Error)?;
     let source = store.source(&job.id).map_err(Fail::Error)?;
@@ -769,10 +932,15 @@ pub fn enrich(store: &Store, job: &EnrichJob, options: &Options) -> Result<(), F
         }
         found => found?,
     };
+    store_work(store, job, source.as_ref(), work, score, options)
+}
+
+/// Stores the work found for a source, then the details of what it cites.
+fn store_work(store: &Store, job: &EnrichJob, source: Option<&key_store::Source>, work: Json, score: Option<(f64, &'static str)>, options: &Options) -> Result<(), Fail> {
     let work_id = work["id"].as_str().map(|w| w.rsplit('/').next().unwrap_or("").to_string());
     let work_doi = work["doi"].as_str().map(bare_doi);
     let mut id = job.id.clone();
-    if source.as_ref().is_some_and(|s| s.file_path().is_some()) {
+    if source.is_some_and(|s| s.file_path().is_some()) {
         if let Some(reference) = store.file_less_source_for(&job.id, work_id.as_deref(), work_doi.as_deref()).map_err(Fail::Error)? {
             store.adopt_file(&reference, &job.id).map_err(Fail::Error)?;
             id = reference;
@@ -862,7 +1030,8 @@ pub fn dispatch(openalex: &Lookups, command: &str, args: &Json) -> Option<Result
         // "Enrich" on a source or a selection.
         "store_enrich" => arg::<Vec<String>>(args, "ids").and_then(|ids| {
             let count = store.request_enrichment(&ids)?;
-            openalex.wake();
+            // The person asked: foreground work, at once (a run of the job picks up the rest).
+            openalex.ask(&ids);
             json_output(count)
         }),
         "store_enrich_options" => (|| {
@@ -1073,6 +1242,48 @@ mod tests {
     /// The usage counts are one per process; these tests take turns.
     static USAGE_TESTS: Mutex<()> = Mutex::new(());
 
+    /// The fixtures setting and the OpenAlex transport are one per process; these tests take turns.
+    static OPENALEX_ROUTE: Mutex<()> = Mutex::new(());
+
+    /// A lookup the person asked for is foreground work: it runs at once on its own thread at
+    /// interactive priority, 50 DOIs to a request, and every source is filled in.
+    #[test]
+    fn asked_lookups_go_to_openalex_fifty_at_a_time_at_interactive_priority() {
+        let _turn = OPENALEX_ROUTE.lock().unwrap_or_else(|e| e.into_inner());
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let calls: Arc<Mutex<Vec<(String, usize, bool)>>> = Default::default();
+        let record = calls.clone();
+        set_transport(Some(Arc::new(move |_method: &str, args: &Json| {
+            let filter = args["params"].as_array().into_iter().flatten().find(|p| p[0] == "filter").and_then(|p| p[1].as_str()).unwrap_or("").to_string();
+            let dois: Vec<String> = filter.strip_prefix("doi:").map(|d| d.split('|').map(String::from).collect()).unwrap_or_default();
+            record.lock().unwrap().push((args["path"].as_str().unwrap_or("").to_string(), dois.len(), interactive()));
+            let results: Vec<Json> = dois
+                .iter()
+                .map(|d| json!({"id": format!("https://openalex.org/W{}", d.rsplit('.').next().unwrap()), "doi": format!("https://doi.org/{d}"), "display_name": format!("Work {d}"), "publication_year": 2001}))
+                .collect();
+            Ok(json!({"status": 200, "body": json!({"results": results}).to_string()}))
+        })));
+        let ids: Vec<String> = (0..120)
+            .map(|i| store.insert_source(input(json!({"kind": "reference", "title": format!("Untitled {i}"), "doi": format!("10.5555/t.{i}")}))).unwrap().id)
+            .collect();
+        store.request_enrichment(&ids).unwrap();
+        let lookups = Lookups::start(store.clone(), Seams::default());
+        let begun = Instant::now();
+        lookups.ask(&ids);
+        while lookups.asked_pending() && begun.elapsed() < Duration::from_secs(20) {
+            thread::sleep(Duration::from_millis(10));
+        }
+        set_transport(None);
+        for id in &ids {
+            let source = store.source(id).unwrap().unwrap();
+            assert!(source.field("openalexId").is_some_and(|w| w.starts_with('W')), "{id} looked up");
+        }
+        let calls = calls.lock().unwrap();
+        assert_eq!(calls.iter().map(|c| c.1).collect::<Vec<_>>(), [50, 50, 20], "one request per 50 DOIs");
+        assert!(calls.iter().all(|(path, _, interactive)| path == "works" && *interactive), "{calls:?}");
+    }
+
     /// The scheduler's job: a run with nothing to look up answers at once with the idle pace;
     /// a wake asks the scheduler once (until the run starts), and one during a run makes the
     /// run answer the shortest pace.
@@ -1210,6 +1421,7 @@ mod tests {
     /// Title searches and the joining of a reference, from recorded responses.
     #[test]
     fn an_added_pdf_found_by_title_takes_the_works_metadata_and_joins_its_reference() {
+        let _turn = OPENALEX_ROUTE.lock().unwrap_or_else(|e| e.into_inner());
         let dir = tempfile::tempdir().unwrap();
         let fixtures = dir.path().join("fixtures");
         std::fs::create_dir_all(&fixtures).unwrap();

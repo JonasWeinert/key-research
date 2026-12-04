@@ -60,8 +60,17 @@ export function formatDatabaseNumber(value: number, config: unknown, locale?: st
   const options: Intl.NumberFormatOptions = { maximumFractionDigits: decimals ?? 20, ...(decimals !== undefined ? { minimumFractionDigits: decimals } : {}) };
   if (format === "percent") options.style = "percent";
   if (format === "currency" && typeof settings.currency === "string" && /^[A-Za-z]{3}$/.test(settings.currency)) { options.style = "currency"; options.currency = settings.currency.toUpperCase(); }
-  try { return new Intl.NumberFormat(locale, options).format(value); } catch { return String(value); }
+  const key = `${locale ?? ""}|${JSON.stringify(options)}`;
+  let formatter = numberFormats.get(key);
+  if (!formatter) {
+    try { formatter = new Intl.NumberFormat(locale, options); } catch { return String(value); }
+    // A table shows a handful of formats; building one per cell made scrolling slow.
+    if (numberFormats.size > 64) numberFormats.clear();
+    numberFormats.set(key, formatter);
+  }
+  return formatter.format(value);
 }
+const numberFormats = new Map<string, Intl.NumberFormat>();
 /** Date-only values are civil dates, not UTC instants; retain their calendar day. */
 export function formatDatabaseDate(value: string, locale?: string): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);

@@ -65,3 +65,36 @@ export function Checkbox({
     </motion.button>
   );
 }
+
+/** The same checkbox for long lists (table cells): plain markup until the pointer
+ *  reaches it, then the animated one (keyboard focus keeps the plain one, so focus stays). A row scrolled into view costs no animation setup. */
+export function ListCheckbox(props: Parameters<typeof Checkbox>[0]) {
+  const [live, setLive] = React.useState(false);
+  if (live) return <Checkbox {...props} />;
+  const { checked, indeterminate = false, onChange, label, disabled = false, tabIndex } = props;
+  const show = checked || indeterminate;
+  return (
+    <button
+      type="button"
+      role="checkbox"
+      disabled={disabled}
+      tabIndex={tabIndex}
+      className="key-motion-checkbox"
+      aria-label={label}
+      aria-checked={indeterminate ? "mixed" : checked}
+      data-state={show ? "checked" : "unchecked"}
+      onPointerEnter={() => setLive(true)}
+      onClick={(e) => {
+        e.stopPropagation();
+        setLive(true);
+        onChange(!checked);
+      }}
+    >
+      {show && (
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d={indeterminate ? "M6 12h12" : "M5 13l4 4L19 7"} />
+        </svg>
+      )}
+    </button>
+  );
+}

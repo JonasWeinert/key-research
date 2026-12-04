@@ -255,6 +255,32 @@ impl Store {
         .map_err(e)
     }
 
+    /// The lookups of these sources that still wait for one the person asked for
+    /// (`requested`), in the order given. Bulk lookups read them a batch at a time.
+    pub fn enrichment_jobs(&self, ids: &[String]) -> Result<Vec<EnrichJob>> {
+        if ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let db = self.read()?;
+        let list = serde_json::to_string(ids).map_err(e)?;
+        let mut statement = db
+            .prepare_cached(
+                "SELECT s.id, s.doi, s.pmid, s.openalex_id, s.title, s.year, s.enrich_attempts FROM json_each(?1) j
+                 JOIN sources s ON s.id = j.value
+                 WHERE s.trashed_at IS NULL AND s.enrich_status = 'requested' ORDER BY j.key",
+            )
+            .map_err(e)?;
+        let mut seen = std::collections::HashSet::new();
+        let jobs = statement
+            .query_map([list], |r| {
+                Ok(EnrichJob { id: r.get(0)?, doi: r.get(1)?, pmid: r.get(2)?, openalex_id: r.get(3)?, title: r.get(4)?, year: r.get(5)?, attempts: r.get(6)? })
+            })
+            .map_err(e)?
+            .collect::<std::result::Result<Vec<_>, _>>()
+            .map_err(e)?;
+        Ok(jobs.into_iter().filter(|job| seen.insert(job.id.clone())).collect())
+    }
+
     /// "Enrich": looks these sources up next, whether or not automatic enrichment is on.
     pub fn request_enrichment(&self, ids: &[String]) -> Result<usize> {
         // Thousands of ids at once: small transactions, with a user's edit let in between.

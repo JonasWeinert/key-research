@@ -13,6 +13,8 @@
 //
 // --quick: fewer files (PDFs, linked files, .bib and Zotero items), shorter idle, fewer
 //   repeats; the library keeps its full source count.
+// --only a,b: run only these flows (seeding and the warm start always run; skipped flows are
+//   left out of the budgets). Without the indexing flow, the warm start still resumes indexing.
 // --hosts dir: a folder with key-desktop-host, key-kernel-host, key-plugin-host (and
 //   key-office-host) to run, e.g. target/backend/release. Default: target/backend/release when
 //   it has them, else what the app finds itself (debug). KEY_*_EXECUTABLE still win.
@@ -34,6 +36,7 @@ const flag = (name) => argv.includes(name);
 const opt = (name, fallback) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : fallback);
 const SIZE = opt("--size", "10k");
 const QUICK = flag("--quick");
+const ONLY = opt("--only", "") ? new Set(opt("--only", "").split(",").map((x) => x.trim()).concat(["seed", "warmStart"])) : null;
 const N = SIZES[SIZE];
 if (!N) throw Error(`--size must be one of ${Object.keys(SIZES).join(", ")}`);
 const K = N / 10000; // 1, 2.5, 5
@@ -206,6 +209,62 @@ async function markScroller(page, root) {
   }, root);
 }
 
+/** --heap: the shell renderer's JS heap after a GC, its DOM and listener counts, the listeners on
+ *  window and document, detached DOM nodes (a closed view something still holds) and its
+ *  heaviest kinds of object (a heap snapshot summed by constructor). --heap-dir saves the
+ *  snapshots for a closer look in DevTools. */
+async function heapSummary(app, shell) {
+  const cdp = await app.context().newCDPSession(shell);
+  try {
+    await cdp.send("HeapProfiler.enable");
+    await cdp.send("HeapProfiler.collectGarbage");
+    const usage = await cdp.send("Runtime.getHeapUsage");
+    const counters = await cdp.send("Memory.getDOMCounters").catch(() => null);
+    // Listeners on window and document by type (listeners that outlive their view pile up here).
+    const globalListeners = {};
+    for (const expr of ["window", "document", "document.body", "document.documentElement"]) {
+      const { result: obj } = await cdp.send("Runtime.evaluate", { expression: expr });
+      const { listeners } = await cdp.send("DOMDebugger.getEventListeners", { objectId: obj.objectId }).catch(() => ({ listeners: [] }));
+      const by = {};
+      for (const l of listeners) by[l.type] = (by[l.type] ?? 0) + 1;
+      globalListeners[expr] = by;
+    }
+    const workers = await cdp.send("Target.getTargets").then((t) => t.targetInfos.filter((x) => /worker/.test(x.type)).map((x) => `${x.type}:${x.url.split("/").pop()}`)).catch(() => null);
+    const dom = await shell.evaluate(() => ({ nodes: document.getElementsByTagName("*").length, listeners: null }));
+    let chunks = "";
+    const onChunk = (e) => (chunks += e.chunk);
+    cdp.on("HeapProfiler.addHeapSnapshotChunk", onChunk);
+    await cdp.send("HeapProfiler.takeHeapSnapshot", { reportProgress: false });
+    cdp.off("HeapProfiler.addHeapSnapshotChunk", onChunk);
+    if (opt("--heap-dir", "")) await writeFile(path.join(opt("--heap-dir", ""), `shell-${Date.now()}.heapsnapshot`), chunks);
+    const snap = JSON.parse(chunks);
+    chunks = "";
+    const f = snap.snapshot.meta.node_fields;
+    const types = snap.snapshot.meta.node_types[0];
+    const [iType, iName, iSize, iDetached] = [f.indexOf("type"), f.indexOf("name"), f.indexOf("self_size"), f.indexOf("detachedness")];
+    const by = new Map();
+    let detached = 0;
+    for (let i = 0; i < snap.nodes.length; i += f.length) {
+      const type = types[snap.nodes[i + iType]];
+      if (type === "hidden" || type === "synthetic") continue;
+      const name = type === "object" || type === "native" || type === "closure" ? snap.strings[snap.nodes[i + iName]] : `(${type})`;
+      // DOM nodes no page shows that something still holds (a closed view's).
+      if (type === "native" && (iDetached >= 0 ? snap.nodes[i + iDetached] === 2 : name.startsWith("Detached "))) detached++;
+      const key = name.length > 60 ? name.slice(0, 60) : name;
+      const e = by.get(key) ?? { count: 0, bytes: 0 };
+      e.count++;
+      e.bytes += snap.nodes[i + iSize];
+      by.set(key, e);
+    }
+    const top = [...by.entries()].sort((a, b) => b[1].bytes - a[1].bytes).slice(0, 25).map(([name, e]) => ({ name, count: e.count, kib: Math.round(e.bytes / 1024) }));
+    return { counters, workers, globalListeners, usedMiB: Math.round((usage.usedSize / 1048576) * 10) / 10, totalMiB: Math.round((usage.totalSize / 1048576) * 10) / 10, domNodes: dom.nodes, detachedNodes: detached, top };
+  } catch (e) {
+    return { error: String(e?.message ?? e) };
+  } finally {
+    await cdp.detach().catch(() => {});
+  }
+}
+
 async function closeAllTabs(shell) {
   const state = await shell.evaluate(() => window.key.tabs());
   for (const tab of state.tabs) await shell.evaluate((id) => window.key.tabAction("close", { tabId: id }), tab.id).catch(() => {});
@@ -235,6 +294,7 @@ async function closeAllTabs(shell) {
   const zotero = await startMockZotero({ library: zoteroLibrary });
   const env = { KEY_OPENALEX_FIXTURES: openalex, KEY_ZOTERO_PORT: String(zotero.port) };
   const flow = async (name, f) => {
+    if (ONLY && !ONLY.has(name)) return log(`– ${name} (skipped)`);
     log(`▶ ${name}`);
     const t0 = Date.now();
     try {
@@ -367,6 +427,7 @@ async function closeAllTabs(shell) {
     });
     const baseline = await processes(app, mainPid);
     result.stages.beforeFlows = baseline;
+    if (flag("--heap")) result.heapBefore = await heapSummary(app, shell);
 
     // 5. Library list at size: open, scroll, sort, filter, type-to-search; the store calls behind them.
     await flow("library", async () => {
@@ -746,6 +807,7 @@ async function closeAllTabs(shell) {
       log(`idling ${IDLE_MS / 1000}s`);
       await delay(IDLE_MS);
       const cpu = await cpuOver(app, mainPid, QUICK ? 15000 : 30000);
+      if (flag("--heap")) result.heapAfter = await heapSummary(app, shell);
       const after = await processes(app, mainPid);
       result.stages.afterIdle = after;
       const growth = Math.round(((after.totalFootprintMiB - baseline.totalFootprintMiB) / baseline.totalFootprintMiB) * 1000) / 10;
@@ -753,7 +815,16 @@ async function closeAllTabs(shell) {
         const b = baseline.processes.find((x) => x.role === p.role);
         return { role: p.role, beforeMiB: b?.footprintMiB ?? null, afterMiB: p.footprintMiB };
       });
-      return { cpuPct: cpu.totalPct, cpuBy: cpu.processes, footprintBeforeMiB: baseline.totalFootprintMiB, footprintAfterMiB: after.totalFootprintMiB, rssGrowthPct: growth, perRole };
+      let afterPressure;
+      if (flag("--pressure-probe")) {
+        // Experiment: what a critical memory-pressure signal would give back in the shell.
+        const cdp = await app.context().newCDPSession(shell);
+        await cdp.send("Memory.simulatePressureNotification", { level: "critical" }).catch((e) => result.notes.push(`pressure: ${e.message}`));
+        await cdp.detach().catch(() => {});
+        await delay(5000);
+        afterPressure = (await processes(app, mainPid)).processes.map((p) => ({ role: p.role, footprintMiB: p.footprintMiB }));
+      }
+      return { afterPressure, cpuPct: cpu.totalPct, cpuBy: cpu.processes, footprintBeforeMiB: baseline.totalFootprintMiB, footprintAfterMiB: after.totalFootprintMiB, rssGrowthPct: growth, perRole };
     });
     await close(app);
     app = null;
