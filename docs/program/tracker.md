@@ -1297,15 +1297,37 @@ What changed:
 - Memory: closed DOCX and PPTX tabs were kept alive by screen-resolution listeners and by the automation registry (`__keyDocx`, `__keyDeck`). Both now let go. The relation map cache (24) and the library match cache (5,000) have limits. The spelling worker closes after 60 s idle.
 - The suite takes `--only` and `--heap` (renderer heap, DOM and listener counts, detached nodes, heaviest objects; `--heap-dir` keeps the snapshots). 9a0f703c.
 
+Second round, same day. Re-run with `--size 10k --quick --only database,openKinds,pdf,idle --heap --memdump`. Indexing ran during the run.
+
+| Item | Before | After | Commits |
+| --- | --- | --- | --- |
+| Database scroll p95, probe, 3,000 rows | 25.1 ms | 14.7 ms (60 fps; window paces at about 10 ms) | 0b5e2b57, d4a69fda, 5b1837d1 |
+| Database scroll p95, probe, 50,000 rows | 28.3 ms | 14.3–14.9 ms | same |
+| Database scroll p95, suite, 3,000 rows | 40.8 ms | 21.7 ms (indexing running) | same |
+| Database nodes per row | 52 | 38 | 5b1837d1 |
+| Bulk database apply, 50,000 rows with two-way relations, in the app | 378 s | 18.3–18.5 s (about 70% host, the rest IPC) | 910f505d, aa0b3ee1 |
+| The same, store only (release test) | — | 9.9 s | same |
+| Office host after its last document closes | stays (42–50 MiB) | ends after 60 s idle, starts again on demand | 941fb856 |
+| Detached DOM nodes after closing tabs | 273 | 17 | d368aaba |
+| Shell DOM nodes / JS listeners, after vs start | 2,573 / 1,245 vs 2,271 / 738 | 2,299 / 887 vs 2,271 / 738 | d368aaba |
+
+What changed:
+
+- Style work: Blink tests a rule whose last part is `:is(...)` against every element. The build now writes such rules out as one selector per entry, with the same specificity (`css-buckets-plugin.ts`). Removing a row no longer restyles the window: the selection rule no longer uses a library-wide `:has()`, and `* + *` sibling rules became `:where(:not(:first-child))`.
+- Rows draw their hover controls (link button, grip, open) only while the pointer or focus is in the row.
+- Bulk apply: two-way relations are mirrored per batch, so each partner row is read and written once. Links that did not change stay in place. Back-references that only append add just the new links. Statements are cached (128 per connection).
+- The overlay focus fallback held the last focused field of a closed tab, and with it the whole page. It is now a weak reference.
+- The database seeds' formula column had an error; it is `{Year} - 1900` now. The scroll probe times applies on their own.
+- The suite takes `--memdump` (each process's allocators) and `E2E_HOLD_MS` (keep the app open after the run). c1b41948.
+
 Still open:
 
-- `idle.rssGrowthPct` is 126% and `pdf.memoryAfterCloseRatio` 1.56. Most of it is two layout helpers (504 → 695 and 741 MiB), which is `wave/perf-indexing`'s area. Without them, footprint grew 366 → 528 MiB (44%).
-- The shell renderer is still 61% over its start after idle. 273 detached DOM nodes remain after closing tabs. GPU grew 75 → 108 MiB. The office host (42 MiB) stays after its documents close.
-- Each new database row costs about 15 ms of style work per frame, because the app loads about 11,900 CSS selectors. Fewer global rules would help every view.
-- Seeding 50,000 database rows through `store_database_apply` took 378 s.
-- Unrelated: `the_kernel_refuses_metadata_actions_while_it_is_off` fails because `org.key.agent/manifest.json` has no `mutates` field.
+- The shell renderer is 107 → 188 MiB after the PDFs close and 30 s idle. DOM, listeners and detached nodes are back near the start. The rest is malloc (+14 to +24 MiB), V8 (+6 to +7) and Blink GC (+5 to +10), split across openKinds and the PDF reader. It looks like code and caches loaded on first use of each view. A second open and close cycle has not been run to confirm it does not grow again.
+- `idle.rssGrowthPct` (291%) and `pdf.memoryAfterCloseRatio` (2.17) are mostly two layout helpers (758 and 205 MiB after idle). That is `wave/perf-indexing`'s area.
+- `tree_performance_50000_rows` (key-store) fails on and off, also without these changes. It measures RSS.
+- Fixed elsewhere since the first round: the agent manifest's `mutates` field.
 
-Tests: key-store and key-metadata lookups tests (`asked_lookups_go_to_openalex_fifty_at_a_time_at_interactive_priority`), `database-client.test.ts`, the library plugin tests, the office canvas and notes tests, and the typecheck.
+Tests: key-store and key-metadata lookups tests (`asked_lookups_go_to_openalex_fifty_at_a_time_at_interactive_priority`), `database-client.test.ts`, the library plugin tests, the office canvas and notes tests, and the typecheck. Second round: key-store lib tests (385, with `bulk_rows_with_two_way_relations_mirror_every_link`), key-databases, the office plugin tests (`office-host.test.ts`), `css-buckets.test.ts`, the databases UI tests, the library plugin tests, the PDF floating-card and shell-layout tests, and the typecheck.
 
 ## Decisions on record
 
