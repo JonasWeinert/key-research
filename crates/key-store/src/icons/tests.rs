@@ -214,3 +214,36 @@ fn failed_candidates_fall_through_and_a_known_icon_whose_file_is_gone_is_refetch
     let extra = [link(&data, "browser", None, None)];
     assert!(store.capture_source_icon(&icons, &y.id, "https://new.test/", "", &extra, &|_, _| Err("offline".into())).unwrap().is_some());
 }
+
+#[test]
+fn a_sweep_forgets_icons_whose_files_are_gone_and_keeps_those_in_use() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path().join("w")).unwrap();
+    let icons = IconStore::new(dir.path().join("icons"));
+    let red = key_favicons::normalise(&svg("#c00"), Some("image/svg+xml")).unwrap();
+    let blue = key_favicons::normalise(&svg("#00c"), Some("image/svg+xml")).unwrap();
+    icons.put(&red).unwrap();
+    icons.put(&blue).unwrap();
+    let (red_ref, blue_ref) = (IconRef::of(&red), IconRef::of(&blue));
+    let a = source(&store, json!({"title": "A"}));
+    let b = source(&store, json!({"title": "B"}));
+    store.attach_icon(&a.id, &red_ref, Some("red.test")).unwrap();
+    store.attach_icon(&b.id, &blue_ref, Some("blue.test")).unwrap();
+    store.set_owner_icon("site", "blue.test", &blue_ref, Some("blue.test")).unwrap();
+    // An icon row nothing uses any more.
+    let gone = IconRef { hash: "f".repeat(64), tone: "plain".into() };
+    store.set_owner_icon("site", "gone.test", &gone, None).unwrap();
+    store.db().unwrap().execute("DELETE FROM icon_owners WHERE key = 'gone.test'", []).unwrap();
+    // Blue's files were swept by another workspace.
+    for size in [key_favicons::LARGE, key_favicons::SMALL] {
+        std::fs::remove_file(icons.path(&blue.hash, size).unwrap()).unwrap();
+    }
+    assert_eq!(store.icons_in_use().unwrap().len(), 2);
+    let report = store.sweep_icons(&icons, std::time::Duration::from_secs(3600)).unwrap();
+    assert_eq!((report.forgotten, report.unused_rows, report.removed_files), (2, 2, 0));
+    assert_eq!(store.source_icon(&a.id).unwrap(), Some(red_ref.clone()));
+    assert_eq!(store.source_icon(&b.id).unwrap(), None, "the type icon shows; a refresh fetches it again");
+    assert_eq!(store.owner_icon("site", "blue.test").unwrap(), None);
+    assert!(store.source(&b.id).unwrap().unwrap().fields.get("siteIcon").is_none());
+    assert!(icons.contains(&red.hash), "in use, kept");
+}

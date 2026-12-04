@@ -61,6 +61,19 @@ pub(crate) fn decorate(fields: &mut serde_json::Map<String, serde_json::Value>, 
     }
 }
 
+/// What `Store::sweep_icons` did.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct IconSweep {
+    /// Uses of icons whose files were gone (sources, sites, journals, publishers).
+    pub forgotten: usize,
+    /// Icon rows nothing used.
+    pub unused_rows: usize,
+    /// Files removed from the shared store.
+    pub removed_files: usize,
+    pub freed_bytes: u64,
+}
+
 /// One stored icon as the UI needs it: the store file name and how it reads.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct IconRef {
@@ -410,6 +423,38 @@ impl Store {
         let icon = IconRef::of(&icon);
         self.set_owner_icon("site", &site, &icon, Some(&site))?;
         Ok(Some(icon))
+    }
+
+    /// The icons this workspace shows: a source's, a site's, a journal's or a publisher's.
+    pub fn icons_in_use(&self) -> Result<std::collections::HashSet<String>> {
+        let db = self.read()?;
+        let mut statement = db.prepare("SELECT icon FROM source_icons UNION SELECT icon FROM icon_owners").map_err(e)?;
+        let hashes = statement.query_map([], |r| r.get::<_, String>(0)).map_err(e)?.collect::<std::result::Result<_, _>>().map_err(e)?;
+        Ok(hashes)
+    }
+
+    /// Tidies this workspace's icon records and sweeps the shared store (`IconStore::sweep`):
+    /// icon rows nothing uses go, and so do uses of icons whose files are gone (swept by another
+    /// workspace, or deleted), so the type icon shows and the next save or refresh fetches the
+    /// icon again. Then this workspace's icons are marked as in use and icons no workspace has
+    /// marked for `unused_for` are removed.
+    pub fn sweep_icons(&self, icons: &IconStore, unused_for: std::time::Duration) -> Result<IconSweep> {
+        let mut report = IconSweep::default();
+        let missing: Vec<String> = self.icons_in_use()?.into_iter().filter(|hash| !icons.contains(hash)).collect();
+        {
+            let db = self.db()?;
+            for hash in &missing {
+                report.forgotten += db.execute("DELETE FROM source_icons WHERE icon = ?1", [hash]).map_err(e)?;
+                report.forgotten += db.execute("DELETE FROM icon_owners WHERE icon = ?1", [hash]).map_err(e)?;
+            }
+            report.unused_rows = db
+                .execute("DELETE FROM icons WHERE hash NOT IN (SELECT icon FROM source_icons UNION SELECT icon FROM icon_owners)", [])
+                .map_err(e)?;
+        }
+        let swept = icons.sweep(&self.icons_in_use()?, unused_for);
+        report.removed_files = swept.removed_files;
+        report.freed_bytes = swept.freed_bytes;
+        Ok(report)
     }
 
     /// For a saved page: finds (or reuses) the site's icon and attaches it to the source.

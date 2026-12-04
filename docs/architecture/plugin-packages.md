@@ -861,7 +861,7 @@ OpenAlex requests through `metadata.openalex` are refused. Sources keep their fi
 and icons; the source page shows the notice without Dismiss and no OpenAlex row when nothing was
 found. On again, main re-sends the options and the jobs are back on the ledger.
 
-Background work is the kernel scheduler's (the follow-up): two manifest jobs, both `grace: "none"`
+Background work is the kernel scheduler's (the follow-up): manifest jobs, all `grace: "none"`
 so they keep the old threads' timing. `lookups` (`metadata.lookups.run`, every 30 s) looks sources
 up one at a time for up to 15 seconds a run and answers its own pace (`nextRunInMs`): a second
 while more waits or something asked meanwhile, four seconds while older PDFs wait, else 30; a run
@@ -872,8 +872,12 @@ the plugin's `Lookups::wake` calls the host's `scheduler.jobs` `runNow`, the hos
 run ask for the next at once. Without the kernel's ledger (a host on its own, tests) the plugin
 runs once on a thread instead. `retractions` (`metadata.retraction.recheck`, first after 120 s,
 then its own pace: 30 s while DOIs are due, half an hour once none is, five minutes while lookups
-are off or indexing is busy) rechecks up to 25 DOIs a run. Both show in the activity monitor and
-pause there. The Update metadata sheet is as tall as what it lists (its frame had
+are off or indexing is busy) rechecks up to 25 DOIs a run. `icons` (`metadata.icons.sweep`, ten
+minutes after opening, then daily, at idle priority) sweeps the shared site icon store
+(key-favicons `IconStore::sweep`, key-store `Store::sweep_icons`): the workspace forgets uses of
+icons whose files are gone (the type icon shows and the next save or refresh fetches the icon
+again), drops icon rows nothing uses, marks its own icons as in use, and removes icons no
+workspace has marked for 180 days. The jobs show in the activity monitor and pause there. The Update metadata sheet is as tall as what it lists (its frame had
 `.key-ui-root`'s full height).
 
 ## 26. The on-device model store (a kernel service)

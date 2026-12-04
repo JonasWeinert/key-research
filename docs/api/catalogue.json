@@ -21661,6 +21661,61 @@
       "contexts": [
         "workspace"
       ],
+      "description": "Forget this workspace's uses of site icons whose files are gone, mark the ones it shows as in use, and remove icons no workspace has used for 180 days from the shared icon store. Answers when to run again. Run by the scheduler.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "metadata.icons.sweep",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "forgotten": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "freedBytes": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "nextRunInMs": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "removedFiles": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "nextRunInMs"
+        ],
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Sweep site icons"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
       "description": "List notes for a source; omitted or null sourceId lists standalone notes.",
       "destructive": false,
       "kinds": [

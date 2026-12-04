@@ -2,7 +2,7 @@
 //! metadata current. The OpenAlex lookups (on import, on request and of older PDFs in the
 //! background; the kernel scheduler's `lookups` job), Crossref and Semantic Scholar title matches, cached metrics, "Update
 //! metadata…", retraction and correction notices (and their weekly recheck, the `retractions` job), site, journal and
-//! publisher icons, and the address of an article's PDF where its page's address gives it
+//! publisher icons (and the daily sweep of their shared store, the `icons` job), and the address of an article's PDF where its page's address gives it
 //! (`direct_pdf`, which Find PDF's open-access chain and institutional access use).
 //!
 //! What it finds is stored on the library's shared rows, so the data stays in key-store behind
@@ -58,6 +58,7 @@ key_plugin::register! {
         // The scheduler's jobs (manifest `scheduling.jobs`).
         "metadata.lookups.run" => "metadata_lookups_run",
         "metadata.retraction.recheck" => "metadata_retraction_recheck",
+        "metadata.icons.sweep" => "metadata_icons_sweep",
     },
 }
 
@@ -165,6 +166,7 @@ impl Metadata {
             // The scheduler's jobs: lookups, and the retraction recheck.
             "metadata_lookups_run" => Ok(lookups.run()),
             "metadata_retraction_recheck" => Ok(retractions::recheck(lookups)),
+            "metadata_icons_sweep" => Ok(icons::sweep(&lookups.store, lookups.age())),
             "metadata_focus" => arg::<String>(args, "id").map(|id| {
                 lookups.focus(&id);
                 Json::Null

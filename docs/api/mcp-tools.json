@@ -33071,6 +33071,90 @@
       }
     },
     {
+      "name": "metadata_icons_sweep",
+      "title": "Sweep site icons",
+      "description": "Forget this workspace's uses of site icons whose files are gone, mark the ones it shows as in use, and remove icons no workspace has used for 180 days from the shared icon store. Answers when to run again. Run by the scheduler.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "properties": {
+              "forgotten": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "freedBytes": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "nextRunInMs": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "removedFiles": {
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "nextRunInMs"
+            ],
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
       "name": "note_list",
       "title": "List notes",
       "description": "List notes for a source; omitted or null sourceId lists standalone notes.",

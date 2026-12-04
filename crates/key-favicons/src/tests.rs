@@ -137,3 +137,52 @@ fn store_paths_reject_anything_but_a_hash() {
     assert_eq!(store.path(&hash, 64).unwrap(), Path::new("/icons/ab").join(format!("{hash}-64.png")));
     assert_eq!(store.path(&hash, 128).unwrap(), Path::new("/icons/ab").join(format!("{hash}.png")));
 }
+
+#[test]
+fn a_sweep_removes_only_icons_unused_for_long_and_marks_the_rest() {
+    use std::collections::HashSet;
+    use std::time::{Duration, SystemTime};
+    let dir = tempfile::tempdir().unwrap();
+    let store = IconStore::new(dir.path());
+    let icon = |c: u8| normalise(&png(16, 16, move |_, _| [c, 40, 90, 255]), None).unwrap();
+    let (used, old, fresh) = (icon(10), icon(120), icon(220));
+    for i in [&used, &old, &fresh] {
+        store.put(i).unwrap();
+    }
+    let long_ago = SystemTime::now() - Duration::from_secs(400 * 24 * 3600);
+    let age = |hash: &str, when: SystemTime| {
+        for size in [LARGE, SMALL] {
+            std::fs::OpenOptions::new().append(true).open(store.path(hash, size).unwrap()).unwrap().set_modified(when).unwrap();
+        }
+    };
+    age(&used.hash, long_ago);
+    age(&old.hash, long_ago);
+    // A temp file from a write that crashed long ago.
+    let temp = store.path(&old.hash, LARGE).unwrap().parent().unwrap().join(format!(".{}.1.tmp", old.hash));
+    std::fs::write(&temp, b"x").unwrap();
+    std::fs::OpenOptions::new().append(true).open(&temp).unwrap().set_modified(long_ago).unwrap();
+    // Junk that is not the store's is left alone.
+    std::fs::write(dir.path().join("README"), b"x").unwrap();
+
+    let in_use: HashSet<String> = [used.hash.clone()].into();
+    let report = store.sweep(&in_use, Duration::from_secs(180 * 24 * 3600));
+    assert_eq!(report.files, 6);
+    assert_eq!(report.removed_files, 3, "the old icon's two files and the temp file");
+    assert!(report.freed_bytes > 0);
+    assert!(store.contains(&used.hash), "in use");
+    assert!(store.contains(&fresh.hash), "unused, but not for long: another workspace may show it");
+    assert!(!store.contains(&old.hash));
+    assert!(!temp.exists());
+    assert!(dir.path().join("README").exists());
+    // The icon in use was marked: a later sweep from a workspace that does not use it keeps it.
+    let modified = std::fs::metadata(store.path(&used.hash, SMALL).unwrap()).unwrap().modified().unwrap();
+    assert!(SystemTime::now().duration_since(modified).unwrap() < Duration::from_secs(3600));
+    assert_eq!(store.sweep(&HashSet::new(), Duration::from_secs(180 * 24 * 3600)).removed_files, 0);
+    // Removing the last icon of a folder removes the folder.
+    assert!(!store.path(&old.hash, LARGE).unwrap().parent().unwrap().exists() || old.hash[..2] == used.hash[..2] || old.hash[..2] == fresh.hash[..2]);
+    // touch marks an icon by hand; a missing one is not marked.
+    age(&fresh.hash, long_ago);
+    assert!(store.touch(&fresh.hash));
+    assert!(!store.touch(&old.hash));
+    assert_eq!(store.sweep(&HashSet::new(), Duration::from_secs(180 * 24 * 3600)).removed_files, 0);
+}
