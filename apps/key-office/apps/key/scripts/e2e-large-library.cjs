@@ -563,12 +563,23 @@ async function closeAllTabs(shell) {
       const openMs = await until(shell, () => document.querySelectorAll("section.key-user-database .kx-db-cell, section.key-user-database .key-db-row-open").length > 10, null, t0, 60000);
       await delay(800);
       const scroller = await markScroller(shell, "section.key-user-database");
+      // Whether indexing was running while the view scrolled (imported PDFs still waiting).
+      const pdfIds = (seeded?.pdfSources ?? []).map((x) => x?.id).filter(Boolean);
+      const indexing = async () => ((await call("store_sources", { ids: pdfIds, limit: pdfIds.length, scope: "all" }).catch(() => null))?.items ?? []).filter((x) => /index|pend|queue|process/i.test(String(x.indexStatus ?? ""))).length;
+      const pdfsIndexingBefore = await indexing();
+      // The library-wide changes the page heard while it scrolled (indexing's, lookups').
+      await shell.evaluate(() => {
+        window.__e2eHeard = {};
+        window.__e2eOffs = ["library-changed", "library-sources-changed", "database-changed"].map((name) => window.key.on(name, () => { window.__e2eHeard[name] = (window.__e2eHeard[name] ?? 0) + 1; }));
+      });
       const scroll = scroller ? await scrollProbe(shell, "[data-e2e-scroller]", { steps: 200, stepPx: 500 }) : { error: "no scroller" };
+      scroll.eventsHeard = await shell.evaluate(() => { for (const off of window.__e2eOffs ?? []) off?.(); return window.__e2eHeard; });
+      const pdfsIndexingAfter = await indexing();
       const xs = [];
       for (const offset of [0, Math.floor(m.dbRows.papers / 2), m.dbRows.papers - 100]) xs.push((await ms(() => call("store_database_window", { databaseId: db, view: {}, offset, limit: 100 })))[0]);
       const sorted = (await ms(() => call("store_database_window", { databaseId: db, view: { sorts: [{ column: "year", descending: true }] }, offset: 0, limit: 100 }).catch((e) => ({ error: String(e) }))))[0];
       await closeAllTabs(shell);
-      return { openMs, scroller, scroll, windowP50Ms: pct(xs, 0.5), windowMs: xs, sortedWindowMs: sorted, rows: m.dbRows };
+      return { openMs, scroller, scroll, pdfsIndexing: { before: pdfsIndexingBefore, after: pdfsIndexingAfter, load: require("node:os").loadavg()[0] }, windowP50Ms: pct(xs, 0.5), windowMs: xs, sortedWindowMs: sorted, rows: m.dbRows };
     });
 
     // 8. Opening a source of each kind.
