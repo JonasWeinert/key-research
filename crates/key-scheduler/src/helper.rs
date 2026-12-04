@@ -4,6 +4,11 @@
 //! stopped (paused by the person, its plugin turned off), and freezes it while background work
 //! must give way (the person reads): `SIGSTOP` until they pause, then `SIGCONT`, so no work is
 //! lost and nothing is started again.
+//!
+//! Each child runs in its own process group. Were the host to end while a child is frozen (it
+//! crashed, or was killed on quit), the frozen child would otherwise stay stopped for good,
+//! holding its memory: the kernel sends `SIGHUP` and `SIGCONT` to a process group that is
+//! orphaned with a stopped member, so it ends instead.
 use std::io::Read;
 use std::process::{Command, ExitStatus, Stdio};
 use std::time::{Duration, Instant};
@@ -74,6 +79,8 @@ const STDERR_LIMIT: u64 = 64 * 1024;
 /// file so a chatty child never blocks on a full pipe).
 pub fn supervise(mut command: Command, watch: Watch<'_>) -> Result<Finished, HelperError> {
     let stderr = tempfile_in_temp().map_err(HelperError::Spawn)?;
+    #[cfg(unix)]
+    std::os::unix::process::CommandExt::process_group(&mut command, 0);
     let mut child = command
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -227,6 +234,20 @@ mod tests {
         let mut tick = || {};
         let fine = supervise(sh("echo done >&2"), Watch::plain(Duration::from_secs(5), &mut progress, &mut tick)).unwrap();
         assert!(fine.stderr.contains("done"));
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn each_child_leads_its_own_process_group_so_a_frozen_orphan_ends() {
+        let out = std::env::temp_dir().join(format!("key-helper-group-{}", std::process::id()));
+        let mut progress = || None;
+        let mut tick = || {};
+        let script = format!("echo $$ $(ps -o pgid= -p $$) > '{}'", out.display());
+        supervise(sh(&script), Watch::plain(Duration::from_secs(10), &mut progress, &mut tick)).unwrap();
+        let ids: Vec<String> = std::fs::read_to_string(&out).unwrap().split_whitespace().map(String::from).collect();
+        let _ = std::fs::remove_file(&out);
+        assert_eq!(ids.len(), 2, "{ids:?}");
+        assert_eq!(ids[0], ids[1], "the child is its group's leader");
     }
 
     #[test]
