@@ -11,6 +11,12 @@ export const waveASurfaces = [
   'extension-popup', 'extension-options', 'trigger-hover', 'notice-fallback', 'overleaf-inserted', 'docs-trigger', 'docs-pasted',
   'keyboard-settings', 'keyboard-conflicts', 'keyboard-navigation', 'command-hints', 'command-palette',
 ];
-export const surfaces = [...waveASurfaces, ...mainSurfaces];
+/** K10 theme specimens (theme-specimen.cjs): Key, Paper and High contrast over the shell and
+ *  Settings › Appearance, and Paper's shell at the other two densities. */
+export const themeSurfaces = [
+  ...['key', 'paper', 'high-contrast'].flatMap(theme => ['shell', 'settings'].map(view => `k10-theme-${theme}-${view}`)),
+  'k10-theme-paper-shell-compact', 'k10-theme-paper-shell-comfortable',
+];
+export const surfaces = [...waveASurfaces, ...mainSurfaces, ...themeSurfaces];
 export const themes = ['light', 'dark'];
 export const expectedShots = directory => surfaces.flatMap(surface => themes.map(theme => ({ surface, theme, path: `${directory}/${surface}-${theme}.png` })));

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { expectedShots, surfaces, mainSurfaces } from './specimen-surfaces.mjs';
+import { expectedShots, surfaces, mainSurfaces, themeSurfaces } from './specimen-surfaces.mjs';
 import { createRequire } from 'node:module';
 import { baselineShots } from './baseline-surfaces.mjs';
 test('the Wave A capture contract includes every requested surface in both themes with unique paths', () => {
@@ -25,12 +25,22 @@ test('all eight B1 builders and the shell windows are captured by shots and base
   // 114 before K4b added row hover, selection, the 900px window, the tag manager, onboarding and the
   // media annotations list (twelve more); 126 before the plugin packages added their surfaces (two
   // shots each, counted from the case files since).
-  assert.equal(new Set(baselines.map(shot => shot.path)).size, 126 + (mainSurfaces.length - 18) * 2);
+  // K10's theme specimens joined with 16 (eight surfaces, light and dark).
+  assert.equal(new Set(baselines.map(shot => shot.path)).size, 126 + (mainSurfaces.length - 18) * 2 + themeSurfaces.length * 2);
 });
 test('supplemental control captures include shell tabs without changing the certified surface set', () => {
   const { cases } = createRequire(import.meta.url)('./action-controls-specimen.cjs');
   assert.deepEqual(Object.keys(cases).sort(), ['fill-gallery', 'fill-review', 'record-page', 'shell-tabs', 'workspace-general', 'workspace-indexing']);
   assert.ok(Object.values(cases).every(([selector, text]) => selector && text));
   assert.deepEqual(cases['shell-tabs'], ['[data-group-strip]', 'Research questions']);
-  assert.equal(baselineShots("/tmp/baseline").length, 126 + (mainSurfaces.length - 18) * 2);
+  assert.equal(baselineShots("/tmp/baseline").length, 126 + (mainSurfaces.length - 18) * 2 + themeSurfaces.length * 2);
+});
+
+test('the K10 theme specimens are in shots and baselines, light and dark', () => {
+  assert.equal(themeSurfaces.length, 8);
+  const shots = expectedShots('/tmp/current'), baselines = baselineShots('/tmp/baseline');
+  for (const surface of themeSurfaces) {
+    assert.deepEqual(shots.filter(shot => shot.surface === surface).map(shot => shot.theme), ['light', 'dark']);
+    assert.deepEqual(baselines.filter(shot => shot.surface === surface).map(shot => shot.theme), ['light', 'dark']);
+  }
 });
