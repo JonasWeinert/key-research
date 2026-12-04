@@ -611,3 +611,81 @@ fn long_mendeley_cite_tags_keep_every_work() {
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
+
+/// The citation pieces of a package, by part: each story part's field codes (its `w:instrText`
+/// and `w:instr` text, in order), `w:fldData`, content control tags and bookmark names; and the
+/// parts managers keep their data in (custom properties, custom XML such as Word's `b:Sources`).
+fn citation_pieces(pkg: &Pkg) -> BTreeMap<String, String> {
+    fn between(xml: &str, open: &str, close: &str) -> Vec<String> {
+        let mut out = Vec::new();
+        let mut rest = xml;
+        while let Some(i) = rest.find(open) {
+            let after = &rest[i + open.len()..];
+            // Past the open tag's attributes; a self-closing tag holds nothing.
+            let Some((attrs, body)) = after.split_once('>') else { break };
+            if attrs.ends_with('/') {
+                rest = body;
+                continue;
+            }
+            let end = body.find(close).unwrap_or(body.len());
+            out.push(body[..end].to_string());
+            rest = &body[end..];
+        }
+        out
+    }
+    let mut out = BTreeMap::new();
+    for (name, bytes) in pkg {
+        // A text box's VML copy (`mc:Fallback`) holds the same fields again: Word writes it, the
+        // fixtures don't, so only the first copy counts.
+        let mut xml = text(bytes);
+        while let Some(a) = xml.find("<mc:Fallback") {
+            let Some(z) = xml[a..].find("</mc:Fallback>").map(|z| a + z + "</mc:Fallback>".len()) else { break };
+            xml.replace_range(a..z, "");
+        }
+        if (name.starts_with("customXml/item") && !name.contains("Props")) || name == "docProps/custom.xml" {
+            out.insert(name.clone(), xml);
+        } else if name.starts_with("word/") && name.ends_with(".xml") && !name.contains("_rels") {
+            let codes: String = between(&xml, "<w:instrText", "</w:instrText>").concat();
+            let simple: Vec<String> = xml.split(" w:instr=\"").skip(1).filter_map(|t| t.split('"').next().map(str::to_string)).collect();
+            let data = between(&xml, "<w:fldData", "</w:fldData>");
+            let bookmarks: Vec<String> =
+                xml.split("<w:bookmarkStart").skip(1).filter_map(|t| t.split("w:name=\"").nth(1)?.split('"').next().map(str::to_string)).collect();
+            let control_tags = tags(&xml);
+            if !codes.is_empty() || !simple.is_empty() || !data.is_empty() || !control_tags.is_empty() {
+                out.insert(name.clone(), format!("codes={codes}\nsimple={simple:?}\nfldData={data:?}\ntags={control_tags:?}\nbookmarks={bookmarks:?}"));
+            }
+        }
+    }
+    out
+}
+
+/// Open in round-trip mode → save with no edits: every citation piece is the original file's,
+/// byte for byte (field codes, field data, control tags, bookmarks, custom properties, Word's
+/// sources part).
+#[test]
+fn untouched_citations_keep_the_original_files_codes_and_data() {
+    let mut failures = Vec::new();
+    for name in ROUND_TRIP_FIXTURES {
+        let path = fixture(name);
+        let original = citation_pieces(&unzip(&std::fs::read(&path).unwrap()));
+        let (mut c, _r) = core();
+        let d = open(&mut c, &path, true);
+        let dir = out_dir("pieces");
+        let saved = dir.join(format!("{name}.docx"));
+        call(&mut c, "doc.save", json!({"doc": d, "path": saved.to_str().unwrap()}));
+        let pkg = unzip(&std::fs::read(&saved).unwrap());
+        let _ = std::fs::remove_dir_all(&dir);
+        if pkg.keys().any(|k| k.contains("endnoteData") || k.contains("fieldCodes")) {
+            failures.push(format!("{name}: Key's records went into the file"));
+        }
+        let after = citation_pieces(&pkg);
+        for (part, was) in &original {
+            match after.get(part) {
+                Some(is) if is == was => {}
+                Some(is) => failures.push(format!("{name}: {part} differs {}", first_difference(was.as_bytes(), is.as_bytes()))),
+                None => failures.push(format!("{name}: {part} lost its citation pieces")),
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}

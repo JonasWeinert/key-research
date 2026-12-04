@@ -65,6 +65,8 @@ const PRESENTATION_EXPORT_FORMATS: ExportEntry[] = [
   { format: "pdf", id: "pdf-notes", label: "PDF, Notes Pages", params: { layout: "notes" } },
   { format: "pdf", id: "pdf-handouts", label: "PDF, Handouts", params: { layout: "handouts", perPage: 6 } },
   { format: "pptx", label: "PowerPoint Presentation" },
+  // Citations as static text (no citation manager has a form in PowerPoint files).
+  { format: "pptx", id: "pptx-plain", label: "PowerPoint Presentation with Plain Citations", params: { citations: "plain" } },
   { format: "potx", label: "PowerPoint Template" },
   { format: "txt", label: "Outline (Plain Text)" },
   { format: "rtf", label: "Outline (Rich Text)" },
@@ -409,16 +411,18 @@ export class DocumentTabs {
     const entries = exportFormats(content);
     const deck = formatOf(content) === "pptx";
     let exportActions: { name: string; title: string; options: { value: string; title: string }[] }[] = [];
-    if (!deck) {
+    {
       const covered = new Set(entries.map((f) => f.params?.citations).filter((v): v is string => typeof v === "string"));
-      const specs = await this.actions.list("docx").catch(() => []);
+      // Decks have no citation manager form: only plain citations.
+      if (deck) ["zotero", "word"].forEach((v) => covered.add(v));
+      const specs = await this.actions.list(deck ? "pptx" : "docx").catch(() => []);
       exportActions = specs
         .filter((a) => a.name === "document.exportFor")
         .map((a) => {
           const target = ((a.params as { properties?: Record<string, { enum?: unknown[]; oneOf?: { const?: unknown; title?: string }[]; enumTitles?: string[] }> }).properties ?? {}).target ?? {};
           const values = (target.enum ?? target.oneOf?.map((o) => o.const) ?? []).filter((v): v is string => typeof v === "string");
           const titles = target.oneOf ? Object.fromEntries(target.oneOf.map((o) => [String(o.const), o.title])) : {};
-          return { name: a.name, title: a.title, options: values.filter((v) => !covered.has(v)).map((v, i) => ({ value: v, title: titles[v] ?? target.enumTitles?.[i] ?? CITATION_EXPORT_TITLES[v] ?? v })) };
+          return { name: a.name, title: a.title, options: values.filter((v) => !covered.has(v)).map((v, i) => ({ value: v, title: deck && v === "plain" ? "Presentation with Plain Citations" : (titles[v] ?? target.enumTitles?.[i] ?? CITATION_EXPORT_TITLES[v] ?? v) })) };
         })
         .filter((a) => a.options.length);
     }
@@ -462,11 +466,13 @@ export class DocumentTabs {
     const content = view?.content;
     const doc = content?.docId;
     if (!view || content?.section !== "document" || doc === undefined || !this.host.isOpen(doc)) throw Error("This document is not open any more");
-    const base = content.path ? basename(content.path, extname(content.path)) : view.title.replace(/ •$/, "") || "Untitled document";
+    const deck = formatOf(content) === "pptx";
+    const ext = deck ? "pptx" : "docx";
+    const base = content.path ? basename(content.path, extname(content.path)) : view.title.replace(/ •$/, "") || (deck ? "Untitled presentation" : "Untitled document");
     const label = typeof p.label === "string" ? p.label : String(p.option);
     const chosen = await nativeServices().save(this.tabs.browserWindow(w), {
-      defaultPath: join(content.path ? dirname(content.path) : app.getPath("documents"), shareFileName(`${base} (${label.replace(/…$/, "")})`, "docx")),
-      kinds: [{ name: "Word Document", extensions: ["docx"] }],
+      defaultPath: join(content.path ? dirname(content.path) : app.getPath("documents"), shareFileName(`${base} (${label.replace(/…$/, "")})`, ext)),
+      kinds: [{ name: deck ? "PowerPoint Presentation" : "Word Document", extensions: [ext] }],
       allFiles: false,
     });
     if (!chosen) return { path: undefined };

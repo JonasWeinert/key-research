@@ -365,6 +365,16 @@ fn a_deck_cites_on_its_slides_and_keeps_a_bibliography_slide() {
     assert_eq!(h.run("slides.list", json!({"doc": doc}))["slides"].as_array().unwrap().len(), 4, "no second bibliography slide");
     let last = h.run("document.text", json!({"doc": doc}))["sections"][3]["paragraphs"].clone();
     assert!(last.as_array().unwrap().iter().any(|p| p == "Doe (2020), again."), "{last}");
+
+    // A deck's copy for a citation manager: plain only; its citations are text there.
+    assert!(h.fails("document.exportFor", json!({"doc": doc, "target": "zotero", "path": tmp("deck-zotero.pptx")})).contains("plain"));
+    let plain = tmp("deck-plain.pptx");
+    h.run("document.exportFor", json!({"doc": doc, "target": "plain", "path": plain}));
+    let copy = h.run("document.open", json!({"path": plain}))["doc"].as_u64().unwrap();
+    assert!(h.run("citations.list", json!({"doc": copy}))["citations"].as_array().unwrap().is_empty(), "no Key citations in the plain copy");
+    let text = h.run("document.text", json!({"doc": copy}))["sections"].to_string();
+    assert!(text.contains("(Doe 2020)") && text.contains("Doe (2020), again."), "{text}");
+    assert_eq!(h.run("citations.list", json!({"doc": doc}))["citations"].as_array().unwrap().len(), 2, "the deck keeps its citations");
 }
 
 #[test]

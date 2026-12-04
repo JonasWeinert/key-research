@@ -32137,7 +32137,7 @@
             "description": "The engine's export options (decks: layout, perPage, slides, slide, scale; Word copies: citations)",
             "properties": {
               "citations": {
-                "description": "DOCX copies: the citations for Zotero, as Word's own, as plain text, or Key's (default: as the document saves them)",
+                "description": "Copies' citations: for Zotero, as Word's own, as plain text, or Key's (default: as the document saves them). Decks: plain or key",
                 "enum": [
                   "zotero",
                   "word",
@@ -32185,9 +32185,10 @@
       ]
     },
     {
-      "description": "Writes a .docx copy whose citations are another manager's: for Zotero (Zotero fields with every work's details, Zotero's style preferences, a Zotero bibliography), for Word (Word's CITATION fields and sources, a BIBLIOGRAPHY field) or plain (citations and bibliography as static text, links and fields removed). The document and its file stay as they are. Key opens any of them again (Zotero's and Word's as round-trip citations).",
+      "description": "Writes a .docx copy whose citations are another manager's: for Zotero (Zotero fields with every work's details, Zotero's style preferences, a Zotero bibliography), for Word (Word's CITATION fields and sources, a BIBLIOGRAPHY field) or plain (citations and bibliography as static text, links and fields removed). The document and its file stay as they are. Key opens any of them again (Zotero's and Word's as round-trip citations). Decks: plain only (a .pptx copy whose citations are static text); no citation manager has a citation form in PowerPoint files.",
       "kinds": [
-        "docx"
+        "docx",
+        "pptx"
       ],
       "mutates": true,
       "name": "office.document.exportFor",
@@ -32200,7 +32201,7 @@
             "type": "integer"
           },
           "path": {
-            "description": "Where to write the .docx copy (not the document's own file)",
+            "description": "Where to write the copy, .docx (a deck's: .pptx), not the document's own file",
             "type": "string"
           },
           "target": {

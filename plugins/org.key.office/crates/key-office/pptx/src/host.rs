@@ -45,6 +45,11 @@ fn params_of(a: &Value) -> Value {
     a.get("params").cloned().filter(|p| !p.is_null()).unwrap_or_else(|| json!({}))
 }
 
+/// A copy's citation form: `citations`, beside the format or in its `params`.
+fn citations_of(a: &Value) -> Option<&str> {
+    a.get("citations").or_else(|| a.get("params").and_then(|p| p.get("citations"))).and_then(Value::as_str)
+}
+
 fn title_of(path: &str) -> String {
     std::path::Path::new(path).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default()
 }
@@ -459,7 +464,13 @@ impl Core {
                         let scale = a.get("scale").and_then(Value::as_f64).unwrap_or(2.0);
                         deckcraft_engine::cmd::file::render_png(&st.doc, slide, deckcraft_engine::cmd::file::image_scale(&st.doc, scale), false).0
                     }
-                    f => crate::save::encode(&st.doc, f)?,
+                    // A copy with its citations as plain text (`citations: "plain"`). Decks have
+                    // no Zotero or Word citation form; Key's is the default.
+                    f => match citations_of(a) {
+                        Some("plain") => crate::save::encode(&crate::cite::flattened(&st.doc), f)?,
+                        None | Some("key") => crate::save::encode(&st.doc, f)?,
+                        Some(other) => return Err(format!("decks have no {other} citations: export them plain or as Key's")),
+                    },
                 };
                 Ok(Reply::with_bytes(json!({"bytes": bytes.len()}), bytes))
             }
