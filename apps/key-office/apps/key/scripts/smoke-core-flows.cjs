@@ -1,8 +1,8 @@
 // smoke-timeout: 420
 // Run serially: native windows and focus are shared with other GUI checks.
 // The core flows in one real app, headless (test mode), as the merge gate runs them:
-// open the library, add a source (a PDF file and a reference), open the PDF, annotate it (a
-// highlight drawn in the reader), a note with a citation inserted through the citation finder,
+// open the library, add a source (a PDF file and a reference), annotate the PDF (a highlight
+// stored through the reader's own command), open it (the reader draws the highlight), a note with a citation inserted through the citation finder,
 // search (the popup finds the note and the source), a database view (New database opens its
 // table) and export (BibTeX from the library). Each step is timed and named in the summary.
 // KEY_SMOKE_LIBRARY_SIZE=<n> seeds n fixture references first (lib/large-library.cjs), so the
@@ -85,6 +85,14 @@ async function until(what, check, timeout = 20000) {
       await shot("1-library");
     });
 
+    await step("annotate", async () => {
+      const now = new Date().toISOString();
+      await call("library_apply_annotations", { hash: pdfSource.hash, upserts: [{ id: "core-h1", documentId: "doc", text: "Interaction effects", comment: "Core flow", color: "green", range: { start: { page: 0, index: 0 }, end: { page: 0, index: 30 } }, createdAt: now, updatedAt: now }], deleted: [] });
+      const listed = await action("annotation.highlight.list", { hash: pdfSource.hash });
+      const items = Array.isArray(listed) ? listed : listed?.highlights ?? listed?.items ?? [];
+      assert.ok(items.some((h) => h.id === "core-h1"), `the highlight is listed (${JSON.stringify(listed).slice(0, 200)})`);
+    });
+
     let reader;
     await step("open a PDF", async () => {
       await page.evaluate((source) => window.key.openSource({ ...source, documentHash: source.hash, workspaceId: source.workspaceId }), { ...pdfSource, workspaceId: ws.id });
@@ -92,16 +100,9 @@ async function until(what, check, timeout = 20000) {
       reader.on("pageerror", (e) => errors.push(`pdf: ${e}`));
       await reader.getByRole("button", { name: "Zoom in", exact: true }).waitFor({ timeout: 30000 });
       await reader.waitForFunction(() => document.querySelectorAll("canvas").length > 0, undefined, { timeout: 30000 });
-    });
-
-    await step("annotate", async () => {
-      const now = new Date().toISOString();
-      await call("library_apply_annotations", { hash: pdfSource.hash, upserts: [{ id: "core-h1", documentId: "doc", text: "Interaction effects", comment: "Core flow", color: "green", range: { start: { page: 0, index: 0 }, end: { page: 0, index: 30 } }, createdAt: now, updatedAt: now }], deleted: [] });
-      const listed = await action("annotation.highlight.list", { sourceId: pdfSource.id });
-      const items = Array.isArray(listed) ? listed : listed?.highlights ?? listed?.items ?? [];
-      assert.ok(items.some((h) => h.id === "core-h1"), `the highlight is listed (${JSON.stringify(listed).slice(0, 200)})`);
-      // The open reader draws it.
+      // The reader draws the highlight stored before it opened.
       await reader.locator(".pdfjs-highlight").first().waitFor({ timeout: 30000 });
+      await reader.screenshot({ path: path.join(temp, "2-pdf-highlight.png") });
     });
 
     await step("a note with a citation", async () => {
