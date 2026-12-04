@@ -47,7 +47,10 @@ it("uses host depth and disclosure state, and reserves Tab for row indentation o
     await act(async () => { newSubItem.click(); await new Promise(resolve => setTimeout(resolve, 0)); });
     expect(calls.some(call => (call.args?.ops as { type: string; parentId?: string }[] | undefined)?.some(op => op.type === "addRow" && op.parentId === "r0"))).toBe(true);
     const target = host.querySelectorAll<HTMLElement>('[role="option"]')[0];
-    const grip = host.querySelectorAll<HTMLElement>('[aria-label="Drag row"]')[1];
+    // A row draws its grip once the pointer is over it.
+    const dragged = host.querySelectorAll<HTMLElement>('[role="option"]')[1];
+    await act(async () => { dragged.dispatchEvent(new MouseEvent("pointerover", { bubbles: true })); });
+    const grip = dragged.querySelector<HTMLElement>('[aria-label="Drag row"]')!;
     target.getBoundingClientRect = () => ({ top: 0, height: 40 } as DOMRect);
     const drag = new Event("dragstart", { bubbles: true, cancelable: true });
     Object.defineProperty(drag, "dataTransfer", { value: { effectAllowed: "", setData: () => {} } });

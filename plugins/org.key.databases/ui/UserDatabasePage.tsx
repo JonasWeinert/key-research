@@ -2,8 +2,8 @@ import { nestedDropZone, prepareNestedDrop, type NestedDrop } from "./database-n
 import { toast } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
 import { DatabaseProgress } from "./DatabaseProgress";
 import { Button, EmptyState } from "@key/design-system";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { ContextMenu, type DatabaseColumn, DatabaseView } from "../../../apps/key-office/apps/key/src/renderer/DatabaseView";
+import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ContextMenu, type DatabaseColumn, DatabaseView, RowHot } from "../../../apps/key-office/apps/key/src/renderer/DatabaseView";
 import { type DatabaseClient, databaseCommands, type DatabaseRef, type DatabaseRow, type ResolvedDatabaseRef } from "../../../apps/key-office/apps/key/src/renderer/database-client";
 import { DatabaseCell } from "./DatabaseCell";
 import { DatabaseNewRow } from "./DatabaseNewRow";
@@ -453,7 +453,7 @@ export default function UserDatabasePage(
       render: (row) => (
         <>
           {column.id === client?.schema?.titleColumn && (
-            <span className="key-db-row-affordances">
+            <RowAffordances>
               {manualOrder && (
                 <Button
                   type="button"
@@ -479,7 +479,7 @@ export default function UserDatabasePage(
               >
                 <Icon name="expand" size={12} />
               </Button>
-            </span>
+            </RowAffordances>
           )}
           <span className={spec.nested && column.id === client?.schema?.titleColumn ? "key-db-nested-title" : "key-db-cell-content"}>
           {spec.nested && column.id === client?.schema?.titleColumn && nestedDrop?.id === row.id && <span className={`key-db-nested-drop key-db-nested-drop-${nestedDrop.zone}`} style={{ left: `${nestedDrop.depth * 18 + 26}px` }} />}
@@ -1100,4 +1100,11 @@ export default function UserDatabasePage(
     </section>
     </ItemPeek.Provider>
   );
+}
+
+/** A row's grip and open buttons, drawn once the row is pointed at or focused (RowHot); until
+ *  then an empty holder keeps the title's room for them. */
+function RowAffordances({ children }: { children: ReactNode }) {
+  const hot = useContext(RowHot);
+  return <span className="key-db-row-affordances">{hot ? children : null}</span>;
 }

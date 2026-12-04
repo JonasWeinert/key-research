@@ -50,8 +50,50 @@ pub(super) fn sync_row(
     }
     crate::links::write_links(db, &ItemRef::new("row", row_id, None), &links)?;
     let parts = serde_json::to_string(&owner_parts).map_err(e)?;
-    db.execute("UPDATE links SET owner_part=json_extract(?2, '$[' || seq || ']') WHERE owner_kind='row' AND owner_id=?1", params![row_id, parts]).map_err(e)?;
+    db.prepare_cached("UPDATE links SET owner_part=json_extract(?2, '$[' || seq || ']') WHERE owner_kind='row' AND owner_id=?1 AND owner_part IS NOT json_extract(?2, '$[' || seq || ']')").map_err(e)?
+        .execute(params![row_id, parts]).map_err(e)?;
     Ok(())
+}
+
+/// `sync_row` for a row whose only change is `added` refs at the end of relation `column`, when
+/// those links come last in the row's links (no later relation holds any, no links on other
+/// columns) and the row's links are as `sync_row` wrote them. Writes just the new links and
+/// answers true; answers false (writing nothing) when it can't tell, for `sync_row` to do.
+pub(super) fn append_row_links(
+    db: &Connection,
+    database_id: &str,
+    row_id: &str,
+    schema: &Schema,
+    subject: Option<&ItemRef>,
+    cells: &Map<String, Json>,
+    column: &str,
+    added: &[ItemRef],
+) -> Result<bool> {
+    if added.is_empty() {
+        return Ok(true);
+    }
+    if cells.get(CELL_LINKS).is_some_and(|v| v.as_object().is_some_and(|m| !m.is_empty())) {
+        return Ok(false);
+    }
+    let len = |id: &str| cells.get(id).and_then(Json::as_array).map_or(0, Vec::len);
+    let relations: Vec<&Column> = schema.columns.iter().filter(|c| c.kind == "relation").collect();
+    let Some(at) = relations.iter().position(|c| c.id == column) else { return Ok(false) };
+    if relations[at + 1..].iter().any(|c| len(&c.id) > 0) {
+        return Ok(false);
+    }
+    let before = usize::from(subject.is_some()) + relations.iter().map(|c| len(&c.id)).sum::<usize>() - added.len();
+    let (count, last): (i64, Option<i64>) = db
+        .prepare_cached("SELECT count(*), max(seq) FROM links WHERE owner_kind='row' AND owner_id=?1")
+        .map_err(e)?
+        .query_row([row_id], |r| Ok((r.get(0)?, r.get(1)?)))
+        .map_err(e)?;
+    if count != before as i64 || last.map_or(0, |n| n + 1) != before as i64 {
+        return Ok(false);
+    }
+    let from = ItemRef::new("record", database_id, Some(&format!("row:{row_id}")));
+    let links: Vec<LinkInput> = added.iter().map(|to| LinkInput { from: from.clone(), to: to.clone(), label: None, context: None }).collect();
+    crate::links::append_links(db, &ItemRef::new("row", row_id, None), before, &links, Some(&format!("{database_id}/{column}")))?;
+    Ok(true)
 }
 
 pub(super) fn delete_row_links(db: &Connection, database_id: &str, row_id: &str) -> Result<()> {

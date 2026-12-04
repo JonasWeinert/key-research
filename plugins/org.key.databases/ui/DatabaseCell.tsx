@@ -1,6 +1,7 @@
 import { toast } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
 import { Button, Input, ListCheckbox } from "@key/design-system";
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useContext, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { RowHot } from "../../../apps/key-office/apps/key/src/renderer/DatabaseView";
 import { useAnchoredOverlay } from "@key/design-system/anchored";
 import { createPortal } from "react-dom";
 import type { DatabaseColumn, DatabaseRow, ResolvedDatabaseRef } from "../../../apps/key-office/apps/key/src/renderer/database-client";
@@ -79,6 +80,7 @@ export function DatabaseCell({ column, row, position, onSelect, onMove, onCommit
   const links = column.type === "relation" ? [] : cellLinks(row.cells, column.id);
   const canLink = !!onLinks && column.type !== "relation";
   const linkButton = useRef<HTMLButtonElement>(null);
+  const hot = useContext(RowHot);
   const beginLinks = (from?: Element | null) => { if (!canLink) return; const el = from ?? linkButton.current ?? button.current ?? relation.current; setAnchor(el ? cellAnchor(el) : null); setLinking(true); };
   const [draft, setDraft] = useState("");
   const [end, setEnd] = useState("");
@@ -214,7 +216,9 @@ export function DatabaseCell({ column, row, position, onSelect, onMove, onCommit
   return <span className="key-db-linked-cell" data-has-links={links.length > 0 || undefined}>
     {body}
     {links.length > 0 && <LinkChips refs={links} ends={refs} invoke={invoke} workspaceId={workspaceId} max={3} onMore={canLink ? () => beginLinks() : undefined} />}
-    {canLink && <Button ref={linkButton} type="button" className="key-db-link-add" aria-label={`Link items to ${column.name}`} title="Link items (⌘K)" tabIndex={-1}
-      onMouseDown={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); beginLinks(event.currentTarget); }}><Icon name="link" size={12} /></Button>}
+    {canLink && (hot ? <Button ref={linkButton} type="button" className="key-db-link-add" aria-label={`Link items to ${column.name}`} title="Link items (⌘K)" tabIndex={-1}
+      onMouseDown={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); beginLinks(event.currentTarget); }}><Icon name="link" size={12} /></Button>
+      // Holds the button's place until the row is pointed at or focused (see RowHot).
+      : <span className="key-db-link-add" aria-hidden="true" />)}
   </span>;
 }

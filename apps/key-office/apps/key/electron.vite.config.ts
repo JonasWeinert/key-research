@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { DEDUPE } from "./package-dedupe";
 import { packageFilesIndex } from "./package-files-plugin";
 import { entryIsolation } from "./entry-isolation-plugin";
+import { cssBuckets } from "./css-buckets-plugin";
 export default defineConfig({
   // Plugin packages' main/ (plugins/<id>) sit outside this package: their bare imports resolve here.
   main: { build: { externalizeDeps: false }, resolve: { dedupe: DEDUPE } },
@@ -17,6 +18,9 @@ export default defineConfig({
   renderer: {
     // Settings › Plugins counts each package's source files (package-files-plugin.ts).
     plugins: [react(), packageFilesIndex(), entryIsolation()],
+    // Rules ending in an :is() list are written out so each files under its own class
+    // (css-buckets-plugin.ts): every element no longer tests them on every style pass.
+    css: { postcss: { plugins: [cssBuckets()] } },
     resolve: {
       dedupe: DEDUPE,
       alias: {

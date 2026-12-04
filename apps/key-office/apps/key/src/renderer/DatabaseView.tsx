@@ -13,6 +13,7 @@ import { useAnchoredOverlay } from "@key/design-system/anchored";
 import { OverflowItem, OverflowToolbar } from "@key/design-system/overflow";
 import { useTokenPx } from "./theme/token-px";
 import {
+  createContext,
   forwardRef,
   memo,
   useCallback,
@@ -770,10 +771,23 @@ const sameAttrs = (a?: Record<string, string | undefined>, b?: Record<string, st
 };
 /** One table row. It redraws only when its row, place, state or columns change, so a scroll
  *  frame draws just the rows that came into view. */
+/** Whether the pointer or focus is in this table row. Cells draw their hover-only controls (the
+ *  row's grip and open buttons, each cell's link button) only then: a scrolled-in row is a quarter
+ *  fewer elements to style. Outside a table (no row) it is always true. */
+export const RowHot = createContext(true);
+
 const TableRow = memo(function TableRow<T>({ row, navigationIndex, start, selected, focused, attrs, visible, template, flags, latest }: TableRowProps<T>) {
   const on = () => latest.current;
+  const [pointer, setPointer] = useState(false);
+  const [focusIn, setFocusIn] = useState(false);
+  const hot = pointer || focusIn || focused;
   return (
+    <RowHot.Provider value={hot}>
     <div
+      onPointerEnter={() => setPointer(true)}
+      onPointerLeave={() => setPointer(false)}
+      onFocus={() => setFocusIn(true)}
+      onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocusIn(false); }}
       className="kx-table-row"
       data-navigation-index={navigationIndex}
       role="option"
@@ -802,6 +816,7 @@ const TableRow = memo(function TableRow<T>({ row, navigationIndex, start, select
         </span>
       ))}
     </div>
+    </RowHot.Provider>
   );
 }, (a, b) =>
   a.row === b.row && a.navigationIndex === b.navigationIndex && a.start === b.start && a.selected === b.selected && a.focused === b.focused &&

@@ -33,10 +33,15 @@ function pickHosts() {
   try {
     const [ws] = await shell.evaluate(() => window.key.workspaces());
     const call = (command, args = {}) => shell.evaluate(({ command, args, id }) => window.key.invoke(command, args, id), { command, args, id: ws.id });
+    // Time spent in store_database_apply alone (the seed also opens each database per batch).
+    let applyMs = 0;
     const apply = async (databaseId, ops) => {
       for (let i = 0; i < ops.length; i += 1000) {
         const opened = await call("store_database_open", { databaseId });
-        await call("store_database_apply", { databaseId, baseRevision: opened.revision, ops: ops.slice(i, i + 1000) });
+        const started = Date.now();
+        // The answer stays in the page (handing it to this script over CDP is no part of the app's cost).
+        await shell.evaluate(({ args, id }) => window.key.invoke("store_database_apply", args, id).then(() => null), { args: { databaseId, baseRevision: opened.revision, ops: ops.slice(i, i + 1000) }, id: ws.id });
+        applyMs += Date.now() - started;
       }
     };
     const rank = (i) => `${i.toString(36).padStart(6, "0")}V`;
@@ -48,7 +53,7 @@ function pickHosts() {
       { type: "addColumn", column: { id: "authors", name: "Authors", type: "relation", config: { targetDatabase: people, kinds: ["record"], twoWay: true, reverseName: "Papers" } } },
       { type: "addColumn", column: { id: "year", name: "Year", type: "number", config: {} } },
       { type: "addColumn", column: { id: "read", name: "Read", type: "checkbox", config: {} } },
-      { type: "addColumn", column: { id: "score", name: "Score", type: "formula", config: { formula: 'prop("Year") - 1900' } } },
+      { type: "addColumn", column: { id: "score", name: "Score", type: "formula", config: { formula: "{Year} - 1900" } } },
       ...Array.from({ length: ROWS }, (_, i) => ({
         type: "addRow",
         rowId: `r${i}`,
@@ -56,7 +61,7 @@ function pickHosts() {
         cells: { title: `Paper ${i}`, year: 1980 + (i % 45), read: i % 3 === 0, authors: [{ kind: "record", id: people, anchor: `row:p${i % PEOPLE}` }, { kind: "record", id: people, anchor: `row:p${(i * 13) % PEOPLE}` }] },
       })),
     ]);
-    console.error(`seeded ${ROWS} rows in ${Date.now() - t0} ms`);
+    console.error(`seeded ${ROWS} rows in ${Date.now() - t0} ms (apply ${applyMs} ms)`);
     const opened = Date.now();
     await shell.evaluate(({ id, db }) => window.key.tabAction("open-content", { section: "record", workspaceId: id, record: { id: db } }), { id: ws.id, db: papers });
     const openMs = await until(shell, () => document.querySelectorAll("section.key-user-database .kx-db-cell").length > 10, null, opened, 60000);

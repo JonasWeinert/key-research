@@ -220,7 +220,7 @@ export default function LibraryTable({
       ),
     );
   return (
-    <Table data={documents} columns={ordered} getRowId={keyOf} rowHeight={view==='list'?60:40} header={
+    <Table data={documents} columns={ordered} getRowId={keyOf} rowHeight={view==='list'?60:40} selecting={checked.size>0} header={
       <thead>
         <tr>
           <th className="key-grid-select">
