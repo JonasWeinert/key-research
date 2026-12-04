@@ -22,6 +22,8 @@ pub const DAILY_TOKENS: u64 = 250_000;
 const DAY_MS: i64 = 86_400_000;
 
 pub(crate) fn ensure_schema(db: &Connection) -> Result<()> {
+    // A review's cells are journaled with the values it writes, so undo puts both back.
+    key_store::journal_row_table("fill_cells", &["source_id", "property"]);
     db.execute_batch(
         "CREATE TABLE IF NOT EXISTS fill_cells (
            source_id TEXT NOT NULL, property TEXT NOT NULL, recipe_id TEXT NOT NULL, recipe_hash TEXT NOT NULL, method TEXT NOT NULL,
