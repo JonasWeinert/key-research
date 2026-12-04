@@ -110,11 +110,18 @@ pub struct Jobs {
     /// The host's `scheduler.jobs` seam: each job holds a background slot of the kernel's
     /// ledger from start to finish (booked to org.key.review), waiting for it first.
     ledger: Option<key_plugin::Service>,
+    /// The host's `library.events` seam: a finished run is announced as the fact
+    /// `org.key.review.analysisFinished` (host event `review-analysis-finished`).
+    events: Option<key_plugin::Service>,
 }
+
+/// The host event a finished analysis run makes (the kernel journals it as
+/// `org.key.review.analysisFinished`).
+pub const ANALYSIS_FINISHED: &str = "review-analysis-finished";
 
 impl Jobs {
     pub fn new(process: Arc<dyn Process>) -> Self {
-        Jobs { process, jobs: Default::default(), next: Default::default(), ledger: None }
+        Jobs { process, jobs: Default::default(), next: Default::default(), ledger: None, events: None }
     }
 
     pub fn with_ledger(mut self, ledger: Option<key_plugin::Service>) -> Self {
@@ -122,8 +129,19 @@ impl Jobs {
         self
     }
 
+    pub fn with_events(mut self, events: Option<key_plugin::Service>) -> Self {
+        self.events = events;
+        self
+    }
+
     /// Starts the steps; when they all succeed, `finish` reads the result (runs) or nothing.
     pub fn start(&self, steps: Vec<ProcessRequest>, finish: Box<dyn FnOnce() -> Result<Option<AnalysisResult>, String> + Send>) -> Result<String, String> {
+        self.start_announced(steps, finish, None)
+    }
+
+    /// As `start`; when it ends, `announce` (the run's review, analysis and runner) goes out as
+    /// the host event `review-analysis-finished` with `ok` and `error`.
+    pub fn start_announced(&self, steps: Vec<ProcessRequest>, finish: Box<dyn FnOnce() -> Result<Option<AnalysisResult>, String> + Send>, announce: Option<serde_json::Value>) -> Result<String, String> {
         let id = {
             let mut next = self.next.lock().map_err(|_| "jobs lock")?;
             *next += 1;
@@ -133,6 +151,7 @@ impl Jobs {
         self.jobs.lock().map_err(|_| "jobs lock")?.insert(id.clone(), state.clone());
         let process = self.process.clone();
         let ledger = self.ledger.clone();
+        let events = self.events.clone();
         std::thread::spawn(move || {
             // A slot of the ledger first (the job waits while better work runs).
             let ticket = ledger.as_ref().and_then(|l| l("begin", &serde_json::json!({ "plugin": "org.key.review" })).ok()).and_then(|t| t["ticket"].as_u64());
@@ -163,6 +182,11 @@ impl Jobs {
             })();
             if let (Some(ledger), Some(ticket)) = (&ledger, ticket) {
                 let _ = ledger("finish", &serde_json::json!({ "ticket": ticket, "ok": outcome.is_ok() }));
+            }
+            if let (Some(events), Some(mut fact)) = (&events, announce) {
+                fact["ok"] = serde_json::json!(outcome.is_ok());
+                fact["error"] = serde_json::json!(outcome.as_ref().err());
+                let _ = events("emit", &serde_json::json!({ "event": ANALYSIS_FINISHED, "data": fact }));
             }
             if let Ok(mut s) = state.lock() {
                 s.done = true;
@@ -246,6 +270,11 @@ pub fn start_prepare(jobs: &Jobs, project: &Project, input: &AnalysisInput, runt
 
 /// Starts a run: exports the data (keeping an edited script), runs it, reads the result.
 pub fn start_run(jobs: &Jobs, project: &Project, input: &AnalysisInput, runtime: &Runtime) -> Result<String, String> {
+    start_run_announced(jobs, project, input, runtime, None)
+}
+
+/// As `start_run`, announcing the finished run (`announce`: its review and analysis).
+pub fn start_run_announced(jobs: &Jobs, project: &Project, input: &AnalysisInput, runtime: &Runtime, announce: Option<serde_json::Value>) -> Result<String, String> {
     let kind = runtime.kind;
     project.export(input, kind, false)?;
     let log = project.new_log(kind);
@@ -257,13 +286,14 @@ pub fn start_run(jobs: &Jobs, project: &Project, input: &AnalysisInput, runtime:
         RunnerKind::Key => return Err("Key's engine runs in place (review.analysis.run with runner key)".into()),
     };
     let root = project.root.clone();
-    jobs.start(
+    jobs.start_announced(
         steps,
         Box::new(move || {
             let mut result = Project { root }.read_result(kind)?;
             result.log = relative_log;
             Ok(Some(result))
         }),
+        announce,
     )
 }
 
@@ -299,5 +329,23 @@ mod ledger_tests {
         assert!(jobs.wait(&id).unwrap().ok);
         let calls = calls.lock().unwrap().clone();
         assert_eq!(calls, vec![("begin".into(), serde_json::json!({ "plugin": "org.key.review" })), ("finish".into(), serde_json::json!({ "ticket": 7, "ok": true }))]);
+    }
+
+    #[test]
+    fn a_finished_run_is_announced_once() {
+        let calls: Arc<Mutex<Vec<(String, serde_json::Value)>>> = Default::default();
+        let seen = calls.clone();
+        let events: key_plugin::Service = Arc::new(move |method: &str, args: &serde_json::Value| {
+            seen.lock().unwrap().push((method.to_string(), args.clone()));
+            Ok(serde_json::Value::Null)
+        });
+        let jobs = Jobs::new(Arc::new(Done)).with_events(Some(events));
+        let step = || ProcessRequest { argv: vec!["Rscript".into()], cwd: std::env::temp_dir(), writable: vec![], env: vec![], network: false, log: None };
+        // A prepare job announces nothing; a run announces its review and analysis.
+        assert!(jobs.wait(&jobs.start(vec![step()], Box::new(|| Ok(None))).unwrap()).unwrap().ok);
+        let fact = serde_json::json!({ "reviewId": "r1", "analysisId": "a1", "runner": "r" });
+        assert!(jobs.wait(&jobs.start_announced(vec![step()], Box::new(|| Ok(None)), Some(fact)).unwrap()).unwrap().ok);
+        let calls = calls.lock().unwrap().clone();
+        assert_eq!(calls, vec![("emit".into(), serde_json::json!({ "event": "review-analysis-finished", "data": { "reviewId": "r1", "analysisId": "a1", "runner": "r", "ok": true, "error": null } }))]);
     }
 }

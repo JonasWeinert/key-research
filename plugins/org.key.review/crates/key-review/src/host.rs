@@ -41,7 +41,7 @@ impl Review {
         let root = host.store.root();
         let workspace = if root.file_name().is_some_and(|n| n == ".key") { root.parent().unwrap_or(root) } else { root }.to_path_buf();
         let classic: &'static crate::port::Reviews = Box::leak(Box::new(crate::port::Reviews::over(dbs.clone())?));
-        Ok(Arc::new(Review { dbs, runs: host.service("literature.runs"), workspace, jobs: Jobs::new(Arc::new(LocalProcess::new())).with_ledger(host.service("scheduler.jobs")), classic, library: crate::port::host::Library::new(host) }))
+        Ok(Arc::new(Review { dbs, runs: host.service("literature.runs"), workspace, jobs: Jobs::new(Arc::new(LocalProcess::new())).with_ledger(host.service("scheduler.jobs")).with_events(host.service("library.events")), classic, library: crate::port::host::Library::new(host) }))
     }
 
     /// For tests and tools: a review engine straight over a store, with its own workspace folder.
@@ -480,11 +480,18 @@ impl Review {
             "review_analysis_run" => {
                 let spec = self.spec(a)?;
                 let (analysis, input) = self.analysis(&spec, a)?;
-                match RunnerKind::parse(&arg::<Option<String>>(a, "runner")?.unwrap_or_else(|| "key".into()))? {
-                    RunnerKind::Key => json!({ "result": KeyRunner.run(&input)? }),
+                let runner = arg::<Option<String>>(a, "runner")?.unwrap_or_else(|| "key".into());
+                let announce = json!({ "reviewId": spec.id, "analysisId": analysis.id, "runner": runner });
+                match RunnerKind::parse(&runner)? {
+                    // Key's engine runs in place: the command's manifest notice announces it.
+                    RunnerKind::Key => {
+                        let mut finished = announce;
+                        finished["ok"] = json!(true);
+                        json!({ "result": KeyRunner.run(&input)?, "finished": finished })
+                    }
                     kind => {
                         let rt = runtime::detect(kind);
-                        json!({ "jobId": runtime::start_run(&self.jobs, &self.project(&spec, &analysis), &input, &rt)? })
+                        json!({ "jobId": runtime::start_run_announced(&self.jobs, &self.project(&spec, &analysis), &input, &rt, Some(announce))? })
                     }
                 }
             }
