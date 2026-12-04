@@ -11,9 +11,6 @@
 //
 //   node scripts/e2e-large-library.cjs [--size 10k|25k|50k] [--quick] [--out file.json] [--hosts dir] [--keep] [--only a,b]
 //
-// --only coldStart,indexing,…: run only these flows (seeding always runs); the rest are skipped
-//   and their budgets show as missing.
-//
 // --quick: fewer files (PDFs, linked files, .bib and Zotero items), shorter idle, fewer
 //   repeats; the library keeps its full source count.
 // --only a,b: run only these flows (seeding and the warm start always run; skipped flows are
@@ -21,6 +18,9 @@
 // --hosts dir: a folder with key-desktop-host, key-kernel-host, key-plugin-host (and
 //   key-office-host) to run, e.g. target/backend/release. Default: target/backend/release when
 //   it has them, else what the app finds itself (debug). KEY_*_EXECUTABLE still win.
+// --heap: the shell renderer's heap, DOM and listeners before the flows and after the idle
+//   (--heap-dir keeps the snapshots; --memdump adds Chromium's per-process allocators).
+//   E2E_HOLD_MS keeps the app open that long after the idle, for a look with heap or vmmap.
 // Fixtures are generated once and cached (large-library-fixtures.cjs). Profiles, workspaces and
 // the working copies of the linked folder and .bib are temp folders; the user's library and
 // Zotero are never touched, and windows stay hidden (lib/launch.cjs test mode).
@@ -216,6 +216,39 @@ async function markScroller(page, root) {
  *  window and document, detached DOM nodes (a closed view something still holds) and its
  *  heaviest kinds of object (a heap snapshot summed by constructor). --heap-dir saves the
  *  snapshots for a closer look in DevTools. */
+/** --memdump: Chromium's own memory dump (memory-infra), each process's allocators in MiB
+ *  (v8, blink_gc, partition_alloc, malloc, skia, font_caches, …): where a renderer's footprint
+ *  lives beyond its JS heap. */
+async function memoryDump(cdp) {
+  const events = [];
+  const collect = (e) => events.push(...e.value);
+  cdp.on("Tracing.dataCollected", collect);
+  const done = new Promise((r) => cdp.once("Tracing.tracingComplete", r));
+  try {
+    await cdp.send("Tracing.start", { traceConfig: { includedCategories: ["disabled-by-default-memory-infra"], memoryDumpConfig: { triggers: [] } }, transferMode: "ReportEvents" });
+    await cdp.send("Tracing.requestMemoryDump", { deterministic: true, levelOfDetail: "detailed" });
+    await cdp.send("Tracing.end");
+    await done;
+  } finally {
+    cdp.off("Tracing.dataCollected", collect);
+  }
+  const out = {};
+  for (const e of events) {
+    const dumps = e.ph === "v" && e.args?.dumps?.allocators;
+    if (!dumps) continue;
+    const size = (d) => parseInt(d?.attrs?.effective_size?.value ?? d?.attrs?.size?.value ?? "0", 16) / 1048576;
+    const top = {};
+    for (const [name, d] of Object.entries(dumps)) {
+      const depth = name.split("/").length;
+      if (depth > 2) continue;
+      const mib = size(d);
+      if (mib >= 0.5) top[name] = Math.round(mib * 10) / 10;
+    }
+    out[`pid ${e.pid}`] = top;
+  }
+  return out;
+}
+
 async function heapSummary(app, shell) {
   const cdp = await app.context().newCDPSession(shell);
   try {
@@ -260,7 +293,8 @@ async function heapSummary(app, shell) {
       by.set(key, e);
     }
     const top = [...by.entries()].sort((a, b) => b[1].bytes - a[1].bytes).slice(0, 25).map(([name, e]) => ({ name, count: e.count, kib: Math.round(e.bytes / 1024) }));
-    return { counters, workers, globalListeners, usedMiB: Math.round((usage.usedSize / 1048576) * 10) / 10, totalMiB: Math.round((usage.totalSize / 1048576) * 10) / 10, domNodes: dom.nodes, detachedNodes: detached, top };
+    const allocators = argv.includes("--memdump") ? await memoryDump(cdp) : undefined;
+    return { counters, workers, globalListeners, allocators, usedMiB: Math.round((usage.usedSize / 1048576) * 10) / 10, totalMiB: Math.round((usage.totalSize / 1048576) * 10) / 10, domNodes: dom.nodes, detachedNodes: detached, top };
   } catch (e) {
     return { error: String(e?.message ?? e) };
   } finally {
@@ -811,6 +845,7 @@ async function closeAllTabs(shell) {
       await delay(IDLE_MS);
       const cpu = await cpuOver(app, mainPid, QUICK ? 15000 : 30000);
       if (flag("--heap")) result.heapAfter = await heapSummary(app, shell);
+      if (process.env.E2E_HOLD_MS) { log("holding for a look"); await delay(Number(process.env.E2E_HOLD_MS)); }
       const after = await processes(app, mainPid);
       result.stages.afterIdle = after;
       const growth = Math.round(((after.totalFootprintMiB - baseline.totalFootprintMiB) / baseline.totalFootprintMiB) * 1000) / 10;
