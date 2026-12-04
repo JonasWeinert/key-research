@@ -8,10 +8,16 @@ export type VimMode = "normal" | "insert" | "visual" | "visualLine";
 export interface Pos { line: number; ch: number }
 /** The text as lines (a paragraph, or a code block's line, each) and the document's selection:
  *  `head` is the caret; a collapsed selection has `anchor` equal to it. */
-export interface VimBuffer { lines: readonly string[]; anchor: Pos; head: Pos }
+export interface VimBuffer {
+  lines: readonly string[]; anchor: Pos; head: Pos;
+  /** Where `j`/`k` take the caret by drawn (wrapped) line, `count` lines from `from`: the
+   *  editor's layout knows, the core doesn't. `from` itself when there is no line that way;
+   *  undefined to move by paragraph (the core's lines) instead. */
+  displayLine?: (from: Pos, down: boolean, count: number) => Pos | undefined;
+}
 
 export type MotionKind =
-  | "left" | "right" | "up" | "down"
+  | "left" | "right" | "up" | "down" | "paraLineUp" | "paraLineDown"
   | "wordStart" | "wordEnd" | "wordBack" | "bigWordStart" | "bigWordEnd" | "bigWordBack"
   | "lineStart" | "firstNonBlank" | "lineEnd"
   | "docStart" | "docEnd" | "paraBack" | "paraForward";
@@ -114,8 +120,9 @@ export function motionTarget(lines: readonly string[], from: Pos, motion: Motion
       const max = forOperator ? line.length : Math.max(0, line.length - 1);
       return { to: { line: from.line, ch: Math.min(max, from.ch + count) }, inclusive: false, linewise: false };
     }
-    case "up": case "down": {
-      const target = Math.max(0, Math.min(lines.length - 1, from.line + (motion.kind === "down" ? count : -count)));
+    case "up": case "down": case "paraLineUp": case "paraLineDown": {
+      const down = motion.kind === "down" || motion.kind === "paraLineDown";
+      const target = Math.max(0, Math.min(lines.length - 1, from.line + (down ? count : -count)));
       if (target === from.line && !forOperator) return null;
       return { to: { line: target, ch: from.ch }, inclusive: false, linewise: true };
     }
@@ -400,11 +407,23 @@ export function resolve(command: VimCommand, buffer: VimBuffer, mode: VimMode, c
     }
     case "move": {
       const ends = visual ? visualHead(buffer) : { anchor: cursor, head: cursor };
+      const kind = command.motion.kind;
+      // `j`/`k` go by drawn line where the editor can say (`gj`/`gk` by paragraph); visual line
+      // mode selects whole paragraphs, so it moves by them.
+      if ((kind === "up" || kind === "down") && buffer.displayLine && mode !== "visualLine") {
+        const shown = buffer.displayLine(ends.head, kind === "down", count);
+        if (shown) {
+          if (cmp(shown, ends.head) === 0) return none();
+          const to = normalPos(lines, shown);
+          if (visual) return { ops: [], select: visualSelection(lines, ends.anchor, to, false), mode };
+          return { ops: [], select: caret(to), mode };
+        }
+      }
       const t = motionTarget(lines, ends.head, command.motion, count, ctx);
       if (!t) return none();
       let to = t.to;
       // Up and down keep the column, on a character.
-      if (command.motion.kind === "up" || command.motion.kind === "down") to = normalPos(lines, to);
+      if (kind === "up" || kind === "down" || kind === "paraLineUp" || kind === "paraLineDown") to = normalPos(lines, to);
       else if (!visual) to = normalPos(lines, to);
       const lastFind = t.find ?? ctx.lastFind;
       if (visual) return { ops: [], select: visualSelection(lines, ends.anchor, normalPos(lines, to), mode === "visualLine"), mode, lastFind };
@@ -596,6 +615,8 @@ export class VimMachine {
     if (this.prefix === "g") {
       this.prefix = "";
       if (key === "g") return this.motion({ kind: "docStart" });
+      // By paragraph (the core's lines), where `j`/`k` go by drawn line.
+      if (key === "j" || key === "k") return this.motion({ kind: key === "j" ? "paraLineDown" : "paraLineUp" });
       return this.done();
     }
     // Counts (0 is a motion unless a count is being typed).
