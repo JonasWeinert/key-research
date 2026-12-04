@@ -31,6 +31,27 @@ by default.
   scroll frame's loop stops). Scrolling also tells every workspace host the
   person is busy (`processing_interaction`, throttled), as typing and
   scrolling in documents, notes and tables do.
+- **PDF.js stays the on-screen renderer** (decided 2026-12-04): the pixels,
+  the text layer and the highlights come from one engine. PDFium is not used
+  for display; it stays for extraction, layout and Markdown.
+- **Caching and residency.** Tiles live in a byte budget (96 MiB per
+  renderer, shared by the shown readers, never below what one shows), least
+  recently used first out, visible tiles and the previous zoom's grid spared.
+  A fling (more than a screen per frame) starts no tiles; they start once it
+  slows. A hidden reader (another tab, `visibilitychange`, `setShown`) asks
+  for nothing new and keeps only the tiles of its current view; after 30 s
+  hidden it lets those go too and calls `cleanup()` on the document
+  (parsed-warm: the document and the page fallbacks stay). Beyond the two warm
+  viewers main closes the reader (`viewer-residency.ts`), and reports every
+  reader's residency to the kernel's ledger. Touch pinch scales the pages as a
+  preview and draws again 120 ms after the fingers rest, as ⌘-wheel does.
+  Thumbnails are capped at 160 per document.
+- **Benchmark.** `apps/key/scripts/reader-bench.cjs` (headless Chrome, the
+  real tile controller, no app) runs a fling through a 500-page PDF, zoom
+  bursts and switching between five PDFs, and reports frame times, UI-thread
+  task time, renders started and cancelled, the visible-tile hit rate and the
+  most page pixels held. Numbers are in `docs/program/tracker.md`
+  ("UX-first scheduling").
 - **PDFium** supplies the canonical character sequence and normalized geometry
   used by selection, annotations, search, links, references, and citations.
 - **Rust preprocessing** starts alongside PDF.js. Initial document/text data is
