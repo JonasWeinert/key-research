@@ -615,8 +615,8 @@ const ris = STUDIES.map(([title, author, year, doi, abstract]) => ["TY  - JOUR",
 
     // The library's "Send to review…" (its selection action opens this sheet).
     await page.evaluate(({ ws, id }) => window.dispatchEvent(new CustomEvent("key:review-sheet", { detail: { kind: "send", workspaceId: ws, sourceIds: [id] } })), { ws: ws.id, id: source.id });
-    const send = page.getByRole("dialog", { name: "Send to review" });
-    await send.getByRole("button", { name: /Exercise and health \(smoke\)/ }).click();
+    const send = page.getByRole("dialog", { name: /^Send 1 source to a review/ });
+    await send.getByRole("option", { name: /Exercise and health \(smoke\)/ }).click();
     await send.waitFor({ state: "detached" });
     s = await summary();
     assert(s.batches.some((b) => b.batch.kind === "library"), "the library source arrived as an import");
