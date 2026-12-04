@@ -9,7 +9,7 @@ import type { Highlight } from "./item-actions";
 import type { WorkspaceSettingsState } from "./workspace-settings-api";
 import type { AnalysisReport, HostFind } from "../../../../../../plugins/org.key.search/ui/api";
 import type { ActionTransportOptions } from "../shared/actions";
-import type { BatchEdit, DuplicateReport, JournalEntry, MergePreview, Operation, Published, RefreshProposal, RetractionSummary } from "../../../../../../plugins/org.key.library/ui/library-hygiene";
+import type { BatchEdit, CleanupPick, CleanupReport, DuplicateReport, JournalEntry, MergePreview, Operation, Published, RefreshProposal, RetractionSummary } from "../../../../../../plugins/org.key.library/ui/library-hygiene";
 import type { SelectionOverview } from "../../../../../../plugins/org.key.library/ui/SelectionPanel";
 import type { ItemLinks as LibraryItemLinks, LinkTarget as LibraryLinkTarget } from "../../../../../../plugins/org.key.library/ui/item-links";
 import type { HighlightUse as LibraryHighlightUse } from "../../../../../../plugins/org.key.library/ui/highlight-usage";
@@ -167,6 +167,8 @@ export interface LibraryActionContract {
   "library.merge.exact": [Empty, Operation];
   "library.version.link": [Ids & { linked?: boolean | null }, Operation];
   "library.version.list": [Id, Source[]];
+  "library.cleanup.list": [{ ids?: string[] | null }, CleanupReport];
+  "library.cleanup.apply": [{ picks: CleanupPick[] }, Operation];
   "library.tag.list": [Empty, TagIndex];
   "library.tag.suggest": [{ dismissed?: string[] | null; maxThemes?: number | null }, Suggestion[]];
   "library.tag.previewConversion": [{ tags: string[] }, { name: string; values: Record<string, string> }];

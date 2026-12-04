@@ -518,6 +518,25 @@
         "class": "foreground"
       },
       {
+        "command": "store_cleanup_proposals",
+        "class": "foreground",
+        "slow": true
+      },
+      {
+        "command": "store_cleanup_apply",
+        "class": "interactive",
+        "changesSources": true,
+        "notices": [
+          {
+            "channel": "source-metadata-changed",
+            "payload": {}
+          },
+          {
+            "channel": "library-changed"
+          }
+        ]
+      },
+      {
         "command": "store_formula_evaluate",
         "class": "interactive"
       },
@@ -3793,6 +3812,121 @@
         }
       },
       {
+        "name": "library.cleanup.list",
+        "title": "Find fields to clean up",
+        "description": "Propose fixes for fields in the wrong shape (an issue holding the volume and year, labelled volumes, issues and pages, DOIs written as links, stray spaces in titles); ids limits it to those sources. Changes nothing.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "ids": {
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "properties": {
+            "count": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "proposals": {
+              "items": {
+                "type": "object"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "proposals",
+            "count"
+          ],
+          "type": "object"
+        }
+      },
+      {
+        "name": "library.cleanup.apply",
+        "title": "Clean up fields",
+        "description": "Apply the chosen field fixes (picks: source id and the fields to change, all when empty), worked out again by the store, as one undoable step.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "picks": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "fields": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "picks"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "properties": {
+            "affected": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "entry": {
+              "type": [
+                "object",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "affected",
+            "entry"
+          ],
+          "type": "object"
+        }
+      },
+      {
         "name": "library.merge.exact",
         "title": "Merge exact duplicates",
         "description": "Merge the workspace's exact duplicate groups through the existing undoable operation.",
@@ -5481,6 +5615,7 @@
       "library.merge.*",
       "library.version.*",
       "library.duplicate.*",
+      "library.cleanup.*",
       "library.inbox.*",
       "library.fileMirror.*",
       "library.fileNames.*",

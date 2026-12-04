@@ -2814,7 +2814,7 @@
       "contexts": [
         "workspace"
       ],
-      "description": "Look up the scholarly metadata of an explicit resource (a DOI, a DOI link or a title) through the workspace's lookup cache; a stale answer shows at once and refreshes in the background.",
+      "description": "Look up the scholarly metadata of an explicit resource (a DOI, a DOI link, an ISBN or a title) through the workspace's lookup cache; a stale answer shows at once and refreshes in the background. An ISBN is looked up in Open Library and its answer adds isbn, publisher, place and itemType.",
       "kinds": [
         "library"
       ],
@@ -7552,6 +7552,56 @@
       },
       "target": "desktop",
       "title": "Export a bibliography"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Export a selection, a collection or the library (scope) in any export format (bibtex, biblatex, ris, csl-json …) with options, as text only. Nothing is written, so read-only clients can use it.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "library.bibliography.exportText",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "format": {
+            "type": "string"
+          },
+          "options": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "scope": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "format"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Export a bibliography as text"
     },
     {
       "contexts": [
@@ -17255,6 +17305,137 @@
       },
       "target": "desktop",
       "title": "Merge sources"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Propose fixes for fields in the wrong shape (an issue holding the volume and year, labelled volumes, issues and pages, DOIs written as links, stray spaces in titles); ids limits it to those sources. Changes nothing.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "library.cleanup.list",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "count": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "proposals": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "proposals",
+          "count"
+        ],
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Find fields to clean up"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Apply the chosen field fixes (picks: source id and the fields to change, all when empty), worked out again by the store, as one undoable step.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "library.cleanup.apply",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "picks": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "fields": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "picks"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "affected": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "entry": {
+            "type": [
+              "object",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "affected",
+          "entry"
+        ],
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Clean up fields"
     },
     {
       "contexts": [

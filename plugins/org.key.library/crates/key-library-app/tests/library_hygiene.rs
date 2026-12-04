@@ -48,6 +48,12 @@ fn hygiene_actions_preserve_exact_json_and_existing_routes() {
             json!({"ids":["a","b"],"linked":false}),
         ),
         ("library.version.list", "store_versions", json!({"id":"a"})),
+        ("library.cleanup.list", "store_cleanup_proposals", json!({"ids":null})),
+        (
+            "library.cleanup.apply",
+            "store_cleanup_apply",
+            json!({"picks":[{"id":"a","fields":["volume","issue"]},{"id":"b"}]}),
+        ),
     ] {
         let actual = call(name, args.clone());
         assert_eq!(actual.workspace_id, "one");
