@@ -46,6 +46,10 @@ const specimenAccess: Record<string, unknown> = {
   "access.platform.list": { platforms: [{ id: "elsevier", name: "Elsevier" }, { id: "springer", name: "Springer Nature" }, { id: "wiley", name: "Wiley" }] },
   "access.proxy.list": { proxies: [{ name: "LSE Library", hosts: ["sciencedirect.example", "wiley.example"], enabled: true }] },
 };
+/** The same pane's app-scoped actions, which name no workspace: the floating button's settings (org.key.browser-bridge). */
+const specimenAppAccess: Record<string, unknown> = {
+  "browserBridge.pill.get": { settings: { enabled: true, categories: { academic: true, preprint: true, book: true, video: true, news: false, editors: true }, allow: [], block: [] }, changedAt: 1 },
+};
 export const specimenInfo: AppInfo = { version: "0.1.0", electron: "43.3.0", platform: "darwin", userData: "/fixture/Key", workspaceParent: "/fixture/Workspaces", modelDir: "/fixture/Models", zoteroDir: "", zoteroFound: false, notices: null };
 
 // A valid, original, one-page PDF. The real PDF.js reader asks our host for byte ranges.
@@ -220,6 +224,7 @@ export function createActionSpecimenHost(options: { sources?: Source[]; counts?:
       // The shell's own window chrome: overlays draw no native frames here; titles change nothing.
       if (name === "ui.overlay.open") return { frames: [] } as T;
       if (Object.hasOwn(specimenAccess, name) && params.workspaceId === specimenWorkspace) return structuredClone(specimenAccess[name]) as T;
+      if (Object.hasOwn(specimenAppAccess, name)) return structuredClone(specimenAppAccess[name]) as T;
       if (name === "ui.overlay.close" || name === "ui.pane.setTitle" || name === "ui.pane.state" || name === "ui.pane.saved") return null as T;
       // No passages wait for a source's note in the specimen.
       if (name === "ui.note.takeAppends") return { appends: [] } as T;
