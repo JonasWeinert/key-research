@@ -110,6 +110,14 @@ if (readableStreamPrototype && !readableStreamPrototype[Symbol.asyncIterator]) {
 const TILE_PHYSICAL_PX = 512;
 const THUMBNAIL_WIDTH = 168;
 const MAX_FALLBACK_BYTES = 8 * 1024 * 1024;
+/** Thumbnails kept per document (JPEG data URLs, a few KB each); the least recently used go. */
+const MAX_THUMBNAILS = 160;
+/** A reader hidden this long lets its tiles and PDF.js's page resources go (parsed-warm): the
+ *  document stays parsed and its fallbacks stay, so showing it again draws at once. */
+const HIDDEN_SUSPEND_MS = 30_000;
+/** Touch pinch: the page scales as a preview and is drawn again at the new zoom this long
+ *  after the fingers stop (or when they lift). */
+const PINCH_COMMIT_MS = 120;
 const PAGE_GAP_CSS_PX = 16;
 const PAGE_PADDING_CSS_PX = 24;
 /** Matches the `top/right/bottom` inset of `.key-panel-shell` in styles.css. */
@@ -239,12 +247,14 @@ const percentile = (values: number[], fraction: number) => {
 export class PdfJsTileController {
   private static readonly controllers = new Set<PdfJsTileController>();
   private static rebalanceBudgets() {
-    const active = [...this.controllers].filter(c => !c.destroyed && !c.suspended);
-    for (const controller of active) {
-      controller.maxRenderBytes = Math.max(
-        Math.min(controller.configuredRenderBytes, MAX_RENDER_BYTES / Math.max(1, active.length)),
-        controller.viewportTileBytes(),
-      );
+    const live = [...this.controllers].filter(c => !c.destroyed && !c.suspended);
+    // Shown readers share the budget; a hidden (warm) reader keeps only the tiles of its
+    // current view, so showing it again is instant without holding its overscan and history.
+    const shown = live.filter(c => c.shown);
+    for (const controller of live) {
+      controller.maxRenderBytes = controller.shown
+        ? Math.max(Math.min(controller.configuredRenderBytes, MAX_RENDER_BYTES / Math.max(1, shown.length)), controller.viewportTileBytes())
+        : controller.visibleTileBytes();
       controller.evict();
     }
   }
@@ -300,6 +310,15 @@ export class PdfJsTileController {
   private zoomAnimation = 0;
   private destroyed = false;
   private suspended = false;
+  /** Whether the reader is on screen (its view shown and the page visible). */
+  private shown = typeof document === 'undefined' || document.visibilityState !== 'hidden';
+  private hiddenTimer = 0;
+  private pinchTimer = 0;
+  private pinchTarget: { zoom: number; clientX: number; clientY: number } | null = null;
+  /** Where the last scroll frame left the view: a fling skips starting tiles. */
+  private lastScrollTop = 0;
+  private flinging = false;
+  private flingCheck = 0;
   private visiblePagesListener?: (pages: number[]) => void;
   private zoomListener?: (zoom: number) => void;
   private viewStateListener?: (state: PdfJsViewState) => void;
@@ -358,6 +377,7 @@ export class PdfJsTileController {
     this.scroll.addEventListener('pointerup', this.onPointerEnd);
     this.scroll.addEventListener('pointercancel', this.onPointerEnd);
     PdfJsTileController.controllers.add(this);
+    window.document.addEventListener('visibilitychange', this.onVisibilityChange);
     this.updateLayout();
     this.replaceDemand();
     if (typeof ResizeObserver !== 'undefined') {
@@ -404,7 +424,12 @@ export class PdfJsTileController {
    *  aborts first (the preview left the view) or the reader closes. */
   thumbnail(index: number, signal?: AbortSignal): Promise<string | null> {
     const done = this.thumbnails.get(index);
-    if (done) return Promise.resolve(done);
+    if (done) {
+      // Most recently used last: the oldest go first past MAX_THUMBNAILS.
+      this.thumbnails.delete(index);
+      this.thumbnails.set(index, done);
+      return Promise.resolve(done);
+    }
     if (this.destroyed || signal?.aborted || !this.pages[index]) return Promise.resolve(null);
     let load = this.thumbnailLoads.get(index);
     if (!load) {
@@ -417,7 +442,13 @@ export class PdfJsTileController {
           .catch(() => null)
           .then(url => {
             if (this.thumbnailLoads.get(index) === entry) this.thumbnailLoads.delete(index);
-            if (url) this.thumbnails.set(index, url);
+            if (url) {
+              this.thumbnails.set(index, url);
+              for (const oldest of this.thumbnails.keys()) {
+                if (this.thumbnails.size <= MAX_THUMBNAILS) break;
+                this.thumbnails.delete(oldest);
+              }
+            }
             return url;
           }),
       };
@@ -863,9 +894,44 @@ export class PdfJsTileController {
     void this.document.cleanup(false).catch(() => undefined);
   }
 
+  /** The reader's view was shown or hidden (another tab, another window's view, the window
+   *  minimised; `visibilitychange` says so too). Hidden, nothing new is drawn and the overscan
+   *  goes; after HIDDEN_SUSPEND_MS the rasters go too (`suspendRaster`). Shown, it draws again. */
+  setShown(shown: boolean) {
+    if (this.destroyed || this.shown === shown) return;
+    this.shown = shown;
+    if (this.hiddenTimer) window.clearTimeout(this.hiddenTimer);
+    this.hiddenTimer = 0;
+    if (!shown) {
+      this.cancelPending();
+      this.counters.fallbacksCancelled += this.fallbackTasks.size;
+      for (const task of this.fallbackTasks.values()) task.cancel();
+      // Only what is on screen now is kept: the view comes back as it was left.
+      this.desiredAll = new Set(this.desiredVisible);
+      PdfJsTileController.rebalanceBudgets();
+      this.hiddenTimer = window.setTimeout(() => {
+        this.hiddenTimer = 0;
+        if (!this.shown && !this.destroyed && !this.suspended) this.suspendRaster(true);
+      }, HIDDEN_SUSPEND_MS);
+      return;
+    }
+    if (this.suspended) this.resumeRaster();
+    else {
+      PdfJsTileController.rebalanceBudgets();
+      this.replaceDemand();
+    }
+  }
+
+  isShown() {
+    return this.shown;
+  }
+
+  private readonly onVisibilityChange = () => this.setShown(document.visibilityState !== 'hidden');
+
   resumeRaster() {
     if (!this.suspended || this.destroyed) return;
     this.suspended = false;
+    PdfJsTileController.rebalanceBudgets();
     this.updateLayout();
     this.replaceDemand();
   }
@@ -884,9 +950,13 @@ export class PdfJsTileController {
     this.scroll.removeEventListener('pointerup', this.onPointerEnd);
     this.scroll.removeEventListener('pointercancel', this.onPointerEnd);
     this.resizeObserver?.disconnect();
+    document.removeEventListener('visibilitychange', this.onVisibilityChange);
+    if (this.hiddenTimer) window.clearTimeout(this.hiddenTimer);
+    if (this.pinchTimer) window.clearTimeout(this.pinchTimer);
     if (this.wheelZoomTimer) window.clearTimeout(this.wheelZoomTimer);
     if (this.zoomAnimation) cancelAnimationFrame(this.zoomAnimation);
     if (this.scrollFrame) cancelAnimationFrame(this.scrollFrame);
+    if (this.flingCheck) cancelAnimationFrame(this.flingCheck);
     if (this.resizeFrame) cancelAnimationFrame(this.resizeFrame);
     this.cancelPending();
     this.scheduler.dispose();
@@ -918,7 +988,21 @@ export class PdfJsTileController {
     if (this.scrollFrame) return;
     this.scrollFrame = requestAnimationFrame(() => {
       this.scrollFrame = 0;
+      // A fling (more than a screen since the last frame) starts no tiles that the next frame
+      // would cancel: the pages keep their fallbacks and the tiles come once it slows.
+      const moved = Math.abs(this.scroll.scrollTop - this.lastScrollTop);
+      this.lastScrollTop = this.scroll.scrollTop;
+      this.flinging = moved > this.scroll.clientHeight;
       this.replaceDemand();
+      // Look again next frame: when the fling has stopped, the tiles start.
+      if (this.flinging && !this.flingCheck) {
+        this.flingCheck = requestAnimationFrame(() => {
+          this.flingCheck = 0;
+          if (this.destroyed || this.scrollFrame || Math.abs(this.scroll.scrollTop - this.lastScrollTop) > this.scroll.clientHeight) return;
+          this.flinging = false;
+          this.replaceDemand();
+        });
+      }
     });
   };
 
@@ -971,16 +1055,35 @@ export class PdfJsTileController {
     );
     const clientX = (first.clientX + second.clientX) / 2;
     const clientY = (first.clientY + second.clientY) / 2;
-    this.setZoom(
-      this.gestureStart.zoom * (distance / Math.max(1, this.gestureStart.distance)),
-      clientX,
-      clientY,
-    );
+    // As with ⌘-wheel: the pages scale as a preview while the fingers move and are drawn
+    // again at the new zoom once they rest or lift, not at every move.
+    const zoom = Math.min(5, Math.max(0.2, this.gestureStart.zoom * (distance / Math.max(1, this.gestureStart.distance))));
+    this.pinchTarget = { zoom, clientX, clientY };
+    const scrollRect = this.scroll.getBoundingClientRect();
+    const localX = this.scroll.scrollLeft + this.gestureStart.clientX - scrollRect.left;
+    const localY = this.scroll.scrollTop + this.gestureStart.clientY - scrollRect.top;
+    this.content.style.transformOrigin = `${localX}px ${localY}px`;
+    this.content.style.transform = `scale(${zoom / this.zoom})`;
+    if (this.pinchTimer) window.clearTimeout(this.pinchTimer);
+    this.pinchTimer = window.setTimeout(() => this.commitPinch(), PINCH_COMMIT_MS);
     event.preventDefault();
   };
 
+  private commitPinch() {
+    if (this.pinchTimer) window.clearTimeout(this.pinchTimer);
+    this.pinchTimer = 0;
+    const target = this.pinchTarget;
+    this.pinchTarget = null;
+    if (!target || this.destroyed) return;
+    if (this.gestureStart) this.gestureStart = { ...this.gestureStart, zoom: target.zoom, distance: this.gestureStart.distance * (target.zoom / this.gestureStart.zoom) };
+    this.setZoom(target.zoom, target.clientX, target.clientY);
+  }
+
   private readonly onTouchEnd = (event: TouchEvent) => {
-    if (event.touches.length < 2) this.gestureStart = undefined;
+    if (event.touches.length < 2) {
+      this.gestureStart = undefined;
+      this.commitPinch();
+    }
   };
 
   private readonly onPointerDown = (event: PointerEvent) => {
@@ -1024,6 +1127,13 @@ export class PdfJsTileController {
    * below this can never keep its own visible set — it evicts tiles it is
    * about to be asked for again, so switching back to it is never warm.
    */
+  /** Bytes of the tiles on screen now (a hidden reader's budget). */
+  private visibleTileBytes() {
+    let bytes = 0;
+    for (const key of this.desiredVisible) bytes += this.cache.get(key)?.bytes ?? 0;
+    return bytes;
+  }
+
   private viewportTileBytes() {
     const columns = Math.ceil((this.scroll.clientWidth * this.dpr) / TILE_PHYSICAL_PX) + 2;
     const rows = Math.ceil((this.scroll.clientHeight * this.dpr) / TILE_PHYSICAL_PX) + 2;
@@ -1093,7 +1203,8 @@ export class PdfJsTileController {
   }
 
   private replaceDemand() {
-    if (this.destroyed || this.suspended || this.pages.length === 0) return;
+    // A hidden reader keeps what it shows and asks for nothing new until it is shown.
+    if (this.destroyed || this.suspended || !this.shown || this.pages.length === 0) return;
     // Low-resolution backings are background work. If the user moves, tiles win.
     this.counters.fallbacksCancelled += this.fallbackTasks.size;
     for (const task of this.fallbackTasks.values()) task.cancel();
@@ -1216,8 +1327,9 @@ export class PdfJsTileController {
    *  person pauses), then the overscan ring's tiles. */
   private pump(revision: number) {
     if (this.destroyed) return;
-    // A suspended reader draws no tiles, but regions and thumbnails asked of it still come.
-    if (this.suspended) return this.scheduler.pumpBackground(false);
+    // A suspended or hidden reader draws no tiles, but regions and thumbnails asked of it
+    // still come.
+    if (this.suspended || !this.shown) return this.scheduler.pumpBackground(false);
     this.startTiles(revision, true);
     this.warmFallbackWhenIdle();
     this.scheduler.pumpBackground(this.foregroundWaiting());
@@ -1225,6 +1337,7 @@ export class PdfJsTileController {
   }
 
   private startTiles(revision: number, visibleOnly: boolean) {
+    if (this.flinging) return;
     while (!this.destroyed && !this.suspended && this.scheduler.hasSlot() && this.queue.length > 0) {
       if (visibleOnly && !this.queue[0].visible) return;
       const spec = this.queue.shift()!;
