@@ -294,6 +294,9 @@ async function closeAllTabs(shell) {
       await call("store_index_control", { action: "resume" });
       const probes = [];
       const pdfIds = (seeded?.pdfSources ?? []).map((x) => x?.id).filter(Boolean);
+      // Pages per imported PDF (the import keeps the fixture order: articles, big ones, scans).
+      const pagesOf = new Map((seeded?.pdfSources ?? []).map((x, i) => [x?.id, [...m.pdfs, ...m.bigPdfs, ...m.scans][i]?.pages ?? 0]));
+      const finished = (items) => items.filter((x) => /^(ready|no_text|failed|missing)$/.test(String(x.indexStatus)));
       let s;
       let left = null;
       let quietSince = null;
@@ -314,16 +317,26 @@ async function closeAllTabs(shell) {
         await delay(2000);
       }
       const indexMs = (quietSince ?? Date.now()) - t0;
+      const finalItems = (await call("store_sources", { ids: pdfIds, limit: pdfIds.length, scope: "all" }))?.items ?? [];
+      const done = finished(finalItems);
+      const pagesDone = done.reduce((sum, x) => sum + (pagesOf.get(x.id) ?? 0), 0);
       const resources = await stop();
       const p = probes.filter(Boolean);
       const hostPeak = Math.max(0, ...Object.entries(resources.peakByRole).filter(([r]) => r.startsWith("native:")).map(([, v]) => v.rssMiB));
       return {
         indexMs,
         pages,
-        pagesPerSec: Math.round((pages / Math.max(1, indexMs)) * 1000 * 10) / 10,
+        pdfs: pdfIds.length,
+        pdfsDone: done.length,
+        pagesDone,
+        finished: !left,
+        // Pages of the PDFs that finished, per second of the phase.
+        pagesPerSec: Math.round((pagesDone / Math.max(1, indexMs)) * 1000 * 10) / 10,
         finalCounts: s?.counts,
         pdfsLeft: left,
-        pdfStatuses: ((await call("store_sources", { ids: pdfIds, limit: pdfIds.length, scope: "all" }))?.items ?? []).reduce((o, x) => ((o[x.indexStatus ?? "none"] = (o[x.indexStatus ?? "none"] ?? 0) + 1), o), {}),
+        pdfStatuses: finalItems.reduce((o, x) => ((o[x.indexStatus ?? "none"] = (o[x.indexStatus ?? "none"] ?? 0) + 1), o), {}),
+        // Which PDFs finished first: the order the indexer took them in.
+        doneTitles: done.slice(0, 12).map((x) => x.title),
         vectors: s?.vectors,
         model: s?.model ?? null,
         peakFootprintMiB: resources.peakTotalFootprintMiB,
@@ -365,7 +378,7 @@ async function closeAllTabs(shell) {
       await delay(1000);
       r.scroll = await scrollProbe(shell, ".kx-list", { steps: 240, stepPx: 600 });
       await shell.evaluate(() => (document.querySelector(".kx-list").scrollTop = 0));
-      const firstRow = () => shell.evaluate(() => document.querySelector(".kx-row")?.textContent ?? "");
+      const firstRow = () => shell.evaluate(() => `${document.querySelectorAll(".kx-row").length}|${document.querySelector(".kx-row")?.textContent ?? ""}`);
       // UI steps: one failing (a control renamed or covered) is noted, the rest still run.
       const step = async (name, f) => {
         try {
@@ -379,11 +392,11 @@ async function closeAllTabs(shell) {
       const before = await firstRow();
       // The toolbar's Sort menu (the default List layout has no column headers).
       await shell.locator('.kx-library-main button[aria-label="Sort"]').first().click({ timeout: 5000 });
-      const year = shell.locator('[role^="menuitem"], [role="option"]', { hasText: /^Year/ }).first();
-      await year.waitFor({ timeout: 5000 });
+      const field = shell.locator('.kx-sort-popover select[aria-label="Sort field 1"]').first();
+      await field.waitFor({ timeout: 5000 });
       t0 = Date.now();
-      await year.click({ timeout: 5000 });
-      r.sortMs = await until(shell, (b) => (document.querySelector(".kx-row")?.textContent ?? "") !== b, before, t0, 30000).catch(() => null);
+      await field.selectOption("year", { timeout: 5000 });
+      r.sortMs = await until(shell, (b) => `${document.querySelectorAll(".kx-row").length}|${document.querySelector(".kx-row")?.textContent ?? ""}` !== b, before, t0, 30000).catch(() => null);
       await shell.keyboard.press("Escape");
       });
       await step("filter", async () => {
@@ -393,7 +406,7 @@ async function closeAllTabs(shell) {
         const b2 = await firstRow();
         t0 = Date.now();
         await chip.click({ timeout: 5000 });
-        r.filterMs = await until(shell, (b) => (document.querySelector(".kx-row")?.textContent ?? "") !== b, b2, t0, 30000).catch(() => null);
+        r.filterMs = await until(shell, (b) => `${document.querySelectorAll(".kx-row").length}|${document.querySelector(".kx-row")?.textContent ?? ""}` !== b, b2, t0, 30000).catch(() => null);
         await chip.click({ timeout: 5000 });
         await delay(800);
       } else result.notes.push("library: no Video kind chip to filter with");
@@ -548,13 +561,37 @@ async function closeAllTabs(shell) {
       await delay(1500);
       r.scroll = await scrollProbe(reader.page, ".pdfjs-scroll", { steps: 300, stepPx: 1500 });
       // Zoom bursts: five in, five out, as fast as clicks go; then until every visible canvas has drawn.
-      const zoomIn = reader.page.getByRole("button", { name: "Zoom in", exact: true });
-      const zoomOut = reader.page.getByRole("button", { name: "Zoom out", exact: true });
-      if (await zoomIn.count()) {
-        const t0 = Date.now();
-        for (let i = 0; i < 5; i++) await zoomIn.click();
-        for (let i = 0; i < 5; i++) await zoomOut.click();
-        r.zoom = { settleMs: await until(reader.page, () => [...document.querySelectorAll("canvas")].filter((c) => c.checkVisibility()).every((c) => c.width > 0), null, t0, 20000) };
+      // The reader's chrome hides while scrolling, so the buttons are pressed from the page.
+      // Five zoom-ins and five zoom-outs 50 ms apart; settled once no long task or frame over
+      // 50 ms has come for 500 ms (pages re-rendered at each scale).
+      if (await reader.page.locator('button[aria-label="Zoom in"]').count()) {
+        r.zoom = await reader.page.evaluate(async () => {
+          const long = [];
+          const obs = new PerformanceObserver((list) => long.push(...list.getEntries().map((e) => e.duration)));
+          try {
+            obs.observe({ type: "longtask", buffered: false });
+          } catch {}
+          const t0 = performance.now();
+          for (const label of [...Array(5).fill("Zoom in"), ...Array(5).fill("Zoom out")]) {
+            document.querySelector(`button[aria-label="${label}"]`)?.click();
+            await new Promise((r) => setTimeout(r, 50));
+          }
+          let quietSince = performance.now();
+          let last = performance.now();
+          let maxFrame = 0;
+          const seen = () => long.length;
+          let n = seen();
+          while (performance.now() - quietSince < 500 && performance.now() - t0 < 20000) {
+            await new Promise(requestAnimationFrame);
+            const now = performance.now();
+            maxFrame = Math.max(maxFrame, now - last);
+            if (now - last > 50 || seen() !== n) quietSince = now;
+            n = seen();
+            last = now;
+          }
+          obs.disconnect();
+          return { settleMs: Math.round(quietSince - t0), maxFrameMs: Math.round(maxFrame), longTasks: long.length, longTaskMs: Math.round(long.reduce((a, b) => a + b, 0)) };
+        });
         r.zoom.after = await scrollProbe(reader.page, ".pdfjs-scroll", { steps: 60, stepPx: 600 });
       } else result.notes.push("pdf: no Zoom in button in the reader");
       // Switch between 8 open PDFs.
@@ -772,7 +809,7 @@ function table(r) {
   const ix = r.flows.indexing;
   if (ix && !ix.error) {
     lines.push("— indexing —");
-    row("pages / time", `${ix.pages} pages in ${ix.indexMs} ms (${ix.pagesPerSec}/s)`);
+    row("PDFs / pages done", `${ix.pdfsDone} of ${ix.pdfs} PDFs, ${ix.pagesDone} of ${ix.pages} pages in ${ix.indexMs} ms (${ix.pagesPerSec} pages/s)${ix.finished ? "" : ", not finished"}`);
     row("avg CPU by role", Object.entries(ix.avgCpuByRole).map(([k, v]) => `${k} ${v}%`).join(", "));
     row("peak by role (RSS MiB)", Object.entries(ix.peakByRole).map(([k, v]) => `${k} ${v.rssMiB}`).join(", "));
   }
