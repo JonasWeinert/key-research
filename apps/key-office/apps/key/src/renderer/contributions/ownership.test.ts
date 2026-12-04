@@ -20,7 +20,8 @@ import { columnTypes } from "./column-types";
 
 interface Manifest { id: string; layer: string; owns?: Record<string, string[]> }
 
-it("owns every action, command, component and crate exactly once", async () => {
+// Loading every plugin module takes more than vitest's 5 s default on a busy machine.
+it("owns every action, command, component and crate exactly once", { timeout: 120_000 }, async () => {
   // The first-party contributions register when their modules load.
   await Promise.all([import("../item-menu"), import("../Inspector")]);
   await import("../plugin-index");
