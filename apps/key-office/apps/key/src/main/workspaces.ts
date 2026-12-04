@@ -24,7 +24,17 @@ export interface RegistryOptions {
   /** A workspace's host stopped (closed, retired while idle, or exited): what it held on the
    *  scheduler's ledger goes back (main/scheduler-bridge.ts). */
   onHostClosed?: (workspaceId: string) => void
+  /** Whether a window shows the workspace: its host then stays while anything at all asks it. */
+  shown?: (workspaceId: string) => boolean
 }
+/** A host retires after this long without a call made for a person (a window's, an action's). */
+export const IDLE_RETIRE_MS = 60_000
+/** A host of a workspace no window shows, asked only by background work (a scheduled sync, a
+ *  lookup), retires this soon after its last call: the job's next run starts it again, so it
+ *  never stays up (with its search model) between runs. */
+export const BACKGROUND_RETIRE_MS = 10_000
+/** How often idle hosts are looked for. */
+const RETIRE_CHECK_MS = 15_000
 type SearchPage = {
   hits: Record<string, unknown>[]
   nextCursor: string | null
@@ -37,12 +47,22 @@ const LIST_COMMANDS = new Set([
   'workspace_linked_folders',
   'library_removed_documents',
 ])
+/** Whether a host may retire now: a minute after the last call made for a person; a host of a
+ *  workspace no window shows also needs background work to have left it alone for
+ *  BACKGROUND_RETIRE_MS, and one a window shows for the full minute after any call. */
+export function retirable(now: number, used: number, touched: number, shown: boolean): boolean {
+  if (now - used < IDLE_RETIRE_MS) return false
+  return now - touched >= (shown ? IDLE_RETIRE_MS : BACKGROUND_RETIRE_MS)
+}
 /** Registry JSON locates workspaces; canonical identity and all content stay in each SQLite DB. */
 export class Registry {
   private entries: WorkspaceInfo[] = []
   private hidden = new Map<string, HiddenWorkspace>()
   private hosts = new Map<string, RustHost>()
+  /** The last call made for a person (not marked `$background`). */
   private lastUsed = new Map<string, number>()
+  /** The last call of any kind, background work's too. */
+  private lastTouched = new Map<string, number>()
   private retiring = false
   private idleTimer: ReturnType<typeof setInterval>
   private ready: Promise<void>
@@ -52,7 +72,7 @@ export class Registry {
     this.ready = this.load()
     this.idleTimer = setInterval(() => {
       void this.retireIdle()
-    }, 30_000)
+    }, RETIRE_CHECK_MS)
     this.idleTimer.unref()
   }
   private async load(): Promise<void> {
@@ -319,9 +339,11 @@ export class Registry {
   isHidden(id: string | undefined): boolean {
     return !!id && this.hidden.has(id)
   }
-  private host(workspace: WorkspaceInfo): RustHost {
+  private host(workspace: WorkspaceInfo, background = false): RustHost {
     if (this.closed) throw new Error('Workspace registry is closed')
-    this.lastUsed.set(workspace.id, Math.max(this.lastUsed.get(workspace.id) ?? 0, Date.now()))
+    const now = Date.now()
+    if (!background) this.lastUsed.set(workspace.id, Math.max(this.lastUsed.get(workspace.id) ?? 0, now))
+    this.lastTouched.set(workspace.id, Math.max(this.lastTouched.get(workspace.id) ?? 0, now))
     let host = this.hosts.get(workspace.id)
     if (!host) {
       host = new RustHost({
@@ -384,7 +406,7 @@ export class Registry {
     if (workspaceId && workspaceId !== 'all') {
       const workspace = entries.find((w) => w.id === workspaceId) ?? this.hidden.get(workspaceId)
       if (!workspace) throw new Error('Workspace is not registered')
-      const value = await this.host(workspace).invoke(
+      const value = await this.host(workspace, clean.$background === true).invoke(
         command,
         this.scopedArgs(workspace, clean),
         transport,
@@ -394,7 +416,7 @@ export class Registry {
     if (entries.length === 1)
       return this.annotate(
         command,
-        await this.host(entries[0]).invoke(command, this.scopedArgs(entries[0], clean), transport),
+        await this.host(entries[0], clean.$background === true).invoke(command, this.scopedArgs(entries[0], clean), transport),
         entries[0],
       ) as T
     if (command === 'workspace_entries') return (await this.entriesAll(entries, clean)) as T
@@ -583,12 +605,15 @@ export class Registry {
     try {
       for (const [id, host] of this.hosts) {
         const used = this.lastUsed.get(id) ?? 0
-        if (Date.now() - used < 60_000 || !host.isIdle()) continue
+        const touched = this.lastTouched.get(id) ?? 0
+        if (!retirable(Date.now(), used, touched, this.options.shown?.(id) ?? false) || !host.isIdle()) continue
         try {
           const safe = await host.invoke<boolean>('host_can_suspend', {}, { timeoutMs: 5000 })
-          if (safe && !this.closed && this.lastUsed.get(id) === used && host.isIdle()) {
+          const unchanged = this.lastUsed.get(id) === used && this.lastTouched.get(id) === touched
+          if (safe && !this.closed && unchanged && host.isIdle()) {
             this.retire(id)
             this.lastUsed.delete(id)
+            this.lastTouched.delete(id)
           }
         } catch {
           /* An old or busy backend remains alive; never interrupt work to save memory. */

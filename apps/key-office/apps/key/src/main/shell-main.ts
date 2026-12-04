@@ -3591,6 +3591,7 @@ function early(lent: KernelEarly): ShellHooks {
     windows: () => liveShells().map((w) => w.window),
     frontContents: () => (liveShells().length ? focusedShell() : undefined)?.window.webContents,
     focusedWorkspace: () => focusedShell()?.workspaceId,
+    openWorkspaces: () => liveShells().map((w) => w.workspaceId).filter((id): id is string => !!id),
     /** The frontmost workspace window, brought forward (one is opened when none is): where a
      *  client's call of a `shellOnly` action runs. */
     frontWindow: (): number => {

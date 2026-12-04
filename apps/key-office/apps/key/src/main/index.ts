@@ -256,6 +256,8 @@ else
         },
         // What a stopped host held on the ledger goes back to it.
         onHostClosed: (workspaceId) => schedulerBridge?.hostClosed(workspaceId),
+        // A workspace no window shows keeps no host between its background syncs.
+        shown: (workspaceId) => shell.openWorkspaces().includes(workspaceId),
       });
       registryRef = registry;
       const notifyCommand = commandNotifications({ bus, followSharedFiles: (workspaceId) => shell.followSharedFiles(workspaceId) });

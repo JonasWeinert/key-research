@@ -38,6 +38,8 @@ export interface ShellHooks {
   frontContents(): WebContents | undefined;
   /** The front workspace window's workspace. */
   focusedWorkspace(): string | undefined;
+  /** The workspaces a window shows now. */
+  openWorkspaces(): string[];
   /** The frontmost workspace window's id, brought forward (one is opened when none is): where
    *  a client's call of a `shellOnly` action runs. */
   frontWindow(): number;
