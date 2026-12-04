@@ -22,6 +22,9 @@ import type { OfficeHost } from "../../../../../../plugins/org.key.office/main/o
 const BATCH = 400;
 /** Suggestions given to the host for each misspelled word. */
 const SUGGESTIONS = 8;
+/** The hidden checker page closes after this long unused (it is a renderer process of its own,
+ *  about 20 MB) and opens again for the next words. */
+const WORKER_IDLE_MS = 60_000;
 
 export interface SpellingDeps {
   office: () => OfficeHost | undefined;
@@ -58,6 +61,7 @@ export class SpellingService {
   /** Held so the view (and its page) isn't collected while in use. */
   private workerView?: WebContentsView;
   private workerReady?: Promise<WebContents>;
+  private workerIdle?: ReturnType<typeof setTimeout>;
   private draining = false;
   private drainAgain = false;
   /** Ignore All this session (also given to the host when it starts again). */
@@ -83,7 +87,24 @@ export class SpellingService {
     for (const w of this.taught) chromium.remove(w);
     this.taught.clear();
     await this.forgetSessionWords();
+    this.closeWorker();
+  }
+
+  /** Lets the hidden checker page go (its renderer process ends); the next check opens it again. */
+  private closeWorker(): void {
+    if (this.workerIdle) clearTimeout(this.workerIdle);
+    this.workerIdle = undefined;
     if (this.worker && !this.worker.isDestroyed()) this.worker.close();
+  }
+
+  /** Closes the checker page once it has been unused for `WORKER_IDLE_MS`. */
+  private releaseWhenIdle(): void {
+    if (this.workerIdle) clearTimeout(this.workerIdle);
+    this.workerIdle = setTimeout(() => {
+      if (this.draining) return this.releaseWhenIdle();
+      this.closeWorker();
+    }, WORKER_IDLE_MS);
+    this.workerIdle.unref?.();
   }
 
   setting(): SpellingSetting {
@@ -166,7 +187,11 @@ export class SpellingService {
         return { word, misspelled, suggestions: misspelled ? webFrame.getWordSuggestions(word).slice(0, ${SUGGESTIONS}) : [] };
       });
     })()`;
-    return (await page.executeJavaScript(code)) as { word: string; misspelled: boolean; suggestions: string[] }[];
+    try {
+      return (await page.executeJavaScript(code)) as { word: string; misspelled: boolean; suggestions: string[] }[];
+    } finally {
+      this.releaseWhenIdle();
+    }
   }
 
   /** A page on Key's session that only asks Chromium's checker (no content of its own). A view in
