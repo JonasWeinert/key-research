@@ -665,6 +665,17 @@ impl Indexer {
         }
     }
 
+    /// An idle round's wait, cut short to when the next edited document has settled
+    /// ([`DOCUMENT_SETTLE`]), so an edit reaches search soon after the writing pauses.
+    fn idle_wait(&self, longest: Duration) -> Duration {
+        let now = key_store::now_ms();
+        let settled = now - DOCUMENT_SETTLE.as_millis() as i64;
+        match self.store.next_settling_document(settled) {
+            Ok(Some(written)) => Duration::from_millis((written - settled).max(0) as u64 + 100).min(longest),
+            _ => longest,
+        }
+    }
+
     fn wait(&self, timeout: Duration) {
         if let Ok(guard) = self.signal.wake.lock() {
             if let Ok((mut guard, _)) = self.signal.condvar.wait_timeout_while(guard, timeout, |wake| !*wake) {
@@ -735,7 +746,7 @@ impl Indexer {
                         continue;
                     }
                 }
-                self.wait(Duration::from_secs(if in_flight.is_empty() { 60 } else { 2 }));
+                self.wait(self.idle_wait(Duration::from_secs(if in_flight.is_empty() { 60 } else { 2 })));
                 continue;
             };
             self.busy.store(true, Ordering::SeqCst);
@@ -1517,6 +1528,25 @@ mod tests {
         assert_eq!(found.files[0].name, "field notes.md");
         let folders = store.linked_folders().unwrap();
         assert_eq!((folders[0].indexed_files, folders[0].pending_files), (1, 0));
+    }
+
+    #[test]
+    fn an_idle_round_wakes_when_a_just_written_document_has_settled() {
+        let dir = tempfile::tempdir().unwrap();
+        let outside = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path().join(".key")).unwrap();
+        let indexer = idle(&store, dir.path());
+        let folder = store.link_folder(outside.path()).unwrap();
+        store.set_linked_folder(&folder.id, None, Some(true)).unwrap();
+        let minute = Duration::from_secs(60);
+        assert_eq!(indexer.idle_wait(minute), minute, "nothing settling: the full wait");
+        std::fs::write(outside.path().join("Talk.docx"), "PK").unwrap();
+        store.sync_linked_folder(&folder.id, &[]).unwrap();
+        // Just written: not read yet, and the wait ends about when the writing has paused.
+        assert!(!indexer.index_linked_files(&NoPdf));
+        let wait = indexer.idle_wait(minute);
+        assert!(wait <= DOCUMENT_SETTLE + Duration::from_millis(200) && wait + Duration::from_secs(5) >= DOCUMENT_SETTLE, "{wait:?}");
+        assert_eq!(indexer.idle_wait(Duration::from_secs(2)), Duration::from_secs(2), "never longer than asked");
     }
 
     /// A PDF whose first page and last page are given as text.

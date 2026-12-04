@@ -732,6 +732,12 @@ impl Store {
         Ok(files)
     }
 
+    /// When the soonest document left out by `stale_linked_files_settled(…, settled)` was last
+    /// written (ms), so the indexer can wake as it settles rather than at its next idle round.
+    pub fn next_settling_document(&self, settled: i64) -> Result<Option<i64>> {
+        Ok(self.stale_files(64, &[])?.iter().filter(|f| f.kind == "document" && f.mtime > settled).map(|f| f.mtime).min())
+    }
+
     fn stale_files(&self, limit: usize, first: &[String]) -> Result<Vec<LinkedFile>> {
         let db = self.read()?;
         let mut out = Vec::new();

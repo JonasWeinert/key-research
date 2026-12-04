@@ -901,6 +901,29 @@ fn a_document_key_renames_keeps_its_linked_file() {
 }
 
 #[test]
+fn an_autosave_read_mid_write_still_updates_the_document() {
+    let (workspace, _outside, store) = linked_workspace();
+    let folder = store.documents_folder().unwrap();
+    let dir = workspace.path().join("Documents");
+    let deck = dir.join("Talk.pptx");
+    std::fs::write(&deck, b"PK one").unwrap();
+    store.sync_linked_folder(&folder.id, &[]).unwrap();
+    let before = store.linked_file_for_path(&deck).unwrap().unwrap();
+    // The watcher reads the folder while the autosave's temporary file is there…
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    let temp = dir.join("Talk.pptx.key-tmp");
+    std::fs::write(&temp, b"PK two, longer").unwrap();
+    store.sync_linked_folder(&folder.id, &["Talk.pptx.key-tmp".into()]).unwrap();
+    // …and again once it was renamed over the document.
+    std::fs::rename(&temp, &deck).unwrap();
+    store.sync_linked_folder(&folder.id, &["Talk.pptx.key-tmp".into(), "Talk.pptx".into()]).unwrap();
+    let after = store.linked_file_for_path(&deck).unwrap().unwrap();
+    assert_eq!(after.id, before.id, "the document keeps its id");
+    assert_eq!(after.size, 14, "the document's row follows the new bytes");
+    assert_ne!(after.mtime, before.mtime);
+}
+
+#[test]
 fn library_documents_are_found_and_linked_by_heading() {
     let (workspace, _outside, store) = linked_workspace();
     let path = workspace.path().join("Draft.docx");
