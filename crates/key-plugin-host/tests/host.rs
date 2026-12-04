@@ -21,6 +21,10 @@ impl Bridge for Main {
         self.calls.lock().unwrap().push((plugin_id.to_string(), request.clone()));
         match request["kind"].as_str() {
             Some("action") if request["action"] == "library.source.get" => Ok(json!({"id": request["params"]["id"], "title": "Stamped"})),
+            // The plugin's own data store (K2), as the kernel would answer for `plugin:<id>`.
+            Some("action") if request["action"] == "plugin.data.record.put" => Ok(json!({"id": "r1", "revision": 1})),
+            Some("action") if request["action"] == "plugin.data.record.get" => Ok(json!({"plugin": plugin_id, "collection": "notes", "id": "r1", "scope": "plugin", "v": 1, "revision": 1, "data": {"text": "hi"}})),
+            Some("action") if request["action"] == "plugin.data.field.set" => Ok(json!(3)),
             Some("action") => Err(CallError::new("unauthorized", "Not in this plugin's grant")),
             Some("net") => Ok(json!({"status": 200, "headers": [], "body": base64::engine::general_purpose::STANDARD.encode("fetched")})),
             _ => Err(CallError::new("invalid_params", "?")),
@@ -32,13 +36,22 @@ impl Bridge for Main {
 }
 
 fn manifest(id: &str, permissions: Value) -> Value {
-    json!({
+    with_data(id, permissions, true)
+}
+
+/// A probe manifest; `data` declares the plugin's own store (the probe imports `data`).
+fn with_data(id: &str, permissions: Value, data: bool) -> Value {
+    let mut m = json!({
         "manifestVersion": 1, "id": id, "name": "Probe", "version": "0.1.0",
         "publisher": {"id": "org.example", "name": "Example"}, "description": "A test plugin.",
         "license": "MIT", "layer": "user", "keyApi": "^0.1",
         "runtime": {"kind": "wasm", "component": "probe.wasm", "world": "key:plugin/plugin@0.1.0"},
         "permissions": permissions,
-    })
+    });
+    if data {
+        m["data"] = json!({"version": 1, "collections": [{"name": "notes", "scope": "plugin", "schema": {"type": "object"}}]});
+    }
+    m
 }
 
 fn granted() -> Value {
@@ -334,4 +347,67 @@ fn input_is_rejected_before_crossing_the_component_boundary() {
     // The same instance carries on: nothing reached it, nothing crashed.
     assert_eq!(host.run_action(P, "org.example.probe.echo", &json!({})).unwrap()["calls"], 2, "the instance was not touched");
     assert!(!main.events.lock().unwrap().iter().any(|(n, _)| n == "plugin.crashed"));
+}
+
+#[test]
+fn the_plugins_own_data_is_reached_as_plugin_data_actions() {
+    let (host, main, _root) = host_granted();
+    let r = host.run_action(P, "org.example.probe.data", &json!({"workspaceId": "w1"})).unwrap();
+    assert_eq!(r["put"], json!({"id": "r1", "revision": 1}), "{r}");
+    assert_eq!(r["got"]["data"], json!({"text": "hi"}));
+    assert_eq!(r["field"], 3);
+    let calls = main.calls.lock().unwrap().clone();
+    let actions: Vec<_> = calls.iter().map(|(who, r)| (who.as_str(), r["action"].as_str().unwrap_or_default())).collect();
+    assert_eq!(actions, vec![(P, "plugin.data.record.put"), (P, "plugin.data.record.get"), (P, "plugin.data.field.set")]);
+    let put = &calls[0].1["params"];
+    assert_eq!(put["workspaceId"], "w1");
+    assert_eq!(put["collection"], "notes");
+    assert_eq!(put["item"], json!({"kind": "source", "id": "s1"}));
+    assert_eq!(put["data"], json!({"text": "hi"}));
+    assert!(put.get("plugin").is_none(), "the kernel names the plugin, never the guest");
+    assert_eq!(calls[2].1["params"]["expectedRevision"], 0);
+}
+
+#[test]
+fn a_plugin_without_a_data_declaration_cannot_import_the_store() {
+    let root = tempfile::tempdir().unwrap();
+    let dir = root.path().join(P);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("manifest.json"), serde_json::to_vec(&with_data(P, granted(), false)).unwrap()).unwrap();
+    std::fs::write(dir.join("probe.wasm"), PROBE).unwrap();
+    let pkg = load_package(&dir, Some(&digest_of(&dir))).unwrap();
+    let host = Host::new(Arc::new(Main::default())).unwrap();
+    host.add(pkg);
+    host.set_enabled(P, true).unwrap();
+    let e = host.run_action(P, "org.example.probe.echo", &json!({})).unwrap_err();
+    assert_eq!(e.code, "permission_denied", "{e:?}");
+    assert!(e.message.contains("data"), "{}", e.message);
+}
+
+#[test]
+fn kit_surfaces_render_and_answer_their_events() {
+    let (host, _main, _root) = host_granted();
+    let tree = host.render(P, "panel-1", "Counter", &json!({"start": 2})).unwrap();
+    assert_eq!(tree["component"], "Stack");
+    assert_eq!(tree["children"][0]["props"]["text"], "Counter in panel-1: 2");
+    assert_eq!(tree["children"][1]["props"]["onPress"], json!({"$handler": "add"}));
+    let next = host.ui_event(P, "panel-1", "add", &json!([])).unwrap();
+    assert_eq!(next["children"][0]["props"]["text"], "Counter in panel-1: 3", "the instance keeps the surface's state");
+    let e = host.ui_event(P, "panel-1", "nope", &json!([])).unwrap_err();
+    assert_eq!(e.code, "execution_failed");
+    // Only the kit reaches the shell.
+    let e = host.render(P, "panel-1", "Counter", &json!({"broken": true})).unwrap_err();
+    assert!(e.message.contains("kit"), "{}", e.message);
+}
+
+#[test]
+fn a_plugin_without_the_ui_export_has_no_surfaces() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../plugins/packages/org.key.springer");
+    let pins: Value = serde_json::from_str(&std::fs::read_to_string(dir.parent().unwrap().join("digests.json")).unwrap()).unwrap();
+    let pkg = load_package(&dir, pins["org.key.springer"].as_str()).unwrap();
+    let host = Host::new(Arc::new(Main::default())).unwrap();
+    host.add(pkg);
+    host.set_enabled("org.key.springer", true).unwrap();
+    let e = host.render("org.key.springer", "s", "Panel", &json!({})).unwrap_err();
+    assert_eq!(e.code, "unknown_action", "{e:?}");
 }

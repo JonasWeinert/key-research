@@ -106,6 +106,28 @@ struct Deliver {
     events: Vec<Value>,
 }
 
+/// `ui.render`: a kit surface's tree.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct UiRender {
+    plugin_id: String,
+    surface: String,
+    component: String,
+    #[serde(default)]
+    props: Value,
+}
+
+/// `ui.event`: a handler in a surface's tree fired.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct UiEvent {
+    plugin_id: String,
+    surface: String,
+    handler: String,
+    #[serde(default)]
+    args: Value,
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct NetFetch {
@@ -174,7 +196,7 @@ fn immediate(host: &Host, bridge: &StdioBridge, packages: &Value, command: &str,
             _ => return Err(format!("Unknown plugin host command: {command}")),
         })
     })())
-    .filter(|_| !matches!(command, "actions.run" | "extract.page" | "hooks.run" | "events.deliver" | "net.fetch"))
+    .filter(|_| !matches!(command, "actions.run" | "extract.page" | "hooks.run" | "events.deliver" | "net.fetch" | "ui.render" | "ui.event"))
 }
 
 /// The plugin a command stops, if it does.
@@ -219,6 +241,8 @@ pub fn serve_stdio(host: Arc<Host>, bridge: Arc<StdioBridge>, packages: Value, r
                 "actions.run" => args::<RunAction>(a).map(|c| outcome(host.run_action(&c.plugin_id, &c.action, &c.params))),
                 "hooks.run" => args::<HookRun>(a).map(|h| outcome(host.run_hook(&h.plugin_id, &h.hook, &h.value))),
                 "events.deliver" => args::<Deliver>(a).map(|d| outcome(host.deliver(&d.plugin_id, &d.events).map(|()| json!({})))),
+                "ui.render" => args::<UiRender>(a).map(|u| outcome(host.render(&u.plugin_id, &u.surface, &u.component, &u.props))),
+                "ui.event" => args::<UiEvent>(a).map(|u| outcome(host.ui_event(&u.plugin_id, &u.surface, &u.handler, &u.args))),
                 "extract.page" => args::<Snapshot>(a.get("snapshot").cloned().unwrap_or(Value::Null)).map(|s| extract_page(&host, &s)),
                 _ => Err(format!("Unknown plugin host command: {command}")),
             };

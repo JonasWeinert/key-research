@@ -1,6 +1,6 @@
 //! The plugin host: verified packages, on-demand instances, grant-scoped linking, safety
 //! limits, crash isolation and idle unload (plugins.md §3.2).
-use crate::bindings::{extractor, listener, plugin};
+use crate::bindings::{extractor, listener, plugin, ui_plugin};
 use crate::bridge::{Bridge, CallError};
 use crate::catalogue::{self, ApiTable};
 use key_extension_package::{DenyAllSignatureVerifier, PackageLimits, PackageLoader, SignaturePolicy};
@@ -87,11 +87,13 @@ pub fn discover(root: &Path) -> (Vec<Package>, Vec<String>) {
 struct Grants {
     actions: bool,
     secrets: bool,
+    /// The manifest declares `data`: its own store (`plugin.data.*`) is linked.
+    data: bool,
     hosts: Vec<String>,
 }
 
 fn grants(m: &Manifest) -> Grants {
-    let mut g = Grants::default();
+    let mut g = Grants { data: m.data.is_some(), ..Grants::default() };
     for request in &m.permissions {
         match &request.permission {
             Permission::Actions { .. } => g.actions = true,
@@ -256,6 +258,78 @@ impl plugin::key::plugin::log::Host for Sandboxed<State> {
     }
 }
 
+type DataResult<T> = Result<T, plugin::key::api::types::ActionError>;
+
+impl State {
+    /// One `plugin.data.*` action as this plugin (the kernel stamps it); `workspace` goes as
+    /// the call's `workspaceId`.
+    fn data_call(&mut self, action: &str, workspace: String, mut params: Value) -> DataResult<Value> {
+        params["workspaceId"] = json!(workspace);
+        self.call_action(action, params).map_err(|e| api_error(action, e))
+    }
+}
+
+fn item_json(item: &plugin::key::plugin::data::ItemRef) -> Value {
+    json!({"kind": item.kind, "id": item.id})
+}
+
+fn parse_json(action: &str, text: &str) -> DataResult<Value> {
+    serde_json::from_str(text).map_err(|e| api_error(action, CallError::new("invalid_params", format!("not JSON: {e}"))))
+}
+
+fn optional_json(v: Value) -> Option<String> {
+    (!v.is_null()).then(|| v.to_string())
+}
+
+fn charged(s: &mut Sandboxed<State>, action: &str) -> DataResult<()> {
+    {
+        s.budget.charge_host_call().map_err(|_| api_error(action, CallError::new("execution_failed", "Too many host calls in one call")))
+    }
+}
+
+impl plugin::key::plugin::data::Host for Sandboxed<State> {
+    fn field_get(&mut self, workspace: String, item: plugin::key::plugin::data::ItemRef, field: String) -> DataResult<Option<String>> {
+        charged(self, "plugin.data.field.get")?;
+        self.host.data_call("plugin.data.field.get", workspace, json!({"item": item_json(&item), "field": field})).map(optional_json)
+    }
+    fn field_set(&mut self, workspace: String, item: plugin::key::plugin::data::ItemRef, field: String, value: String, expected_revision: Option<u64>) -> DataResult<u64> {
+        const A: &str = "plugin.data.field.set";
+        charged(self, A)?;
+        let data = parse_json(A, &value)?;
+        let r = self.host.data_call(A, workspace, json!({"item": item_json(&item), "field": field, "data": data, "expectedRevision": expected_revision}))?;
+        Ok(r.as_u64().unwrap_or(0))
+    }
+    fn field_delete(&mut self, workspace: String, item: plugin::key::plugin::data::ItemRef, field: String) -> DataResult<bool> {
+        charged(self, "plugin.data.field.delete")?;
+        self.host.data_call("plugin.data.field.delete", workspace, json!({"item": item_json(&item), "field": field})).map(|v| v.as_bool().unwrap_or(false))
+    }
+    fn record_get(&mut self, workspace: String, collection: String, id: String) -> DataResult<Option<String>> {
+        charged(self, "plugin.data.record.get")?;
+        self.host.data_call("plugin.data.record.get", workspace, json!({"collection": collection, "id": id})).map(optional_json)
+    }
+    fn record_put(&mut self, workspace: String, collection: String, id: Option<String>, item: Option<plugin::key::plugin::data::ItemRef>, value: String, expected_revision: Option<u64>) -> DataResult<String> {
+        const A: &str = "plugin.data.record.put";
+        charged(self, A)?;
+        let data = parse_json(A, &value)?;
+        let r = self.host.data_call(A, workspace, json!({"collection": collection, "id": id, "item": item.as_ref().map(item_json), "data": data, "expectedRevision": expected_revision}))?;
+        Ok(r.to_string())
+    }
+    fn record_delete(&mut self, workspace: String, collection: String, id: String) -> DataResult<bool> {
+        charged(self, "plugin.data.record.delete")?;
+        self.host.data_call("plugin.data.record.delete", workspace, json!({"collection": collection, "id": id})).map(|v| v.as_bool().unwrap_or(false))
+    }
+    fn record_list(&mut self, workspace: String, collection: String, item_id: Option<String>, limit: Option<u32>, cursor: Option<String>) -> DataResult<String> {
+        charged(self, "plugin.data.record.list")?;
+        self.host.data_call("plugin.data.record.list", workspace, json!({"collection": collection, "itemId": item_id, "limit": limit, "cursor": cursor})).map(|v| v.to_string())
+    }
+    fn query(&mut self, workspace: String, collection: Option<String>, index: String, equals: String, limit: Option<u32>, cursor: Option<String>) -> DataResult<String> {
+        const A: &str = "plugin.data.query";
+        charged(self, A)?;
+        let equals = parse_json(A, &equals)?;
+        self.host.data_call(A, workspace, json!({"collection": collection, "index": index, "equals": equals, "limit": limit, "cursor": cursor})).map(|v| v.to_string())
+    }
+}
+
 enum Bound {
     Plugin(plugin::Plugin),
     /// A plugin that also exports `listeners` (events and before-hooks).
@@ -266,6 +340,8 @@ enum Bound {
 struct Live {
     store: Store<Sandboxed<State>>,
     bound: Bound,
+    /// The `ui` export, for a plugin with kit surfaces (world `ui-plugin`).
+    ui: Option<ui_plugin::exports::key::plugin::ui::Guest>,
     since: Instant,
 }
 
@@ -406,6 +482,9 @@ impl Host {
         if g.secrets {
             wire(plugin::key::plugin::secrets::add_to_linker::<_, HasSelf<_>>(&mut linker, |s| s))?;
         }
+        if g.data {
+            wire(plugin::key::plugin::data::add_to_linker::<_, HasSelf<_>>(&mut linker, |s| s))?;
+        }
         if !g.hosts.is_empty() {
             wire(plugin::key::plugin::net::add_to_linker::<_, HasSelf<_>>(&mut linker, |s| s))?;
         }
@@ -465,23 +544,31 @@ impl Host {
                 CallError::new("execution_failed", d.to_string())
             }
         };
+        let failed = |err: wasmtime::Error| CallError::new("execution_failed", format!("{err:#}"));
+        let mut ui = None;
         let bound = if world.starts_with("key:plugin/extractor") {
             Bound::Extractor(extractor::Extractor::instantiate(&mut store, &component, &linker).map_err(refused)?)
-        } else if world.starts_with("key:plugin/plugin") || world.starts_with("key:plugin/listener") {
-            let listens = component.component_type().exports(self.runtime.engine()).any(|(name, _)| name.starts_with("key:plugin/listeners@"));
-            if listens {
-                let p = listener::Listener::instantiate(&mut store, &component, &linker).map_err(refused)?;
-                p.key_plugin_lifecycle().call_activate(&mut store, "action").map_err(|err| CallError::new("execution_failed", format!("{err:#}")))?;
+        } else if ["key:plugin/plugin", "key:plugin/listener", "key:plugin/ui-plugin"].iter().any(|w| world.starts_with(w)) {
+            let exports: Vec<String> = component.component_type().exports(self.runtime.engine()).map(|(name, _)| name.to_string()).collect();
+            let instance = linker.instantiate(&mut store, &component).map_err(refused)?;
+            // Kit surfaces: the `ui` export, when the component has one.
+            if exports.iter().any(|n| n.starts_with("key:plugin/ui@")) {
+                let indices = ui_plugin::exports::key::plugin::ui::GuestIndices::new(&instance.instance_pre(&store)).map_err(failed)?;
+                ui = Some(indices.load(&mut store, &instance).map_err(failed)?);
+            }
+            if exports.iter().any(|n| n.starts_with("key:plugin/listeners@")) {
+                let p = listener::Listener::new(&mut store, &instance).map_err(failed)?;
+                p.key_plugin_lifecycle().call_activate(&mut store, "action").map_err(failed)?;
                 Bound::Listener(p)
             } else {
-                let p = plugin::Plugin::instantiate(&mut store, &component, &linker).map_err(refused)?;
-                p.key_plugin_lifecycle().call_activate(&mut store, "action").map_err(|err| CallError::new("execution_failed", format!("{err:#}")))?;
+                let p = plugin::Plugin::new(&mut store, &instance).map_err(failed)?;
+                p.key_plugin_lifecycle().call_activate(&mut store, "action").map_err(failed)?;
                 Bound::Plugin(p)
             }
         } else {
             return Err(CallError::new("execution_failed", format!("{id} targets an unknown world {world}")));
         };
-        e.live = Some(Live { store, bound, since: Instant::now() });
+        e.live = Some(Live { store, bound, ui, since: Instant::now() });
         Ok(())
     }
 
@@ -635,6 +722,45 @@ impl Host {
         match r {
             None | Some(Ok(())) => Ok(()),
             Some(Err(e)) => Err(CallError::new("execution_failed", e.message)),
+        }
+    }
+
+    /// The kit tree for one of the plugin's contributed components, mounted as `surface`
+    /// (world `ui-plugin`). The shell draws it with Key's own components.
+    pub fn render(&self, id: &str, surface: &str, component: &str, props: &Value) -> Result<Value, CallError> {
+        let text = props.to_string();
+        self.admit(id, surface.len() + component.len() + text.len())?;
+        let (r, _) = self.call(id, |live| match &live.ui {
+            Some(ui) => ui.call_render(&mut live.store, surface, component, &text).map(Some),
+            None => Ok(None),
+        })?;
+        Self::tree(id, r)
+    }
+
+    /// A handler in a surface's tree fired with `args`: the surface's next tree.
+    pub fn ui_event(&self, id: &str, surface: &str, handler: &str, args: &Value) -> Result<Value, CallError> {
+        let text = args.to_string();
+        self.admit(id, surface.len() + handler.len() + text.len())?;
+        let (r, _) = self.call(id, |live| match &live.ui {
+            Some(ui) => ui.call_on_ui_event(&mut live.store, surface, handler, &text).map(Some),
+            None => Ok(None),
+        })?;
+        Self::tree(id, r)
+    }
+
+    fn tree(id: &str, r: Option<Result<String, plugin::key::api::types::ActionError>>) -> Result<Value, CallError> {
+        match r {
+            None => Err(CallError::new("unknown_action", format!("{id} has no kit surfaces (it does not export key:plugin/ui)"))),
+            Some(Err(e)) => Err(CallError::new("execution_failed", e.message)),
+            Some(Ok(text)) => {
+                let tree: Value = serde_json::from_str(&text).map_err(|e| CallError::new("execution_failed", format!("{id} drew an invalid tree: {e}")))?;
+                // Only the kit's components, props and `$handler` references reach the shell.
+                if !tree.is_null() {
+                    let node: key_plugin_api::ui::Node = serde_json::from_value(tree.clone()).map_err(|e| CallError::new("execution_failed", format!("{id} drew something that is not a kit tree: {e}")))?;
+                    node.validate().map_err(|e| CallError::new("execution_failed", format!("{id} drew an invalid kit tree: {e}")))?;
+                }
+                Ok(tree)
+            }
         }
     }
 

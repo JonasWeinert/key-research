@@ -43,7 +43,7 @@ fn the_api_wit_is_generated_from_the_catalogue() {
 fn the_plugin_worlds_resolve_with_the_api_package() {
     let mut resolve = wit_parser::Resolve::default();
     let (package, _) = resolve.push_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("wit")).unwrap();
-    for world in ["plugin", "extractor"] {
+    for world in ["plugin", "ui-plugin", "listener", "extractor"] {
         resolve.select_world(&[package], Some(world)).unwrap();
     }
     let api = resolve.packages.iter().find(|(_, p)| p.name.namespace == "key" && p.name.name == "api").unwrap().1;

@@ -1,13 +1,14 @@
 //! A test plugin that does what each action's name says, including the things the host must
-//! stop: endless loops, unbounded memory, traps, ungranted network.
+//! stop: endless loops, unbounded memory, traps, ungranted network. It also keeps data in its
+//! own store and draws a kit surface (a counter).
 wit_bindgen::generate!({
-    inline: "package key:probe; world probe { include key:plugin/listener@0.1.0; import key:api/%library-source@0.1.0; }",
+    inline: "package key:probe; world probe { include key:plugin/listener@0.1.0; export key:plugin/ui@0.1.0; import key:api/%library-source@0.1.0; }",
     path: "../../wit",
     world: "key:probe/probe",
     generate_all,
 });
 
-use exports::key::plugin::{handlers, lifecycle, listeners};
+use exports::key::plugin::{handlers, lifecycle, listeners, ui};
 use key::api::types::{ActionError, ErrorCode};
 use serde_json::{Value, json};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -15,6 +16,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 static CALLS: AtomicU64 = AtomicU64::new(0);
 static mut HOARD: Vec<Vec<u8>> = Vec::new();
 static mut SEEN: Vec<String> = Vec::new();
+static COUNT: AtomicU64 = AtomicU64::new(0);
 
 struct Probe;
 
@@ -83,6 +85,21 @@ impl handlers::Guest for Probe {
                 let seen = unsafe { SEEN.clone() };
                 Ok(json!({"seen": seen}).to_string())
             }
+            "data" => {
+                use key::plugin::data;
+                let ws = p["workspaceId"].as_str().unwrap_or("w");
+                let item = data::ItemRef { kind: "source".into(), id: "s1".into() };
+                let out = (|| -> Result<Value, ActionError> {
+                    let put = data::record_put(ws, "notes", None, Some(&item), &json!({"text": "hi"}).to_string(), None)?;
+                    let got = data::record_get(ws, "notes", "r1")?;
+                    let field = data::field_set(ws, &item, "state", &json!({"read": true}).to_string(), Some(0))?;
+                    Ok(json!({"put": serde_json::from_str::<Value>(&put).unwrap_or(Value::Null), "got": got.map(|g| serde_json::from_str::<Value>(&g).unwrap_or(Value::Null)), "field": field}))
+                })();
+                match out {
+                    Ok(v) => Ok(v.to_string()),
+                    Err(e) => Ok(json!({"error": {"code": format!("{:?}", e.code), "message": e.message}}).to_string()),
+                }
+            }
             "log" => {
                 key::plugin::log::write(key::plugin::log::Level::Info, "probe says hello");
                 Ok("{}".into())
@@ -113,6 +130,33 @@ impl listeners::Guest for Probe {
             unsafe { SEEN.push(name) };
         }
         Ok(())
+    }
+}
+
+fn counter(surface: &str, component: &str) -> String {
+    let n = COUNT.load(Ordering::Relaxed);
+    json!({"component": "Stack", "props": {"gap": "small"}, "children": [
+        {"component": "Text", "props": {"text": format!("{component} in {surface}: {n}")}},
+        {"component": "Button", "props": {"title": "Add", "onPress": {"$handler": "add"}}},
+    ]})
+    .to_string()
+}
+
+impl ui::Guest for Probe {
+    fn render(surface: String, component: String, props: String) -> Result<String, ActionError> {
+        let p: Value = serde_json::from_str(&props).unwrap_or(Value::Null);
+        if p["broken"] == true {
+            return Ok(json!({"component": "Script", "props": {"src": "x"}}).to_string());
+        }
+        COUNT.store(p["start"].as_u64().unwrap_or(0), Ordering::Relaxed);
+        Ok(counter(&surface, &component))
+    }
+    fn on_ui_event(surface: String, handler: String, _args: String) -> Result<String, ActionError> {
+        if handler != "add" {
+            return Err(fail(&handler, "unknown handler"));
+        }
+        COUNT.fetch_add(1, Ordering::Relaxed);
+        Ok(counter(&surface, "Counter"))
     }
 }
 
