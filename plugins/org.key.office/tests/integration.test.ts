@@ -4,7 +4,7 @@
 // manager's citations joining the library once each.
 import { describe, expect, it } from "vitest";
 import { citeHref } from "../../org.key.notes/ui/note-editor/citations";
-import { citationProvider, citedItems, importEmbedded, pageOf } from "../ui/integration";
+import { citationOfLink, citationProvider, citedItems, importEmbedded, pageOf } from "../ui/integration";
 import { actionHost, ITEM13_ROUTES } from "../../../apps/key-office/apps/key/src/renderer/test-action-host";
 // Citing goes through org.key.citations' seams (its renderer half, as the shell loads it).
 import "../../org.key.citations/ui/index";
@@ -33,6 +33,16 @@ describe("DOCX citations in Key", () => {
     // A plain source link from an older note: its page is the locator.
     expect(citedItems("key://source/x#page%3A3")).toEqual([{ id: "x", locator: "4" }]);
     expect(citedItems("https://example.org")).toBeNull();
+  });
+
+  it("opens a citation's card for its public reference link, and the web for other links", () => {
+    const items = [{ id: "a b", locator: "12" }];
+    const publicHref = "https://cite.example/r/-?k=a%20b&w=w&m=e30&cite=" + encodeURIComponent(JSON.stringify(items));
+    expect(citationOfLink(publicHref)).toEqual(items[0]);
+    expect(citationOfLink("https://cite.example/r/doi:10.1%2Fx?k=s1&w=w&m=e30")).toEqual({ id: "s1" });
+    expect(citationOfLink("key://source/x?cite=" + encodeURIComponent(JSON.stringify([{ id: "x" }])))).toEqual({ id: "x" });
+    expect(citationOfLink("https://example.org/r/x")).toBeNull();
+    expect(citationOfLink("https://example.org")).toBeNull();
   });
 
   it("asks the citation finder and answers what it chose", async () => {

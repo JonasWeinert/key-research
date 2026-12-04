@@ -11,7 +11,7 @@ import { describeItem, openItemAt, toast } from "../../../apps/key-office/apps/k
 import { bridge, shortCreators, type Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 import { onLibraryChanged } from "../../../apps/key-office/apps/key/src/renderer/library-nav";
 import { addWorks, importEmbedded, isDocumentWork, matchWorks } from "./works";
-import { citeParamItems as citeItemsOf } from "@key/office-kit/citations/model";
+import { citeParamItems as citeItemsOf, publicCitationSource } from "@key/office-kit/citations/model";
 import { CITATION_STYLE_EVENT, itemFromHref } from "../../../apps/key-office/apps/key/src/renderer/item-link";
 import type { NoteCheckIssue } from "../../org.key.notes/ui/note-editor/types";
 import { librarySources } from "./deps";
@@ -125,6 +125,14 @@ export function citedItems(href: string): CiteItemRef[] | null {
   return [{ id: item.id, ...(page !== undefined && page >= 0 ? { locator: String(page + 1) } : {}) }];
 }
 
+
+/** The work a click on a link opens the card of: a Key citation, whether it links its public
+ *  reference page (docs/citation-links.md) or `key://source`; null for any other link. */
+export function citationOfLink(href: string): CiteItemRef | null {
+  const publicId = publicCitationSource(href);
+  if (publicId) return citedItems(href)?.[0] ?? { id: publicId };
+  return href.startsWith("key://") ? (citedItems(href)?.[0] ?? null) : null;
+}
 
 /** Settings › Citations' styles and chosen style, per library, read again when the choice changes. */
 class StyleCache {
@@ -276,9 +284,9 @@ export function hostIntegration(context: IntegrationContext): HostIntegration {
       save: (options) => shellUi.choosePath({ mode: "save", defaultPath: options.defaultPath, ...filters(options.filters) }),
     },
     openLink: (href) => {
+      const cited = citationOfLink(href);
+      if (cited) return citations.open(cited);
       if (href.startsWith("key://")) {
-        const cited = citedItems(href);
-        if (cited?.[0]) return citations.open(cited[0]);
         const item = itemFromHref(href);
         // A document tab never gives way to what it links to.
         if (item) return openItemAt(item, "tab", undefined, workspaceId, invoke);
