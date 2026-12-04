@@ -85,9 +85,9 @@ fn receive(
 
 /// How long the helper process stays with no request and no document open: then it exits, and
 /// the next request starts it again (PDFium's heap and caches go back with it).
-const IDLE_EXIT: Duration = Duration::from_secs(60);
+const IDLE_EXIT: Duration = Duration::from_secs(30);
 /// The same with documents open (a reader left alone): they reopen from their paths on demand.
-const IDLE_EXIT_OPEN: Duration = Duration::from_secs(300);
+const IDLE_EXIT_OPEN: Duration = Duration::from_secs(120);
 
 pub(crate) fn run_bridge(queue: &RequestQueue, input: ProcessInput) {
     let mut child: Option<std::process::Child> = None;
