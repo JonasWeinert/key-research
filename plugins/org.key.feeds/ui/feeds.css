@@ -111,7 +111,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 32px;
+  height: var(--kx-control-h-lg);
   padding: 0 12px;
   border: 0.5px solid var(--kx-line-strong);
   border-radius: var(--kx-radius-md);

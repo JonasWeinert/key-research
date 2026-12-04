@@ -1107,7 +1107,7 @@ li[data-state="failed"] .kx-db-progress-text {
 .kx-db-row-check {
   display: grid;
   place-items: center;
-  height: 34px;
+  height: var(--kx-row-h-table);
 }
 .kx-source-item[data-selected] > .kx-work-head {
   background: var(--kx-fill);

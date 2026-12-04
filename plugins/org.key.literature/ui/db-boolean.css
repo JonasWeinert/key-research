@@ -102,7 +102,7 @@
   flex: 0 1 120px;
 }
 .kx-db-group .kx-db-term-input input {
-  height: 22px;
+  height: var(--kx-control-h-sm);
 }
 .kx-db-icon-button[data-compact] {
   width: 18px;

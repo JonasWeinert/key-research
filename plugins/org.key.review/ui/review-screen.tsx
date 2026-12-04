@@ -28,6 +28,7 @@ import { MarksLegend, evidenceKey, evidenceLabel, evidenceMarks, flashRow, mirro
 import { FullTexts, attachFiles } from "./review-fulltexts";
 import type { StageProps } from "./ReviewPage";
 import { onReveal, takePassage, takeReveal } from "./review-reveal";
+import { useTokenPx } from "../../../apps/key-office/apps/key/src/renderer/theme/token-px";
 
 const ReviewReader = lazy(() => import("./review-reader").then((m) => ({ default: m.ReviewReader })));
 const ReviewBrowser = lazy(() => import("./review-browser").then((m) => ({ default: m.ReviewBrowser })));
@@ -1406,10 +1407,11 @@ function CheatSheet({ onClose, shortcuts, labelKeys, rule, autoAdvance, keys = [
 
 // ── The list ────────────────────────────────────────────────────────────────────
 
-const ROW = 58;
 const PAGE = 200;
 
 function RecordList(props: StageProps & { stage: Stage; onOpen: (id: string) => void }) {
+  // The library row of the mode and density (--kx-row-h-library, 56px regular) plus its rule.
+  const ROW = useTokenPx("--kx-row-h-library", 56) + 2;
   const { api, summary, viewer, stage, notify, onChanged } = props;
   const [filter, setFilter] = useState(summary.stages[stage].mine > 0 ? "mine" : "all");
   const [text, setText] = useState("");

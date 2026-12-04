@@ -66,7 +66,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 28px;
+  height: var(--kx-control-h);
   padding: 0 6px;
   border: 0;
   border-radius: var(--kx-radius-sm);
@@ -282,7 +282,7 @@
 
 /* Controls: one size for buttons, pop-ups and fields. */
 .kx-settings-button {
-  height: 22px;
+  height: var(--kx-control-h-sm);
   padding: 0 12px;
   border: 0;
   border-radius: var(--kx-radius-sm);
@@ -323,7 +323,7 @@
   filter: brightness(1.06);
 }
 .kx-settings-select {
-  height: 22px;
+  height: var(--kx-control-h-sm);
   max-width: 240px;
   padding: 0 8px;
   border: 0;

@@ -152,7 +152,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 28px;
+  height: var(--kx-control-h);
   padding: 0 12px 0 6px;
   border: 0;
   border-radius: var(--kx-radius-sm);

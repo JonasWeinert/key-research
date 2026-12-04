@@ -125,7 +125,7 @@
   margin-bottom: 12px;
 }
 .kx-signin-actions .kx-settings-button {
-  height: 28px;
+  height: var(--kx-control-h);
   padding: 0 12px;
   border: 0;
   border-radius: var(--kx-radius-sm);

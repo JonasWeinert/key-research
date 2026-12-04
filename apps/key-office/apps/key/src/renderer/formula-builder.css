@@ -86,7 +86,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  height: 28px;
+  height: var(--kx-control-h);
   margin: 10px 10px 6px;
   padding: 0 8px;
   border: 1px solid var(--kx-line);
@@ -302,7 +302,7 @@
 .kx-fb-describe-row input {
   flex: 1;
   min-width: 0;
-  height: 28px;
+  height: var(--kx-control-h);
   padding: 0 8px;
   border: 1px solid var(--kx-line);
   border-radius: 6px;
@@ -405,7 +405,7 @@
 .kx-fb-pill {
   display: inline-flex;
   align-items: center;
-  height: 22px;
+  height: var(--kx-control-h-sm);
   padding: 0 8px;
   border: 0;
   border-radius: 11px;

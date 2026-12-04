@@ -160,7 +160,7 @@
 .kx-cover-image-row > input {
   flex: 1;
   min-width: 0;
-  height: 28px;
+  height: var(--kx-control-h);
   padding: 0 8px;
   border: 0;
   border-radius: var(--kx-radius-sm);

@@ -449,7 +449,7 @@
 .kx-citekey input {
   flex: 1;
   min-width: 80px;
-  height: 22px;
+  height: var(--kx-control-h-sm);
   padding: 0 6px;
   border: 0;
   border-radius: var(--kx-radius-sm);

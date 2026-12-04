@@ -74,7 +74,6 @@ import { flushSync } from "react-dom";
 
 const PAGE = 300;
 const groupKey = (source: Source) => JSON.stringify(source.groupValue ?? null);
-const ROW = 58;
 const SCOPES: [string, string][] = [
   ["all", "All"],
   ["starred", "Starred"],

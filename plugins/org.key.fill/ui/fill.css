@@ -251,7 +251,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 34px;
+  height: var(--kx-row-h-table);
   padding: 0 10px;
   border: 1px solid var(--kx-line);
   border-radius: 8px;

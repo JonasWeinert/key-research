@@ -22,7 +22,7 @@
 }
 .kx-search-input {
   width: 100%;
-  height: 28px;
+  height: var(--kx-control-h);
   padding: 0 36px 0 28px;
   border: 1px solid transparent;
   border-radius: var(--kx-radius-sm);
@@ -164,7 +164,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 28px;
+  height: var(--kx-control-h);
   padding: 0 8px;
   border: 0;
   border-radius: var(--kx-radius-sm);
@@ -317,7 +317,7 @@
   width: 260px;
 }
 .kx-tag-popover > input {
-  height: 28px;
+  height: var(--kx-control-h);
   margin-bottom: 4px;
   padding: 0 8px;
   border: 0;
@@ -801,7 +801,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  height: 44px;
+  height: var(--kx-header-h);
   flex: none;
   padding: 0 12px 0 16px;
 }
@@ -985,7 +985,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 28px;
+  height: var(--kx-control-h);
   padding: 0 12px;
   border: 0;
   background: var(--kx-bg);
@@ -1290,7 +1290,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 28px;
+  height: var(--kx-control-h);
   padding: 0 8px;
   border: 0;
   border-radius: var(--kx-radius-sm);
@@ -1418,7 +1418,7 @@
 }
 .kx-row-kind-small {
   width: 20px;
-  height: 22px;
+  height: var(--kx-control-h-sm);
   border-radius: var(--kx-radius-xs) var(--kx-radius-sm) var(--kx-radius-xs) var(--kx-radius-xs);
 }
 .kx-cell-number {
@@ -1616,7 +1616,7 @@
   display: flex;
   align-items: center;
   gap: 2px;
-  height: 24px;
+  height: var(--kx-row-h-compact);
   color: var(--kx-text-3);
   font-size: var(--kx-font-size-caption);
 }
@@ -1711,7 +1711,7 @@
 /* An empty field is one line: its placeholder ellipsizes rather than wrapping. */
 .kx-search-field .kx-search-input[data-empty] {
   flex-basis: 90px;
-  height: 22px;
+  height: var(--kx-control-h-sm);
   field-sizing: fixed;
   white-space: nowrap;
 }

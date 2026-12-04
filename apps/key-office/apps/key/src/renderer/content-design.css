@@ -299,7 +299,7 @@
 .key-ui-root .key-workspace-dropdown input[type="color"] {
   padding: 4px;
   width: 44px;
-  height: 32px;
+  height: var(--kx-control-h-lg);
 }
 .key-ui-root .key-workspace-no-results {
   font-size: var(--key-ui-text-xs);

@@ -606,7 +606,7 @@
 .key-db-relation-cell { display: flex; width: 100%; min-width: 0; }
 .key-db-relation-cell > .key-db-link-chips { flex: 0 1 auto; flex-wrap: nowrap; min-width: 0; overflow: hidden; }
 .key-db-relation-cell > .key-db-link-chips > .key-link-chip { flex: 0 1 auto; min-width: 24px; }
-.kx-table-row .key-link-chip { height: 22px; line-height: 22px; }
+.kx-table-row .key-link-chip { height: var(--kx-control-h-sm); line-height: 22px; }
 .kx-list:focus-within .kx-table-row[aria-selected="true"] .key-link-chip { background: var(--kx-on-accent); color: var(--kx-accent-ink); }
 .kx-list:focus-within .kx-table-row[aria-selected="true"] .key-link-chip > svg { color: var(--kx-accent-ink); }
 
@@ -673,12 +673,12 @@
 .key-ui-root .key-db-view-tabs .key-db-view-add.kui-button[data-size]:hover { background: var(--kx-fill); color: var(--kx-text); }
 /* A filter, sort, group or column setting in use is accent text, not a filled block. */
 .key-db-toolbar { gap: 2px; padding: 0 0 8px; }
-.key-ui-root .key-db-toolbar .kx-control.kui-button[data-size] { height: 28px; min-height: 28px; padding: 0 8px; border-radius: var(--kx-radius-sm); font: 500 var(--kx-font-size-body)/28px var(--kx-font); gap: 4px; }
+.key-ui-root .key-db-toolbar .kx-control.kui-button[data-size] { height: var(--kx-control-h); min-height: 28px; padding: 0 8px; border-radius: var(--kx-radius-sm); font: 500 var(--kx-font-size-body)/28px var(--kx-font); gap: 4px; }
 .key-ui-root .key-db-toolbar .kx-control.kui-button[data-size][data-active="true"] { background: transparent; color: var(--kx-accent-text); }
 .key-ui-root .key-db-toolbar .kx-control.kui-button[data-size][data-active="true"]:hover { background: var(--kx-accent-soft); }
 .key-db-toolbar .kx-count { min-width: 16px; padding: 0 4px; border-radius: var(--kx-radius-md); background: var(--kx-accent-soft); color: var(--kx-accent-text); font: 600 var(--kx-font-size-caption)/16px var(--kx-font); text-align: center; }
 .key-ui-root .key-db-toolbar .kx-control.kui-button[data-size]:focus-visible { outline: 2px solid var(--kx-accent); outline-offset: -2px; }
-.key-ui-root .key-db-add-menu.kui-button[data-size] { min-height: 28px; height: 28px; border-radius: var(--kx-radius-sm); }
+.key-ui-root .key-db-add-menu.kui-button[data-size] { min-height: 28px; height: var(--kx-control-h); border-radius: var(--kx-radius-sm); }
 .key-ui-root .kx-db-group-head .kx-db-group-toggle.kui-button[data-size] { height: 24px; padding: 0 4px; margin-left: -4px; border-radius: var(--kx-radius-xs); }
 .key-ui-root .kx-db-group-head .kx-db-group-toggle.kui-button[data-size]:hover { background: var(--kx-fill); }
 .key-ui-root .key-db-filter-chip > .kui-button[data-size] { box-shadow: none; }
@@ -704,7 +704,7 @@
 .key-db-board-property > .key-db-board-field { flex: 0 1 auto; min-width: 2em; color: var(--kx-text-3); }
 .key-db-board-property > .key-db-board-value { flex: 0 0 auto; max-width: 70%; color: var(--kx-text-2); font-variant-numeric: tabular-nums; }
 .key-db-board-card .key-db-board-property > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.key-ui-root .key-db-board-add.kui-button[data-size] { margin: 0 8px 8px; padding: 0 8px; height: 32px; border-radius: var(--kx-radius-sm); }
+.key-ui-root .key-db-board-add.kui-button[data-size] { margin: 0 8px 8px; padding: 0 8px; height: var(--kx-control-h-lg); border-radius: var(--kx-radius-sm); }
 .key-ui-root .key-db-board-add.kui-button[data-size]:hover { background: var(--kx-fill); }
 
 /* Calendar: one hairline grid (no doubled borders); days shrink to 72 px before scrolling. */

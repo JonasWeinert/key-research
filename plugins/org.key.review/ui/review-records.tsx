@@ -22,8 +22,8 @@ import { provenance } from "./review-screen";
 import { OriginFields, reportText } from "./review-sources";
 import type { StageProps } from "./ReviewPage";
 import { DiffChip, LinkDiffSheet, PossibleChip, PossibleMatchesSheet, linkApi, useLinkChanges, usePossibleCount } from "./review-link-sync";
+import { useTokenPx } from "../../../apps/key-office/apps/key/src/renderer/theme/token-px";
 
-const ROW = 52;
 const PAGE = 200;
 
 const STATUS_FILTERS: [string, string][] = [
@@ -74,6 +74,8 @@ function chips(row: ListRow): { text: string; tone: string; title?: string }[] {
 }
 
 export function RecordsTable(props: StageProps) {
+  // Follows the mode and density: four points under the library row (52px regular).
+  const ROW = useTokenPx("--kx-row-h-library", 56) - 4;
   const { api, summary, viewer, notify, onChanged } = props;
   const [text, setText] = useState("");
   const [batch, setBatch] = useState("");

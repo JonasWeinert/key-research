@@ -163,7 +163,7 @@
 }
 .kx-found-hit--compact .kx-row-kind {
   width: 24px;
-  height: 28px;
+  height: var(--kx-row-h);
   border-radius: var(--kx-radius-xs) var(--kx-radius-sm) var(--kx-radius-xs) var(--kx-radius-xs);
 }
 .kx-found-hit--compact .kx-hit-body {

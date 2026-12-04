@@ -20,7 +20,7 @@
   place-items: center;
   flex: none;
   width: 24px;
-  height: 22px;
+  height: var(--kx-control-h-sm);
   padding: 0;
   border: 0;
   border-radius: var(--kx-radius-sm);
@@ -67,7 +67,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 22px;
+  height: var(--kx-control-h-sm);
   padding: 0 8px;
   border: 0;
   border-radius: var(--kx-radius-sm);

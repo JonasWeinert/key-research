@@ -674,7 +674,7 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 28px;
+  height: var(--kx-row-h);
   padding: 0 10px;
   border: 0;
   border-radius: var(--kx-radius-sm, 6px);
@@ -697,7 +697,7 @@
   display: none;
 }
 .kui-otabs[data-size="small"] .kui-otabs-more {
-  height: 24px;
+  height: var(--kx-row-h-compact);
   padding: 0 8px;
   font-size: var(--kx-font-size-caption, 11px);
 }
