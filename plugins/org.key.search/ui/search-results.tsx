@@ -6,7 +6,7 @@ import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { SourceIcon } from "../../../apps/key-office/apps/key/src/renderer/source-icon";
 import { itemAttrs } from "../../../apps/key-office/apps/key/src/renderer/item-ui";
 import { Highlight, Snippet } from "./search-highlight";
-import { foundIcon } from "./search-sections";
+import { foundIcon, foundSiteIcon } from "./search-sections";
 import type { Found } from "./unified-search";
 
 export const KIND_ONE: Record<FindKind, string> = { source: "Source", note: "Note", record: "Page", canvas: "Canvas", highlight: "Highlight" };
@@ -89,7 +89,7 @@ export function FoundHit({
       onDragStart={onDragStart}
       onMouseMove={() => !selected && onActive(index)}
     >
-      <SourceIcon source={{ kind: item.sourceKind ?? kind, siteIcon: item.anchor ? undefined : item.siteIcon }} size={compact ? 14 : 15} typeIcon={<Icon name={foundIcon(item)} size={compact ? 14 : 15} data-color={item.color} />} />
+      <SourceIcon source={{ kind: item.sourceKind ?? kind, siteIcon: foundSiteIcon(item) }} size={compact ? 14 : 15} typeIcon={<Icon name={foundIcon(item)} size={compact ? 14 : 15} data-color={item.color} />} />
       <div className="kx-hit-body">
         <button type="button" className="kx-found-open" title={titleHint} tabIndex={compact ? -1 : undefined} onClick={(e) => onPick(item, e)}>
           <strong className="kx-hit-title">
