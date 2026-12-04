@@ -601,6 +601,7 @@ checks, same monitor rows as third parties; only the runtime is trusted.
 | Typed actions | WIT generated from the catalogue's JSON Schemas ([`wit.rs`](../../crates/key-plugin-api/src/wit.rs)): one interface per namespace, closed scalar params become record fields, open shapes stay `json`. A test generates WIT for all 164 B1 desktop+main actions and resolves it with `wit-parser` | one source of truth [B1] |
 | Trust boundary | the linker instantiates a component only with the host interfaces its grants allow; each host function re-checks the grant and stamps `caller`; data crosses as copies, never shared memory | [CM] capability model |
 | Packages | `.keyext` from `crates/key-extension-package` (digest, signature metadata) | reuse |
+| Third-party packages (developer mode) | the developer flag (`--key-plugin-dev=<folder>`, `KEY_PLUGIN_DEV`) takes WASM package folders as well as JS ones. Each is pinned at its first load: the kernel records its content digest (`packages.pin`, `package-pins.json`) and the host loads it only with it (`--package <dir> --pin <sha256>`). A changed package is refused with a notice until the person trusts the new build (`--key-plugin-repin=<id>`, `KEY_PLUGIN_REPIN`). Signing and a public directory are not planned | install-time pinning (K7) |
 
 Existing `key-extension-*` crates come from the GPUI reader experiment. Reuse
 `key-extension-wasm` (runtime limits, worker) and `key-extension-package`; replace

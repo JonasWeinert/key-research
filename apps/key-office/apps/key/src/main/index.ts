@@ -30,7 +30,7 @@ import { SchedulerBridge } from "./scheduler-bridge";
 import { ElectronPresenter, NativeServices, RecordingPresenter, useNativeServices } from "./native-services";
 import { fatal, installErrorHandlers, logLine, notify } from "./app-notices";
 import { registerMediaScheme } from "./note-media";
-import { devPluginFolders, loadDevPlugin } from "./plugin-runtime/dev-loader";
+import { devPluginFolders, devRepinIds, hostDigest, loadDevPackage, pinDevPackages } from "./plugin-runtime/dev-loader";
 import { legacySettingsFile, startPluginHost } from "./plugin-runtime/ipc";
 import { kernelSettingsStore, migratePluginSettings } from "./plugin-runtime/services";
 import { ConfirmSheet } from "./kernel/confirm-sheet";
@@ -294,26 +294,38 @@ else
         window: () => BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0],
         pluginName, workspaceName, confirm: confirmSheet.ask,
       });
+      // The developer flag's packages: JS ones run in the worker pool, WASM ones in the plugin
+      // host once the kernel pinned their digests (K7, plugin-runtime/dev-loader.ts).
+      const devLoaded = await Promise.allSettled(devFolders.map((folder) => loadDevPackage(folder)));
+      for (const failed of devLoaded) if (failed.status === "rejected") console.error(`[plugins] ${failed.reason instanceof Error ? failed.reason.message : failed.reason}`);
+      const devPackages = devLoaded.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+      const devWasm = devPackages.flatMap((p) => (p.kind === "wasm" ? [p.package] : []));
+      const pinnedDev = devWasm.length && existsSync(wasmHostExecutable) && kernelClient.available()
+        ? await pinDevPackages(devWasm, { digest: hostDigest(wasmHostExecutable), pin: (id, sha256, repin) => kernelClient.invoke("packages.pin", { id, sha256, repin }), repin: devRepinIds() })
+        : { load: [], issues: [] };
+      for (const issue of pinnedDev.issues) { console.error(`[plugins] ${issue}`); notify("error", "A developer plugin was not loaded.", issue); }
       // WASM plugins (crates/key-plugin-host), on the kernel's grants, limits and ledger.
       const wasmHost = new WasmPluginHost({
         executable: wasmHostExecutable, kernel: kernelClient, gate: runtimeGate,
-        packages: [wasmPackages], socket: process.env.KEY_PLUGIN_HOST_SOCKET,
+        packages: [wasmPackages], devPackages: pinnedDev.load, socket: process.env.KEY_PLUGIN_HOST_SOCKET,
         log: (pluginId, level, message) => console.log(`[plugin ${pluginId}] ${level}: ${message}`),
         crashed: (pluginId, message, quarantined) => notify("error", quarantined ? `${pluginId} stopped after crashing repeatedly.` : `${pluginId} stopped with an error.`, message),
       });
       if (wasmHost.available()) void wasmHost.start().then(({ plugins, issues }) => {
-        wasmManifests = plugins.map((p) => p.manifest as BrowserManifest); for (const issue of issues) console.error(`[plugins] ${issue}`); }).catch((error) => console.error(`[plugins] The WASM plugin host could not start: ${error instanceof Error ? error.message : error}`));
+        wasmManifests = plugins.map((p) => p.manifest as BrowserManifest); for (const issue of issues) console.error(`[plugins] ${issue}`);
+        // The developer flag is the person's allowance for the packages it names (Q10).
+        for (const { id } of pinnedDev.load) void kernelClient.enable(id).catch((error) => console.error(`[plugins] ${id} could not be turned on: ${error instanceof Error ? error.message : error}`));
+      }).catch((error) => console.error(`[plugins] The WASM plugin host could not start: ${error instanceof Error ? error.message : error}`));
       app.on("will-quit", () => void wasmHost?.stop());
       // WASM plugins' kit surfaces (world `ui-plugin`) in Key's own UI, beside JS plugins' ones.
       const wasmSurfaces = new WasmSurfaces(wasmHost);
-      if (devFolders.length) {
-        const loaded = await Promise.allSettled(devFolders.map((folder) => loadDevPlugin(folder)));
-        for (const failed of loaded) if (failed.status === "rejected") console.error(`[plugins] ${failed.reason instanceof Error ? failed.reason.message : failed.reason}`);
+      const devPlugins = devPackages.flatMap((p) => (p.kind === "jsWorker" ? [p.plugin] : []));
+      if (devPlugins.length) {
         const catalogue = actionCatalogue;
         const ledger = kernelClient;
         // Every call from a plugin's worker or webview goes through the kernel's decide.
         const gate = runtimeGate;
-        const plugins = loaded.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+        const plugins = devPlugins;
         pluginHost = startPluginHost({
           preloadDir: dirname(join(__dirname, "../preload/index.js")),
           run: (name, params, options) => catalogue.reply(name, params, options),

@@ -43,8 +43,11 @@ export interface WasmGate {
 
 export interface WasmHostOptions {
   executable: string;
-  /** Package roots: plugins/packages (Key's own) and any developer folders of WASM packages. */
+  /** Package roots that pin their packages in `digests.json`: plugins/packages (Key's own). */
   packages: string[];
+  /** Third-party WASM packages from developer folders, each with the digest the kernel pinned
+   *  when it was first loaded (dev-loader.ts `pinDevPackages`, K7). */
+  devPackages?: { root: string; pin: string }[];
   /** The extractor socket for workspace hosts. */
   socket?: string;
   kernel: WasmKernel;
@@ -125,7 +128,7 @@ export class WasmPluginHost {
 
   private async begin(): Promise<{ plugins: WasmPluginInfo[]; issues: string[] }> {
     if (this.options.socket) mkdirSync(dirname(this.options.socket), { recursive: true, mode: 0o700 });
-    const args = this.options.packages.flatMap((p) => ["--packages", p]);
+    const args = [...this.options.packages.flatMap((p) => ["--packages", p]), ...(this.options.devPackages ?? []).flatMap((p) => ["--package", p.root, "--pin", p.pin])];
     if (this.options.socket) args.push("--socket", this.options.socket);
     this.host = new RustHost({
       executable: this.options.executable, args, label: "Plugin host",

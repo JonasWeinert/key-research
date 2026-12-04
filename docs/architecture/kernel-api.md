@@ -110,6 +110,8 @@ Events (id-0 frames): `plugin.stateChanged {id, state}`, `events.wake {plugin, e
 | `plugins.usage` | `{id, wallMs, memoryBytes, ok}` → `{overrun}`: booked in the ledger, checked against the limits |
 | `plugins.limits` / `plugins.limits.set` | `{id}` → `{limits}` / `{id, callMs, memoryMb}` (never below K3's defaults) |
 
+| `packages.pin` / `packages.pins` / `packages.unpin` | `{id, sha256, repin?}` → `{status: pinned\|verified\|repinned, sha256}` or `{status: "changed", pinned, found}`: install-time digest pins of third-party WASM packages (K7, `src/pins.rs`, `<data-dir>/package-pins.json`, audited as `kind: "package"`). The first load pins; a changed package is not loaded until the person pins it again (`repin`, which main sends for `--key-plugin-repin=<id>`); main then starts `key-plugin-host --package <dir> --pin <sha256>`. Key's own packages are pinned in the repository (`digests.json`) and refused here |
+
 `key-kernel-host --first-party-package <dir>` declares Key's own WASM packages (`plugins/packages`) like first-party manifests. The WASM host itself is `crates/key-plugin-host` (`main/plugin-runtime/wasm-host.ts`).
 
 ## Events and hooks (K6)

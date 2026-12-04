@@ -4,7 +4,7 @@
 // as `plugin:org.example.wordcount` and is decided again; the ledger turns it off and
 // unloads it; the extractor seam serves the Springer plugin.
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { appendFileSync, cpSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -12,6 +12,7 @@ import { ActionCatalogueService, type ActionHosts } from "../actions";
 import { KernelClient } from "../kernel/client";
 import { KernelGate } from "../kernel/gate";
 import { kernelTestExecutable, repository } from "../kernel/test-paths";
+import { hostDigest, pinDevPackages } from "./dev-loader";
 import { WasmPluginHost } from "./wasm-host";
 
 const target = process.env.CARGO_TARGET_DIR ?? join(repository, "target");
@@ -102,6 +103,28 @@ describe("the WASM plugin host on the kernel", () => {
     await vi.waitFor(async () => expect(((await host.status()) as { plugins: { id: string; enabled: boolean }[] }).plugins.find((p) => p.id === ID)?.enabled).toBe(false));
     expect(await gate.reply({ kind: "ui", windowId: 1 }, `${ID}.count`, { text: "a" })).toMatchObject({ ok: false, error: { code: "plugin_disabled" } });
   }, 60_000);
+
+  it("loads a developer folder's WASM package with the digest the kernel pinned, and not once it changed", async () => {
+    const copy = join(dataDir, "dev-wordcount");
+    cpSync(join(repository, "plugins/examples/packages", ID), copy, { recursive: true });
+    const deps = { digest: hostDigest(hostExecutable), pin: (id: string, sha256: string, repin: boolean) => kernel.invoke<never>("packages.pin", { id, sha256, repin }) };
+    const pkg = { manifest: { id: ID } as never, root: copy };
+    const first = await pinDevPackages([pkg], deps);
+    expect(first.issues).toEqual([]);
+    const dev = new WasmPluginHost({ executable: hostExecutable, kernel, gate, packages: [], devPackages: first.load });
+    try {
+      const { plugins, issues } = await dev.start();
+      expect(issues).toEqual([]);
+      expect(plugins.map((p) => p.id)).toEqual([ID]);
+    } finally { await dev.stop(); }
+    // A rebuild changes the package: refused until the person pins it again.
+    appendFileSync(join(copy, "wordcount.wasm"), "rebuilt");
+    const changed = await pinDevPackages([pkg], deps);
+    expect(changed.load).toEqual([]);
+    expect(changed.issues[0]).toMatch(/changed since it was first loaded/);
+    const trusted = await pinDevPackages([pkg], { ...deps, repin: new Set([ID]) });
+    expect(trusted.load[0].pin).not.toBe(first.load[0].pin);
+  }, 120_000);
 
   it("serves page snapshots to the first-party Springer extractor", async () => {
     const r = await host.extract({ url: "https://link.springer.com/book/10.1007/978-0-387-84858-7", title: "", meta: [{ name: "og:site_name", content: "SpringerLink" }], jsonLd: ['{"@type":"Book","name":"The Elements of Statistical Learning","isbn":"978-0-387-84858-7"}'], identifiers: [] });
