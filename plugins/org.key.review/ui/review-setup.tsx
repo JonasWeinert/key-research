@@ -31,7 +31,22 @@ const SECTIONS: [Section, string][] = [
 
 const newId = (prefix: string) => `${prefix}${Math.random().toString(16).slice(2, 10)}`;
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+// Compared by content, whatever the order of keys (the engine may write them in its own order)
+// and with absent and empty fields alike, so a saved draft is not left looking unsaved.
+const canonical = (v: unknown): unknown => {
+  if (Array.isArray(v)) return v.map(canonical);
+  if (v && typeof v === "object") {
+    const out: Record<string, unknown> = {};
+    for (const k of Object.keys(v).sort()) {
+      const x = canonical((v as Record<string, unknown>)[k]);
+      if (x === undefined || x === null || x === "" || (Array.isArray(x) && !x.length) || (typeof x === "object" && x && !Array.isArray(x) && !Object.keys(x).length)) continue;
+      out[k] = x;
+    }
+    return out;
+  }
+  return v;
+};
+const same = (a: unknown, b: unknown) => JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
 
 export function Setup(props: StageProps) {
   const { summary, api, viewer, notify, onChanged } = props;
@@ -50,20 +65,23 @@ export function Setup(props: StageProps) {
   const dirty = !same(draft, summary.protocol);
   // std-A: a registered protocol changes only by an amendment with a reason (never as typed).
   const versioned = summary.versionHasDecisions || !!summary.reporting?.locked;
-  // Before decisions exist, edits save as they are made.
+  // Before decisions exist, edits save as they are made. The callbacks are read through a ref:
+  // in review v2's tab they are new on every render, and the save must not wait for a quiet one.
+  const callbacks = useRef({ onChanged, notify });
+  callbacks.current = { onChanged, notify };
   useEffect(() => {
     if (!dirty || versioned) return;
     const t = setTimeout(() => {
       void api
         .saveProtocol(draft, "", viewer, false)
         .then((r) => {
-          if (r.autoApplied) notify(`Rules excluded ${plural(r.autoApplied, "record")} automatically`, "ok");
-          onChanged();
+          if (r.autoApplied) callbacks.current.notify(`Rules excluded ${plural(r.autoApplied, "record")} automatically`, "ok");
+          callbacks.current.onChanged();
         })
-        .catch((e) => notify(errorText(e), "error"));
+        .catch((e) => callbacks.current.notify(errorText(e), "error"));
     }, 700);
     return () => clearTimeout(t);
-  }, [draft, dirty, versioned, api, viewer, onChanged, notify]);
+  }, [draft, dirty, versioned, api, viewer]);
   const change = useCallback((f: (p: Protocol) => void) => setDraft((d) => {
     const next = clone(d);
     f(next);
