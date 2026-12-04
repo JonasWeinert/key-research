@@ -42,6 +42,10 @@ pub struct Contributions {
     pub settings: Vec<SettingsPage>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub themes: Vec<Theme>,
+    /// Font packages: font files the plugin ships. The kernel verifies and stores them when
+    /// the package loads; themes name them by family and Settings › Appearance offers them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fonts: Vec<FontContribution>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub status_items: Vec<StatusItem>,
     /// Icons in the activity bar (Settings › Appearance › Layout), each opening a part of Key.
@@ -548,8 +552,9 @@ pub enum FontRole {
     Mono,
 }
 
-/// A font from the plugin package (`files`) or, when `files` is empty, a font installed on
-/// this computer. Never a remote URL. A missing system font falls back to Key's own.
+/// A font from the plugin package (`files`) or, when `files` is empty, a family named by its
+/// name: a font package's (`contributes.fonts` of a plugin that is on) or else one installed
+/// on this computer. Never a remote URL. A missing family falls back to Key's own font.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ThemeFont {
@@ -558,6 +563,24 @@ pub struct ThemeFont {
     pub family: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub files: Vec<FontFile>,
+}
+
+/// A font the plugin package ships (the `fonts` point). Installed with the package: the
+/// kernel checks every file (inside the package, a real font, under 16 MB) and keeps a copy
+/// in Key's own font store, so a theme of any plugin may name the family and the person may
+/// pick it for a type role. Never a remote URL.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct FontContribution {
+    /// The family name: letters, digits, spaces and hyphens, unique among the plugin's fonts.
+    pub family: String,
+    /// The roles Settings › Appearance offers it for; empty is every role.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub roles: Vec<FontRole>,
+    /// One file per face, 1 to 16.
+    pub files: Vec<FontFile>,
+    /// The font's licence as an SPDX id (`OFL-1.1`), shown beside it in Settings.
+    pub license: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

@@ -195,6 +195,8 @@ export interface Contributions {
   citationStyles?: CitationStyle[];
   settings?: SettingsPage[];
   themes?: Theme[];
+  /** Font packages: files installed with the plugin, named by themes and offered in Settings. */
+  fonts?: FontContribution[];
   statusItems?: StatusItem[];
   /** Icons in the activity bar; the person reorders and hides them. */
   activityItems?: ActivityItem[];
@@ -447,8 +449,18 @@ export type FontRole = "ui" | "display" | "serif" | "mono";
 export interface ThemeFont {
   role: FontRole;
   family: string;
-  /** Empty: an installed system font of this family. */
+  /** Empty: a font package's family, else a font installed on this Mac. */
   files?: FontFile[];
+}
+
+/** A font the package ships (`contributes.fonts`): verified and stored when the plugin loads. */
+export interface FontContribution {
+  family: string;
+  /** Roles Settings offers it for; empty is every role. */
+  roles?: FontRole[];
+  files: FontFile[];
+  /** SPDX id, e.g. `OFL-1.1`. */
+  license: string;
 }
 
 export interface FontFile {

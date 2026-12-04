@@ -325,3 +325,38 @@ fn theme_layouts_take_only_allowed_values_and_modes_suggest_known_ones() {
         assert!(serde_json::from_value::<Manifest>(value).is_err(), "{bad}");
     }
 }
+
+#[test]
+fn font_packages_ship_package_files_with_a_licence_and_never_urls() {
+    let base = |fonts: Value| {
+        json!({
+            "manifestVersion": 1, "id": "org.example.fonts", "name": "Fonts", "version": "1.0.0",
+            "publisher": {"id": "org.example", "name": "Example"}, "description": "Fonts.", "license": "MIT",
+            "layer": "user", "keyApi": "^0.1", "runtime": {"kind": "declarative"},
+            "contributes": {"fonts": fonts}
+        })
+    };
+    let good = json!([{"family": "Example Serif", "roles": ["serif", "display"], "license": "OFL-1.1", "files": [{"path": "fonts/r.woff2"}, {"path": "fonts/i.woff2", "italic": true}]}]);
+    assert_eq!(issues(base(good)), Vec::<String>::new());
+    let bad = json!([
+        {"family": "Remote", "license": "OFL-1.1", "files": [{"path": "https://fonts.example.com/r.woff2"}]},
+        {"family": "Empty", "license": "OFL-1.1", "files": []},
+        {"family": "Twice", "license": "", "files": [{"path": "fonts/a.ttf"}, {"path": "fonts/b.ttf"}]},
+        {"family": "twice", "license": "MIT", "files": [{"path": "../x.otf"}]},
+        {"family": "Bad;Name", "license": "MIT", "files": [{"path": "fonts/x.css", "weight": 450}]}
+    ]);
+    let found = issues(base(bad));
+    for expected in [
+        "contributes.fonts[0].files[0]: fonts come from the package or the system, never a URL",
+        "contributes.fonts[1]: a font package has 1 to 16 files",
+        "contributes.fonts[2].files[1]: one file per weight and style",
+        "contributes.fonts[2].license: the licence is an SPDX id",
+        "contributes.fonts[3]: the font family twice is contributed twice",
+        "contributes.fonts[3].files[0]: not a package-relative path",
+        "contributes.fonts[4]: a family name is letters",
+        "contributes.fonts[4].files[0]: use a .woff2, .otf or .ttf file",
+        "contributes.fonts[4].files[0]: weight is 100..=900",
+    ] {
+        assert!(found.iter().any(|i| i.contains(expected)), "{expected}\nin {found:#?}");
+    }
+}

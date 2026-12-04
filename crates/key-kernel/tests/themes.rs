@@ -303,3 +303,64 @@ fn a_theme_contributes_layouts_and_its_mode_suggests_one() {
     assert!(active["layout"]["problem"].as_str().unwrap().contains("not available"));
 }
 
+
+#[test]
+fn font_packages_are_installed_verified_stored_named_by_themes_and_picked_per_role() {
+    let plugins = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    // A font package: two faces in the package, installed with it.
+    std::fs::create_dir_all(plugins.path().join("org.example.fonts/fonts")).unwrap();
+    std::fs::write(plugins.path().join("org.example.fonts/fonts/r.woff2"), b"wOF2regular").unwrap();
+    std::fs::write(plugins.path().join("org.example.fonts/fonts/b.woff2"), b"wOF2bold").unwrap();
+    let manifest = json!({
+        "manifestVersion": 1, "id": "org.example.fonts", "name": "Example fonts", "version": "1.0.0",
+        "publisher": {"id": "org.example", "name": "Example"}, "description": "Fonts.", "license": "MIT",
+        "layer": "user", "keyApi": "^0.1", "runtime": {"kind": "declarative"},
+        "contributes": {"fonts": [{"family": "Example Mono", "roles": ["mono"], "license": "OFL-1.1", "files": [{"path": "fonts/r.woff2"}, {"path": "fonts/b.woff2", "weight": 700}]}]}
+    });
+    std::fs::write(plugins.path().join("org.example.fonts.json"), serde_json::to_string(&manifest).unwrap()).unwrap();
+    // A theme of another plugin names the family without files.
+    theme_plugin(plugins.path(), "org.example.named", json!([{"role": "mono", "family": "Example Mono"}]));
+
+    let mut h = host(plugins.path(), data.path());
+    h.kernel.set_system_fonts(vec!["Helvetica Neue".into(), "Menlo".into()]);
+    // Stored under their hash in the data folder, never served from the package.
+    let installed = &h.kernel.fonts[0];
+    assert_eq!((installed.family.as_str(), installed.faces.len(), installed.problem.clone()), ("Example Mono", 2, None));
+    let store = data.path().join("fonts");
+    assert!(installed.faces.iter().all(|f| f.file.starts_with(&store) && f.file.file_name().unwrap().to_string_lossy().starts_with(&f.sha256)));
+
+    // Off: not offered. On: offered for its role, beside the Mac's fonts.
+    let list = h.dispatch("themes.list", json!({})).unwrap();
+    assert!(!list["fontOptions"].as_array().unwrap().iter().any(|o| o["family"] == "Example Mono"));
+    for id in ["org.example.fonts", "org.example.named"] {
+        h.dispatch("plugins.enable", json!({"id": id})).unwrap();
+    }
+    let list = h.dispatch("themes.list", json!({})).unwrap();
+    let options = list["fontOptions"].as_array().unwrap();
+    assert_eq!(options[0]["family"], "Example Mono");
+    assert_eq!(options[0]["roles"], json!(["mono"]));
+    assert!(options.iter().any(|o| o["family"] == "Menlo" && o["plugin"].is_null()));
+
+    // The theme's family resolves to the package's stored files, not a system font.
+    let active = h.dispatch("themes.choose", json!({"theme": "org.example.named/test"})).unwrap();
+    assert_eq!(active["fonts"].as_array().unwrap().len(), 2);
+    assert_eq!(active["systemFonts"], json!([]));
+
+    // The person picks fonts per role: a system font for the UI, refused outside the list.
+    let active = h.dispatch("themes.choose", json!({"theme": null, "fonts": {"ui": "Helvetica Neue", "mono": "Example Mono"}})).unwrap();
+    let css = active["css"].as_str().unwrap();
+    assert!(css.contains("--kx-font: \"Helvetica Neue\", ") && css.contains("--kx-font-mono: \"Example Mono\", "), "{css}");
+    assert_eq!(active["fonts"].as_array().unwrap().len(), 2);
+    assert_eq!(active["systemFonts"], json!(["Helvetica Neue"]));
+    assert!(h.dispatch("themes.choose", json!({"fonts": {"ui": "Example Mono"}})).unwrap_err().contains("not a font package"));
+    assert!(h.dispatch("themes.choose", json!({"fonts": {"ui": "Comic Remote"}})).is_err());
+    // Turning the package off drops its family back to the theme's with a note.
+    h.dispatch("plugins.disable", json!({"id": "org.example.fonts"})).unwrap();
+    let active = h.dispatch("themes.active", json!({})).unwrap();
+    assert!(!active["css"].as_str().unwrap().contains("Example Mono"));
+    assert!(active["fontProblems"][0].as_str().unwrap().contains("Example Mono is not available"));
+    // A reset role is the theme's own again.
+    let active = h.dispatch("themes.choose", json!({"fonts": {"ui": null, "mono": null}})).unwrap();
+    assert_eq!(active["fontChoice"], json!({}));
+}

@@ -900,6 +900,13 @@
             "$ref": "#/$defs/Theme"
           }
         },
+        "fonts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FontContribution"
+          },
+          "description": "Font packages: font files the plugin ships. The kernel verifies and stores them when\nthe package loads; themes name them by family and Settings › Appearance offers them."
+        },
         "statusItems": {
           "type": "array",
           "items": {
@@ -1712,7 +1719,7 @@
         "role",
         "family"
       ],
-      "description": "A font from the plugin package (`files`) or, when `files` is empty, a font installed on\nthis computer. Never a remote URL. A missing system font falls back to Key's own."
+      "description": "A font from the plugin package (`files`) or, when `files` is empty, a family named by its\nname: a font package's (`contributes.fonts` of a plugin that is on) or else one installed\non this computer. Never a remote URL. A missing family falls back to Key's own font."
     },
     "FontRole": {
       "oneOf": [
@@ -2051,6 +2058,40 @@
         "large"
       ],
       "description": "The content's corner rounding: a step of the radius scale (`--kx-radius-sm`, `-md`, `-lg`)."
+    },
+    "FontContribution": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "family": {
+          "type": "string",
+          "description": "The family name: letters, digits, spaces and hyphens, unique among the plugin's fonts."
+        },
+        "roles": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FontRole"
+          },
+          "description": "The roles Settings › Appearance offers it for; empty is every role."
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FontFile"
+          },
+          "description": "One file per face, 1 to 16."
+        },
+        "license": {
+          "type": "string",
+          "description": "The font's licence as an SPDX id (`OFL-1.1`), shown beside it in Settings."
+        }
+      },
+      "required": [
+        "family",
+        "files",
+        "license"
+      ],
+      "description": "A font the plugin package ships (the `fonts` point). Installed with the package: the\nkernel checks every file (inside the package, a real font, under 16 MB) and keeps a copy\nin Key's own font store, so a theme of any plugin may name the family and the person may\npick it for a type role. Never a remote URL."
     },
     "StatusItem": {
       "type": "object",

@@ -5,11 +5,11 @@
 use crate::Kernel;
 use key_plugin_api::layout::{self as layouts, ActivityChoice, LayoutPatch, LayoutPreset, ShellLayout};
 use key_plugin_api::theme::{self as api, CompiledTheme, compile};
-use key_plugin_api::{Appearance, ModeFlags, ThemeMode};
+use key_plugin_api::{Appearance, FontRole, ModeFlags, ThemeMode};
 use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 /// Row and control heights: the person's choice, applied on top of the theme's mode.
 pub use key_plugin_api::theme::Density;
@@ -41,6 +41,10 @@ pub struct AppearanceChoice {
     /// The shell's layout: a preset, the options changed on top of it, the activity bar.
     #[serde(default, skip_serializing_if = "LayoutChoice::is_default")]
     pub layout: LayoutChoice,
+    /// Fonts the person picked per type role, over the theme's: a font package's family or
+    /// one installed on this Mac.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub fonts: BTreeMap<FontRole, String>,
 }
 
 /// The person's layout. `preset: None` is Automatic: the mode's suggestion, else Classic.
@@ -102,6 +106,9 @@ pub struct Choose {
     pub density: Option<Density>,
     #[serde(default)]
     pub layout: Option<ChooseLayout>,
+    /// Per role: a family to use, or `null` for the theme's own.
+    #[serde(default)]
+    pub fonts: Option<BTreeMap<FontRole, Option<String>>>,
 }
 
 /// A layout preset as Settings lists it: Key's own (`plugin: None`) or a theme plugin's.
@@ -143,17 +150,97 @@ pub struct FontFile {
     pub italic: bool,
 }
 
-const FONT_LIMIT: u64 = 16 * 1024 * 1024;
-
-/// The file's first bytes say it is a TrueType, OpenType or WOFF2 font.
-fn is_font(path: &Path) -> bool {
-    use std::io::Read;
-    let mut magic = [0u8; 4];
-    std::fs::File::open(path).and_then(|mut f| f.read_exact(&mut magic)).is_ok()
-        && matches!(&magic, [0, 1, 0, 0] | b"OTTO" | b"true" | b"wOF2")
+/// A family the person may pick for a role, as Settings lists it.
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FontOption {
+    pub family: String,
+    /// The font package's plugin; `None` for a font installed on this Mac.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub plugin: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub plugin_name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub license: Option<String>,
+    pub roles: Vec<FontRole>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub problem: Option<String>,
 }
 
+const ROLES: [FontRole; 4] = [FontRole::Ui, FontRole::Display, FontRole::Serif, FontRole::Mono];
+
 impl Kernel {
+    /// Installs the font packages of every declared plugin (fonts.rs) into `<data>/fonts`.
+    pub(crate) fn install_fonts(&mut self) {
+        let store = self.choices_path.as_ref().and_then(|p| p.parent()).map(|d| d.join("fonts"));
+        let manifests: Vec<(&key_plugin_api::Manifest, Option<PathBuf>)> = self.registry.order().iter().filter_map(|id| self.registry.manifest(id).map(|m| (m, self.registry.package_dir(id)))).collect();
+        self.fonts = crate::fonts::install(&manifests, store.as_deref());
+    }
+
+    /// The families installed on this Mac (read once).
+    pub fn system_font_families(&self) -> &[String] {
+        self.system_fonts.get_or_init(crate::fonts::system_families)
+    }
+
+    /// Replaces the system font list (tests, and hosts that read it elsewhere).
+    pub fn set_system_fonts(&mut self, families: Vec<String>) {
+        self.system_fonts = std::sync::OnceLock::from(families);
+    }
+
+    /// A font package family whose plugin is on and whose stored files are intact.
+    fn package_font(&self, family: &str) -> Option<&crate::fonts::InstalledFont> {
+        self.fonts.iter().find(|f| f.family.eq_ignore_ascii_case(family) && f.problem.is_none() && self.registry.is_on(&f.plugin) && crate::fonts::intact(f).is_ok())
+    }
+
+    fn package_faces(font: &crate::fonts::InstalledFont) -> Vec<FontFile> {
+        font.faces.iter().map(|f| FontFile { family: font.family.clone(), file: f.file.clone(), weight: f.weight, italic: f.italic }).collect()
+    }
+
+    /// Every family the person may pick: font packages of plugins that are on, then the
+    /// families installed on this Mac.
+    pub fn font_options(&self) -> Vec<FontOption> {
+        let mut out: Vec<FontOption> = self
+            .fonts
+            .iter()
+            .filter(|f| self.registry.is_on(&f.plugin))
+            .map(|f| FontOption {
+                family: f.family.clone(),
+                plugin: Some(f.plugin.clone()),
+                plugin_name: self.registry.manifest(&f.plugin).map(|m| m.name.clone()),
+                license: Some(f.license.clone()),
+                roles: if f.roles.is_empty() { ROLES.to_vec() } else { f.roles.clone() },
+                problem: f.problem.clone().or_else(|| crate::fonts::intact(f).err()),
+            })
+            .collect();
+        for family in self.system_font_families() {
+            if !out.iter().any(|o| o.family.eq_ignore_ascii_case(family)) {
+                out.push(FontOption { family: family.clone(), plugin: None, plugin_name: None, license: None, roles: ROLES.to_vec(), problem: None });
+            }
+        }
+        out
+    }
+
+    /// The person's fonts over the active theme: custom properties for both appearances, the
+    /// files to load, the system families named, and families no longer available.
+    fn chosen_fonts(&self) -> (String, Vec<FontFile>, Vec<String>, Vec<String>) {
+        let mut decls = BTreeMap::new();
+        let (mut files, mut system, mut missing) = (Vec::new(), Vec::new(), Vec::new());
+        for (role, family) in &self.choices.appearance.fonts {
+            if let Some(font) = self.package_font(family).filter(|f| f.suits(*role)) {
+                files.extend(Self::package_faces(font));
+            } else if self.system_font_families().iter().any(|f| f.eq_ignore_ascii_case(family)) {
+                if !system.contains(family) {
+                    system.push(family.clone());
+                }
+            } else {
+                missing.push(format!("{family} is not available; Key uses the theme's font"));
+                continue;
+            }
+            decls.insert(api::font_token(*role).to_string(), format!("\"{family}\", {}", api::key_font_stack(*role)));
+        }
+        (api::blocks_css(&decls, &decls), files, system, missing)
+    }
+
     fn compiled_themes(&self) -> Vec<CompiledTheme> {
         self.registry
             .order()
@@ -168,20 +255,19 @@ impl Kernel {
     /// Resolves a theme's font files inside its package, or says why it cannot.
     fn theme_fonts(&self, theme: &CompiledTheme) -> Result<Vec<FontFile>, String> {
         let mut out: Vec<FontFile> = Vec::new();
+        // Families named without files: a font package's, installed with its plugin.
+        for family in &theme.system_fonts {
+            if let Some(font) = self.package_font(family) {
+                out.extend(Self::package_faces(font));
+            }
+        }
         if theme.fonts.is_empty() {
             return Ok(out);
         }
-        let dir = self.registry.dir.as_ref().ok_or_else(|| format!("{} has no package folder for its fonts", theme.title))?;
-        let root = dir.join(&theme.plugin).canonicalize().map_err(|_| format!("{} is missing {}: its package folder is not installed", theme.title, theme.fonts[0].path))?;
+        let dir = self.registry.package_dir(&theme.plugin).ok_or_else(|| format!("{} has no package folder for its fonts", theme.title))?;
+        let root = dir.canonicalize().map_err(|_| format!("{} is missing {}: its package folder is not installed", theme.title, theme.fonts[0].path))?;
         for font in &theme.fonts {
-            let file = root.join(&font.path).canonicalize().map_err(|_| format!("{} is missing {}", theme.title, font.path))?;
-            if !file.starts_with(&root) {
-                return Err(format!("{}: {} is outside its package", theme.title, font.path));
-            }
-            let size = std::fs::metadata(&file).map(|m| m.len()).unwrap_or(0);
-            if size == 0 || size > FONT_LIMIT || !is_font(&file) {
-                return Err(format!("{}: {} is not a font file under 16 MB", theme.title, font.path));
-            }
+            let file = crate::fonts::verify(&root, &font.path, &theme.title)?;
             if !out.iter().any(|f| f.file == file) {
                 out.push(FontFile { family: font.family.clone(), file, weight: font.weight, italic: font.italic });
             }
@@ -310,6 +396,7 @@ impl Kernel {
             "badges": choice.badges, "density": choice.density, "refused": refused,
             "key": {"modes": key_modes, "accents": accents},
             "layouts": self.layout_presets(), "layout": self.layout_active(),
+            "fontChoice": choice.fonts, "fontOptions": self.font_options(),
         })
     }
 
@@ -320,6 +407,24 @@ impl Kernel {
     pub fn themes_active(&self) -> Value {
         let mut active = self.theme_active();
         active["layout"] = self.layout_active();
+        // The person's fonts per role, over the theme's.
+        let (css, files, system, missing) = self.chosen_fonts();
+        if !css.is_empty() {
+            let own = active["css"].as_str().unwrap_or_default().to_string();
+            active["css"] = json!(own + &css);
+            if let Some(list) = active["fonts"].as_array_mut() {
+                list.extend(files.iter().map(|f| json!(f)));
+            }
+            if let Some(list) = active["systemFonts"].as_array_mut() {
+                for family in system {
+                    if !list.iter().any(|v| v == &json!(family)) {
+                        list.push(json!(family));
+                    }
+                }
+            }
+        }
+        active["fontChoice"] = json!(self.choices.appearance.fonts);
+        active["fontProblems"] = json!(missing);
         active
     }
 
@@ -359,7 +464,8 @@ impl Kernel {
                         own.extend(colours(mode, appearance, &none));
                     }
                 }
-                json!({"id": theme.id, "title": theme.title, "plugin": theme.plugin, "mode": mode.id, "accent": null, "flags": self.flags(mode.flags), "css": css, "colors": colors, "slots": theme.slots, "fonts": fonts, "systemFonts": theme.system_fonts, "density": density, "problem": null})
+                let system: Vec<&String> = theme.system_fonts.iter().filter(|f| self.package_font(f).is_none()).collect();
+                json!({"id": theme.id, "title": theme.title, "plugin": theme.plugin, "mode": mode.id, "accent": null, "flags": self.flags(mode.flags), "css": css, "colors": colors, "slots": theme.slots, "fonts": fonts, "systemFonts": system, "density": density, "problem": null})
             }
             Err(problem) => key(Some(problem), None),
         }
@@ -399,6 +505,24 @@ impl Kernel {
                 return Err(format!("No accent {accent}; Key offers {}", api::KEY_ACCENTS.iter().map(|a| a.id).collect::<Vec<_>>().join(", ")));
             }
         }
+        let mut fonts = self.choices.appearance.fonts.clone();
+        if let Some(wanted) = &choice.fonts {
+            let options = self.font_options();
+            for (role, family) in wanted {
+                match family {
+                    None => {
+                        fonts.remove(role);
+                    }
+                    Some(family) => {
+                        let option = options.iter().find(|o| o.family.eq_ignore_ascii_case(family) && o.problem.is_none());
+                        let Some(option) = option.filter(|o| o.roles.contains(role)) else {
+                            return Err(format!("{family} is not a font package of a plugin that is on or a font installed on this Mac"));
+                        };
+                        fonts.insert(*role, option.family.clone());
+                    }
+                }
+            }
+        }
         let layout = match choice.layout {
             Some(part) => Some(self.choose_layout(self.choices.appearance.layout.clone(), part)?),
             None => None,
@@ -426,6 +550,7 @@ impl Kernel {
         if let Some(density) = choice.density {
             self.choices.appearance.density = density;
         }
+        self.choices.appearance.fonts = fonts;
         if before != self.choices.appearance {
             self.save_choices();
             let after = self.choices.appearance.clone();

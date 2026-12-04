@@ -8,6 +8,7 @@ pub mod audit;
 pub mod bus;
 pub mod caller;
 pub mod facts;
+pub mod fonts;
 pub mod hooks;
 pub mod host;
 pub mod ledger;
@@ -156,6 +157,10 @@ pub struct Kernel {
     pub settings: plugin_settings::SettingsStore,
     /// Lifecycle changes become facts once start-up is over.
     started: bool,
+    /// Font packages installed with their plugins (fonts.rs), verified and stored.
+    pub fonts: Vec<fonts::InstalledFont>,
+    /// The families installed on this Mac, read once.
+    system_fonts: std::sync::OnceLock<Vec<String>>,
 }
 
 pub(crate) fn now_ms() -> u64 {
@@ -233,7 +238,10 @@ impl Kernel {
             hooks: Hooks::new(),
             settings,
             started: false,
+            fonts: Vec::new(),
+            system_fonts: std::sync::OnceLock::new(),
         };
+        kernel.install_fonts();
         for id in kernel.registry.order().to_vec() {
             let m = kernel.registry.manifest(&id).cloned().expect("declared");
             kernel.register.declare(&id, &declared_actions(&m));
