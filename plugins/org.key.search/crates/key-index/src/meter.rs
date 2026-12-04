@@ -84,6 +84,12 @@ pub fn width() -> usize {
     WIDTH.load(Ordering::SeqCst)
 }
 
+/// Whether the ledger lends background work spare capacity now (the person is away, the Mac
+/// is on power, cool and has memory to spare): the layout model's refinement runs only then.
+pub fn lending() -> bool {
+    width() > 1
+}
+
 /// The width for the ledger's background limit: 1 normally; while the ledger lends more
 /// background slots than its own floor (`floor`), one more reader per extra slot.
 pub fn width_for(background_limit: usize, floor: usize) -> usize {

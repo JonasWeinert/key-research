@@ -101,6 +101,10 @@ impl PdfText for SeamText {
         serde_json::from_value(layout).map(Some).map_err(|e| e.to_string())
     }
 
+    fn layout_model_ready(&self) -> bool {
+        self.0.is_some() && self.call("layoutModelReady", json!({})).ok().and_then(|v| v.as_bool()).unwrap_or(false)
+    }
+
     fn document_info(&self, path: &Path) -> Result<Option<DocumentInfo>, String> {
         if self.0.is_none() {
             return Ok(None);

@@ -1531,14 +1531,16 @@ impl Store {
             .map_err(e)
     }
 
-    /// Ids waiting for indexing, oldest first. `include_failed` also retries failures.
+    /// Ids waiting for indexing. Files first, smallest first (a book or a scan never holds up
+    /// the articles behind it), then by when they were added, newest first. A source cut off
+    /// mid-way (`indexing`) goes before others of its size. `include_failed` also retries failures.
     pub fn pending_sources(&self, limit: usize, include_failed: bool) -> Result<Vec<String>> {
         let db = self.db()?;
         let statuses = if include_failed { "('pending','indexing','failed')" } else { "('pending','indexing')" };
         let mut statement = db
             .prepare(&format!(
                 "SELECT id FROM sources WHERE trashed_at IS NULL AND index_status IN {statuses}
-                 ORDER BY index_status = 'indexing' DESC, file_path IS NULL, added_at DESC LIMIT ?"
+                 ORDER BY file_path IS NULL, file_size IS NULL, file_size, index_status = 'indexing' DESC, added_at DESC LIMIT ?"
             ))
             .map_err(e)?;
         statement
@@ -1546,6 +1548,57 @@ impl Store {
             .map_err(e)?
             .collect::<std::result::Result<Vec<_>, _>>()
             .map_err(e)
+    }
+
+    /// PDFs the fast layout pass read (structure engine `layout`, no layout model) and the
+    /// layout model has not refined yet: fewest pages first, PDFs without text last.
+    pub fn sources_to_refine(&self, limit: usize) -> Result<Vec<String>> {
+        let db = self.read()?;
+        let mut statement = db
+            .prepare(
+                "SELECT s.id FROM sources s JOIN source_structure t ON t.source_id = s.id
+                 WHERE s.kind = 'pdf' AND s.trashed_at IS NULL AND s.index_status IN ('ready','no_text') AND t.engine = 'layout'
+                 ORDER BY s.index_status = 'no_text', coalesce(s.page_count, 1000000), s.added_at DESC LIMIT ?",
+            )
+            .map_err(e)?;
+        statement
+            .query_map([limit as i64], |r| r.get(0))
+            .map_err(e)?
+            .collect::<std::result::Result<Vec<_>, _>>()
+            .map_err(e)
+    }
+
+    /// Whether `id` waits for the layout model's refinement (see `sources_to_refine`).
+    pub fn needs_refinement(&self, id: &str) -> Result<bool> {
+        self.read()?
+            .query_row(
+                "SELECT count(*) FROM sources s JOIN source_structure t ON t.source_id = s.id
+                 WHERE s.id = ? AND s.kind = 'pdf' AND s.trashed_at IS NULL AND s.index_status IN ('ready','no_text') AND t.engine = 'layout'",
+                [id],
+                |r| r.get::<_, i64>(0),
+            )
+            .map(|n| n > 0)
+            .map_err(e)
+    }
+
+    /// A source's passage vectors by passage text, so passages a new reading keeps word for
+    /// word keep their vector (`replace_chunks` with `embedding` set) and only changed ones
+    /// are embedded again.
+    pub fn chunk_vectors_by_text(&self, source_id: &str) -> Result<HashMap<String, Vec<f32>>> {
+        let db = self.read()?;
+        let mut statement = db
+            .prepare("SELECT c.text, v.embedding FROM chunks c JOIN chunk_vectors v ON v.rowid = c.id WHERE c.source_id = ? AND c.embedded = 1")
+            .map_err(e)?;
+        let rows = statement
+            .query_map([source_id], |r| Ok((r.get::<_, String>(0)?, r.get::<_, Vec<u8>>(1)?)))
+            .map_err(e)?
+            .collect::<std::result::Result<Vec<_>, _>>()
+            .map_err(e)?;
+        Ok(rows
+            .into_iter()
+            .filter(|(_, blob)| blob.len() == EMBEDDING_DIMENSIONS * 4)
+            .map(|(text, blob)| (text, blob.chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect()))
+            .collect())
     }
 
     /// Replaces a source's chunks (text, rects and optional embeddings). A long document is

@@ -137,7 +137,8 @@ fn indexing(native: &NativePdfService, request: Request) -> Result<Reply, String
 /// `pdf.text`: what Search reads files with. PDFs page by page through the host's PDFium service
 /// (`open`, `page`, `close`), their layout through the layout helper (`layout`, with
 /// `layoutProgress` while it runs and `layoutClass` when the document's class changes; the
-/// first need of the layout model asks for it), the first
+/// first need of the layout model asks for it, and `layoutModelReady` says whether it is on
+/// disk), the first
 /// and last pages and document information for identifying a PDF (`documentInfo`), and Word,
 /// OpenDocument and RTF documents' text by heading through the office engine (`documentText`).
 pub(super) fn text_seam(native: NativePdfService, request_layout: Arc<dyn Fn() + Send + Sync>) -> Service {
@@ -191,6 +192,9 @@ pub(super) fn text_seam(native: NativePdfService, request_layout: Arc<dyn Fn() +
             crate::layout_helper::set_class(&path, class);
             Ok(Json::Null)
         }
+        // Whether the layout model is on disk: bulk indexing then reads PDFs without it first
+        // and the model refines them later.
+        "layoutModelReady" => Ok(Json::Bool(crate::layout_helper::model_path().is_some())),
         "layoutProgress" => {
             let path = path_arg(args)?;
             let progress = layout_progress().lock().ok().and_then(|p| p.get(&path).cloned());

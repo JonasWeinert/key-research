@@ -7,7 +7,10 @@
 // The helper writes the document's blocks (reading order, kind, geometry, sentences) and its
 // Markdown as JSON; the indexer turns them into passages.
 //
-// Each helper holds the layout model (about 1 GB), so few run at once: one for what the person
+// A helper analyses one document and exits, so the layout model is loaded only while a document
+// is analysed with it and its memory goes back at once (bulk indexing reads without the model
+// first; key-index's refinement lane brings the model in only while the Mac lends idle capacity).
+// A helper with the layout model holds about 1 GB, so few of those run at once: one for what the person
 // is looking at (the opened document, reading mode's pages near the reader) and one for
 // background work (bulk indexing, reading mode's far pages); a third waits for its slot. A
 // document the person moved on from (`set_class`) becomes background work while it runs:
@@ -70,11 +73,19 @@ fn foreground(class: Class) -> bool {
     class < Class::Background
 }
 
-/// The helper's command at `class`: half the cores at most for the document the user opened;
-/// bulk indexing fewer still (one on small machines), clamped to utility QoS.
+/// Background work while the ledger lends idle capacity (the person is away, the Mac on power,
+/// cool, with memory to spare): the layout model's refinement may then use the performance
+/// cores, as the person's own document does.
+fn borrowing(class: Class) -> bool {
+    !foreground(class) && key_search::meter::lending()
+}
+
+/// The helper's command at `class`: half the cores at most for the document the user opened
+/// (and for background work while the Mac lends idle capacity); bulk indexing fewer still (one
+/// on small machines), clamped to utility QoS.
 fn command(flag: &str, class: Class, class_file: &Path) -> Result<Command, String> {
     let exe = env::current_exe().map_err(|e| e.to_string())?;
-    let mut command = match taskpolicy().filter(|_| !foreground(class)) {
+    let mut command = match taskpolicy().filter(|_| !foreground(class) && !borrowing(class)) {
         Some(taskpolicy) => {
             // `taskpolicy` execs the helper: the supervisor's pid is the helper's.
             let mut command = Command::new(taskpolicy);
@@ -84,7 +95,7 @@ fn command(flag: &str, class: Class, class_file: &Path) -> Result<Command, Strin
         None => Command::new(exe),
     };
     command.arg(flag);
-    let threads = if foreground(class) {
+    let threads = if foreground(class) || borrowing(class) {
         std::thread::available_parallelism().map(|n| (n.get() / 2).clamp(1, 4)).unwrap_or(2)
     } else {
         key_store::priority::background_threads()
@@ -220,13 +231,15 @@ pub fn analyze_with_progress(path: &Path, model: bool, progress: &dyn Fn(&str, u
     let progress_file = tempfile::NamedTempFile::new().map_err(|e| e.to_string())?;
     let class_file = tempfile::NamedTempFile::new().map_err(|e| e.to_string())?;
     let class = key_store::priority::current();
-    let slot = admit(path, class, class_file.path());
+    let model = model.then(model_path).flatten();
+    // Only helpers with the layout model are heavy (about 1 GB); without it a helper is small
+    // and quick (tens of pages a second), so it takes no slot and waits for none, and bulk
+    // indexing's fast pass never queues behind a refinement.
+    let slot = model.is_some().then(|| admit(path, class, class_file.path()));
     let mut command = command(FLAG, class, class_file.path())?;
     command.arg(path).arg(output.path());
-    if model {
-        if let Some(model) = model_path() {
-            command.arg("--model").arg(model);
-        }
+    if let Some(model) = &model {
+        command.arg("--model").arg(model);
     }
     command.env(PROGRESS_ENV, progress_file.path());
     let mut last = String::new();
@@ -241,7 +254,11 @@ pub fn analyze_with_progress(path: &Path, model: bool, progress: &dyn Fn(&str, u
         }
         Some(line)
     };
-    let freeze = || freezes(slot.0);
+    // A helper without a slot is frozen like other background work while the person reads.
+    let freeze = || match &slot {
+        Some(slot) => freezes(slot.0),
+        None => !foreground(class) && key_store::priority::reading(),
+    };
     supervise(command, Watch { stall: STALL, limit: Some(TIMEOUT), progress: &mut marker, stop: &|| None, freeze: &freeze, tick: &mut || {}, poll: Duration::from_millis(100) }).map_err(failure)?;
     drop(slot);
     let bytes = std::fs::read(output.path()).map_err(|e| e.to_string())?;
