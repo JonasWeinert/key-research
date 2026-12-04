@@ -140,6 +140,11 @@ describe("themes through the kernel", () => {
     expect(() => themeChoice({ mode: "Dense; }" })).toThrow();
     expect(() => themeChoice({ accent: "#ff0000" })).toThrow();
     expect(() => themeChoice({ badges: "glowing" })).toThrow();
+    // Fonts per role: family names only, never a URL or CSS.
+    expect(themeChoice({ fonts: { ui: "Helvetica Neue", mono: null } })).toEqual({ fonts: { ui: "Helvetica Neue", mono: null } });
+    expect(() => themeChoice({ fonts: { body: "Georgia" } })).toThrow();
+    expect(() => themeChoice({ fonts: { ui: "url(https://fonts.example.com/x.woff2)" } })).toThrow();
+    expect(() => themeChoice({ fonts: { mono: "Menlo\"; } * {" } })).toThrow();
   });
 
   it("sends themes only to Key's own pages", () => {

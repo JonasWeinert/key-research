@@ -2,6 +2,13 @@
 import type { ActiveLayout, LayoutChoice, LayoutPresetEntry } from "./shell-layout";
 export type Density = "compact" | "regular" | "comfortable";
 
+/** The type roles a font is picked for (`--kx-font`, `-display`, `-serif`, `-mono`). */
+export type FontRole = "ui" | "display" | "serif" | "mono";
+export const FONT_ROLES: FontRole[] = ["ui", "display", "serif", "mono"];
+
+/** A family the person may pick: a font package's (`plugin`) or one installed on this Mac. */
+export interface FontOption { family: string; plugin?: string; pluginName?: string; license?: string; roles: FontRole[]; problem?: string }
+
 export interface ThemeSwatch { window: string; sidebar: string; raised: string; text: string; secondary: string; accent: string; line: string }
 
 /** How kind badges are drawn when the person overrides the mode: tinted or filled. */
@@ -48,6 +55,10 @@ export interface ActiveTheme {
   problem: string | null;
   /** The shell's layout every window draws (shared/shell-layout.ts). */
   layout?: ActiveLayout;
+  /** The person's fonts per role, over the theme's. */
+  fontChoice?: Partial<Record<FontRole, string>>;
+  /** Picked families that are no longer available. */
+  fontProblems?: string[];
 }
 
 export interface ThemeListEntry {
@@ -78,6 +89,8 @@ export interface ThemeList {
   /** Layout presets: Key's, then theme plugins'. */
   layouts?: LayoutPresetEntry[];
   layout?: ActiveLayout;
+  fontChoice?: Partial<Record<FontRole, string>>;
+  fontOptions?: FontOption[];
 }
 
-export interface ThemeChoice { theme?: string | null; mode?: string | null; accent?: string | null; badges?: Badges | null; density?: Density; layout?: LayoutChoice }
+export interface ThemeChoice { theme?: string | null; mode?: string | null; accent?: string | null; badges?: Badges | null; density?: Density; layout?: LayoutChoice; fonts?: Partial<Record<FontRole, string | null>> }

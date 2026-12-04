@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import { Group, Row, ThemePicker } from "../Settings";
 import { bridge, type Theme } from "../library-api";
 import { Icon } from "../icons";
-import type { ActiveTheme, Badges, Density, ThemeChoice, ThemeList, ThemeModeEntry, ThemeSwatch } from "../../shared/themes";
+import { FONT_ROLES, type ActiveTheme, type Badges, type Density, type FontOption, type FontRole, type ThemeChoice, type ThemeList, type ThemeModeEntry, type ThemeSwatch } from "../../shared/themes";
 import "./appearance.css";
 
 export interface ThemeApi {
@@ -33,6 +33,40 @@ const BADGES: [Badges | null, string][] = [
   ["tinted", "Tinted"],
   ["filled", "Filled"],
 ];
+
+const ROLE_LABELS: Record<FontRole, [string, string]> = {
+  ui: ["Interface", "Menus, lists, buttons and every other control."],
+  display: ["Titles", "View and page titles."],
+  serif: ["Reading", "Reading mode and other serif text."],
+  mono: ["Code", "Code, keys, identifiers and query text."],
+};
+
+/** One role's font: the theme's own, a font package's, or one installed on this Mac. */
+function FontRow({ role, value, options, onChoose }: { role: FontRole; value: string | undefined; options: FontOption[]; onChoose: (family: string | null) => void }) {
+  const [label, detail] = ROLE_LABELS[role];
+  const fit = options.filter((o) => o.roles.includes(role) && !o.problem);
+  const packages = fit.filter((o) => o.plugin);
+  const system = fit.filter((o) => !o.plugin);
+  const chosen = options.find((o) => o.family === value);
+  return (
+    <Row label={label} detail={chosen?.plugin ? `${detail} From ${chosen.pluginName ?? chosen.plugin}, ${chosen.license}.` : detail}>
+      <select className="kx-settings-select" aria-label={`${label} font`} value={value ?? ""} onChange={(e) => onChoose(e.target.value || null)}>
+        <option value="">Theme’s font</option>
+        {value && !chosen && <option value={value}>{value} (not available)</option>}
+        {packages.length > 0 && (
+          <optgroup label="Font packages">
+            {packages.map((o) => <option key={o.family} value={o.family}>{o.family}</option>)}
+          </optgroup>
+        )}
+        {system.length > 0 && (
+          <optgroup label="Installed on this Mac">
+            {system.map((o) => <option key={o.family} value={o.family}>{o.family}</option>)}
+          </optgroup>
+        )}
+      </select>
+    </Row>
+  );
+}
 
 /** A miniature window in one appearance: sidebar, title, two lines and the accent. Colours
  *  are the theme's data, passed as custom properties. */
@@ -95,6 +129,7 @@ export default function AppearanceSettings({ api = (window as unknown as { key?:
             ...(choice.accent !== undefined ? { accent: choice.accent } : {}),
             ...(choice.badges !== undefined ? { badges: choice.badges } : {}),
             ...(choice.density ? { density: choice.density } : {}),
+            ...(choice.fonts ? { fontChoice: Object.fromEntries(Object.entries({ ...l.fontChoice, ...choice.fonts }).filter(([, v]) => v)) as ThemeList["fontChoice"] } : {}),
           }
         : l,
     );
@@ -193,6 +228,11 @@ export default function AppearanceSettings({ api = (window as unknown as { key?:
           </Row>
         </Group>
       )}
+      <Group title="Fonts" footer="Fonts come from font packages of plugins that are on, or from fonts installed on this Mac. Key never downloads a font.">
+        {FONT_ROLES.map((role) => (
+          <FontRow key={role} role={role} value={list?.fontChoice?.[role]} options={list?.fontOptions ?? []} onChoose={(family) => choose({ fonts: { [role]: family } })} />
+        ))}
+      </Group>
       <Group title="Density">
         <Row label="Rows and controls" detail="Compact fits more in lists and the sidebar; Comfortable gives each row more room.">
           <div className="kx-segmented kx-appearance-density" role="radiogroup" aria-label="Density">
