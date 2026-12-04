@@ -136,6 +136,20 @@ is refused); first-party Rust in the same process may wrap (`Kernel::listen_loca
 `interceptors`; main runs `action.run` before executing and the kernel decides rewritten
 params again (`vetoed` otherwise). Every step and outcome is an audit entry (`kind: "hook"`).
 
+The other kernel-dispatched hooks run at the actions of the package that owns the operation
+(`operation_hooks.rs`: `item.create` at `library.source.create`, `export.write` at the
+library's, the review's and Office's exports, `ai.request` at AI requests, …). A decision
+lists the ones a plugin that is on listens to (`hooks`, with `stage`); main runs `before`
+hooks over `{action, params}` after `action.run`, and `search.rank` over
+`{action, params, result}` once the search answered, so listeners reorder the results.
+
+The desktop host publishes item-level facts itself (`crates/key-desktop-host/src/item_facts.rs`):
+a thread follows the store's change log (`source_input_changes`, consumer `kernel.facts`)
+after each commit and sends `item-facts` to main, which the kernel journals as
+`item.created` (with `item.kind`), `item.updated` (`fields`), `item.deleted`,
+`item.trashed`, `file.attached`, `file.detached`, `note.saved`, `collection.changed`,
+`tag.changed` and `reading.event`.
+
 ## Decisions
 
 `verdict` is `allow`, `confirm` (`by: "key"` for Key's sheet, `"owner"` for the caller's

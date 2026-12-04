@@ -136,6 +136,9 @@ pub struct Decision {
     /// runs them through `hooks.begin`/`hooks.step` before executing.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub interceptors: Vec<String>,
+    /// The operation hooks this call runs (`operation_hooks.rs`), those a plugin listens to.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hooks: Vec<crate::operation_hooks::OperationHook>,
 }
 
 pub(crate) fn refuse(status: u16, code: &str, message: impl Into<String>) -> Verdict {

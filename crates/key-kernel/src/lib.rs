@@ -12,6 +12,7 @@ pub mod hooks;
 pub mod host;
 pub mod ledger;
 pub mod native;
+pub mod operation_hooks;
 pub mod os;
 pub mod permissions;
 pub mod plugin_settings;
@@ -538,6 +539,16 @@ impl Kernel {
         self.hooks.order_of("action.run", &self.action_context(action)).into_iter().filter(|id| self.registry.is_on(id)).collect()
     }
 
+    /// The operation hooks (`item.create`, `export.write`, …) an action runs that a plugin that
+    /// is on listens to; none for sealed seams' actions.
+    pub fn operation_hooks(&self, action: &str) -> Vec<operation_hooks::OperationHook> {
+        if register::sealed_seam(action).is_some() {
+            return Vec::new();
+        }
+        let cx = self.action_context(action);
+        operation_hooks::hooks_of(action).into_iter().filter(|h| self.hooks.order_of(&h.hook, &cx).iter().any(|id| self.registry.is_on(id))).collect()
+    }
+
     /// The context keys `action.run` listeners' when-conditions see.
     fn action_context(&self, action: &str) -> BTreeMap<String, Value> {
         let mut cx = BTreeMap::new();
@@ -739,8 +750,10 @@ impl Kernel {
             decided.params = params.clone();
             self.pending.insert(id, Pending { caller, action: action.clone(), workspace: call.workspace_id.clone(), via: call.via.clone(), call: decided });
         }
-        let interceptors = if matches!(verdict, Verdict::Allow) { self.interceptors(&action) } else { Vec::new() };
-        Decision { id, action, params, owner, route, known: facts.is_some(), mutates: facts.is_some_and(|f| f.mutates), verdict, interceptors }
+        let allowed = matches!(verdict, Verdict::Allow);
+        let interceptors = if allowed { self.interceptors(&action) } else { Vec::new() };
+        let hooks = if allowed { self.operation_hooks(&action) } else { Vec::new() };
+        Decision { id, action, params, owner, route, known: facts.is_some(), mutates: facts.is_some_and(|f| f.mutates), verdict, interceptors, hooks }
     }
 
     fn verdict(&mut self, call: &Call, action: &str, params: &Value, owner: Option<&str>, facts: Option<&register::Facts>, route: Option<Route>) -> Verdict {
@@ -1115,6 +1128,8 @@ impl Kernel {
             if decision.is_none_or(|d| !self.pending.contains_key(&d)) {
                 return Err("action.run runs for an approved decision".into());
             }
+            context.extend(self.action_context(subject));
+        } else if decision.is_some() {
             context.extend(self.action_context(subject));
         }
         // An approved call's run is audited under that call's caller.
