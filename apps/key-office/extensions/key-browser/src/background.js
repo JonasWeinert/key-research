@@ -105,10 +105,10 @@ async function contentRequest(message, sender) {
   if (message.action === "docsExport") return docsExport(message, sender);
   if (message.action === "docsApi") return docsApi(message, sender);
   if (message.action === "documentEvent") { void api.runtime.sendMessage({ keyDocumentEvent: message.keyDocumentEvent === "confirmed" ? "confirmed" : "unconfirmed", op: String(message.op ?? "").slice(0, 40), tabId: sender.tab.id })?.catch?.(() => {}); return { ok: true }; }
-  if (message.action !== "editor" || !["save", "insert", "bibliography", "cancel", "scan", "reveal", "refresh", "bibOpen", "detect"].includes(message.operation)) throw Error("Unknown content action");
+  if (message.action !== "editor" || !["save", "insert", "bibliography", "cancel", "scan", "reveal", "refresh", "bibOpen", "bibRead", "detect"].includes(message.operation)) throw Error("Unknown content action");
   if (!api.scripting) throw Error("Advanced editor insertion currently needs Chromium");
   const target = { tabId: sender.tab.id, frameIds: [sender.frameId ?? 0] };
-  if (["save", "scan", "bibOpen", "detect"].includes(message.operation)) {
+  if (["save", "scan", "bibOpen", "bibRead", "detect"].includes(message.operation)) {
     const [probe] = await api.scripting.executeScript({ target, world: "MAIN", func: () => typeof globalThis.KeyBrowser?.adapterOperation === "function" });
     if (!probe?.result) await api.scripting.executeScript({ target, world: "MAIN", files: ["citation-links.js", "model.js", "editor.js", "overleaf.js", "google-docs.js", "adapters.js", "document-scan.js"] });
   }
@@ -336,6 +336,28 @@ async function uiRequest(message) {
     const answer = await response.json();
     if (!response.ok) throw Error(answer.error ?? "Key could not complete this citation request");
     return answer;
+  }
+  // A document's missing citations from its own .bib text (the panel read it through `bibRead`).
+  if (message.keyUi === "importBib") {
+    const response = await key("/import-bib", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: message.text, keys: message.keys, fileName: message.fileName, workspaceId: message.workspaceId }) });
+    const answer = await response.json();
+    if (!response.ok) throw Error(answer.error ?? "Key could not add these sources");
+    return answer;
+  }
+  // A bot-check page: saved by the DOI Key read from its address (the preview's candidate). The
+  // check itself is left to the person; only a DOI the tab's own address carries is accepted.
+  if (message.keyUi === "saveDoi") {
+    const tab = await api.tabs.get(message.tabId), pageUrl = new URL(tab.url), expected = new URL(message.url); pageUrl.hash = ""; expected.hash = "";
+    if (pageUrl.href !== expected.href) throw Error("The page changed. Read it again before saving.");
+    const doi = typeof message.doi === "string" ? message.doi.trim().slice(0, 300) : "";
+    let address = tab.url; try { address = decodeURIComponent(tab.url); } catch {}
+    if (!/^10\.\d{4,9}\/\S+$/.test(doi) || !address.toLowerCase().includes(doi.toLowerCase())) throw Error("This page’s address names no DOI");
+    const draft = KeyBrowser.saveDraft(message.draft);
+    const response = await key("/add-doi", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ doi, url: tab.url, workspaceId: message.workspaceId, ...(draft.collectionId ? { collectionId: draft.collectionId } : {}), ...(draft.tags?.length ? { tags: draft.tags } : {}) }) });
+    const result = await response.json(); if (!response.ok) throw Error(result.error || "Key could not save this work by its DOI");
+    const { recent } = await api.storage.local.get("recent");
+    await api.storage.local.set({ recent: KeyBrowser.recentClips([{ id: result.id, title: result.title, savedAt: Date.now() }, ...KeyBrowser.recentClips(recent).filter(c => c.id !== result.id)]) });
+    return result;
   }
   if (message.keyUi === "clip") return clipTab(message.tabId, { ...message.intent, workspaceId: message.workspaceId });
   if (message.keyUi === "state") {

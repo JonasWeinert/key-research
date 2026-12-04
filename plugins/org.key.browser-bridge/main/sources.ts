@@ -179,6 +179,29 @@ export function browserExtensionApi(o: {
         return await o.action<{ text: string }>("library.bibliography.upsert", { workspaceId: workspace.id, existingPath, incomingPath });
       } finally { await rm(directory, { recursive: true, force: true }); }
     },
+    // A document's citations missing from the library, added from the document's own .bib
+    // file: only the entries with those keys, the keys kept (so the citations resolve), one
+    // import the library can undo. An entry already in the library fills its empty fields.
+    async importBibliography(input) {
+      const w = o.workspace(input.workspaceId);
+      const report = await o.action<{ id?: string; total: number; added: number; merged: number; skipped: number; createdIds?: string[] }>("library.bibliography.import",
+        { workspaceId: w.id, text: input.text, fileName: input.fileName ?? "references.bib", options: { keys: input.keys, duplicates: "merge" } });
+      o.changed();
+      return { workspace: w, total: report.total, added: report.added, merged: report.merged, skipped: report.skipped, ids: report.createdIds ?? [], ...(report.id ? { importId: report.id } : {}),
+        // Keys the .bib file has no entry for: the panel offers to find those in Cite.
+        notInFile: report.total < input.keys.length ? input.keys.length - report.total : 0 };
+    },
+    // A bot-check page whose address names a DOI: the work is looked up and added by its DOI
+    // (the library's add-by-identifier), never by solving the check.
+    async addDoi(input) {
+      const w = o.workspace(input.workspaceId);
+      type Outcome = { status: string; sourceId?: string; title?: string; message?: string };
+      const [outcome] = await o.invoke<Outcome[]>("web_add_identifiers", { text: input.doi, collectionId: input.collectionId ?? null, findPdf: false }, w.id);
+      if (!outcome?.sourceId || !["added", "exists"].includes(outcome.status)) throw Error(outcome?.message || `Key found no work for the DOI ${input.doi}`);
+      if (input.tags?.length) await o.action("library.source.tag", { workspaceId: w.id, ids: [outcome.sourceId], add: input.tags });
+      o.changed();
+      return { id: outcome.sourceId, title: outcome.title || input.doi, workspace: w, doi: input.doi, ...(outcome.status === "exists" ? { existed: true } : {}) };
+    },
     document: (input) => documentState(o.action, o.workspace(input.workspaceId), input),
     async styles(workspaceId) {
       const workspace = o.workspace(workspaceId);

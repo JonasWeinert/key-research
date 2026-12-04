@@ -58,7 +58,7 @@
       if (!s.connected) return stateView({ icon: 'open', title: 'Key not connected', detail: 'Open Key to reach your library. If Key is open, turn on Browser bridge in its Settings › Plugins. This tab’s place in the panel is kept.',
         actions: [link('Open Key', 'key://', { kind: 'primary', icon: 'open' }), button('Try again', { icon: 'refresh', onClick: () => void refresh() })] });
       if (!web()) return stateView({ icon: 'globe', title: 'Open a web page', detail: 'Key works on articles, documents and pages you open in this browser. Browser pages like settings and new tabs can’t be read.' });
-      if (s.view === 'save' && (s.phase === 'check' || CHECK_STATES.includes(s.preview?.pageState))) return checkState();
+      if (s.view === 'save' && !s.saved && (s.phase === 'check' || CHECK_STATES.includes(s.preview?.pageState))) return checkState();
       if (s.view === 'document' && K.createDocumentView) return K.createDocumentView({ doc, state: s, send, cite: query => void changeView('cite', query ? { citeDraft: { ...(s.citeDraft ?? {}), query } } : {}), changed: patch => { state = { ...state, ...patch }; } });
       if (s.view === 'cite' && K.createCiteView) return K.createCiteView({ doc, state: s, send, notice, changed: citeDraft => { state = { ...state, citeDraft }; } });
       if (s.view === 'save' && (s.preview || s.saved) && K.createSaveView) return withPlugins(K.createSaveView({ doc, state: s, send, reload: loadPage, cite: () => void changeView('cite'), changed: saveChanged }));
@@ -78,9 +78,23 @@
         : kind === 'not-found' ? ['This page wasn’t found', 'The publisher returned an error page. Check the address, then try again.']
         : kind === 'access-denied' ? ['The site refused access', 'Sign in to the site in this tab, then try again.']
         : ['This page needs you first', 'Finish the check in this tab, then try again.'];
-      const actions = [button('Try again', { kind: 'primary', icon: 'refresh', onClick: () => void loadPage(state.workspace?.id, state.draft) })];
       const doi = state.preview?.candidate?.doi;
-      return stateView({ icon: 'lock', tone: 'attention', title, detail: doi ? `${detail} Its DOI, ${doi}, was found in the address.` : detail, actions });
+      const retry = button('Try again', { kind: doi ? 'secondary' : 'primary', icon: 'refresh', onClick: () => void loadPage(state.workspace?.id, state.draft) });
+      // The address names the work: Key can add it by its DOI without the page (the check
+      // itself stays the person's to finish).
+      const byDoi = doi && button('Save by DOI', { kind: 'primary', icon: 'save', onClick: () => void saveByDoi(byDoi, doi) });
+      const view = stateView({ icon: 'lock', tone: 'attention', title, detail: doi ? `${detail} Its DOI, ${doi}, was found in the address, so Key can save the work by its DOI instead.` : detail, actions: byDoi ? [byDoi, retry] : [retry] });
+      if (state.doiError) { const error = el('p', 'form-error', state.doiError); error.setAttribute('role', 'alert'); view.append(error); }
+      return view;
+    }
+    async function saveByDoi(control, doi) {
+      control.disabled = true;
+      const tab = state.tab, request = sequence;
+      try {
+        const result = await send({ keyUi: 'saveDoi', tabId: tab.id, url: tab.url, doi, workspaceId: state.workspace?.id, draft: state.draft ?? {} });
+        if (disposed || request !== sequence || state.tab?.id !== tab.id) return;
+        render({ ...state, saved: { id: result.id, title: result.title, ...(result.existed ? { updated: true } : {}) }, doiError: undefined });
+      } catch (error) { if (!disposed) render({ ...state, doiError: error.message }); }
     }
     function saveChanged(draft, saved, error) {
       // A save that failed after its progress showed goes back to the card with the error.

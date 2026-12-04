@@ -80,6 +80,27 @@ describe("browser source plumbing", () => {
     // Short queries are not parsed.
     parse.mockClear(); await api.search("ab", "w"); expect(parse).not.toHaveBeenCalled();
   });
+  it("imports only the wanted keys of a document's .bib as one undoable import and says which were not in it", async () => {
+    const action = vi.fn(async () => ({ id: "imp", total: 1, added: 1, merged: 0, skipped: 0, createdIds: ["s1"] }));
+    const changed = vi.fn();
+    const api = browserExtensionApi({ invoke: unused, action: action as any, workspace, changed });
+    expect(await api.importBibliography!({ text: "@misc{a}\n@misc{b}", keys: ["a", "zz"], fileName: "refs.bib", workspaceId: "w" }))
+      .toMatchObject({ added: 1, ids: ["s1"], importId: "imp", notInFile: 1 });
+    expect(action).toHaveBeenCalledWith("library.bibliography.import", { workspaceId: "w", text: "@misc{a}\n@misc{b}", fileName: "refs.bib", options: { keys: ["a", "zz"], duplicates: "merge" } });
+    expect(changed).toHaveBeenCalled();
+  });
+  it("adds a work by its DOI through the library's add-by-identifier and tags it", async () => {
+    const invoke = vi.fn(async () => [{ status: "added", sourceId: "s9", title: "The work" }]);
+    const action = vi.fn(async () => null);
+    const api = browserExtensionApi({ invoke: invoke as any, action: action as any, workspace, changed() {} });
+    expect(await api.addDoi!({ doi: "10.1016/x", url: "https://p.test/doi/10.1016/x", workspaceId: "w", collectionId: "c", tags: ["to read"] })).toMatchObject({ id: "s9", title: "The work", doi: "10.1016/x" });
+    expect(invoke).toHaveBeenCalledWith("web_add_identifiers", { text: "10.1016/x", collectionId: "c", findPdf: false }, "w");
+    expect(action).toHaveBeenCalledWith("library.source.tag", { workspaceId: "w", ids: ["s9"], add: ["to read"] });
+    invoke.mockImplementationOnce(async () => [{ status: "exists", sourceId: "s1", title: "Had it" }]);
+    expect(await api.addDoi!({ doi: "10.1016/x", url: "https://p.test/" })).toMatchObject({ id: "s1", existed: true });
+    invoke.mockImplementationOnce(async () => [{ status: "notFound", message: "No work has this DOI" }]);
+    await expect(api.addDoi!({ doi: "10.1016/nothing", url: "https://p.test/" })).rejects.toThrow("No work has this DOI");
+  });
 });
 
 it("passes the extension academic fixture unchanged to the single Rust clip command", async () => {

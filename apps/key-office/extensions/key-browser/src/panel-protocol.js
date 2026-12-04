@@ -24,6 +24,8 @@
  *     Insert a bibliography at the saved cursor, or replace the existing one. Google Docs
  *     without the Docs API answers { needsSelection: true, notice } first: the person selects
  *     the old list in the document, and the next "replace" pastes over that selection.
+ *   bibRead       ({ settings })                       → { text, file }
+ *     Overleaf: the project's .bib file as text (the panel adds missing citations from it).
  *   insert results may carry `verified` (the editor's model shows the change) and, on Docs,
  *   `confirming: true`; the worker later broadcasts { keyDocumentEvent: "confirmed" |
  *   "unconfirmed", op, tabId } once the Docs export shows (or does not show) the paste.
@@ -48,7 +50,7 @@
  */
 (function (root) {
   const K = root.KeyBrowser ??= {};
-  const operations = ['capture', 'insert', 'scan', 'reveal', 'refresh', 'bibliography'];
+  const operations = ['capture', 'insert', 'scan', 'reveal', 'refresh', 'bibliography', 'bibRead'];
   const text = (value, max) => typeof value === 'string' ? value.slice(0, max) : '';
   const optional = (value, max) => typeof value === 'string' && value ? { value: value.slice(0, max) } : undefined;
 
@@ -105,6 +107,7 @@
     if (op === 'scan') out.document = normalizeDocument(raw.document);
     if (op === 'refresh') out.updated = Number.isInteger(raw.updated) && raw.updated >= 0 ? raw.updated : 0;
     if (op === 'capture' && raw.context && typeof raw.context === 'object') out.context = raw.context;
+    if (op === 'bibRead') { out.text = text(raw.text, 8 * 1024 * 1024); out.file = text(raw.file, 512); }
     return out;
   }
 

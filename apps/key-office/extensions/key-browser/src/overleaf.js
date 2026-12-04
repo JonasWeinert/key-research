@@ -151,6 +151,22 @@
       return { pendingBibliography: true, existing: service.bibValue, incoming: service.bibtex };
     } catch (error) { return fallback(record, doc, error.message); }
   };
+  // Read the project's .bib (the panel adds missing citations from it): Overleaf holds only the
+  // open file, so the .bib is opened, read and the TeX file shown again where it was. Nothing
+  // is written.
+  K.overleafBibRead = async function (doc, args = {}) {
+    const info = K.overleafInfo(doc, true), view = viewOf(doc);
+    const file = typeof args.bibliography === 'string' && args.bibliography ? args.bibliography : info.files[0];
+    if (!info.files.length) throw Error('This project has no .bib file');
+    if (!info.files.includes(file)) throw Error('Choose the project’s .bib file in Document settings');
+    if (info.original === file) { const text = view.state.doc.toString(); rememberBib(doc, file, text); return { text, file }; }
+    const record = { dom: view.dom, overleaf: { original: info.original, sourceValue: view.state.doc.toString(), selection: view.state.selection, scrollTop: view.scrollDOM.scrollTop, scrollLeft: view.scrollDOM.scrollLeft } };
+    let text;
+    try { const bib = await open(doc, file, record.dom); text = bib.state.doc.toString(); rememberBib(doc, file, text); }
+    finally { try { await restore(record, doc); } catch { /* The .bib was read; the person can switch back. */ } }
+    if (text.length > 8 * 1024 * 1024) throw Error(`${file} is larger than 8 MB`);
+    return { text, file };
+  };
   // The smallest single change between two texts, so collaborators and undo see an edit, not a rewrite.
   K.minimalChange = function (before, after) {
     let start = 0; const max = Math.min(before.length, after.length);
