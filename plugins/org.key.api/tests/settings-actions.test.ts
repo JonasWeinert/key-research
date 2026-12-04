@@ -19,7 +19,7 @@ import { sdkHttpClient } from "../main/mcp-testing";
 import { grant } from "../main/testing";
 import { mcpToolName } from "../main/tools";
 
-const SETTINGS = ["api.status", "api.configure", "api.clients.issue", "api.clients.revoke", "api.clients.activity", "api.sessions.stop", "cli.install.status", "cli.install.add", "cli.install.remove"];
+const SETTINGS = ["api.status", "api.configure", "api.clients.issue", "api.clients.update", "api.clients.revoke", "api.clients.activity", "api.sessions.stop", "cli.install.status", "cli.install.add", "cli.install.remove"];
 /** What reads state only: plain actions, run from anywhere. */
 const READS = ["api.status", "cli.install.status"];
 const repo = new URL("../../../", import.meta.url);
@@ -74,7 +74,7 @@ describe("the Settings pages' actions", () => {
     // The renderer's action IPC as main/shell-main.ts registers it: sender 7 is a window's shell, 8 a view.
     const handlers = new Map<string, (...args: unknown[]) => Promise<unknown>>();
     registerActionIpc({ handle: (name: string, handler: (...args: unknown[]) => Promise<unknown>) => { handlers.set(name, handler); } } as unknown as Pick<IpcMain, "handle">, service, () => 1, (sender) => (sender === 7 ? "shell" : "view"));
-    const params = (name: string) => ({ workspaceId: "w1", ...(name.endsWith(".add") || name.endsWith(".remove") ? { dir: "/usr/local/bin" } : {}), ...(name === "api.configure" ? { enabled: true, port: 47616 } : {}), ...(name === "api.clients.issue" ? { name: "Agent", grant: grant() } : {}), ...(name === "api.clients.revoke" || name === "api.sessions.stop" ? { id: "c" } : {}), ...(name === "api.clients.activity" ? { clientId: "c" } : {}) });
+    const params = (name: string) => ({ workspaceId: "w1", ...(name.endsWith(".add") || name.endsWith(".remove") ? { dir: "/usr/local/bin" } : {}), ...(name === "api.configure" ? { enabled: true, port: 47616 } : {}), ...(name === "api.clients.issue" ? { name: "Agent", grant: grant() } : {}), ...(name === "api.clients.revoke" || name === "api.sessions.stop" ? { id: "c" } : {}), ...(name === "api.clients.update" ? { id: "c", grant: grant() } : {}), ...(name === "api.clients.activity" ? { clientId: "c" } : {}) });
     const from = (sender: number, name: string) => handlers.get("key:action")!({ sender: { id: sender } }, name, params(name));
     try {
       for (const name of SETTINGS) {
@@ -101,7 +101,7 @@ describe("the Settings pages' actions", () => {
       const res = await rest("POST", `/v1/actions/api.status?workspaceId=w1`, { workspaceId: "w1" });
       expect(res.body).toMatchObject({ ok: true, result: { ran: "api.status" } });
     } finally { await sdk.close(); await plugins.stop(); }
-  });
+  }, 30_000);
 
   it("are in the published catalogue and MCP tools (docs/api), as is every package action", () => {
     const catalogue = JSON.parse(readFileSync(new URL("docs/api/catalogue.json", repo), "utf8")) as ActionCatalogue;

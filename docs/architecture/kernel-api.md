@@ -80,6 +80,9 @@ grant in every workspace. Asking for them on install is K7's.
 | `os.finish` | `{ticket, result}` → the caller's result (`{paths}`, `{path}`, `{shared, filePaths}`, `{clicked}`), validated and audited without paths |
 | `os.share.copyPath` | `{decision, name, extension}` → `{path}`: where main writes a copy made only to share; the kernel removes it 10 minutes after the sheet (an hour if it never showed), at quit, and sweeps leftovers at start |
 | `os.mail.compose`, `os.services.invoke` | `{decision, request}`: performed by the kernel (`NSSharingService` in a one-shot `--os-helper mail` run loop; `NSPerformService` on a private pasteboard) |
+| `os.services.reply`, `os.services.provided` | `{request, text?, error?}`: main's answer to the event `os.services.requested {request, pluginId, action, text, returnsText}` (a plugin's Services menu entry was chosen; `services.rs`) / → `{services, serving}`: the entries of plugins that are on, and whether the helper runs. `key-kernel-host --services-plist json --plugins <dir> [--first-party-package <dir>]…` prints the NSServices for packaging |
+| `secrets.plugin.has`, `secrets.plugin.place` | `{pluginId, name}` → `{has}` / `{pluginId, url, secret: {name, query?, header?}}` → `{verdict: "allow", insert: {header?: [name, value], query?: [name, value]}}` or a refusal: a plugin's own secrets for its runtime (granted `secrets`, on, declared host) |
+| `secrets.plugin.list`, `secrets.plugin.set`, `secrets.plugin.delete` | `{pluginId, name?, value?}`: names and hints, setting (empty removes) and removing, for the person in Settings › Plugins; `secrets.list`/`values`/`set` leave plugin namespaces out |
 | `os.fake.calls` | what the fake platform recorded (`KEY_KERNEL_OS=fake`, used by tests and test mode) |
 | `grants.workspaces.get` / `grants.workspaces.set` | `{id}` / `{plugin, workspaceId?, granted}` → `{all, workspaces}`: a third-party plugin's workspaces (Q13) |
 | `scheduler.permit.request` / `.finish`, `scheduler.permits.release` | a host's background slot `{host, ticket, plugin, class?, kind?}` → `{task, granted}`; `{task, usage, ok}`; `{host}` (`crates/key-kernel/src/ledger.rs`) |
@@ -109,6 +112,8 @@ Events (id-0 frames): `plugin.stateChanged {id, state}`, `events.wake {plugin, e
 | `browser.sites` / `browser.revoke` | → `{sites}` / `{pluginId, site?}` |
 | `plugins.usage` | `{id, wallMs, memoryBytes, ok}` → `{overrun}`: booked in the ledger, checked against the limits |
 | `plugins.limits` / `plugins.limits.set` | `{id}` → `{limits}` / `{id, callMs, memoryMb}` (never below K3's defaults) |
+
+| `packages.pin` / `packages.pins` / `packages.unpin` | `{id, sha256, repin?}` → `{status: pinned\|verified\|repinned, sha256}` or `{status: "changed", pinned, found}`: install-time digest pins of third-party WASM packages (K7, `src/pins.rs`, `<data-dir>/package-pins.json`, audited as `kind: "package"`). The first load pins; a changed package is not loaded until the person pins it again (`repin`, which main sends for `--key-plugin-repin=<id>`); main then starts `key-plugin-host --package <dir> --pin <sha256>`. Key's own packages are pinned in the repository (`digests.json`) and refused here |
 
 `key-kernel-host --first-party-package <dir>` declares Key's own WASM packages (`plugins/packages`) like first-party manifests. The WASM host itself is `crates/key-plugin-host` (`main/plugin-runtime/wasm-host.ts`).
 

@@ -12,6 +12,7 @@ const SETTINGS: &[&str] = &[
     "api.status",
     "api.configure",
     "api.clients.issue",
+    "api.clients.update",
     "api.clients.revoke",
     "api.clients.activity",
     "api.sessions.stop",
@@ -64,6 +65,7 @@ fn params(action: &str) -> Value {
     match action {
         "api.configure" => json!({"workspaceId": "w1", "enabled": true, "port": 47616}),
         "api.clients.issue" => json!({"workspaceId": "w1", "name": "Agent", "grant": {}}),
+        "api.clients.update" => json!({"workspaceId": "w1", "id": "c1", "grant": {}}),
         "api.clients.revoke" | "api.sessions.stop" => json!({"workspaceId": "w1", "id": "c1"}),
         "api.clients.activity" => json!({"workspaceId": "w1", "clientId": "c1"}),
         "cli.install.add" | "cli.install.remove" => json!({"workspaceId": "w1", "dir": "/usr/local/bin"}),

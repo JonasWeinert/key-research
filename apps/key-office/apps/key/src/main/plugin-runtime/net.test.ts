@@ -23,6 +23,24 @@ describe("the kernel's net service for plugins", () => {
     expect(await new PluginNet({ decide: allow, hop }).fetch("p", req({ secret: { name: "token" } }))).toMatchObject({ ok: false, code: "unauthorized" });
     expect(hop).not.toHaveBeenCalled();
   });
+  it("lets the kernel place a granted secret into the first hop only, never into a redirect", async () => {
+    const seen: NetRequest[] = [];
+    const hop = vi.fn(async (_p: string, r: NetRequest) => {
+      seen.push(r);
+      return seen.length === 1
+        ? { ok: true as const, result: { status: 302, headers: [], body: "", location: "https://a.example.org/next" } }
+        : { ok: true as const, result: { status: 200, headers: [], body: "" } };
+    });
+    const place = vi.fn(async () => ({ verdict: "allow" as const, insert: { header: ["X-Api-Key", "v4lue"] as [string, string] } }));
+    const answer = await new PluginNet({ decide: allow, hop, place }).fetch("p", req({ secret: { name: "token", header: "X-Api-Key" } }));
+    expect(answer).toMatchObject({ ok: true });
+    expect(place).toHaveBeenCalledWith("p", "https://a.example.org/x", { name: "token", header: "X-Api-Key" });
+    expect(seen[0]).toEqual({ method: "GET", url: "https://a.example.org/x", headers: [{ name: "X-Api-Key", value: "v4lue" }] });
+    expect(seen[1].headers).toEqual([]);
+    const refused = vi.fn(async () => ({ verdict: "refuse" as const, status: 403, code: "scope_denied", message: "no grant" }));
+    expect(await new PluginNet({ decide: allow, hop, place: refused }).fetch("p", req({ secret: { name: "token", query: "key" } }))).toMatchObject({ ok: false, code: "scope_denied" });
+    expect(hop).toHaveBeenCalledTimes(2);
+  });
   it("follows redirects itself, turning a POST's 303 into a GET and dropping credentials across origins", async () => {
     const seen: NetRequest[] = [];
     const hop = vi.fn(async (_p: string, r: NetRequest) => {

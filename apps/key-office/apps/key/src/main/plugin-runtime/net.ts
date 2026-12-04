@@ -6,6 +6,7 @@
 // host, public addresses only, no cookies or credentials of the person's, bounded in size, time
 // and rate per plugin. Main never fetches for a plugin itself.
 import type { Verdict } from "../../shared/kernel";
+import type { SecretPlacement, SecretPlaced } from "../kernel/client";
 
 export interface NetRequest {
   method: string;
@@ -13,7 +14,8 @@ export interface NetRequest {
   headers: { name: string; value: string }[];
   /** Base64. */
   body?: string | null;
-  /** A secret the kernel would insert (not available to plugins yet). */
+  /** One of the plugin's own secrets the kernel places into the first hop: `{name, query}` or
+   *  `{name, header}`. The plugin never sees the value. */
   secret?: unknown;
 }
 export interface NetResponse { status: number; headers: { name: string; value: string }[]; body: string }
@@ -27,6 +29,9 @@ export interface NetDeps {
   hop?(pluginId: string, request: NetRequest): Promise<{ ok: true; result: NetResponse & { location?: string } } | { ok: false; code: string; message: string }>;
   /** Books a hop's bytes (sent and received) to the plugin on the kernel's ledger. */
   book?(pluginId: string, bytes: number): void;
+  /** kernel.secrets per plugin: where the kernel puts a secret the request names (refused
+   *  without the `secrets` grant, for an unset secret or a host outside the network grant). */
+  place?(pluginId: string, url: string, secret: SecretPlacement): Promise<SecretPlaced>;
 }
 
 /** About how many bytes a hop moved: request line, headers and body out; headers and body in. */
@@ -35,6 +40,14 @@ export function hopBytes(request: NetRequest, response?: NetResponse): number {
   const base64 = (text?: string | null) => (text ? Math.floor((text.length * 3) / 4) : 0);
   const sent = request.method.length + request.url.length + 12 + headers(request.headers) + base64(request.body);
   return sent + (response ? 16 + headers(response.headers) + base64(response.body) : 0);
+}
+
+/** The plugin's placement, checked for shape. */
+function placement(raw: unknown): SecretPlacement | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const r = raw as Record<string, unknown>;
+  if (typeof r.name !== "string") return undefined;
+  return { name: r.name, ...(typeof r.query === "string" ? { query: r.query } : {}), ...(typeof r.header === "string" ? { header: r.header } : {}) };
 }
 
 export const MAX_REDIRECTS = 5;
@@ -64,10 +77,22 @@ export class PluginNet {
   constructor(private readonly deps: NetDeps) {}
 
   async fetch(pluginId: string, request: NetRequest): Promise<NetReply> {
-    if (request.secret) return { ok: false, code: "unauthorized", message: "Plugin secrets in requests are not available yet" };
     const hop = this.deps.hop;
     if (!hop) return { ok: false, code: "target_unavailable", message: "Key's network service for plugins is not running" };
-    let current: NetRequest = request;
+    let current: NetRequest = { ...request };
+    delete current.secret;
+    if (request.secret) {
+      // The kernel places the secret into the first hop only; a redirect is a new request
+      // and never carries it (the plugin can ask again for the new URL).
+      const wanted = placement(request.secret);
+      if (!wanted) return { ok: false, code: "invalid_params", message: "A secret is named as {name, query} or {name, header}" };
+      if (!this.deps.place) return { ok: false, code: "unauthorized", message: "Plugin secrets are not available here" };
+      const placed = await this.deps.place(pluginId, request.url, wanted).catch((error: unknown): SecretPlaced => ({ verdict: "refuse", status: 503, code: "kernel_unavailable", message: error instanceof Error ? error.message : String(error) }));
+      if (placed.verdict !== "allow") return { ok: false, code: placed.code, message: placed.message };
+      if (placed.insert.header) current.headers = [...current.headers.filter((h) => h.name.toLowerCase() !== placed.insert.header![0].toLowerCase()), { name: placed.insert.header[0], value: placed.insert.header[1] }];
+      if (placed.insert.query) { const url = new URL(current.url); url.searchParams.set(placed.insert.query[0], placed.insert.query[1]); current.url = url.toString(); }
+    }
+    const secretHeader = request.secret ? placement(request.secret)?.header?.toLowerCase() : undefined;
     for (let hops = 0; hops <= MAX_REDIRECTS; hops++) {
       // A kernel that cannot decide refuses (fail closed).
       const verdict = await this.deps.decide(pluginId, current.url).catch((error: unknown): Verdict => ({ verdict: "refuse", status: 503, code: "kernel_unavailable", message: error instanceof Error ? error.message : String(error) }));
@@ -85,7 +110,8 @@ export class PluginNet {
         current = {
           method: get ? "GET" : current.method,
           url: location,
-          headers: crossOrigin ? current.headers.filter((h) => !/^(authorization|cookie)$/i.test(h.name)) : current.headers,
+          // The placed secret goes with no redirect; credentials not across origins.
+          headers: current.headers.filter((h) => h.name.toLowerCase() !== secretHeader && !(crossOrigin && /^(authorization|cookie)$/i.test(h.name))),
           ...(get ? {} : current.body ? { body: current.body } : {}),
         };
         continue;

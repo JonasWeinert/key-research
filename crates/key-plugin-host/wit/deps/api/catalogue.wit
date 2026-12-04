@@ -443,6 +443,16 @@ interface %api-clients {
     /// Settings › Local API: end a client's access; its streams close and later requests are refused.
     /// Mutates.
     %revoke: func(params: %revoke-params) -> result<json, action-error>;
+
+    record %update-params {
+        %workspace-id: string,
+        %id: string,
+        %grant: json,
+    }
+
+    /// Settings › Local API: change what a client may do; it applies from the client's next request.
+    /// Mutates.
+    %update: func(params: %update-params) -> result<json, action-error>;
 }
 
 interface %api-sessions {

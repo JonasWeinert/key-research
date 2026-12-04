@@ -183,6 +183,8 @@ export interface Contributions {
   menus?: MenuItem[];
   keybindings?: Keybinding[];
   shareTargets?: ShareTarget[];
+  /** macOS Services menu entries (`os.services.provide`; needs `os [systemServices]`). */
+  systemServices?: SystemService[];
   panels?: Panel[];
   inspectorSections?: InspectorSection[];
   views?: View[];
@@ -269,6 +271,15 @@ export interface Keybinding {
 }
 
 export type ShareInput = "item" | "file" | "citation" | "bibliography" | "text" | "link";
+
+export interface SystemService {
+  id: string;
+  title: string;
+  /** One of the plugin's own actions, run with `{text}`. */
+  action: string;
+  /** The action's `{text}` answer replaces the selection. */
+  returnsText?: boolean;
+}
 
 export interface ShareTarget {
   id: string;

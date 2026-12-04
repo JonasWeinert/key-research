@@ -30,14 +30,15 @@ import { SchedulerBridge } from "./scheduler-bridge";
 import { ElectronPresenter, NativeServices, RecordingPresenter, useNativeServices } from "./native-services";
 import { fatal, installErrorHandlers, logLine, notify } from "./app-notices";
 import { registerMediaScheme } from "./note-media";
-import { devPluginFolders, loadDevPlugin } from "./plugin-runtime/dev-loader";
+import { devPluginFolders, devRepinIds, hostDigest, loadDevPackage, pinDevPackages } from "./plugin-runtime/dev-loader";
 import { legacySettingsFile, startPluginHost } from "./plugin-runtime/ipc";
 import { kernelSettingsStore, migratePluginSettings } from "./plugin-runtime/services";
-import { ConfirmSheet, gateSheets } from "./kernel/confirm-sheet";
+import { ConfirmSheet } from "./kernel/confirm-sheet";
 import { connectKernel, gateBridge } from "./plugin-runtime/kernel-wiring";
-import { KernelGate } from "./kernel/gate";
-import { workspaceSheet } from "./kernel/workspace-sheet";
+import { pluginGate } from "./kernel/plugin-gate";
+import { servicesProvider } from "./services-provider";
 import { WasmPluginHost, extractorSocket, packageFolders } from "./plugin-runtime/wasm-host";
+import { WasmSurfaces, wasmSurfaceIpc } from "./plugin-runtime/wasm-surfaces";
 import { POOL_SCHEME_PRIVILEGES } from "./plugin-runtime/sandbox";
 import { WEBVIEW_SCHEME_PRIVILEGES } from "./plugin-runtime/webview";
 import type { BrowserManifest } from "./plugin-runtime/browser-contributions";
@@ -132,6 +133,7 @@ else
       let pluginData: PluginDataLifecycle;
       let nativePlugins: NativePluginStates | undefined;
       let registry: Registry;
+      let provideService: ((request: unknown) => Promise<void>) | undefined;
       let actionCatalogue: ActionCatalogueService;
       const root = resolve(app.getAppPath(), "../../../..");
       // The kernel authority (crates/key-kernel): every action call is decided there; while it
@@ -163,6 +165,8 @@ else
           themes.kernelEvent(name);
           // A revoked API client: a live event, so the local API closes its streams.
           if (name === "client.revoked") { bus.live("client.revoked", result); return; }
+          // A plugin's Services menu entry was chosen in another app (services-provider.ts).
+          if (name === "os.services.requested") { void provideService?.(result); return; }
           if (name !== "plugin.stateChanged") return;
           void appPlugins.stateChanged(result as { id: string; state: string });
           // Every window's shell shows or hides the plugin's contributions and actions.
@@ -292,28 +296,47 @@ else
       });
       ipcMain.on("plugin-ui:confirm-answer", (event, id: unknown, allowed: unknown) => confirmSheet.answer(event.sender.id, id, allowed));
       app.on("before-quit", () => confirmSheet.dismissAll());
-      const runtimeGate = new KernelGate(actionCatalogue, gateSheets(workspaceSheet({
+      const runtimeGate = pluginGate(actionCatalogue, {
         window: () => BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0],
-        pluginName, workspaceName,
-      }), confirmSheet.ask));
+        pluginName, workspaceName, confirm: confirmSheet.ask,
+      });
+      // The developer flag's packages: JS ones run in the worker pool, WASM ones in the plugin
+      // host once the kernel pinned their digests (K7, plugin-runtime/dev-loader.ts).
+      const devLoaded = await Promise.allSettled(devFolders.map((folder) => loadDevPackage(folder)));
+      for (const failed of devLoaded) if (failed.status === "rejected") console.error(`[plugins] ${failed.reason instanceof Error ? failed.reason.message : failed.reason}`);
+      const devPackages = devLoaded.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+      const devWasm = devPackages.flatMap((p) => (p.kind === "wasm" ? [p.package] : []));
+      const pinnedDev = devWasm.length && existsSync(wasmHostExecutable) && kernelClient.available()
+        ? await pinDevPackages(devWasm, { digest: hostDigest(wasmHostExecutable), pin: (id, sha256, repin) => kernelClient.invoke("packages.pin", { id, sha256, repin }), repin: devRepinIds() })
+        : { load: [], issues: [] };
+      for (const issue of pinnedDev.issues) { console.error(`[plugins] ${issue}`); notify("error", "A developer plugin was not loaded.", issue); }
+      // Plugins' Services menu entries run for the person through the same gate.
+      provideService = servicesProvider({
+        run: (action, params) => runtimeGate.reply({ kind: "main" }, action, params),
+        reply: (args) => kernelClient.invoke("os.services.reply", args),
+      });
       // WASM plugins (crates/key-plugin-host), on the kernel's grants, limits and ledger.
       const wasmHost = new WasmPluginHost({
         executable: wasmHostExecutable, kernel: kernelClient, gate: runtimeGate,
-        packages: [wasmPackages], socket: process.env.KEY_PLUGIN_HOST_SOCKET,
+        packages: [wasmPackages], devPackages: pinnedDev.load, socket: process.env.KEY_PLUGIN_HOST_SOCKET,
         log: (pluginId, level, message) => console.log(`[plugin ${pluginId}] ${level}: ${message}`),
         crashed: (pluginId, message, quarantined) => notify("error", quarantined ? `${pluginId} stopped after crashing repeatedly.` : `${pluginId} stopped with an error.`, message),
       });
       if (wasmHost.available()) void wasmHost.start().then(({ plugins, issues }) => {
-        wasmManifests = plugins.map((p) => p.manifest as BrowserManifest); for (const issue of issues) console.error(`[plugins] ${issue}`); }).catch((error) => console.error(`[plugins] The WASM plugin host could not start: ${error instanceof Error ? error.message : error}`));
+        wasmManifests = plugins.map((p) => p.manifest as BrowserManifest); for (const issue of issues) console.error(`[plugins] ${issue}`);
+        // The developer flag is the person's allowance for the packages it names (Q10).
+        for (const { id } of pinnedDev.load) void kernelClient.enable(id).catch((error) => console.error(`[plugins] ${id} could not be turned on: ${error instanceof Error ? error.message : error}`));
+      }).catch((error) => console.error(`[plugins] The WASM plugin host could not start: ${error instanceof Error ? error.message : error}`));
       app.on("will-quit", () => void wasmHost?.stop());
-      if (devFolders.length) {
-        const loaded = await Promise.allSettled(devFolders.map((folder) => loadDevPlugin(folder)));
-        for (const failed of loaded) if (failed.status === "rejected") console.error(`[plugins] ${failed.reason instanceof Error ? failed.reason.message : failed.reason}`);
+      // WASM plugins' kit surfaces (world `ui-plugin`) in Key's own UI, beside JS plugins' ones.
+      const wasmSurfaces = new WasmSurfaces(wasmHost);
+      const devPlugins = devPackages.flatMap((p) => (p.kind === "jsWorker" ? [p.plugin] : []));
+      if (devPlugins.length) {
         const catalogue = actionCatalogue;
         const ledger = kernelClient;
         // Every call from a plugin's worker or webview goes through the kernel's decide.
         const gate = runtimeGate;
-        const plugins = loaded.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+        const plugins = devPlugins;
         pluginHost = startPluginHost({
           preloadDir: dirname(join(__dirname, "../preload/index.js")),
           run: (name, params, options) => catalogue.reply(name, params, options),
@@ -325,10 +348,11 @@ else
           settings: kernelSettingsStore(ledger),
           net: { fetch: (pluginId, request) => wasmHost ? wasmHost.net.fetch(pluginId, request) : Promise.resolve({ ok: false as const, code: "target_unavailable", message: "Key's network service for plugins is not running" }) },
           publish: (pluginId, events) => ledger.events.publish(events, { kind: "plugin", pluginId }),
+          wasm: wasmSurfaces,
         }, plugins);
         connectKernel(pluginHost.runtime, gate, ledger, { enable: plugins.map((p) => p.manifest.id) });
         if (testMode) (globalThis as { __keyPlugins?: unknown }).__keyPlugins = pluginHost;
-      } else ipcMain.handle("plugin-ui:plugins", () => []);
+      } else wasmSurfaceIpc(wasmSurfaces);
       // App settings (app-settings.json), for the shell and the services it starts.
       const appSettings = new AppSettingsStore(join(app.getPath("userData"), "app-settings.json"));
       await appSettings.load();

@@ -311,6 +311,22 @@ impl Manifest {
                 c.chord(format!("contributes.keybindings[{i}].other"), other);
             }
         }
+        let mut service_ids = std::collections::BTreeSet::new();
+        for (i, s) in cx.system_services.iter().enumerate() {
+            let at = format!("contributes.systemServices[{i}]");
+            if s.id.is_empty() || s.id.len() > 32 || !s.id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-') || !service_ids.insert(s.id.clone()) {
+                c.fail(format!("{at}.id"), "a unique [a-z0-9-] id of 1 to 32 characters");
+            }
+            if s.title.trim().is_empty() || s.title.chars().count() > 60 || s.title.contains('/') {
+                c.fail(format!("{at}.title"), "1 to 60 characters, no slash");
+            }
+            if !c.own_action(&s.action) {
+                c.fail(format!("{at}.action"), "a Services menu entry runs the plugin's own action");
+            }
+            if !c.permitted(|g| matches!(g, Permission::Os { services } if services.contains(&crate::permission::OsService::SystemServices))) {
+                c.fail(at, "needs the os permission with systemServices");
+            }
+        }
         for (i, s) in cx.share_targets.iter().enumerate() {
             c.callable(format!("contributes.shareTargets[{i}].action"), &s.action);
             c.when(format!("contributes.shareTargets[{i}].when"), &s.when);

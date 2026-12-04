@@ -3,6 +3,8 @@ import { ActionRunError, type ActionReply, type ActionSpec } from "./actions";
 import type { OsOpenDialog, OsSaveDialog } from "./actions-os";
 export type { OsOpenDialog, OsSaveDialog } from "./actions-os";
 
+/** A file named by its library item: `{workspaceId, itemId, file?}` (plugins.md §2.11). */
+export interface FileHandle { workspaceId: string; itemId: string; file?: string }
 export interface UiView { viewId: string; kind: string; title: string; workspaceId: string | null; item?: { kind: string; id: string } }
 export interface UiWindow {
   /** Electron's numeric id; distinct from the shell's private persistence id. */
@@ -104,15 +106,15 @@ export interface UiActionParams {
   "ui.window.fullScreen": { windowId: number };
   "os.dialog.open": { windowId: number } & OsOpenDialog;
   "os.dialog.save": { windowId: number } & OsSaveDialog;
-  "os.file.open": { windowId: number; path: string };
-  "os.file.reveal": { windowId: number; path: string };
-  "os.file.openWith": { windowId: number; path: string; app?: string };
+  "os.file.open": { windowId: number; path?: string; file?: FileHandle };
+  "os.file.reveal": { windowId: number; path?: string; file?: FileHandle };
+  "os.file.openWith": { windowId: number; path?: string; file?: FileHandle; app?: string };
   "os.url.open": { windowId: number; url: string; external?: boolean; background?: boolean; pdfFor?: { workspaceId?: string; sourceId: string; title?: string }; placement?: UiPlacement };
-  "os.share.show": { windowId: number; document?: { viewId: string; format?: string }; textFile?: { text: string; name?: string; extension?: string }; paths?: string[]; urls?: string[]; texts?: string[]; x?: number; y?: number };
-  "os.drag.start": { windowId: number; paths: string[] };
+  "os.share.show": { windowId: number; document?: { viewId: string; format?: string }; textFile?: { text: string; name?: string; extension?: string }; paths?: string[]; files?: FileHandle[]; urls?: string[]; texts?: string[]; x?: number; y?: number };
+  "os.drag.start": { windowId: number; paths?: string[]; files?: FileHandle[] };
   "os.notification.post": { windowId: number; title: string; subtitle?: string; body?: string; silent?: boolean };
   "os.notification.withdraw": { windowId: number; id: string };
-  "os.mail.compose": { windowId: number; to?: string[]; subject?: string; body?: string; attachments?: string[] };
+  "os.mail.compose": { windowId: number; to?: string[]; subject?: string; body?: string; attachments?: string[]; files?: FileHandle[] };
   "os.services.invoke": { windowId: number; service: string; text: string };
 }
 /** Where an opened view goes: beside a pane ("split") or in its place with history ("here"). Omitted: a tab in the focused group. */
@@ -155,6 +157,9 @@ const literal = (...values: string[]): Schema => ({ type: "string", enum: values
 const placement = object({ mode: literal("split", "here"), fromViewId: id });
 /** A file path or link as the system takes it: any nonblank string. */
 const path: Schema = { type: "string", pattern: "\\S" };
+/** A file named by its library item (plugins.md §2.11): how sandboxed plugins pass files to
+ *  native services; main resolves it after the kernel's decision. */
+const fileHandle = object({ workspaceId: id, itemId: id, file: id }, ["workspaceId", "itemId"]);
 const bool: Schema = { enum: [true, false] };
 /** Any JSON value (a main reply whose shape main's own code owns). */
 const any: Schema = {};
@@ -244,7 +249,7 @@ const specs: { [K in UiActionName]: { title: string; description: string; params
   "ui.project.linkFolder": { title: "Link a folder to a project", description: "Asks for a folder in a dialog over the named window, links it to the workspace project and scans it.", params: object({ windowId, workspaceId: id, projectId: id }), result: windowState, target: "main" },
   "ui.workspace.addFiles": { title: "Add documents to the workspace", description: "Copies documents (dropped or pasted) into a linked folder of the workspace, or keeps tracked ones where they are (tracked ask returns the question). One document opens unless open is false.", params: object({ windowId, workspaceId: text, paths: array(path), folderId: id, dir: text, tracked: literal("ask", "copy", "keep"), open: bool }, ["windowId", "paths"]), result: object({ ask: array(any), added: array(any), unsupported: array(text), failed: array(any), folder: any }, []), target: "main" },
   "ui.clipboard.readFiles": { title: "Read files on the clipboard", description: "Returns the file paths (a Copy in Finder) and the text on the clipboard.", params: object({ windowId }), result: object({ files: array(text), text }), target: "main" },
-  "ui.clipboard.writeFiles": { title: "Copy files to the clipboard", description: "Puts files on the clipboard as Finder does, for pasting elsewhere.", params: object({ windowId, paths: array(path) }), result: windowState, target: "main" },
+  "ui.clipboard.writeFiles": { title: "Copy files to the clipboard", description: "Puts files on the clipboard as Finder does, for pasting elsewhere.", params: object({ windowId, paths: array(path), files: array(fileHandle) }, ["windowId"]), result: windowState, target: "main" },
   "ui.file.rename": { title: "Rename a file", description: "Renames a file of a linked folder (refused while it is open in a tab). Returns its new path.", params: object({ windowId, workspaceId: text, path, name: text }, ["windowId", "path", "name"]), result: object({ path: text }), target: "main" },
   "ui.file.duplicate": { title: "Duplicate files", description: "Copies files of a linked folder beside themselves. Returns the copies' paths.", params: object({ windowId, workspaceId: text, paths: array(path) }, ["windowId", "paths"]), result: object({ paths: array(text) }), target: "main" },
   "ui.file.trash": { title: "Move files to the Trash", description: "Moves files of a linked folder to the system Trash. Returns the paths trashed.", params: object({ windowId, workspaceId: text, paths: array(path) }, ["windowId", "paths"]), result: object({ paths: array(text) }), target: "main" },
@@ -255,15 +260,15 @@ const specs: { [K in UiActionName]: { title: string; description: string; params
   "ui.window.fullScreen": { title: "Is the window full screen", description: "Whether the named window is full screen.", params: object({ windowId }), result: object({ fullScreen: bool }), target: "main" },
   "os.dialog.open": { title: "Choose files or folders", description: "The system's open panel as a sheet over the named window: files (kinds filter them, with All files after), files and folders (folders true) or folders only (folders \"only\", which may create one); several when multiple. Returns the chosen paths, none when cancelled.", params: object({ windowId, title: text, defaultPath: text, buttonLabel: text, kinds: array(kind), multiple: bool, folders: { enum: [true, false, "only"] } }, ["windowId"]), result: object({ paths: array(text) }), target: "main" },
   "os.dialog.save": { title: "Choose where to save", description: "The system's save panel as a sheet over the named window (kinds filter the name, with All files after; overwriting asks). Returns the path, or null when cancelled.", params: object({ windowId, title: text, defaultPath: text, kinds: array(kind) }, ["windowId"]), result: object({ path: { anyOf: [text, { type: "null" }] } }), target: "main" },
-  "os.file.open": { title: "Open a file in its default app", description: "Opens an explicit file or folder path in the system's default application for it.", params: object({ windowId, path }), result: windowState, target: "main" },
-  "os.file.reveal": { title: "Show a file in Finder", description: "Shows an explicit file or folder path selected in a Finder window.", params: object({ windowId, path }), result: windowState, target: "main" },
-  "os.file.openWith": { title: "Open a file with an application", description: "Without app, lists the applications that can open the file and the one last chosen for its type (menu). With an app id from that list, opens the file in it (finder reveals it) and remembers the choice; menu is then null.", params: object({ windowId, path, app: id }, ["windowId", "path"]), result: object({ menu: { anyOf: [object({ apps: array(object({ id, title: text })), preferred: text }), { type: "null" }] } }), target: "main" },
+  "os.file.open": { title: "Open a file in its default app", description: "Opens an explicit file or folder path in the system's default application for it.", params: object({ windowId, path, file: fileHandle }, ["windowId"]), result: windowState, target: "main" },
+  "os.file.reveal": { title: "Show a file in Finder", description: "Shows an explicit file or folder path selected in a Finder window.", params: object({ windowId, path, file: fileHandle }, ["windowId"]), result: windowState, target: "main" },
+  "os.file.openWith": { title: "Open a file with an application", description: "Without app, lists the applications that can open the file and the one last chosen for its type (menu). With an app id from that list, opens the file in it (finder reveals it) and remembers the choice; menu is then null.", params: object({ windowId, path, file: fileHandle, app: id }, ["windowId"]), result: object({ menu: { anyOf: [object({ apps: array(object({ id, title: text })), preferred: text }), { type: "null" }] } }), target: "main" },
   "os.url.open": { title: "Open a link", description: "Opens a web link in a browser tab of the named window (in the background, or beside or in place of placement.fromViewId), or in the system browser (external). pdfFor opens a source's landing page set to attach the PDF captured there. Zotero item links select the item in Zotero; mail and other system links open in their app.", params: object({ windowId, url: path, external: bool, background: bool, pdfFor: object({ workspaceId: id, sourceId: id, title: text }, ["sourceId"]), placement }, ["windowId", "url"]), result: windowState, target: "main" },
-  "os.share.show": { title: "Show the share sheet", description: "The system's share sheet over the named window (at a point) with a document's file or a copy in a format, a text file made for it, files, links or text. Returns whether it showed and the files shared.", params: object({ windowId, document: object({ viewId: id, format: id }, ["viewId"]), textFile: object({ text, name: text, extension: text }, ["text"]), paths: array(path), urls: array(text), texts: array(text), x: { type: "number" }, y: { type: "number" } }, ["windowId"]), result: object({ shared: bool, filePaths: array(text) }), target: "main" },
+  "os.share.show": { title: "Show the share sheet", description: "The system's share sheet over the named window (at a point) with a document's file or a copy in a format, a text file made for it, files, links or text. Returns whether it showed and the files shared.", params: object({ windowId, document: object({ viewId: id, format: id }, ["viewId"]), textFile: object({ text, name: text, extension: text }, ["text"]), paths: array(path), files: array(fileHandle), urls: array(text), texts: array(text), x: { type: "number" }, y: { type: "number" } }, ["windowId"]), result: object({ shared: bool, filePaths: array(text) }), target: "main" },
   "os.drag.start": { title: "Drag files out", description: "Starts a drag of files out of the named window, as Finder drags them (the kernel keeps only files that exist; sealed: external callers are asked first).", params: object({ windowId, paths: array(path) }), result: windowState, target: "main" },
   "os.notification.post": { title: "Post a notification", description: "A system notification under Key's name (Notification Center). Clicking it brings the named window forward. Returns its id.", params: object({ windowId, title: id, subtitle: text, body: text, silent: bool }, ["windowId", "title"]), result: object({ id }), target: "main" },
   "os.notification.withdraw": { title: "Withdraw a notification", description: "Removes a notification posted with os.notification.post.", params: object({ windowId, id }), result: windowState, target: "main" },
-  "os.mail.compose": { title: "Compose an email", description: "Opens a new message in the person's mail app with recipients, subject, body and files attached; the person sends it.", params: object({ windowId, to: array(text), subject: text, body: text, attachments: array(path) }, ["windowId"]), result: object({ composed: bool }), target: "main" },
+  "os.mail.compose": { title: "Compose an email", description: "Opens a new message in the person's mail app with recipients, subject, body and files attached; the person sends it.", params: object({ windowId, to: array(text), subject: text, body: text, attachments: array(path), files: array(fileHandle) }, ["windowId"]), result: object({ composed: bool }), target: "main" },
   "os.services.invoke": { title: "Run a Services menu service", description: "Runs a macOS service (the Services menu) on text, by its menu title. Returns the text it gave back, or null.", params: object({ windowId, service: id, text }), result: object({ text: { anyOf: [text, { type: "null" }] } }), target: "main" },
 };
 

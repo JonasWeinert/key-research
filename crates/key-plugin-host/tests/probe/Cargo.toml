@@ -1,5 +1,5 @@
 # A misbehaving test plugin for key-plugin-host's tests (limits, grants, crashes). Built to
-# wasm32 by plugins/build-wasm.mjs; the component is committed as tests/fixtures/probe.wasm.
+# wasm32 by tools/build-wasm-plugins.mjs; the component is committed as tests/fixtures/probe.wasm.
 [package]
 name = "key-plugin-probe"
 version = "0.1.0"

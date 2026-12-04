@@ -21,6 +21,12 @@ contextBridge.exposeInMainWorld("key", {
   kernelStatus: () => ipcRenderer.invoke("key:kernel-status"),
   kernelPlugins: () => ipcRenderer.invoke("key:kernel-plugins"),
   setKernelPlugin: (id: string, on: boolean) => ipcRenderer.invoke("key:kernel-plugin-set", id, on),
+  // The sites plugins may work on through the browser add-on, and withdrawing them.
+  siteGrants: () => ipcRenderer.invoke("key:kernel-site-grants"),
+  revokeSiteGrant: (pluginId: string, site?: string) => ipcRenderer.invoke("key:kernel-site-revoke", pluginId, site),
+  // A plugin's own secrets: names and hints, and setting or removing one.
+  pluginSecrets: (pluginId: string) => ipcRenderer.invoke("key:kernel-plugin-secrets", pluginId),
+  setPluginSecret: (pluginId: string, name: string, value: string) => ipcRenderer.invoke("key:kernel-plugin-secret-set", pluginId, name, value),
   addWorkspace: () => ipcRenderer.invoke("key:add-workspace"),
   // The workspaces window (main/launcher.ts); "show" works from any window.
   launcher: (action: string, payload?: unknown) => ipcRenderer.invoke("key:launcher", action, payload),

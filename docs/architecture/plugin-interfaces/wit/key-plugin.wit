@@ -1,4 +1,8 @@
-/// Key's plugin worlds, sketch 0.1. Host interfaces are linked only when the manifest's grants
+/// Key's plugin worlds, sketch 0.1. As built: crates/key-plugin-host/wit/plugin.wit, where the
+/// `data` interface (item fields and collections as typed calls over `plugin.data.*`) and the
+/// `ui` export (`render(surface, component, props)`, `on-ui-event`, world `ui-plugin`) are
+/// shaped a little differently from this sketch; `upgrade-record` is not built yet.
+/// Host interfaces are linked only when the manifest's grants
 /// allow them: a component that imports `net` without a network grant fails to instantiate.
 /// No WASI filesystem or sockets are linked; wasi:random and wasi:clocks/monotonic-clock are.
 /// Typed per-namespace action interfaces are generated from the catalogue (key:catalogue,

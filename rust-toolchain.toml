@@ -1,3 +1,5 @@
 [toolchain]
 channel = "1.97.0"
 components = ["rustfmt", "clippy"]
+# WASM plugin guests (tools/build-wasm-plugins.mjs) build on the same pinned toolchain.
+targets = ["wasm32-unknown-unknown"]

@@ -1,7 +1,8 @@
 /// Key's plugin worlds, 0.1 (docs/architecture/plugins.md §3.2). `key-plugin-host` links a
 /// host interface only when the plugin's manifest grants it: a component that imports `net`
 /// without a `network` grant, or `key:api` without an `actions` grant, fails to instantiate.
-/// Nothing else is linked: no WASI filesystem, sockets, environment or clocks.
+/// `data` is linked for a plugin that declares `data`. Nothing else is linked: no WASI
+/// filesystem, sockets, environment or clocks.
 /// Kernel actions are imported from `key:api` (deps/api): `actions.run` (untyped) and one
 /// typed interface per catalogue namespace, generated from the action catalogue.
 package key:plugin@0.1.0;
@@ -95,6 +96,39 @@ interface net {
     fetch: func(request: request) -> result<response, action-error>;
 }
 
+/// The plugin's own data (K2, plugins.md §2.8): the item fields and collections its manifest's
+/// `data` section declares. Linked only for a plugin that declares `data`. Each call is the
+/// `plugin.data.*` action of the same name, decided by the kernel, which names the plugin: it is
+/// never a parameter. Records come back as JSON (`{plugin, collection?, id, scope, v, revision,
+/// data}`); `workspace` is the Key workspace the call acts in.
+interface data {
+    use key:api/types@0.1.0.{json, action-error};
+
+    /// An item the data belongs to: kind `source`, `note`, `canvas`, `file` or `row`.
+    record item-ref {
+        kind: string,
+        id: string,
+    }
+
+    /// One of the plugin's fields on an item; none when unset.
+    field-get: func(workspace: string, item: item-ref, field: string) -> result<option<json>, action-error>;
+    /// Sets a declared field (checked against its schema); returns the new revision.
+    /// `expected-revision` makes it optimistic (0: only when unset).
+    field-set: func(workspace: string, item: item-ref, field: string, value: json, expected-revision: option<u64>) -> result<u64, action-error>;
+    /// Clears a field; false when it was not set.
+    field-delete: func(workspace: string, item: item-ref, field: string) -> result<bool, action-error>;
+    /// One record of a declared collection; none when absent.
+    record-get: func(workspace: string, collection: string, id: string) -> result<option<json>, action-error>;
+    /// Saves a record (the id is made when none); returns `{id, revision}`.
+    record-put: func(workspace: string, collection: string, id: option<string>, item: option<item-ref>, value: json, expected-revision: option<u64>) -> result<json, action-error>;
+    /// Deletes a record; false when it was absent.
+    record-delete: func(workspace: string, collection: string, id: string) -> result<bool, action-error>;
+    /// A collection's records in id order (one item's with `item-id`): `{records, cursor}`.
+    record-list: func(workspace: string, collection: string, item-id: option<string>, limit: option<u32>, cursor: option<string>) -> result<json, action-error>;
+    /// Equality lookup on a declared index (`equals`: a JSON array): `{records, cursor}`.
+    query: func(workspace: string, collection: option<string>, index: string, equals: json, limit: option<u32>, cursor: option<string>) -> result<json, action-error>;
+}
+
 interface log {
     enum level { debug, info, warn, error }
     write: func(level: level, message: string);
@@ -129,6 +163,20 @@ interface listeners {
     on-events: func(events: list<json>) -> result<_, action-error>;
 }
 
+/// Optional: a plugin whose manifest contributes kit surfaces (`ui: {kind: "tree", render}` on a
+/// panel, inspector section, view or column type) exports this (world `ui-plugin`). Key's shell
+/// draws the trees with its own components; nothing the plugin returns is HTML or script.
+interface ui {
+    use key:api/types@0.1.0.{json, action-error};
+    /// The kit tree (key-plugin-api `Node`: `{component, props?, children?, slots?}`, handlers
+    /// as `{"$handler": name}`) for `component`, one of the plugin's contributed render names,
+    /// mounted as `surface` with `props`.
+    render: func(surface: string, component: string, props: json) -> result<json, action-error>;
+    /// A handler in the surface's tree fired with `args` (a JSON array); returns the surface's
+    /// next tree.
+    on-ui-event: func(surface: string, handler: string, args: json) -> result<json, action-error>;
+}
+
 interface extract {
     use types.{page-snapshot, proposal, extract-error};
     extract: func(page: page-snapshot) -> result<list<proposal>, extract-error>;
@@ -139,8 +187,15 @@ world plugin {
     import secrets;
     import net;
     import log;
+    import data;
     export lifecycle;
     export handlers;
+}
+
+/// A plugin with kit surfaces in Key's own UI.
+world ui-plugin {
+    include plugin;
+    export ui;
 }
 
 world listener {

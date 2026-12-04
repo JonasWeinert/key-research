@@ -1,4 +1,7 @@
-//! `key-plugin-host --packages <dir> [--packages <dir>…] [--socket <path>]`, supervised by main.
+//! `key-plugin-host --packages <dir> [--packages <dir>…] [--package <dir> --pin <sha256>]… [--socket <path>]`,
+//! supervised by main. `--packages` roots pin their packages in `digests.json` (Key's own);
+//! `--package` is one third-party package folder (developer mode) with the digest the kernel
+//! pinned when it was first loaded (`packages.pin`, K7): it loads only while it matches.
 use key_plugin_host::serve::{StdioBridge, serve_stdio};
 use key_plugin_host::{Host, discover};
 use serde_json::json;
@@ -15,6 +18,7 @@ fn main() {
 fn run() -> Result<(), String> {
     let mut roots = Vec::new();
     let mut socket = None;
+    let mut singles: Vec<(PathBuf, Option<String>)> = Vec::new();
     let mut args = std::env::args().skip(1).peekable();
     // `key-plugin-host digest <dir>`: the canonical content digest a package folder is pinned by.
     if args.peek().map(String::as_str) == Some("digest") {
@@ -28,6 +32,8 @@ fn run() -> Result<(), String> {
         let value = args.next().ok_or_else(|| format!("{flag} needs a value"))?;
         match flag.as_str() {
             "--packages" => roots.push(PathBuf::from(value)),
+            "--package" => singles.push((PathBuf::from(value), None)),
+            "--pin" => singles.last_mut().ok_or("--pin follows a --package")?.1 = Some(value),
             "--socket" => socket = Some(PathBuf::from(value)),
             other => return Err(format!("Unknown option {other}")),
         }
@@ -41,6 +47,15 @@ fn run() -> Result<(), String> {
         for p in packages {
             plugins.push(json!({"id": p.manifest.id, "sha256": p.sha256, "dir": p.dir, "manifest": p.manifest}));
             host.add(p);
+        }
+    }
+    for (dir, pin) in &singles {
+        match key_plugin_host::load_package(dir, pin.as_deref()) {
+            Ok(p) => {
+                plugins.push(json!({"id": p.manifest.id, "sha256": p.sha256, "dir": p.dir, "manifest": p.manifest}));
+                host.add(p);
+            }
+            Err(e) => issues.push(e),
         }
     }
     #[cfg(unix)]

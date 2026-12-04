@@ -54,6 +54,8 @@ pub struct Host {
     pub secrets: Option<SecretStore>,
     /// Native OS services: tickets for main's presenters, share copies, the platform.
     pub native: Native,
+    /// The Services menu provider (`os.services.provide`, services.rs).
+    pub services: crate::services::Services,
 }
 
 fn args<T: for<'de> Deserialize<'de>>(value: Value) -> Result<T, String> {
@@ -92,6 +94,34 @@ struct SettingsImport {
 #[serde(rename_all = "camelCase")]
 struct Id {
     id: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ServiceReply {
+    request: u64,
+    #[serde(default)]
+    text: Option<String>,
+    #[serde(default)]
+    error: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PluginSecret {
+    plugin_id: String,
+    #[serde(default)]
+    name: Option<String>,
+    #[serde(default)]
+    value: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PlaceSecret {
+    plugin_id: String,
+    url: String,
+    secret: crate::plugin_secrets::Placement,
 }
 
 #[derive(Deserialize)]
@@ -472,6 +502,16 @@ struct SchedulerAction {
     #[serde(default)]
     caller: Option<Caller>,
 }
+/// `packages.pin`: a third-party WASM package's digest at load (K7).
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PinPackage {
+    id: String,
+    sha256: String,
+    #[serde(default)]
+    repin: bool,
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct GrantWorkspace {
@@ -530,7 +570,7 @@ impl Host {
         }
         // Smoke runs ask for a shorter job cadence; only test mode gets it.
         kernel.scheduler.set_test_cadence(test_cadence(std::env::var("KEY_KERNEL_OS").ok().as_deref(), std::env::var("KEY_SCHEDULER_TEST_CADENCE_MS").ok().as_deref()));
-        Host { kernel, secrets, native }
+        Host { kernel, secrets, native, services: Default::default() }
     }
 
     fn secrets(&mut self) -> Result<&mut SecretStore, String> {
@@ -874,17 +914,21 @@ impl Host {
                 json!({"settled": k.conflicts.take(&r.owner, &r.workspace_id)?})
             }
             "secrets.status" => serde_json::to_value(self.secrets()?.status()).map_err(|e| e.to_string())?,
-            "secrets.list" => json!({"secrets": self.secrets()?.list()}),
+            // Plugins' namespaces are theirs (plugin_secrets.rs): never listed or read here.
+            "secrets.list" => json!({"secrets": self.secrets()?.list().into_iter().filter(|s| !crate::plugin_secrets::is_plugin_name(&s.name)).collect::<Vec<_>>()}),
             "secrets.values" => {
                 // Main only: it places keys in the hosts' requests (prelude), never in env.
                 let store = self.secrets()?;
-                let names: Vec<String> = store.list().into_iter().map(|s| s.name).collect();
+                let names: Vec<String> = store.list().into_iter().map(|s| s.name).filter(|n| !crate::plugin_secrets::is_plugin_name(n)).collect();
                 let values: BTreeMap<String, String> = names.into_iter().filter_map(|n| store.get(&n).map(|v| (n.clone(), v.to_string()))).collect();
                 self.kernel.audit.append("secret", "main", "*", None, "read", Some(format!("{} values", values.len())));
                 json!({"values": values})
             }
             "secrets.set" => {
                 let s: SetSecret = args(a)?;
+                if crate::plugin_secrets::is_plugin_name(&s.name) {
+                    return Err("A plugin's secrets are set with secrets.plugin.set".into());
+                }
                 self.secrets()?.set(&s.name, &s.value)?;
                 self.kernel.audit.append("secret", "main", &s.name, None, "set", None);
                 json!({})
@@ -944,11 +988,80 @@ impl Host {
                 let c: OsCall = args(a)?;
                 self.native.invoke_service(&mut self.kernel, c.decision, c.request)?
             }
+            // Main ran a plugin's Services menu entry (`os.services.requested`).
+            "os.services.reply" => {
+                let r: ServiceReply = args(a)?;
+                self.services.reply(&mut self.kernel, r.request, r.text, r.error)?;
+                json!({})
+            }
+            "os.services.provided" => json!({"services": crate::services::info_plist(self.kernel.registry.order().iter().filter(|id| self.kernel.registry.is_on(id)).filter_map(|id| self.kernel.registry.manifest(id))), "serving": self.services.connected()}),
+            // Install-time digest pinning of third-party WASM packages (crates/key-kernel/src/pins.rs).
+            "packages.pin" => {
+                let p: PinPackage = args(a)?;
+                if p.id.starts_with("org.key.") {
+                    return Err("Key's own packages are pinned in the repository".into());
+                }
+                if k.registry.manifest(&p.id).is_none() {
+                    return Err(format!("No plugin {} is declared", p.id));
+                }
+                let outcome = k.package_pins.check(&p.id, &p.sha256, p.repin, crate::now_ms())?;
+                let (label, detail) = match &outcome {
+                    crate::pins::PinOutcome::Pinned { sha256 } => ("pinned", sha256.clone()),
+                    crate::pins::PinOutcome::Verified { sha256 } => ("verified", sha256.clone()),
+                    crate::pins::PinOutcome::Repinned { sha256, previous } => ("repinned", format!("{previous} -> {sha256}")),
+                    crate::pins::PinOutcome::Changed { pinned, found } => ("changed", format!("pinned {pinned}, found {found}")),
+                };
+                k.audit.append("package", "main", &p.id, None, label, Some(detail));
+                serde_json::to_value(outcome).map_err(|e| e.to_string())?
+            }
+            "packages.pins" => json!({"pins": k.package_pins.list()}),
+            "packages.unpin" => {
+                let id = args::<Id>(a)?.id;
+                let removed = k.package_pins.forget(&id)?;
+                if removed {
+                    k.audit.append("package", "main", &id, None, "unpinned", None);
+                }
+                json!({"unpinned": removed})
+            }
             "grants.workspaces.get" => serde_json::to_value(k.workspace_grants.get(&args::<Id>(a)?.id)).map_err(|e| e.to_string())?,
             "grants.workspaces.set" => {
                 let g: GrantWorkspace = args(a)?;
                 k.grant_workspace(&g.plugin, g.workspace_id.as_deref(), g.granted)?;
                 serde_json::to_value(k.workspace_grants.get(&g.plugin)).map_err(|e| e.to_string())?
+            }
+            // kernel.secrets per plugin (plugin_secrets.rs): `has` and `place` for the plugin's
+            // runtime (main stamps the plugin), `list`, `set`, `delete` for the person in Settings.
+            "secrets.plugin.has" => {
+                let c: PluginSecret = args(a)?;
+                let has = match self.secrets.as_ref() {
+                    Some(store) => self.kernel.plugin_secret_has(store, &c.plugin_id, c.name.as_deref().unwrap_or_default()),
+                    None => false,
+                };
+                json!({"has": has})
+            }
+            "secrets.plugin.list" => {
+                let c: PluginSecret = args(a)?;
+                let store = self.secrets.as_ref().ok_or("Secrets are not configured for this kernel")?;
+                json!({"secrets": self.kernel.plugin_secret_list(store, &c.plugin_id)})
+            }
+            "secrets.plugin.set" => {
+                let c: PluginSecret = args(a)?;
+                let store = self.secrets.as_mut().ok_or("Secrets are not configured for this kernel")?;
+                self.kernel.plugin_secret_set(store, &c.plugin_id, c.name.as_deref().unwrap_or_default(), c.value.as_deref().unwrap_or_default())?;
+                json!({"secrets": self.kernel.plugin_secret_list(store, &c.plugin_id)})
+            }
+            "secrets.plugin.delete" => {
+                let c: PluginSecret = args(a)?;
+                let store = self.secrets.as_mut().ok_or("Secrets are not configured for this kernel")?;
+                json!({"deleted": self.kernel.plugin_secret_delete(store, &c.plugin_id, c.name.as_deref())?})
+            }
+            "secrets.plugin.place" => {
+                let c: PlaceSecret = args(a)?;
+                let store = self.secrets.as_ref().ok_or("Secrets are not configured for this kernel")?;
+                match self.kernel.plugin_secret_place(store, &c.plugin_id, &c.url, &c.secret) {
+                    Ok(insert) => json!({"verdict": "allow", "insert": insert}),
+                    Err(verdict) => serde_json::to_value(verdict).map_err(|e| e.to_string())?,
+                }
             }
             "os.fake.calls" => json!({"calls": self.native.platform.recorded()}),
             other => return Err(format!("Unknown kernel command: {other}")),
@@ -964,6 +1077,8 @@ impl Host {
             Frame(u64, String, Value),
             End(io::Result<()>),
             Unlocked(Box<dyn crate::secrets::KeyStore + Send>, Result<Option<[u8; 32]>, String>),
+            /// A Services menu request from the helper: (its id, NSUserData, text).
+            Service(u64, String, String),
         }
         let (send, receive) = std::sync::mpsc::channel::<In>();
         let result = std::thread::scope(|scope| -> io::Result<()> {
@@ -988,6 +1103,29 @@ impl Host {
                 };
                 let _ = frames.send(In::End(end));
             });
+            // The Services menu helper, when a plugin offers an entry (macOS, not test mode).
+            #[cfg(target_os = "macos")]
+            if !self.services.connected() && crate::services::any_declared(&self.kernel) && std::env::var("KEY_KERNEL_OS").map_or(true, |v| v != "fake") {
+                let requests = send.clone();
+                if let Ok(exe) = std::env::current_exe()
+                    && let Ok(mut child) = std::process::Command::new(exe).args(["--os-helper", "services"]).stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::inherit()).spawn()
+                    && let (Some(stdin), Some(stdout)) = (child.stdin.take(), child.stdout.take())
+                {
+                    self.services.connect(Box::new(stdin));
+                    std::thread::spawn(move || {
+                        use std::io::BufRead;
+                        for line in std::io::BufReader::new(stdout).lines().map_while(Result::ok) {
+                            let Ok(v) = serde_json::from_str::<Value>(&line) else { continue };
+                            let (Some(id), Some(user)) = (v.get("id").and_then(Value::as_u64), v.get("userData").and_then(Value::as_str)) else { continue };
+                            let text = v.get("text").and_then(Value::as_str).unwrap_or_default().to_string();
+                            if requests.send(In::Service(id, user.to_string(), text)).is_err() {
+                                break;
+                            }
+                        }
+                        let _ = child.wait();
+                    });
+                }
+            }
             // Requests waiting for the unlock under way.
             let mut unlocking: Vec<u64> = Vec::new();
             let mut ended: Option<io::Result<()>> = None;
@@ -1019,6 +1157,10 @@ impl Host {
                             Err(error) => json!({"id": id, "ok": false, "error": error, "binaryLength": 0}),
                         };
                         vec![reply]
+                    }
+                    In::Service(id, user, text) => {
+                        self.services.requested(&mut self.kernel, id, &user, text);
+                        Vec::new()
                     }
                     In::Unlocked(keys, loaded) => {
                         let status = self.secrets.as_mut().map(|s| s.finish_unlock(keys, loaded));

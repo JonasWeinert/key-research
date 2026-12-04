@@ -580,7 +580,34 @@ decides, resolves handles, checks the grant and writes the audit log.
 | `kernel.secrets` (sealed) | `secrets.has`, `secrets.set` (via Settings only), secret placement in `net` | Keychain (`security-framework`) | `secrets` | **sealed** | `main/secrets.ts` `safeStorage` |
 
 Files cross these services as handles (`{workspaceId, itemId, file}` or a dialog result), never as
-paths a sandboxed plugin can read.
+paths a sandboxed plugin can read. As built: `os.share.show`, `os.drag.start` and `os.mail.compose`
+take `files: [handle]`, `os.file.*` take `file: handle`. The kernel refuses paths from plugin
+callers and handles outside the caller's workspaces (`policy.rs` `file_handles`); after its
+decision main resolves each handle to the item's file through the workspace host
+(`withResolvedFiles` in `main/actions-ui.ts`), and a plugin's share answers without paths. Trusted
+callers (the person's windows, main, granted clients and agents) may pass either; their paths stay
+confined to their file folders.
+
+`os.services.provide` (as built, `crates/key-kernel/src/services.rs`): a plugin with
+`os [systemServices]` declares `contributes.systemServices: [{id, title, action, returnsText?}]`,
+each running one of its own actions with `{text}`. Packaging writes the entries of the plugins
+Key ships into Info.plist's `NSServices` (port `KeyServices`, message `keyService`, user data
+`<plugin>/<id>`; electron-builder's `afterPack`, `scripts/after-pack-services.cjs`, asks the packed
+kernel with `--services-plist json`). Electron gives main no `NSApp.servicesProvider`, so the
+kernel starts a helper (`key-kernel-host --os-helper services`) that registers the provider with
+`NSRegisterServicesProvider` and runs an AppKit loop. A request goes helper → kernel (plugin on,
+granted, declared; audited) → main (`os.services.requested`, run through the gate as the person,
+`main/services-provider.ts`) → kernel (`os.services.reply`) → helper → the other app. Entries are
+fixed when Key is packaged: a plugin installed later cannot add one to the signed bundle's
+Info.plist.
+
+`kernel.secrets` per plugin (as built, `crates/key-kernel/src/plugin_secrets.rs`): a plugin with
+`secrets` has its own namespace (`plugin:<id>:<name>`). The person sets values in Settings ›
+Plugins › the plugin › Secrets; the plugin asks `secrets.has` and names a secret in a `net`
+request (`{name, query}` or `{name, header}`), which the kernel places into the first hop to a
+host its `network` grant lists (`secrets.plugin.place`), never a redirect. Values never reach the
+plugin, main's own key lists or host preludes; every use is audited. These are kernel commands,
+not catalogue actions, so API clients cannot reach them.
 
 ---
 
@@ -609,10 +636,11 @@ checks, same monitor rows as third parties; only the runtime is trusted.
 | Engine | Wasmtime with the component model | typed WIT interfaces; already in the repo (`crates/key-extension-wasm`, wasmtime `=45.0.1`, fuel 2M/call, epoch 2 ms ×5, 32 MB) [CM] |
 | Not Extism | rejected | its ABI is untyped bytes over core modules; we would hand-maintain a second schema beside the catalogue's [Ext] |
 | WASI | 0.2 now, linking only `wasi:random` and `wasi:clocks/monotonic-clock`; no filesystem, sockets or environment. Move to 0.3 for streaming plugins once its async `future`/`stream` are stable in wasmtime and the guest toolchains [CM] | least authority |
-| Contract | as built: [`crates/key-plugin-host/wit`](../../crates/key-plugin-host/wit/plugin.wit) (worlds `plugin`, `listener`, `extractor`; `key:api` actions); the sketch [`key-plugin.wit`](plugin-interfaces/wit/key-plugin.wit) records the planned `data` and `render` additions | — |
+| Contract | as built: [`crates/key-plugin-host/wit`](../../crates/key-plugin-host/wit/plugin.wit) (worlds `plugin`, `ui-plugin`, `listener`, `extractor`; `key:api` actions). `data` is the plugin's own store (§2.8) as typed calls over `plugin.data.*`, linked when the manifest declares `data`; world `ui-plugin` exports `ui` (`render`, `on-ui-event`): kit trees for the plugin's contributed surfaces, checked against the kit by the host and drawn by the shell like a JS worker's (`main/plugin-runtime/wasm-surfaces.ts`). The sketch [`key-plugin.wit`](plugin-interfaces/wit/key-plugin.wit) keeps the rest of the plan (`upgrade-record`) | — |
 | Typed actions | WIT generated from the catalogue's JSON Schemas ([`wit.rs`](../../crates/key-plugin-api/src/wit.rs)): one interface per namespace, closed scalar params become record fields, open shapes stay `json`. A test generates WIT for all 164 B1 desktop+main actions and resolves it with `wit-parser` | one source of truth [B1] |
 | Trust boundary | the linker instantiates a component only with the host interfaces its grants allow; each host function re-checks the grant and stamps `caller`; data crosses as copies, never shared memory | [CM] capability model |
 | Packages | `.keyext` from `crates/key-extension-package` (digest, signature metadata) | reuse |
+| Third-party packages (developer mode) | the developer flag (`--key-plugin-dev=<folder>`, `KEY_PLUGIN_DEV`) takes WASM package folders as well as JS ones. Each is pinned at its first load: the kernel records its content digest (`packages.pin`, `package-pins.json`) and the host loads it only with it (`--package <dir> --pin <sha256>`). A changed package is refused with a notice until the person trusts the new build (`--key-plugin-repin=<id>`, `KEY_PLUGIN_REPIN`). Signing and a public directory are not planned | install-time pinning (K7) |
 
 Existing `key-extension-*` crates come from the GPUI reader experiment. Reuse
 `key-extension-wasm` (runtime limits, worker) and `key-extension-package`; replace
@@ -809,7 +837,7 @@ page capabilities; plugins request them per site; their site logic runs in Key a
 | `detectIdentifiers` | DOIs, ISBNs, arXiv, PubMed ids | `citation-links.js` |
 | `clip` | save page, selection, PDF, image, video or link | `ExtensionApi.clip` |
 | `fetchPdf` | fetch through the browser session | `bridge.ts` jobs |
-| `readCaptions` | a video's caption or transcript tracks, read in the page's context (Key parses them) | `captions-page.js` |
+| `readCaptions` | a video's captions, read in the page's own context by the add-on's readers (YouTube's tracks or transcript panel, Vimeo's tracks, TED's transcript, `<track>` files): `{provider, text, format, via, language, label, autoGenerated, tracks}` with the raw text as `youtube-json3`, `segments`, `ted`, `webvtt` or `srt`; `{provider, none: true}` or `{provider, error}` otherwise; `tracks` is the page's `<track>` list | `captions-page.js`, `contributions.js` `captionResult` |
 | `annotate` | draw Key highlights over the page | `web-highlight-markers.ts` |
 | `editorCitations` | `capture`, `insert`, `scan`, `reveal`, `refresh`, `bibliography` | `panel-protocol.js` (wave/a10-extension) |
 | `badge` | toolbar badge or notice | `chrome.action` badge |

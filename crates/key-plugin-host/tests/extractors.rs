@@ -124,7 +124,8 @@ fn workspace_hosts_reach_the_extractors_through_the_socket() {
     let dir = tempfile::tempdir().unwrap();
     let socket = dir.path().join("sock/plugins.sock");
     key_plugin_host::serve::serve_socket(host, &socket).unwrap();
-    let client = key_store::web_meta::extractors::SocketExtractors { path: socket, timeout: std::time::Duration::from_secs(10) };
+    // The first call compiles the component; an unoptimised test build takes over 10 s for it.
+    let client = key_store::web_meta::extractors::SocketExtractors { path: socket, timeout: std::time::Duration::from_secs(120) };
     let html = std::fs::read_to_string(repo().join("apps/key-office/extensions/key-browser/test/corpus/fixtures/springer-book.html")).unwrap();
     let c = extract_with(&html, "https://link.springer.com/book/10.1007/978-0-387-84858-7", Some(&client)).unwrap().candidate;
     assert!(!c.fields.contains_key("containerTitle"));

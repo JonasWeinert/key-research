@@ -13,7 +13,10 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { ActionRunError, type ActionErrorCode, type ActionReply } from "../../shared/actions";
 import type { Caller, FactBatch, HookResult, Verdict } from "../../shared/kernel";
+import type { Manifest } from "@key/plugin-api";
+import type { Node } from "../../../../../packages/plugin-ui/src/kit";
 import { RustHost } from "../rust-bridge";
+import type { SecretPlaced } from "../kernel/client";
 import { PluginNet, type NetRequest, type NetResponse } from "./net";
 
 /** The package folders under a packages root (each with a manifest.json). */
@@ -41,8 +44,11 @@ export interface WasmGate {
 
 export interface WasmHostOptions {
   executable: string;
-  /** Package roots: plugins/packages (Key's own) and any developer folders of WASM packages. */
+  /** Package roots that pin their packages in `digests.json`: plugins/packages (Key's own). */
   packages: string[];
+  /** Third-party WASM packages from developer folders, each with the digest the kernel pinned
+   *  when it was first loaded (dev-loader.ts `pinDevPackages`, K7). */
+  devPackages?: { root: string; pin: string }[];
   /** The extractor socket for workspace hosts. */
   socket?: string;
   kernel: WasmKernel;
@@ -77,6 +83,7 @@ export class WasmPluginHost {
   constructor(private readonly options: WasmHostOptions) {
     this.net = new PluginNet({
       decide: (pluginId, url) => this.options.kernel.invoke<Verdict>("net.decide", { pluginId, url }),
+      place: (pluginId, url, secret) => this.options.kernel.invoke<SecretPlaced>("secrets.plugin.place", { pluginId, url, secret }),
       hop: (pluginId, request) => this.invoke<{ ok: true; result: NetResponse & { location?: string } } | { ok: false; code: string; message: string }>("net.fetch", { pluginId, request }),
       // Each hop's bytes go on the plugin's account in the kernel's ledger.
       book: (pluginId, bytes) => void this.options.kernel.invoke("scheduler.report", { reports: [{ kind: "usage", plugin: pluginId, usage: { cpuMs: 0, wallMs: 0, netBytes: bytes, tokens: 0 } }] }).catch(() => undefined),
@@ -88,11 +95,44 @@ export class WasmPluginHost {
   available(): boolean { return existsSync(this.options.executable); }
   owns(pluginId: string): boolean { return this.ids.has(pluginId); }
 
+  private starting?: Promise<{ plugins: WasmPluginInfo[]; issues: string[] }>;
   /** Starts the process, learns its verified packages, mirrors the kernel's state into it and
    *  takes the `<pluginId>.*` route for them. Returns the packages and their problems. */
-  async start(): Promise<{ plugins: WasmPluginInfo[]; issues: string[] }> {
+  start(): Promise<{ plugins: WasmPluginInfo[]; issues: string[] }> {
+    this.starting ??= this.begin();
+    return this.starting;
+  }
+
+  /** The packages' manifests once the host started (none when it did not). */
+  async manifests(): Promise<Manifest[]> {
+    const started = await this.starting?.catch(() => undefined);
+    return (started?.plugins ?? []).map((p) => p.manifest as unknown as Manifest);
+  }
+
+  /** Whether the kernel has the plugin on. */
+  async enabled(pluginId: string): Promise<boolean> {
+    const { plugins } = await this.options.kernel.plugins();
+    const state = plugins.find((p) => p.id === pluginId)?.state;
+    return !!state && state !== "disabled" && state !== "declared";
+  }
+
+  /** A kit surface's tree (world `ui-plugin`), checked against the kit by the host. */
+  async render(pluginId: string, surface: string, component: string, props: unknown): Promise<Node | null> {
+    const reply = await this.invoke<Reply>("ui.render", { pluginId, surface, component, props: props ?? null });
+    if (!reply.ok) throw new ActionRunError({ action: `${pluginId}.ui.render`, code: (reply.code as ActionErrorCode) ?? "execution_failed", message: reply.message });
+    return reply.result as Node | null;
+  }
+
+  /** A handler in a surface's tree fired: the surface's next tree. */
+  async uiEvent(pluginId: string, surface: string, handler: string, args: unknown[]): Promise<Node | null> {
+    const reply = await this.invoke<Reply>("ui.event", { pluginId, surface, handler, args });
+    if (!reply.ok) throw new ActionRunError({ action: `${pluginId}.ui.event`, code: (reply.code as ActionErrorCode) ?? "execution_failed", message: reply.message });
+    return reply.result as Node | null;
+  }
+
+  private async begin(): Promise<{ plugins: WasmPluginInfo[]; issues: string[] }> {
     if (this.options.socket) mkdirSync(dirname(this.options.socket), { recursive: true, mode: 0o700 });
-    const args = this.options.packages.flatMap((p) => ["--packages", p]);
+    const args = [...this.options.packages.flatMap((p) => ["--packages", p]), ...(this.options.devPackages ?? []).flatMap((p) => ["--package", p.root, "--pin", p.pin])];
     if (this.options.socket) args.push("--socket", this.options.socket);
     this.host = new RustHost({
       executable: this.options.executable, args, label: "Plugin host",
@@ -215,7 +255,11 @@ export class WasmPluginHost {
       return reply.ok ? { ok: true, result: reply.result } : { ok: false, code: reply.error.code, message: reply.error.message };
     }
     if (call.kind === "net" && call.request) return this.net.fetch(call.pluginId, call.request);
-    if (call.kind === "secrets.has") return { ok: true, result: false };
+    // Only whether one of its own secrets is set (kernel.secrets per plugin; false without the grant).
+    if (call.kind === "secrets.has") {
+      const { has } = await this.options.kernel.invoke<{ has: boolean }>("secrets.plugin.has", { pluginId: call.pluginId, name: call.name ?? "" });
+      return { ok: true, result: has };
+    }
     return { ok: false, code: "invalid_params", message: `Unknown plugin request ${call.kind}` };
   }
 }

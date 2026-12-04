@@ -17,12 +17,15 @@ pub mod native;
 pub mod operation_hooks;
 pub mod os;
 pub mod permissions;
+pub mod pins;
+pub mod plugin_secrets;
 pub mod plugin_settings;
 pub mod policy;
 pub mod register;
 pub mod registry;
 pub mod runtime;
 pub mod seams;
+pub mod services;
 pub mod secrets;
 pub mod workspaces;
 pub mod themes;
@@ -141,7 +144,7 @@ pub struct Kernel {
     choices: Choices,
     choices_path: Option<PathBuf>,
     pending: BTreeMap<u64, Pending>,
-    events: Vec<KernelEvent>,
+    pub(crate) events: Vec<KernelEvent>,
     /// The app-wide `kernel.scheduler` ledger (crates/key-scheduler): every plugin that is on
     /// is registered, every approved call activates its owner, idle plugins unload.
     pub scheduler: key_scheduler::Scheduler,
@@ -149,6 +152,8 @@ pub struct Kernel {
     memory_site_grants: BTreeMap<String, std::collections::BTreeSet<String>>,
     /// Which workspaces each third-party plugin may use (Q13).
     pub workspace_grants: workspaces::WorkspaceGrants,
+    /// Install-time digest pins of third-party WASM packages (K7).
+    pub package_pins: pins::PackagePins,
     /// The hosts' background permits, waiting or running in [`Kernel::scheduler`].
     pub permits: ledger::Permits,
     /// The event bus: the fact journal, consumers and their cursors (K6).
@@ -221,6 +226,7 @@ impl Kernel {
             .and_then(|t| serde_json::from_str(&t).ok())
             .unwrap_or_default();
         let workspace_grants = workspaces::WorkspaceGrants::open(choices_path.as_ref().and_then(|p| p.parent()).map(|d| d.join("workspace-grants.json")));
+        let package_pins = pins::PackagePins::open(choices_path.as_ref().and_then(|p| p.parent()).map(|d| d.join("package-pins.json")));
         let settings = choices_path.as_ref().and_then(|p| p.parent()).map_or_else(plugin_settings::SettingsStore::memory, |d| plugin_settings::SettingsStore::open(d.join("plugin-settings.json")));
         let conflicts = choices_path.as_ref().and_then(|p| p.parent()).map_or_else(conflicts::Conflicts::memory, |d| conflicts::Conflicts::open(d.join("sync-conflicts.json")));
         let mut kernel = Kernel {
@@ -238,6 +244,7 @@ impl Kernel {
             scheduler: key_scheduler::Scheduler::new(key_scheduler::Policy::for_machine()),
             memory_site_grants: BTreeMap::new(),
             workspace_grants,
+            package_pins,
             permits: ledger::Permits::default(),
             bus,
             hooks: Hooks::new(),
