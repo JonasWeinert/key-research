@@ -1,5 +1,5 @@
 //! Explicit user edits after import, using the ordinary journal, origins, tags and notes.
-use crate::{BatchEdit, Result, Source, Store, ingest::Candidate};
+use crate::{BatchEdit, Creator, Result, Source, Store, ingest::Candidate};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 #[derive(Debug, Default, Deserialize)]
@@ -8,6 +8,8 @@ pub struct Draft {
     #[serde(default)]
     pub patch: Map<String, Value>,
     pub authors: Option<Vec<String>>,
+    /// A chapter's (or an edited book's) editors, as display names; other creators are kept.
+    pub editors: Option<Vec<String>>,
     #[serde(default)]
     pub tags: Vec<String>,
     #[serde(default)]
@@ -56,6 +58,8 @@ impl Draft {
                 "institution",
                 "genre",
                 "url",
+                "section",
+                "version",
             ]
             .contains(&key.as_str())
                 || value.as_str().is_none_or(|s| {
@@ -73,8 +77,9 @@ impl Draft {
         }
         if self
             .authors
-            .as_ref()
-            .is_some_and(|a| a.len() > 200 || a.iter().any(|a| a.chars().count() > 500))
+            .iter()
+            .chain(&self.editors)
+            .any(|a| a.len() > 200 || a.iter().any(|a| a.chars().count() > 500))
             || self.tags.len() > 100
             || self.tags.iter().any(|a| a.chars().count() > 500)
             || self.note.chars().count() > 10000
@@ -117,20 +122,9 @@ pub fn apply(
         &[],
     )?;
     let mut patch = draft.patch.clone();
-    if let Some(authors) = &draft.authors {
-        let c = Candidate {
-            authors: authors.clone(),
-            ..Default::default()
-        };
-        patch.insert(
-            "creators".into(),
-            json!(
-                c.clean_creators()
-                    .iter()
-                    .map(|a| &a.creator)
-                    .collect::<Vec<_>>()
-            ),
-        );
+    if draft.authors.is_some() || draft.editors.is_some() {
+        let current = store.source(id)?.map(|s| s.creators).unwrap_or_default();
+        patch.insert("creators".into(), json!(creators_with(&current, draft.authors.as_deref(), draft.editors.as_deref())));
     }
     store.edit_sources(
         &[id.to_string()],
@@ -166,6 +160,19 @@ pub fn apply(
         note_id,
         source,
     })
+}
+/// The creators after the card's edit: its authors and editors replace those roles (each kept
+/// as it was when the card left it alone), every other role (translator, host …) stays.
+pub fn creators_with(current: &[Creator], authors: Option<&[String]>, editors: Option<&[String]>) -> Vec<Creator> {
+    let named = |names: &[String], role: &str| -> Vec<Creator> {
+        let c = Candidate { authors: names.to_vec(), ..Default::default() };
+        c.clean_creators().into_iter().map(|a| Creator { role: role.into(), person_id: None, ..a.creator }).collect()
+    };
+    let kept = |role: &str| current.iter().filter(|c| c.role == role).cloned().map(|c| Creator { person_id: None, ..c }).collect::<Vec<_>>();
+    let mut out = authors.map(|a| named(a, "author")).unwrap_or_else(|| kept("author"));
+    out.extend(editors.map(|e| named(e, "editor")).unwrap_or_else(|| kept("editor")));
+    out.extend(current.iter().filter(|c| c.role != "author" && c.role != "editor").cloned().map(|c| Creator { person_id: None, ..c }));
+    out
 }
 /// Save one captured source; callers provide only network/media byte acquisition.
 pub fn clip(
@@ -379,6 +386,25 @@ mod tests {
         let preview = super::super::preview::preview(&store, news, "https://news.test/story", false, |_| panic!()).unwrap();
         let saved = clip(&store, &preview, news, "https://news.test/story", "page", &draft, || panic!()).unwrap();
         assert!(saved.source.file_path().is_some());
+    }
+    #[test]
+    fn section_version_and_editors_are_saved_and_other_creators_kept() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let source = store
+            .insert_source(serde_json::from_value(json!({"kind":"web","title":"Chapter","creators":[{"family":"Doe","given":"Jane"},{"family":"Roe","role":"translator"}]})).unwrap())
+            .unwrap();
+        let draft: Draft = serde_json::from_value(json!({"patch":{"section":"Opinion","version":"2.1.0"},"editors":["Ann Smith","Lee, Bo"]})).unwrap();
+        draft.validate(&store).unwrap();
+        let saved = apply(&store, &source.id, &Candidate::default(), &draft, "https://e.org/c").unwrap();
+        assert_eq!((saved.source.field("section"), saved.source.field("version")), (Some("Opinion"), Some("2.1.0")));
+        let roles: Vec<(String, String)> = saved.source.creators.iter().map(|c| (c.family.clone().unwrap_or_default(), c.role.clone())).collect();
+        assert_eq!(roles, [("Doe", "author"), ("Smith", "editor"), ("Lee", "editor"), ("Roe", "translator")].map(|(a, b)| (a.to_string(), b.to_string())));
+        // Authors edited alone: the editors stay.
+        let draft: Draft = serde_json::from_value(json!({"authors":["Max Mustermann"]})).unwrap();
+        let saved = apply(&store, &source.id, &Candidate::default(), &draft, "https://e.org/c").unwrap();
+        assert_eq!(saved.source.creators.iter().filter(|c| c.role == "editor").count(), 2);
+        assert_eq!(saved.source.creators[0].family.as_deref(), Some("Mustermann"));
     }
     #[test]
     fn rejects_missing_targets_and_foreign_fields_before_writing() {

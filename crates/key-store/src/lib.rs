@@ -27,6 +27,7 @@ mod search;
 pub mod stem;
 mod tag_ops;
 pub mod duplicates;
+pub mod cleanup;
 mod journal;
 mod stamps;
 pub mod refresh;
@@ -123,7 +124,28 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/022_plugin_data.sql"),
     include_str!("migrations/023_database_cell_history.sql"),
     include_str!("migrations/024_stemmed_search.sql"),
+    include_str!("migrations/025_section_version.sql"),
 ];
+/// A migration's SQL without its `ALTER TABLE t ADD COLUMN c` lines whose column is already
+/// there (SQLite has no `IF NOT EXISTS` for columns): a library whose version was set back
+/// (an older build's, or a test's) runs the later migrations again.
+fn without_added_columns(db: &Connection, sql: &str) -> Result<String> {
+    let mut out = String::with_capacity(sql.len());
+    for line in sql.lines() {
+        let words: Vec<&str> = line.split_whitespace().collect();
+        if let ["ALTER", "TABLE", table, "ADD", "COLUMN", column, ..] = words.as_slice() {
+            let exists: bool = db
+                .query_row("SELECT count(*) > 0 FROM pragma_table_info(?1) WHERE name = ?2", params![table, column], |r| r.get(0))
+                .map_err(e)?;
+            if exists {
+                continue;
+            }
+        }
+        out.push_str(line);
+        out.push('\n');
+    }
+    Ok(out)
+}
 /// The migration after which existing sources are linked to the new people and venue tables.
 const GRAPH_MIGRATION: usize = 10;
 
@@ -176,6 +198,9 @@ const TEXT_FIELDS: &[(&str, &str)] = &[
     ("retractionNotice", "retraction_notice"),
     ("retractionDate", "retraction_date"),
     ("editedFields", "edited_fields"),
+    // A newspaper article's section; a program's or dataset's version (migration 025).
+    ("section", "section"),
+    ("version", "version"),
 ];
 const NUMBER_FIELDS: &[(&str, &str)] = &[
     ("year", "year"),
@@ -588,7 +613,7 @@ impl Store {
             .map_err(e)? as usize;
         for (index, sql) in MIGRATIONS.iter().enumerate().skip(version) {
             let tx = conn.unchecked_transaction().map_err(e)?;
-            tx.execute_batch(sql).map_err(|error| format!("migration {}: {error}", index + 1))?;
+            tx.execute_batch(&without_added_columns(&tx, sql)?).map_err(|error| format!("migration {}: {error}", index + 1))?;
             if index + 1 == GRAPH_MIGRATION {
                 graph::backfill(&tx)
                     .and_then(|()| properties::backfill_choices(&tx))
