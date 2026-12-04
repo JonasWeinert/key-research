@@ -13,6 +13,8 @@ pub(crate) mod media_commands;
 mod browser_preview;
 #[path = "library_store.rs"]
 mod library_store;
+#[path = "item_facts.rs"]
+mod item_facts;
 #[path = "search.rs"]
 pub(crate) mod search;
 /// What org.key.media's host tests reach (plugins/org.key.media/tests/host.rs).
@@ -1441,6 +1443,10 @@ impl Host {
         scholarly_resolver::start_retry_worker(host.legacy.clone());
         host.start_legacy_migration();
         host.start_store_upkeep();
+        // Item-level facts (`item.created`, `file.attached`, …) follow what each write committed.
+        if !cfg!(test) {
+            item_facts::start(host.library.store.clone());
+        }
         Ok(host)
     }
     /// What `Store::open` leaves for later (a large library's one-time title-lookup marking,

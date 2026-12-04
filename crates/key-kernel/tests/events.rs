@@ -501,6 +501,29 @@ fn the_host_serves_the_bus_and_hooks() {
     assert_eq!(out[3]["result"]["events"][0]["context"]["change"], "note-changed");
 }
 
+/// The desktop host's store publishes item-level facts after commit (`item-facts`): the
+/// kernel journals them by their declared names, with `item.kind` for filters.
+#[test]
+fn the_hosts_item_facts_are_journaled() {
+    let dir = tempfile::tempdir().unwrap();
+    let out = serve(dir.path(), &[
+        json!(["events.host", {"workspaceId": "w1", "name": "item-facts", "result": {"facts": [
+            {"name": "item.created", "data": {"itemId": "s1", "item.kind": "reference"}},
+            {"name": "file.attached", "data": {"itemId": "s1"}},
+            {"name": "not.declared", "data": {"itemId": "s1"}}
+        ]}}]),
+        json!(["events.replay", {"after": 0, "filters": [{"event": "item.created", "when": "item.kind == 'reference'"}], "limit": 10}]),
+        json!(["events.replay", {"after": 0, "filters": [], "limit": 10}]),
+    ]);
+    assert_eq!(out[0]["result"]["notices"].as_array().unwrap().len(), 2, "{out:?}");
+    let created = out[1]["result"]["events"].as_array().unwrap();
+    assert_eq!(created.len(), 1, "{out:?}");
+    assert_eq!(created[0]["workspaceId"], "w1");
+    assert_eq!(created[0]["data"]["itemId"], "s1");
+    let names: Vec<&str> = out[2]["result"]["events"].as_array().unwrap().iter().map(|e| e["name"].as_str().unwrap()).collect();
+    assert_eq!(names, ["item.created", "file.attached"]);
+}
+
 /// A JS worker that asks for item, annotation and another plugin's facts without the
 /// permissions to read them, and one fact family it may read.
 fn nosy() -> Manifest {
