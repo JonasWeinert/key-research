@@ -214,3 +214,37 @@ fn add_cell_refs_appends_to_a_relation_once_as_one_undo_step_with_mirrors() {
 fn refs_of(value: Option<&Json>) -> Vec<ItemRef> {
     value.and_then(Json::as_array).map(|refs| refs.iter().filter_map(|v| serde_json::from_value(v.clone()).ok()).collect()).unwrap_or_default()
 }
+
+/// A big paste into a two-way relation writes each partner row once per batch, not once per
+/// row naming it. `KEY_DB_BULK_ROWS=50000` times the large-library seed's size.
+#[test]
+fn bulk_rows_with_two_way_relations_mirror_every_link() {
+    let rows: usize = std::env::var("KEY_DB_BULK_ROWS").ok().and_then(|n| n.parse().ok()).unwrap_or(3000);
+    let people = 600;
+    let (_dir, store) = store();
+    table(&store, "papers");
+    table(&store, "people");
+    let started = std::time::Instant::now();
+    let rank = |i: usize| format!("{:0>6}V", i);
+    let ops: Vec<_> = (0..people).map(|i| json!({"type":"addRow","rowId":format!("p{i}"),"rank":rank(i),"cells":{"title":format!("Person {i}")}})).collect();
+    apply(&store, "people", json!(ops));
+    apply(&store, "papers", json!([{"type":"addColumn","column":{"id":"authors","name":"Authors","type":"relation","config":{"targetDatabase":"people","kinds":["record"],"twoWay":true,"reverseName":"Papers"}}}]));
+    for start in (0..rows).step_by(1000) {
+        let ops: Vec<_> = (start..(start + 1000).min(rows)).map(|i| json!({"type":"addRow","rowId":format!("r{i}"),"rank":rank(i),"cells":{
+            "title":format!("Paper {i}"),"n":i % 45,
+            "authors":[{"kind":"record","id":"people","anchor":format!("row:p{}", i % people)},{"kind":"record","id":"people","anchor":format!("row:p{}", (i * 13) % people)}]
+        }})).collect();
+        apply(&store, "papers", json!(ops));
+    }
+    eprintln!("{rows} rows with two-way relations in {} ms", started.elapsed().as_millis());
+    let partner = store.database("papers").unwrap().unwrap().schema.columns.iter().find(|c| c.id == "authors").unwrap().config["twoWay"].as_str().unwrap().to_string();
+    let mut expected = vec![0usize; people];
+    for i in 0..rows {
+        expected[i % people] += 1;
+        if (i * 13) % people != i % people { expected[(i * 13) % people] += 1; }
+    }
+    for p in [0, 1, 7, people - 1] {
+        let back = refs_of(store.database_row("people", &format!("p{p}")).unwrap().unwrap().cells.get(&partner));
+        assert_eq!(back.len(), expected[p], "person {p}");
+    }
+}

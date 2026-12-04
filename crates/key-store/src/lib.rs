@@ -606,6 +606,9 @@ impl Store {
             "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;",
         )
         .map_err(e)?;
+        // Big batches (a database paste, an import) reuse each statement instead of parsing it
+        // again per row; the default 16 is too few for one database apply's statements.
+        conn.set_prepared_statement_cache_capacity(128);
         duplicates::register(&conn)?;
         find::register_database_subject_titles(&conn)?;
         let version = conn
@@ -651,6 +654,7 @@ impl Store {
         let readers = (0..READERS)
             .map(|_| {
                 let reader = Connection::open(root.join("key.db")).map_err(|error| format!("{error}: {}", root.join("key.db").display()))?;
+                reader.set_prepared_statement_cache_capacity(128);
                 formula::register(&reader)?;
                 duplicates::register(&reader)?;
                 find::register_database_subject_titles(&reader)?;

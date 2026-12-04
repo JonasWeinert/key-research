@@ -534,25 +534,46 @@ fn write_schema_raw(db: &rusqlite::Connection, id: &str, schema: &Schema, now: i
 /// rows unlinked lose theirs. Returns the target rows it wrote.
 #[allow(clippy::too_many_arguments)]
 fn sync_two_way(db: &rusqlite::Connection, database_id: &str, row_id: &str, target: &str, partner: &str, before: &[ItemRef], after: &[ItemRef], now: i64) -> Result<Vec<String>> {
+    sync_two_way_many(db, database_id, target, partner, &[(row_id, before, after)], now)
+}
+/// Mirror many rows' relation changes into one partner column. Each partner row is read and
+/// written once, whatever number of rows point at it (a big paste or import would otherwise
+/// rewrite a popular row, and all its links, once per row that names it).
+fn sync_two_way_many(db: &rusqlite::Connection, database_id: &str, target: &str, partner: &str, changes: &[(&str, &[ItemRef], &[ItemRef])], now: i64) -> Result<Vec<String>> {
     let target_row = |r: &ItemRef| (r.kind == "record" && r.id == target).then(|| r.anchor.as_deref().and_then(|a| a.strip_prefix("row:")).map(str::to_owned)).flatten();
-    let added: Vec<String> = after.iter().filter(|r| !before.contains(r)).filter_map(target_row).collect();
-    let dropped: Vec<String> = before.iter().filter(|r| !after.contains(r)).filter_map(target_row).collect();
-    if added.is_empty() && dropped.is_empty() { return Ok(Vec::new()); }
+    // Per partner row, in order: which row's back-reference to add or drop.
+    let mut order: Vec<String> = Vec::new();
+    let mut edits: std::collections::HashMap<String, Vec<(ItemRef, bool)>> = std::collections::HashMap::new();
+    for (row_id, before, after) in changes {
+        let added = after.iter().filter(|r| !before.contains(r)).filter_map(target_row);
+        let dropped = before.iter().filter(|r| !after.contains(r)).filter_map(target_row);
+        let back = ItemRef::new("record", database_id, Some(&format!("row:{row_id}")));
+        for (id, add) in added.map(|id| (id, true)).chain(dropped.map(|id| (id, false))) {
+            if id == *row_id && target == database_id && partner.is_empty() { continue; }
+            edits.entry(id.clone()).or_insert_with(|| { order.push(id.clone()); Vec::new() }).push((back.clone(), add));
+        }
+    }
+    if order.is_empty() { return Ok(Vec::new()); }
     let schema = schema_in(db, target)?;
     if !schema.columns.iter().any(|c| c.id == partner && c.kind == "relation") { return Ok(Vec::new()); }
-    let back = ItemRef::new("record", database_id, Some(&format!("row:{row_id}")));
     let mut written = Vec::new();
-    for (id, add) in added.iter().map(|id| (id, true)).chain(dropped.iter().map(|id| (id, false))) {
-        if id == row_id && target == database_id && partner.is_empty() { continue; }
-        let Some(mut row) = db.query_row(&format!("SELECT {ROW} FROM db_rows WHERE database_id=?1 AND id=?2"), params![target, id], row).optional().map_err(e)? else { continue };
+    for id in order {
+        let Some(mut row) = db.prepare_cached(&format!("SELECT {ROW} FROM db_rows WHERE database_id=?1 AND id=?2")).map_err(e)?
+            .query_row(params![target, id], row).optional().map_err(e)? else { continue };
         let mut refs = refs_of(row.cells.get(partner));
-        let has = refs.contains(&back);
-        if add == has { continue; }
-        if add { refs.push(back.clone()); } else { refs.retain(|r| *r != back); }
+        let mut dirty = false;
+        for (back, add) in &edits[&id] {
+            let has = refs.contains(back);
+            if *add == has { continue; }
+            if *add { refs.push(back.clone()); } else { refs.retain(|r| r != back); }
+            dirty = true;
+        }
+        if !dirty { continue; }
         row.cells.insert(partner.to_string(), serde_json::to_value(&refs).map_err(e)?);
-        super::relations::sync_row(db, target, id, &schema, row.subject.as_ref(), &row.cells)?;
-        db.execute("UPDATE db_rows SET cells=?3,revision=revision+1,updated_at=?4 WHERE database_id=?1 AND id=?2", params![target, id, Json::Object(row.cells).to_string(), now]).map_err(e)?;
-        written.push(id.clone());
+        super::relations::sync_row(db, target, &id, &schema, row.subject.as_ref(), &row.cells)?;
+        db.prepare_cached("UPDATE db_rows SET cells=?3,revision=revision+1,updated_at=?4 WHERE database_id=?1 AND id=?2").map_err(e)?
+            .execute(params![target, id, Json::Object(row.cells).to_string(), now]).map_err(e)?;
+        written.push(id);
     }
     Ok(written)
 }
@@ -843,12 +864,14 @@ impl Store {
                                 pending_two_way.push((id.clone(), partner, Vec::new(), refs_of(Some(value))));
                             }
                         }
-                        db.execute("INSERT INTO db_rows(id,database_id,rank,subject_kind,subject_id,cells,body,created_at,updated_at,parent_id) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?8,?9)", params![id,database_id,rank,subject.as_ref().map(|s| &s.kind),subject.as_ref().map(|s| &s.id),Json::Object(clean.clone()).to_string(),body,now,parent_id]).map_err(e)?;
+                        db.prepare_cached("INSERT INTO db_rows(id,database_id,rank,subject_kind,subject_id,cells,body,created_at,updated_at,parent_id) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?8,?9)").map_err(e)?
+                            .execute(params![id,database_id,rank,subject.as_ref().map(|s| &s.kind),subject.as_ref().map(|s| &s.id),Json::Object(clean.clone()).to_string(),body,now,parent_id]).map_err(e)?;
                         if rows_audited {
                             record_history(db, database_id, &id, ROW_HISTORY, None, actor, None, Some(&serde_json::json!({"parent": parent_id, "cells": clean})), now)?;
                         }
                         super::relations::sync_row(db, database_id, &id, &schema, subject.as_ref(), &clean)?;
-                        db.execute("UPDATE links SET broken_at=NULL WHERE to_kind='record' AND to_id=?1 AND to_anchor=?2", params![database_id,format!("row:{id}")]).map_err(e)?;
+                        db.prepare_cached("UPDATE links SET broken_at=NULL WHERE to_kind='record' AND to_id=?1 AND to_anchor=?2").map_err(e)?
+                            .execute(params![database_id,format!("row:{id}")]).map_err(e)?;
                         removed.remove(&id);
                         changed.insert(id);
                     }
@@ -987,9 +1010,15 @@ impl Store {
                     }
                 }
             }
-            for (row_id, (target, partner), before, after) in pending_two_way {
-                if removed.contains(&row_id) && !after.is_empty() { continue; }
-                let mirrored = sync_two_way(db, database_id, &row_id, &target, &partner, &before, &after, now)?;
+            // One pass per partner column, so each partner row is written once.
+            let mut pairs: Vec<(String, String)> = Vec::new();
+            for (_, pair, _, _) in &pending_two_way { if !pairs.contains(pair) { pairs.push(pair.clone()); } }
+            for (target, partner) in pairs {
+                let changes: Vec<(&str, &[ItemRef], &[ItemRef])> = pending_two_way.iter()
+                    .filter(|(row_id, pair, _, after)| pair.0 == target && pair.1 == partner && !(removed.contains(row_id) && !after.is_empty()))
+                    .map(|(row_id, _, before, after)| (row_id.as_str(), before.as_slice(), after.as_slice()))
+                    .collect();
+                let mirrored = sync_two_way_many(db, database_id, &target, &partner, &changes, now)?;
                 if target == database_id { changed.extend(mirrored.into_iter().filter(|id| !removed.contains(id))); }
                 else if !mirrored.is_empty() && !also_changed.iter().any(|(id, _)| *id == target) { also_changed.push((target.clone(), 0)); }
             }

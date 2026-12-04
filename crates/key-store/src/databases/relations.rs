@@ -50,7 +50,8 @@ pub(super) fn sync_row(
     }
     crate::links::write_links(db, &ItemRef::new("row", row_id, None), &links)?;
     let parts = serde_json::to_string(&owner_parts).map_err(e)?;
-    db.execute("UPDATE links SET owner_part=json_extract(?2, '$[' || seq || ']') WHERE owner_kind='row' AND owner_id=?1", params![row_id, parts]).map_err(e)?;
+    db.prepare_cached("UPDATE links SET owner_part=json_extract(?2, '$[' || seq || ']') WHERE owner_kind='row' AND owner_id=?1 AND owner_part IS NOT json_extract(?2, '$[' || seq || ']')").map_err(e)?
+        .execute(params![row_id, parts]).map_err(e)?;
     Ok(())
 }
 

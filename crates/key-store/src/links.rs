@@ -543,11 +543,6 @@ pub(crate) fn sync_highlight_links(db: &Connection, source_id: &str) -> Result<(
 }
 
 pub(crate) fn write_links(db: &Connection, owner: &ItemRef, links: &[LinkInput]) -> Result<()> {
-    db.execute(
-        "DELETE FROM links WHERE owner_kind = ?1 AND owner_id = ?2",
-        params![owner.kind, owner.id],
-    )
-    .map_err(e)?;
     let now = now_ms();
     let mut prepared = links.to_vec();
     for link in &mut prepared {
@@ -559,43 +554,69 @@ pub(crate) fn write_links(db: &Connection, owner: &ItemRef, links: &[LinkInput])
             link.from.id = crate::journal::resolve_source(db, &link.from.id)?;
         }
     }
+    // Keep the links that are already there as they are (same place, same ends): a row that
+    // many others point back at gains one link, not a rewrite of all of them.
+    type Stored = (String, String, Option<String>, String, String, Option<String>, Option<String>, Option<String>);
+    let mut stored: std::collections::HashMap<i64, (i64, Stored)> = std::collections::HashMap::new();
+    {
+        let mut read = db
+            .prepare_cached("SELECT seq,id,from_kind,from_id,from_anchor,to_kind,to_id,to_anchor,label,context FROM links WHERE owner_kind = ?1 AND owner_id = ?2")
+            .map_err(e)?;
+        let mut rows = read.query(params![owner.kind, owner.id]).map_err(e)?;
+        while let Some(r) = rows.next().map_err(e)? {
+            let seq: i64 = r.get(0).map_err(e)?;
+            let link: Stored = (r.get(2).map_err(e)?, r.get(3).map_err(e)?, r.get(4).map_err(e)?, r.get(5).map_err(e)?, r.get(6).map_err(e)?, r.get(7).map_err(e)?, r.get(8).map_err(e)?, r.get(9).map_err(e)?);
+            // Two links at one place (never written so) are both rewritten.
+            if stored.insert(seq, (r.get(1).map_err(e)?, link)).is_some() {
+                stored.insert(seq, (-1, Default::default()));
+            }
+        }
+    }
+    let mut fresh: Vec<(usize, &LinkInput)> = Vec::new();
+    for (seq, link) in prepared.iter().enumerate() {
+        let wanted: Stored = (link.from.kind.clone(), link.from.id.clone(), link.from.anchor.clone(), link.to.kind.clone(), link.to.id.clone(), link.to.anchor.clone(), link.label.clone(), link.context.clone());
+        match stored.get(&(seq as i64)) {
+            Some((id, old)) if *id >= 0 && *old == wanted => { stored.remove(&(seq as i64)); }
+            _ => fresh.push((seq, link)),
+        }
+    }
+    if stored.values().any(|(id, _)| *id < 0) {
+        db.prepare_cached("DELETE FROM links WHERE owner_kind = ?1 AND owner_id = ?2").map_err(e)?.execute(params![owner.kind, owner.id]).map_err(e)?;
+        fresh = prepared.iter().enumerate().collect();
+    } else if !stored.is_empty() {
+        let ids = serde_json::to_string(&stored.values().map(|(id, _)| *id).collect::<Vec<_>>()).map_err(e)?;
+        db.prepare_cached("DELETE FROM links WHERE id IN (SELECT value FROM json_each(?1))").map_err(e)?.execute([ids]).map_err(e)?;
+    }
     let resolved = if owner.kind == "row" {
-        Some(resolve_item_refs_in(
-            db,
-            &prepared
-                .iter()
-                .map(|link| link.to.clone())
-                .collect::<Vec<_>>(),
-        )?)
+        Some(link_ends_exist(db, &fresh.iter().map(|(_, link)| link.to.clone()).collect::<Vec<_>>())?)
     } else {
         None
     };
-    let count = i64::try_from(prepared.len()).map_err(e)?;
+    let count = i64::try_from(fresh.len()).map_err(e)?;
     let first_id = if count == 0 {
         0
     } else {
-        db.query_row(
-            "UPDATE link_id_counter SET next_id=next_id+?1 WHERE id=1 RETURNING next_id-?1",
-            [count],
-            |r| r.get::<_, i64>(0),
-        )
-        .map_err(e)?
+        db.prepare_cached("UPDATE link_id_counter SET next_id=next_id+?1 WHERE id=1 RETURNING next_id-?1")
+            .map_err(e)?
+            .query_row([count], |r| r.get::<_, i64>(0))
+            .map_err(e)?
     };
     let mut insert = db
-        .prepare(
+        .prepare_cached(
             "INSERT INTO links(id, owner_kind, owner_id, from_kind, from_id, from_anchor, to_kind, to_id, to_anchor, label, context, seq, broken_at, created_at)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
         )
         .map_err(e)?;
-    for (seq, link) in prepared.iter().enumerate() {
+    for (n, (seq, link)) in fresh.iter().enumerate() {
+        let (seq, link) = (*seq, *link);
         let exists = match &resolved {
-            Some(ends) => ends[seq].exists,
+            Some(ends) => ends[n],
             None => target_exists(db, &link.to)?,
         };
         let broken = (!exists).then_some(now);
         insert
             .execute(params![
-                first_id + seq as i64,
+                first_id + n as i64,
                 owner.kind,
                 owner.id,
                 link.from.kind,
@@ -1040,12 +1061,29 @@ impl Store {
     }
 }
 
+/// Whether each end exists, as `resolve_item_refs_in` would say, without its titles: a
+/// database row is looked up directly (a big paste names thousands), anything else resolved.
+fn link_ends_exist(db: &Connection, refs: &[ItemRef]) -> Result<Vec<bool>> {
+    fn row_of(r: &ItemRef) -> Option<&str> {
+        (r.kind == RECORD).then(|| r.anchor.as_deref().and_then(|a| a.strip_prefix("row:"))).flatten()
+    }
+    let others: Vec<ItemRef> = refs.iter().filter(|r| row_of(r).is_none()).cloned().collect();
+    let mut others = resolve_item_refs_in(db, &others)?.into_iter().map(|end| end.exists);
+    let mut row = db.prepare_cached("SELECT 1 FROM db_rows WHERE database_id=?1 AND id=?2").map_err(e)?;
+    refs.iter()
+        .map(|r| match row_of(r) {
+            Some(id) => row.exists(params![r.id, id]).map_err(e),
+            None => Ok(others.next().unwrap_or(false)),
+        })
+        .collect()
+}
+
 pub(crate) fn resolve_item_refs_in(db: &Connection, refs: &[ItemRef]) -> Result<Vec<LinkEnd>> {
     if refs.is_empty() {
         return Ok(Vec::new());
     }
     let encoded = serde_json::to_string(refs).map_err(e)?;
-    let mut stmt = db.prepare(
+    let mut stmt = db.prepare_cached(
         "SELECT j.value, s.title, s.kind, n.title, n.body, c.title, p.name, v.name, v.type, t.name, t.level, f.name,
                 r.cells, d.schema, a.payload,
                 CASE WHEN json_extract(j.value,'$.kind')='source' THEN (SELECT text FROM chunks WHERE source_id=s.id AND kind='heading' AND section=json_extract(j.value,'$.anchor') LIMIT 1)
