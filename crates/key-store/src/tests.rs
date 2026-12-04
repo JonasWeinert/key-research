@@ -1040,6 +1040,32 @@ fn migration_links_existing_creators_and_journals() {
 }
 
 #[test]
+fn the_lookup_queue_takes_asked_then_in_view_then_newest_and_skips_those_waiting_to_retry() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    let add = |title: &str| {
+        let source = store.insert_source(input(json!({"kind": "reference", "title": title, "doi": format!("10.1000/{}", title.to_lowercase())}))).unwrap();
+        assert_eq!(source.field("enrichStatus"), Some("pending"));
+        std::thread::sleep(std::time::Duration::from_millis(3));
+        source.id
+    };
+    let oldest = add("Oldest");
+    let middle = add("Middle");
+    let newest = add("Newest");
+    let next = |auto: bool, focus: &[String]| store.next_enrichment(auto, focus).unwrap().map(|job| job.id);
+    assert_eq!(next(true, &[]), Some(newest.clone()), "newest first");
+    assert_eq!(next(true, std::slice::from_ref(&oldest)), Some(oldest.clone()), "a source open in a view first");
+    assert_eq!(next(false, &[]), None, "automatic lookups off");
+    store.request_enrichment(std::slice::from_ref(&middle)).unwrap();
+    assert_eq!(next(false, &[]), Some(middle.clone()));
+    assert_eq!(next(true, std::slice::from_ref(&oldest)), Some(middle.clone()), "asked for goes before everything");
+    // Waiting to retry: skipped until then.
+    store.enrichment_failed(&middle, "requested", "busy", Some(i64::MAX)).unwrap();
+    store.enrichment_failed(&newest, "pending", "busy", Some(i64::MAX)).unwrap();
+    assert_eq!(next(true, &[]), Some(oldest.clone()));
+}
+
+#[test]
 fn openalex_work_fills_blanks_and_links_people_venue_topics_and_citations() {
     let dir = tempfile::tempdir().unwrap();
     let store = Store::open(dir.path()).unwrap();
