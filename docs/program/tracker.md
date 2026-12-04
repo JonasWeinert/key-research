@@ -115,11 +115,12 @@ Done: themes are plugin contributions. `key_plugin_api::theme` types every thema
 
 | Item | Status |
 |---|---|
-| Slots wired: window, sidebar (+ material), sidebar.row.selected, tabBar, tab.active, inspector, statusBar, list.row.selected (library list), menu and menu.item.highlighted (item, context and menu popovers), sheet, button.primary, field, note.page, palette. Not wired yet: `toolbar`, `popover`, `badge`, `reader.canvas`, `reader.toolbar` (the PDF reader view loads the design system only) | open |
-| Density changes the scale tokens plus sidebar rows, tab bars and primary buttons; most surfaces still have fixed heights (the library's virtualised 58px rows keep theirs) | open |
-| The mono role sets `--kx-font-mono`, but most monospace text still names its own stack | open |
+| Slots wired: window, sidebar (+ material), sidebar.row.selected, tabBar, tab.active, inspector, statusBar, list.row.selected (library list), menu and menu.item.highlighted (item, context and menu popovers), sheet, button.primary, field, note.page, palette, and now `toolbar` (kit and overflow toolbars, workspace and activity toolbars), `popover` (anchored panels), `badge` (the kit's neutral badge), `reader.canvas` (the area around PDF pages, never the pages) and `reader.toolbar`. The PDF window already applies the theme (`startThemeSync` in `window.tsx`). Test: key-plugin-api `every_slot_is_wired_in_the_shell` | done (a6ad5612, wave/themes-closeout) |
+| Density moves every fixed row, control and header height: 76 rules across the shell and plugins now read `--kx-control-h*`, `--kx-row-h*`, `--kx-header-h` (same values at Regular). The library list already read `--kx-row-h-library` (DatabaseView); the review list and records table, the tag manager and the literature results now size their virtualised rows from the tokens too (`useTokenPx`) | done (1225b048, 14343a1f, wave/themes-closeout) |
+| All monospace text uses `--kx-font-mono` (CSS across apps/ and plugins/, the terminal and the code editor, the design kit's mono, the add-on); `check:ui-standards` now scans every file of apps/ and plugins/ and refuses any other monospace stack (only the token's own definition may name one) | done (281fc520, 9b57a2f1, wave/themes-closeout) |
 | The citation site is not themed: it is a public page read by other people, so a reader's personal theme does not apply | decided |
-| Theme specimens run alone (`scripts/theme-specimen.cjs`), not yet in `specimen:shots`/B1 baselines | open |
+| Theme specimens are in `specimen:shots` (built and run with the rest) and the B1 baseline set: eight surfaces (Key, Paper, High contrast × shell and Settings; Paper's shell compact and comfortable), light and dark. Baselines not recaptured here (wave/hardening recaptures the golden set) | done (dfd6e348, wave/themes-closeout) |
+| Font packages (un-parked): `contributes.fonts` installed with the package, verified and stored in `<data>/fonts` by hash; themes name them by family; Settings › Appearance › Fonts picks a family per role from font packages and the fonts installed on this Mac (`NSFontManager` in the kernel). Remote fonts stay forbidden. Tests: key-plugin-api `font_packages_ship_package_files_with_a_licence_and_never_urls`, key-kernel `font_packages_are_installed_verified_stored_named_by_themes_and_picked_per_role`, `main/themes.test.ts` (requests) | done (7eb419fb, 771fa387, wave/themes-closeout) |
 | A packaged build ships `plugins/<id>/fonts/**` (extraResources filter); not checked with `dist:mac` | verify |
 
 ## Phase 2b plugin packages (wave/p-feeds)
@@ -1213,7 +1214,7 @@ Open:
   - GitHub CI.
 
 - The plugin directory: public submissions, review and signing (manifest fields are designed for it).
-- Fonts beyond local and bundled files; remote assets in themes (never).
+- Remote assets in themes (never). Fonts beyond bundled files were un-parked: font packages and system fonts (K10 themes section).
 - GitHub fork stripping of upstream apps (keep the full upstream; vendor only audited files).
 - Zotero two-way sync plugin, EndNote, .bib and the reference-manager plan (memory `reference-manager-sync-plan`).
 - Citation portability plan (memory `citation-portability-plan`).
