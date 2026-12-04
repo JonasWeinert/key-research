@@ -7,6 +7,7 @@ import type {
   ProviderDriver,
   ProviderId,
   ProviderSession,
+  Rewind,
   RuntimeEvent,
   SessionStart,
 } from "./types.ts";
@@ -45,6 +46,23 @@ function parseMcp(value: unknown): McpEndpoint[] | undefined {
   });
 }
 
+function commandLine(value: unknown): string[] | undefined {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value) || !value.length || !value.every((part) => typeof part === "string" && part)) {
+    throw new Error("command must be a list of strings");
+  }
+  return value as string[];
+}
+
+function parseRewind(value: unknown): Rewind | undefined {
+  if (value === undefined) return undefined;
+  const { beforeTurnId, checkpoint, ...rest } = (value ?? {}) as Record<string, unknown>;
+  if (Object.keys(rest).length) throw new Error("Unknown rewind field");
+  if (typeof beforeTurnId !== "string" || !beforeTurnId) throw new Error("rewind needs beforeTurnId");
+  if (checkpoint !== null && (typeof checkpoint !== "string" || !checkpoint)) throw new Error("rewind checkpoint must be a string or null");
+  return { beforeTurnId, checkpoint: checkpoint as string | null };
+}
+
 /** Provider sessions behind Key's typed commands. Session metadata and Key action
  *  approvals stay in key-agent-core; this process only runs the user's agents. */
 export class AgentRuntime {
@@ -69,6 +87,15 @@ export class AgentRuntime {
       case "providers.detect":
         only(args, []);
         return this.detect();
+      case "providers.catalog": {
+        only(args, ["provider", "cwd", "command"]);
+        const driver = this.drivers.get(args.provider as ProviderId);
+        if (!driver) throw new Error("Unknown provider");
+        const cwd = text(args, "cwd")!;
+        if (!isAbsolute(cwd)) throw new Error("cwd must be absolute");
+        const command = commandLine(args.command);
+        return driver.catalog({ cwd, ...(command ? { command } : {}) });
+      }
       case "session.start":
         return this.start(args);
       case "turn.send": {
@@ -118,7 +145,7 @@ export class AgentRuntime {
   }
 
   private async start(args: Record<string, unknown>) {
-    only(args, ["sessionId", "provider", "cwd", "title", "model", "access", "resume", "command", "mcp"]);
+    only(args, ["sessionId", "provider", "cwd", "title", "model", "access", "resume", "command", "mcp", "rewind", "snapshots"]);
     const id = sessionId(args);
     const driver = this.drivers.get(args.provider as ProviderId);
     if (!driver) throw new Error("Unknown provider");
@@ -126,10 +153,11 @@ export class AgentRuntime {
     if (!isAbsolute(cwd)) throw new Error("cwd must be absolute");
     const access = (args.access ?? "ask") as AccessMode;
     if (!ACCESS.includes(access)) throw new Error("Unknown access mode");
-    const command = args.command;
-    if (command !== undefined && (!Array.isArray(command) || !command.every((part) => typeof part === "string" && part))) {
-      throw new Error("command must be a list of strings");
-    }
+    const command = commandLine(args.command);
+    const snapshots = text(args, "snapshots", true);
+    if (snapshots !== undefined && !isAbsolute(snapshots)) throw new Error("snapshots must be absolute");
+    const rewind = parseRewind(args.rewind);
+    if (rewind && args.resume === undefined) throw new Error("rewind needs the conversation to resume");
     if (this.sessions.has(id) || this.starting.has(id)) throw new Error("That session is already running");
     const options: SessionStart = {
       sessionId: id,
@@ -139,8 +167,10 @@ export class AgentRuntime {
       access,
       ...(args.model !== undefined ? { model: text(args, "model")! } : {}),
       ...(args.resume !== undefined ? { resume: text(args, "resume")! } : {}),
-      ...(command ? { command: command as string[] } : {}),
+      ...(command ? { command } : {}),
       ...(args.mcp !== undefined ? { mcp: parseMcp(args.mcp) } : {}),
+      ...(rewind ? { rewind } : {}),
+      ...(snapshots ? { snapshots } : {}),
     };
     this.starting.add(id);
     try {

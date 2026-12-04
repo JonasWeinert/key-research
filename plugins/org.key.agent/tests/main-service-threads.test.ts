@@ -26,6 +26,8 @@ function memoryCore() {
         case "sessions.delete": session(); sessions.delete(a.sessionId); transcripts.delete(a.sessionId); return { deleted: true } as never;
         case "transcript.append": session(); transcripts.set(a.sessionId, [...(transcripts.get(a.sessionId) ?? []), ...(a.entries as AgentTranscriptEntry[])]); return { bytes: 1 } as never;
         case "transcript.read": session(); return (transcripts.get(a.sessionId) ?? []) as never;
+        case "snapshots.directory": session(); return { directory: `/data/snapshots/${a.sessionId}` } as never;
+        case "files.revert": session(); return { path: "/w/note.txt", restored: true } as never;
         default: throw new Error(`Unexpected ${command}`);
       }
     },
@@ -155,5 +157,70 @@ describe("Key's tool replies in words", () => {
     expect(replySummary({ id: "s3", title: "Peer effects" })).toEqual({ count: null, itemTitle: "Peer effects" });
     const card = approvalCard({ spec: { name: "library.tag.add", title: "Add tag", destructive: false } as never, arguments: { tag: "x", token: "secret" } });
     expect(card).toMatchObject({ title: "Add tag", action: "library.tag.add", input: { tag: "x", token: "[redacted]" } });
+  });
+});
+
+describe("AgentService: provider lists, edit and resend, file revert, revoking rules", () => {
+  it("asks the provider for its lists once, and starts sessions with a snapshot folder", async () => {
+    const { service, create, calls } = boot();
+    await service.catalog("codex", "/docs");
+    await service.catalog("codex", "/docs");
+    expect(calls.filter((c) => c.command === "providers.catalog")).toEqual([{ command: "providers.catalog", args: { provider: "codex", cwd: "/docs" } }]);
+    const { session } = await create();
+    await service.send(session.id, "Hi");
+    expect(calls.find((c) => c.command === "session.start")?.args).toMatchObject({ snapshots: `/data/snapshots/${session.id}` });
+  });
+
+  it("rewinds the provider to before the edited message and sends the new text", async () => {
+    const { service, create, calls, core, events } = boot();
+    const { session } = await create();
+    const id = session.id;
+    await service.send(id, "First");
+    await service.onRuntimeEvent({ type: "session.ready", sessionId: id, provider: "codex", nativeId: "native-1", model: null });
+    await service.onRuntimeEvent({ type: "turn.started", sessionId: id, turnId: "turn-1" });
+    await service.onRuntimeEvent({ type: "turn.completed", sessionId: id, turnId: "turn-1", status: "completed", error: null, checkpoint: "a-1" });
+    await service.send(id, "Second");
+    await service.onRuntimeEvent({ type: "turn.started", sessionId: id, turnId: "turn-2" });
+    await service.onRuntimeEvent({ type: "turn.completed", sessionId: id, turnId: "turn-2", status: "completed", error: null, checkpoint: "a-2" });
+    calls.length = 0;
+    await service.edit(id, 1, "Second, better");
+    expect(calls.map((c) => c.command)).toEqual(["session.stop", "session.start", "turn.send"]);
+    expect(calls[1].args).toMatchObject({ resume: "native-1", rewind: { beforeTurnId: "turn-2", checkpoint: "a-1" } });
+    expect(calls[2].args).toEqual({ sessionId: id, text: "Second, better" });
+    const entries = core.transcripts.get(id)!;
+    expect(entries.filter((e) => e.type === "rewind")).toMatchObject([{ index: 1 }]);
+    expect(events.filter((e) => (e.type as string) === "rewind" || (e.type as string) === "user")).toMatchObject([{ type: "rewind", index: 1 }, { type: "user", text: "Second, better", edited: true }]);
+    // The next start resumes normally: the rewind was used once.
+    await service.stop(id);
+    calls.length = 0;
+    await service.send(id, "Third");
+    expect(calls.find((c) => c.command === "session.start")?.args.rewind).toBeUndefined();
+    const { rewindPoint, visibleEntries } = await import("../main/service");
+    expect(visibleEntries(core.transcripts.get(id)!).filter((e) => e.type === "user").map((e) => e.text)).toEqual(["First", "Second, better", "Third"]);
+    expect(rewindPoint(entries, 0)).toEqual({ beforeTurnId: "turn-1", checkpoint: null });
+  });
+
+  it("refuses to rewind an ACP agent, reverts a file through the core and withdraws a rule", async () => {
+    const { service, core, events, runtime } = boot();
+    const { session } = await service.create({ provider: "acp", access: "ask", cwd: "/w", command: ["agent"], context: { workspaceId: "w", view: "home", documentKind: null, activeResourceId: null, selection: null } });
+    const id = session.id;
+    await service.send(id, "Hi");
+    await service.onRuntimeEvent({ type: "turn.completed", sessionId: id, turnId: "t", status: "completed", error: null });
+    await expect(service.edit(id, 0, "Hello")).rejects.toThrow("can't rewind");
+    expect(await service.revertFile(id, "s-aaaaaaaaaaaaaaaaaaaaaaaa")).toMatchObject({ restored: true });
+    expect(core.transcripts.get(id)!.at(-1)).toMatchObject({ type: "file.reverted", path: "/w/note.txt" });
+    await service.onRuntimeEvent({ type: "approval.requested", sessionId: id, requestId: "r1", kind: "fileChange", title: "Edit", detail: null, cwd: "/w" });
+    await service.respond(id, "r1", "allow", { scope: "thread" });
+    await service.revokeRule(id, "fileChange");
+    runtime.invoke.mockClear();
+    await service.onRuntimeEvent({ type: "approval.requested", sessionId: id, requestId: "r2", kind: "fileChange", title: "Edit", detail: null, cwd: "/w" });
+    // Asked again: no automatic answer went to the runtime.
+    expect(runtime.invoke).not.toHaveBeenCalled();
+    expect(events.some((e) => (e.type as string) === "approval.rule.revoked")).toBe(true);
+    // A restart reads the revocation back.
+    await service.stop(id);
+    await service.send(id, "Again");
+    await service.onRuntimeEvent({ type: "approval.requested", sessionId: id, requestId: "r3", kind: "fileChange", title: "Edit", detail: null, cwd: "/w" });
+    expect(runtime.invoke.mock.calls.some(([command, args]) => command === "approval.respond" && (args as { requestId: string }).requestId === "r3")).toBe(false);
   });
 });

@@ -5,7 +5,7 @@ import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { ApprovalCard, type ApprovalAnswer } from "./Approval";
 import { Composer, messageWithAttachments, type ContextChip, type MentionSearch, type SlashCommand } from "./Composer";
 import { Conversation, type ThreadActions } from "./Conversation";
-import { PROVIDER_LABEL, pendingApprovals, type Access, type ProviderId, type ProviderStatus } from "./model";
+import { PROVIDER_LABEL, pendingApprovals, snapshotFor, userIndex, type Access, type ProviderId, type ProviderStatus } from "./model";
 import { modelLabel } from "./models";
 import { DiffView, TerminalView } from "./Panes";
 import { Popover } from "./Popover";
@@ -72,11 +72,24 @@ function Thread({ agent, context, search, onSetup, commands, compact }: SurfaceP
   const c = agent.conversation;
   const choice = useChoice(agent);
   const [draft, setDraft] = useState<{ text: string; seq: number } | null>(null);
+  /** The message being edited: sending rewinds the thread (and the agent) to before it. */
+  const [editing, setEditing] = useState<number | null>(null);
   const actions: ThreadActions = useMemo(() => ({
     running: c.running,
+    rewinds: agent.canRewind,
     onRetry: () => void agent.retry(),
-    onEdit: (text: string) => setDraft((d) => ({ text: text.split(/\n\nAttached:\n/)[0], seq: (d?.seq ?? 0) + 1 })),
-  }), [c.running, agent.retry]); // eslint-disable-line react-hooks/exhaustive-deps
+    onEdit: (text: string, id: string) => {
+      setDraft((d) => ({ text: text.split(/\n\nAttached:\n/)[0], seq: (d?.seq ?? 0) + 1 }));
+      if (agent.canRewind) setEditing(userIndex(c, id));
+    },
+  }), [c, agent.retry, agent.canRewind]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setEditing(null); }, [agent.selected]);
+  // What the agent is allowed for this thread, and the edit in progress, as removable chips.
+  const chips = useMemo<ContextChip[]>(() => [
+    ...(editing !== null ? [{ id: "editing", icon: "pen" as const, label: "Editing a message", title: "Sending replaces this message and everything after it, for the agent too", removeLabel: "Cancel editing", onRemove: () => setEditing(null) }] : []),
+    ...c.rules.map((rule) => ({ id: `rule:${rule.rule}`, icon: "unlock" as const, label: `Allowed: ${rule.label}`, title: "Allowed for this thread. Remove to have the agent ask again.", removeLabel: `Ask again: ${rule.label}`, onRemove: () => void agent.revokeRule(rule.rule) })),
+    ...(context ?? []),
+  ], [editing, c.rules, context, agent]);
   const waiting = pendingApprovals(c).length > 0;
   // ACP agents need a command, so they alone do not count as an installed agent.
   const installed = agent.providers?.some((p) => p.available && p.id !== "acp");
@@ -89,6 +102,10 @@ function Thread({ agent, context, search, onSetup, commands, compact }: SurfaceP
   );
   const send = (text: string, attachments: Parameters<typeof messageWithAttachments>[1]) => {
     const message = messageWithAttachments(text, attachments);
+    if (agent.selected && editing !== null) {
+      setEditing(null);
+      return void agent.edit(editing, message);
+    }
     if (agent.selected) return void agent.send(message);
     const { provider, model } = choice.picker;
     if (!provider) return;
@@ -118,7 +135,8 @@ function Thread({ agent, context, search, onSetup, commands, compact }: SurfaceP
           running={c.running}
           disabled={!installed}
           commands={commands}
-          context={context}
+          context={chips}
+          lists={agent.lists}
           search={search}
           pathOf={agent.pathOf}
           draft={draft}
@@ -141,12 +159,22 @@ function Thread({ agent, context, search, onSetup, commands, compact }: SurfaceP
 }
 
 function useCommands(agent: AgentState, extra: SlashCommand[] = []): SlashCommand[] {
-  return useMemo(() => [
-    { name: "new", description: "Start a new thread", run: () => void agent.open(null) },
-    ...(agent.selected ? [{ name: "retry", description: "Send your last message again", run: () => void agent.retry() }] : []),
-    ...(agent.conversation.running ? [{ name: "stop", description: "Stop the agent", run: () => void agent.interrupt() }] : []),
-    ...extra,
-  ], [agent, extra]);
+  return useMemo(() => {
+    const own: SlashCommand[] = [
+      { name: "new", description: "Start a new thread", run: () => void agent.open(null) },
+      ...(agent.selected ? [{ name: "retry", description: "Send your last message again", run: () => void agent.retry() }] : []),
+      ...(agent.conversation.running ? [{ name: "stop", description: "Stop the agent", run: () => void agent.interrupt() }] : []),
+      ...extra,
+    ];
+    // The thread's agent's own commands: `/name` goes to the agent with the message. Key's win a clash.
+    const provider = agent.conversation.provider;
+    const theirs = provider ? agent.lists[provider]?.commands ?? [] : [];
+    const taken = new Set(own.map((c) => c.name));
+    return [...own, ...theirs.filter((c) => !taken.has(c.name)).map((c) => ({
+      name: c.name, hint: c.hint, fill: `/${c.name} `, run: () => undefined,
+      description: `${c.description ?? "Runs in the agent"} · ${PROVIDER_LABEL[provider!]}`,
+    }))];
+  }, [agent, extra]);
 }
 
 /** Setting up one agent, over the thread (from the picker's "Set up…"). */
@@ -299,7 +327,7 @@ export function AgentWindow({ agent, search }: SurfaceProps) {
           {!showThreads && <button type="button" className="kx-agent-icon" aria-label="Show threads" title="Show threads" onClick={() => setThreadsOpen(true)}><Icon name="sidebar" size={16} /></button>}
           <div className="kx-agent-title">
             <span className="kx-agent-header-title">{agent.selected ? agent.title : "New thread"}</span>
-            {agent.selected && c.provider && <span className="kx-agent-header-meta">{PROVIDER_LABEL[c.provider]} · {modelLabel(c.provider, c.model)}</span>}
+            {agent.selected && c.provider && <span className="kx-agent-header-meta">{PROVIDER_LABEL[c.provider]} · {modelLabel(c.provider, c.model, agent.lists[c.provider])}</span>}
           </div>
           {current?.status && current.status !== "idle" && <span className={`kx-agent-state is-${current.status}`}><StatusDot status={current.status} />{current.status === "running" ? "Running" : current.status === "waiting" ? "Needs your answer" : "Stopped"}</span>}
           <span className="kx-agent-spring" />
@@ -322,7 +350,7 @@ export function AgentWindow({ agent, search }: SurfaceProps) {
               <button type="button" role="tab" aria-selected={pane === "terminal"} className={pane === "terminal" ? "is-on" : ""} onClick={() => setPane("terminal")}>Terminal</button>
             </div>
           </header>
-          <div className="kx-agent-pane" role="tabpanel">{pane === "changes" ? <div className="kx-agent-scroll"><DiffView diffs={c.diffs} /></div> : <TerminalView model={c} />}</div>
+          <div className="kx-agent-pane" role="tabpanel">{pane === "changes" ? <div className="kx-agent-scroll"><DiffView diffs={c.diffs} snapshotOf={(diff) => snapshotFor(c, diff)} onRevert={(snapshot) => void agent.revertFile(snapshot)} /></div> : <TerminalView model={c} />}</div>
         </aside>
       )}
       {setup && <SetupSheet agent={agent} provider={setup} onClose={() => setSetup(null)} />}

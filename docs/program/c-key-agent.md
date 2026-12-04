@@ -447,3 +447,19 @@ files were discarded and no user work existed at the start.
   300–640px sidebars and 900–1600px windows, resize, streaming layout shift, 1,000-turn thread).
 - Depends on real providers: model lists (Codex/ACP models are typed names; Claude aliases),
   provider slash commands, per-file revert, edit-and-resend as a true rewind (it sends again).
+
+### 2026-12-04 — closeout (wave/agent-closeout)
+
+- Fork branch `key-closeout` (local, not pushed), commit 943ed30b24, vendored as patch 0007:
+  `providers.catalog` (models and commands from each CLI), `session.catalog` events, Codex slash
+  commands (compact, review, skills), `session.start` `rewind` (Claude Code fork at a checkpoint the
+  runtime reports on `turn.completed`; Codex `thread/revert`; ACP refuses) and `snapshots` (file
+  contents before writes, `file.snapshot` events).
+- key-agent-core: `snapshots.directory`, `files.revert` (inside the thread's folder, no symlinks,
+  atomic), snapshots removed with the thread.
+- Key: `agent.catalog`, `agent.edit`, `agent.revertFile`, `agent.revokeRule`; the picker shows the
+  CLI's models, `/` offers the agent's commands, any message can be edited when the agent rewinds,
+  Revert per file in Changes, rule chips in the composer.
+- Tests: runtime.test.mjs (fake Claude CLI: lists, hook snapshot, slash forwarding, fork args;
+  Codex replay with `thread/revert`; pure list/diff helpers), key-agent-core `snapshots`,
+  model.test.ts, main-service-threads.test.ts, AgentViews.test.tsx. Real CLI runs are the user's.

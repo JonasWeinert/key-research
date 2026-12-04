@@ -51,6 +51,8 @@ export interface AgentArgs {
   "approvals.consume": AgentApprovalCall;
   "transcript.append": { sessionId: string; entries: AgentTranscriptEntry[] };
   "transcript.read": { sessionId: string };
+  "snapshots.directory": { sessionId: string };
+  "files.revert": { sessionId: string; snapshot: string };
 }
 export interface AgentResults {
   "agent.capabilities": AgentCapabilities;
@@ -68,6 +70,8 @@ export interface AgentResults {
   "approvals.consume": AgentApproval;
   "transcript.append": { bytes: number };
   "transcript.read": AgentTranscriptEntry[];
+  "snapshots.directory": { directory: string };
+  "files.revert": { path: string; restored?: true; removed?: true };
 }
 /** One line of a thread's stored conversation (see plugins/org.key.agent/crates/key-agent-core/src/transcripts.rs). */
 export type AgentTranscriptEntry = { type: string; [key: string]: unknown };

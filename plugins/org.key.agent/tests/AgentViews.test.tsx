@@ -10,6 +10,7 @@ import { button, byLabel, cleanup, click, fakeApi, key, mount, openThread, PROVI
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 afterEach(cleanup);
 
+type FakeApiWithExtras = ReturnType<typeof fakeApi> & { catalog: unknown; edit: unknown; revertFile: unknown; revokeRule: unknown };
 const field = (host: ParentNode) => host.querySelector<HTMLTextAreaElement>(".kx-agent-composer textarea")!;
 
 describe("setup and new threads", () => {
@@ -264,5 +265,56 @@ describe("recorded sessions, replayed", () => {
     const { host } = await mount(api, "window");
     await openThread(host, "window");
     expect(api.context).toHaveBeenLastCalledWith("t1", 1, expect.objectContaining({ view: "document" }));
+  });
+});
+
+describe("provider lists, edit and resend, revert, thread rules", () => {
+  it("offers the agent's own models and commands, rewinds an edited message, reverts a file and withdraws a rule", async () => {
+    const api = fakeApi([
+      { type: "thread", provider: "codex", access: "ask", model: null },
+      { type: "user", text: "First" },
+      { type: "turn.completed", status: "completed" },
+      { type: "user", text: "Second" },
+      { type: "tool.started", itemId: "e", kind: "fileChange", title: "Edit files", detail: "a.md" },
+      { type: "diff", itemId: "e", path: "a.md", patch: "@@ -1 +1 @@\n-a\n+b\n" },
+      { type: "file.snapshot", itemId: "e", path: "/w/a.md", snapshot: "s-1", existed: true },
+      { type: "approval.rule", rule: "fileChange", label: "File edits" },
+      { type: "turn.completed", status: "completed" },
+    ]) as FakeApiWithExtras;
+    api.catalog = vi.fn(async () => ({ models: [{ id: "gpt-9", label: "GPT 9", description: "Newest", isDefault: true }], commands: [{ name: "compact", description: "Summarise the conversation", hint: null }], rewind: true }));
+    api.edit = vi.fn(async () => ({}));
+    api.revertFile = vi.fn(async () => ({}));
+    api.revokeRule = vi.fn(async () => ({}));
+    const { host } = await mount(api, "window");
+    await openThread(host, "window");
+    expect(api.catalog).toHaveBeenCalledWith("codex");
+    // Models: the list Codex reported.
+    await click(host.querySelector(".kx-agent-model-button"));
+    expect(document.querySelector('[aria-label="Models"]')?.textContent).toContain("GPT 9");
+    await key(document.querySelector('[aria-label="Search models"]')!, "Escape");
+    // Commands: /compact goes to the field, then to the agent.
+    await type(field(host), "/comp");
+    const option = [...document.querySelectorAll('[role="option"]')].find((o) => o.textContent?.includes("/compact"))!;
+    expect(option.textContent).toContain("Codex");
+    await click(option);
+    expect(field(host).value).toBe("/compact ");
+    await type(field(host), "");
+    // Edit an earlier message: sending rewinds to it.
+    const edits = [...host.querySelectorAll('[aria-label="Edit and send again"]')];
+    expect(edits).toHaveLength(2);
+    await click(edits[0]);
+    expect(field(host).value).toBe("First");
+    expect(host.textContent).toContain("Editing a message");
+    await type(field(host), "First, again");
+    await key(field(host), "Enter");
+    expect(api.edit).toHaveBeenCalledWith("t1", 0, "First, again");
+    expect(api.send).not.toHaveBeenCalled();
+    // Revert one file from the changes pane: asks, then reverts.
+    await click(byLabel(host, "Revert file"));
+    await click(button(host, "Revert file?"));
+    expect(api.revertFile).toHaveBeenCalledWith("t1", "s-1");
+    // The thread's rule is a chip; removing it has the agent ask again.
+    await click(byLabel(host, "Ask again: File edits"));
+    expect(api.revokeRule).toHaveBeenCalledWith("t1", "fileChange");
   });
 });

@@ -441,6 +441,129 @@
         }
       },
       {
+        "name": "agent.catalog",
+        "title": "List agent models and commands",
+        "description": "The models and slash commands the agent's own tool offers, asked of it.",
+        "personOnly": true,
+        "target": "main",
+        "scope": "app",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "provider": {
+              "type": "string",
+              "enum": [
+                "codex",
+                "claude",
+                "acp"
+              ]
+            },
+            "command": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "provider"
+          ]
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "agent.edit",
+        "title": "Edit and resend",
+        "description": "Rewind the thread to before one of its messages and send the edited text in its place.",
+        "mutates": true,
+        "personOnly": true,
+        "target": "main",
+        "scope": "app",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "index": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "index",
+            "message"
+          ]
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "agent.revertFile",
+        "title": "Revert agent file",
+        "description": "Put back one file as it was before the agent changed it.",
+        "mutates": true,
+        "personOnly": true,
+        "target": "main",
+        "scope": "app",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "snapshot": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "snapshot"
+          ]
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "agent.revokeRule",
+        "title": "Stop allowing in thread",
+        "description": "Withdraw an “allow for this thread” rule: the agent asks again.",
+        "mutates": true,
+        "personOnly": true,
+        "target": "main",
+        "scope": "app",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "rule": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "rule"
+          ]
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
         "name": "agent.context",
         "title": "Tell agent the view",
         "description": "The window's view or selection changed: the thread's context takes it at this revision.",

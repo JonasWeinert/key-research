@@ -304,6 +304,7 @@ impl Store {
             .join("transcripts")
             .join(format!("{id}.jsonl"));
         no_symlink(&path)?;
+        self.remove_snapshots(id)?;
         match std::fs::remove_file(&path) {
             Ok(()) => Ok(()),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
