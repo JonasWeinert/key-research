@@ -122,6 +122,8 @@ pub(crate) fn run_snapshot(store: &Store, options: &ImportOptions, mode: Mode, s
         item_changes: HashMap::new(),
         note_changes: HashMap::new(),
         collection_changes: HashMap::new(),
+        resolutions: resolutions(&state),
+        resolved: Vec::new(),
     };
     let tracked_items = state.all("item")?;
     let tracked_notes = state.all("note")?;
@@ -149,10 +151,45 @@ pub(crate) fn run_snapshot(store: &Store, options: &ImportOptions, mode: Mode, s
     state.save("note", &run.note_changes)?;
     state.save("collection", &run.collection_changes)?;
     state.set_meta("lastRun", &key_store::now_ms().to_string())?;
+    if !run.resolved.is_empty() {
+        let mut left = run.resolutions.clone();
+        for (key, name) in &run.resolved {
+            if let Some(names) = left.get_mut(key) {
+                names.remove(name);
+            }
+        }
+        left.retain(|_, names| !names.is_empty());
+        state.set_meta("resolutions", &serde_json::to_string(&left).map_err(|e| e.to_string())?)?;
+    }
     run.report.conflict_count = run.report.conflict_count.max(run.report.conflicts.len());
     let report = run.report;
     state.set_meta("report", &serde_json::to_string(&report).map_err(|e| e.to_string())?)?;
     Ok(report)
+}
+
+/// How the person settled conflicts (through the kernel's `kernel.sync.conflicts`): item key →
+/// value name ("f:title", "creators", …) → "zotero" (take Zotero's value) or "key" (keep
+/// Key's and, while writing back, send it). The next sync applies and forgets each one.
+pub type Resolutions = std::collections::BTreeMap<String, std::collections::BTreeMap<String, String>>;
+
+fn resolutions(state: &State) -> Resolutions {
+    state.meta("resolutions").and_then(|r| serde_json::from_str(&r).ok()).unwrap_or_default()
+}
+
+/// Records how conflicts were settled; the next sync applies them.
+pub fn resolve(store: &Store, choices: &[(String, String, String)]) -> Result<usize> {
+    let state = State::open(store.root())?;
+    let mut all = resolutions(&state);
+    let mut count = 0;
+    for (key, name, choice) in choices {
+        if choice != "zotero" && choice != "key" {
+            return Err(format!("Unknown choice “{choice}”: use zotero or key."));
+        }
+        all.entry(key.clone()).or_default().insert(name.clone(), choice.clone());
+        count += 1;
+    }
+    state.set_meta("resolutions", &serde_json::to_string(&all).map_err(|e| e.to_string())?)?;
+    Ok(count)
 }
 
 /// The options of the last import or sync, and the file stamp it read.
@@ -210,6 +247,9 @@ struct Run<'a> {
     item_changes: HashMap<String, Option<Tracked>>,
     note_changes: HashMap<String, Option<Tracked>>,
     collection_changes: HashMap<String, Option<Tracked>>,
+    /// Conflicts the person settled, and those applied this run.
+    resolutions: Resolutions,
+    resolved: Vec<(String, String)>,
 }
 
 impl Run<'_> {
@@ -248,7 +288,15 @@ impl Run<'_> {
     fn conflict(&mut self, title: &str, what: &str, detail: String) {
         self.report.conflict_count += 1;
         if self.report.conflicts.len() < MAX_REPORTED_CONFLICTS {
-            self.report.conflicts.push(Conflict { title: title.to_string(), what: what.to_string(), detail });
+            self.report.conflicts.push(Conflict { title: title.to_string(), what: what.to_string(), detail, ..Default::default() });
+        }
+    }
+
+    /// A value changed on both sides: the person may settle it later (`resolve`).
+    fn value_conflict(&mut self, title: &str, what: &str, detail: String, key: &str, name: &str) {
+        self.report.conflict_count += 1;
+        if self.report.conflicts.len() < MAX_REPORTED_CONFLICTS {
+            self.report.conflicts.push(Conflict { title: title.to_string(), what: what.to_string(), detail, key: Some(key.to_string()), name: Some(name.to_string()) });
         }
     }
 
@@ -458,7 +506,8 @@ impl Run<'_> {
                     before.sort_unstable();
                     b["w"].as_i64() == since && b["u"].as_i64().is_some_and(|at| changed_at.get(id.as_str()) == Some(&at)) && keys == before
                 });
-            if !restore && quiet_in_key && !known.is_some_and(is_unlinked) && base.is_some_and(|b| b["z"] == Json::Object(z.clone())) {
+            let settled = self.resolutions.contains_key(&item.key);
+            if !restore && !settled && quiet_in_key && !known.is_some_and(is_unlinked) && base.is_some_and(|b| b["z"] == Json::Object(z.clone())) {
                 self.report.unchanged += 1;
                 self.source_of.insert(item.id, id);
                 continue;
@@ -691,6 +740,30 @@ impl Run<'_> {
                     push.values.push((name.clone(), kv.clone()));
                 }
             }
+            // The person settled a conflict on this value: Zotero's value comes in, or Key's
+            // stays (and goes to Zotero while writing back).
+            let settled = self.resolutions.get(item_key).and_then(|names| names.get(name.as_str())).cloned();
+            if let Some(choice) = settled {
+                self.resolved.push((item_key.to_string(), name.clone()));
+                if choice == "zotero" {
+                    if !same(zv, kv) {
+                        if let Some(field) = name.strip_prefix("f:") {
+                            patch.insert(field.to_string(), zv.clone());
+                        } else if let Some(property) = name.strip_prefix("p:") {
+                            properties.insert(property.to_string(), zv.clone());
+                        } else {
+                            patch.insert(name.clone(), zv.clone());
+                        }
+                    }
+                } else if self.pusher.is_some() && !same(zv, kv) && current.trashed_at.is_none() {
+                    if name == "creators" {
+                        push.creators = Some(current.creators.clone());
+                    } else if crate::write::pushable(name) && !push.values.iter().any(|(n, _)| n == name) {
+                        push.values.push((name.clone(), kv.clone()));
+                    }
+                }
+                continue;
+            }
             // Did Zotero change it since the last run, and did Key?
             let decision = match (bz, bk) {
                 (Some(bz), Some(bk)) => {
@@ -724,7 +797,8 @@ impl Run<'_> {
                 }
                 Decision::Conflict => {
                     let label = name.trim_start_matches("f:").trim_start_matches("p:");
-                    self.conflict(&title, label, format!("Kept Key’s value; Zotero now has {}.", short(zv)));
+                    let label = label.to_string();
+                    self.value_conflict(&title, &label, format!("Kept Key’s value; Zotero now has {}.", short(zv)), item_key, name);
                 }
             }
         }

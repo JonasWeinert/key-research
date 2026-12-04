@@ -128,6 +128,46 @@ pub(crate) fn op(record: &Record, push: &Push) -> Json {
     op
 }
 
+/// One item's change for the Zotero Web API (`PATCH …/items/<key>`): only the fields that
+/// changed, under the names the item's type has. The API sends every field an item's type
+/// has (empty ones as ""), so a value with no such field is skipped here and reported, as the
+/// plugin does. Tags and collections go as whole lists. Returns the body and the skipped names.
+pub(crate) fn web_patch(record: &Record, push: &Push) -> (Json, Vec<String>) {
+    let mut body = serde_json::Map::new();
+    let mut skipped = Vec::new();
+    for (name, value) in &push.values {
+        match zotero_names(name).into_iter().find(|n| record.fields.contains_key(n)) {
+            Some(field) => {
+                body.insert(field, Json::String(text(value)));
+            }
+            None => skipped.push(name.clone()),
+        }
+    }
+    if let Some(creators) = &push.creators {
+        body.insert("creators".into(), Json::from(creators.iter().filter_map(|c| creator(record, c)).collect::<Vec<_>>()));
+    }
+    let lower = |s: &String| s.to_lowercase();
+    if !push.add_tags.is_empty() || !push.remove_tags.is_empty() {
+        let mut tags: Vec<String> = record.tags.iter().filter(|t| !push.remove_tags.iter().any(|r| lower(r) == lower(t))).cloned().collect();
+        for tag in &push.add_tags {
+            if !tags.iter().any(|t| lower(t) == lower(tag)) {
+                tags.push(tag.clone());
+            }
+        }
+        body.insert("tags".into(), Json::from(tags.into_iter().map(|tag| json!({"tag": tag})).collect::<Vec<_>>()));
+    }
+    if !push.add_collections.is_empty() || !push.remove_collections.is_empty() {
+        let mut collections: Vec<String> = record.collections.iter().filter(|c| !push.remove_collections.contains(c)).cloned().collect();
+        for key in &push.add_collections {
+            if !collections.contains(key) {
+                collections.push(key.clone());
+            }
+        }
+        body.insert("collections".into(), Json::from(collections));
+    }
+    (Json::Object(body), skipped)
+}
+
 /// A creator as Zotero writes it. One the item already has (same name and role as Key
 /// reads them) goes back exactly as it was, so roles Key folds into "author" survive.
 fn creator(record: &Record, creator: &Creator) -> Option<Json> {
@@ -195,5 +235,26 @@ mod tests {
         assert_eq!(op["creators"][0], json!({"creatorType": "contributor", "firstName": "Ada", "lastName": "Byron"}));
         assert_eq!(op["creators"][1], json!({"creatorType": "bookAuthor", "name": "WHO"}));
         assert_eq!(op["addTags"], json!(["new"]));
+    }
+
+    #[test]
+    fn builds_a_web_api_patch_with_the_fields_the_type_has() {
+        let record: Record = serde_json::from_value(json!({
+            "key": "ITEM1", "stamp": "7", "itemType": "bookSection",
+            "fields": {"title": "Old", "bookTitle": "A Volume", "date": "", "callNumber": ""},
+            "tags": ["keep", "drop"], "collections": ["C1"]
+        }))
+        .unwrap();
+        let push = Push {
+            key: "ITEM1".into(),
+            values: vec![("f:containerTitle".into(), json!("New")), ("f:doi".into(), json!("10.1/x")), ("p:Call number".into(), json!("QA1"))],
+            add_tags: vec!["new".into()],
+            remove_tags: vec!["Drop".into()],
+            add_collections: vec!["C2".into()],
+            ..Default::default()
+        };
+        let (body, skipped) = web_patch(&record, &push);
+        assert_eq!(body, json!({"bookTitle": "New", "callNumber": "QA1", "tags": [{"tag": "keep"}, {"tag": "new"}], "collections": ["C1", "C2"]}));
+        assert_eq!(skipped, vec!["f:doi".to_string()]);
     }
 }

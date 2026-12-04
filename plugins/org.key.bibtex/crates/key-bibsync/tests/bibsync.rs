@@ -422,3 +422,56 @@ fn a_large_file_stays_fast() {
     assert_eq!(b.text(), text.replace("  doi = {10.1000/1234},\n  keywords = {one, two},\n", "  doi = {10.1000/1234},\n  keywords = {one, two},\n  volume = {7},\n"));
     assert!(synced.as_secs_f64() < 10.0 && idle.as_millis() < 200, "sync {synced:?}, idle {idle:?}");
 }
+
+/// The names of the collections a source is in.
+fn groups_of(b: &Bench, title: &str) -> Vec<String> {
+    let all = b.store.collections().unwrap();
+    let mut names: Vec<String> = b.source(title).collections.iter().filter_map(|id| all.iter().find(|c| &c.id == id).map(|c| c.name.clone())).collect();
+    names.sort();
+    names
+}
+
+#[test]
+fn group_membership_syncs_both_ways_after_the_link() {
+    let b = bench(JABREF.as_bytes());
+    b.link(None, Options::default());
+    assert_eq!(groups_of(&b, "Zur Elektrodynamik"), ["Relativity"]);
+    // JabRef puts the TeXbook in Relativity too and takes Einstein out of it.
+    let edited = JABREF.replace("  groups    = {Computing},", "  groups    = {Computing, Relativity},").replace("  groups    = {Relativity},\n", "");
+    b.write(&edited);
+    b.sync();
+    assert_eq!(groups_of(&b, "The TeXbook"), ["Computing", "Relativity"]);
+    assert!(groups_of(&b, "Zur Elektrodynamik").is_empty());
+    // Key puts Einstein in Computing and takes the TeXbook out of Relativity: the fields follow.
+    let all = b.store.collections().unwrap();
+    let id = |name: &str| all.iter().find(|c| c.name == name).unwrap().id.clone();
+    b.store.set_membership(&id("Computing"), &[b.source("Zur Elektrodynamik").id], true).unwrap();
+    b.store.set_membership(&id("Relativity"), &[b.source("The TeXbook").id], false).unwrap();
+    assert_eq!(b.sync().written, 2);
+    assert_only(
+        &edited,
+        &b.text(),
+        &[
+            ("  timestamp = {2020-01-01},\n", "  timestamp = {2020-01-01},\n  groups    = {Computing},\n"),
+            ("{Computing, Relativity}", "{Computing}"),
+        ],
+    );
+    assert_eq!(counts(&b.sync()), (0, 0, 0, 0, 0, 0));
+    assert_eq!(groups_of(&b, "Zur Elektrodynamik"), ["Computing"]);
+    assert_eq!(groups_of(&b, "The TeXbook"), ["Computing"]);
+}
+
+#[test]
+fn bibdesk_static_groups_come_in_and_follow_the_file() {
+    let b = bench(BIBDESK.as_bytes());
+    b.link(None, Options::default());
+    assert_eq!(groups_of(&b, "The Nature of the Chemical Bond"), ["Chemistry"]);
+    assert_eq!(groups_of(&b, "Traité de radioactivité"), ["Chemistry"]);
+    // BibDesk takes Curie out of the group; Key never rewrites the static groups block.
+    let edited = BIBDESK.replace("Pauling:1931aa,Curie:1910aa", "Pauling:1931aa");
+    b.write(&edited);
+    b.sync();
+    assert!(groups_of(&b, "Traité de radioactivité").is_empty());
+    assert_eq!(groups_of(&b, "The Nature of the Chemical Bond"), ["Chemistry"]);
+    assert_eq!(b.text(), edited);
+}

@@ -40,6 +40,10 @@
       "seam": "kernel.secrets"
     },
     {
+      "prefix": "sync.conflicts.",
+      "seam": "kernel.sync.conflicts"
+    },
+    {
       "prefix": "kernel.",
       "seam": "kernel.plugins"
     },

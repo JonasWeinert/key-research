@@ -36,10 +36,10 @@ export function choiceOf(options?: ZoteroOptions | null): Choice {
 }
 
 /** Why the primary button is off, or null when it can go. */
-export function blocker(mode: Mode, choice: Choice, connection?: ZoteroConnection | null): string | null {
+export function blocker(mode: Mode, choice: Choice, connection?: ZoteroConnection | null, route: "plugin" | "webApi" = "plugin"): string | null {
   if (choice.scope === "collections" && choice.collections.size === 0) return "Choose at least one collection";
   if (choice.scope === "papers" && choice.papers.size === 0) return "Choose at least one paper";
-  if (mode === "sync" && connection !== "ok") return "Zotero needs the Key Sync plugin";
+  if (mode === "sync" && connection !== "ok") return route === "webApi" ? "Add a Zotero API key that zotero.org accepts" : "Zotero needs the Key Sync plugin";
   return null;
 }
 

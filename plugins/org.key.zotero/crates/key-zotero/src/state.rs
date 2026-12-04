@@ -29,7 +29,8 @@ impl State {
              CREATE TABLE IF NOT EXISTS tracked(
                kind TEXT NOT NULL, key TEXT NOT NULL, id TEXT, base TEXT NOT NULL,
                trashed_by_sync INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(kind, key));
-             CREATE TABLE IF NOT EXISTS plugin_items(key TEXT PRIMARY KEY, record TEXT NOT NULL);",
+             CREATE TABLE IF NOT EXISTS plugin_items(key TEXT PRIMARY KEY, record TEXT NOT NULL);
+             CREATE TABLE IF NOT EXISTS web_items(key TEXT PRIMARY KEY, parent TEXT, version INTEGER NOT NULL, data TEXT NOT NULL);",
         )
         .map_err(|e| e.to_string())?;
         Ok(State { db })
@@ -74,6 +75,38 @@ impl State {
                 upsert.execute(params![key, record]).map_err(|e| e.to_string())?;
             }
             let mut delete = tx.prepare("DELETE FROM plugin_items WHERE key = ?1").map_err(|e| e.to_string())?;
+            for key in removes {
+                delete.execute(params![key]).map_err(|e| e.to_string())?;
+            }
+        }
+        tx.commit().map_err(|e| e.to_string())
+    }
+
+    /// The Zotero Web API's objects as last fetched, flat (children name their parent):
+    /// key → (parent, version, data JSON).
+    pub fn web_items(&self) -> Result<std::collections::BTreeMap<String, (Option<String>, i64, String)>> {
+        let mut statement = self.db.prepare("SELECT key, parent, version, data FROM web_items").map_err(|e| e.to_string())?;
+        statement
+            .query_map([], |r| Ok((r.get::<_, String>(0)?, (r.get::<_, Option<String>>(1)?, r.get::<_, i64>(2)?, r.get::<_, String>(3)?))))
+            .map_err(|e| e.to_string())?
+            .collect::<std::result::Result<_, _>>()
+            .map_err(|e| e.to_string())
+    }
+
+    /// Writes fetched Web API objects and removes gone ones in one transaction; `replace` starts over.
+    pub fn save_web_items(&mut self, upserts: &[(String, Option<String>, i64, String)], removes: &[String], replace: bool) -> Result<()> {
+        let tx = self.db.transaction().map_err(|e| e.to_string())?;
+        if replace {
+            tx.execute("DELETE FROM web_items", []).map_err(|e| e.to_string())?;
+        }
+        {
+            let mut upsert = tx
+                .prepare("INSERT INTO web_items(key, parent, version, data) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(key) DO UPDATE SET parent = excluded.parent, version = excluded.version, data = excluded.data")
+                .map_err(|e| e.to_string())?;
+            for (key, parent, version, data) in upserts {
+                upsert.execute(params![key, parent, version, data]).map_err(|e| e.to_string())?;
+            }
+            let mut delete = tx.prepare("DELETE FROM web_items WHERE key = ?1").map_err(|e| e.to_string())?;
             for key in removes {
                 delete.execute(params![key]).map_err(|e| e.to_string())?;
             }

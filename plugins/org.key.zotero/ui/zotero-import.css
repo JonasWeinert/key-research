@@ -542,3 +542,38 @@
   font-size: var(--kx-font-size-small);
   line-height: 1.45;
 }
+
+/* How Key reaches Zotero: the Key Sync plugin or the Web API (one at a time). */
+.kx-zotero-route {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.kx-zotero-route label {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 8px 12px;
+  border-radius: var(--kx-radius-md);
+  background: var(--kx-bg-raised);
+  box-shadow: inset 0 0 0 1px var(--kx-line);
+}
+.kx-zotero-route label:has(input:checked) {
+  background: var(--kx-accent-soft);
+  box-shadow: inset 0 0 0 1px var(--kx-accent);
+}
+.kx-zotero-route span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.kx-zotero-route small {
+  color: var(--kx-text-3);
+  font-size: var(--kx-font-size-small);
+}
+.kx-zotero-settle {
+  display: inline-flex;
+  gap: 6px;
+  margin-left: 8px;
+}

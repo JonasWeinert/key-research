@@ -205,6 +205,8 @@ export const MANAGER_ROUTES: Record<string, string> = {
   "library.zotero.location": "store_zotero_location", "library.zotero.status": "store_zotero_status", "library.zotero.progress": "store_zotero_progress",
   "library.zotero.sync": "store_zotero_sync", "library.zotero.probe": "store_zotero_plugin_probe", "library.zotero.configure": "store_zotero_plugin_configure",
   "library.zotero.pluginSync": "store_zotero_plugin_sync", "library.zotero.pluginStatus": "store_zotero_plugin_status",
+  "library.zotero.webApi.probe": "store_zotero_web_probe", "library.zotero.webApi.configure": "store_zotero_web_configure", "library.zotero.webApi.status": "store_zotero_web_status",
+  "library.zotero.route": "store_zotero_route", "library.zotero.resolveConflicts": "store_zotero_resolve",
   "library.endnote.libraries": "store_endnote_libraries", "library.endnote.preview": "store_endnote_preview", "library.endnote.import": "store_endnote_import",
   "library.endnote.configure": "store_endnote_configure", "library.endnote.status": "store_endnote_status", "library.endnote.progress": "store_endnote_progress",
   "library.endnote.sync": "store_endnote_sync", "library.bibFile.list": "store_bib_links", "library.bibFile.link": "store_bib_link",

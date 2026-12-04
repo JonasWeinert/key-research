@@ -7,6 +7,7 @@
 pub mod audit;
 pub mod bus;
 pub mod caller;
+pub mod conflicts;
 pub mod facts;
 pub mod fonts;
 pub mod hooks;
@@ -156,6 +157,8 @@ pub struct Kernel {
     pub hooks: Hooks,
     /// Plugins' settings values (K2's per-plugin store in the kernel).
     pub settings: plugin_settings::SettingsStore,
+    /// `kernel.sync.conflicts`: the syncing plugins' open conflicts and the person's choices.
+    pub conflicts: conflicts::Conflicts,
     /// Lifecycle changes become facts once start-up is over.
     started: bool,
     /// Font packages installed with their plugins (fonts.rs), verified and stored.
@@ -219,6 +222,7 @@ impl Kernel {
             .unwrap_or_default();
         let workspace_grants = workspaces::WorkspaceGrants::open(choices_path.as_ref().and_then(|p| p.parent()).map(|d| d.join("workspace-grants.json")));
         let settings = choices_path.as_ref().and_then(|p| p.parent()).map_or_else(plugin_settings::SettingsStore::memory, |d| plugin_settings::SettingsStore::open(d.join("plugin-settings.json")));
+        let conflicts = choices_path.as_ref().and_then(|p| p.parent()).map_or_else(conflicts::Conflicts::memory, |d| conflicts::Conflicts::open(d.join("sync-conflicts.json")));
         let mut kernel = Kernel {
             registry,
             register: Register::new(),
@@ -238,6 +242,7 @@ impl Kernel {
             bus,
             hooks: Hooks::new(),
             settings,
+            conflicts,
             started: false,
             fonts: Vec::new(),
             system_fonts: std::sync::OnceLock::new(),

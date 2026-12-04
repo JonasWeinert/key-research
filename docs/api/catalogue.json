@@ -31825,6 +31825,276 @@
       "title": "Zotero sync status"
     },
     {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Whether zotero.org accepts the API key Key keeps in its secret store, and the libraries it may read (your own and your groups), with whether it may write to each. The key itself is never sent or answered.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "library.zotero.webApi.probe",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "baseUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Check the Zotero Web API key"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Choose the Zotero Web API as this workspace's sync route (the Key Sync plugin's sync is turned off; items already linked stay linked by their Zotero keys) and change its settings: library, scope options, paused, sending changes back (writeBack, writeBackAll) or remove. What is left out stays as it is.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "library.zotero.webApi.configure",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "baseUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "library": {
+            "properties": {
+              "editable": {
+                "type": "boolean"
+              },
+              "id": {
+                "type": "integer"
+              },
+              "kind": {
+                "enum": [
+                  "user",
+                  "group"
+                ]
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "options": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "paused": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "remove": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "userID": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "username": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "writeBack": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "writeBackAll": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {},
+      "target": "desktop",
+      "title": "Set up Zotero Web API sync"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "The Web API sync: whether it is set up or paused, the library, the version read up to, waits zotero.org asked for, whether a key is set, and its last outcome.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "library.zotero.webApi.status",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {},
+      "target": "desktop",
+      "title": "Zotero Web API sync status"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Which route keeps this workspace in sync with Zotero: webApi, plugin or null.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "library.zotero.route",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Zotero sync route"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Settle values changed in both Key and Zotero: for each, the Zotero item key, the value's name (as the conflict lists it) and the choice: zotero (take Zotero's value) or key (keep Key's and, while sending changes back, send it). The next sync applies them.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "library.zotero.resolveConflicts",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "choices": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "choice": {
+                  "enum": [
+                    "zotero",
+                    "key"
+                  ]
+                },
+                "key": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key",
+                "name",
+                "choice"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "choices",
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Settle Zotero sync conflicts"
+    },
+    {
       "description": "What this host does: its engines and the files they open, and the actions that work on a kind of document (or on `doc`'s), with how many engine commands it has (engine.commands lists them).",
       "kinds": [
         "docx",
@@ -49938,6 +50208,157 @@
       "target": "main"
     },
     {
+      "name": "agent.catalog",
+      "title": "List agent models and commands",
+      "description": "The models and slash commands the agent's own tool offers, asked of it.",
+      "personOnly": true,
+      "scope": "app",
+      "params": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": [
+              "codex",
+              "claude",
+              "acp"
+            ]
+          },
+          "command": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "provider"
+        ]
+      },
+      "result": {
+        "type": "object"
+      },
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "contexts": [
+        "workspace"
+      ],
+      "target": "main"
+    },
+    {
+      "name": "agent.edit",
+      "title": "Edit and resend",
+      "description": "Rewind the thread to before one of its messages and send the edited text in its place.",
+      "mutates": true,
+      "personOnly": true,
+      "scope": "app",
+      "params": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "index": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "index",
+          "message"
+        ]
+      },
+      "result": {
+        "type": "object"
+      },
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "contexts": [
+        "workspace"
+      ],
+      "target": "main"
+    },
+    {
+      "name": "agent.revertFile",
+      "title": "Revert agent file",
+      "description": "Put back one file as it was before the agent changed it.",
+      "mutates": true,
+      "personOnly": true,
+      "scope": "app",
+      "params": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "snapshot": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "snapshot"
+        ]
+      },
+      "result": {
+        "type": "object"
+      },
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "contexts": [
+        "workspace"
+      ],
+      "target": "main"
+    },
+    {
+      "name": "agent.revokeRule",
+      "title": "Stop allowing in thread",
+      "description": "Withdraw an “allow for this thread” rule: the agent asks again.",
+      "mutates": true,
+      "personOnly": true,
+      "scope": "app",
+      "params": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "rule": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "rule"
+        ]
+      },
+      "result": {
+        "type": "object"
+      },
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "contexts": [
+        "workspace"
+      ],
+      "target": "main"
+    },
+    {
       "name": "agent.context",
       "title": "Tell agent the view",
       "description": "The window's view or selection changed: the thread's context takes it at this revision.",
@@ -52213,6 +52634,86 @@
         "required": [
           "synced"
         ]
+      },
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "contexts": [
+        "workspace"
+      ],
+      "target": "main"
+    },
+    {
+      "name": "library.zotero.conflicts",
+      "title": "List Zotero sync conflicts",
+      "description": "The Zotero sync's open conflicts in this workspace, from Key's one list of sync conflicts (kernel.sync.conflicts): each with its id, what it concerns, and the choices that settle it (zotero, key; none when it can only be dismissed).",
+      "mutates": false,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "contexts": [
+        "workspace"
+      ],
+      "target": "main"
+    },
+    {
+      "name": "library.zotero.settleConflict",
+      "title": "Settle a Zotero sync conflict",
+      "description": "Settle one open Zotero sync conflict: zotero takes Zotero's value, key keeps Key's (and sends it while sending changes back), dismiss only clears it from the list. A sync runs at once to apply it.",
+      "mutates": true,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "choice": {
+            "enum": [
+              "zotero",
+              "key",
+              "dismiss"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "choice",
+          "id",
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
       },
       "destructive": false,
       "kinds": [

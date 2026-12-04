@@ -1,11 +1,16 @@
-// Settings → Zotero: import, and the sync through the Key Sync plugin with a
-// quiet status (last synced, "Zotero is not running"), pause, change and stop.
+// Settings → Zotero: import, and the sync through the Key Sync plugin or the Zotero Web API
+// (one at a time, chosen here or in the sheet) with a quiet status (last synced, "Zotero is not
+// running"), pause, change and stop, and the open conflicts to settle (kernel.sync.conflicts).
 import { useEffect, useState } from "react";
 import { libraryAction } from "../../../apps/key-office/apps/key/src/renderer/actions-library";
 import { bridge, type AppInfo, type AppSettings, type Invoke, type WorkspaceSummary, type ZoteroOptions, type ZoteroStatus, type ZoteroSyncStatus } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 import { Group, Row } from "../../../apps/key-office/apps/key/src/renderer/Settings";
 import { Conflicts } from "./ZoteroImport";
 import { syncLine, type Mode } from "./zotero-sheet-model";
+import { webStatus, type Route, type WebStatus } from "./zotero-web-api";
+
+/** An open conflict in Key's one list (kernel.sync.conflicts), as `library.zotero.conflicts` lists it. */
+interface OpenConflict { id: string; title: string; what: string; detail: string; choices: string[] }
 
 import { zoteroWorkspaceOf } from "./zotero-workspace";
 import { shellUi } from "../../../apps/key-office/apps/key/src/renderer/actions-shell";
@@ -32,17 +37,26 @@ export function ZoteroSettings({
 }) {
   const workspace = target ?? zoteroWorkspaceOf(workspaces);
   const [status, setStatus] = useState<ZoteroStatus>();
-  const [sync, setSync] = useState<ZoteroSyncStatus>();
+  const [plugin, setPlugin] = useState<ZoteroSyncStatus>();
+  const [web, setWeb] = useState<WebStatus>();
+  const [open, setOpen] = useState<OpenConflict[]>([]);
+  const route: Route = web?.configured ? "webApi" : "plugin";
+  // What the settings show: the route in use.
+  const sync: ZoteroSyncStatus | undefined = route === "webApi" && web ? ({ ...web, libraryName: web.library?.name ?? null } as unknown as ZoteroSyncStatus) : plugin;
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(Date.now());
   const load = async () => {
     if (!workspace) return;
-    const [s, p] = await Promise.all([
+    const [s, p, w, c] = await Promise.all([
       (libraryAction("library.zotero.status", { workspaceId: workspace.id }) as Promise<ZoteroStatus>).catch(() => undefined),
       (libraryAction("library.zotero.pluginStatus", { workspaceId: workspace.id }) as Promise<ZoteroSyncStatus>).catch(() => undefined),
+      webStatus(workspace.id),
+      (libraryAction("library.zotero.conflicts", { workspaceId: workspace.id }) as Promise<{ conflicts: OpenConflict[] }>).catch(() => ({ conflicts: [] })),
     ]);
     setStatus(s);
-    setSync(p);
+    setPlugin(p);
+    setWeb(w);
+    setOpen(c.conflicts ?? []);
     setNow(Date.now());
   };
   useEffect(() => {
@@ -69,7 +83,19 @@ export function ZoteroSettings({
       setBusy(false);
     }
   };
-  const configure = (args: Record<string, unknown>) => libraryAction("library.zotero.configure", { workspaceId: workspace!.id, ...(args) });
+  const configure = (args: Record<string, unknown>) => libraryAction(route === "webApi" ? "library.zotero.webApi.configure" : "library.zotero.configure", { workspaceId: workspace!.id, ...(args) });
+  /** Switches the route. The Web API needs a key and a library: without them the sheet asks. */
+  const switchRoute = (next: Route) =>
+    act(async () => {
+      const options = sync?.options ?? null;
+      if (next === "plugin") await libraryAction("library.zotero.configure", { workspaceId: workspace!.id, ...(options ? { options } : {}), paused: false });
+      else {
+        const status = (await libraryAction("library.zotero.webApi.configure", { workspaceId: workspace!.id, ...(options ? { options } : {}), paused: false })) as WebStatus;
+        if (!status.library || !status.hasKey) onOpen("sync", options);
+      }
+      await shellUi.zoteroPlugin("wake").catch(() => {});
+    });
+  const settle = (id: string, choice: string) => act(() => libraryAction("library.zotero.settleConflict", { workspaceId: workspace!.id, id, choice }));
   // Through main, so the status bar shows the sync running as it does for the scheduled ones.
   const syncNow = () => act(() => ("zoteroPlugin" in bridge() ? shellUi.zoteroPlugin("wake") : libraryAction("library.zotero.pluginSync", { workspaceId: workspace!.id, force: true })));
 
@@ -136,6 +162,22 @@ export function ZoteroSettings({
       </Row>
       {configured && (
         <Row
+          label="Reach Zotero through"
+          help="zotero.plugin"
+          detail={
+            route === "webApi"
+              ? `zotero.org${web?.username ? ` as ${web.username}` : ""}${web?.hasKey ? "" : ". Add the API key in Settings › Services."}`
+              : "The Key Sync plugin in Zotero on this Mac."
+          }
+        >
+          <select className="kx-settings-select" aria-label="How Key reaches Zotero" disabled={busy} value={route} onChange={(e) => void switchRoute(e.target.value as Route)}>
+            <option value="plugin">Key Sync plugin</option>
+            <option value="webApi">Zotero Web API</option>
+          </select>
+        </Row>
+      )}
+      {configured && (
+        <Row
           label="Send changes back to Zotero"
           help="zotero.write-back"
           detail={
@@ -144,7 +186,7 @@ export function ZoteroSettings({
               : sync!.writeBack === "plugin"
                 ? "Waiting for Zotero: update the Key Sync plugin there (Change… offers it), or allow changes in Zotero → Settings → Key Sync."
                 : sync!.writeBack === "read-only"
-                  ? "Zotero does not let this library be changed."
+                  ? route === "webApi" ? "The API key or the group does not allow changes to this library." : "Zotero does not let this library be changed."
                   : sync!.pushPending
                     ? "On. Some changes are still waiting to be sent."
                     : "On, for items both apps have, from the moment you turned this on."
@@ -208,7 +250,37 @@ export function ZoteroSettings({
           <input type="checkbox" className="kx-switch" aria-label="Follow Zotero’s database" checked={settings.zoteroSync} onChange={(e) => onSettings({ zoteroSync: e.target.checked })} />
         </Row>
       )}
-      {!!(sync?.report?.conflictCount || report?.conflictCount) && (
+      {open.length > 0 && (
+        <div className="kx-settings-row kx-settings-row-wide">
+          <details className="kx-zotero-conflicts" open>
+            <summary>{open.length === 1 ? "1 value was changed in both apps" : `${open.length.toLocaleString()} values were changed in both apps`}</summary>
+            <ul>
+              {open.map((c) => (
+                <li key={c.id}>
+                  <strong>{c.title || "Untitled"}</strong> · {c.what}
+                  <small>{c.detail}</small>
+                  <span className="kx-zotero-settle">
+                    {c.choices.includes("zotero") && (
+                      <button className="kx-settings-button" disabled={busy} onClick={() => void settle(c.id, "zotero")}>
+                        Use Zotero’s
+                      </button>
+                    )}
+                    {c.choices.includes("key") && (
+                      <button className="kx-settings-button" disabled={busy} onClick={() => void settle(c.id, "key")}>
+                        Keep Key’s
+                      </button>
+                    )}
+                    <button className="kx-settings-button" disabled={busy} onClick={() => void settle(c.id, "dismiss")}>
+                      Dismiss
+                    </button>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        </div>
+      )}
+      {!open.length && !!(sync?.report?.conflictCount || report?.conflictCount) && (
         <div className="kx-settings-row kx-settings-row-wide">
           <Conflicts report={(sync?.report?.conflictCount ? sync.report : report)!} />
         </div>

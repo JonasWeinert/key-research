@@ -37,6 +37,7 @@ pub const SEALED_ACTIONS: &[(&str, &str)] = &[
     ("history.", "kernel.history"),
     ("scheduler.", "kernel.scheduler"),
     ("secrets.", "kernel.secrets"),
+    ("sync.conflicts.", "kernel.sync.conflicts"),
     ("kernel.", "kernel.plugins"),
     ("audit.", "kernel.audit"),
     ("os.dialog.", "os.dialogs"),

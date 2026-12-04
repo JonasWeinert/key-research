@@ -237,6 +237,7 @@ pub fn parse_spans(text: &str, progress: &dyn Fn(usize, usize)) -> (Vec<RawEntry
             if close == b'}' {
                 if let Ok(body) = lexer.braced() {
                     read_jabref_groups(body, &mut groups);
+                    read_bibdesk_groups(body, &mut groups);
                 }
             } else {
                 lexer.recover();
@@ -354,6 +355,38 @@ fn read_jabref_groups(body: &str, groups: &mut HashMap<String, Vec<String>>) {
         path.truncate(level - 1);
         path.push(name.clone());
         groups.insert(name, path.clone());
+    }
+}
+
+/// Where `groups` keeps a BibDesk static group's members: under this prefix and the
+/// lowercased citation key, the names of the groups the entry is in (a NUL never starts a
+/// JabRef group name).
+pub const BIBDESK_MEMBER: &str = "\0bibdesk:";
+
+/// BibDesk keeps static groups in `@comment{BibDesk Static Groups{<plist>}}`: an array of
+/// dicts, each with a `group name` and its members' `keys`, comma separated.
+fn read_bibdesk_groups(body: &str, groups: &mut HashMap<String, Vec<String>>) {
+    let Some(rest) = body.trim_start().strip_prefix("BibDesk Static Groups") else { return };
+    let unescape = |s: &str| s.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'").replace("&amp;", "&");
+    let after = |text: &str, key: &str| -> Option<String> {
+        let at = text.find(&format!("<key>{key}</key>"))?;
+        let text = &text[at..];
+        let start = text.find("<string>")? + "<string>".len();
+        let end = text[start..].find("</string>")? + start;
+        Some(unescape(text[start..end].trim()))
+    };
+    for dict in rest.split("<dict>").skip(1) {
+        let dict = dict.split("</dict>").next().unwrap_or("");
+        let (Some(name), Some(keys)) = (after(dict, "group name"), after(dict, "keys")) else { continue };
+        if name.is_empty() {
+            continue;
+        }
+        for key in keys.split(',').map(str::trim).filter(|k| !k.is_empty()) {
+            let names = groups.entry(format!("{BIBDESK_MEMBER}{}", key.to_lowercase())).or_default();
+            if !names.contains(&name) {
+                names.push(name.clone());
+            }
+        }
     }
 }
 
@@ -620,6 +653,15 @@ pub fn map_entry(entry: &RawEntry, groups: &HashMap<String, Vec<String>>) -> Rec
     if let Some(value) = decoded("groups") {
         for name in value.split(',').map(str::trim).filter(|n| !n.is_empty()) {
             record.groups.push(groups.get(name).cloned().unwrap_or_else(|| vec![name.to_string()]));
+        }
+    }
+    // BibDesk static groups list their members by key (one level, no tree).
+    if let Some(names) = groups.get(&format!("{BIBDESK_MEMBER}{}", entry.key.to_lowercase())) {
+        for name in names {
+            let path = vec![name.clone()];
+            if !record.groups.contains(&path) {
+                record.groups.push(path);
+            }
         }
     }
     if let Some(crossref) = decoded("crossref") {
