@@ -134,6 +134,9 @@ main > * { min-width: 0; }
 .field-row { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: center; gap: 8px; min-height: 36px; padding: 0 4px 0 12px; }
 .field-row + .field-row { box-shadow: inset 0 1px var(--kx-line); }
 .field-label { color: var(--kx-text-2); font-size: 12px; }
+.field-row.tokens { padding-block: 2px; }
+.field-row.tokens .token-field { min-height: 28px; padding: 2px 4px; }
+.field-row.tokens .token-field input { height: 22px; padding: 0 4px; background: transparent; box-shadow: none; }
 .field-row input, .field-row select { width: 100%; min-width: 0; height: 28px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; font-size: 13px; }
 .field-row input:hover, .field-row select:hover { background: var(--kx-fill); }
 .field-row input:focus, .field-row select:focus { background: var(--kx-bg-raised); box-shadow: var(--kx-shadow-sm); outline: none; }
