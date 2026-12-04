@@ -257,3 +257,30 @@ fn bulk_rows_with_two_way_relations_mirror_every_link() {
         assert_eq!(links, back.iter().enumerate().map(|(i, r)| (i as i64, r.anchor.clone().unwrap(), Some(part.clone()))).collect::<Vec<_>>());
     }
 }
+
+/// A partner row that only gains back-references keeps its search entries; a title edit
+/// still reindexes it.
+#[test]
+fn back_references_alone_leave_a_rows_search_entries_alone() {
+    let (_dir, store) = store();
+    table(&store, "papers");
+    table(&store, "people");
+    apply(&store, "people", json!([{"type":"addRow","rowId":"p0","rank":"A","cells":{"title":"Ada Lovelace"}}]));
+    apply(&store, "papers", json!([{"type":"addColumn","column":{"id":"authors","name":"Authors","type":"relation","config":{"targetDatabase":"people","kinds":["record"],"twoWay":true}}}]));
+    let entries = |store: &Store| -> Vec<(i64, String)> {
+        let db = store.db().unwrap();
+        let mut statement = db.prepare("SELECT rowid, text FROM db_row_search_cells WHERE row_id='p0' ORDER BY rowid").unwrap();
+        let rows = statement.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(|r| r.unwrap()).collect();
+        rows
+    };
+    let before = entries(&store);
+    assert_eq!(before.iter().map(|(_, t)| t.as_str()).collect::<Vec<_>>(), ["Ada Lovelace"]);
+    // A paste big enough to be a bulk write.
+    let ops: Vec<_> = (0..120).map(|i| json!({"type":"addRow","rowId":format!("r{i}"),"rank":format!("{i:0>4}V"),"cells":{"title":format!("Paper {i}"),"authors":[{"kind":"record","id":"people","anchor":"row:p0"}]}})).collect();
+    apply(&store, "papers", json!(ops));
+    assert_eq!(entries(&store), before);
+    let partner = store.database("papers").unwrap().unwrap().schema.columns.iter().find(|c| c.id == "authors").unwrap().config["twoWay"].as_str().unwrap().to_string();
+    assert_eq!(refs_of(store.database_row("people", "p0").unwrap().unwrap().cells.get(&partner)).len(), 120);
+    apply(&store, "people", json!([{"type":"setCell","rowId":"p0","columnId":"title","value":"Ada King"}]));
+    assert_eq!(entries(&store).iter().map(|(_, t)| t.as_str()).collect::<Vec<_>>(), ["Ada King"]);
+}

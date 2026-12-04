@@ -594,6 +594,66 @@ fn e<E: std::fmt::Display>(error: E) -> String {
     error.to_string()
 }
 
+/// Operations in one write from which it counts as a bulk write (`bulk_write_begin`).
+pub(crate) const BULK_OPS: usize = 100;
+/// The writer's page cache during a bulk write (KiB): its pages stay in memory instead of
+/// spilling to the WAL mid-transaction and being read back.
+const BULK_CACHE_KIB: i64 = 32 * 1024;
+/// The writer's usual page cache (SQLite's default, 2 MiB) and WAL checkpoint threshold.
+const USUAL_CACHE_KIB: i64 = 2000;
+const USUAL_AUTOCHECKPOINT: i64 = 1000;
+
+/// Inside a bulk write's transaction, on the writer: a larger page cache, and no checkpoint
+/// when it commits (`Store::bulk_write_end` runs one in the background instead).
+pub(crate) fn bulk_write_begin(db: &Connection) -> Result<()> {
+    db.execute_batch(&format!("PRAGMA cache_size=-{BULK_CACHE_KIB}; PRAGMA wal_autocheckpoint=0;")).map_err(e)
+}
+
+impl Store {
+    /// After a bulk write (committed or not): the writer's usual settings again, and a passive
+    /// WAL checkpoint on a connection of its own at background priority, so the next write does
+    /// not wait for it and readers and writers are never blocked by it.
+    pub(crate) fn bulk_write_end(&self) {
+        if let Ok(db) = self.db() {
+            let _ = db.execute_batch(&format!("PRAGMA cache_size=-{USUAL_CACHE_KIB}; PRAGMA wal_autocheckpoint={USUAL_AUTOCHECKPOINT};"));
+        }
+        checkpoint_later(self.root.join("key.db"));
+    }
+}
+
+/// One background checkpointer per process; a request while it runs makes it go once more.
+fn checkpoint_later(path: PathBuf) {
+    use std::sync::atomic::{AtomicU8, Ordering};
+    // 0 idle, 1 running, 2 running and asked again.
+    static STATE: AtomicU8 = AtomicU8::new(0);
+    loop {
+        match STATE.load(Ordering::Acquire) {
+            0 if STATE.compare_exchange(0, 1, Ordering::AcqRel, Ordering::Acquire).is_ok() => break,
+            1 if STATE.compare_exchange(1, 2, Ordering::AcqRel, Ordering::Acquire).is_ok() => return,
+            2 => return,
+            _ => continue,
+        }
+    }
+    let spawned = std::thread::Builder::new().name("key-wal-checkpoint".into()).spawn(move || {
+        priority::set_thread_class(priority::Class::Background);
+        loop {
+            // A moment's pause: a paste in batches commits the next one first.
+            std::thread::sleep(std::time::Duration::from_millis(250));
+            if let Ok(conn) = Connection::open_with_flags(&path, rusqlite::OpenFlags::SQLITE_OPEN_READ_WRITE | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX) {
+                let _ = conn.execute_batch("PRAGMA busy_timeout=1000;");
+                let _ = conn.query_row("PRAGMA wal_checkpoint(PASSIVE)", [], |_| Ok(()));
+            }
+            if STATE.compare_exchange(1, 0, Ordering::AcqRel, Ordering::Acquire).is_ok() {
+                return;
+            }
+            STATE.store(1, Ordering::Release);
+        }
+    });
+    if spawned.is_err() {
+        STATE.store(0, Ordering::Release);
+    }
+}
+
 impl Store {
     /// Opens (and creates or migrates) `<dir>/key.db`.
     pub fn open(dir: impl AsRef<Path>) -> Result<Self> {
@@ -602,8 +662,11 @@ impl Store {
         std::fs::create_dir_all(&root).map_err(e)?;
         // SQLite's own message names no file: say which one could not be opened.
         let conn = Connection::open(root.join("key.db")).map_err(|error| format!("{error}: {}", root.join("key.db").display()))?;
+        // temp_store=MEMORY: the writer's statement journals (each write statement with
+        // triggers inside a transaction keeps one) stay in memory instead of a temp file; a
+        // database paste spent about a quarter of its time writing them out.
         conn.execute_batch(
-            "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;",
+            "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000; PRAGMA temp_store=MEMORY;",
         )
         .map_err(e)?;
         // Big batches (a database paste, an import) reuse each statement instead of parsing it
@@ -633,6 +696,7 @@ impl Store {
         // every pick of the next source read every waiting row of a large library.
         conn.execute_batch("CREATE INDEX IF NOT EXISTS sources_index_queue ON sources(index_status, trashed_at, file_size, added_at, file_path, id)").map_err(e)?;
         full_text::ensure_schema(&conn)?;
+        databases::ensure_row_search_trigger(&conn)?;
         graph::ensure_people_index(&conn)?;
         changes::ensure_schema(&conn)?;
         ingest::ensure_schema(&conn)?;

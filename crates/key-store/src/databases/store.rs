@@ -242,11 +242,9 @@ impl Store {
 }
 
 fn read_row_in(db: &rusqlite::Connection, database_id: &str, id: &str) -> Result<DatabaseRow> {
-    db.query_row(
-        &format!("SELECT {ROW} FROM db_rows WHERE database_id=?1 AND id=?2"),
-        params![database_id, id],
-        row,
-    )
+    db.prepare_cached(&format!("SELECT {ROW} FROM db_rows WHERE database_id=?1 AND id=?2"))
+    .map_err(e)?
+    .query_row(params![database_id, id], row)
     .optional()
     .map_err(e)?
     .ok_or_else(|| "Unknown database row".into())
@@ -519,6 +517,28 @@ fn two_way_partner(col: &Column) -> Option<(String, String)> {
     let partner = col.config.get("twoWay")?.as_str()?;
     Some((target.to_string(), partner.to_string()))
 }
+/// Row search follows a row's text cells only when they change: a row whose relations alone
+/// changed (a two-way partner gaining back-references in a paste) leaves its search entries
+/// and the full-text index alone. Replaces migration 017's trigger, which reindexed every write.
+pub(crate) fn ensure_row_search_trigger(db: &rusqlite::Connection) -> Result<()> {
+    let current: Option<String> = db.query_row("SELECT sql FROM sqlite_master WHERE type='trigger' AND name='db_row_search_update'", [], |r| r.get(0)).optional().map_err(e)?;
+    if current.as_deref().is_some_and(|sql| sql.contains("json_group_array")) { return Ok(()); }
+    db.execute_batch("DROP TRIGGER IF EXISTS db_row_search_update;
+        CREATE TRIGGER db_row_search_update AFTER UPDATE OF cells ON db_rows
+        WHEN (SELECT json_group_array(json_array(key, value)) FROM json_each(old.cells) WHERE type='text')
+          IS NOT (SELECT json_group_array(json_array(key, value)) FROM json_each(new.cells) WHERE type='text')
+        BEGIN
+          DELETE FROM db_row_search_cells WHERE row_id=old.id;
+          INSERT INTO db_row_search_cells(row_id, column_id, text)
+            SELECT new.id, key, value FROM json_each(new.cells) WHERE type='text';
+        END;").map_err(e)
+}
+/// Whether a stored ref is `r` (as `ItemRef` equality reads it), without parsing it.
+fn json_ref_is(value: &Json, r: &ItemRef) -> bool {
+    value.get("kind").and_then(Json::as_str) == Some(r.kind.as_str())
+        && value.get("id").and_then(Json::as_str) == Some(r.id.as_str())
+        && value.get("anchor").and_then(Json::as_str) == r.anchor.as_deref()
+}
 fn refs_of(value: Option<&Json>) -> Vec<ItemRef> {
     value.and_then(Json::as_array).map(|refs| refs.iter().filter_map(|v| serde_json::from_value(v.clone()).ok()).collect()).unwrap_or_default()
 }
@@ -560,20 +580,34 @@ fn sync_two_way_many(db: &rusqlite::Connection, database_id: &str, target: &str,
     for id in order {
         let Some(mut row) = db.prepare_cached(&format!("SELECT {ROW} FROM db_rows WHERE database_id=?1 AND id=?2")).map_err(e)?
             .query_row(params![target, id], row).optional().map_err(e)? else { continue };
-        let mut refs = refs_of(row.cells.get(partner));
-        let mut dirty = false;
-        let mut dropped = false;
-        let start = refs.len();
-        for (back, add) in &edits[&id] {
-            let has = refs.contains(back);
-            if *add == has { continue; }
-            if *add { refs.push(back.clone()); } else { refs.retain(|r| r != back); dropped = true; }
-            dirty = true;
+        let edits = &edits[&id];
+        let mut added: Vec<ItemRef> = Vec::new();
+        let dropped = edits.iter().any(|(_, add)| !add);
+        if dropped {
+            let mut refs = refs_of(row.cells.get(partner));
+            let mut dirty = false;
+            for (back, add) in edits {
+                let has = refs.contains(back);
+                if *add == has { continue; }
+                if *add { refs.push(back.clone()); } else { refs.retain(|r| r != back); }
+                dirty = true;
+            }
+            if !dirty { continue; }
+            row.cells.insert(partner.to_string(), serde_json::to_value(&refs).map_err(e)?);
+        } else {
+            // Only additions (a bulk paste): compare in place and append, without turning a
+            // long list of back-references into refs and back.
+            let mut list = match row.cells.remove(partner) { Some(Json::Array(list)) => list, _ => Vec::new() };
+            for (back, _) in edits {
+                if list.iter().any(|v| json_ref_is(v, back)) { continue; }
+                list.push(serde_json::to_value(back).map_err(e)?);
+                added.push(back.clone());
+            }
+            row.cells.insert(partner.to_string(), Json::Array(list));
+            if added.is_empty() { continue; }
         }
-        if !dirty { continue; }
-        row.cells.insert(partner.to_string(), serde_json::to_value(&refs).map_err(e)?);
         // Only added at the end: just the new links (a row many point at isn't rewritten).
-        if dropped || !super::relations::append_row_links(db, target, &id, &schema, row.subject.as_ref(), &row.cells, partner, &refs[start..])? {
+        if dropped || !super::relations::append_row_links(db, target, &id, &schema, row.subject.as_ref(), &row.cells, partner, &added)? {
             super::relations::sync_row(db, target, &id, &schema, row.subject.as_ref(), &row.cells)?;
         }
         db.prepare_cached("UPDATE db_rows SET cells=?3,revision=revision+1,updated_at=?4 WHERE database_id=?1 AND id=?2").map_err(e)?
@@ -771,7 +805,11 @@ impl Store {
         ops: &[DatabaseOp],
         actor: Option<&str>,
     ) -> Result<DatabaseApplyResult> {
-        let ((revision, rows, deleted_row_ids, needs_link_repair, also_changed), entry) = self.journaled("database-row", "Edit database", &[], |db, recorder| {
+        // A big batch (a paste, an import) keeps its pages in memory instead of spilling them
+        // mid-transaction, and leaves the WAL's checkpoint to a background pass after it.
+        let bulk = ops.len() >= crate::BULK_OPS;
+        let applied = self.journaled("database-row", "Edit database", &[], |db, recorder| {
+            if bulk { crate::bulk_write_begin(db)?; }
             let (schema_json, revision): (String, i64) = db.query_row("SELECT schema,revision FROM db_databases WHERE id=?", [database_id], |r| Ok((r.get(0)?, r.get(1)?))).map_err(e)?;
             if base_revision < 1 || base_revision > revision { return Err("Invalid database base revision".into()); }
             let mut schema: Schema = serde_json::from_str(&schema_json).map_err(e)?;
@@ -1038,7 +1076,9 @@ impl Store {
             let rows = changed.into_iter().map(|id| read_row_in(db, database_id, &id)).collect::<Result<Vec<_>>>()?;
             let new_relations: Vec<Column> = schema.columns.iter().filter(|column| column.kind == "relation").cloned().collect();
             Ok((revision, rows, removed.into_iter().collect(), old_relations != new_relations, also_changed))
-        })?;
+        });
+        if bulk { self.bulk_write_end(); }
+        let ((revision, rows, deleted_row_ids, needs_link_repair, also_changed), entry) = applied?;
         Ok(DatabaseApplyResult {
             revision,
             rows,
