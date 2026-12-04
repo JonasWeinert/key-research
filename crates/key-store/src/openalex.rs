@@ -239,8 +239,8 @@ impl Store {
             Ok(EnrichJob { id: r.get(0)?, doi: r.get(1)?, pmid: r.get(2)?, openalex_id: r.get(3)?, title: r.get(4)?, year: r.get(5)?, attempts: r.get(6)? })
         };
         // Asked for first, then (automatic lookups on) the waiting ones; in each, sources open
-        // in a view first, then the newest. Each step reads `sources_enrich_queue` from its
-        // newest end and stops at the first source due, so a pick costs a few rows, not every
+        // in a view first, then the newest. Each step reads `sources_enrich_waiting` from its
+        // newest end (with the columns it filters on) and stops at the first source due, so a pick costs a few rows, not every
         // waiting row of a large library (which kept a 10,000-source library's host busy).
         let statuses: &[&str] = if auto { &["requested", "pending"] } else { &["requested"] };
         for status in statuses {
@@ -257,7 +257,7 @@ impl Store {
             }
             let mut newest = db
                 .prepare_cached(
-                    "SELECT id, doi, pmid, openalex_id, title, year, enrich_attempts FROM sources INDEXED BY sources_enrich_queue
+                    "SELECT id, doi, pmid, openalex_id, title, year, enrich_attempts FROM sources INDEXED BY sources_enrich_waiting
                      WHERE enrich_status = ?1 AND trashed_at IS NULL AND coalesce(enrich_after, 0) <= ?2
                      ORDER BY added_at DESC LIMIT 1",
                 )

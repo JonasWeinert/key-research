@@ -632,8 +632,9 @@ impl Store {
         // The indexing queue's order (`pending_sources`) read from an index alone: without it
         // every pick of the next source read every waiting row of a large library.
         conn.execute_batch("CREATE INDEX IF NOT EXISTS sources_index_queue ON sources(index_status, trashed_at, file_size, added_at, file_path, id)").map_err(e)?;
-        // The lookup queue's order (`next_enrichment`) the same way, newest first per status.
-        conn.execute_batch("CREATE INDEX IF NOT EXISTS sources_enrich_queue ON sources(enrich_status, added_at)").map_err(e)?;
+        // The lookup queue's order (`next_enrichment`) the same way, newest first per status,
+        // with what it filters on: sources waiting to retry are passed over in the index alone.
+        conn.execute_batch("CREATE INDEX IF NOT EXISTS sources_enrich_waiting ON sources(enrich_status, added_at, trashed_at, enrich_after)").map_err(e)?;
         full_text::ensure_schema(&conn)?;
         graph::ensure_people_index(&conn)?;
         changes::ensure_schema(&conn)?;
