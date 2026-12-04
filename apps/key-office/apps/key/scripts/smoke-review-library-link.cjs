@@ -56,7 +56,8 @@ const pdfHtml = (title, extra = "") => `<!doctype html><html><head><title>${titl
   try {
     let ws = await start();
     const call = (command, args = {}) => shell.evaluate(({ command, args, id }) => window.key.invoke(command, args, id), { command, args, id: ws.id });
-    const act = reviewActions(shell, ws.id);
+    // Bound late: the app starts again below, with a new window.
+    const act = (name, params) => reviewActions(shell, ws.id)(name, params);
     const shot = async (name) => {
       await wait(400);
       for (const scheme of ["light", "dark"]) {
