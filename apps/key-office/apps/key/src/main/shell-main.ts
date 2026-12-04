@@ -59,7 +59,7 @@ import { isDocumentPath, isPresentationPath, officeKind, type OfficeKind } from 
 import type { OfficeAppServices, OfficeMain } from "../../../../../../plugins/org.key.office/main/api";
 import { registerSchedulerActivity } from "./scheduler-activity";
 import { rendererUsage } from "./plugin-runtime/worker-usage";
-import { coldViewers, databaseResidencies, databaseResidencyAction, DatabaseResidencyController } from "./viewer-residency";
+import { coldViewers, databaseResidencies, databaseResidencyAction, DatabaseResidencyController, ViewerResidencyReporter } from "./viewer-residency";
 import { databaseRowReveal } from "./database-row-reveal";
 import type { AutosaveResult, DocumentView } from "../../../../../../plugins/org.key.office/main/document-files";
 import type { LibraryAppServices, LibraryMain } from "../../../../../../plugins/org.key.library/main/api";
@@ -318,16 +318,21 @@ const databaseResidency = new DatabaseResidencyController(databaseResidencyActio
 function syncDatabaseResidency() {
   if (!registry || !actionCatalogue) return;
   const shown = new Set(liveShells().flatMap(shell => shownViewIds(shell)));
-  databaseResidency.update(databaseResidencies(residentViewers(), shown));
+  const viewers = residentViewers();
+  databaseResidency.update(databaseResidencies(viewers, shown));
+  viewerResidency.update(viewers, shown);
 }
+/** PDF readers' and document tabs' residency, reported to the kernel's ledger (viewer-residency.ts). */
+const viewerResidency = new ViewerResidencyReporter((reports) => kernelClient?.scheduler.report(reports));
 function residentViewers() {
   return [...views.values()].flatMap(view => {
     const content = view.content;
     const record = content?.record;
     const database = content?.section === "record" && content.workspaceId && record?.kind === "database" && record?.properties?.table === true && record.id
       ? { workspaceId: content.workspaceId, id: String(record.id) } : undefined;
+    const plugin = view.kind === "pdf" ? "org.key.pdf" : content?.section === "document" ? "org.key.office" : undefined;
     return (view.kind === "pdf" && view.view) || content?.section === "document" || database
-      ? [{ id: view.id, lastUsed: view.lastUsed, database }] : [];
+      ? [{ id: view.id, lastUsed: view.lastUsed, database, plugin }] : [];
   });
 }
 let actionCatalogue: ActionCatalogueService;
@@ -2001,6 +2006,7 @@ function layout(w: ShellWindow = focusedShell()) {
   const visible = new Set(liveShells().flatMap((s) => shownViewIds(s)));
   const viewers = residentViewers();
   databaseResidency.update(databaseResidencies(viewers, visible));
+  viewerResidency.update(viewers, visible);
   const cold = new Set(coldViewers(viewers, visible).map((v) => v.id));
   const elsewhere = new Set<ShellWindow>();
   for (const viewer of viewers) {

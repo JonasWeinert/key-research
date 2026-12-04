@@ -79,3 +79,45 @@ export class DatabaseResidencyController {
     } finally { entry.running = false; }
   }
 }
+
+/** A PDF reader or a document tab, with the plugin whose view it is. */
+export type PluginViewer = Viewer & { plugin?: string };
+export type ViewerReport = { kind: "residency"; plugin: string; target: string; state: DatabaseResidency };
+
+/** Reports PDF readers' and document tabs' residency to the kernel's ledger, as databases are:
+ *  each viewer is a target of its plugin (`org.key.pdf`, `org.key.office`); shown or warm keeps
+ *  the plugin loaded, and a viewer put away or closed is reported `putAway` once. Only changes
+ *  are sent. */
+export class ViewerResidencyReporter {
+  private sent = new Map<string, ViewerReport>();
+  constructor(private report: (reports: ViewerReport[]) => Promise<unknown> | void) {}
+
+  update(viewers: PluginViewer[], shown: ReadonlySet<string>): ViewerReport[] {
+    const cold = new Set(coldViewers(viewers, shown).map((v) => v.id));
+    const reports: ViewerReport[] = [];
+    const seen = new Set<string>();
+    for (const viewer of viewers) {
+      if (!viewer.plugin) continue;
+      seen.add(viewer.id);
+      const state: DatabaseResidency = shown.has(viewer.id) ? "shown" : cold.has(viewer.id) ? "putAway" : "warm";
+      const old = this.sent.get(viewer.id);
+      if (old && old.state === state && old.plugin === viewer.plugin) continue;
+      if (old && old.plugin !== viewer.plugin) reports.push({ ...old, state: "putAway" });
+      if (state === "putAway") {
+        if (old && old.plugin === viewer.plugin) reports.push({ ...old, state });
+        this.sent.delete(viewer.id);
+        continue;
+      }
+      const next: ViewerReport = { kind: "residency", plugin: viewer.plugin, target: viewer.id, state };
+      reports.push(next);
+      this.sent.set(viewer.id, next);
+    }
+    for (const [id, old] of this.sent) {
+      if (seen.has(id)) continue;
+      reports.push({ ...old, state: "putAway" });
+      this.sent.delete(id);
+    }
+    if (reports.length) void Promise.resolve(this.report(reports)).catch(() => undefined);
+    return reports;
+  }
+}
