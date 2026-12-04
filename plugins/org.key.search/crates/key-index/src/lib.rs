@@ -1068,9 +1068,10 @@ impl Indexer {
                     self.finish(id);
                 }
                 Err(mpsc::RecvTimeoutError::Timeout) => {
-                    // Idle: give chunks indexed before the model was ready their vectors, one
-                    // batch at a time so newly prepared documents are never kept waiting.
-                    while !self.is_stopped() && !self.paused.load(Ordering::SeqCst) && !self.is_held() && self.backfill_vectors() {
+                    // The vector lane, once bulk reading has nothing left (text first): passages
+                    // without vectors get theirs one batch at a time, so a newly prepared document
+                    // is never kept waiting, and the lane stops as soon as there is text to read.
+                    while !self.is_stopped() && !self.paused.load(Ordering::SeqCst) && !self.is_held() && !self.is_busy() && self.backfill_vectors() {
                         if let Ok(prepared) = receiver.try_recv() {
                             let id = prepared.id.clone();
                             if let Err(error) = self.embed(prepared) {
