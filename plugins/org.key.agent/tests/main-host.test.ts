@@ -1,12 +1,26 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { resolve, join } from "node:path";
+import { dirname, resolve, join } from "node:path";
 import { AgentHost } from "../main/host";
 import type { AgentApprovalCall, AgentContext, AgentDiscovery } from "../main/protocol";
 
 const repo = resolve(import.meta.dirname, "../../..");
 const binary = join(process.env.CARGO_TARGET_DIR ?? join(repo, "target"), "debug/key-agent-host");
+
+/** Builds key-agent-host when this checkout has not (a fresh worktree); without cargo, or
+ *  when the build fails, the tests that need it are skipped and say why. */
+function ensureHost(): string | null {
+  if (existsSync(binary)) return null;
+  const built = spawnSync("cargo", ["build", "--offline", "--manifest-path", join(repo, "plugins/org.key.agent/crates/key-agent-core/Cargo.toml"), "--bin", "key-agent-host"], {
+    encoding: "utf8", env: { ...process.env, CARGO_TARGET_DIR: dirname(dirname(binary)) }, timeout: 15 * 60_000,
+  });
+  if (built.error) return `cargo is not available (${built.error.message})`;
+  if (built.status !== 0 || !existsSync(binary)) return `cargo could not build key-agent-host: ${(built.stderr ?? "").trim().split("\n").at(-1) ?? ""}`;
+  return null;
+}
+const missingHost = ensureHost();
 const hosts: AgentHost[] = [];
 const folders: string[] = [];
 function folder() { const value = mkdtempSync(join(tmpdir(), "key-agent-supervisor-")); folders.push(value); return value; }
@@ -17,7 +31,7 @@ afterEach(async () => { await Promise.all(hosts.splice(0).map((value) => value.s
 const context: AgentContext = { workspaceId: "w", view: "document", documentKind: "docx", activeResourceId: "doc-1", selection: null };
 
 describe("AgentHost headless supervision", () => {
-  it("uses the real RustHost frames for sessions, events, discovery, approvals and restart", async () => {
+  it.skipIf(missingHost)(`uses the real RustHost frames for sessions, events, discovery, approvals and restart${missingHost ? ` (skipped: ${missingHost})` : ""}`, async () => {
     const directory = folder();
     const events: string[] = [];
     const engine = host(binary, directory, { onEvent: (name) => events.push(name) });
