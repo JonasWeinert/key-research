@@ -262,3 +262,10 @@ it("sends an output to Overleaf through the browser bridge's outbox, and to the 
   expect(copied.length).toBe(1);
   expect(document.body.textContent).toContain("No browser with the Key extension is connected");
 });
+
+it("says why the classic Sources › Searches panel has no builder while literature search is off", async () => {
+  const { Searches } = await import("../ui/review-search");
+  await act(async () => root.render(<Searches {...({} as Parameters<typeof Searches>[0])} />));
+  expect(host.textContent).toContain("Database searches run through Literature search, which is turned off");
+  expect([...host.querySelectorAll("button")].some((b) => b.textContent === "Turn on literature search")).toBe(true);
+});

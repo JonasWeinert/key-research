@@ -1,0 +1,277 @@
+{
+  "id": "jbi-rct",
+  "name": "JBI: Randomized controlled trials",
+  "title": "JBI critical appraisal checklist for randomized controlled trials",
+  "version": "2023 (revised)",
+  "design": "Randomised controlled trials",
+  "level": "result",
+  "url": "https://jbi.global/critical-appraisal-tools",
+  "citation": {
+    "token": "[@barker2023jbirct]",
+    "reference": "Barker TH, Stone JC, Sears K, Klugar M, Tufanaru C, Leonardi-Bee J, et al. The revised JBI critical appraisal tool for the assessment of risk of bias for randomized controlled trials. JBI Evid Synth. 2023;21(3):494–506. doi:10.11124/JBIES-22-00430",
+    "csl": {
+      "id": "barker2023jbirct",
+      "type": "article-journal",
+      "title": "The revised JBI critical appraisal tool for the assessment of risk of bias for randomized controlled trials",
+      "author": [
+        {
+          "family": "Barker",
+          "given": "Timothy Hugh"
+        },
+        {
+          "family": "Stone",
+          "given": "Jennifer C."
+        },
+        {
+          "family": "Sears",
+          "given": "Kim"
+        },
+        {
+          "family": "Klugar",
+          "given": "Miloslav"
+        },
+        {
+          "family": "Tufanaru",
+          "given": "Catalin"
+        },
+        {
+          "family": "Leonardi-Bee",
+          "given": "Jo"
+        },
+        {
+          "family": "Aromataris",
+          "given": "Edoardo"
+        },
+        {
+          "family": "Munn",
+          "given": "Zachary"
+        }
+      ],
+      "container-title": "JBI Evidence Synthesis",
+      "volume": "21",
+      "issue": "3",
+      "page": "494-506",
+      "issued": {
+        "date-parts": [
+          [
+            2023
+          ]
+        ]
+      },
+      "DOI": "10.11124/JBIES-22-00430"
+    }
+  },
+  "licence": {
+    "name": "JBI: free for research use, not for redistribution",
+    "url": "https://jbi.global/critical-appraisal-tools",
+    "source": "https://jbi.global/critical-appraisal-tools",
+    "checked": "2026-12-04",
+    "wording": "labels",
+    "attribution": "The official JBI checklist for randomized controlled trials is JBI’s (jbi.global); Key shows only its own short labels. Use JBI’s form for each question’s wording and guidance."
+  },
+  "answers": {
+    "YNUNA": [
+      {
+        "id": "Y",
+        "label": "Yes"
+      },
+      {
+        "id": "N",
+        "label": "No"
+      },
+      {
+        "id": "U",
+        "label": "Unclear"
+      },
+      {
+        "id": "NA",
+        "label": "Not applicable"
+      }
+    ],
+    "appraisal": [
+      {
+        "id": "include",
+        "label": "Include"
+      },
+      {
+        "id": "exclude",
+        "label": "Exclude"
+      },
+      {
+        "id": "seek",
+        "label": "Seek further info"
+      }
+    ]
+  },
+  "levels": [],
+  "domains": [
+    {
+      "id": "d1",
+      "short": "D1",
+      "label": "Selection and allocation",
+      "algorithm": "none",
+      "applicability": false,
+      "items": [
+        {
+          "id": "1",
+          "label": "Truly random assignment",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        },
+        {
+          "id": "2",
+          "label": "Allocation concealed",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        },
+        {
+          "id": "3",
+          "label": "Groups similar at baseline",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        }
+      ]
+    },
+    {
+      "id": "d2",
+      "short": "D2",
+      "label": "Administering the intervention",
+      "algorithm": "none",
+      "applicability": false,
+      "items": [
+        {
+          "id": "4",
+          "label": "Participants blind to assignment",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        },
+        {
+          "id": "5",
+          "label": "Those delivering treatment blind to assignment",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        },
+        {
+          "id": "6",
+          "label": "Groups treated alike apart from the intervention",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        }
+      ]
+    },
+    {
+      "id": "d3",
+      "short": "D3",
+      "label": "Measuring the outcome",
+      "algorithm": "none",
+      "applicability": false,
+      "items": [
+        {
+          "id": "7",
+          "label": "Outcome assessors blind to assignment",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        },
+        {
+          "id": "8",
+          "label": "Outcomes measured the same way in each group",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        },
+        {
+          "id": "9",
+          "label": "Outcomes measured reliably",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        }
+      ]
+    },
+    {
+      "id": "d4",
+      "short": "D4",
+      "label": "Keeping participants",
+      "algorithm": "none",
+      "applicability": false,
+      "items": [
+        {
+          "id": "10",
+          "label": "Follow-up complete, or losses described and analysed",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        }
+      ]
+    },
+    {
+      "id": "d5",
+      "short": "D5",
+      "label": "Statistical conclusions",
+      "algorithm": "none",
+      "applicability": false,
+      "items": [
+        {
+          "id": "11",
+          "label": "Participants analysed in the groups they were randomized to",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        },
+        {
+          "id": "12",
+          "label": "Appropriate statistical analysis",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        },
+        {
+          "id": "13",
+          "label": "Trial design suitable, deviations accounted for",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        }
+      ]
+    },
+    {
+      "id": "appraisal",
+      "short": "",
+      "label": "Overall appraisal",
+      "algorithm": "none",
+      "applicability": false,
+      "items": [
+        {
+          "id": "appraisal",
+          "label": "Include, exclude or seek further info",
+          "wording": null,
+          "answers": "appraisal",
+          "ask": null,
+          "critical": false
+        }
+      ]
+    }
+  ],
+  "overall": "none",
+  "scored": false
+}

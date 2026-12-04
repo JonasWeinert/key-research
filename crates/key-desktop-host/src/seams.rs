@@ -185,6 +185,16 @@ pub fn library_events() -> Service {
             crate::events::database_changed(text(_args, "databaseId")?, _args["revision"].as_i64().unwrap_or(0));
             Ok(Json::Null)
         }
+        // A package's own event for main (a finished background run): the kernel journals
+        // it when its name is a fact channel (key-kernel `facts::CHANNELS`).
+        "emit" => {
+            let event = text(_args, "event")?;
+            if !event.starts_with("review-") {
+                return Err(ServiceError::from(format!("library.events does not carry {event}")));
+            }
+            crate::events::emit(event, _args["data"].clone());
+            Ok(Json::Null)
+        }
         // Blocks until something changes after the generation `after` (or `release`), then
         // answers the generation: a package follows changes without polling.
         "wait" => Ok(json!(crate::events::wait_for_change(_args["after"].as_u64().unwrap_or(0)))),

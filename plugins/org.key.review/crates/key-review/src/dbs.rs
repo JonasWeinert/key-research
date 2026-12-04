@@ -23,6 +23,20 @@ pub trait Databases: Send + Sync {
     fn rows(&self, id: &str) -> Result<Vec<SnapshotRow>, String> {
         self.window(id, &ViewSpec::default(), 0, usize::MAX).map(|(rows, _)| rows)
     }
+    /// Every row as the database page shows it: formulas reading the row's library item and
+    /// rollups across relations computed by the host's resolver. Without a host (tests, the
+    /// CLI) the store's own: rollups first (formulas may read them), formulas without library
+    /// items.
+    fn computed_rows(&self, id: &str) -> Result<Vec<SnapshotRow>, String> {
+        let store = self.store();
+        let mut snapshot = store.database_snapshot_unresolved(id)?;
+        let mut window = snapshot.window_with_formulas(&ViewSpec::default(), 0, usize::MAX, 1, |schema, rows| {
+            store.hydrate_database_rollups(schema, rows)?;
+            Ok(vec![key_store::databases::SubjectFormulaFields::new(); rows.len()])
+        })?;
+        store.hydrate_database_rollups(&self.schema(id)?, &mut window.rows)?;
+        Ok(window.rows)
+    }
     /// A window of a view and its total.
     fn window(&self, id: &str, spec: &ViewSpec, offset: usize, limit: usize) -> Result<(Vec<SnapshotRow>, usize), String> {
         let mut snapshot = self.store().database_snapshot_unresolved(id)?;
@@ -66,6 +80,15 @@ impl Databases for SeamDatabases {
     }
     fn store(&self) -> &Store {
         &self.store
+    }
+    fn computed_rows(&self, id: &str) -> Result<Vec<SnapshotRow>, String> {
+        let answer = (self.seam)("window", &json!({ "databaseId": id, "view": ViewSpec::default(), "offset": 0, "limit": u32::MAX }));
+        match answer {
+            Ok(window) => serde_json::from_value(window["rows"].clone()).map_err(|e| e.to_string()),
+            // A host without the method (an older package): as the store computes them.
+            Err(e) if e.message.contains("has no method") => StoreDatabases(self.store.clone()).computed_rows(id),
+            Err(e) => Err(e.message),
+        }
     }
 }
 

@@ -13,7 +13,7 @@ export const REVIEW_HELP = {
       "In Key you import what your searches found, screen titles and abstracts, read the full texts of what is left, extract data from the included studies and, if they are alike enough, pool their results in a meta-analysis.",
       "Key counts everything as you go and draws the PRISMA 2020 flow diagram journals ask for.",
     ],
-    steps: ["Setup: write the question and the criteria", "Sources: import the records your searches found", "Title & abstract: include, exclude or maybe", "Full text: read and decide, naming the criterion it fails", "Extraction and Analysis: collect the data and pool it"],
+    steps: ["Protocol: write the question and the criteria", "Searches and Records: run your searches or import the records they found", "Title & abstract: include, exclude or maybe", "Full text: read and decide, naming the criterion it fails", "Extraction and Analysis: collect the data and pool it"],
     links: [{ label: "PRISMA 2020 statement", url: "https://www.prisma-statement.org/prisma-2020" }],
   },
   "review.screening": {
@@ -176,7 +176,7 @@ export const REVIEW_HELP = {
     title: "Conduct checks",
     body: [
       "Soft reminders of what Cochrane's conduct standards (MECIR) and the Campbell standards expect of a review like yours, in Key's own words with a link to each standard.",
-      "They never block. If one does not apply, dismiss it with the reason: the reason is kept for the methods section. The review type in Setup changes which checks apply.",
+      "They never block. If one does not apply, dismiss it with the reason: the reason is kept for the methods section. The review type in the protocol changes which checks apply.",
     ],
   },
   "review.ai.audit": {
@@ -196,7 +196,7 @@ export const REVIEW_HELP = {
     ],
   },
   "empty.review.analysis": { kind: "empty", title: "Nothing to analyse yet", what: "Outcome data extracted from included studies is pooled here.", todo: "Include studies, then extract their outcome data." },
-  "empty.review.outcomes": { kind: "empty", title: "No outcome data yet", what: "Add the Outcome data form in Setup › Extraction forms, then fill it in for each study.", todo: "Rows need an outcome name and events, means or an estimate." },
+  "empty.review.outcomes": { kind: "empty", title: "No outcome data yet", what: "Add the Outcome data form under Extraction › Forms, then fill it in for each study.", todo: "Rows need an outcome name and events, means or an estimate." },
   // std-A: reporting (PRISMA checklist, protocol, search report)
   "review.checklist": {
     kind: "explain",
@@ -213,7 +213,7 @@ export const REVIEW_HELP = {
     title: "Writing and registering the protocol",
     body: [
       "A protocol says before the review starts what it will do: the question, how studies are found and chosen, what data are taken, how they are combined. Registering it shows readers the methods were not chosen after seeing the results.",
-      "Key fills in what it knows from Setup and lists the rest in PRISMA-P's order. Once you record the registration, every change to the protocol is kept as a dated amendment with its reason, which the final report lists as deviations.",
+      "Key fills in what it knows from the protocol and lists the rest in PRISMA-P's order. Once you record the registration, every change to the protocol is kept as a dated amendment with its reason, which the final report lists as deviations.",
     ],
     steps: ["Choose the review type", "Write the fields Key cannot know (rationale, funding, outcomes)", "Register with PROSPERO or OSF using the copy sheet", "Record the registration here"],
     links: [{ label: "PRISMA-P", url: "https://www.prisma-statement.org/extensions" }, { label: "PROSPERO", url: "https://www.crd.york.ac.uk/prospero/" }, { label: "OSF Registries", url: "https://osf.io/registries" }],

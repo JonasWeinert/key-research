@@ -71,7 +71,14 @@ export type Prisma = {
   excludedFulltext: number;
   included: number;
   pending: number;
+  /** PRISMA 2020's separate column: reports of records identified via other methods. */
+  otherFlow?: OtherFlow;
 };
+export type OtherFlow = { screenedOut: number; sought: number; notRetrieved: number; assessed: number; excludedReasons: [string, number][]; excludedFulltext: number; included: number };
+/** Both columns: records screened, full texts assessed, and full texts still to assess. */
+export const screenedAll = (p: Prisma) => p.screened + (p.otherFlow ? p.otherFlow.sought + p.otherFlow.screenedOut : 0);
+export const assessedAll = (p: Prisma) => p.assessed + (p.otherFlow?.assessed ?? 0);
+export const fullTextsWaiting = (p: Prisma) => p.sought - p.notRetrieved - p.assessed + (p.otherFlow ? p.otherFlow.sought - p.otherFlow.notRetrieved - p.otherFlow.assessed : 0);
 
 export type Choice = { id: string; label: string };
 export type Level = { id: string; label: string; tone: string; symbol: string };

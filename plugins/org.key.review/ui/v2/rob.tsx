@@ -45,7 +45,7 @@ function ToolChooser({ cx, onDone, canCancel }: { cx: ReviewContext; onDone: (to
           {(tools.value ?? []).map((t) => (
             <ListRow
               key={t.id}
-              detail={<span className="kx-truncate">{[t.custom ? "Saved in this review" : null, t.design, t.version, t.licence?.name, t.itemsPending ? "labels only for now" : null].filter(Boolean).join(" · ")}</span>}
+              detail={<span className="kx-truncate">{[t.custom ? "Saved in this review" : null, t.design, t.version, t.licence?.name, t.itemsPending ? "labels only for now" : t.licence?.wording === "labels" ? "Key’s labels, official wording at the publisher" : null].filter(Boolean).join(" · ")}</span>}
               trailing={
                 used.has(t.id) ? (
                   <Capsule tone="green">In use</Capsule>
@@ -241,7 +241,17 @@ function AssessmentForm({ cx, tool, a, onChange, onStep }: { cx: ReviewContext; 
             <Judgement tool={tool} state={a.overall} onJudge={judge} />
           </section>
         )}
-        <p className="kx-review-attrib">{tool.licence.attribution}</p>
+        <p className="kx-review-attrib">
+          {tool.licence.attribution}
+          {tool.licence.wording === "labels" && (
+            <>
+              {" "}
+              <a href={tool.url} target="_blank" rel="noreferrer" title="The official form, with its questions and guidance">
+                Official wording
+              </a>
+            </>
+          )}
+        </p>
         <p className="kx-review-muted kx-review-gutter">
           <Kbd>1–9</Kbd> answer · <Kbd>J</Kbd>
           <Kbd>K</Kbd> move · <Kbd>↩</Kbd> take the suggestion · <Kbd>⌘↩</Kbd> next study

@@ -44,6 +44,8 @@ pub const CHANNELS: &[(&str, &str)] = &[
     ("review-conflict", "org.key.review.conflict"),
     ("review-resolved", "org.key.review.resolved"),
     ("review-judged", "org.key.review.judged"),
+    // An analysis run finished (Key's engine, R or Python): `{reviewId, analysisId, runner, ok}`.
+    ("review-analysis-finished", "org.key.review.analysisFinished"),
     ("library-changed", "library.changed"),
     ("library-sources-changed", "library.sources.changed"),
     ("source-metadata-changed", "source.metadataChanged"),
@@ -238,6 +240,15 @@ pub fn host_notices(workspace: &str, name: &str, result: &Value) -> Vec<Notice> 
         },
         // Background lookups filled sources in: open views refresh (the host throttles it).
         "library-changed" => vec![channel_notice("library-sources-changed", Some(workspace), json!({"workspaceId": workspace}))],
+        // A package's own fact made in the background (a finished analysis run).
+        channel if fact_of_channel(channel).is_some() && channel.starts_with("review-") => {
+            let mut body = Map::new();
+            body.insert("workspaceId".into(), json!(workspace));
+            if let Some(data) = result.as_object() {
+                body.extend(data.clone());
+            }
+            vec![channel_notice(channel, Some(workspace), Value::Object(body))]
+        }
         other => vec![Notice { name: other.into(), workspace_id: Some(workspace.into()), renderer: None, payload: Value::Null, change: Some(other.into()) }],
     }
 }

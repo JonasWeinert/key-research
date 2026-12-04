@@ -401,6 +401,13 @@ fn commands_make_the_same_notifications_as_before() {
     assert!(host_notices("w1", "database-changed", &json!({"databaseId": 4})).is_empty());
     let lib = host_notices("w1", "library-changed", &Value::Null);
     assert_eq!((lib[0].name.as_str(), lib[0].renderer.as_deref()), ("library.sources.changed", Some("library-sources-changed")));
+    // A finished analysis is org.key.review's fact: from an R or Python run in the background
+    // (a host event), and from Key's engine running in place (the command's notice).
+    let run = host_notices("w1", "review-analysis-finished", &json!({"reviewId": "rv", "analysisId": "a1", "runner": "r", "ok": true}));
+    assert_eq!((run[0].name.as_str(), &run[0].payload), ("org.key.review.analysisFinished", &json!({"workspaceId": "w1", "reviewId": "rv", "analysisId": "a1", "runner": "r", "ok": true})));
+    let (e, _) = channels("review_analysis_run", json!({"reviewId": "rv", "analysisId": "a1"}), json!({"result": {}, "finished": {"reviewId": "rv", "analysisId": "a1", "runner": "key", "ok": true}}), "one");
+    assert_eq!(e.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>(), ["review-changed", "review-analysis-finished"]);
+    assert!(channels("review_analysis_run", json!({"reviewId": "rv"}), json!({"jobId": "job1"}), "one").0.iter().all(|(n, _)| n != "review-analysis-finished"));
 }
 
 /// Arguments and results that reach every condition the notices had (a review's ids from the

@@ -113,12 +113,22 @@
       "id": "d1",
       "short": "D1",
       "label": "Bias due to confounding",
-      "algorithm": "none",
+      "algorithm": "robins-i.d1",
       "items": [
         {
           "id": "1.1",
           "label": "Signalling question 1.1",
-          "answers": "yn5"
+          "answers": "yn5",
+          "markers": {
+            "risk": [
+              "Y",
+              "PY"
+            ],
+            "low": [
+              "PN",
+              "N"
+            ]
+          }
         },
         {
           "id": "1.2",
@@ -133,7 +143,17 @@
         {
           "id": "1.4",
           "label": "Signalling question 1.4",
-          "answers": "yn5"
+          "answers": "yn5",
+          "markers": {
+            "low": [
+              "Y",
+              "PY"
+            ],
+            "risk": [
+              "PN",
+              "N"
+            ]
+          }
         },
         {
           "id": "1.5",
@@ -145,17 +165,47 @@
               "Y",
               "PY"
             ]
+          },
+          "markers": {
+            "low": [
+              "Y",
+              "PY"
+            ],
+            "risk": [
+              "PN",
+              "N"
+            ]
           }
         },
         {
           "id": "1.6",
           "label": "Signalling question 1.6",
-          "answers": "yn5"
+          "answers": "yn5",
+          "markers": {
+            "risk": [
+              "Y",
+              "PY"
+            ],
+            "low": [
+              "PN",
+              "N"
+            ]
+          }
         },
         {
           "id": "1.7",
           "label": "Signalling question 1.7",
-          "answers": "yn5"
+          "answers": "yn5",
+          "markers": {
+            "low": [
+              "Y",
+              "PY"
+            ],
+            "risk": [
+              "PN",
+              "N"
+            ]
+          }
         },
         {
           "id": "1.8",
@@ -167,6 +217,16 @@
               "Y",
               "PY"
             ]
+          },
+          "markers": {
+            "low": [
+              "Y",
+              "PY"
+            ],
+            "risk": [
+              "PN",
+              "N"
+            ]
           }
         }
       ]
@@ -175,12 +235,22 @@
       "id": "d2",
       "short": "D2",
       "label": "Bias in selection of participants into the study",
-      "algorithm": "none",
+      "algorithm": "robins-i.markers",
       "items": [
         {
           "id": "2.1",
           "label": "Signalling question 2.1",
-          "answers": "yn5"
+          "answers": "yn5",
+          "markers": {
+            "risk": [
+              "Y",
+              "PY"
+            ],
+            "low": [
+              "PN",
+              "N"
+            ]
+          }
         },
         {
           "id": "2.2",
@@ -191,6 +261,16 @@
             "in": [
               "Y",
               "PY"
+            ]
+          },
+          "markers": {
+            "risk": [
+              "Y",
+              "PY"
+            ],
+            "low": [
+              "PN",
+              "N"
             ]
           }
         },
@@ -204,12 +284,32 @@
               "Y",
               "PY"
             ]
+          },
+          "markers": {
+            "risk": [
+              "Y",
+              "PY"
+            ],
+            "low": [
+              "PN",
+              "N"
+            ]
           }
         },
         {
           "id": "2.4",
           "label": "Signalling question 2.4",
-          "answers": "yn5"
+          "answers": "yn5",
+          "markers": {
+            "low": [
+              "Y",
+              "PY"
+            ],
+            "risk": [
+              "PN",
+              "N"
+            ]
+          }
         },
         {
           "id": "2.5",
@@ -243,6 +343,16 @@
                 ]
               }
             ]
+          },
+          "markers": {
+            "low": [
+              "Y",
+              "PY"
+            ],
+            "risk": [
+              "PN",
+              "N"
+            ]
           }
         }
       ]
@@ -251,22 +361,52 @@
       "id": "d3",
       "short": "D3",
       "label": "Bias in classification of interventions",
-      "algorithm": "none",
+      "algorithm": "robins-i.markers",
       "items": [
         {
           "id": "3.1",
           "label": "Signalling question 3.1",
-          "answers": "yn5"
+          "answers": "yn5",
+          "markers": {
+            "low": [
+              "Y",
+              "PY"
+            ],
+            "risk": [
+              "PN",
+              "N"
+            ]
+          }
         },
         {
           "id": "3.2",
           "label": "Signalling question 3.2",
-          "answers": "yn5"
+          "answers": "yn5",
+          "markers": {
+            "low": [
+              "Y",
+              "PY"
+            ],
+            "risk": [
+              "PN",
+              "N"
+            ]
+          }
         },
         {
           "id": "3.3",
           "label": "Signalling question 3.3",
-          "answers": "yn5"
+          "answers": "yn5",
+          "markers": {
+            "risk": [
+              "Y",
+              "PY"
+            ],
+            "low": [
+              "PN",
+              "N"
+            ]
+          }
         }
       ]
     },
@@ -274,12 +414,22 @@
       "id": "d4",
       "short": "D4",
       "label": "Bias due to deviations from intended interventions",
-      "algorithm": "none",
+      "algorithm": "robins-i.markers",
       "items": [
         {
           "id": "4.1",
           "label": "Signalling question 4.1",
-          "answers": "yn5"
+          "answers": "yn5",
+          "markers": {
+            "risk": [
+              "Y",
+              "PY"
+            ],
+            "low": [
+              "PN",
+              "N"
+            ]
+          }
         },
         {
           "id": "4.2",
@@ -291,22 +441,62 @@
               "Y",
               "PY"
             ]
+          },
+          "markers": {
+            "risk": [
+              "Y",
+              "PY"
+            ],
+            "low": [
+              "PN",
+              "N"
+            ]
           }
         },
         {
           "id": "4.3",
           "label": "Signalling question 4.3",
-          "answers": "yn5"
+          "answers": "yn5",
+          "markers": {
+            "low": [
+              "Y",
+              "PY"
+            ],
+            "risk": [
+              "PN",
+              "N"
+            ]
+          }
         },
         {
           "id": "4.4",
           "label": "Signalling question 4.4",
-          "answers": "yn5"
+          "answers": "yn5",
+          "markers": {
+            "low": [
+              "Y",
+              "PY"
+            ],
+            "risk": [
+              "PN",
+              "N"
+            ]
+          }
         },
         {
           "id": "4.5",
           "label": "Signalling question 4.5",
-          "answers": "yn5"
+          "answers": "yn5",
+          "markers": {
+            "low": [
+              "Y",
+              "PY"
+            ],
+            "risk": [
+              "PN",
+              "N"
+            ]
+          }
         },
         {
           "id": "4.6",
@@ -336,6 +526,16 @@
                 ]
               }
             ]
+          },
+          "markers": {
+            "low": [
+              "Y",
+              "PY"
+            ],
+            "risk": [
+              "PN",
+              "N"
+            ]
           }
         }
       ]
@@ -344,22 +544,52 @@
       "id": "d5",
       "short": "D5",
       "label": "Bias due to missing data",
-      "algorithm": "none",
+      "algorithm": "robins-i.markers",
       "items": [
         {
           "id": "5.1",
           "label": "Signalling question 5.1",
-          "answers": "yn5"
+          "answers": "yn5",
+          "markers": {
+            "low": [
+              "Y",
+              "PY"
+            ],
+            "risk": [
+              "PN",
+              "N"
+            ]
+          }
         },
         {
           "id": "5.2",
           "label": "Signalling question 5.2",
-          "answers": "yn5"
+          "answers": "yn5",
+          "markers": {
+            "risk": [
+              "Y",
+              "PY"
+            ],
+            "low": [
+              "PN",
+              "N"
+            ]
+          }
         },
         {
           "id": "5.3",
           "label": "Signalling question 5.3",
-          "answers": "yn5"
+          "answers": "yn5",
+          "markers": {
+            "risk": [
+              "Y",
+              "PY"
+            ],
+            "low": [
+              "PN",
+              "N"
+            ]
+          }
         },
         {
           "id": "5.4",
@@ -392,6 +622,16 @@
                   }
                 ]
               }
+            ]
+          },
+          "markers": {
+            "low": [
+              "Y",
+              "PY"
+            ],
+            "risk": [
+              "PN",
+              "N"
             ]
           }
         },
@@ -427,6 +667,16 @@
                 ]
               }
             ]
+          },
+          "markers": {
+            "low": [
+              "Y",
+              "PY"
+            ],
+            "risk": [
+              "PN",
+              "N"
+            ]
           }
         }
       ]
@@ -435,27 +685,67 @@
       "id": "d6",
       "short": "D6",
       "label": "Bias in measurement of outcomes",
-      "algorithm": "none",
+      "algorithm": "robins-i.markers",
       "items": [
         {
           "id": "6.1",
           "label": "Signalling question 6.1",
-          "answers": "yn5"
+          "answers": "yn5",
+          "markers": {
+            "risk": [
+              "Y",
+              "PY"
+            ],
+            "low": [
+              "PN",
+              "N"
+            ]
+          }
         },
         {
           "id": "6.2",
           "label": "Signalling question 6.2",
-          "answers": "yn5"
+          "answers": "yn5",
+          "markers": {
+            "risk": [
+              "Y",
+              "PY"
+            ],
+            "low": [
+              "PN",
+              "N"
+            ]
+          }
         },
         {
           "id": "6.3",
           "label": "Signalling question 6.3",
-          "answers": "yn5"
+          "answers": "yn5",
+          "markers": {
+            "low": [
+              "Y",
+              "PY"
+            ],
+            "risk": [
+              "PN",
+              "N"
+            ]
+          }
         },
         {
           "id": "6.4",
           "label": "Signalling question 6.4",
-          "answers": "yn5"
+          "answers": "yn5",
+          "markers": {
+            "risk": [
+              "Y",
+              "PY"
+            ],
+            "low": [
+              "PN",
+              "N"
+            ]
+          }
         }
       ]
     },
@@ -463,22 +753,52 @@
       "id": "d7",
       "short": "D7",
       "label": "Bias in selection of the reported result",
-      "algorithm": "none",
+      "algorithm": "robins-i.markers",
       "items": [
         {
           "id": "7.1",
           "label": "Signalling question 7.1",
-          "answers": "yn5"
+          "answers": "yn5",
+          "markers": {
+            "risk": [
+              "Y",
+              "PY"
+            ],
+            "low": [
+              "PN",
+              "N"
+            ]
+          }
         },
         {
           "id": "7.2",
           "label": "Signalling question 7.2",
-          "answers": "yn5"
+          "answers": "yn5",
+          "markers": {
+            "risk": [
+              "Y",
+              "PY"
+            ],
+            "low": [
+              "PN",
+              "N"
+            ]
+          }
         },
         {
           "id": "7.3",
           "label": "Signalling question 7.3",
-          "answers": "yn5"
+          "answers": "yn5",
+          "markers": {
+            "risk": [
+              "Y",
+              "PY"
+            ],
+            "low": [
+              "PN",
+              "N"
+            ]
+          }
         }
       ]
     }

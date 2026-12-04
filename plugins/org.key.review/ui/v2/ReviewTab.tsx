@@ -9,7 +9,7 @@ import { bridge, type Invoke } from "../../../../apps/key-office/apps/key/src/re
 import { downloadText } from "../../../../apps/key-office/apps/key/src/renderer/shell-kit";
 import { toast } from "../../../../apps/key-office/apps/key/src/renderer/item-actions";
 import { Icon } from "../../../../apps/key-office/apps/key/src/renderer/icons";
-import { actorFor, asFile, errorText, reviewCalls, saveActor, type Person, type Prisma, type ReviewCalls, type ReviewSpec } from "./model";
+import { actorFor, asFile, errorText, fullTextsWaiting, reviewCalls, saveActor, type Person, type Prisma, type ReviewCalls, type ReviewSpec } from "./model";
 import { Btn, LoadError, MenuButton, Sheet, useLoad } from "./kit";
 import { Overview } from "./home";
 import { SearchesPanel } from "./searches";
@@ -212,7 +212,7 @@ export function ReviewTab({ invoke, workspaceId, reviewId, viewId, active, calls
     ? {
         records: prisma.identified + prisma.identifiedOther ? (prisma.identified + prisma.identifiedOther - prisma.duplicates).toLocaleString() : undefined,
         tiab: prisma.pending ? prisma.pending.toLocaleString() : undefined,
-        ft: prisma.sought - prisma.notRetrieved - prisma.assessed > 0 ? (prisma.sought - prisma.notRetrieved - prisma.assessed).toLocaleString() : undefined,
+        ft: fullTextsWaiting(prisma) > 0 ? fullTextsWaiting(prisma).toLocaleString() : undefined,
         extract: prisma.included ? prisma.included.toLocaleString() : undefined,
       }
     : {};

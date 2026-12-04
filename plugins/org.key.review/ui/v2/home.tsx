@@ -5,7 +5,7 @@ import { List, ListRow, SectionHeader } from "../../../../apps/key-office/packag
 import { Icon, type IconName } from "../../../../apps/key-office/apps/key/src/renderer/icons";
 import type { ReviewContext, StageId } from "./ReviewTab";
 import { Btn, Empty, LoadError, Stat, useLoad } from "./kit";
-import { plural, type Prisma, type ReviewSpec } from "./model";
+import { assessedAll, fullTextsWaiting, plural, screenedAll, type Prisma, type ReviewSpec } from "./model";
 
 const PICO: [string, string][] = [
   ["population", "Population"],
@@ -28,7 +28,7 @@ export function nextSteps(cx: Pick<ReviewContext, "spec" | "prisma" | "go" | "op
     steps.push({ id: "import", icon: "upload", title: "Bring in records", detail: "Import a database search run, a file or sources from your library. Duplicates are folded as they arrive.", run: () => open({ kind: "import" }), label: "Import records" });
   if (conflicts) steps.push({ id: "conflicts", icon: "warning", title: `Resolve ${plural(conflicts, "conflict")}`, detail: "Reviewers disagree on these records. The arbiter or lead decides.", run: () => open({ kind: "conflicts" }), label: "Resolve" });
   if (p?.pending) steps.push({ id: "screen", icon: "checklist", title: `Screen ${plural(p.pending, "record")}`, detail: "Title and abstract first, then the full texts of those that pass.", run: to("tiab"), label: "Start screening" });
-  const ft = p ? p.sought - p.notRetrieved - p.assessed : 0;
+  const ft = p ? fullTextsWaiting(p) : 0;
   if (ft > 0) steps.push({ id: "ft", icon: "filePdf", title: `Assess ${plural(ft, "full text")}`, detail: "Find, attach or mark each report not retrieved, then decide with a reason.", run: to("ft"), label: "Open full text" });
   if (p?.included && !spec.databases.extraction.length)
     steps.push({ id: "extract", icon: "columns", title: "Make an extraction form", detail: "A form is a database: each field is a column, each included study a row.", run: to("extract"), label: "Set up extraction" });
@@ -140,9 +140,9 @@ function Counts({ prisma: p, go }: { prisma: Prisma; go: (s: StageId) => void })
     <div className="kx-review-stats">
       <Stat label="Identified" value={p.identified + p.identifiedOther} onClick={() => go("records")} />
       <Stat label="Duplicates removed" value={p.duplicates} onClick={() => go("records")} />
-      <Stat label="Screened" value={p.screened} onClick={() => go("tiab")} />
+      <Stat label="Screened" value={screenedAll(p)} onClick={() => go("tiab")} />
       <Stat label="Waiting" value={p.pending} tone={p.pending ? "accent" : undefined} onClick={() => go("tiab")} />
-      <Stat label="Full texts assessed" value={p.assessed} onClick={() => go("ft")} />
+      <Stat label="Full texts assessed" value={assessedAll(p)} onClick={() => go("ft")} />
       <Stat label="Included" value={p.included} onClick={() => go("extract")} />
     </div>
   );

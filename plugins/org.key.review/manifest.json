@@ -7180,6 +7180,41 @@
         "command": "review_analysis_result"
       },
       {
+        "command": "review_analysis_run",
+        "notices": [
+          {
+            "channel": "review-changed",
+            "payload": {
+              "reviewId": [
+                "args.reviewId",
+                "args.id",
+                "result.reviewId"
+              ]
+            }
+          },
+          {
+            "channel": "review-analysis-finished",
+            "payload": {
+              "reviewId": [
+                "result.finished.reviewId"
+              ],
+              "analysisId": [
+                "result.finished.analysisId"
+              ],
+              "runner": [
+                "result.finished.runner"
+              ],
+              "ok": [
+                "result.finished.ok"
+              ]
+            },
+            "when": {
+              "path": "result.finished"
+            }
+          }
+        ]
+      },
+      {
         "command": "review_bundle",
         "slow": true,
         "notices": [

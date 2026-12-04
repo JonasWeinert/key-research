@@ -15,6 +15,8 @@ import { plural, type Protocol } from "./review-api";
 import { Btn, errorText, formatDate } from "./review-ui";
 import { reportText, notifyPossible } from "./review-sources";
 import type { StageProps } from "./ReviewPage";
+import { LiteratureOff } from "./v2/searches";
+import "./review-search.css";
 
 export interface ReviewSearch {
   id: string;
@@ -50,7 +52,7 @@ type Lent = { lit: LiteratureSearch };
 
 export function Searches(props: StageProps) {
   const db = useSeam<LiteratureSearch>("org.key.literature.search");
-  return db ? <SearchList {...props} db={db} /> : null;
+  return db ? <SearchList {...props} db={db} /> : <LiteratureOff />;
 }
 
 function SearchList(props: StageProps & { db: LiteratureSearch }) {
@@ -195,17 +197,17 @@ function SearchBuilder(props: StageProps & { db: LiteratureSearch; search: Revie
     }
   };
   return (
-    <div className="kx-rv-search-builder kx-db-page">
+    <div className="kx-rv-search-builder">
       <div className="kx-rv-section-head">
         <h2>Search databases</h2>
         <span className="kx-rv-muted">Starts from your question; the results are imported into this review, with the strategy and each database’s count.</span>
         <span className="kx-rv-spacer" />
         <Btn onClick={props.onDone}>Back</Btn>
       </div>
-      <div className="kx-db-build">
-        <div className="kx-db-build-main">
+      <div className="kx-rv-db-build">
+        <div className="kx-rv-db-build-main">
           <DatabaseStrip connectors={connectors} selected={search.connectors} onOpen={() => setPicking(true)} onRemove={(id) => setSearch((s) => ({ ...s, connectors: s.connectors.filter((c) => c !== id) }))} />
-          <div className="kx-db-section-head">
+          <div className="kx-rv-db-section-head">
             <h2>Search</h2>
             <span className="kx-spacer" />
             <div className="kx-rv-seg" role="radiogroup" aria-label="Edit the search as">
@@ -218,11 +220,11 @@ function SearchBuilder(props: StageProps & { db: LiteratureSearch; search: Revie
           </div>
           {mode === "text" && <QueryText api={api} query={search.query} onChange={setQuery} />}
           <QueryBuilder query={search.query} onChange={setQuery} connectors={chosen} conceptCounts={conceptCounts} countsFrom={countsFrom?.name} />
-          <p className="kx-db-sentence" aria-live="polite">
+          <p className="kx-rv-db-sentence" aria-live="polite">
             {describeQuery(search.query)}
           </p>
-          <div className="kx-db-run-bar">
-            <input className="kx-db-name" aria-label="Name of this search" placeholder="Name this search" value={search.name} onChange={(e) => setSearch((s) => ({ ...s, name: e.target.value }))} />
+          <div className="kx-rv-db-run-bar">
+            <input className="kx-rv-db-name" aria-label="Name of this search" placeholder="Name this search" value={search.name} onChange={(e) => setSearch((s) => ({ ...s, name: e.target.value }))} />
             <Btn disabled={empty} onClick={() => void save().then(() => (notify("Search saved with the review", "ok"), onChanged(), props.onDone())).catch((e) => setError(errorText(e)))}>
               <Icon name="bookmark" size={12} /> Save
             </Btn>

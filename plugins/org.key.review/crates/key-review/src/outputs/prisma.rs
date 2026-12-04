@@ -47,11 +47,23 @@ pub fn flow(p: &Prisma) -> (Vec<FlowBox>, Vec<(&'static str, &'static str)>) {
     boxes.push(FlowBox { id: "excludedFulltext", column: 1, row: 3, lines: excluded });
     boxes.push(FlowBox { id: "included", column: 0, row: 4, lines: vec![count("Studies included in review", p.included)] });
     let mut arrows = vec![("identified", "removed"), ("identified", "screened"), ("screened", "excludedScreening"), ("screened", "sought"), ("sought", "notRetrieved"), ("sought", "assessed"), ("assessed", "excludedFulltext"), ("assessed", "included")];
+    // The template's separate column: records via other methods (websites, organisations,
+    // citation searching …) go to retrieval and assessment of their own, then join the included.
     if !p.other.is_empty() {
-        let mut other = vec!["Records identified from other methods:".to_string()];
+        let o = &p.other_flow;
+        let mut other = vec!["Records identified from:".to_string()];
         other.extend(p.other.iter().map(|s| count(&format!("  {}", s.label), s.count)));
         boxes.push(FlowBox { id: "other", column: 2, row: 0, lines: other });
-        arrows.push(("other", "screened"));
+        boxes.push(FlowBox { id: "otherSought", column: 2, row: 2, lines: vec![count("Reports sought for retrieval", o.sought)] });
+        boxes.push(FlowBox { id: "otherNotRetrieved", column: 3, row: 2, lines: vec![count("Reports not retrieved", o.not_retrieved)] });
+        boxes.push(FlowBox { id: "otherAssessed", column: 2, row: 3, lines: vec![count("Reports assessed for eligibility", o.assessed)] });
+        let mut excluded = vec!["Reports excluded:".to_string()];
+        excluded.extend(o.excluded_reasons.iter().map(|(reason, n)| count(&format!("  {reason}"), *n)));
+        if o.excluded_reasons.is_empty() {
+            excluded.push(count("  Total", o.excluded_fulltext));
+        }
+        boxes.push(FlowBox { id: "otherExcluded", column: 3, row: 3, lines: excluded });
+        arrows.extend([("other", "otherSought"), ("otherSought", "otherNotRetrieved"), ("otherSought", "otherAssessed"), ("otherAssessed", "otherExcluded"), ("otherAssessed", "included")]);
     }
     (boxes, arrows)
 }
@@ -90,12 +102,11 @@ pub fn svg(p: &Prisma) -> Svg {
     let width = LEFT + columns as f64 * (COL_W + GAP);
     let height = y - row_gap + 16.0;
     let mut svg = Svg::new(width, height, "PRISMA 2020 flow diagram");
-    let col_x = |c: usize| match c {
-        0 => LEFT + 8.0,
-        1 => LEFT + 8.0 + COL_W + GAP,
-        _ => LEFT + 8.0 + 2.0 * (COL_W + GAP),
-    };
+    let col_x = |c: usize| LEFT + 8.0 + c as f64 * (COL_W + GAP);
     svg.text(LEFT + 8.0, 22.0, "Identification of studies via databases and registers", 12.0, Anchor::Start, INK, true);
+    if columns > 2 {
+        svg.text(col_x(2), 22.0, "Identification of studies via other methods", 12.0, Anchor::Start, INK, true);
+    }
     // Phase bands on the left.
     for (label, from, to) in [("Identification", 0, 0), ("Screening", 1, 3), ("Included", 4, 4)] {
         let y0 = ys[from];
@@ -122,10 +133,11 @@ pub fn svg(p: &Prisma) -> Svg {
     for (from, to) in arrows {
         let (fx, fy, fw, fh) = geometry(from);
         let (tx, ty, _, th) = geometry(to);
-        let d = if (fy - ty).abs() < 1.0 || (tx > fx + 1.0 && fy <= ty + th && ty <= fy + fh && from != "other") {
-            format!("M{},{} L{},{}", fx + fw, fy + fh / 2.0, tx - 2.0, fy + fh / 2.0)
-        } else if from == "other" {
+        let d = if to == "included" && from == "otherAssessed" {
+            // Down the other column, then across to "Studies included in review".
             format!("M{},{} L{},{} L{},{}", fx + fw / 2.0, fy + fh, fx + fw / 2.0, ty + th / 2.0, col_x(0) + COL_W + 2.0, ty + th / 2.0)
+        } else if (fy - ty).abs() < 1.0 || (tx > fx + 1.0 && fy <= ty + th && ty <= fy + fh) {
+            format!("M{},{} L{},{}", fx + fw, fy + fh / 2.0, tx - 2.0, fy + fh / 2.0)
         } else {
             format!("M{},{} L{},{}", fx + fw / 2.0, fy + fh, fx + fw / 2.0, ty - 2.0)
         };
@@ -158,8 +170,11 @@ pub fn tikz(p: &Prisma, marker: &str) -> Latex {
     let place = |b: &FlowBox| -> String {
         match (b.id, b.column) {
             ("identified", _) => String::new(),
-            (_, 1) => format!("right=of {}", boxes.iter().find(|o| o.row == b.row && o.column == 0).map(|o| o.id).unwrap_or("identified")),
-            (_, 2) => "right=of removed".into(),
+            ("other", _) => "right=of removed".into(),
+            // The other column's boxes sit level with the main column's boxes of their row.
+            ("otherSought", _) => "at={(other |- sought)}".into(),
+            ("otherAssessed", _) => "at={(other |- assessed)}".into(),
+            (_, 1 | 3) => format!("right=of {}", boxes.iter().find(|o| o.row == b.row && o.column == b.column - 1).map(|o| o.id).unwrap_or("identified")),
             _ => format!("below=of {}", boxes.iter().filter(|o| o.column == 0 && o.row + 1 == b.row).map(|o| o.id).next().unwrap_or("identified")),
         }
     };
@@ -172,11 +187,14 @@ pub fn tikz(p: &Prisma, marker: &str) -> Latex {
         let (fb, tb) = (boxes.iter().find(|b| b.id == *from).unwrap(), boxes.iter().find(|b| b.id == *to).unwrap());
         if fb.row == tb.row {
             body.push_str(&format!("\\draw[arrow] ({from}.east) -- ({to}.west);\n"));
-        } else if fb.column == 2 {
+        } else if tb.column < fb.column {
             body.push_str(&format!("\\draw[arrow] ({from}.south) |- ({to}.east);\n"));
         } else {
             body.push_str(&format!("\\draw[arrow] ({from}) -- ({to});\n"));
         }
+    }
+    if boxes.iter().any(|b| b.id == "otherSought") {
+        body.push_str("\\node[anchor=south west, inner sep=0pt, font=\\small\\bfseries] at ([yshift=2mm]other.north west) {Identification of studies via other methods};\n");
     }
     body.push_str("\\coordinate (phases) at ([xshift=-5mm]identified.west);\n");
     for (label, first, last) in [("Identification", "identified", "identified"), ("Screening", "screened", "assessed"), ("Included", "included", "included")] {
@@ -222,7 +240,38 @@ pub(crate) mod tests {
             excluded_fulltext: 62,
             included: 42,
             pending: 0,
+            other_flow: Default::default(),
         }
+    }
+
+    /// The sample with records from citation searching in the template's other column.
+    pub fn sample_other() -> Prisma {
+        let mut p = sample();
+        p.other = vec![SourceCount { id: "c".into(), label: "Citation searching".into(), kind: "citations".into(), count: 25 }];
+        p.identified_other = 25;
+        p.other_flow = crate::prisma::OtherFlow { screened_out: 5, sought: 20, not_retrieved: 2, assessed: 18, excluded_reasons: vec![("Wrong population".into(), 15)], excluded_fulltext: 15, included: 3 };
+        p.included += 3;
+        p
+    }
+
+    #[test]
+    fn other_methods_have_the_templates_separate_column() {
+        let plain = svg(&sample()).finish();
+        assert!(!plain.contains("via other methods"));
+        let p = sample_other();
+        let (boxes, arrows) = flow(&p);
+        assert!(arrows.contains(&("otherAssessed", "included")) && !arrows.contains(&("other", "screened")) && boxes.iter().filter(|b| b.column >= 2).count() == 5);
+        let s = svg(&p).finish();
+        for text in ["Identification of studies via other methods", "Citation searching (n = 25)", "Reports sought for retrieval (n = 20)", "Reports not retrieved (n = 2)", "Reports assessed for eligibility (n = 18)", "Wrong population (n = 15)", "Studies included in review (n = 45)"] {
+            assert!(s.contains(text), "{text}");
+        }
+        assert_eq!(s.matches("marker-end").count(), 13);
+        let t = tikz(&p, "m").body;
+        assert!(t.contains("\\node[box, at={(other |- sought)}] (otherSought)"));
+        assert!(t.contains("\\node[box, right=of otherAssessed] (otherExcluded)"));
+        assert!(t.contains("\\draw[arrow] (otherAssessed.south) |- (included.east);"));
+        assert!(t.contains("\\draw[arrow] (other) -- (otherSought);"));
+        assert!(t.contains("Identification of studies via other methods"));
     }
 
     #[test]
