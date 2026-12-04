@@ -369,6 +369,9 @@ impl Indexer {
     /// they are on, the search model is let go and its servers end. What was indexed stays.
     pub fn stop(&self) {
         self.stopped.store(true, Ordering::SeqCst);
+        if self.paused.swap(false, Ordering::SeqCst) {
+            meter::paused_changed(false);
+        }
         self.wake();
         self.unload_embedder();
         key_embed::shutdown();
@@ -387,7 +390,10 @@ impl Indexer {
         }
     }
     pub fn set_paused(&self, paused: bool) {
-        self.paused.store(paused, Ordering::SeqCst);
+        // Pausing also ends a background run of the layout model at once (meter).
+        if self.paused.swap(paused, Ordering::SeqCst) != paused {
+            meter::paused_changed(paused);
+        }
         self.wake();
     }
     /// Whether layout analysis uses the layout model; applies to sources analysed from now on.
@@ -929,7 +935,7 @@ impl Indexer {
         if mode == "off" || self.is_stopped() || self.is_paused() || self.is_held() || !self.layout_model() {
             return false;
         }
-        if self.started.elapsed() < refine_after() || (mode != "always" && !meter::lending()) {
+        if self.started.elapsed() < refine_after() || !meter::background_model_allowed() {
             return false;
         }
         !self.is_busy() && self.next_source(&self.working()).is_none() && pdf.layout_model_ready()
@@ -977,6 +983,10 @@ impl Indexer {
     /// fast-pass passages stay).
     fn refine_one(&self, id: &str, pdf: &dyn PdfText) {
         if let Err(error) = self.refine(id, pdf) {
+            // Put off (the person came back, indexing was paused): tried again later, not failed.
+            if error.to_string().contains(meter::PUT_OFF) {
+                return;
+            }
             eprintln!("Key layout refinement for {id}: {error}");
             if let Ok(mut failed) = self.refine_failed.lock() {
                 failed.insert(id.to_string());

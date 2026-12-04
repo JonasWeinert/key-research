@@ -18,6 +18,15 @@
 // started earlier is frozen until it is done), so nothing it did is lost. Background helpers
 // start with their QoS clamped to utility (`taskpolicy`): a child process does not inherit the
 // QoS of the thread that starts it, and the layout model's threads would run at the default.
+//
+// The layout model as background work (key-index's refinement lane, or a document the person
+// moved on from while the model read it) runs only while key-index's meter allows it: the Mac
+// lends idle capacity and no indexing is paused (`meter::background_model_allowed`). The moment
+// that ends (the person is back at the Mac), its helper is ended so its memory goes back at
+// once: a refinement is tried again later, a demoted document is read again at once without
+// the model (seconds) and refined later. A second background helper is ended the same way
+// rather than frozen with the model in memory. While lending, a refinement helper keeps its
+// utility clamp and gets half the performance cores at most.
 use key_reflow::Layout;
 use key_reflow::reflow_regions::FoundRegions;
 use key_scheduler::helper::{HelperError, Watch, supervise};
@@ -90,12 +99,37 @@ fn borrowing(class: Class) -> bool {
     !foreground(class) && key_search::meter::lending()
 }
 
-/// The helper's command at `class`: half the cores at most for the document the user opened
-/// (and for background work while the Mac lends idle capacity); bulk indexing fewer still (one
-/// on small machines), clamped to utility QoS.
+/// The Mac's performance cores (all cores where it does not say).
+fn performance_cores() -> usize {
+    static CORES: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    *CORES.get_or_init(|| {
+        let all = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(2);
+        if !cfg!(target_os = "macos") {
+            return all;
+        }
+        Command::new("/usr/sbin/sysctl")
+            .args(["-n", "hw.perflevel0.physicalcpu"])
+            .output()
+            .ok()
+            .and_then(|out| String::from_utf8(out.stdout).ok())
+            .and_then(|text| text.trim().parse::<usize>().ok())
+            .filter(|n| *n > 0)
+            .map_or(all, |n| n.min(all))
+    })
+}
+
+/// The layout model's threads while background work borrows idle capacity: half the
+/// performance cores, at most 4.
+fn borrowed_threads() -> usize {
+    (performance_cores() / 2).clamp(1, 4)
+}
+
+/// The helper's command at `class`: half the cores at most for the document the user opened;
+/// background work clamped to utility QoS, with half the performance cores while the Mac lends
+/// idle capacity and fewer still otherwise (one on small machines).
 fn command(flag: &str, class: Class, class_file: &Path) -> Result<Command, String> {
     let exe = env::current_exe().map_err(|e| e.to_string())?;
-    let mut command = match taskpolicy().filter(|_| !foreground(class) && !borrowing(class)) {
+    let mut command = match taskpolicy().filter(|_| !foreground(class)) {
         Some(taskpolicy) => {
             // `taskpolicy` execs the helper: the supervisor's pid is the helper's.
             let mut command = Command::new(taskpolicy);
@@ -105,8 +139,10 @@ fn command(flag: &str, class: Class, class_file: &Path) -> Result<Command, Strin
         None => Command::new(exe),
     };
     command.arg(flag);
-    let threads = if foreground(class) || borrowing(class) {
+    let threads = if foreground(class) {
         std::thread::available_parallelism().map(|n| (n.get() / 2).clamp(1, 4)).unwrap_or(2)
+    } else if borrowing(class) {
+        borrowed_threads()
     } else {
         key_store::priority::background_threads()
     };
@@ -174,6 +210,13 @@ impl Table {
         let runner = self.running.iter().filter(|r| !foreground(r.class)).min_by_key(|r| (!r.demoted, r.id)).map(|r| r.id);
         runner != Some(id)
     }
+
+    /// Whether helper `id`'s background run of the layout model ends now ([`put_off`]):
+    /// `allowed` is whether the meter allows the model in the background.
+    fn put_off(&self, id: u64, allowed: bool) -> bool {
+        let Some(me) = self.running.iter().find(|r| r.id == id) else { return false };
+        !foreground(me.class) && (!allowed || self.frozen(id, false))
+    }
 }
 
 fn table() -> &'static (Mutex<Table>, Condvar) {
@@ -221,6 +264,14 @@ pub fn set_class(path: &Path, class: Class) {
     changed.notify_all();
 }
 
+/// Whether the background run of the layout model in helper `id` is put off now: it is
+/// background work (started as such or demoted) and the meter no longer allows the model in the
+/// background, or another background helper runs first (rather than freezing it, model loaded).
+fn put_off(id: u64) -> bool {
+    let allowed = key_search::meter::background_model_allowed();
+    table().0.lock().is_ok_and(|table| table.put_off(id, allowed))
+}
+
 fn freezes(id: u64) -> bool {
     let reading = key_store::priority::reading();
     table().0.lock().is_ok_and(|table| table.frozen(id, reading))
@@ -242,6 +293,10 @@ pub fn analyze_with_progress(path: &Path, model: bool, progress: &dyn Fn(&str, u
     let class_file = tempfile::NamedTempFile::new().map_err(|e| e.to_string())?;
     let class = key_store::priority::current();
     let model = model.then(model_path).flatten();
+    // Background work never starts the model when it would be put off at once.
+    if model.is_some() && !foreground(class) && !key_search::meter::background_model_allowed() {
+        return Err(key_search::meter::PUT_OFF.into());
+    }
     // Only helpers with the layout model are heavy (about 1 GB); without it a helper is small
     // and quick (tens of pages a second), so it takes no slot and waits for none, and bulk
     // indexing's fast pass never queues behind a refinement.
@@ -269,8 +324,18 @@ pub fn analyze_with_progress(path: &Path, model: bool, progress: &dyn Fn(&str, u
         Some(slot) => freezes(slot.0),
         None => !foreground(class) && key_store::priority::reading(),
     };
-    supervise(command, Watch { stall: STALL, limit: Some(TIMEOUT), progress: &mut marker, stop: &|| None, freeze: &freeze, tick: &mut || {}, poll: Duration::from_millis(100) }).map_err(failure)?;
+    let stop = || slot.as_ref().filter(|slot| put_off(slot.0)).map(|_| key_search::meter::PUT_OFF.to_string());
+    let result = supervise(command, Watch { stall: STALL, limit: Some(TIMEOUT), progress: &mut marker, stop: &stop, freeze: &freeze, tick: &mut || {}, poll: Duration::from_millis(100) });
     drop(slot);
+    match result {
+        // A refinement is tried again later; a document the person moved on from is read
+        // again now without the model (seconds, no slot) and refined later.
+        Err(HelperError::Stopped(_)) if foreground(class) => {
+            return key_store::priority::with_class(Class::Background, || analyze_with_progress(path, false, progress));
+        }
+        Err(HelperError::Stopped(reason)) => return Err(reason),
+        other => other.map_err(failure)?,
+    };
     let bytes = std::fs::read(output.path()).map_err(|e| e.to_string())?;
     serde_json::from_slice(&bytes).map_err(|e| e.to_string())
 }
@@ -372,5 +437,33 @@ mod tests {
             assert_eq!(args(&background).last().map(String::as_str), Some(FLAG));
         }
         assert_eq!(args(&opened), [FLAG]);
+        // While the Mac lends idle capacity the refinement keeps its clamp, with half the
+        // performance cores at most.
+        key_search::meter::set_width(2);
+        let borrowed = command(FLAG, Class::Background, &file).unwrap();
+        key_search::meter::set_width(1);
+        if taskpolicy().is_some() {
+            assert_eq!(borrowed.get_program(), "/usr/sbin/taskpolicy");
+        }
+        let threads = borrowed.get_envs().find(|(k, _)| *k == "KEY_LAYOUT_THREADS").and_then(|(_, v)| v).and_then(|v| v.to_str()).and_then(|v| v.parse::<usize>().ok());
+        assert!(threads.is_some_and(|t| t >= 1 && t <= 4 && t <= performance_cores().div_ceil(2)), "{threads:?}");
+    }
+
+    #[test]
+    fn background_runs_of_the_model_end_when_the_mac_stops_lending_or_another_runs_first() {
+        let file = Path::new("/tmp/class");
+        let mut table = Table::default();
+        let refine = table.add(Path::new("/refine.pdf"), Class::Background, file);
+        assert!(!table.put_off(refine, true), "runs while the Mac lends");
+        assert!(table.put_off(refine, false), "ends when the person is back");
+        // The person's own document is never put off.
+        let opened = table.add(Path::new("/opened.pdf"), Class::Foreground, file);
+        assert!(!table.put_off(opened, false));
+        // They move on: their document becomes the background runner, and the refinement,
+        // which would sit frozen with the model loaded, ends instead.
+        table.set_class(Path::new("/opened.pdf"), Class::Background);
+        assert!(table.put_off(refine, true));
+        assert!(!table.put_off(opened, true));
+        assert!(table.put_off(opened, false));
     }
 }
