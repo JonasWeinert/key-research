@@ -123,6 +123,10 @@ struct Base {
     /// Fields changed on both sides and left as each has them.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     c: BTreeSet<String>,
+    /// The entry's groups (JabRef groups, BibDesk static groups) after the last run, each a
+    /// lowercased path joined by `GROUP_SEP`. None for links made before groups were synced.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    g: Option<BTreeSet<String>>,
 }
 
 /// A tracked entry. `id` is None once its source was deleted in Key: it is not brought back.
@@ -708,6 +712,174 @@ fn apply_edits(text: &str, mut edits: Vec<Edit>) -> String {
     out
 }
 
+// ── Groups ───────────────────────────────────────────────────────────────────
+
+/// Joins a group path for comparing (a unit separator never appears in a group name).
+const GROUP_SEP: &str = "\u{1f}";
+
+fn group_key(path: &[String]) -> String {
+    path.join(GROUP_SEP).to_lowercase()
+}
+
+fn group_set(paths: &[Vec<String>]) -> BTreeSet<String> {
+    paths.iter().filter(|p| !p.is_empty()).map(|p| group_key(p)).collect()
+}
+
+/// The groups a file defines, and the collections they are in Key.
+struct Groups {
+    /// Lowercased path → the path as the file names it.
+    paths: HashMap<String, Vec<String>>,
+    /// The JabRef tree's paths (lowercased): Key writes these back as the `groups` field.
+    jabref: BTreeSet<String>,
+    /// Lowercased path → collection id, for the paths Key has.
+    collections: HashMap<String, String>,
+    /// Collection id → lowercased path, for those collections.
+    by_id: HashMap<String, String>,
+    /// (parent, lowercased name) → collection id, to find or make collections.
+    known: HashMap<(Option<String>, String), String>,
+}
+
+impl Groups {
+    fn read(store: &Store, tree: &HashMap<String, Vec<String>>, records: &[Record]) -> Result<Self, String> {
+        let mut paths: HashMap<String, Vec<String>> = HashMap::new();
+        let mut jabref = BTreeSet::new();
+        for (name, path) in tree {
+            if name.starts_with(bibtex::BIBDESK_MEMBER) {
+                for group in path {
+                    paths.insert(group.to_lowercase(), vec![group.clone()]);
+                }
+            } else if !path.is_empty() {
+                paths.insert(group_key(path), path.clone());
+                jabref.insert(group_key(path));
+            }
+        }
+        for record in records {
+            for path in record.groups.iter().filter(|p| !p.is_empty()) {
+                paths.entry(group_key(path)).or_insert_with(|| path.clone());
+            }
+        }
+        let all = store.collections()?;
+        let by: HashMap<&str, &key_store::Collection> = all.iter().map(|c| (c.id.as_str(), c)).collect();
+        let path_of = |c: &key_store::Collection| -> String {
+            let mut names = vec![c.name.clone()];
+            let mut parent = c.parent_id.as_deref();
+            while let Some(p) = parent.and_then(|p| by.get(p)) {
+                names.push(p.name.clone());
+                parent = p.parent_id.as_deref();
+                if names.len() > 64 {
+                    break;
+                }
+            }
+            names.reverse();
+            group_key(&names)
+        };
+        let mut collections = HashMap::new();
+        let mut by_id = HashMap::new();
+        for c in &all {
+            let path = path_of(c);
+            if paths.contains_key(&path) {
+                collections.entry(path.clone()).or_insert_with(|| c.id.clone());
+                by_id.insert(c.id.clone(), path);
+            }
+        }
+        let known = all.iter().map(|c| ((c.parent_id.clone(), c.name.to_lowercase()), c.id.clone())).collect();
+        Ok(Self { paths, jabref, collections, by_id, known })
+    }
+
+    /// The collection a group path is, made when Key does not have it yet.
+    fn collection(&mut self, store: &Store, path: &str) -> Result<Option<String>, String> {
+        if let Some(id) = self.collections.get(path) {
+            return Ok(Some(id.clone()));
+        }
+        let Some(names) = self.paths.get(path).cloned() else { return Ok(None) };
+        let mut parent: Option<String> = None;
+        for name in &names {
+            let key = (parent.clone(), name.to_lowercase());
+            let id = match self.known.get(&key) {
+                Some(id) => id.clone(),
+                None => {
+                    let made = store.create_collection(name, parent.as_deref(), None)?;
+                    self.known.insert(key, made.id.clone());
+                    made.id
+                }
+            };
+            parent = Some(id);
+        }
+        if let Some(id) = &parent {
+            self.collections.insert(path.to_string(), id.clone());
+            self.by_id.insert(id.clone(), path.to_string());
+        }
+        Ok(parent)
+    }
+}
+
+impl Run<'_> {
+    /// Merges one entry's groups, three ways like the fields: added to or removed from a
+    /// group in the file → the source's collections; added to or removed from a JabRef
+    /// group's collection in Key → the entry's `groups` field. BibDesk keeps its static groups
+    /// in a block Key does not rewrite, so those only come in. Returns the groups both sides
+    /// have now, and the `groups` field to write when the file is to change.
+    fn groups(&mut self, groups: &mut Groups, record: &Record, raw: &RawEntry, source: &Source, base: Option<&BTreeSet<String>>) -> Result<(BTreeSet<String>, Option<String>), String> {
+        let file = group_set(&record.groups);
+        let in_key: BTreeSet<String> = source.collections.iter().filter_map(|id| groups.by_id.get(id).cloned()).collect();
+        let writable = self.link.options.write_back && !groups.jabref.is_empty();
+        let mut result = file.clone();
+        if let Some(base) = base {
+            if writable {
+                for path in in_key.difference(base).filter(|p| groups.jabref.contains(*p)) {
+                    result.insert(path.clone());
+                }
+                // Taken out in Key and left alone in the file.
+                for path in base.difference(&in_key).filter(|p| groups.jabref.contains(*p) && file.contains(*p)) {
+                    result.remove(path);
+                }
+            }
+            // Key: what changed in the file, and nothing it did not change.
+            for path in file.difference(base) {
+                if !in_key.contains(path) {
+                    if let Some(id) = groups.collection(self.store, path)? {
+                        self.store.set_membership(&id, std::slice::from_ref(&source.id), true)?;
+                    }
+                }
+            }
+            for path in base.difference(&file) {
+                if in_key.contains(path) {
+                    if let Some(id) = groups.collections.get(path).cloned() {
+                        self.store.set_membership(&id, std::slice::from_ref(&source.id), false)?;
+                    }
+                }
+            }
+        } else {
+            // The first run with groups: the file's are the start; Key gains those it lacks.
+            for path in file.difference(&in_key) {
+                if let Some(id) = groups.collection(self.store, path)? {
+                    self.store.set_membership(&id, std::slice::from_ref(&source.id), true)?;
+                }
+            }
+        }
+        if result == file {
+            return Ok((result, None));
+        }
+        // The `groups` field: JabRef's names in the order the entry had them, the new after.
+        let mut names: Vec<String> = Vec::new();
+        let had: Vec<String> = raw.get("groups").map(|g| latex::decode_verbatim(g)).unwrap_or_default().split(',').map(|n| n.trim().to_string()).filter(|n| !n.is_empty()).collect();
+        for name in &had {
+            let kept = record.groups.iter().find(|p| p.last().is_some_and(|l| l.eq_ignore_ascii_case(name))).map(|p| group_key(p));
+            if kept.as_ref().is_none_or(|k| result.contains(k)) {
+                names.push(name.clone());
+            }
+        }
+        for path in result.difference(&file) {
+            if let Some(name) = groups.paths.get(path).and_then(|p| p.last()) {
+                if !names.iter().any(|n| n.eq_ignore_ascii_case(name)) {
+                    names.push(name.clone());
+                }
+            }
+        }
+        Ok((result, Some(names.join(", "))))
+    }
+}
+
 // ── A run ────────────────────────────────────────────────────────────────────
 
 /// A change to the file waiting for the write: what to record once it is on disk.
@@ -892,6 +1064,10 @@ fn pass(store: &Store, state: &mut State, link: &LinkRow, attach: Attach, total:
     }
     let mut map_warnings = Vec::new();
     let records = bibtex::map_entries(raw.clone(), &groups, &mut map_warnings);
+    let mut group_tree = Groups::read(store, &groups, &records)?;
+    // The groups each tracked entry has once this run is written (see `Base::g`).
+    let mut groups_now: HashMap<String, BTreeSet<String>> = HashMap::new();
+    let mut group_fields: HashMap<String, (BTreeSet<String>, BTreeSet<String>)> = HashMap::new();
     let dialect = Dialect { biblatex: is_biblatex(&file.text, &raw), encoding: if file.latin1 || file.text.is_ascii() { Encoding::Latex } else { Encoding::Unicode } };
     // The first entry with a key is the one that counts (BibTeX itself rejects repeats).
     let mut by_key: HashMap<&str, usize> = HashMap::new();
@@ -967,12 +1143,32 @@ fn pass(store: &Store, state: &mut State, link: &LinkRow, attach: Attach, total:
                 continue;
             }
         }
-        let (write, tags) = run.merge(&entry.key, &records[index], &mut source, &Tracked { trashed_by_sync: false, ..known })?;
-        if !write.is_empty() {
+        let (write, tags) = run.merge(&entry.key, &records[index], &mut source, &Tracked { trashed_by_sync: false, ..known.clone() })?;
+        let (group_result, group_field) = run.groups(&mut group_tree, &records[index], entry, &source, known.base.g.as_ref())?;
+        let file_groups = group_set(&records[index].groups);
+        if !write.is_empty() || group_field.is_some() {
             let mut editor = EntryEditor { text: file.text[spans[index].start..spans[index].end].to_string(), newline };
-            write_columns(&mut editor, entry, &write, &source, &dialect, tags.as_deref());
+            if !write.is_empty() {
+                write_columns(&mut editor, entry, &write, &source, &dialect, tags.as_deref());
+            }
+            if let Some(field) = &group_field {
+                match (field.is_empty(), editor.has("groups")) {
+                    (true, true) => editor.remove("groups"),
+                    (false, true) => editor.set("groups", &bibtex::value_text(&bibtex::balanced(field.clone()))),
+                    (false, false) => editor.add("groups", &bibtex::value_text(&bibtex::balanced(field.clone()))),
+                    (true, false) => {}
+                }
+                group_fields.insert(entry.key.clone(), (group_result.clone(), file_groups.clone()));
+            }
             editors.insert(index, editor);
             pending.push(Pending::Columns { key: entry.key.clone(), names: write, after: key_view(&source) });
+        }
+        // Until the file says the same, the base keeps what it had there.
+        let settled = if group_field.is_some() { file_groups } else { group_result };
+        if known.base.g.as_ref() != Some(&settled) {
+            let mut next = run.changes.get(&entry.key).cloned().flatten().unwrap_or_else(|| Tracked { trashed_by_sync: false, ..known.clone() });
+            next.base.g = Some(settled);
+            run.changes.insert(entry.key.clone(), Some(next));
         }
     }
 
@@ -992,7 +1188,7 @@ fn pass(store: &Store, state: &mut State, link: &LinkRow, attach: Attach, total:
                     if let Some(collection) = link.collection_id.as_ref().filter(|c| !source.collections.contains(c)) {
                         store.set_membership(collection, std::slice::from_ref(&source.id), true)?;
                     }
-                    let base = Base { f: file_view(&record), k: key_view(&source), c: BTreeSet::new() };
+                    let base = Base { f: file_view(&record), k: key_view(&source), c: BTreeSet::new(), g: Some(group_set(&record.groups)) };
                     run.changes.insert(raw[*index].key.clone(), Some(Tracked { id: Some(source.id), base, trashed_by_sync: false }));
                 }
                 None => to_import.push((*index, record)),
@@ -1014,7 +1210,7 @@ fn pass(store: &Store, state: &mut State, link: &LinkRow, attach: Attach, total:
             }
             for ((index, record), id) in to_import.iter().zip(&imported.created_ids) {
                 let Some(source) = store.source(id)? else { continue };
-                let base = Base { f: file_view(record), k: key_view(&source), c: BTreeSet::new() };
+                let base = Base { f: file_view(record), k: key_view(&source), c: BTreeSet::new(), g: Some(group_set(&record.groups)) };
                 run.changes.insert(raw[*index].key.clone(), Some(Tracked { id: Some(id.clone()), base, trashed_by_sync: false }));
             }
             run.report.added += imported.created_ids.len();
@@ -1133,6 +1329,13 @@ fn pass(store: &Store, state: &mut State, link: &LinkRow, attach: Attach, total:
         if written == Ok(true) {
             let new_records = bibtex::map_entries(new_raw, &new_groups, &mut Vec::new());
             let views: HashMap<&str, View> = new_records.iter().rev().filter_map(|r| r.citation_key().map(|k| (k, file_view(r)))).collect();
+            for record in new_records.iter().rev() {
+                if let Some(key) = record.citation_key() {
+                    if group_fields.contains_key(key) || pending.iter().any(|p| matches!(p, Pending::Appended { key: k, .. } if k == key)) {
+                        groups_now.insert(key.to_string(), group_set(&record.groups));
+                    }
+                }
+            }
             let mut touched: HashSet<&str> = HashSet::new();
             for change in &pending {
                 match change {
@@ -1144,11 +1347,14 @@ fn pass(store: &Store, state: &mut State, link: &LinkRow, attach: Attach, total:
                             set(&mut entry.base.k, name, after.get(name));
                             entry.base.c.remove(name);
                         }
+                        if let Some(groups) = groups_now.get(key.as_str()) {
+                            entry.base.g = Some(groups.clone());
+                        }
                         run.changes.insert(key.clone(), Some(entry));
                         touched.insert(key.as_str());
                     }
                     Pending::Appended { key, id, after } => {
-                        let base = Base { f: views.get(key.as_str()).cloned().unwrap_or_default(), k: after.clone(), c: BTreeSet::new() };
+                        let base = Base { f: views.get(key.as_str()).cloned().unwrap_or_default(), k: after.clone(), c: BTreeSet::new(), g: groups_now.get(key.as_str()).cloned() };
                         run.changes.insert(key.clone(), Some(Tracked { id: Some(id.clone()), base, trashed_by_sync: false }));
                         touched.insert(key.as_str());
                     }
