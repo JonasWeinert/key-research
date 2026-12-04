@@ -222,4 +222,4 @@ async function seed(ctx, { sources = 320 } = {}) {
   return ids;
 }
 
-module.exports = { seed };
+module.exports = { seed, rng, GIVEN, FAMILY, VENUES, TOPICS };

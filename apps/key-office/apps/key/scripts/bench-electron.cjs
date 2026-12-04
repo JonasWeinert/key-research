@@ -13,7 +13,7 @@ const { gzipSync } = require("node:zlib");
 const http = require("node:http");
 const path = require("node:path");
 const { tmpdir } = require("node:os");
-const { launch, close, processes, cpuOver, until, scrollProbe, throttle, delay, FIXTURES } = require("./perf-lib.cjs");
+const { launch, close, processes, cpuOver, until, scrollProbe, throttle, delay, FIXTURES, scriptMetrics, pdfReady } = require("./perf-lib.cjs");
 
 const argv = process.argv.slice(2);
 const flag = (name) => argv.includes(name);
@@ -75,30 +75,6 @@ async function bundle() {
   return { files, shellHtmlRefs: await html("index.html"), pdfHtmlRefs: await html("pdf.html") };
 }
 
-/** JS heap and DOM size of a page now (durations need the domain enabled before the work: see shellLoadWork). */
-async function scriptMetrics(page) {
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send("Performance.enable");
-  const { metrics } = await cdp.send("Performance.getMetrics");
-  const m = Object.fromEntries(metrics.map((x) => [x.name, x.value]));
-  await cdp.detach().catch(() => {});
-  return { jsHeapMiB: Math.round(m.JSHeapUsedSize / 1048576), nodes: m.Nodes };
-}
-
-async function pdfReady(app, hash, start) {
-  for (;;) {
-    for (const page of app.windows().filter((p) => p.url().endsWith("/pdf.html"))) {
-      try {
-        if ((await page.evaluate(() => window.key.readerReady())).source.hash !== hash) continue;
-        await page.waitForFunction(() => [...document.querySelectorAll("canvas")].some((c) => c.width > 0 && c.height > 0), undefined, { polling: "raf", timeout: 30000 });
-        return { page, ms: Date.now() - start };
-      } catch {}
-    }
-    if (Date.now() - start > 60000) throw Error("Reader did not render");
-    await delay(16);
-  }
-}
-
 /** Renderer interactions on the seeded library, at one CPU throttling rate. */
 async function interactions(app, shell, ws, rate) {
   const r = {};
@@ -114,7 +90,7 @@ async function interactions(app, shell, ws, rate) {
     // Scroll the virtualised list.
     r.libraryScroll = await scrollProbe(shell, ".kx-list", { steps: 150, stepPx: 140 });
     // Type to search: first results.
-    const input = shell.locator(".kx-library-main input[aria-label]").first();
+    const input = shell.locator(".kx-library-main .kx-search-input").first();
     await input.click();
     await input.fill("");
     t = Date.now();
