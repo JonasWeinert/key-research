@@ -96,6 +96,16 @@ fn reports_and_controls_reach_the_one_ledger_and_every_host_hears_what_is_held()
     assert!(out.iter().any(|f| f["event"] == "scheduler.jobs.wake"));
     assert_eq!(reply(2)["ok"], false, "only a plugin asks");
     assert_eq!(reply(3)["ok"], false, "notes has no such job");
+    // The permit clock and the activity monitor tick without taking it: main's ask gets it.
+    let out = serve(&mut h, &[
+        ("scheduler.tick", json!({})),
+        ("scheduler.activity.list", json!({})),
+        ("scheduler.jobs.due", json!({})),
+    ]);
+    let reply = |id: u64| out.iter().find(|f| f["id"] == id).cloned().unwrap();
+    let purge = |jobs: &Value| jobs.as_array().unwrap().iter().any(|j| j["plugin"] == "org.key.library" && j["job"] == "inboxPurge");
+    assert!(purge(&reply(2)["result"]["jobsDue"]), "the monitor shows it due: {out:?}");
+    assert!(purge(&reply(3)["result"]["jobs"]), "still due for main: {out:?}");
 }
 
 /// A click in one workspace's window (its host reports the interaction) asks the background

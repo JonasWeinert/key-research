@@ -338,6 +338,20 @@ fn test_cadence_runs_jobs_soon_and_without_the_grace() {
 }
 
 #[test]
+fn housekeeping_ticks_leave_due_jobs_for_the_tick_that_runs_them() {
+    let mut s = ledger(4, 1, &[]);
+    let mut fill = plugin("fill", 10);
+    fill.request.jobs = vec![ScheduledJob { id: "auto".into(), action: "fill.driver.auto".into(), every_secs: 45, class: Class::Background, when: None, grace: Default::default(), scope: Default::default() }];
+    s.register(fill, 0);
+    s.set_test_cadence(Some(1_500));
+    assert!(s.housekeep(1_500).jobs.is_empty(), "housekeeping takes no job");
+    assert_eq!(s.due_jobs(1_500).len(), 1, "it is still due");
+    assert_eq!(s.next_job_at(1_500), Some(1_500), "and the ledger still says so");
+    assert_eq!(s.tick(1_600).jobs.len(), 1, "the tick that runs jobs gets it");
+    assert!(s.due_jobs(1_600).is_empty(), "running now");
+}
+
+#[test]
 fn sub_minute_jobs_keep_their_cadence_and_the_ledger_says_when_each_runs_next() {
     let mut s = ledger(4, 1, &[]);
     let mut bib = plugin("bibtex", 10);

@@ -292,31 +292,44 @@ impl Scheduler {
     }
 
     /// The scheduler's clock: wakes due jobs at a good time, unloads idle plugins, books
-    /// resident time and names work to yield.
+    /// resident time and names work to yield. The jobs it names are running from now on, so
+    /// only the caller that runs them (and reports each done) ticks this way.
     pub fn tick(&mut self, now: Ms) -> Tick {
+        self.tick_with(now, true)
+    }
+
+    /// The clock without the jobs: unloads, resident time and work to yield, while due jobs
+    /// stay due for whoever runs them (a tick that took them would leave them running forever).
+    pub fn housekeep(&mut self, now: Ms) -> Tick {
+        self.tick_with(now, false)
+    }
+
+    /// The jobs a tick would wake now, without waking them.
+    pub fn due_jobs(&self, now: Ms) -> Vec<JobWake> {
+        self.accounts
+            .values()
+            .filter(|a| !a.user_paused)
+            .flat_map(|a| a.jobs.iter().map(move |state| (a, state)))
+            .filter(|(_, state)| state.next_run(&self.signals, self.test_cadence).is_some_and(|at| now >= at))
+            .map(|(a, state)| JobWake { plugin: a.registration.plugin.clone(), job: state.job.id.clone(), action: state.job.action.clone(), class: state.job.class, scope: state.job.scope })
+            .collect()
+    }
+
+    fn tick_with(&mut self, now: Ms, take_jobs: bool) -> Tick {
         let mut tick = Tick { preempt: self.preemptions(now), ..Tick::default() };
-        let signals = self.signals;
         // Jobs: never early; while the user is away (borrowing) at once, otherwise after a
         // grace, never under critical pressure.
-        let mut wakes = Vec::new();
-        let test_cadence = self.test_cadence;
-        for account in self.accounts.values_mut() {
-            if account.user_paused {
-                continue;
-            }
-            for state in account.jobs.iter_mut() {
-                if !state.next_run(&signals, test_cadence).is_some_and(|at| now >= at) {
-                    continue;
+        if take_jobs {
+            let wakes = self.due_jobs(now);
+            for wake in &wakes {
+                if let Some(state) = self.accounts.get_mut(&wake.plugin).and_then(|a| a.jobs.iter_mut().find(|j| j.job.id == wake.job)) {
+                    state.running = true;
+                    state.requested = false;
                 }
-                state.running = true;
-                state.requested = false;
-                wakes.push(JobWake { plugin: account.registration.plugin.clone(), job: state.job.id.clone(), action: state.job.action.clone(), class: state.job.class, scope: state.job.scope });
+                let _ = self.activate(&wake.plugin, Trigger::Job(wake.job.clone()), now);
             }
+            tick.jobs = wakes;
         }
-        for wake in &wakes {
-            let _ = self.activate(&wake.plugin, Trigger::Job(wake.job.clone()), now);
-        }
-        tick.jobs = wakes;
         // Idle unload: not resident, nothing queued or running, no job running, no view
         // holding it, past its idle timeout and not among the warm most recently used. One
         // woken only for a job sleeps as soon as the job is done.

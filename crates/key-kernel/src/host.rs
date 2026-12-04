@@ -672,10 +672,13 @@ impl Host {
                 json!({})
             }
             "scheduler.activity.list" | "kernel.activity.list" => {
-                let tick = k.tick();
-                let mut activity = serde_json::to_value(k.scheduler.activity(crate::now_ms())).map_err(|e| e.to_string())?;
+                // Looking takes no job: due ones stay due for main to run.
+                k.housekeep();
+                let now = crate::now_ms();
+                let due = k.scheduler.due_jobs(now);
+                let mut activity = serde_json::to_value(k.scheduler.activity(now)).map_err(|e| e.to_string())?;
                 if let Value::Object(map) = &mut activity {
-                    map.insert("jobsDue".into(), json!(tick.jobs.iter().map(|j| json!({"plugin": j.plugin, "job": j.job})).collect::<Vec<_>>()));
+                    map.insert("jobsDue".into(), json!(due.iter().map(|j| json!({"plugin": j.plugin, "job": j.job})).collect::<Vec<_>>()));
                 }
                 activity
             }
@@ -701,7 +704,8 @@ impl Host {
             }
             "scheduler.held" => k.held_state(),
             "scheduler.tick" => {
-                let tick = k.tick();
+                // The permit clock: due jobs are main's to take (`scheduler.jobs.due`).
+                let tick = k.housekeep();
                 json!({"unload": tick.unload, "waiting": k.waiting_permits()})
             }
             "scheduler.action" => {

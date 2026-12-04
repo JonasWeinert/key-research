@@ -913,9 +913,20 @@ impl Kernel {
     }
 
     /// The ledger's tick: plugins past their idle timeout unload (registry `idle`); due jobs
-    /// are reported for main to run.
+    /// are reported for main to run (`scheduler.jobs.due`, which reports each done).
     pub fn tick(&mut self) -> key_scheduler::Tick {
         let tick = self.scheduler.tick(now_ms());
+        self.after_tick(tick)
+    }
+
+    /// The tick without the due jobs, for callers that do not run them (the permit clock, the
+    /// activity monitor): they stay due for `scheduler.jobs.due`.
+    pub fn housekeep(&mut self) -> key_scheduler::Tick {
+        let tick = self.scheduler.housekeep(now_ms());
+        self.after_tick(tick)
+    }
+
+    fn after_tick(&mut self, tick: key_scheduler::Tick) -> key_scheduler::Tick {
         // Named once (`preemptions`): the hosts holding them hear it now.
         self.forward_preemptions(&tick.preempt);
         for id in &tick.unload {
