@@ -5,7 +5,7 @@ import type { Patch } from "@key/office-kit/engine/protocol";
 import { CommandRegistry } from "../commands/registry";
 import { applyOp, type Pos } from "./core";
 import { installVimEditing, resetVimSurfaces, vimStatus } from "./controller";
-import { attachOfficeVim, officeSteps, type OfficeKind, type OfficeStep } from "./office";
+import { attachOfficeVim, MAX_RADIUS, officeSteps, radiusFor, type OfficeKind, type OfficeStep } from "./office";
 import { setVimRegister } from "./session";
 
 const tick = () => new Promise(r => setTimeout(r, 0));
@@ -17,6 +17,10 @@ class FakeHost {
   lines: string[];
   anchor: Pos; head: Pos;
   calls: string[] = [];
+  /** Each request's arguments, in order. */
+  args: Record<string, unknown>[] = [];
+  /** What `vim.text` answers when asked for drawn lines (`display`). */
+  display: { down: [number, number] | null; up: [number, number] | null; goal: number } | null = null;
   steps: OfficeStep[] = [];
   undo: string[][] = [];
   rev = 0;
@@ -43,8 +47,9 @@ class FakeHost {
   }
   async run(command: string, args: Record<string, unknown>): Promise<unknown> {
     this.calls.push(command === "cmd.run" ? `cmd.run:${args.id}` : command);
+    this.args.push(args);
     await this.gate;
-    if (command === "vim.text") return { lines: [...this.lines], anchor: [this.anchor.line, this.anchor.ch], head: [this.head.line, this.head.ch], base: { first: 0 }, atStart: true, atEnd: true };
+    if (command === "vim.text") return { lines: [...this.lines], anchor: [this.anchor.line, this.anchor.ch], head: [this.head.line, this.head.ch], base: { first: 0 }, atStart: true, atEnd: true, display: args.display ? this.display : null };
     if (command === "input.text") { this.undo.push([...this.lines]); this.insert(String(args.text)); return { patch: this.patch() }; }
     if (command === "cmd.run" && args.id === "edit.undo") { const prev = this.undo.pop(); if (prev) this.lines = prev; return { patch: this.patch() }; }
     if (command === "vim.edit") {
@@ -74,13 +79,14 @@ class FakeHost {
 }
 
 let uninstall: () => void, detach: () => void;
-let host: FakeHost, queue: InputQueue, sink: HTMLTextAreaElement, applied: number[];
+let host: FakeHost, queue: InputQueue, sink: HTMLTextAreaElement, applied: number[], pane: HTMLDivElement;
 
 function mount(text: string, kind: OfficeKind) {
   host = new FakeHost(text, kind);
   applied = [];
   queue = new InputQueue(p => applied.push(p.rev));
   const root = document.createElement("div");
+  pane = root;
   sink = document.createElement("textarea");
   sink.className = "kdx-input";
   root.append(sink);
@@ -157,6 +163,50 @@ describe("office Vim adapter", () => {
     expect(host.steps).toContainEqual({ id: "edit.paste", params: { html: "<b>bold </b>", text: "bold " } });
   });
 
+  it("tells the host a change enters insert mode, so its typing joins the change's undo step", async () => {
+    mount("one two", "docx");
+    press("cw");
+    await settle();
+    const edits = () => host.args.filter((_, i) => host.calls[i] === "vim.edit");
+    expect(edits().at(-1)?.insert).toBe(true);
+    press("X");
+    press("<Esc>");
+    press("dw");
+    await settle();
+    expect(edits().at(-1)?.insert).toBeUndefined();
+  });
+
+  it("moves j and k by the drawn lines the host reads off its layout, keeping the column", async () => {
+    mount("a long paragraph that wraps over drawn lines\nend", "docx");
+    host.display = { down: [0, 13], up: [0, 0], goal: 42 };
+    press("j");
+    await settle();
+    const texts = () => host.args.filter((_, i) => host.calls[i] === "vim.text");
+    expect(texts().at(-1)).toMatchObject({ display: 1, goal: null });
+    expect(host.head).toEqual({ line: 0, ch: 13 });
+    host.display = { down: [1, 2], up: [0, 0], goal: 42 };
+    press("2j");
+    await settle();
+    expect(texts().at(-1)).toMatchObject({ display: 2, goal: 42 });
+    expect(host.head).toEqual({ line: 1, ch: 2 });
+    // `gk` goes by paragraph and asks for no drawn lines.
+    press("gk");
+    await settle();
+    expect(texts().at(-1)?.display).toBeUndefined();
+    expect(host.head.line).toBe(0);
+  });
+
+  it("puts the mode on the pane for the block caret, and takes it away with Vim", async () => {
+    mount("abc", "pptx");
+    expect(pane.dataset.vimMode).toBe("normal");
+    press("i");
+    expect(pane.dataset.vimMode).toBe("insert");
+    press("<Esc>");
+    expect(pane.dataset.vimMode).toBe("normal");
+    detach();
+    expect(pane.dataset.vimMode).toBeUndefined();
+  });
+
   it("never touches a composition", async () => {
     mount("abc", "docx");
     const event = new KeyboardEvent("keydown", { key: "Process", isComposing: true, bubbles: true, cancelable: true });
@@ -164,6 +214,17 @@ describe("office Vim adapter", () => {
     expect(event.defaultPrevented).toBe(false);
     await settle();
     expect(host.calls).toEqual([]);
+  });
+});
+
+describe("radiusFor", () => {
+  it("reads the whole story for a jump to its ends or a line number, and as much as a count asks", () => {
+    expect(radiusFor({ type: "move", motion: { kind: "docEnd" } })).toBe(MAX_RADIUS);
+    expect(radiusFor({ type: "move", motion: { kind: "docStart" }, count: 12000 })).toBe(MAX_RADIUS);
+    expect(radiusFor({ type: "operate", op: "delete", motion: { kind: "docEnd" } })).toBe(MAX_RADIUS);
+    expect(radiusFor({ type: "move", motion: { kind: "down" }, count: 9000 })).toBe(9200);
+    expect(radiusFor({ type: "move", motion: { kind: "wordStart" } })).toBe(201);
+    expect(MAX_RADIUS).toBeGreaterThan(5000);
   });
 });
 

@@ -79,3 +79,35 @@ fn the_edited_text_reads_as_lines_and_a_command_is_one_undo_step() {
     );
     assert_eq!(h.title(doc), "Results");
 }
+
+#[test]
+fn a_change_and_its_typing_undo_together_and_j_reads_drawn_lines() {
+    let mut h = H::new();
+    let doc = h.call("doc.open", json!({"path": BASIC}))["doc"].as_u64().unwrap();
+    h.call("cmd.run", json!({"doc": doc, "id": "slide.go", "params": {"index": 1}}));
+    let shapes = h.call("query", json!({"doc": doc, "name": "slide.inspect", "params": {"index": 1}}));
+    let id = shapes["shapes"].as_array().unwrap().iter().find(|s| s["name"] == json!("Title 1")).unwrap()["id"].as_u64().unwrap();
+    h.call("cmd.run", json!({"doc": doc, "id": "text.edit", "params": {"id": id, "end": true}}));
+    let t = h.call("vim.text", json!({"doc": doc, "display": 1}));
+    // One drawn line: `j` and `k` stay where they are.
+    assert_eq!((t["display"]["down"].clone(), t["display"]["up"].clone()), (json!([0, 7]), json!([0, 7])));
+    assert!(t["display"]["goal"].as_f64().is_some());
+    // `cw` with `insert`: the typing that follows joins its undo step until the next Vim command.
+    let r = h.call(
+        "vim.edit",
+        json!({"doc": doc, "base": t["base"], "insert": true, "steps": [{"select": {"anchor": [0, 0], "head": [0, 7]}}, {"id": "edit.cut"}, {"select": {"anchor": [0, 0], "head": [0, 0]}}]}),
+    );
+    let next = r["patch"]["selection"]["caret"]["next"].as_f64();
+    assert!(next.is_none(), "an empty line has nothing after the caret");
+    h.call("input.text", json!({"doc": doc, "text": "Find"}));
+    h.call("input.text", json!({"doc": doc, "text": "ings"}));
+    assert_eq!(h.title(doc), "Findings");
+    h.call("vim.text", json!({"doc": doc}));
+    h.call("cmd.run", json!({"doc": doc, "id": "edit.undo"}));
+    assert_eq!(h.title(doc), "Results", "one undo takes back the change and its typing");
+    // The caret before a character: the block covers that character's width.
+    let t = h.call("vim.text", json!({"doc": doc}));
+    let r = h.call("vim.edit", json!({"doc": doc, "base": t["base"], "steps": [{"select": {"anchor": [0, 0], "head": [0, 0]}}]}));
+    let next = r["patch"]["selection"]["caret"]["next"].as_f64().expect("a width under the caret");
+    assert!(next > 1.0, "{next}");
+}

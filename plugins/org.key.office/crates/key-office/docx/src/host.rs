@@ -739,6 +739,12 @@ impl Core {
 
     pub fn dispatch(&mut self, command: &str, a: &Value, bin: &[u8]) -> Result<Reply, String> {
         let j = |v: Value| Ok(Reply::json(v));
+        // Vim: a change's insert ends at anything but typing; its typing joins the change's step.
+        if crate::vim::ends_insert(command, a)
+            && let Ok(e) = self.entry(a)
+        {
+            crate::vim::end_insert(&mut e.s, &mut e.vim_insert);
+        }
         match command {
             "hello" => j(json!({"version": env!("CARGO_PKG_VERSION"), "engine": format!("wordcraft-engine {}", env!("CARGO_PKG_VERSION"))})),
             "commands.list" => j(commands_list()),
@@ -1033,12 +1039,16 @@ impl Core {
             // Key's Vim layer (vim.rs): the lines around the caret, and one command's edit.
             "vim.text" => {
                 let e = self.entry(a)?;
-                j(crate::vim::text(&e.s, a))
+                j(crate::vim::text(&mut e.s, a))
             }
             "vim.edit" => {
                 let e = self.entry(a)?;
                 e.preview = None;
+                let mark = e.s.undo_mark();
                 let mut r = crate::vim::edit(&mut e.s, a)?;
+                if a.get("insert").and_then(Value::as_bool) == Some(true) && e.s.undo_mark() > mark {
+                    e.vim_insert = Some(crate::vim::InsertMark(mark));
+                }
                 r["patch"] = to_json(&self.patch_of(a, false, true)?);
                 j(r)
             }

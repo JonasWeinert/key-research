@@ -26,6 +26,8 @@ pub struct Sent {
 }
 
 pub struct DocEntry {
+    /// Vim: the change whose insert is being typed (`vim::end_insert`).
+    pub vim_insert: Option<crate::vim::InsertMark>,
     pub id: DocId,
     pub s: Session,
     pub format: String,
@@ -146,6 +148,7 @@ impl DocEntry {
             proof_pending: false,
             comment_at: None,
             mode: None,
+            vim_insert: None,
         }
     }
 

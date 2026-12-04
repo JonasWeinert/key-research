@@ -1075,6 +1075,10 @@ export class CanvasView {
         return;
       }
     }
+    // A block caret (Key's Vim, normal mode) covers the character after it: its width, or half
+    // the line's height past a line's end.
+    const block = c.h > 0 ? ((c.next ?? c.h * 0.55) * r.h) / c.h : r.h * 0.55;
+    this.caret.el.style.setProperty("--kdx-caret-next", `${Math.max(w, Math.round(block * d) / d)}px`);
     // Device-pixel aligned so the bar stays crisp.
     const x = Math.round((r.x - (c.rtl ? 0 : w / 2)) * d) / d;
     const y = Math.round(r.y * d) / d;

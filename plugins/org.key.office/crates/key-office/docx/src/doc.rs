@@ -62,6 +62,8 @@ pub struct DocEntry {
     pub page_revs: Vec<u64>,
     pub preview: Option<Preview>,
     pub preedit: Option<(String, usize)>,
+    /// Vim: the change whose insert is being typed (`vim::end_insert`).
+    pub vim_insert: Option<crate::vim::InsertMark>,
     pub pointer: crate::pointer::PointerState,
     pub cites: crate::cite::CiteIds,
     /// The word count shown is older than the document: the idle tick counts again and sends it.
@@ -102,6 +104,7 @@ impl DocEntry {
             page_revs: Vec::new(),
             preview: None,
             preedit: None,
+            vim_insert: None,
             pointer: Default::default(),
             cites: Default::default(),
             stats_pending: false,
@@ -310,7 +313,7 @@ impl DocEntry {
             && let Some(bx) = layout.equation_box(&m.at, hint)
         {
             if let Some(slot) = bx.math.slot(&m.pos.path, m.pos.off) {
-                g.caret = Some(Caret { page: bx.page, x: bx.x + slot.x, y: bx.base - slot.y - slot.a, h: slot.a + slot.d, rtl: None, slant: None });
+                g.caret = Some(Caret { page: bx.page, x: bx.x + slot.x, y: bx.base - slot.y - slot.a, h: slot.a + slot.d, rtl: None, slant: None, next: None });
             }
             g.collapsed = true;
             handles.push(Handle {
@@ -320,7 +323,13 @@ impl DocEntry {
             });
         } else if let Some(c) = layout.caret_on(&sel.focus, hint) {
             let rtl = doc.para_at(&sel.focus).and_then(|p| p.props.bidi).filter(|b| *b);
-            g.caret = Some(Caret { page: c.page, x: c.x, y: c.top, h: c.height.max(c.width), rtl, slant: None });
+            // The character after the caret, on the same line: its width (Vim's block caret).
+            let next = doc.para_at(&sel.focus).and_then(|p| p.text.get(sel.focus.off..)?.chars().next()).and_then(|ch| {
+                let after = wordcraft_doc::Pos { off: sel.focus.off + ch.len_utf8(), ..sel.focus.clone() };
+                let n = layout.caret_on(&after, hint)?;
+                (n.page == c.page && (n.top - c.top).abs() < 0.5 && (n.x - c.x).abs() > 0.01).then(|| (n.x - c.x).abs())
+            });
+            g.caret = Some(Caret { page: c.page, x: c.x, y: c.top, h: c.height.max(c.width), rtl, slant: None, next });
         }
         // Range rects.
         let object = wordcraft_engine::cmd::objects::object_selection(s).map(|(p, o)| (p, o.clone()));
