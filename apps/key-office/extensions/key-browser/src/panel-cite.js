@@ -36,7 +36,7 @@
     }
 
     const searchBox = el('div', 'search-field'); searchBox.append(icon('search'));
-    const query = el('input'); query.type = 'search'; query.placeholder = 'Search title, author, DOI or key'; query.value = saved.query ?? state.editor?.query ?? '';
+    const query = el('input'); query.type = 'search'; query.placeholder = 'Search title, author, DOI, key or tag:…'; query.value = saved.query ?? state.editor?.query ?? '';
     query.setAttribute('aria-label', 'Search library sources'); query.setAttribute('role', 'combobox'); query.setAttribute('aria-controls', 'cite-results'); query.setAttribute('aria-expanded', 'true'); query.setAttribute('aria-autocomplete', 'list'); query.autocomplete = 'off'; query.spellcheck = false;
     searchBox.append(query);
     const results = el('div', 'result-list'); results.id = 'cite-results'; results.setAttribute('role', 'listbox'); results.setAttribute('aria-label', 'Library sources'); results.setAttribute('aria-multiselectable', 'true');
@@ -203,9 +203,12 @@
         const result = await send({ keyUi: 'search', workspaceId, query: query.value.slice(0, 500) });
         if (disposed || request !== searchRevision) return;
         items = result.items ?? []; active = 0; drawResults();
-        status.textContent = items.length ? (query.value.trim() ? '' : 'Recently added') : query.value.trim() ? 'Nothing in your library matches. Try a title, an author or a DOI.' : 'Your library is empty. Save a page first.';
+        // Filters typed as in Key's search field ("tag:thesis year:2015..2020") are applied by
+        // Key; the answer says which, in words, above the results.
+        const filtered = typeof result.filters === 'string' && result.filters ? result.filters.slice(0, 300) : '';
+        status.textContent = items.length ? (filtered || (query.value.trim() ? '' : 'Recently added')) : filtered ? `${filtered}. Nothing matches.` : query.value.trim() ? 'Nothing in your library matches. Try a title, an author, a DOI or a filter like tag:thesis.' : 'Your library is empty. Save a page first.';
         status.dataset.kind = items.length ? 'heading' : 'empty';
-        if (items.length && !query.value.trim()) results.before(status); else results.after(status);
+        if (items.length && (filtered || !query.value.trim())) results.before(status); else results.after(status);
       } catch (e) { if (!disposed && request === searchRevision) { items = []; drawResults(); status.dataset.kind = 'empty'; status.textContent = `${e.message} Try again when Key is open.`; } }
       finally { if (request === searchRevision) results.setAttribute('aria-busy', 'false'); }
     }

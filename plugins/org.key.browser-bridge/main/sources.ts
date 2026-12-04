@@ -14,6 +14,19 @@ export class BridgeRefusal extends Error {
 }
 /** Whether a typed action was refused because its plugin is turned off (ActionRunError). */
 const pluginOff = (error: unknown) => (error as { failure?: { code?: string } } | null)?.failure?.code === "plugin_disabled";
+/** One reading of a search query (key-store smart_query.rs `Detection`). */
+type Detection = { id: string; filters: Record<string, unknown>[]; rest: string; explain?: string };
+/** The filters typed out in a query (only those: the other readings are offers, never applied),
+ * as the store's list filters, with what they do in words. */
+export function typedFilters(detections: Detection[]) {
+  const first = detections[0];
+  if (!first?.explain || !first.filters?.length) return undefined;
+  const store = (f: Record<string, unknown>): Record<string, unknown> => {
+    const { field, op, value, key, negate, any, valueType } = f;
+    return { field, value, ...(op ? { op } : {}), ...(key ? { key } : {}), ...(negate ? { negate: true } : {}), ...(Array.isArray(any) && any.length ? { any: any.map(a => store(a as Record<string, unknown>)) } : {}), ...(valueType ? { valueType } : {}) };
+  };
+  return { filters: first.filters.map(store), rest: first.rest ?? "", explain: first.explain };
+}
 /** Rust owns extraction, matching, merging, formatting and links. Main owns file plumbing. */
 export function browserExtensionApi(o: {
   invoke: Invoke; action: RunAction; workspace(requested?: string): { id: string; name: string };
@@ -136,21 +149,27 @@ export function browserExtensionApi(o: {
     // The app's own search (library.find): titles and details, authors, identifiers and cite
     // keys, passages in the full texts and notes, and by meaning, ranked and merged as the
     // search window and the cite finder show them. A text match keeps its passage as context.
+    // Filters typed out as in the library's search field ("tag:thesis year:2015..2020 malaria",
+    // "-has:pdf", "rating>3") are read by the store's own parser (`store_parse_query`,
+    // key-store field_query.rs) and applied; the rest of the query is searched as text.
     async search(query, workspaceId) {
       const w = o.workspace(workspaceId);
-      if (!query.trim()) {
-        const page = await o.action<{ items: Source[] }>("library.source.list", { workspaceId: w.id, limit: 30, offset: 0, sort: "added", descending: true });
-        return { workspace: w, items: page.items };
+      const typed = query.trim().length >= 3 ? typedFilters(await o.invoke<Detection[]>("store_parse_query", { text: query.trim(), kinds: false }, w.id).catch(() => [])) : undefined;
+      const filters = typed?.filters ?? [], text = typed ? typed.rest.trim() : query.trim();
+      const narrowed = typed ? { filters: typed.explain } : {};
+      if (!text) {
+        const page = await o.action<{ items: Source[] }>("library.source.list", { workspaceId: w.id, limit: 30, offset: 0, sort: "added", descending: true, ...(filters.length ? { filters } : {}) });
+        return { workspace: w, items: page.items, ...narrowed };
       }
       type Found = { id: string; snippet?: string | null; byline?: string | null };
-      const found = await o.action<{ titles: Found[]; text: Found[]; meaning: Found[] }>("library.find", { workspaceId: w.id, text: query.trim(), kinds: ["source"], limit: 30 });
+      const found = await o.action<{ titles: Found[]; text: Found[]; meaning: Found[] }>("library.find", { workspaceId: w.id, text, kinds: ["source"], limit: 30, ...(filters.length ? { filters } : {}) });
       const hits = new Map<string, Found & { via: string }>();
       for (const [via, list] of [["title", found.titles], ["text", found.text], ["meaning", found.meaning]] as const) for (const hit of list ?? []) if (!hits.has(hit.id)) hits.set(hit.id, { ...hit, via });
       const ids = [...hits.keys()].slice(0, 30);
-      if (!ids.length) return { workspace: w, items: [] };
+      if (!ids.length) return { workspace: w, items: [], ...narrowed };
       const page = await o.action<{ items: Source[] }>("library.source.list", { workspaceId: w.id, ids, limit: ids.length, offset: 0, scope: "all" });
       const byId = new Map(page.items.map(s => [s.id, s]));
-      return { workspace: w, items: ids.map(id => { const source = byId.get(id); if (!source) return undefined; const hit = hits.get(id)!; return hit.via !== "title" && hit.snippet ? { ...source, match: { via: hit.via, context: String(hit.snippet).slice(0, 300) } } : source; }).filter(Boolean) };
+      return { workspace: w, items: ids.map(id => { const source = byId.get(id); if (!source) return undefined; const hit = hits.get(id)!; return hit.via !== "title" && hit.snippet ? { ...source, match: { via: hit.via, context: String(hit.snippet).slice(0, 300) } } : source; }).filter(Boolean), ...narrowed };
     },
     async bibliography(existing, incoming, workspaceId) {
       const workspace = o.workspace(workspaceId), directory = await mkdtemp(join(tmpdir(), "key-browser-bib-"));
