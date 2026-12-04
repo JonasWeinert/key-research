@@ -429,7 +429,7 @@ async function seedLibrary(shell, wsId, m, { log = () => {} } = {}) {
       { type: "addColumn", column: { id: "authors", name: "Authors", type: "relation", config: { targetDatabase: people, kinds: ["record"], twoWay: true, reverseName: "Papers" } } },
       { type: "addColumn", column: { id: "year", name: "Year", type: "number", config: {} } },
       { type: "addColumn", column: { id: "read", name: "Read", type: "checkbox", config: {} } },
-      { type: "addColumn", column: { id: "score", name: "Score", type: "formula", config: { formula: "prop(\"Year\") - 1900" } } },
+      { type: "addColumn", column: { id: "score", name: "Score", type: "formula", config: { formula: "{Year} - 1900" } } },
       ...Array.from({ length: m.dbRows.papers }, (_, i) => ({
         type: "addRow",
         rowId: `r${i}`,
