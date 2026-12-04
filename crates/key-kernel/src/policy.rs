@@ -348,6 +348,15 @@ pub(crate) fn decide_granted(call: &Call, grant: &Grant, name: &str, params: &Va
     {
         return Verdict::Confirm { by: Asker::Key, reason: "sealed".into() };
     }
+    // The person's own acts (`personOnly`: tokens, keys, pairings, proxies) and changes made
+    // through a sealed seam (history, scheduler, secrets, plugins, audit) ask the person in
+    // Key's sheet; a plugin asking to run its own job now does not.
+    if facts.person_only {
+        return Verdict::Confirm { by: Asker::Key, reason: "person".into() };
+    }
+    if facts.mutates && crate::register::sealed_seam(name).is_some() && !(matches!(call.caller, Caller::Plugin { .. }) && name == "scheduler.job.run") {
+        return Verdict::Confirm { by: Asker::Key, reason: "sealed".into() };
+    }
     if facts.destructive && !grant.preapproved_destructive {
         let by = if matches!(call.caller, Caller::Agent { .. }) { Asker::Owner } else { Asker::Key };
         return Verdict::Confirm { by, reason: "destructive".into() };
@@ -355,28 +364,45 @@ pub(crate) fn decide_granted(call: &Call, grant: &Grant, name: &str, params: &Va
     Verdict::Allow
 }
 
+/// Own-data actions that only read.
+const OWN_READS: &[&str] = &["plugin.data.field.get", "plugin.data.field.list", "plugin.data.record.get", "plugin.data.record.list", "plugin.data.query"];
+
+/// A client's own-data call names a plugin (`plugin`): its grant must cover that plugin's
+/// namespace (`<pluginId>.*`, or every action). Plugin data shapes are each plugin's JSON.
+pub fn plugin_namespace_refusal(grant: &Grant, name: &str, params: &Value) -> Option<Verdict> {
+    if !key_actions::plugin_data::needs_plugin_caller(name) {
+        return None;
+    }
+    let plugin = params.get("plugin").and_then(Value::as_str)?;
+    let covered = grant.action_names.as_ref().is_none_or(|names| names.iter().any(|p| crate::caller::pattern_matches(p, &format!("{plugin}.data"))));
+    (!covered).then(|| refuse(403, "scope_denied", format!("This client's grant does not cover {plugin}'s data")))
+}
+
 /// Plugin data (plugins.md §2.8, K2): a plugin's own `plugin.data.*` calls run as itself and
-/// need no permission (its data is its namespace); the target actions need the
-/// `pluginData {plugin, write}` permission for every other plugin they name. Only plugins use
-/// the own-data actions; the kernel's jobs (`upgrade.step`, `sweep`) are main's. `None`: not
-/// a plugin data call, or not this policy's to decide (the person, API clients' grants).
+/// need no permission (its data is its namespace); naming another plugin (`plugin`) or
+/// calling the target actions needs the `pluginData {plugin, write}` permission for every
+/// other plugin named. API, MCP, CLI and agent clients call the own-data actions too, naming
+/// the plugin; their grant must cover its namespace ([`plugin_namespace_refusal`]). The
+/// kernel's jobs (`upgrade.step`, `sweep`) are main's for plugins. `None`: not a plugin data
+/// call, or not this policy's to decide (the person, clients' grants).
 pub fn plugin_data_verdict(call: &Call, name: &str, params: &Value, manifest: Option<&key_plugin_api::Manifest>) -> Option<Verdict> {
     if !name.starts_with("plugin.data.") {
         return None;
     }
     let own = key_actions::plugin_data::needs_plugin_caller(name);
-    let Caller::Plugin { plugin_id } = &call.caller else {
-        return (own && !call.caller.is_person()).then(|| refuse(403, "scope_denied", "Only a plugin uses its own data actions"));
-    };
-    if own {
-        return Some(Verdict::Allow);
-    }
+    let Caller::Plugin { plugin_id } = &call.caller else { return None };
     let may = |other: &str, write: bool| {
         other == plugin_id
             || manifest.is_some_and(|m| {
                 m.permissions.iter().any(|r| matches!(&r.permission, key_plugin_api::Permission::PluginData { plugin, write: w } if plugin == other && (*w || !write)))
             })
     };
+    if own {
+        return match params.get("plugin").and_then(Value::as_str) {
+            Some(other) if !may(other, !OWN_READS.contains(&name)) => Some(refuse(403, "scope_denied", format!("This needs the pluginData permission for {other}'s data"))),
+            _ => Some(Verdict::Allow),
+        };
+    }
     let named = |key: &str| params.get(key).and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_str).map(String::from).collect::<Vec<_>>());
     let (plugins, write): (Vec<String>, bool) = match name {
         "plugin.data.list" | "plugin.data.columns" => return Some(Verdict::Allow),

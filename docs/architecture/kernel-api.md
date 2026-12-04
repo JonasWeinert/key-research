@@ -146,10 +146,18 @@ nothing runs then.
 
 A third-party plugin's first call into Key's data in a workspace is `confirm` with `by: "key"`, `reason: "workspace"` (Q13): Key's sheet (`main/kernel/workspace-sheet.ts`, through `KernelGate`) offers Allow, Allow in All Workspaces (`grantScope: "all"`) and Don't Allow; the answer persists in `<data-dir>/workspace-grants.json`. Its own actions and its own plugin data are not asked for; first-party plugins are granted every workspace.
 
-Order: alias and parameter mapping → the owner is on (every caller) → the person is allowed →
-the caller's grant (workspace, action patterns, read-only, `os` service, `openExternalUrl`,
-the request's workspace, the window's workspaces, file folders, Office documents) →
-confirmation (sealed `os.dialogs`/`os.dragOut` always; destructive unless pre-approved).
+Every action is exposed to API, MCP, CLI and agent clients (2026-12-04); a third-party plugin may
+opt one out (`expose: false`), and the kernel then refuses and hides it for those callers.
+Nothing is refused for being the person's own: such calls ask.
+
+Order: alias and parameter mapping → the owner is on (every caller) → `shellOnly` only from a
+workspace shell among Key's windows → the person is allowed → an opted-out action is refused
+for clients → the caller's grant (workspace, action patterns, read-only, `os` service,
+`openExternalUrl`, a named plugin's data namespace, the request's workspace, the window's
+workspaces, file folders, Office documents) → confirmation by Key's sheet (sealed
+`os.dialogs`/`os.dragOut` always, `reason: "sealed"`; `personOnly` actions, `reason: "person"`;
+changes through a sealed seam such as `history.*` and `scheduler.*`, `reason: "sealed"`;
+destructive unless pre-approved).
 
 Every decision, result, lifecycle change, run-time registration, secret change and OS service
 use is an audit entry (`<data-dir>/audit.jsonl`, rotated at 8 MB; parameters never written).

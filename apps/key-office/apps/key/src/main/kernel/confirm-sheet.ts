@@ -56,6 +56,12 @@ export function confirmText(reason: string, pluginName: string, action: string, 
       message: `${pluginName} wants to run “${actionTitle ?? action}”${place}. It changes or removes data in a way the plugin can’t take back. Key asks each time.`,
       workspace, confirm: "Allow", destructive: true,
     };
+  if (reason === "person")
+    return {
+      title: `Allow “${pluginName}” to ${what}?`,
+      message: `This is normally yours to do in Key${place}. It changes keys, access or settings that protect your data.`,
+      workspace, confirm: "Allow", destructive: false,
+    };
   if (reason === "sealed")
     return {
       title: `Allow “${pluginName}” to ${what}?`,

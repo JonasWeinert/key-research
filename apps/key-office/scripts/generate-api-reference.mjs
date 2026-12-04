@@ -23,8 +23,8 @@ try {
   rust.packageMain = [];
   for (const p of packages(root)) {
     const manifest = JSON.parse(await readFile(join(root, p.folder, 'manifest.json'), 'utf8'));
-    // Person-only actions (`personOnly`) are never offered to clients, so they are not published.
-    for (const { target, ...a } of manifest.contributes?.actions ?? []) if (target === 'main' && !a.personOnly) { rust.main.actions.push({ ...a, destructive: a.destructive ?? false, kinds: ['library'], contexts: ['workspace'], target: 'main' }); rust.packageMain.push(a.name); }
+    // Every action is published (2026-12-04); a third-party action may opt out (`expose: false`).
+    for (const { target, ...a } of manifest.contributes?.actions ?? []) if (target === 'main' && a.expose !== false) { rust.main.actions.push({ ...a, destructive: a.destructive ?? false, kinds: ['library'], contexts: ['workspace'], target: 'main' }); rust.packageMain.push(a.name); }
   }
   const input = join(temporary, 'rust.json'); await writeFile(input, JSON.stringify(rust));
   const bundle = join(temporary, 'assemble.mjs');

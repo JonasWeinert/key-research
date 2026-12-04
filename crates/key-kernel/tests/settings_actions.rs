@@ -1,8 +1,8 @@
-//! Settings › Local API and › Command Line are shell-only actions (`shellOnly`, which implies
-//! `personOnly`, in plugins/org.key.api and org.key.cli): only the person, in a workspace shell
-//! window where Settings live, runs them; not a view, another window or main. API and CLI
-//! clients, agent sessions and plugins are refused (`scope_denied`) and never see them listed,
-//! so no caller can mint a token, change the listener or write to the shell's PATH.
+//! Settings › Local API and › Command Line (plugins/org.key.api and org.key.cli). Every action is
+//! exposed to clients (2026-12-04). Those that change who may reach Key (tokens, the listener,
+//! sessions) or the shell's PATH are shell-only (`shellOnly`, which implies `personOnly`): in Key's
+//! windows only a workspace shell runs them, not a view, another window or main; an API or CLI
+//! client or an agent session sees them and may call them, and Key asks the person first.
 use key_kernel::policy::{Call, Verdict};
 use key_kernel::{Audit, Caller, ClientKind, Grant, Kernel, Registry, Route, SpecFacts};
 use serde_json::{Value, json};
@@ -85,38 +85,46 @@ fn others(k: &mut Kernel) -> Vec<Caller> {
     ]
 }
 
+/// What reads state only: plain exposed actions.
+const READS: &[&str] = &["api.status", "cli.install.status"];
+
+/// The external callers: API and CLI clients and an agent session.
+fn clients(k: &mut Kernel) -> Vec<Caller> {
+    others(k).into_iter().filter(Caller::is_external).collect()
+}
+
 #[test]
-fn only_the_person_runs_the_settings_actions() {
+fn clients_reach_the_settings_actions_and_changes_ask_the_person() {
     let mut k = kernel();
     let ui = Caller::Ui { window_id: 1 };
     for action in SETTINGS {
         assert_eq!(decide(&mut k, &ui, action, params(action)), (Some(Route::Main), "allow".into(), 200), "{action} from a workspace shell");
     }
-    for caller in others(&mut k) {
+    for caller in clients(&mut k) {
         for action in SETTINGS {
-            let (_, code, status) = decide(&mut k, &caller, action, params(action));
-            assert_eq!((code.as_str(), status), ("scope_denied", 403), "{action} for {caller}");
+            let (_, code, _) = decide(&mut k, &caller, action, params(action));
+            let want = if READS.contains(action) { "allow" } else { "confirm" };
+            assert_eq!(code, want, "{action} for {caller}");
         }
-        // The same caller still runs what its grant allows.
-        if !matches!(caller, Caller::Plugin { .. }) {
-            assert_eq!(decide(&mut k, &caller, "library.summary.get", json!({"workspaceId": "w1"})).1, "allow", "{caller}");
-        }
+        assert_eq!(decide(&mut k, &caller, "library.summary.get", json!({"workspaceId": "w1"})).1, "allow", "{caller}");
     }
 }
 
 #[test]
-fn only_a_workspace_shell_runs_them_not_a_view_another_window_or_main() {
+fn in_keys_windows_only_a_workspace_shell_runs_the_changes() {
     let mut k = kernel();
     let ui = Caller::Ui { window_id: 1 };
-    for action in SETTINGS {
+    for action in SETTINGS.iter().filter(|a| !READS.contains(a)) {
         for (caller, origin) in [(&ui, Some("view")), (&ui, None), (&Caller::Main, None), (&Caller::Main, Some("shell"))] {
             let (_, code, status) = decide_from(&mut k, caller, origin, action, params(action));
             assert_eq!((code.as_str(), status), ("scope_denied", 403), "{action} for {caller} from {origin:?}");
         }
     }
-    // A person-only action that is not shell-only still runs from a view and for main.
-    for (caller, origin) in [(&ui, Some("view")), (&Caller::Main, None)] {
-        assert_eq!(decide_from(&mut k, caller, origin, "browserBridge.status", json!({"workspaceId": "w1"})).1, "allow", "{caller}");
+    // The reads, and a person-only action that is not shell-only, run from a view and for main.
+    for action in READS.iter().chain(["browserBridge.status"].iter()) {
+        for (caller, origin) in [(&ui, Some("view")), (&Caller::Main, None)] {
+            assert_eq!(decide_from(&mut k, caller, origin, action, json!({"workspaceId": "w1"})).1, "allow", "{action} for {caller}");
+        }
     }
     // An unknown origin is refused by the call's parsing, not taken for the shell.
     let bad: Result<Call, _> = serde_json::from_value(json!({"caller": ui, "action": "api.status", "params": {"workspaceId": "w1"}, "facts": {"origin": "settings"}}));
@@ -124,7 +132,7 @@ fn only_a_workspace_shell_runs_them_not_a_view_another_window_or_main() {
 }
 
 #[test]
-fn the_settings_actions_are_listed_to_the_person_alone() {
+fn the_settings_actions_are_listed_to_every_client() {
     let mut k = kernel();
     let specs: Vec<SpecFacts> = SETTINGS
         .iter()
@@ -134,10 +142,10 @@ fn the_settings_actions_are_listed_to_the_person_alone() {
     let names = |listed: Vec<(String, bool)>| listed.into_iter().map(|(name, _)| name).collect::<Vec<_>>();
     let mine = names(k.visible(&Caller::Ui { window_id: 1 }, None, &specs).unwrap());
     assert_eq!(mine.len(), SETTINGS.len() + 1, "{mine:?}");
-    for caller in others(&mut k) {
+    for caller in clients(&mut k) {
         let grant = matches!(caller, Caller::Api { .. } | Caller::Cli { .. }).then(grant);
         let theirs = names(k.visible(&caller, grant, &specs).unwrap_or_default());
-        assert!(theirs.iter().all(|n| !SETTINGS.contains(&n.as_str())), "{caller}: {theirs:?}");
+        assert_eq!(theirs, mine, "{caller}");
     }
 }
 

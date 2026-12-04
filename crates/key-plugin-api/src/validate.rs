@@ -269,6 +269,9 @@ impl Manifest {
             if a.destructive && !a.mutates {
                 c.fail(&path, "a destructive action mutates");
             }
+            if !a.expose && c.first_party() {
+                c.fail(&path, "first-party plugins expose every action to API, MCP and CLI clients");
+            }
             c.when(format!("{path}.when"), &a.when);
         }
         for (i, item) in cx.menus.iter().enumerate() {

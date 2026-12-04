@@ -38,7 +38,14 @@ export interface ActionHosts {
   desktop<T>(command: string, args: Record<string, unknown>, workspaceId: string, options?: Pick<ActionTransportOptions, "gesture" | "priority">): Promise<T>;
   office: Pick<OfficeActions, "list" | "run">;
   ui?: { list(): ActionSpec[]; run(name: string, params: Record<string, unknown>, decision?: number): Promise<unknown> };
-  main?: { handles(name: string): boolean; list(workspaceId: string): Promise<ActionSpec[]>; run(name: string, params: Record<string, unknown>, options?: ActionTransportOptions): Promise<unknown>; packageActions?(): ReadonlySet<string> };
+  main?: {
+    handles(name: string): boolean; list(workspaceId: string): Promise<ActionSpec[]>; run(name: string, params: Record<string, unknown>, options?: ActionTransportOptions): Promise<unknown>; packageActions?(): ReadonlySet<string>;
+    /** A manifest's `shellOnly` action: Key's windows run it from the shell. */
+    shellOnly?(name: string): boolean;
+    /** Brings the frontmost workspace window forward, opening one when none is open: where
+     *  another caller's (approved) call of a `shellOnly` action runs. */
+    frontWindow?(): unknown;
+  };
   /** A plugin's own runtime (K5 workers, K8 WASM) for `<pluginId>.*` actions. */
   runtime?: { run(pluginId: string, name: string, params: Record<string, unknown>): Promise<unknown> };
   /** The kernel that decides every call; the process kernel by default. */
@@ -225,7 +232,12 @@ export class ActionCatalogueService {
         if (!this.hosts.ui) return fail(name, "unknown_action", "No such UI action");
         return await this.hosts.ui.run(name, params, decision.id || undefined) as T;
       }
-      if (decision.route === "main" && this.hosts.main?.handles(name)) return await this.hosts.main.run(name, params, options) as T;
+      if (decision.route === "main" && this.hosts.main?.handles(name)) {
+        // Every action is reachable (2026-12-04): a client's shell-only call, once the person
+        // allowed it, runs in the frontmost workspace window.
+        if (caller?.kind !== "ui" && this.hosts.main.shellOnly?.(name)) await this.hosts.main.frontWindow?.();
+        return await this.hosts.main.run(name, params, options) as T;
+      }
       if (decision.route === "plugin" && decision.owner) {
         if (!this.hosts.runtime) return fail(name, "target_unavailable", "The plugin's runtime is not running");
         return await this.hosts.runtime.run(decision.owner, name, params) as T;

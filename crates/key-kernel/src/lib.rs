@@ -244,6 +244,9 @@ impl Kernel {
                 // actions in its main part.
                 let main: Vec<_> = m.contributes.actions.iter().filter(|a| a.target == Some(key_plugin_api::ActionTarget::Main)).cloned().collect();
                 kernel.register.declare_native(&main);
+            } else {
+                // A third-party plugin's actions run in its runtime; its manifest states their facts.
+                kernel.register.declare_facts(&m.contributes.actions);
             }
             if kernel.wanted(&id) && kernel.registry.requires(&id).iter().all(|d| kernel.registry.is_on(d)) {
                 let _ = kernel.turn_on(&id);
@@ -750,15 +753,17 @@ impl Kernel {
             let name = self.registry.manifest(owner).map_or(owner.to_string(), |m| m.name.clone());
             return refuse(403, "plugin_disabled", format!("{name} is turned off. Turn it on in Settings › Plugins to use {action}."));
         }
-        // Shell-only actions (`shellOnly`): the person, in a workspace shell, and nobody else.
-        if facts.is_some_and(|f| f.shell_only) && !(matches!(call.caller, Caller::Ui { .. }) && call.facts.origin == Some(policy::Origin::Shell)) {
+        // Shell-only actions (`shellOnly`): in Key's own windows, only the workspace shell runs
+        // them (not a view, a page window or main). Other callers ask the person (below).
+        if facts.is_some_and(|f| f.shell_only) && call.caller.is_person() && !(matches!(call.caller, Caller::Ui { .. }) && call.facts.origin == Some(policy::Origin::Shell)) {
             return refuse(403, "scope_denied", format!("Only you can run {action}, in Key's Settings"));
         }
         if call.caller.is_person() {
             return Verdict::Allow;
         }
-        if facts.is_some_and(|f| f.person_only) {
-            return refuse(403, "scope_denied", format!("Only you can run {action}, in Key"));
+        // Every action is exposed to clients unless a third-party plugin opted it out.
+        if call.caller.is_external() && facts.is_some_and(|f| f.hidden) {
+            return refuse(403, "scope_denied", format!("{action} is not offered to API, MCP or CLI clients"));
         }
         if let Some(v) = self.caller_plugin_refusal(&call.caller) {
             return v;
@@ -778,6 +783,11 @@ impl Kernel {
             _ => None,
         };
         if let Some(verdict) = policy::plugin_data_verdict(call, action, params, manifest) {
+            return verdict;
+        }
+        if !matches!(call.caller, Caller::Plugin { .. })
+            && let Some(verdict) = policy::plugin_namespace_refusal(&grant, action, params)
+        {
             return verdict;
         }
         // Q13: a third-party plugin asks once in each workspace before it reaches Key's data
@@ -906,8 +916,9 @@ impl Kernel {
             .filter_map(|s| {
                 let facts = self.register.facts(&s.name, Some(s)).unwrap_or_default();
                 let on = self.register.owner(&s.name).is_none_or(|o| self.registry.is_on(o));
-                let person = !facts.person_only || caller.is_person();
-                (on && person && policy::grant_refusal(&grant, &s.name, &facts).is_none() && self.plugin_action_refusal(caller, &s.name).is_none()).then(|| (s.name.clone(), facts.mutates))
+                // Every action is listed unless a third-party plugin opted it out for clients.
+                let exposed = !facts.hidden || !caller.is_external();
+                (on && exposed && policy::grant_refusal(&grant, &s.name, &facts).is_none() && self.plugin_action_refusal(caller, &s.name).is_none()).then(|| (s.name.clone(), facts.mutates))
             })
             .collect())
     }

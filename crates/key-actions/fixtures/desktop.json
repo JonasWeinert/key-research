@@ -4288,7 +4288,7 @@
     {
       "name": "plugin.data.declare",
       "title": "Declare plugin data",
-      "description": "Record the plugin's data declaration (its manifest's data section: version, item fields, collections, indexes, queryable fields) and build its JSON-path indexes. The kernel calls it when the plugin is enabled; a dormant plugin's data is reattached. Runs as the calling plugin, which the kernel names; it is never a parameter.",
+      "description": "Record the plugin's data declaration (its manifest's data section: version, item fields, collections, indexes, queryable fields) and build its JSON-path indexes. The kernel calls it when the plugin is enabled; a dormant plugin's data is reattached. A plugin calling it acts on its own data and leaves plugin out (the kernel names it). An API, MCP, CLI or agent client names the plugin; its grant must cover that plugin's namespace. Field and record data are the plugin's own JSON.",
       "kinds": [
         "library"
       ],
@@ -4298,6 +4298,18 @@
         "properties": {
           "data": {
             "type": "object"
+          },
+          "plugin": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z0-9][a-z0-9-]*(\\.[a-z0-9][a-z0-9-]*)+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The plugin whose data this is: a client names it; a plugin leaves it out."
           },
           "workspaceId": {
             "description": "The explicit workspace id; never the aggregate all scope",
@@ -4372,7 +4384,7 @@
     {
       "name": "plugin.data.field.get",
       "title": "Read a plugin field",
-      "description": "Read one of the plugin's fields on an item, upgraded to the plugin's current data version; null when unset. Runs as the calling plugin, which the kernel names; it is never a parameter.",
+      "description": "Read one of the plugin's fields on an item, upgraded to the plugin's current data version; null when unset. A plugin calling it acts on its own data and leaves plugin out (the kernel names it). An API, MCP, CLI or agent client names the plugin; its grant must cover that plugin's namespace. Field and record data are the plugin's own JSON.",
       "kinds": [
         "library"
       ],
@@ -4405,6 +4417,18 @@
               "id"
             ],
             "type": "object"
+          },
+          "plugin": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z0-9][a-z0-9-]*(\\.[a-z0-9][a-z0-9-]*)+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The plugin whose data this is: a client names it; a plugin leaves it out."
           },
           "workspaceId": {
             "description": "The explicit workspace id; never the aggregate all scope",
@@ -4477,7 +4501,7 @@
     {
       "name": "plugin.data.field.list",
       "title": "Read an item's plugin fields",
-      "description": "Read all of the plugin's fields on an item. Runs as the calling plugin, which the kernel names; it is never a parameter.",
+      "description": "Read all of the plugin's fields on an item. A plugin calling it acts on its own data and leaves plugin out (the kernel names it). An API, MCP, CLI or agent client names the plugin; its grant must cover that plugin's namespace. Field and record data are the plugin's own JSON.",
       "kinds": [
         "library"
       ],
@@ -4507,6 +4531,18 @@
               "id"
             ],
             "type": "object"
+          },
+          "plugin": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z0-9][a-z0-9-]*(\\.[a-z0-9][a-z0-9-]*)+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The plugin whose data this is: a client names it; a plugin leaves it out."
           },
           "workspaceId": {
             "description": "The explicit workspace id; never the aggregate all scope",
@@ -4574,7 +4610,7 @@
     {
       "name": "plugin.data.field.set",
       "title": "Set a plugin field",
-      "description": "Set one of the plugin's declared fields on an item, checked against its schema. expectedRevision makes it optimistic (0: only when unset). undoable journals it as the user's edit. Returns the new revision. Runs as the calling plugin, which the kernel names; it is never a parameter.",
+      "description": "Set one of the plugin's declared fields on an item, checked against its schema. expectedRevision makes it optimistic (0: only when unset). undoable journals it as the user's edit. Returns the new revision. A plugin calling it acts on its own data and leaves plugin out (the kernel names it). An API, MCP, CLI or agent client names the plugin; its grant must cover that plugin's namespace. Field and record data are the plugin's own JSON.",
       "kinds": [
         "library"
       ],
@@ -4616,6 +4652,18 @@
             ],
             "type": "object"
           },
+          "plugin": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z0-9][a-z0-9-]*(\\.[a-z0-9][a-z0-9-]*)+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The plugin whose data this is: a client names it; a plugin leaves it out."
+          },
           "undoable": {
             "type": [
               "boolean",
@@ -4650,7 +4698,7 @@
     {
       "name": "plugin.data.field.setMany",
       "title": "Set plugin fields",
-      "description": "Set many fields in one transaction: writes are {item, field, data, expectedRevision?}. Returns the new revisions in order. Runs as the calling plugin, which the kernel names; it is never a parameter.",
+      "description": "Set many fields in one transaction: writes are {item, field, data, expectedRevision?}. Returns the new revisions in order. A plugin calling it acts on its own data and leaves plugin out (the kernel names it). An API, MCP, CLI or agent client names the plugin; its grant must cover that plugin's namespace. Field and record data are the plugin's own JSON.",
       "kinds": [
         "library"
       ],
@@ -4658,6 +4706,18 @@
       "params": {
         "additionalProperties": false,
         "properties": {
+          "plugin": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z0-9][a-z0-9-]*(\\.[a-z0-9][a-z0-9-]*)+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The plugin whose data this is: a client names it; a plugin leaves it out."
+          },
           "undoable": {
             "type": [
               "boolean",
@@ -4699,7 +4759,7 @@
     {
       "name": "plugin.data.field.delete",
       "title": "Clear a plugin field",
-      "description": "Remove one of the plugin's fields from an item; false when it was not set. Runs as the calling plugin, which the kernel names; it is never a parameter.",
+      "description": "Remove one of the plugin's fields from an item; false when it was not set. A plugin calling it acts on its own data and leaves plugin out (the kernel names it). An API, MCP, CLI or agent client names the plugin; its grant must cover that plugin's namespace. Field and record data are the plugin's own JSON.",
       "kinds": [
         "library"
       ],
@@ -4740,6 +4800,18 @@
             ],
             "type": "object"
           },
+          "plugin": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z0-9][a-z0-9-]*(\\.[a-z0-9][a-z0-9-]*)+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The plugin whose data this is: a client names it; a plugin leaves it out."
+          },
           "undoable": {
             "type": [
               "boolean",
@@ -4773,7 +4845,7 @@
     {
       "name": "plugin.data.record.get",
       "title": "Read a plugin record",
-      "description": "Read one record of one of the plugin's collections, upgraded; null when absent. Runs as the calling plugin, which the kernel names; it is never a parameter.",
+      "description": "Read one record of one of the plugin's collections, upgraded; null when absent. A plugin calling it acts on its own data and leaves plugin out (the kernel names it). An API, MCP, CLI or agent client names the plugin; its grant must cover that plugin's namespace. Field and record data are the plugin's own JSON.",
       "kinds": [
         "library"
       ],
@@ -4786,6 +4858,18 @@
           },
           "id": {
             "type": "string"
+          },
+          "plugin": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z0-9][a-z0-9-]*(\\.[a-z0-9][a-z0-9-]*)+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The plugin whose data this is: a client names it; a plugin leaves it out."
           },
           "workspaceId": {
             "description": "The explicit workspace id; never the aggregate all scope",
@@ -4858,7 +4942,7 @@
     {
       "name": "plugin.data.record.put",
       "title": "Save a plugin record",
-      "description": "Save a record into a declared collection, checked against its schema; the id is made when absent, item is required for item-scope collections. Returns its id and revision. Runs as the calling plugin, which the kernel names; it is never a parameter.",
+      "description": "Save a record into a declared collection, checked against its schema; the id is made when absent, item is required for item-scope collections. Returns its id and revision. A plugin calling it acts on its own data and leaves plugin out (the kernel names it). An API, MCP, CLI or agent client names the plugin; its grant must cover that plugin's namespace. Field and record data are the plugin's own JSON.",
       "kinds": [
         "library"
       ],
@@ -4913,6 +4997,18 @@
               }
             ]
           },
+          "plugin": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z0-9][a-z0-9-]*(\\.[a-z0-9][a-z0-9-]*)+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The plugin whose data this is: a client names it; a plugin leaves it out."
+          },
           "undoable": {
             "type": [
               "boolean",
@@ -4958,7 +5054,7 @@
     {
       "name": "plugin.data.record.putMany",
       "title": "Save plugin records",
-      "description": "Save many records in one transaction: writes are {collection, id?, item?, data, expectedRevision?}. Runs as the calling plugin, which the kernel names; it is never a parameter.",
+      "description": "Save many records in one transaction: writes are {collection, id?, item?, data, expectedRevision?}. A plugin calling it acts on its own data and leaves plugin out (the kernel names it). An API, MCP, CLI or agent client names the plugin; its grant must cover that plugin's namespace. Field and record data are the plugin's own JSON.",
       "kinds": [
         "library"
       ],
@@ -4966,6 +5062,18 @@
       "params": {
         "additionalProperties": false,
         "properties": {
+          "plugin": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z0-9][a-z0-9-]*(\\.[a-z0-9][a-z0-9-]*)+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The plugin whose data this is: a client names it; a plugin leaves it out."
+          },
           "undoable": {
             "type": [
               "boolean",
@@ -5019,7 +5127,7 @@
     {
       "name": "plugin.data.record.delete",
       "title": "Delete a plugin record",
-      "description": "Delete one record; false when it was absent. Runs as the calling plugin, which the kernel names; it is never a parameter.",
+      "description": "Delete one record; false when it was absent. A plugin calling it acts on its own data and leaves plugin out (the kernel names it). An API, MCP, CLI or agent client names the plugin; its grant must cover that plugin's namespace. Field and record data are the plugin's own JSON.",
       "kinds": [
         "library"
       ],
@@ -5039,6 +5147,18 @@
           },
           "id": {
             "type": "string"
+          },
+          "plugin": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z0-9][a-z0-9-]*(\\.[a-z0-9][a-z0-9-]*)+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The plugin whose data this is: a client names it; a plugin leaves it out."
           },
           "undoable": {
             "type": [
@@ -5073,7 +5193,7 @@
     {
       "name": "plugin.data.record.list",
       "title": "List plugin records",
-      "description": "A collection's records in id order (only one item's with itemId), paged with cursor. Runs as the calling plugin, which the kernel names; it is never a parameter.",
+      "description": "A collection's records in id order (only one item's with itemId), paged with cursor. A plugin calling it acts on its own data and leaves plugin out (the kernel names it). An API, MCP, CLI or agent client names the plugin; its grant must cover that plugin's namespace. Field and record data are the plugin's own JSON.",
       "kinds": [
         "library"
       ],
@@ -5103,6 +5223,18 @@
               "integer",
               "null"
             ]
+          },
+          "plugin": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z0-9][a-z0-9-]*(\\.[a-z0-9][a-z0-9-]*)+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The plugin whose data this is: a client names it; a plugin leaves it out."
           },
           "workspaceId": {
             "description": "The explicit workspace id; never the aggregate all scope",
@@ -5184,7 +5316,7 @@
     {
       "name": "plugin.data.query",
       "title": "Query plugin data",
-      "description": "Equality lookup on a declared index: a collection's, or the item fields' when collection is null; one value per indexed path (a prefix is allowed). Paged with cursor. Runs as the calling plugin, which the kernel names; it is never a parameter.",
+      "description": "Equality lookup on a declared index: a collection's, or the item fields' when collection is null; one value per indexed path (a prefix is allowed). Paged with cursor. A plugin calling it acts on its own data and leaves plugin out (the kernel names it). An API, MCP, CLI or agent client names the plugin; its grant must cover that plugin's namespace. Field and record data are the plugin's own JSON.",
       "kinds": [
         "library"
       ],
@@ -5218,6 +5350,18 @@
               "integer",
               "null"
             ]
+          },
+          "plugin": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z0-9][a-z0-9-]*(\\.[a-z0-9][a-z0-9-]*)+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The plugin whose data this is: a client names it; a plugin leaves it out."
           },
           "workspaceId": {
             "description": "The explicit workspace id; never the aggregate all scope",
@@ -5300,7 +5444,7 @@
     {
       "name": "plugin.data.cache.clear",
       "title": "Clear plugin cache",
-      "description": "Drop the plugin's cache records (one collection's, or all); they are rebuildable. Returns how many. Runs as the calling plugin, which the kernel names; it is never a parameter.",
+      "description": "Drop the plugin's cache records (one collection's, or all); they are rebuildable. Returns how many. A plugin calling it acts on its own data and leaves plugin out (the kernel names it). An API, MCP, CLI or agent client names the plugin; its grant must cover that plugin's namespace. Field and record data are the plugin's own JSON.",
       "kinds": [
         "library"
       ],
@@ -5313,6 +5457,18 @@
               "string",
               "null"
             ]
+          },
+          "plugin": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z0-9][a-z0-9-]*(\\.[a-z0-9][a-z0-9-]*)+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The plugin whose data this is: a client names it; a plugin leaves it out."
           },
           "workspaceId": {
             "description": "The explicit workspace id; never the aggregate all scope",

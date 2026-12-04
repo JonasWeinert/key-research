@@ -2,8 +2,8 @@
 //! (docs/architecture/plugin-packages.md, "Disabling"). Its typed actions run in main
 //! (`"target": "main"`), which sends them to the workspace's host. The kernel refuses them while
 //! the plugin is off, with the clipping actions it owns (`library.web.*`), and allows them again
-//! when it is on; the library, Find PDF and the rest of the app keep working. Its actions are the
-//! person's own (`personOnly`): no API client, agent session or plugin may run them.
+//! when it is on; the library, Find PDF and the rest of the app keep working. Its actions are
+//! exposed to clients like every other (2026-12-04).
 use key_kernel::policy::{Call, Verdict};
 use key_kernel::{Audit, Caller, Grant, Kernel, PluginState, Registry, Route};
 use serde_json::{Value, json};
@@ -77,12 +77,12 @@ fn web_is_refused_while_it_is_off_and_restored_when_on() {
 }
 
 #[test]
-fn only_the_person_runs_web_search_and_the_reader() {
+fn clients_run_web_search_and_the_reader() {
     let mut k = kernel();
     k.open_agent("s1", "w1", None);
-    for caller in [Caller::Api { client_id: "c1".into() }, Caller::Agent { session_id: "s1".into() }, Caller::Plugin { plugin_id: "org.key.fill".into() }] {
+    for caller in [Caller::Api { client_id: "c1".into() }, Caller::Agent { session_id: "s1".into() }] {
         for (action, p) in ACTIONS {
-            assert_eq!(decide_as(&mut k, caller.clone(), action, params(p)).2, "scope_denied", "{caller:?} {action}");
+            assert_eq!(decide_as(&mut k, caller.clone(), action, params(p)).2, "allow", "{caller:?} {action}");
         }
     }
 }

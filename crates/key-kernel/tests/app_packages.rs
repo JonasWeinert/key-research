@@ -2,7 +2,8 @@
 //! (docs/architecture/plugin-packages.md, "Disabling"). Neither has a workspace-host crate: their
 //! typed actions run in main (`"target": "main"`). The kernel refuses them while the plugin is
 //! off and allows them again when it is on; the rest of the app keeps working. Their actions are
-//! the person's own (`personOnly`): no API client, agent session or plugin may run or see them.
+//! exposed to clients like every other (2026-12-04); those that change what may act for the
+//! person (`personOnly`) ask the person first.
 use key_kernel::policy::{Call, Verdict};
 use key_kernel::register::SpecFacts;
 use key_kernel::{Audit, Caller, Grant, Kernel, PluginState, Registry, Route};
@@ -81,17 +82,20 @@ fn each_package_is_refused_while_it_is_off_and_restored_when_on() {
 }
 
 #[test]
-fn only_the_person_runs_or_sees_their_actions() {
+fn clients_reach_their_actions_and_permission_changes_ask_the_person() {
     let mut k = kernel();
     k.open_agent("s1", "w1", None);
-    let outside = [Caller::Api { client_id: "c1".into() }, Caller::Agent { session_id: "s1".into() }, Caller::Plugin { plugin_id: "org.key.fill".into() }];
-    for caller in &outside {
+    // Every action is exposed (2026-12-04). Answering an agent's approvals and pairing a
+    // browser change what may act for the person: they ask in Key's sheet first.
+    let asks = ["agent.respond", "browserBridge.pair", "browserBridge.unpair"];
+    for caller in [Caller::Api { client_id: "c1".into() }, Caller::Agent { session_id: "s1".into() }] {
         for (action, p) in AGENT.iter().chain(BRIDGE) {
-            assert_eq!(decide_as(&mut k, caller.clone(), action, params(p)).2, "scope_denied", "{caller:?} {action}");
-        }
-        // An API client's and an agent's other actions are as before.
-        if !matches!(caller, Caller::Plugin { .. }) {
-            assert_eq!(decide_as(&mut k, caller.clone(), "library.summary.get", params("{}")).2, "allow", "{caller:?}");
+            let verdict = decide_as(&mut k, caller.clone(), action, params(p)).2;
+            if asks.contains(action) {
+                assert_eq!(verdict, "confirm", "{caller:?} {action}");
+            } else {
+                assert!(verdict == "allow" || verdict == "confirm", "{caller:?} {action}: {verdict}");
+            }
         }
     }
     let specs: Vec<SpecFacts> = ["agent.respond", "browserBridge.pair", "library.summary.get"]
@@ -102,7 +106,8 @@ fn only_the_person_runs_or_sees_their_actions() {
         let grant = Some(Grant { workspace_ids: Some(vec!["w1".into()]), ..Grant::person() });
         k.visible(&caller, grant, &specs).unwrap().into_iter().map(|(name, _)| name).collect()
     };
-    assert_eq!(seen(&mut k, Caller::Agent { session_id: "s1".into() }), ["library.summary.get"]);
-    assert_eq!(seen(&mut k, Caller::Api { client_id: "c1".into() }), ["library.summary.get"]);
-    assert_eq!(seen(&mut k, Caller::Ui { window_id: 1 }), ["agent.respond", "browserBridge.pair", "library.summary.get"]);
+    let all = ["agent.respond", "browserBridge.pair", "library.summary.get"];
+    assert_eq!(seen(&mut k, Caller::Agent { session_id: "s1".into() }), all);
+    assert_eq!(seen(&mut k, Caller::Api { client_id: "c1".into() }), all);
+    assert_eq!(seen(&mut k, Caller::Ui { window_id: 1 }), all);
 }

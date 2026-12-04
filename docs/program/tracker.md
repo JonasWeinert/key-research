@@ -1182,6 +1182,7 @@ Open:
 
 ## Decisions on record
 
+- 2026-12-04: every action is exposed to API/MCP/CLI by default; plugins may opt out per action; first-party plugins expose everything; sealed or permission-changing actions ask the person.
 - 2026-12-01: Settings › Layout stays its own page, not folded into Appearance.
 
 - **Plugin architecture:** see memory `plugin-architecture-decisions` and `docs/architecture/plugins.md` §13.
