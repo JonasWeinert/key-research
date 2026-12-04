@@ -7,7 +7,7 @@ use serde_json::{Map, Value as Json};
 pub const TEXT_COLUMNS: &[&str] = &[
     "title", "shortTitle", "date", "containerTitle", "containerShort", "volume", "issue", "pages", "edition", "series", "publisher", "place",
     "institution", "genre", "doi", "isbn", "issn", "pmid", "pmcid", "arxivId", "url", "accessed", "abstract", "language", "rights", "citationKey",
-    "extra",
+    "extra", "section", "version",
 ];
 
 /// Sets a text column unless the value is empty; the first value wins.

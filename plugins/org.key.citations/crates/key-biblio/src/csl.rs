@@ -34,6 +34,8 @@ const VARIABLES: &[(&str, &str)] = &[
     ("publisher", "publisher"),
     ("publisher-place", "place"),
     ("genre", "genre"),
+    ("section", "section"),
+    ("version", "version"),
     ("DOI", "doi"),
     ("ISBN", "isbn"),
     ("ISSN", "issn"),

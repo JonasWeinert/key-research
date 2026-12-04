@@ -156,6 +156,28 @@ fn csl_json_roundtrips() {
 }
 
 #[test]
+fn sections_versions_and_editors_travel_through_csl_json_and_bibtex() {
+    let (_dir, store) = store();
+    let csl = r#"[{"id":"a","type":"article-newspaper","title":"Story","container-title":"The Daily","section":"Science"},
+      {"id":"b","type":"software","title":"Tool","version":"2.1.0"},
+      {"id":"c","type":"chapter","title":"Chapter","container-title":"Handbook","author":[{"family":"Doe","given":"Jane"}],"editor":[{"family":"Roe","given":"Ann"}]}]"#;
+    let report = import_all(&store, csl, Format::CslJson);
+    assert_eq!(report.added, 3);
+    let options = ExportOptions { notes: false, abstracts: true, files: false, keywords: true, encoding: Encoding::Unicode };
+    let (written, _) = export::export(&store, &Scope::default(), Format::CslJson, &options).unwrap();
+    let items: Json = serde_json::from_str(&written).unwrap();
+    let find = |title: &str| items.as_array().unwrap().iter().find(|i| i["title"] == title).unwrap().clone();
+    assert_eq!(find("Story")["section"], "Science");
+    assert_eq!(find("Tool")["version"], "2.1.0");
+    assert_eq!(find("Chapter")["editor"][0]["family"], "Roe");
+    let (bib, _) = export::export(&store, &Scope::default(), Format::Biblatex, &options).unwrap();
+    assert!(bib.contains("version = {2.1.0}"), "{bib}");
+    let parsed = parse(&bib, Format::Biblatex, &|_, _| {}).unwrap();
+    let tool = parsed.records.iter().find(|r| r.title() == "Tool").unwrap();
+    assert_eq!(tool.source.fields.get("version").and_then(Json::as_str), Some("2.1.0"));
+}
+
+#[test]
 fn csv_roundtrips() {
     roundtrip(RIS, Format::Ris, Format::Csv, Encoding::Unicode);
 }

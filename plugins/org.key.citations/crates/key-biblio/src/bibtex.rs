@@ -428,6 +428,7 @@ const FIELD_MAP: &[(&str, &str)] = &[
     ("pages", "pages"),
     ("edition", "edition"),
     ("series", "series"),
+    ("version", "version"),
     ("publisher", "publisher"),
     ("address", "place"),
     ("location", "place"),
@@ -761,6 +762,7 @@ pub fn entry_fields(item: &ExportItem, biblatex: bool, options: &ExportOptions) 
     push("pages", text("pages").map(|p| enc(&p.replace(['–', '—'], "-")).replace('-', "--").replace("----", "--")));
     push("edition", text("edition").map(|t| enc(&t)));
     push("series", text("series").map(|t| enc(&t)));
+    push("version", text("version").map(|t| enc(&t)));
     push("publisher", text("publisher").map(|t| enc(&t)));
     push(if biblatex { "location" } else { "address" }, text("place").map(|t| enc(&t)));
     let institution = text("institution").map(|t| enc(&t));

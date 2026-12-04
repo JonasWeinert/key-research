@@ -205,6 +205,8 @@ pub fn from_source(source: &Source) -> Json {
     put("collection-title", field("series"));
     put("publisher-place", field("place"));
     put("genre", field("genre"));
+    put("section", field("section"));
+    put("version", field("version"));
     put("ISBN", field("isbn"));
     put("ISSN", field("issn"));
     put("PMID", field("pmid"));
