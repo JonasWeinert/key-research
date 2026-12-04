@@ -937,6 +937,12 @@ impl Store {
         Ok(out)
     }
 
+    /// The latest change to any source's own fields (title, creators, identifiers, ...), from
+    /// the change log: a count of duplicates is current while this has not moved.
+    pub fn input_change_seq(&self) -> Result<i64> {
+        crate::changes::latest(&*self.read()?)
+    }
+
     /// The library's duplicate groups (and preprint/published pairs not linked yet), the
     /// surest first.
     pub fn duplicate_groups(&self, with_sources: bool) -> Result<DuplicateReport> {

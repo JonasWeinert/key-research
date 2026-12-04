@@ -4,7 +4,7 @@
 // retraction notices are org.key.metadata's.
 //
 // A low-priority background job runs only while indexing is idle: the duplicate count for
-// the status bar (recomputed when the library changed). It ends when the plugin is turned off.
+// the status bar, recomputed only when the library changed (the change log moved). It ends when the plugin is turned off.
 use crate::{Library, arg, out};
 use key_store::cleanup::CleanupPick;
 use key_store::duplicates::{MergeRequest, Work};
@@ -51,9 +51,13 @@ impl Hygiene {
     fn count_duplicates(self, store: Store, idle: impl Fn() -> bool) {
         key_store::priority::set_thread_class(key_store::priority::Class::Idle);
         self.wait(Duration::from_secs(5));
+        // The change log's position the last count saw: an unchanged library is not counted again.
+        let mut counted: Option<i64> = None;
         while !self.stopped.load(Ordering::SeqCst) {
             key_store::priority::yield_if_needed();
-            if idle() {
+            let seq = store.input_change_seq().ok();
+            if idle() && (counted.is_none() || seq.is_none() || seq != counted) {
+                counted = seq;
                 if let Ok(report) = store.duplicate_groups(false) {
                     let summary = json!({ "count": report.count, "exactGroups": report.exact_groups, "exactRemovable": report.exact_removable, "versions": report.groups.len() - report.count });
                     if let Ok(mut slot) = self.duplicates.lock() {

@@ -1040,6 +1040,18 @@ fn migration_links_existing_creators_and_journals() {
 }
 
 #[test]
+fn the_duplicate_count_sees_the_library_unchanged_until_a_source_changes() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    let source = store.insert_source(input(json!({"kind": "reference", "title": "A study"}))).unwrap();
+    let seq = store.input_change_seq().unwrap();
+    store.duplicate_groups(false).unwrap();
+    assert_eq!(store.input_change_seq().unwrap(), seq, "reading changes nothing");
+    store.update_source(&source.id, json!({"title": "A study, revised"}).as_object().unwrap()).unwrap();
+    assert!(store.input_change_seq().unwrap() > seq);
+}
+
+#[test]
 fn the_lookup_queue_takes_asked_then_in_view_then_newest_and_skips_those_waiting_to_retry() {
     let dir = tempfile::tempdir().unwrap();
     let store = Store::open(dir.path()).unwrap();
