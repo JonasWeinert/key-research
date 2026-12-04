@@ -14,6 +14,8 @@ export function localApiActions(workspaceId = ""): LocalApiSettingsBridge {
     configure: (configuration) => run("api.configure", { enabled: configuration.enabled, port: configuration.port }),
     issue: (name, grant) => run("api.clients.issue", { name, grant }),
     revoke: async (id) => { await run("api.clients.revoke", { id }); },
+    update: (id, grant) => run("api.clients.update", { id, grant }),
+    catalogue: async () => (await bridge().actions(workspaceId)).actions.map((a) => ({ name: a.name, title: a.title })),
     stopSession: async (id) => { await run("api.sessions.stop", { id }); },
     activity: (clientId) => run("api.clients.activity", { clientId }),
   });

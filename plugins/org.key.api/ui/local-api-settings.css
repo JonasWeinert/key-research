@@ -164,3 +164,11 @@ textarea.kx-local-api-paths {
   height: 0.5px;
   background: var(--kx-line-strong);
 }
+
+/* Changing a client's access: a sheet in place of the page (one sheet at a time). */
+.kx-local-api-sheet {
+  height: auto;
+}
+.kx-local-api-sheet > .key-property-body {
+  padding: 0 var(--kx-space-4) var(--kx-space-3);
+}

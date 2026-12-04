@@ -143,6 +143,40 @@
         }
       },
       {
+        "name": "api.clients.update",
+        "title": "Change an API client's access",
+        "description": "Settings › Local API: change what a client may do; it applies from the client's next request.",
+        "mutates": true,
+        "personOnly": true,
+        "shellOnly": true,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "grant": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id",
+            "grant"
+          ]
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
         "name": "api.clients.revoke",
         "title": "Revoke an API client",
         "description": "Settings › Local API: end a client's access; its streams close and later requests are refused.",

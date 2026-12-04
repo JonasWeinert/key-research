@@ -21,6 +21,10 @@ export interface ApiGrant {
 export const OS_SERVICES = ["dialogs", "dragOut", "share", "mail", "notifications", "openWith", "systemServices"] as const;
 export type OsService = (typeof OS_SERVICES)[number];
 export const SEALED_OS_SERVICES: readonly OsService[] = ["dialogs", "dragOut"];
+/** A plugin's data namespace as an action rule (`plugin.data.*` is grantable per plugin
+ *  namespace; the kernel decides what the rule lets through). `plugin.data.*` is every plugin's. */
+export const pluginDataRule = (pluginId: string) => `plugin.data.${pluginId}.*`;
+export const ALL_PLUGIN_DATA = "plugin.data.*";
 /** A client the kernel holds (`kernel.permissions`): `cli` ones were paired by `key login` and
  *  call as `cli:<id>`; the others as `api:client:<id>`. */
 export interface ApiClient { id: string; name: string; createdAt: string; grant: ApiGrant; kind?: "api" | "cli" }
@@ -37,6 +41,10 @@ export interface LocalApiSettingsBridge {
   configure(configuration: ApiConfiguration): Promise<LocalApiStatus>;
   issue(name: string, grant: ApiGrant): Promise<{ client: ApiClient; token: string }>;
   revoke(id: string): Promise<void>;
+  /** Changes an existing client's grant (`clients.update`); it applies from the client's next request. */
+  update?(id: string, grant: ApiGrant): Promise<ApiClient>;
+  /** The actions Key offers, for picking rules (the window's catalogue). */
+  catalogue?(): Promise<{ name: string; title?: string }[]>;
   /** Revokes a session caller and stops what runs it. */
   stopSession?(id: string): Promise<void>;
   /** A client's recent calls over REST, MCP and the CLI, newest first, from the kernel's audit log. */
