@@ -9,7 +9,10 @@
 // Every flow has a time budget (2–3× what an Apple-silicon Mac measures, as perf-budget.cjs)
 // and RSS / physical footprint per process (main, renderers, hosts, kernel, index workers).
 //
-//   node scripts/e2e-large-library.cjs [--size 10k|25k|50k] [--quick] [--out file.json] [--hosts dir] [--keep]
+//   node scripts/e2e-large-library.cjs [--size 10k|25k|50k] [--quick] [--out file.json] [--hosts dir] [--keep] [--only a,b]
+//
+// --only coldStart,indexing,…: run only these flows (seeding always runs); the rest are skipped
+//   and their budgets show as missing.
 //
 // --quick: fewer files (PDFs, linked files, .bib and Zotero items), shorter idle, fewer
 //   repeats; the library keeps its full source count.
@@ -34,6 +37,7 @@ const flag = (name) => argv.includes(name);
 const opt = (name, fallback) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : fallback);
 const SIZE = opt("--size", "10k");
 const QUICK = flag("--quick");
+const ONLY = opt("--only", null)?.split(",").map((f) => f.trim()).filter(Boolean) ?? null;
 const N = SIZES[SIZE];
 if (!N) throw Error(`--size must be one of ${Object.keys(SIZES).join(", ")}`);
 const K = N / 10000; // 1, 2.5, 5
@@ -220,7 +224,7 @@ async function closeAllTabs(shell) {
   const out = opt("--out", path.join(temp, "e2e-large-library.json"));
   const log = (s) => console.error(`[e2e ${((Date.now() - started) / 1000).toFixed(0)}s] ${s}`);
   const started = Date.now();
-  const result = { suite: "e2e-large-library", date: new Date().toISOString(), size: SIZE, sources: N, quick: QUICK, hosts, temp, flows: {}, stages: {}, errors: {}, notes: [] };
+  const result = { suite: "e2e-large-library", date: new Date().toISOString(), size: SIZE, sources: N, quick: QUICK, only: ONLY, hosts, temp, flows: {}, stages: {}, errors: {}, notes: [] };
   const m = generate({ size: SIZE, quick: QUICK, log });
   result.fixtures = { key: m.key, dir: m.dir, plan: m.plan, generateMs: m.generateMs };
   log(`fixtures ready: ${m.dir}`);
@@ -235,6 +239,7 @@ async function closeAllTabs(shell) {
   const zotero = await startMockZotero({ library: zoteroLibrary });
   const env = { KEY_OPENALEX_FIXTURES: openalex, KEY_ZOTERO_PORT: String(zotero.port) };
   const flow = async (name, f) => {
+    if (ONLY && name !== "seed" && !ONLY.includes(name)) return log(`– ${name} (skipped)`);
     log(`▶ ${name}`);
     const t0 = Date.now();
     try {
