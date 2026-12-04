@@ -411,3 +411,20 @@ fn a_plugin_without_the_ui_export_has_no_surfaces() {
     let e = host.render("org.key.springer", "s", "Panel", &json!({})).unwrap_err();
     assert_eq!(e.code, "unknown_action", "{e:?}");
 }
+
+#[test]
+fn a_developer_package_loads_only_with_the_digest_it_was_pinned_with() {
+    let root = tempfile::tempdir().unwrap();
+    let dir = root.path().join("my-plugin");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("manifest.json"), serde_json::to_vec(&manifest(P, granted())).unwrap()).unwrap();
+    std::fs::write(dir.join("probe.wasm"), PROBE).unwrap();
+    let pin = digest_of(&dir);
+    let pkg = load_package(&dir, Some(&pin)).unwrap();
+    assert_eq!(pkg.sha256, pin);
+    // The developer rebuilt it: the pinned digest no longer matches until the person re-pins.
+    std::fs::write(dir.join("probe.wasm"), [PROBE, b"changed".as_slice()].concat()).unwrap();
+    let e = load_package(&dir, Some(&pin)).unwrap_err();
+    assert!(e.contains("does not match its pinned digest"), "{e}");
+    assert!(load_package(&dir, None).unwrap_err().contains("no pinned digest"));
+}

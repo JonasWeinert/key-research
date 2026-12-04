@@ -443,6 +443,16 @@ struct SchedulerAction {
     #[serde(default)]
     caller: Option<Caller>,
 }
+/// `packages.pin`: a third-party WASM package's digest at load (K7).
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PinPackage {
+    id: String,
+    sha256: String,
+    #[serde(default)]
+    repin: bool,
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct GrantWorkspace {
@@ -893,6 +903,34 @@ impl Host {
             "os.services.invoke" => {
                 let c: OsCall = args(a)?;
                 self.native.invoke_service(&mut self.kernel, c.decision, c.request)?
+            }
+            // Install-time digest pinning of third-party WASM packages (crates/key-kernel/src/pins.rs).
+            "packages.pin" => {
+                let p: PinPackage = args(a)?;
+                if p.id.starts_with("org.key.") {
+                    return Err("Key's own packages are pinned in the repository".into());
+                }
+                if k.registry.manifest(&p.id).is_none() {
+                    return Err(format!("No plugin {} is declared", p.id));
+                }
+                let outcome = k.package_pins.check(&p.id, &p.sha256, p.repin, crate::now_ms())?;
+                let (label, detail) = match &outcome {
+                    crate::pins::PinOutcome::Pinned { sha256 } => ("pinned", sha256.clone()),
+                    crate::pins::PinOutcome::Verified { sha256 } => ("verified", sha256.clone()),
+                    crate::pins::PinOutcome::Repinned { sha256, previous } => ("repinned", format!("{previous} -> {sha256}")),
+                    crate::pins::PinOutcome::Changed { pinned, found } => ("changed", format!("pinned {pinned}, found {found}")),
+                };
+                k.audit.append("package", "main", &p.id, None, label, Some(detail));
+                serde_json::to_value(outcome).map_err(|e| e.to_string())?
+            }
+            "packages.pins" => json!({"pins": k.package_pins.list()}),
+            "packages.unpin" => {
+                let id = args::<Id>(a)?.id;
+                let removed = k.package_pins.forget(&id)?;
+                if removed {
+                    k.audit.append("package", "main", &id, None, "unpinned", None);
+                }
+                json!({"unpinned": removed})
             }
             "grants.workspaces.get" => serde_json::to_value(k.workspace_grants.get(&args::<Id>(a)?.id)).map_err(|e| e.to_string())?,
             "grants.workspaces.set" => {
