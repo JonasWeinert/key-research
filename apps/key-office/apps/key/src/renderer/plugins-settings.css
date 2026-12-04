@@ -145,3 +145,17 @@
 .kx-plugins-id {
   font-family: ui-monospace, "SF Mono", Menlo, monospace;
 }
+
+/* Settings › Plugins › Site access: one block of rows per plugin, separated like rows. */
+.kx-plugins-sites {
+  position: relative;
+}
+.kx-plugins-sites + .kx-plugins-sites::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 12px;
+  height: 0.5px;
+  background: var(--kx-line-strong);
+}

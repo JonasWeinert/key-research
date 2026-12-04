@@ -21,6 +21,7 @@ import { statusItems } from "./contributions/status";
 import { inspectorSections } from "./contributions/inspector";
 import { columnTypes } from "./contributions/column-types";
 import { seam, SHELL_SHARE_TARGETS, type ShellShareTargets } from "./contributions/seams";
+import { SiteAccess } from "./SiteAccess";
 import "./plugins-settings.css";
 
 const LAYER_LABEL: Record<string, string> = { core: "Core plugin", app: "App plugin", user: "Installed plugin" };
@@ -150,6 +151,7 @@ export default function PluginsSettings() {
               </Group>
             );
           })}
+          <SiteAccess nameOf={nameOf} />
           <p className="kx-settings-footnote kx-plugins-foot">The kernel and the shell are part of Key and always run.</p>
         </>
       )}
@@ -243,6 +245,7 @@ function PluginDetail({ plugin, onBack, onToggle, note, failure }: { plugin: Plu
           <Row label="None" detail="It uses only what every plugin may: its own data and Key's actions." />
         )}
       </Group>
+      <SiteAccess pluginId={plugin.id} nameOf={nameOf} />
       {(needs.length > 0 || neededBy.length > 0) && (
         <Group title="Depends on">
           {needs.map((id) => <Row key={id} label={nameOf(id)} detail={`${plugin.name} needs it to run.`} />)}
