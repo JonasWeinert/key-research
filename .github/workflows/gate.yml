@@ -1,0 +1,107 @@
+# The merge gate's headless steps on macOS (scripts/merge-gate.mjs --ci): typecheck, layers,
+# ownership, UI standards, theme colours, build, every Rust workspace's tests, vitest, the
+# capability ledger and the behaviour-changes log. Red tests fail unless tests/quarantine.json
+# lists them. The core-flows smoke drives the real app and runs in its own job.
+name: gate
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gate-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+  CARGO_TARGET_DIR: ${{ github.workspace }}/target-ci
+  # The ledger compares with the base of the pull request (or the previous main commit).
+  KEY_LEDGER_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
+  KEY_GATE_BRANCH: ${{ github.event_name == 'pull_request' && github.head_ref || 'main' }}
+
+jobs:
+  gate:
+    runs-on: macos-15
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: recursive
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.13"
+          cache: npm
+          cache-dependency-path: |
+            apps/key-office/package-lock.json
+            apps/key-office/extensions/key-browser/test/editors/package-lock.json
+      - name: Rust toolchain
+        run: rustup show
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target-ci
+          key: gate-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: gate-${{ runner.os }}-
+      - name: PDFium
+        run: sh scripts/fetch-pdfium.sh
+      - name: Install
+        run: npm ci --no-audit --no-fund
+        working-directory: apps/key-office
+      - name: Gate (headless steps)
+        run: node scripts/merge-gate.mjs --ci --keep-going
+        env:
+          KEY_GATE_LOGS: ${{ github.workspace }}/gate-logs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gate-logs
+          path: gate-logs
+          if-no-files-found: ignore
+
+  smoke:
+    needs: gate
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.13"
+          cache: npm
+          cache-dependency-path: apps/key-office/package-lock.json
+      - name: Rust toolchain
+        run: rustup show
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: smoke-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: smoke-${{ runner.os }}-
+      - name: PDFium
+        run: sh scripts/fetch-pdfium.sh
+      - name: Install
+        run: npm ci --no-audit --no-fund
+        working-directory: apps/key-office
+      - name: Core flows in the real app (test mode, no window on screen)
+        run: node scripts/merge-gate.mjs --only build,backend,smoke
+        env:
+          KEY_GATE_LOGS: ${{ github.workspace }}/smoke-logs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-logs
+          path: smoke-logs
+          if-no-files-found: ignore
