@@ -1271,7 +1271,7 @@ Tests: key-index (29, including the fast-pass/refinement flow, batched reference
 
 Notes:
 
-- The Zotero Web API route is skipped: `wave/refsync-closeout` is at the same commit as main and has no Web API commands yet.
+- The Zotero Web API route is now measured too (flow `syncZoteroWeb`, see "Zotero Web API route in the large-library suite" below).
 - Hybrid search had no vectors on the temp profile; the embedding step had not run. Hybrid numbers equal keyword numbers until it does.
 - `store_status` `counts.indexing` counts about 9,269 of 9,400 metadata-only sources as indexing. The suite follows the PDFs' own status instead.
 - Results move with machine load. Earlier runs, with other builds running, gave cold start up to 4.3 s, .bib link at 14–52 entries/s and keyword p50 at 921 ms.
@@ -1387,6 +1387,31 @@ Still open:
 - Orphaned stopped helpers from runs before d98ac248 are still on this Mac (ps state `T`, parent 1). They can be ended with `kill -9`.
 
 Tests: key-index (30, with `a_paused_indexer_or_a_person_at_the_mac_holds_the_layout_models_background_work` and closing in `an_opened_documents_work_becomes_background_once_the_person_moves_on`), key-search lib, key-desktop-host `layout_helper` (4, with `background_runs_of_the_model_end_when_the_mac_stops_lending_or_another_runs_first`), key-pdf `engine::tests` (with `a_quiet_queue_says_so_after_the_wait_so_the_helper_process_can_end`), key-scheduler `helper` (with `each_child_leads_its_own_process_group_so_a_frozen_orphan_ends`), key-store (`the_lookup_queue_takes_asked_then_in_view_then_newest_and_skips_those_waiting_to_retry`, `the_duplicate_count_sees_the_library_unchanged_until_a_source_changes`, the OpenAlex test), key-library-app (28, with `duplicates_are_counted_again_once_a_change_settles`), `node --check` on the suite. No renderer TypeScript changed.
+
+### Zotero Web API route in the large-library suite, 2026-12-04 (`wave/perf-zoteroweb`)
+
+Done. The suite measured only the Key Sync plugin route and said the Web API route did not exist. It does (`key-zotero/src/webapi.rs`), and the suite now measures it.
+
+- `scripts/mock-zotero-web.cjs` (b503cc34): a mock zotero.org with the Web API v3 subset Key uses. It serves the same fixture library as the plugin mock, as flat objects with library versions: `format=versions` with `If-Modified-Since-Version` (304 when nothing changed), at most 50 `itemKey`s per request, collections, `deleted?since=`, `PATCH` with `If-Unmodified-Since-Version` (412 when the item changed), and Backoff / Retry-After on request. It counts requests by kind.
+- Flow `syncZoteroWeb` (8d0169c5): a second workspace (added through the workspaces window, not opened), the key told to its host, probe, configure with write-back on, then: first full sync, a 5 % change (edits, new items, deletions), a timer sync with nothing changed (must be the single 304), a forced one, ten of Key's title edits written back, and ten more timer syncs for time and host memory.
+- New budgets: `sync.zoteroWeb.firstItemsPerSec` ≥40, `deltaMs` ≤5000, `noChangeMs` ≤300, `noChangeRequests` ≤1, `writeBackMs` ≤5000.
+
+Runs with `--quick --only syncZotero,syncZoteroWeb`, release hosts from this branch, app from the main checkout at the same base:
+
+| Metric | 10k | 50k | 20,500 Web items (one-off, padded mock) |
+| --- | --- | --- | --- |
+| First sync | 500 items in 535 ms (935/s), 13 requests | 500 in 496 ms (1008/s) | 20,500 items + 5,000 notes in 46.7 s (439/s), 513 requests |
+| Delta (25 edited, 9 new, 5 deleted) | 154 ms, 4 requests | 129 ms | 990 ms |
+| No change, timer | 6 ms, one 304 | 5 ms, one 304 | 47 ms, one 304 |
+| No change, forced | 26 ms | 23 ms | 913 ms (the merge over the whole mirror) |
+| Write-back (10 titles) | 34 ms, 10 × 204, all 10 in Zotero | 37 ms | 908 ms |
+| Host footprint over ten timer syncs | — | 179 → 186 MiB | 654 → 654 MiB |
+
+No leak and nothing slow enough to change in key-zotero. Notes:
+
+- The timer's no-change sync grows with the library (47 ms at 20,500 items) because `plugin::key_stamp` reads every Zotero-linked source and filing to see whether Key changed anything. It is well under budget; a cheaper stamp (a store change counter) would make it flat.
+- In `--quick` the fixtures cap Zotero at 500 items at every size. The padded run above was a local one-off, not part of the suite.
+- The plugin route's first sync is slower in the 50k workspace (77 items/s) than in the 10k one (440/s): its 500 items merge into a library of 50,000. The Web route syncs into an empty workspace, so it does not show this.
 
 ## Decisions on record
 
