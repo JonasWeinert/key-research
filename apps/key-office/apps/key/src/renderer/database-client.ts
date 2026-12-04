@@ -144,6 +144,9 @@ type Pending = {
   reject: (error: unknown) => void;
 };
 const WINDOW = 200;
+/** While the person scrolls, library-wide changes (indexing, lookups) wait until the rows
+ *  have been still this long, then refresh once: a refresh redraws every visible row. */
+export const SCROLL_QUIET_MS = 400;
 
 /** A single view's bounded windows and serialized optimistic edits. */
 export class DatabaseClient {
@@ -178,9 +181,13 @@ export class DatabaseClient {
   private windowGroups: RangeGroup[] = [];
   error: unknown = null;
 
-  constructor(private commands: Commands, private workspaceId: string, readonly databaseId: string, on: OnEvent) {
-    this.offs = [on("library-changed", () => this.eventRefresh()), on("library-sources-changed", value => {
-      if ((value as { workspaceId?: string } | null)?.workspaceId === this.workspaceId) this.eventRefresh();
+  private viewportMovedAt = -Infinity;
+  private viewportMoves = 0;
+  private libraryRefreshTimer?: ReturnType<typeof setTimeout>;
+
+  constructor(private commands: Commands, private workspaceId: string, readonly databaseId: string, on: OnEvent, private now: () => number = () => performance.now()) {
+    this.offs = [on("library-changed", () => this.libraryRefresh()), on("library-sources-changed", value => {
+      if ((value as { workspaceId?: string } | null)?.workspaceId === this.workspaceId) this.libraryRefresh();
     }), on("database-changed", value => {
       const event = value as { workspaceId?: string; databaseId?: string; revision?: number } | null;
       if (event?.workspaceId !== this.workspaceId || event.databaseId !== this.databaseId) return;
@@ -284,6 +291,16 @@ export class DatabaseClient {
     return { ...row, cells: { ...row.cells, ...pending } };
   }
   private invalidateWatches() { for (const ref of this.watched) ref.token = undefined; }
+  /** A library-wide change: at once while the rows are still, else once scrolling pauses
+   *  (several changes during one scroll make one refresh). */
+  private libraryRefresh() {
+    if (this.disposed) return;
+    // Scrolling is a run of moves; one move (a jump, the first page) is not.
+    const waited = this.now() - this.viewportMovedAt;
+    if (waited >= SCROLL_QUIET_MS || this.viewportMoves < 2) { this.eventRefresh(); return; }
+    if (this.libraryRefreshTimer !== undefined) return;
+    this.libraryRefreshTimer = setTimeout(() => { this.libraryRefreshTimer = undefined; this.libraryRefresh(); }, SCROLL_QUIET_MS - waited);
+  }
   private eventRefresh() {
     if (this.suspended) return;
     if (this.applying) { this.refreshAfterApply = true; this.epoch++; this.inFlight.clear(); }
@@ -336,6 +353,11 @@ export class DatabaseClient {
       this.invalidate();
     }
     const resident = this.windows.size;
+    if (!changedView && (ranges.length !== this.viewports.length || ranges.some((range, i) => range.offset !== this.viewports[i].offset))) {
+      const at = this.now();
+      this.viewportMoves = at - this.viewportMovedAt < SCROLL_QUIET_MS ? this.viewportMoves + 1 : 1;
+      this.viewportMovedAt = at;
+    }
     this.viewports = ranges.map(range => ({ ...range }));
     this.updateDesired();
     this.fetchDesired();
@@ -569,6 +591,7 @@ export class DatabaseClient {
   }
   dispose() {
     this.disposed = true;
+    if (this.libraryRefreshTimer !== undefined) clearTimeout(this.libraryRefreshTimer);
     this.invalidate();
     this.offs.forEach(off => off());
     for (const resolve of this.settledWaiters.splice(0)) resolve();

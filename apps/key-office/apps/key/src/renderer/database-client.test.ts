@@ -45,6 +45,34 @@ describe("database client", () => {
     client.setViewport({ sorts: [{ column: "title", descending: true }] }, 0, 40);
     expect(redraws).toHaveBeenCalled();
   });
+  it("holds library-wide refreshes while the rows scroll and makes them one once scrolling pauses", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance", "Date"] });
+    try {
+      const { client, calls, listeners } = fixture();
+      client.setViewport({}, 0, 40);
+      await client.open();
+      await vi.advanceTimersByTimeAsync(0);
+      const opens = () => calls.filter(c => c.command === "store_database_open").length;
+      const before = opens();
+      // Scrolling: indexing's library changes arrive between frames.
+      for (let offset = 1; offset < 60; offset += 3) {
+        client.setViewport({}, offset, 40);
+        listeners.get("library-sources-changed")?.({ workspaceId: "w" });
+        listeners.get("library-changed")?.(undefined);
+        await vi.advanceTimersByTimeAsync(16);
+      }
+      expect(opens()).toBe(before);
+      await vi.advanceTimersByTimeAsync(500);
+      expect(opens()).toBe(before + 1);
+      // Still rows: a change refreshes at once.
+      listeners.get("library-changed")?.(undefined);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(opens()).toBe(before + 2);
+      client.dispose();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it("passes each typed command and its workspace to the host", async () => {
     const calls: unknown[][] = [];
     const invoke: Invoke = async <T>(command: string, args?: Record<string, unknown>, workspaceId?: string) => {
