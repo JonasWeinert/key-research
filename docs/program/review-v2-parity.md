@@ -236,26 +236,26 @@ or tool the review never had, and kinds from a newer Key.
 | Seams `org.key.review.source`, `org.key.review.send` | **v2** (ReviewLinks over `review.links.forSource`; SendRunToReview over `review.search.import`) |
 | Review actions menu | **v2** (rename, protocol, settings, import, Covidence/Rayyan preview, exports via `review.export` kinds, studies RIS/BibTeX/CSV, RevMan, bundle, PRISMA checklist sheet, archive, delete with "also delete its databases") |
 | Conflict resolution, record history, note, outputs/insert sheets | **v2** |
-| Full-text tools: reader beside, attach, find, retrieval status | **v2**; marks in the reader, in-pane browser, link sync, not-retrieved sheet **port (UI)** |
-| RoB assess (official wording apart from Key's label, suggestion, override with reason, support, keys), plots, report | **v2**; tool editor and assessor blinding **port (UI)** |
-| Forest, funnel, leave-one-out, subgroups, HK, R/Python with install confirmation and log, open folder | **v2**; advanced synthesis figures (bubble, contour funnel, influence, Baujat, cumulative) and conversions **port (UI)** (engine: `review.synthesis`, `review.convert`) |
+| Full-text tools: reader beside, attach, find, retrieval status | **v2**; marks in the reader, in-pane browser, link sync, not-retrieved sheet **v2** in Title & abstract / Full text › Reader, the classic panel (`ui/v2/classic.tsx`, cf0e4add) |
+| RoB assess (official wording apart from Key's label, suggestion, override with reason, support, keys), plots, report | **v2**; tool editor and assessor blinding **v2** in Risk of bias › Assessors and tools, the classic panel (`ui/v2/classic.tsx`, cf0e4add). ROBINS-I V2 and ROBINS-I suggest domain judgements (0cfa9dd8); JBI checklists ship labels only (62b99ace) |
+| Forest, funnel, leave-one-out, subgroups, HK, R/Python with install confirmation and log, open folder | **v2**; advanced synthesis figures (bubble, contour funnel, influence, Baujat, cumulative) and conversions **v2** in Analysis › Synthesis tools, the classic panel (`ui/v2/classic.tsx`, cf0e4add) (engine: `review.synthesis`, `review.convert`) |
 | GRADE ratings and SoF | **v2** (`review.grade`, `review.grade.save/list`) |
-| Forms editor | **v2** as database columns and starter forms; pick-from-text, AI extract, extraction pilots, contacts **port (UI)** (engine: `review.extraction.targets/parse`, `review.ai.extract`, `review.xpilot.*`, `review.contacts*`) |
-| AI screening suggestion, cheat sheet | cheat sheet **v2**; AI suggestion **port (UI)** (engine: `review.ai.suggest`) |
-| Not yet wired in the UI although the actions exist | duplicate pairs queue, `chase.*`, `ai.*`, pilots, contacts, conversions, synthesis and moderators, conduct, `links.*` sync, highlights, `protocol.doc/register`, `search.report/peerReview/prior`, `fulltext.match/csv/reconcile/toLibrary` |
-| Help texts `help-review.ts`, `help-review-synthesis.ts` | kept; to be reworded for v2 surfaces |
+| Forms editor | **v2** as database columns and starter forms; pick-from-text, AI extract, extraction pilots, contacts **v2** in Extraction › Reader and tools, the classic panel (`ui/v2/classic.tsx`, cf0e4add) (engine: `review.extraction.targets/parse`, `review.ai.extract` (main), `review.xpilot.*`, `review.contacts*`) |
+| AI screening suggestion, cheat sheet | cheat sheet **v2**; AI suggestion **v2** in the screening Reader, the classic panel (`ui/v2/classic.tsx`, cf0e4add), over main's typed `review.ai.suggest` |
+| Not yet wired in the UI although the actions exist (before cf0e4add; now each is in a stage's classic panel) | duplicate pairs queue, `chase.*`, `ai.*`, pilots, contacts, conversions, synthesis and moderators, conduct, `links.*` sync, highlights, `protocol.doc/register`, `search.report/peerReview/prior`, `fulltext.match/csv/reconcile/toLibrary` |
+| Help texts `help-review.ts`, `help-review-synthesis.ts` | **v2**: the package's Help topics (`ui/help.ts`, c8730a24), reworded for v2's tabs (Protocol, Searches and Records, Extraction › Forms) |
 
 ## 3. Keyboard shortcuts
 Screening: I/E/M (configurable), 1–9 reasons, 0 last reason, Esc, J/→/↓, K/←/↑, U and ⌘Z
 (`review.undo`), N note, H history, R resolve, ? keys: **v2**. RoB: J/K, 1–9 answers, ↩ take
 the suggestion, ⌘↩ and ⌥↓/⌥↑ next and previous study: **v2**. Label keys, reader
-0/Backspace/Esc, ⌥S: **port (UI)**.
+0/Backspace/Esc, ⌥S: **v2** in the classic panel (`ui/v2/classic.tsx`, cf0e4add).
 
 ## 4. Per-review settings
 | v1 | v2 |
 |---|---|
 | Reviewers per record per stage, blind, any reviewer resolves, maybe per stage, auto-advance, decision keys | **v2** (protocol and `protocol.settings`; the protocol keeps every key it is given) |
-| Rule suggestions, AI assistance, mirror marks as highlights, keep linked records in step | **v2** in the protocol (`rules`); their UI **port** |
+| Rule suggestions, AI assistance, mirror marks as highlights, keep linked records in step | **v2** in the protocol (`rules`); their UI **v2** in Overview › Setup, the classic panel (`ui/v2/classic.tsx`, cf0e4add) |
 | RoB: tool, assessors, blinding | **v2** (Risk of bias › Assessors and tools; stored in `extra.robSetup`) |
 
 ## 5. Imports and exports
@@ -270,9 +270,9 @@ the suggestion, ⌘↩ and ⌥↓/⌥↑ next and previous study: **v2**. Label 
 | v1 | v2 |
 |---|---|
 | `renderer/source-full-texts.tsx` review links, `plugins/org.key.literature/ui/db-results.tsx` Send to review | **v2** (providers are the v2 seams) |
-| main `index.ts` review section, `review-reveal`, review browser, `review_reader_follow` | **v2** for the reader follow (`review.reader.follow`); review browser pane **port (UI)** |
+| main `index.ts` review section, `review-reveal`, review browser, `review_reader_follow` | **v2** for the reader follow (`review.reader.follow`); review browser pane **v2** (`ui/review-browser.tsx` in the full-text reader, the classic panel (`ui/v2/classic.tsx`, cf0e4add)) |
 | preload `review-changed`, `review-reveal` channels | kept |
-| `action-specimen-model.ts`, `shell-review-specimen.json`, `shell-specimen.tsx` review specimens | `review.links.forSource` in the action specimen host; the rest v1 data, redo with the UI |
+| `action-specimen-model.ts`, `shell-review-specimen.json`, `shell-specimen.tsx` review specimens | **v2**: `shell-review` / `shell-review-screening` on review v2's fixture (ed818c7f) |
 | `scripts/smoke-review*.cjs` (8) | v1; redo with the UI |
 | `docs/review-design.md`, `docs/review-sync.md` | superseded by review-v2.md and this map |
 
