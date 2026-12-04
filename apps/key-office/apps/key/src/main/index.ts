@@ -98,17 +98,22 @@ const themes = new ThemeService({
   publish: (theme) => bus.live("theme.changed", theme),
 });
 bus.on((event) => themes.send(event.payload as Parameters<ThemeService["send"]>[0]), (event) => event.name === "theme.changed");
+/** The longest quitting waits for the plugins and the kernel to stop (Office's own steps are 5 s each). */
+const QUIT_DEADLINE_MS = 20_000;
 app.on("will-quit", (event) => {
   // Quitting stops the plugins' main halves (Office saves and closes its documents and ends its
   // engine), then the kernel, and quits once they are done: a quit asked again meanwhile (the
   // last window closing) waits for them too. With no kernel client yet (a second instance quits
-  // before ready) the app still quits.
+  // before ready) the app still quits, and one that does not stop in time never holds it.
   if (!stopped) {
     event.preventDefault();
-    stopping ??= (async () => {
-      if (appPlugins.running) await appPlugins.stop().catch(() => undefined);
-      await Promise.resolve(kernelClientRef?.shutdown()).catch(() => undefined);
-    })().finally(() => {
+    stopping ??= Promise.race([
+      (async () => {
+        if (appPlugins.running) await appPlugins.stop().catch(() => undefined);
+        await Promise.resolve(kernelClientRef?.shutdown()).catch(() => undefined);
+      })(),
+      new Promise<void>((done) => setTimeout(done, QUIT_DEADLINE_MS).unref()),
+    ]).finally(() => {
       stopped = true;
       app.quit();
     });
