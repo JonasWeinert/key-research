@@ -1329,6 +1329,32 @@ Still open:
 
 Tests: key-store and key-metadata lookups tests (`asked_lookups_go_to_openalex_fifty_at_a_time_at_interactive_priority`), `database-client.test.ts`, the library plugin tests, the office canvas and notes tests, and the typecheck. Second round: key-store lib tests (385, with `bulk_rows_with_two_way_relations_mirror_every_link`), key-databases, the office plugin tests (`office-host.test.ts`), `css-buckets.test.ts`, the databases UI tests, the library plugin tests, the PDF floating-card and shell-layout tests, and the typecheck.
 
+### Fixes on `wave/perf-final`, 2026-12-04
+
+| Item | Before | After | Commits |
+| --- | --- | --- | --- |
+| Bulk apply, 50k rows with two-way relations, timed in the page (`perf-database-scroll.cjs`) | 16.9 s (load 42) | 9.7 s (load 42); 11.2 s at load 45–58 | 3079fb4d, 4dfece3e |
+| Same, apply-only probe, in the page | 16.2 s | 9.7 s (load 9–14) | 3079fb4d |
+| Same, old timing with the probe's CDP handover | 22.3 s | 15.9–16.3 s (load 11–34) | 3079fb4d |
+| Database scroll p95, 110 PDFs still indexing (`--only database`) | 15.4 / 15.4 ms (load 9, 14) | 16.3 / 15.6 ms (load 9, 12); 16.0 / 16.3 ms (load 14, 11) | 0129f1ff, d4d81ba5 |
+
+What changed:
+
+- The writer keeps statement journals in memory (`temp_store=MEMORY`). They went to temp files and were about a quarter of apply time.
+- Batches of 100 ops or more raise the page cache and pause the WAL autocheckpoint. A background thread checkpoints after the batch.
+- Partner rows that only gain back-references are edited in place. The row search trigger reindexes a row only when its text cells change.
+- The old 18.3 s figure timed Playwright handing each 1,000-op batch to the page (about 5 s over 50 batches). The probe now times the apply in the page and prints the handover apart.
+- A database view holds library-wide refreshes while its rows scroll (two moves within 400 ms) and refreshes once when they pause.
+- The suite records PDFs still indexing and library events heard during the scroll.
+
+Notes:
+
+- The scroll baseline was already under 17 ms on this machine. The earlier 21.7 ms was likely load and older hosts. About one library event lands per 3 s scroll, so the change shows in frame spikes, not in p95.
+- `high_fanout_database_tree_operations` (key-databases) misses its 30 ms first window (31–37 ms), also without these changes. Delete went from 650–790 to about 300 ms, undo from 5.5–6 s to 2.6 s.
+- `tree_performance_50000_rows` failed once and passed on rerun (RSS, flaky as noted above).
+
+Tests: key-store lib tests (385, with the new `back_references_alone_leave_a_rows_search_entries_alone`), key-databases (52 of 53; the fanout timing above), `database-client.test.ts` (32), and the typecheck.
+
 ## Decisions on record
 
 - 2026-12-04: every action is exposed to API/MCP/CLI by default; plugins may opt out per action; first-party plugins expose everything; sealed or permission-changing actions ask the person.
