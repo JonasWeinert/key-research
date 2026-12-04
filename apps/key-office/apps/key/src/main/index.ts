@@ -33,10 +33,9 @@ import { registerMediaScheme } from "./note-media";
 import { devPluginFolders, loadDevPlugin } from "./plugin-runtime/dev-loader";
 import { legacySettingsFile, startPluginHost } from "./plugin-runtime/ipc";
 import { kernelSettingsStore, migratePluginSettings } from "./plugin-runtime/services";
-import { ConfirmSheet, gateSheets } from "./kernel/confirm-sheet";
+import { ConfirmSheet } from "./kernel/confirm-sheet";
 import { connectKernel, gateBridge } from "./plugin-runtime/kernel-wiring";
-import { KernelGate } from "./kernel/gate";
-import { workspaceSheet } from "./kernel/workspace-sheet";
+import { pluginGate } from "./kernel/plugin-gate";
 import { WasmPluginHost, extractorSocket, packageFolders } from "./plugin-runtime/wasm-host";
 import { POOL_SCHEME_PRIVILEGES } from "./plugin-runtime/sandbox";
 import { WEBVIEW_SCHEME_PRIVILEGES } from "./plugin-runtime/webview";
@@ -290,10 +289,10 @@ else
       });
       ipcMain.on("plugin-ui:confirm-answer", (event, id: unknown, allowed: unknown) => confirmSheet.answer(event.sender.id, id, allowed));
       app.on("before-quit", () => confirmSheet.dismissAll());
-      const runtimeGate = new KernelGate(actionCatalogue, gateSheets(workspaceSheet({
+      const runtimeGate = pluginGate(actionCatalogue, {
         window: () => BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0],
-        pluginName, workspaceName,
-      }), confirmSheet.ask));
+        pluginName, workspaceName, confirm: confirmSheet.ask,
+      });
       // WASM plugins (crates/key-plugin-host), on the kernel's grants, limits and ledger.
       const wasmHost = new WasmPluginHost({
         executable: wasmHostExecutable, kernel: kernelClient, gate: runtimeGate,
