@@ -102,6 +102,17 @@ pub struct Item {
     /// licence allows the wording.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub hints: Vec<String>,
+    /// The official template's coloured answers (ROBINS-I 2016): green ones are potential
+    /// markers for low risk of bias, red ones for a risk of bias.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub markers: Option<Markers>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Markers {
+    pub low: Vec<String>,
+    pub risk: Vec<String>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
