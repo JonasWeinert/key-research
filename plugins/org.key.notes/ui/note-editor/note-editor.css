@@ -52,7 +52,7 @@
 
 /* ── text blocks ─────────────────────────────────────────────────────────── */
 
-.ne-prose > * + * {
+.ne-prose > :where(:not(:first-child)) {
   margin-top: 0.45em;
 }
 .ne-prose p {
@@ -540,7 +540,7 @@
   flex: 1;
   min-width: 0;
 }
-.ne-callout-body > * + * {
+.ne-callout-body > :where(:not(:first-child)) {
   margin-top: 0.4em;
 }
 
@@ -624,7 +624,7 @@
 .ne-toggle.is-open .ne-toggle-body {
   display: block;
 }
-.ne-toggle-body > * + * {
+.ne-toggle-body > :where(:not(:first-child)) {
   margin-top: 0.4em;
 }
 

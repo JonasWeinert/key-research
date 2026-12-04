@@ -17,6 +17,7 @@ export function Table<T>({
   header,
   renderRow,
   rowHeight = 56,
+  selecting = false,
 }: {
   data: T[];
   columns: { id: string; width: number }[];
@@ -24,6 +25,8 @@ export function Table<T>({
   header: ReactNode;
   renderRow: (row: T) => ReactElement<any>;
   rowHeight?: number;
+  /** Some rows are checked: every row shows its checkbox. */
+  selecting?: boolean;
 }) {
   const tableRef = useRef<HTMLTableElement>(null);
   const getScrollElement = useCallback(
@@ -51,6 +54,7 @@ export function Table<T>({
       className="key-source-grid key-beui-table"
       aria-label="Sources"
       aria-rowcount={data.length + 1}
+      data-selecting={selecting || undefined}
       style={{
         minWidth: columns.reduce((sum, c) => sum + c.width, 84),
         width: "100%",

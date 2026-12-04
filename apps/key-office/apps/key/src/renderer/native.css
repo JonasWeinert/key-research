@@ -2511,7 +2511,9 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
 .key-library .key-source-grid tr:hover td.key-grid-select > *,
 .key-library .key-source-grid tr[data-selected="true"] td.key-grid-select > *,
 .key-library .key-source-grid td.key-grid-select:focus-within > *,
-.key-library:has(tr[data-selected="true"]) .key-source-grid td.key-grid-select > * {
+/* A data attribute, not :has(): a :has() over the whole library made every row the database
+   view removed restyle the window. */
+.key-library .key-source-grid[data-selecting] td.key-grid-select > * {
   opacity: 1;
 }
 .key-library .key-beui-table .key-motion-checkbox {
