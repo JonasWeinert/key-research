@@ -31,15 +31,87 @@ pub fn live() -> &'static Arc<Live> {
         let ticker = live.clone();
         let _ = std::thread::Builder::new().name("key-scheduler".into()).spawn(move || {
             key_store::priority::set_thread_class(Class::Background.into_store());
+            let mut seconds = 0u64;
             loop {
                 std::thread::sleep(std::time::Duration::from_secs(1));
-                // Compiled-in plugins have nothing to drop on unload; WASM and worker runtimes
-                // (K8, K5) act on `unload` and `jobs`.
-                let _ = ticker.tick();
+                seconds += 1;
+                if seconds % METER_EVERY_SECS == 0 {
+                    book_metered();
+                }
+                // On its own the host's ledger says what background work may borrow.
+                if !attached() {
+                    lend_indexing(ticker.with(|s, _| s.class_limit(Class::Background)));
+                }
+                // On its own the host's ledger unloads idle plugins here; attached, the kernel's
+                // does and main says so (`scheduler_remote {unload}`). Jobs run as actions (main).
+                let tick = ticker.tick();
+                if !attached() {
+                    unloaded(&tick.unload);
+                }
             }
         });
         live
     })
+}
+
+/// What the host's compiled-in plugins do when the ledger unloads one: each running library
+/// hands its packages here (`on_unload`), and `Plugins::unload` tells the plugin's instance.
+type UnloadHook = Box<dyn Fn(&str) -> bool + Send + Sync>;
+fn unload_hooks() -> &'static std::sync::Mutex<Vec<UnloadHook>> {
+    static HOOKS: OnceLock<std::sync::Mutex<Vec<UnloadHook>>> = OnceLock::new();
+    HOOKS.get_or_init(Default::default)
+}
+
+/// Registers what unloading a plugin does in this host (a library's packages).
+pub fn on_unload(hook: impl Fn(&str) -> bool + Send + Sync + 'static) {
+    unload_hooks().lock().unwrap_or_else(|e| e.into_inner()).push(Box::new(hook));
+}
+
+/// The ledger unloaded these plugins (its idle timeout, or Unload in the activity monitor):
+/// their compiled-in instances let go of what they rebuild on demand. Answers how many did.
+pub fn unloaded(plugins: &[String]) -> usize {
+    let hooks = unload_hooks().lock().unwrap_or_else(|e| e.into_inner());
+    plugins.iter().map(|plugin| hooks.iter().filter(|hook| hook(plugin)).count()).sum()
+}
+
+/// How often metered work (indexing's CPU, network bytes) is booked to the ledger.
+const METER_EVERY_SECS: u64 = 5;
+
+/// Network bytes sent on a thread with no plugin account, by the shared client's purpose.
+const PURPOSES: &[(&str, &str)] = &[
+    ("web-search.", "org.key.web"),
+    ("feeds", "org.key.feeds"),
+    ("connectors", "org.key.literature"),
+    ("key-reference.", "org.key.metadata"),
+    ("models", "org.key.search"),
+];
+
+/// The plugin a safe-HTTP account names: a plugin id (`with_account`), or a shared client's
+/// purpose. Bytes nobody claimed are not booked.
+pub fn plugin_for_account(account: &str) -> Option<&str> {
+    if let Some((_, plugin)) = PURPOSES.iter().find(|(prefix, _)| account.starts_with(prefix)) {
+        return Some(plugin);
+    }
+    (account != key_safe_http::meter::UNATTRIBUTED && account.contains('.')).then_some(account)
+}
+
+/// Books what metered work used since the last time: key-index's threads' CPU to
+/// org.key.search, and the safe-HTTP bytes each plugin's requests sent and received.
+pub fn book_metered() {
+    let cpu_ms = key_search::meter::take_cpu_ms();
+    usage("org.key.search", key_scheduler::Usage { cpu_ms, ..Default::default() });
+    for (account, net_bytes) in key_safe_http::take_bytes() {
+        if let Some(plugin) = plugin_for_account(&account) {
+            usage(plugin, key_scheduler::Usage { net_bytes, ..Default::default() });
+        }
+    }
+}
+
+/// Idle borrowing widens key-index's own concurrency: while the ledger lends background work
+/// more slots than its floor, bulk indexing reads more documents at once. Pause, the power
+/// policy's hold and pressure still stop the extra readers (key-index `meter`).
+fn lend_indexing(background_limit: usize) {
+    key_search::meter::set_width(key_search::meter::width_for(background_limit, Policy::for_machine().background_slots));
 }
 
 trait IntoStore {
@@ -184,15 +256,22 @@ fn remote_command(args: &Json) -> Result<Output, String> {
         state.yields.insert(ticket);
         YIELDS.store(true, std::sync::atomic::Ordering::SeqCst);
     }
+    let unload: Vec<String> = args.get("unload").and_then(Json::as_array).into_iter().flatten().filter_map(Json::as_str).map(String::from).collect();
     if let Some(held) = args.get("held").and_then(Json::as_array) {
         state.held = held.iter().filter_map(Json::as_str).map(String::from).collect();
     }
     if let Some(limit) = args.get("backgroundLimit").and_then(Json::as_u64) {
         state.background_limit = limit as usize;
+        lend_indexing(limit as usize);
     }
     let attached = state.attached;
     drop(state);
     remote().changed.notify_all();
+    // The meter's clock runs on the ledger's thread.
+    let _ = live();
+    if !unload.is_empty() {
+        unloaded(&unload);
+    }
     json_output(serde_json::json!({"attached": attached}))
 }
 
@@ -466,10 +545,18 @@ pub fn database_residency(database: &str, state: &str) {
 
 /// Tokens an AI call used, booked to the plugin that made it.
 pub fn tokens(plugin: &str, tokens: u64) {
-    if tokens > 0 && attached() {
-        report(serde_json::json!({"kind": "usage", "plugin": plugin, "usage": key_scheduler::Usage { tokens, ..Default::default() }}));
-    } else if tokens > 0 {
-        live().with(|s, now| s.record(plugin, key_scheduler::Usage { tokens, ..Default::default() }, now)).ok();
+    usage(plugin, key_scheduler::Usage { tokens, ..Default::default() });
+}
+
+/// Usage outside a call (AI tokens, indexing's CPU, network bytes), booked to its plugin.
+pub fn usage(plugin: &str, usage: key_scheduler::Usage) {
+    if usage == key_scheduler::Usage::default() {
+        return;
+    }
+    if attached() {
+        report(serde_json::json!({"kind": "usage", "plugin": plugin, "usage": usage}));
+    } else {
+        live().with(|s, now| s.record(plugin, usage, now)).ok();
     }
 }
 
@@ -513,6 +600,39 @@ pub fn dispatch(command: &str, args: &Json) -> Option<Result<Output, String>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn network_bytes_go_to_the_plugin_or_the_shared_clients_feature() {
+        assert_eq!(plugin_for_account("org.key.metadata"), Some("org.key.metadata"));
+        assert_eq!(plugin_for_account("web-search.pdf"), Some("org.key.web"));
+        assert_eq!(plugin_for_account("feeds"), Some("org.key.feeds"));
+        assert_eq!(plugin_for_account("key-reference.preview"), Some("org.key.metadata"));
+        assert_eq!(plugin_for_account(key_safe_http::meter::UNATTRIBUTED), None);
+    }
+
+    #[test]
+    fn an_unloaded_plugin_reaches_its_compiled_in_instance() {
+        let seen = Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+        let record = seen.clone();
+        on_unload(move |plugin| {
+            record.lock().unwrap().push(plugin.to_string());
+            plugin == "org.key.test-unload"
+        });
+        remote_command(&serde_json::json!({"unload": ["org.key.test-unload"]})).unwrap();
+        assert!(seen.lock().unwrap().contains(&"org.key.test-unload".to_string()));
+        assert_eq!(unloaded(&["org.key.test-unload".into()]), 1);
+    }
+
+    #[test]
+    fn idle_borrowing_widens_indexing_and_pressure_narrows_it() {
+        let floor = Policy::for_machine().background_slots;
+        lend_indexing(floor + 4);
+        assert!(key_search::meter::width() > 1);
+        lend_indexing(1);
+        assert_eq!(key_search::meter::width(), 1);
+        lend_indexing(0);
+        assert_eq!(key_search::meter::width(), 1);
+    }
 
     #[test]
     fn a_job_holds_a_slot_until_it_finishes() {

@@ -117,6 +117,12 @@ pub trait Instance: Send + Sync {
     }
     /// The plugin was turned off: stop work in flight; the instance is dropped after.
     fn stop(&self) {}
+    /// The scheduler's ledger unloaded the plugin (idle past its timeout, or the person chose
+    /// Unload): let go of what is rebuilt on demand (a model, caches). The instance stays and
+    /// its state with it; the next call finds it as before. Answers whether it let anything go.
+    fn unload(&self) -> bool {
+        false
+    }
 }
 
 /// What a command answers: JSON, or bytes (a rendered page).
@@ -183,6 +189,14 @@ impl Plugins {
                 }
             }
         }
+    }
+
+    /// The ledger unloaded `id`: its running instance lets go of what it rebuilds on demand
+    /// ([`Instance::unload`]). An instance not started has nothing to drop.
+    pub fn unload(&self, id: &str) -> bool {
+        let Some(entry) = self.entries.iter().find(|e| e.plugin.id == id) else { return false };
+        let instance = entry.instance.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        instance.is_some_and(|instance| instance.unload())
     }
 
     fn instance(&self, entry: &Entry) -> Result<Arc<dyn Instance>, String> {

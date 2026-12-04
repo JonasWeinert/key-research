@@ -205,9 +205,13 @@ fn run() -> Result<(), String> {
             let command = envelope.command.clone();
             let token = generation.as_ref().map(|(_, (_, token))| token.clone()).unwrap_or_default();
             let meter = key_scheduler::live::Meter::start();
+            // Network bytes the command sends are booked to its plugin (key-safe-http `meter`).
+            let account = backend::scheduler_host::plugin_for_command(&command).unwrap_or(key_safe_http::meter::UNATTRIBUTED);
             let result = key_store::priority::with_class(class, || {
-                tokio::task::block_in_place(|| {
-                    key_store::cancel::run(&token, || tokio::runtime::Handle::current().block_on(host.dispatch(&envelope.command, &envelope.args, &binary, &headers)))
+                key_safe_http::with_account(account, || {
+                    tokio::task::block_in_place(|| {
+                        key_store::cancel::run(&token, || tokio::runtime::Handle::current().block_on(host.dispatch(&envelope.command, &envelope.args, &binary, &headers)))
+                    })
                 })
             });
             // A query a newer one replaced stopped part way ("interrupted"): say why.

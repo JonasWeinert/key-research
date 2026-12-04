@@ -85,6 +85,13 @@ export class SchedulerBridge {
       void this.deps.toHost(r.host, { yield: [r.ticket] }).catch(() => undefined);
       return true;
     }
+    // The ledger unloaded a plugin (idle past its timeout, or Unload in the activity monitor):
+    // each host's compiled-in instance lets go of what it rebuilds on demand. Others hear the
+    // state change too, so this answers false.
+    if (name === "plugin.stateChanged" && r.state === "idle" && typeof r.id === "string") {
+      for (const host of this.deps.running()) void this.deps.toHost(host, { unload: [r.id] }).catch(() => undefined);
+      return false;
+    }
     if (name === "scheduler.held") {
       this.held = { held: Array.isArray(r.held) ? r.held.map(String) : [], backgroundLimit: Number(r.backgroundLimit ?? 1) };
       for (const host of this.deps.running()) void this.deps.toHost(host, this.held).catch(() => undefined);

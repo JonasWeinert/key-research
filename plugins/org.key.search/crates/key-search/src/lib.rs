@@ -15,6 +15,8 @@
 // and lets the search model go, and the index stays on disk, dormant. Turned on again, the
 // indexer starts with the next command (the host wakes it) and reads what changed meanwhile.
 use key_index::{Indexer, Priority};
+/// Indexing's CPU meter and the width idle borrowing lends it (the host reports and sets them).
+pub use key_index::meter;
 use key_plugin::{Host, Instance, Service, arg};
 use key_store::{SearchQuery, Store};
 use serde_json::{Value as Json, json};
@@ -243,5 +245,15 @@ impl Instance for Search {
 
     fn stop(&self) {
         self.indexer.stop();
+    }
+
+    /// Unloaded by the ledger while idle: the search model goes (it loads again for the next
+    /// search or document). Never while indexing runs.
+    fn unload(&self) -> bool {
+        if self.indexer.is_busy() {
+            return false;
+        }
+        self.indexer.unload_embedder();
+        true
     }
 }

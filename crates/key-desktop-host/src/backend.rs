@@ -1415,6 +1415,9 @@ impl Host {
         let _ = runs_from.set(Arc::downgrade(&plugins));
         let _ = databases_from.set(Arc::downgrade(&plugins));
         let _ = library.packages.set(Arc::downgrade(&plugins));
+        // The ledger unloading one of these plugins reaches its instance (`Instance::unload`).
+        let unload_from = Arc::downgrade(&plugins);
+        scheduler_host::on_unload(move |plugin| unload_from.upgrade().is_some_and(|plugins| plugins.unload(plugin)));
         native.bind(&plugins);
         // org.key.search's indexing starts with the host (and nothing while it is off).
         library.indexer.wake();

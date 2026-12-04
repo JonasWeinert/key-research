@@ -21,6 +21,7 @@
 mod chunk;
 mod layout;
 mod loader;
+pub mod meter;
 mod note;
 use key_reflow::html_align;
 pub use chunk::{PageText, TextChar, chunk_pages, page_lines};
@@ -301,6 +302,8 @@ pub struct Indexer {
     pdf: Arc<Mutex<Option<Arc<dyn PdfText>>>>,
     /// Search was turned off: the workers end after the step they are on.
     stopped: Arc<AtomicBool>,
+    /// Extra bulk readers running now (idle borrowing, `meter::width`).
+    wide: Arc<std::sync::atomic::AtomicUsize>,
 }
 
 impl Indexer {
@@ -323,6 +326,7 @@ impl Indexer {
             layout_model: Arc::new(AtomicBool::new(true)),
             embeddings: Arc::new(AtomicBool::new(std::env::var("KEY_INDEX_EMBEDDINGS").map_or(true, |v| v != "0"))),
             stopped: Arc::default(),
+            wide: Arc::default(),
         };
         let worker = indexer.clone();
         thread::Builder::new()
@@ -422,7 +426,9 @@ impl Indexer {
         let lane = self.clone();
         let spawned = thread::Builder::new().name("key-index-opened".into()).spawn(move || {
             priority::set_thread_class(Class::Foreground);
+            let mut meter = meter::ThreadMeter::start();
             while let Some(id) = lane.next_opened() {
+                meter.book();
                 if let Err(error) = lane.index(&id, pdf.as_ref()) {
                     let _ = lane.store.set_index_status(&id, "failed", Some(&error), 0, 0);
                 }
@@ -697,7 +703,9 @@ impl Indexer {
             .spawn(move || embedding.embed_stage(receiver))
             .expect("spawn embedder");
         let mut in_flight: Vec<String> = Vec::new();
+        let mut meter = meter::ThreadMeter::start();
         loop {
+            meter.book();
             if self.is_stopped() {
                 return;
             }
@@ -750,6 +758,10 @@ impl Indexer {
                 continue;
             };
             self.busy.store(true, Ordering::SeqCst);
+            // While the Mac lends spare capacity, more documents are read beside this one.
+            if !held {
+                self.widen(&sender, &pdf);
+            }
             // The document the user opened is read as foreground work (its layout helper too).
             priority::set_thread_class(job_class(self.priority_of(&id)));
             match self.prepare(&id, pdf.as_ref()) {
@@ -768,9 +780,60 @@ impl Indexer {
         }
     }
 
+    /// Starts extra bulk readers up to the width idle borrowing lends (`meter::width`). Each
+    /// reads one document at a time at background class and ends when the width shrinks,
+    /// indexing is paused, held or stopped, or nothing is left to read.
+    fn widen(&self, sender: &mpsc::SyncSender<Prepared>, pdf: &Arc<dyn PdfText>) {
+        let width = meter::width();
+        while self.wide.load(Ordering::SeqCst) + 1 < width {
+            let slot = self.wide.fetch_add(1, Ordering::SeqCst) + 1;
+            let (reader, sender, pdf) = (self.clone(), sender.clone(), pdf.clone());
+            let spawned = thread::Builder::new().name(format!("key-index-wide-{slot}")).spawn(move || {
+                let mut meter = meter::ThreadMeter::start();
+                loop {
+                    meter.book();
+                    priority::set_thread_class(Class::Background);
+                    priority::yield_if_needed();
+                    if reader.is_stopped() || reader.is_paused() || reader.is_held() || meter::width() <= slot {
+                        break;
+                    }
+                    let Some(id) = reader.next_source(&reader.working()) else { break };
+                    if !reader.claim(&id) {
+                        continue;
+                    }
+                    priority::set_thread_class(job_class(reader.priority_of(&id)));
+                    match reader.prepare(&id, pdf.as_ref()) {
+                        Ok(Some(prepared)) => {
+                            if sender.send(prepared).is_err() {
+                                break;
+                            }
+                        }
+                        Ok(None) => reader.release(&id),
+                        Err(error) => {
+                            let _ = reader.store.set_index_status(&id, "failed", Some(&error), 0, 0);
+                            reader.release(&id);
+                        }
+                    }
+                }
+                reader.wide.fetch_sub(1, Ordering::SeqCst);
+            });
+            if spawned.is_err() {
+                self.wide.fetch_sub(1, Ordering::SeqCst);
+                return;
+            }
+        }
+    }
+
+    /// Extra bulk readers running now.
+    pub fn wide_readers(&self) -> usize {
+        self.wide.load(Ordering::SeqCst)
+    }
+
     fn embed_stage(self, receiver: mpsc::Receiver<Prepared>) {
         priority::set_thread_class(Class::Background);
+        let mut meter = meter::ThreadMeter::start();
         loop {
+            meter.book();
             match receiver.recv_timeout(Duration::from_secs(3)) {
                 Ok(prepared) => {
                     let id = prepared.id.clone();
@@ -1373,6 +1436,7 @@ mod tests {
             opened_lane: Arc::default(),
             pdf: Arc::default(),
             stopped: Arc::default(),
+            wide: Arc::default(),
         }
     }
 
