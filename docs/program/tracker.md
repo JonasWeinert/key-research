@@ -1180,6 +1180,52 @@ Open:
 - Database stylesheets: 469 `check:ui-standards --all` violations remain (db-ux). (db-ux)
 - The browser extension's specimen (`extensions/key-browser/test/specimen.mjs`) times out waiting for "Connected to Key" at b3edcf02, so `specimen:baselines` cannot complete.
 
+## Large-library performance
+
+Branch `wave/large-library-e2e`. One suite checks the core flows on a large, mixed library and writes budgets with pass or fail.
+
+- Run: `npm run e2e:large-library -w @key/electron -- --size 10k|25k|50k [--quick] [--out file.json] [--hosts <target>/release] [--strict]`.
+- Fixtures: `scripts/large-library-fixtures.cjs` builds a seeded library and caches it under `apps/key/.cache/large-library/` (gitignored). It has real-text PDFs (some 300 and 500 pages), scans, books, chapters, web snapshots, videos with transcripts, DOCX, PPTX, datasets, software, notes with citations, canvases, three related databases (4,400 rows in quick mode), thousands of tags, collections, a linked folder, a .bib file, a mock Zotero library, OpenAlex lookup fixtures and 2% duplicates. Everything goes through Key's own store commands.
+- Flows: cold and warm start, seeding, indexing (with UI probes), library scroll, sort, filter and search, keyword and hybrid search, the database view, opening each kind, the PDF reader (500-page scroll, zoom, 8 open PDFs, memory after close), Zotero plugin sync, .bib two-way sync, linked-folder sync, bulk lookup and idle. Each flow records footprint, RSS and CPU per process.
+- Budgets are about 2–3× an Apple-silicon Mac and scale with library size. `KEY_PERF_SLACK` widens them.
+
+### First run, 2026-12-04, `--size 10k --quick`
+
+Release hosts built on this branch. Temp profile, hidden windows. 37 pass, 6 fail, 23.6 min.
+
+| Flow | Result |
+| --- | --- |
+| Start | cold 1011 ms, warm 687 ms |
+| Seed | 10,000 records at 360/s; 128 PDFs imported at 312/s |
+| Library (UI) | open 250 ms, scroll p95 26 ms, sort 113 ms, filter 121 ms, search after last key 439 ms |
+| Library (store) | sort p50 56 ms, filter p50 243 ms (kind=video is the slow one), tag index 353 ms |
+| Search | keyword p50 182 ms, hybrid p50 187 ms (0 vectors) |
+| Database | open 192 ms, window 38 ms, scroll p95 53 ms |
+| Open by kind | 49–104 ms; DOCX 1738 ms (first office host start); PPTX 402 ms |
+| PDF reader | 500-page open 333 ms, scroll p95 19.6 ms with no long tasks, zoom settles in 558 ms, tab switch p50 42 ms, footprint after close 0.99× before |
+| UI during indexing | longest frame 14 ms, list p95 39 ms, search p95 160 ms |
+| Zotero plugin sync | 221 items/s, delta 950 ms |
+| .bib sync | link 122 entries/s, file change 820 ms, write-back 856 ms |
+| Linked folder | 7937 files/s on link, watch 35 ms, rescan 83 ms |
+| Lookup | 200 items in 43 s |
+
+Over budget (not fixed here; for the lead to assign):
+
+- `index.pagesPerSec` 0.5 (budget ≥15). Only 7 of 128 PDFs finished in 20 min: the 500-page book and the 6 scans. 120 are still pending. The layout helper took the large PDFs first, at 0.5–2 pages/s and only 44–116% CPU. Suspected: head-of-line blocking behind large PDFs, and slow or throttled per-page layout analysis.
+- `start.warm.footprintMiB` 1294 (budget ≤1050). The layout helper sits at about 938 MiB on the Home screen right after a warm start, because indexing resumes at once.
+- `database.scroll.p95FrameMs` 53 (budget ≤50). 21 fps, 35 frames over 50 ms, longest 106 ms, at 3,000 rows with a relation and a formula column. Suspected: row rendering cost during scroll.
+- `lookup.perItemMs` 216 (budget ≤150). 200 items took 43 s at about 100% CPU. Suspected: bulk `store_enrich` runs at background pace, not interactive priority. Fixture mode also re-reads every fixture JSON per request, which inflates this a little.
+- `idle.cpuPct` 113.5 (budget ≤3). Desktop host 34%, layout helper 76%. Indexing had not finished, so this is mostly the first item.
+- `idle.rssGrowthPct` 42 (budget ≤15). Footprint went from 1294 to 1839 MiB. Shell renderer 121 → 230 MiB (RSS 522 MiB), GPU 69 → 128 MiB, a second layout helper at 476 MiB, the office host at 47 MiB and a leftover about:blank web renderer. Right after the PDFs closed the shell renderer held 632 MiB RSS.
+
+Notes:
+
+- The Zotero Web API route is skipped: `wave/refsync-closeout` is at the same commit as main and has no Web API commands yet.
+- Hybrid search had no vectors on the temp profile; the embedding step had not run. Hybrid numbers equal keyword numbers until it does.
+- `store_status` `counts.indexing` counts about 9,269 of 9,400 metadata-only sources as indexing. The suite follows the PDFs' own status instead.
+- Results move with machine load. Earlier runs, with other builds running, gave cold start up to 4.3 s, .bib link at 14–52 entries/s and keyword p50 at 921 ms.
+- Next: a full-size run (`--size 50k`, no `--quick`) on the merged build.
+
 ## Decisions on record
 
 - 2026-12-01: Settings › Layout stays its own page, not folded into Appearance.
