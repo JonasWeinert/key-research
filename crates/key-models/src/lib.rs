@@ -573,6 +573,7 @@ impl Models {
         match &result {
             Ok(()) => {
                 let _ = fs::remove_file(self.progress_path(spec));
+                self.remove_older_revisions(spec);
             }
             Err(error) => {
                 progress.state = "failed".into();
@@ -582,6 +583,18 @@ impl Models {
             }
         }
         result
+    }
+
+    /// Once a revision is complete, the folders of the model's earlier revisions go.
+    fn remove_older_revisions(&self, spec: &Spec) {
+        let Ok(entries) = fs::read_dir(self.model_root(spec)) else { return };
+        for entry in entries.flatten() {
+            let name = entry.file_name();
+            let name = name.to_string_lossy();
+            if name != spec.revision && !name.starts_with('.') && entry.path().is_dir() {
+                let _ = fs::remove_dir_all(entry.path());
+            }
+        }
     }
 
     /// Where a file comes from: the pinned Hugging Face revision (or the configured mirror),

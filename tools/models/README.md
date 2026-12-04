@@ -8,7 +8,7 @@ keeps it once per machine in `~/Library/Application Support/Key/models/<id>/<rev
 | Model | Repository | Files |
 | --- | --- | --- |
 | `embeddinggemma-2-q8`: search | `JonasWeinert/key-embeddinggemma-2-gguf` | `embeddinggemma-2-Q8_0.gguf` (310 MB) |
-| `pp-doclayoutv3-fp16`: PDF layout | `JonasWeinert/key-pp-doclayoutv3-onnx` | `model_fp16.onnx` (66 MB) |
+| `pp-doclayoutv3-fp16`: PDF layout | `JonasWeinert/key-pp-doclayoutv3-onnx` | `model_fp32.onnx` (131 MB) |
 | `arctic-embed-xs-q`: reader search | `JonasWeinert/key-arctic-embed-xs-q` | `onnx/model_quantized.onnx`, `tokenizer.json`, `config.json`, `tokenizer_config.json`, `special_tokens_map.json` (24 MB) |
 
 Each repository holds `README.md` (the card in `cards/<id>.md`), `LICENSE` (Apache-2.0) and

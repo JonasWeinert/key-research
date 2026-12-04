@@ -114,7 +114,7 @@ impl ConvertOptions {
 pub fn bundled_onnx_model_path() -> std::path::PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("models")
-        .join("model_fp16.onnx")
+        .join("model_fp32.onnx")
 }
 
 pub fn convert(path: &Path, options: &ConvertOptions) -> Result<Document> {

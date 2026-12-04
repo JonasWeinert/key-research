@@ -38,7 +38,10 @@ const TIMEOUT: Duration = Duration::from_secs(600);
 const STALL: Duration = Duration::from_secs(300);
 
 /// The layout model's file in the shared models folder (key-models).
-pub const MODEL_FILE: &str = "model_fp16.onnx";
+pub const MODEL_FILE: &str = "model_fp32.onnx";
+/// The file an older Key downloaded (fp16, same results, slower on a CPU): used until the
+/// fp32 file is in, so a machine that had the model keeps layout analysis meanwhile.
+const OLDER_MODEL_FILE: &str = "model_fp16.onnx";
 
 /// The layout model: `KEY_LAYOUT_MODEL` (a developer's own copy), else the downloaded one
 /// in the shared models folder, else a copy a developer put next to the extraction crate
@@ -51,7 +54,14 @@ pub fn model_path() -> Option<PathBuf> {
         .into_iter()
         .chain(key_models::Models::from_env().file(key_models::LAYOUT, MODEL_FILE))
         .chain([developer])
+        .chain(older_download())
         .find(|path| path.is_file())
+}
+
+/// The fp16 file in an older revision's folder of the layout model, if one is still there.
+fn older_download() -> Option<PathBuf> {
+    let root = key_models::Models::from_env().dir(key_models::LAYOUT).ok()?.parent()?.to_path_buf();
+    std::fs::read_dir(root).ok()?.flatten().map(|entry| entry.path().join(OLDER_MODEL_FILE)).find(|path| path.is_file())
 }
 
 /// The helper writes "phase done total" here per page; the host polls it for progress.
