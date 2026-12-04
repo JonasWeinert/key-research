@@ -895,14 +895,20 @@ async function closeAllTabs(shell) {
       const pdfIds = (seeded?.pdfSources ?? []).map((x) => x?.id).filter(Boolean);
       const waitStart = Date.now();
       let pdfsLeft = null;
+      // Background metadata lookups of the seeded sources are work too, not idle: wait until
+      // their queue is empty as well (in the same time limit).
+      let lookupsLeft = null;
       for (;;) {
         const items = (await call("store_sources", { ids: pdfIds, limit: pdfIds.length, scope: "all" }).catch(() => null))?.items ?? [];
         pdfsLeft = items.filter((x) => /index|pend|queue|process/i.test(String(x.indexStatus ?? ""))).length;
-        if (!pdfsLeft || Date.now() - waitStart > (QUICK ? 3 : 15) * 60_000) break;
+        const status = await call("store_status").catch(() => null);
+        lookupsLeft = typeof status?.enrichment === "number" ? status.enrichment : null;
+        if ((!pdfsLeft && !lookupsLeft) || Date.now() - waitStart > (QUICK ? 3 : 15) * 60_000) break;
         await delay(2000);
       }
       const waitedForIndexMs = Date.now() - waitStart;
       if (pdfsLeft) result.notes.push(`idle: ${pdfsLeft} PDFs still waited for indexing when the idle stage began`);
+      if (lookupsLeft) result.notes.push(`idle: ${lookupsLeft} sources still waited for a metadata lookup when the idle stage began`);
       log(`idling ${IDLE_MS / 1000}s`);
       await delay(IDLE_MS);
       const cpu = await cpuOver(app, mainPid, QUICK ? 15000 : 30000);
@@ -924,7 +930,7 @@ async function closeAllTabs(shell) {
         await delay(5000);
         afterPressure = (await processes(app, mainPid)).processes.map((p) => ({ role: p.role, footprintMiB: p.footprintMiB }));
       }
-      return { waitedForIndexMs, pdfsLeft, afterPressure, cpuPct: cpu.totalPct, cpuBy: cpu.processes, footprintBeforeMiB: baseline.totalFootprintMiB, footprintAfterMiB: after.totalFootprintMiB, rssGrowthPct: growth, perRole };
+      return { waitedForIndexMs, pdfsLeft, lookupsLeft, afterPressure, cpuPct: cpu.totalPct, cpuBy: cpu.processes, footprintBeforeMiB: baseline.totalFootprintMiB, footprintAfterMiB: after.totalFootprintMiB, rssGrowthPct: growth, perRole };
     });
     await close(app);
     app = null;
