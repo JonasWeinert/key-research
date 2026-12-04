@@ -7123,6 +7123,10 @@
         ]
       },
       {
+        "command": "review_agreement",
+        "class": "interactive"
+      },
+      {
         "command": "review_ai_audit_close",
         "class": "interactive",
         "notices": [
@@ -7156,19 +7160,11 @@
       },
       {
         "command": "review_ai_use",
-        "class": "interactive",
-        "notices": [
-          {
-            "channel": "review-changed",
-            "payload": {
-              "reviewId": [
-                "args.reviewId",
-                "args.id",
-                "result.reviewId"
-              ]
-            }
-          }
-        ]
+        "class": "interactive"
+      },
+      {
+        "command": "review_analyse",
+        "class": "interactive"
       },
       {
         "command": "review_analysis_input"
@@ -7215,20 +7211,12 @@
         ]
       },
       {
+        "command": "review_audit",
+        "class": "interactive"
+      },
+      {
         "command": "review_bundle",
-        "slow": true,
-        "notices": [
-          {
-            "channel": "review-changed",
-            "payload": {
-              "reviewId": [
-                "args.reviewId",
-                "args.id",
-                "result.reviewId"
-              ]
-            }
-          }
-        ]
+        "slow": true
       },
       {
         "command": "review_chase_cancel",
@@ -7280,35 +7268,15 @@
       },
       {
         "command": "review_chase_status",
-        "class": "interactive",
-        "notices": [
-          {
-            "channel": "review-changed",
-            "payload": {
-              "reviewId": [
-                "args.reviewId",
-                "args.id",
-                "result.reviewId"
-              ]
-            }
-          }
-        ]
+        "class": "interactive"
       },
       {
         "command": "review_chase_view",
-        "class": "interactive",
-        "notices": [
-          {
-            "channel": "review-changed",
-            "payload": {
-              "reviewId": [
-                "args.reviewId",
-                "args.id",
-                "result.reviewId"
-              ]
-            }
-          }
-        ]
+        "class": "interactive"
+      },
+      {
+        "command": "review_checklist",
+        "class": "interactive"
       },
       {
         "command": "review_checklist_note",
@@ -7344,19 +7312,7 @@
       },
       {
         "command": "review_conduct",
-        "class": "interactive",
-        "notices": [
-          {
-            "channel": "review-changed",
-            "payload": {
-              "reviewId": [
-                "args.reviewId",
-                "args.id",
-                "result.reviewId"
-              ]
-            }
-          }
-        ]
+        "class": "interactive"
       },
       {
         "command": "review_conduct_dismiss",
@@ -7411,51 +7367,19 @@
       },
       {
         "command": "review_contacts",
-        "class": "interactive",
-        "notices": [
-          {
-            "channel": "review-changed",
-            "payload": {
-              "reviewId": [
-                "args.reviewId",
-                "args.id",
-                "result.reviewId"
-              ]
-            }
-          }
-        ]
+        "class": "interactive"
       },
       {
         "command": "review_conversion_kinds",
-        "class": "interactive",
-        "notices": [
-          {
-            "channel": "review-changed",
-            "payload": {
-              "reviewId": [
-                "args.reviewId",
-                "args.id",
-                "result.reviewId"
-              ]
-            }
-          }
-        ]
+        "class": "interactive"
+      },
+      {
+        "command": "review_conversions",
+        "class": "interactive"
       },
       {
         "command": "review_convert",
-        "class": "interactive",
-        "notices": [
-          {
-            "channel": "review-changed",
-            "payload": {
-              "reviewId": [
-                "args.reviewId",
-                "args.id",
-                "result.reviewId"
-              ]
-            }
-          }
-        ]
+        "class": "interactive"
       },
       {
         "command": "review_create",
@@ -7475,19 +7399,7 @@
       },
       {
         "command": "review_db_runs",
-        "slow": true,
-        "notices": [
-          {
-            "channel": "review-changed",
-            "payload": {
-              "reviewId": [
-                "args.reviewId",
-                "args.id",
-                "result.reviewId"
-              ]
-            }
-          }
-        ]
+        "slow": true
       },
       {
         "command": "review_decide",
@@ -7554,19 +7466,19 @@
       },
       {
         "command": "review_duplicates",
-        "class": "interactive",
-        "notices": [
-          {
-            "channel": "review-changed",
-            "payload": {
-              "reviewId": [
-                "args.reviewId",
-                "args.id",
-                "result.reviewId"
-              ]
-            }
-          }
-        ]
+        "class": "interactive"
+      },
+      {
+        "command": "review_duplicates_pairs",
+        "class": "interactive"
+      },
+      {
+        "command": "review_export",
+        "class": "interactive"
+      },
+      {
+        "command": "review_export_r",
+        "class": "interactive"
       },
       {
         "command": "review_extract",
@@ -7586,19 +7498,7 @@
       },
       {
         "command": "review_extraction",
-        "class": "interactive",
-        "notices": [
-          {
-            "channel": "review-changed",
-            "payload": {
-              "reviewId": [
-                "args.reviewId",
-                "args.id",
-                "result.reviewId"
-              ]
-            }
-          }
-        ]
+        "class": "interactive"
       },
       {
         "command": "review_extraction_include",
@@ -7619,6 +7519,22 @@
         ]
       },
       {
+        "command": "review_extraction_parse",
+        "class": "interactive"
+      },
+      {
+        "command": "review_extraction_preview",
+        "class": "interactive"
+      },
+      {
+        "command": "review_extraction_record",
+        "class": "interactive"
+      },
+      {
+        "command": "review_extraction_targets",
+        "class": "interactive"
+      },
+      {
         "command": "review_flags_clear",
         "class": "interactive",
         "notices": [
@@ -7633,6 +7549,10 @@
             }
           }
         ]
+      },
+      {
+        "command": "review_forms_templates",
+        "class": "interactive"
       },
       {
         "command": "review_fulltext",
@@ -7684,19 +7604,11 @@
       },
       {
         "command": "review_fulltext_check",
-        "class": "interactive",
-        "notices": [
-          {
-            "channel": "review-changed",
-            "payload": {
-              "reviewId": [
-                "args.reviewId",
-                "args.id",
-                "result.reviewId"
-              ]
-            }
-          }
-        ]
+        "class": "interactive"
+      },
+      {
+        "command": "review_fulltext_csv",
+        "class": "interactive"
       },
       {
         "command": "review_fulltext_detach",
@@ -7716,35 +7628,15 @@
       },
       {
         "command": "review_fulltext_info",
-        "class": "interactive",
-        "notices": [
-          {
-            "channel": "review-changed",
-            "payload": {
-              "reviewId": [
-                "args.reviewId",
-                "args.id",
-                "result.reviewId"
-              ]
-            }
-          }
-        ]
+        "class": "interactive"
+      },
+      {
+        "command": "review_fulltext_list",
+        "class": "interactive"
       },
       {
         "command": "review_fulltext_match",
-        "class": "interactive",
-        "notices": [
-          {
-            "channel": "review-changed",
-            "payload": {
-              "reviewId": [
-                "args.reviewId",
-                "args.id",
-                "result.reviewId"
-              ]
-            }
-          }
-        ]
+        "class": "interactive"
       },
       {
         "command": "review_fulltext_reconcile",
@@ -7764,19 +7656,7 @@
       },
       {
         "command": "review_fulltexts",
-        "class": "interactive",
-        "notices": [
-          {
-            "channel": "review-changed",
-            "payload": {
-              "reviewId": [
-                "args.reviewId",
-                "args.id",
-                "result.reviewId"
-              ]
-            }
-          }
-        ]
+        "class": "interactive"
       },
       {
         "command": "review_get",
@@ -7786,20 +7666,20 @@
         "command": "review_grade"
       },
       {
+        "command": "review_grade_get",
+        "class": "interactive"
+      },
+      {
+        "command": "review_grade_list",
+        "class": "interactive"
+      },
+      {
         "command": "review_grade_outcome",
-        "class": "interactive",
-        "notices": [
-          {
-            "channel": "review-changed",
-            "payload": {
-              "reviewId": [
-                "args.reviewId",
-                "args.id",
-                "result.reviewId"
-              ]
-            }
-          }
-        ]
+        "class": "interactive"
+      },
+      {
+        "command": "review_grade_preview",
+        "class": "interactive"
       },
       {
         "command": "review_grade_set",
@@ -7818,20 +7698,12 @@
         ]
       },
       {
+        "command": "review_grade_sof",
+        "class": "interactive"
+      },
+      {
         "command": "review_highlights",
-        "class": "interactive",
-        "notices": [
-          {
-            "channel": "review-changed",
-            "payload": {
-              "reviewId": [
-                "args.reviewId",
-                "args.id",
-                "result.reviewId"
-              ]
-            }
-          }
-        ]
+        "class": "interactive"
       },
       {
         "command": "review_highlights_apply",
@@ -7998,19 +7870,7 @@
       },
       {
         "command": "review_link_changes",
-        "class": "interactive",
-        "notices": [
-          {
-            "channel": "review-changed",
-            "payload": {
-              "reviewId": [
-                "args.reviewId",
-                "args.id",
-                "result.reviewId"
-              ]
-            }
-          }
-        ]
+        "class": "interactive"
       },
       {
         "command": "review_link_confirm",
@@ -8030,19 +7890,7 @@
       },
       {
         "command": "review_link_diff",
-        "class": "interactive",
-        "notices": [
-          {
-            "channel": "review-changed",
-            "payload": {
-              "reviewId": [
-                "args.reviewId",
-                "args.id",
-                "result.reviewId"
-              ]
-            }
-          }
-        ]
+        "class": "interactive"
       },
       {
         "command": "review_link_library",
@@ -8129,11 +7977,35 @@
         ]
       },
       {
+        "command": "review_links_changes",
+        "class": "interactive"
+      },
+      {
+        "command": "review_links_diff",
+        "class": "interactive"
+      },
+      {
         "command": "review_links_for_source",
         "class": "interactive"
       },
       {
+        "command": "review_links_pending",
+        "class": "interactive"
+      },
+      {
+        "command": "review_links_suggestions",
+        "class": "interactive"
+      },
+      {
+        "command": "review_links_suggestions_for_source",
+        "class": "interactive"
+      },
+      {
         "command": "review_list"
+      },
+      {
+        "command": "review_lookup",
+        "class": "interactive"
       },
       {
         "command": "review_migrate",
@@ -8153,19 +8025,11 @@
       },
       {
         "command": "review_migrate_preview",
-        "slow": true,
-        "notices": [
-          {
-            "channel": "review-changed",
-            "payload": {
-              "reviewId": [
-                "args.reviewId",
-                "args.id",
-                "result.reviewId"
-              ]
-            }
-          }
-        ]
+        "slow": true
+      },
+      {
+        "command": "review_moderators",
+        "class": "interactive"
       },
       {
         "command": "review_note",
@@ -8182,6 +8046,10 @@
             }
           }
         ]
+      },
+      {
+        "command": "review_outcomes",
+        "class": "interactive"
       },
       {
         "command": "review_output_insert",
@@ -8238,38 +8106,22 @@
       },
       {
         "command": "review_parse_selection",
-        "class": "interactive",
-        "notices": [
-          {
-            "channel": "review-changed",
-            "payload": {
-              "reviewId": [
-                "args.reviewId",
-                "args.id",
-                "result.reviewId"
-              ]
-            }
-          }
-        ]
+        "class": "interactive"
       },
       {
         "command": "review_prisma"
       },
       {
+        "command": "review_protocol_criteria",
+        "class": "interactive"
+      },
+      {
+        "command": "review_protocol_doc",
+        "class": "interactive"
+      },
+      {
         "command": "review_protocol_impact",
-        "class": "interactive",
-        "notices": [
-          {
-            "channel": "review-changed",
-            "payload": {
-              "reviewId": [
-                "args.reviewId",
-                "args.id",
-                "result.reviewId"
-              ]
-            }
-          }
-        ]
+        "class": "interactive"
       },
       {
         "command": "review_protocol_register",
@@ -8304,36 +8156,20 @@
         ]
       },
       {
+        "command": "review_protocol_template",
+        "class": "interactive"
+      },
+      {
         "command": "review_queue",
-        "class": "interactive",
-        "notices": [
-          {
-            "channel": "review-changed",
-            "payload": {
-              "reviewId": [
-                "args.reviewId",
-                "args.id",
-                "result.reviewId"
-              ]
-            }
-          }
-        ]
+        "class": "interactive"
+      },
+      {
+        "command": "review_reader_follow",
+        "class": "interactive"
       },
       {
         "command": "review_record",
-        "class": "interactive",
-        "notices": [
-          {
-            "channel": "review-changed",
-            "payload": {
-              "reviewId": [
-                "args.reviewId",
-                "args.id",
-                "result.reviewId"
-              ]
-            }
-          }
-        ]
+        "class": "interactive"
       },
       {
         "command": "review_record_edit",
@@ -8353,19 +8189,15 @@
       },
       {
         "command": "review_records",
-        "class": "interactive",
-        "notices": [
-          {
-            "channel": "review-changed",
-            "payload": {
-              "reviewId": [
-                "args.reviewId",
-                "args.id",
-                "result.reviewId"
-              ]
-            }
-          }
-        ]
+        "class": "interactive"
+      },
+      {
+        "command": "review_records_list",
+        "class": "interactive"
+      },
+      {
+        "command": "review_records_preview_file",
+        "class": "interactive"
       },
       {
         "command": "review_records_remove",
@@ -8414,6 +8246,10 @@
             }
           }
         ]
+      },
+      {
+        "command": "review_report_export",
+        "class": "interactive"
       },
       {
         "command": "review_resolve",
@@ -8471,6 +8307,14 @@
         ]
       },
       {
+        "command": "review_revman",
+        "class": "interactive"
+      },
+      {
+        "command": "review_rob_analyse",
+        "class": "interactive"
+      },
+      {
         "command": "review_rob_answer",
         "class": "interactive",
         "notices": [
@@ -8488,22 +8332,14 @@
       },
       {
         "command": "review_rob_assessment",
-        "class": "interactive",
-        "notices": [
-          {
-            "channel": "review-changed",
-            "payload": {
-              "reviewId": [
-                "args.reviewId",
-                "args.id",
-                "result.reviewId"
-              ]
-            }
-          }
-        ]
+        "class": "interactive"
       },
       {
         "command": "review_rob_assessments"
+      },
+      {
+        "command": "review_rob_classic_tools",
+        "class": "interactive"
       },
       {
         "command": "review_rob_complete",
@@ -8593,19 +8429,11 @@
       },
       {
         "command": "review_rob_overview",
-        "class": "interactive",
-        "notices": [
-          {
-            "channel": "review-changed",
-            "payload": {
-              "reviewId": [
-                "args.reviewId",
-                "args.id",
-                "result.reviewId"
-              ]
-            }
-          }
-        ]
+        "class": "interactive"
+      },
+      {
+        "command": "review_rob_plots",
+        "class": "interactive"
       },
       {
         "command": "review_rob_report"
@@ -8670,20 +8498,12 @@
         ]
       },
       {
+        "command": "review_search_report",
+        "class": "interactive"
+      },
+      {
         "command": "review_search_runs",
-        "slow": true,
-        "notices": [
-          {
-            "channel": "review-changed",
-            "payload": {
-              "reviewId": [
-                "args.reviewId",
-                "args.id",
-                "result.reviewId"
-              ]
-            }
-          }
-        ]
+        "slow": true
       },
       {
         "command": "review_search_source",
@@ -8703,35 +8523,19 @@
       },
       {
         "command": "review_selection_targets",
-        "class": "interactive",
-        "notices": [
-          {
-            "channel": "review-changed",
-            "payload": {
-              "reviewId": [
-                "args.reviewId",
-                "args.id",
-                "result.reviewId"
-              ]
-            }
-          }
-        ]
+        "class": "interactive"
       },
       {
         "command": "review_stamp",
-        "class": "interactive",
-        "notices": [
-          {
-            "channel": "review-changed",
-            "payload": {
-              "reviewId": [
-                "args.reviewId",
-                "args.id",
-                "result.reviewId"
-              ]
-            }
-          }
-        ]
+        "class": "interactive"
+      },
+      {
+        "command": "review_studies",
+        "class": "interactive"
+      },
+      {
+        "command": "review_studies_export",
+        "class": "interactive"
       },
       {
         "command": "review_study_link",
@@ -8750,20 +8554,16 @@
         ]
       },
       {
+        "command": "review_summaries",
+        "class": "interactive"
+      },
+      {
+        "command": "review_summary",
+        "class": "interactive"
+      },
+      {
         "command": "review_synthesis",
-        "slow": true,
-        "notices": [
-          {
-            "channel": "review-changed",
-            "payload": {
-              "reviewId": [
-                "args.reviewId",
-                "args.id",
-                "result.reviewId"
-              ]
-            }
-          }
-        ]
+        "slow": true
       },
       {
         "command": "review_team_save",
@@ -8831,19 +8631,7 @@
       },
       {
         "command": "review_xpilots",
-        "class": "interactive",
-        "notices": [
-          {
-            "channel": "review-changed",
-            "payload": {
-              "reviewId": [
-                "args.reviewId",
-                "args.id",
-                "result.reviewId"
-              ]
-            }
-          }
-        ]
+        "class": "interactive"
       }
     ]
   }
