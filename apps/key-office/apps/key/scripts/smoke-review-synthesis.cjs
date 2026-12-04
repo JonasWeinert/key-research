@@ -5,6 +5,7 @@
 // the replication bundle (their zips are opened and their files checked). Screenshots (light
 // and dark) go to the printed temp folder.
 const { electron } = require("./lib/launch.cjs");
+const { reviewActions, importRecords, saveTeam } = require("./lib/review-actions.cjs");
 const { mkdtemp } = require("node:fs/promises");
 const { tmpdir } = require("node:os");
 const path = require("node:path");
@@ -76,11 +77,12 @@ const STUDIES = [
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1400, 900));
     const [ws] = await page.evaluate(() => window.key.workspaces());
     const call = (command, args = {}) => page.evaluate(({ command, args, id }) => window.key.invoke(command, args, id), { command, args, id: ws.id });
+    const act = reviewActions(page, ws.id);
 
     // A review with an outcome form and a dose field, set up through the host.
-    const { reviewId, actor } = await call("review_create", { name: "Programme trials (synthesis smoke)", ownerName: "Ana Example" });
-    let s = await call("review_get", { reviewId, viewer: actor });
-    const templates = await call("review_form_templates");
+    const { reviewId, actor } = await act("review.create", { name: "Programme trials (synthesis smoke)", ownerName: "Ana Example" });
+    let s = await act("review.summary", { reviewId, viewer: actor });
+    const templates = await act("review.forms.templates");
     const outcomes = templates.find((f) => f.kind === "outcomes");
     const protocol = { ...s.protocol, rules: { ...s.protocol.rules, ta: { ...s.protocol.rules.ta, reviewers: 1 }, ft: { ...s.protocol.rules.ft, reviewers: 1 } } };
     protocol.forms = [
@@ -88,17 +90,17 @@ const STUDIES = [
       outcomes,
       { id: "f-chars", name: "Study characteristics", kind: "custom", sections: [{ id: "s-c", title: "Programme", guidance: "", fields: [{ id: "dose", label: "Sessions per week", kind: "number", guidance: "", required: false, quote: false, options: [], unit: "", columns: [], role: "", source: "none" }] }] },
     ];
-    await call("review_protocol_save", { reviewId, protocol, note: "", actor, rescreen: false });
-    await call("review_import_records", { reviewId, records: STUDIES.map(([name, year]) => ({ title: `Invented programme trial (${name})`, authors: [`${name}, A.`], year, doi: `10.9999/prog.${name.toLowerCase()}` })), batch: { group: "databases", name: "PubMed" }, actor });
-    const rows = (await call("review_records", { reviewId, viewer: actor, query: { stage: "ta", filter: "all", text: "", scope: "sources" } })).rows;
+    await act("review.protocol.save", { reviewId, protocol, note: "", actor, rescreen: false });
+    await importRecords(act, { reviewId, records: STUDIES.map(([name, year]) => ({ title: `Invented programme trial (${name})`, authors: [`${name}, A.`], year, doi: `10.9999/prog.${name.toLowerCase()}` })), batch: { group: "databases", name: "PubMed" }, actor });
+    const rows = (await act("review.records.list", { reviewId, viewer: actor, query: { stage: "ta", filter: "all", text: "", scope: "sources" } })).rows;
     const ids = rows.map((r) => r.id);
-    await call("review_decide", { reviewId, recordIds: ids, stage: "ta", value: "include", reasons: [], note: "", actor });
-    await call("review_decide", { reviewId, recordIds: ids, stage: "ft", value: "include", reasons: [], note: "", actor });
+    await act("review.decideMany", { reviewId, recordIds: ids, stage: "ta", value: "include", reasons: [], note: "", actor });
+    await act("review.decideMany", { reviewId, recordIds: ids, stage: "ft", value: "include", reasons: [], note: "", actor });
     const idOf = (name) => rows.find((r) => r.title.includes(`(${name})`)).id;
     for (const [name, , dose, ests] of STUDIES) {
       const value = ests.map(([m1, sd1, n1, m2, sd2, n2], i) => ({ outcome: "Symptom score", timepoint: "12 weeks", type: "Continuous", group1: "Programme", group2: "Usual care", unit: i ? "Scale B" : "Scale A", m1, sd1, n1, m2, sd2, n2, measure: "MD" }));
-      await call("review_extract", { reviewId, recordId: idOf(name), formId: "f-outcomes", fieldId: "outcomes", value, quote: "Table 2", page: 4, actor });
-      await call("review_extract", { reviewId, recordId: idOf(name), formId: "f-chars", fieldId: "dose", value: dose, actor });
+      await act("review.extraction.answer", { reviewId, recordId: idOf(name), formId: "f-outcomes", fieldId: "outcomes", value, quote: "Table 2", page: 4, actor });
+      await act("review.extraction.answer", { reviewId, recordId: idOf(name), formId: "f-chars", fieldId: "dose", value: dose, actor });
     }
 
     // Open the review and convert Jarvis's median and IQR in Extraction.
@@ -123,7 +125,7 @@ const STUDIES = [
     await sheet.waitFor({ state: "detached" });
     let row;
     for (let i = 0; i < 50; i++) {
-      const view = await call("review_extraction", { reviewId, recordId: jarvis, viewer: actor });
+      const view = await act("review.extraction.record", { reviewId, recordId: jarvis, viewer: actor });
       row = view.values["f-outcomes/outcomes"]?.mine?.value?.[0];
       if (row?._conversions?.length) break;
       await page.waitForTimeout(100);
@@ -166,30 +168,30 @@ const STUDIES = [
 
     // The same results through the host, and the exports.
     const base = { outcome: "Symptom score", timepoint: "12 weeks", options: { measure: "MD", method: "reml", hartungKnapp: false, level: 0.95 }, subgroups: false };
-    const mods = await call("review_moderators", { reviewId });
+    const mods = await act("review.moderators", { reviewId });
     const dose = mods.find((m) => m.field === "dose");
     assert.equal(dose.kind, "continuous");
     const advanced = { moderators: [dose], metareg: { method: "reml", knappHartung: true, permutations: 0 }, dependence: { model: "three-level", rho: 0.6, robust: true }, bias: { petPeese: true, oneSided: false, trimFill: "", selection: false, uwls: true }, sensitivity: null };
-    const out = await call("review_synthesis", { reviewId, request: { ...base, ...advanced } });
+    const out = await act("review.synthesis", { reviewId, request: { ...base, ...advanced } });
     assert.equal(out.multipleEstimates, true);
     assert.equal(out.k, 14);
     assert.equal(out.dependence.coefficients.length, 2, "the moderator is fitted in the three-level model");
     assert.ok(out.bias.petPeese.pet.seType === "CR2");
     report.synthesis = { k: out.k, studies: out.studies, slope: out.dependence.coefficients[1].estimate, pet: out.bias.petPeese.estimate.estimate };
     const spec = { id: "smoke", name: "Programme dose", request: base, advanced };
-    await call("review_analysis_save", { reviewId, analysis: spec, actor });
-    const r = unzip((await call("review_export_r", { reviewId, spec })).content);
+    await act("review.analyses.save", { reviewId, analysis: spec, actor });
+    const r = unzip((await act("review.exportR", { reviewId, spec })).content);
     const script = r["programme-dose-r/analysis.R"];
     assert.ok(script && r["programme-dose-r/data.csv"], Object.keys(r).join(", "));
     assert.match(script, /rma\.mv\(yi, vi, mods = ~ mod_1, random = ~ 1 \| record_id\/esid/);
     assert.match(script, /check\("Pooled estimate, SE, CI"/);
     assert.match(script, /sessionInfo\(\)/);
-    const revman = await call("review_revman_export", { reviewId });
+    const revman = await act("review.revman", { reviewId });
     const rm = unzip(revman.content);
     for (const f of ["study-information.csv", "study-arms.csv", "study-results.csv", "references.ris", "README.txt"]) assert.ok(rm[`programme-trials-synthesis-smoke-revman/${f}`], `RevMan ${f}`);
     assert.deepEqual(revman.problems.filter((p) => p.severity === "error"), []);
     assert.match(rm["programme-trials-synthesis-smoke-revman/study-results.csv"], /Symptom score - 12 weeks,Arm Level,MD,Programme,FALSE,64,,-5,/);
-    const bundle = unzip((await call("review_bundle", { reviewId, viewer: actor, plots: { "forest.svg": "<svg/>" }, current: null, anonymise: true })).content);
+    const bundle = unzip((await act("review.bundle", { reviewId, viewer: actor, plots: { "forest.svg": "<svg/>" }, current: null, anonymise: true })).content);
     const root = "programme-trials-synthesis-smoke-replication/";
     for (const f of ["README.md", "manifest.json", "SHA256SUMS", "screening/screening-decisions.csv", "extraction/extraction-long.csv", "extraction/conversions.csv", "revman/study-results.csv", "analyses/programme-dose/analysis.R", "analyses/plots/forest.svg", "audit/audit-trail.csv", "studies/included.ris"]) assert.ok(bundle[root + f] !== undefined, `bundle ${f}`);
     assert.match(bundle[root + "extraction/conversions.csv"], /Mean and SD from the median/);

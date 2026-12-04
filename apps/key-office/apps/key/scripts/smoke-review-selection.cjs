@@ -7,6 +7,7 @@
 // selection without a menu. At 300, 380 and 520 px reader widths no two controls of the menu
 // overlap and none is clipped. Screenshots (light and dark) go to the printed temp folder.
 const { electron } = require("./lib/launch.cjs");
+const { reviewActions, importRecords, saveTeam } = require("./lib/review-actions.cjs");
 const { mkdtemp, writeFile } = require("node:fs/promises");
 const { tmpdir } = require("node:os");
 const path = require("node:path");
@@ -101,6 +102,7 @@ const menuGeometry = () => {
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1360, 880));
     const [ws] = await page.evaluate(() => window.key.workspaces());
     const call = (command, args = {}) => page.evaluate(({ command, args, id }) => window.key.invoke(command, args, id), { command, args, id: ws.id });
+    const act = reviewActions(page, ws.id);
     const until = async (check, what, tries = 300) => {
       for (let i = 0; i < tries; i++) {
         const v = await check();
@@ -112,8 +114,8 @@ const menuGeometry = () => {
 
     // A review with three full-text criteria (the first not met excludes) and a form with a
     // mean, its SD and a count; three records past title and abstract.
-    const { reviewId } = await call("review_create", { name: "Selection (smoke)", ownerName: "Ana Example" });
-    let s = await call("review_get", { reviewId, viewer: "" });
+    const { reviewId } = await act("review.create", { name: "Selection (smoke)", ownerName: "Ana Example" });
+    let s = await act("review.summary", { reviewId, viewer: "" });
     const me = s.team[0].id;
     const protocol = s.protocol;
     protocol.criteria = [
@@ -135,18 +137,18 @@ const menuGeometry = () => {
         ],
       },
     ];
-    await call("review_protocol_save", { reviewId, protocol, note: "", actor: me, rescreen: false });
+    await act("review.protocol.save", { reviewId, protocol, note: "", actor: me, rescreen: false });
     const titles = ["Pilates versus usual care for neck pain", "Yoga for chronic low back pain", "Tai chi and balance in older people"];
-    await call("review_import_records", { reviewId, records: titles.map((title, i) => ({ title, authors: [`Author${i}, A.`], year: 2018 + i, abstractText: "Invented." })), batch: { group: "databases", name: "PubMed" }, actor: me });
-    const rows = (await call("review_records", { reviewId, viewer: me, query: { stage: "ta", filter: "all", text: "" } })).rows;
+    await importRecords(act, { reviewId, records: titles.map((title, i) => ({ title, authors: [`Author${i}, A.`], year: 2018 + i, abstractText: "Invented." })), batch: { group: "databases", name: "PubMed" }, actor: me });
+    const rows = (await act("review.records.list", { reviewId, viewer: me, query: { stage: "ta", filter: "all", text: "" } })).rows;
     const idOf = (re) => rows.find((r) => re.test(r.title)).id;
-    await call("review_decide", { reviewId, recordIds: rows.map((r) => r.id), stage: "ta", value: "include", reasons: [], note: "", actor: me });
+    await act("review.decideMany", { reviewId, recordIds: rows.map((r) => r.id), stage: "ta", value: "include", reasons: [], note: "", actor: me });
     // Pilates' PDF is a library source (reading mode reads its structure); Yoga's PDF and Tai chi's
     // saved page are kept with the review.
     const pilates = await call("library_import_file", { path: pilatesPdf });
-    await call("review_fulltext", { reviewId, recordId: idOf(/Pilates/), status: "retrieved", sourceId: pilates.id, actor: me });
-    await call("review_fulltext_attach", { reviewId, recordId: idOf(/Yoga/), path: yogaPdf, name: "moreau-2018.pdf", origin: "smoke", actor: me });
-    await call("review_fulltext_attach", { reviewId, recordId: idOf(/Tai chi/), path: taichiHtml, name: "taichi.html", origin: "smoke", actor: me });
+    await act("review.fulltext.set", { reviewId, recordId: idOf(/Pilates/), status: "retrieved", sourceId: pilates.id, actor: me });
+    await act("review.fulltext.attach", { reviewId, recordId: idOf(/Yoga/), path: yogaPdf, name: "moreau-2018.pdf", origin: "smoke", actor: me });
+    await act("review.fulltext.attach", { reviewId, recordId: idOf(/Tai chi/), path: taichiHtml, name: "taichi.html", origin: "smoke", actor: me });
     const reflow = await until(async () => {
       const r = await call("store_reflow_document", { hash: pilates.hash }).catch(() => null);
       return r?.status === "ready" ? r : null;
@@ -269,7 +271,7 @@ const menuGeometry = () => {
         await page.locator(".ksm[data-mode=follow]").waitFor();
         await page.keyboard.press("Enter");
         await page.waitForFunction((b) => document.querySelector(".kx-rv-compact .kx-rv-record-title")?.textContent !== b || document.querySelector(".kx-rv-done"), title);
-        const v = await call("review_record", { reviewId, recordId: idOf(/Pilates/), stage: "ft", viewer: me });
+        const v = await act("review.record", { reviewId, recordId: idOf(/Pilates/), stage: "ft", viewer: me });
         assert.equal(v.mine.value, "exclude");
         assert.deepEqual(v.mine.reasons, ["c-population"]);
         const ev = v.mine.evidence.find((e) => e.criterion === "c-population");
@@ -299,7 +301,7 @@ const menuGeometry = () => {
         await shot(page, "08-saved-page-marked");
         await page.keyboard.press("Enter");
         await page.waitForFunction((b) => document.querySelector(".kx-rv-compact .kx-rv-record-title")?.textContent !== b || document.querySelector(".kx-rv-done"), title);
-        const v = await call("review_record", { reviewId, recordId: idOf(/Tai chi/), stage: "ft", viewer: me });
+        const v = await act("review.record", { reviewId, recordId: idOf(/Tai chi/), stage: "ft", viewer: me });
         assert.equal(v.mine.value, "exclude");
         assert.equal(v.mine.evidence[0].page, -1);
         report.savedPage = true;
@@ -329,7 +331,7 @@ const menuGeometry = () => {
     await page.keyboard.press("Enter");
     await page.locator('.kx-rv-xfield[data-field="sd_pain"] .kx-rv-source-chip[data-placed]').waitFor();
     const yogaId = idOf(/Yoga/);
-    const xv = await call("review_extraction", { reviewId, recordId: yogaId, viewer: me });
+    const xv = await act("review.extraction.record", { reviewId, recordId: yogaId, viewer: me });
     const mean = xv.values["f-pain/mean_pain"].mine;
     const sd = xv.values["f-pain/sd_pain"].mine;
     assert.equal(mean.value, 12.3);
@@ -349,12 +351,12 @@ const menuGeometry = () => {
     await page.locator(".kx-rv-pick-banner").waitFor();
     await shot(page, "11-extract-pick");
     await selectSpan("n = 120");
-    await until(async () => (await call("review_extraction", { reviewId, recordId: yogaId, viewer: me })).values["f-pain/n_total"]?.mine?.value === 120, "the picked value");
+    await until(async () => (await act("review.extraction.record", { reviewId, recordId: yogaId, viewer: me })).values["f-pain/n_total"]?.mine?.value === 120, "the picked value");
     assert.equal(await page.locator(".ksm[data-mode=extract]").count(), 0, "no menu for a pick");
     // ⌘Z takes the last fill back.
     await page.locator(".kx-rv-xform-head").first().click();
     await page.keyboard.press("Meta+z");
-    await until(async () => !(await call("review_extraction", { reviewId, recordId: yogaId, viewer: me })).values["f-pain/n_total"]?.mine?.value, "the fill taken back");
+    await until(async () => !(await act("review.extraction.record", { reviewId, recordId: yogaId, viewer: me })).values["f-pain/n_total"]?.mine?.value, "the fill taken back");
     report.extraction = true;
 
     // Each kind of passage: words, a date range, a choice; nothing modal, and a date field is
@@ -425,12 +427,12 @@ const menuGeometry = () => {
     report.comments = true;
 
     // Many criteria: letters after 9 (none clashing with the view's keys), one column for labels.
-    const many = (await call("review_create", { name: "Keys (smoke)", ownerName: "Ana Example" })).reviewId;
-    const k = await call("review_get", { reviewId: many, viewer: "" });
+    const many = (await act("review.create", { name: "Keys (smoke)", ownerName: "Ana Example" })).reviewId;
+    const k = await act("review.summary", { reviewId: many, viewer: "" });
     const elements = ["population", "intervention", "comparator", "outcome", "design", "other"];
     k.protocol.criteria = Array.from({ length: 14 }, (_, i) => ({ id: `c${i + 1}`, element: elements[i % elements.length], label: i === 11 ? "A criterion with a long label that has to wrap onto a second line in the sidebar" : `Criterion ${i + 1}`, reason: "", guidance: "", stages: ["ta"] }));
-    await call("review_protocol_save", { reviewId: many, protocol: k.protocol, note: "", actor: k.team[0].id, rescreen: false });
-    await call("review_import_records", { reviewId: many, records: [{ title: "A record to screen", authors: ["A, B."], year: 2020, abstractText: "Invented." }], batch: { group: "databases", name: "PubMed" }, actor: k.team[0].id });
+    await act("review.protocol.save", { reviewId: many, protocol: k.protocol, note: "", actor: k.team[0].id, rescreen: false });
+    await importRecords(act, { reviewId: many, records: [{ title: "A record to screen", authors: ["A, B."], year: 2020, abstractText: "Invented." }], batch: { group: "databases", name: "PubMed" }, actor: k.team[0].id });
     await page.evaluate(({ ws, id }) => window.key.tabAction("open-content", { section: "review", workspaceId: ws, entityId: id, title: "Keys (smoke)" }), { ws: ws.id, id: many });
     await page.getByRole("heading", { name: "Keys (smoke)" }).waitFor();
     await page.getByRole("tab", { name: /Title & abstract/ }).click();

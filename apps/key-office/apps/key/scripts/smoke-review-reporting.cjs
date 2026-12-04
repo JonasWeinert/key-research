@@ -6,6 +6,7 @@
 // whose export then carries each source's strategy and dates. No network. Screenshots (light
 // and dark) go to the printed temp folder.
 const { electron } = require("./lib/launch.cjs");
+const { reviewActions, importRecords, saveTeam } = require("./lib/review-actions.cjs");
 const { mkdtemp, writeFile } = require("node:fs/promises");
 const { tmpdir } = require("node:os");
 const path = require("node:path");
@@ -41,6 +42,7 @@ const ris = STUDIES.map(([t, a, y, d]) => ["TY  - JOUR", `TI  - ${t}`, `AU  - ${
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1360, 900));
     const [ws] = await page.evaluate(() => window.key.workspaces());
     const call = (command, args = {}) => page.evaluate(({ command, args, id }) => window.key.invoke(command, args, id), { command, args, id: ws.id });
+    const act = reviewActions(page, ws.id);
 
     await page.getByRole("navigation", { name: "Systematic reviews" }).getByRole("button", { name: "Reviews", exact: true }).click();
     const sheet = page.getByRole("dialog", { name: "New systematic review" });
@@ -48,9 +50,9 @@ const ris = STUDIES.map(([t, a, y, d]) => ["TY  - JOUR", `TI  - ${t}`, `AU  - ${
     await sheet.getByRole("textbox", { name: "Your name" }).fill("Ana Example");
     await sheet.getByRole("button", { name: "Create review" }).click();
     await page.getByRole("heading", { name: "Walking and blood pressure (smoke)" }).waitFor();
-    const [review] = await call("review_list");
+    const [review] = await act("review.summaries");
     const reviewId = review.id;
-    const summary = () => call("review_get", { reviewId, viewer: "" });
+    const summary = () => act("review.summary", { reviewId, viewer: "" });
     let s = await summary();
     const ana = s.team[0].id;
 
@@ -58,12 +60,12 @@ const ris = STUDIES.map(([t, a, y, d]) => ["TY  - JOUR", `TI  - ${t}`, `AU  - ${
     // (no platform, date or strategy yet) and from citation searching.
     const protocol = s.protocol;
     protocol.question = { framework: "pico", text: "Do walking groups lower blood pressure in older adults?", parts: { p: "older adults", i: "walking groups", c: "usual care", o: "systolic blood pressure" } };
-    protocol.criteria = (await call("review_criteria_suggestions", { reviewId, question: protocol.question })).criteria;
-    await call("review_protocol_save", { reviewId, protocol, note: "", actor: ana, rescreen: false });
-    await call("review_team_save", { reviewId, actor: ana, members: [...s.team, { id: "ben", name: "Ben Example", roles: ["reviewer"], initials: "BE" }] });
-    const imported = await call("review_import_file", { reviewId, text: ris, fileName: "embase.ris", actor: ana, batch: { name: "Embase", group: "databases" } });
+    protocol.criteria = (await act("review.protocol.criteria", { reviewId, question: protocol.question })).criteria;
+    await act("review.protocol.save", { reviewId, protocol, note: "", actor: ana, rescreen: false });
+    await saveTeam(act, { reviewId, actor: ana, members: [...s.team, { id: "ben", name: "Ben Example", roles: ["reviewer"], initials: "BE" }] });
+    const imported = await act("review.records.importFile", { reviewId, text: ris, fileName: "embase.ris", actor: ana, batch: { name: "Embase", group: "databases" } });
     assert.equal(imported.report.duplicates, 1);
-    await call("review_import_records", { reviewId, actor: ana, batch: { kind: "other", group: "other", name: "Citation searching", strategy: "Reference lists of included studies, checked by hand" }, records: [{ title: "Nordic walking and blood pressure", authors: ["Berg, Gus"], year: 2020 }] });
+    await importRecords(act, { reviewId, actor: ana, batch: { kind: "other", group: "other", name: "Citation searching", strategy: "Reference lists of included studies, checked by hand" }, records: [{ title: "Nordic walking and blood pressure", authors: ["Berg, Gus"], year: 2020 }] });
 
     // Setup › Protocol: write the rationale and funding; they save as typed (no decisions yet).
     await page.getByRole("tab", { name: /Setup/ }).click();
@@ -112,9 +114,9 @@ const ris = STUDIES.map(([t, a, y, d]) => ["TY  - JOUR", `TI  - ${t}`, `AU  - ${
     await shot(page, "04-deviations");
 
     // Screening: two reviewers on four records, then full text for the included one.
-    const rows = (await call("review_records", { reviewId, viewer: ana, query: { stage: "ta", filter: "undecided" } })).rows;
+    const rows = (await act("review.records.list", { reviewId, viewer: ana, query: { stage: "ta", filter: "undecided" } })).rows;
     assert.equal(rows.length, 6, "5 from Embase after de-duplication, 1 from citation searching");
-    const decide = (recordIds, stage, value, actor) => call("review_decide", { reviewId, recordIds, stage, value, reasons: [], note: "", evidence: [], actor });
+    const decide = (recordIds, stage, value, actor) => act("review.decideMany", { reviewId, recordIds, stage, value, reasons: [], note: "", evidence: [], actor });
     const yoga = rows.find((r) => r.title.startsWith("Yoga")).id;
     for (const r of rows) await decide([r.id], "ta", r.id === yoga ? "include" : "exclude", ana);
     await decide([yoga], "ft", "include", ana);
@@ -176,14 +178,14 @@ const ris = STUDIES.map(([t, a, y, d]) => ["TY  - JOUR", `TI  - ${t}`, `AU  - ${
     await press.getByLabel("Date of the peer review").fill("2026-09-30");
     await press.getByRole("button", { name: "Save" }).click();
     await report.getByText("Cara Example (librarian), 2026-09-30 (PRESS 2015)").waitFor();
-    const exported = await call("review_report_export", { reviewId, kind: "search-report" });
+    const exported = await act("review.report.export", { reviewId, kind: "search-report" });
     for (const want of ["### Embase", "Platform: Ovid", "Coverage: 1974 to 2026 week 40", "Date searched: 2026-10-02", "1 exp walking/", "Citation searching", "Cara Example (librarian) on 2026-09-30"]) assert.ok(exported.content.includes(want), `search report lacks “${want}”`);
-    const csv = await call("review_report_export", { reviewId, kind: "search-report-csv" });
+    const csv = await act("review.report.export", { reviewId, kind: "search-report-csv" });
     assert.ok(csv.content.includes("Ovid") && csv.content.includes("2026-10-02"));
-    const json = JSON.parse((await call("review_report_export", { reviewId, kind: "search-report-json" })).content);
+    const json = JSON.parse((await act("review.report.export", { reviewId, kind: "search-report-json" })).content);
     assert.equal(json.format, "key-prisma-s");
     await shot(page, "09-search-report-complete");
-    const checklistMd = (await call("review_report_export", { reviewId, kind: "prisma-checklist" })).content;
+    const checklistMd = (await act("review.report.export", { reviewId, kind: "prisma-checklist" })).content;
     assert.ok(checklistMd.includes("Title page") && checklistMd.includes("CC BY 4.0"));
 
     // Dark mode.

@@ -11,6 +11,7 @@
 //     the library source (whose page then says it is in the review), and when both hold
 //     different files the person chooses which one the work keeps.
 const { electron } = require("./lib/launch.cjs");
+const { reviewActions, importRecords, saveTeam } = require("./lib/review-actions.cjs");
 const { mkdir, mkdtemp, writeFile } = require("node:fs/promises");
 const { createServer } = require("node:http");
 const { tmpdir } = require("node:os");
@@ -103,6 +104,7 @@ const page = (title, body) => `<!doctype html><html><head><title>${title}</title
     };
     const [ws] = await shell.evaluate(() => window.key.workspaces());
     const call = (command, args = {}) => shell.evaluate(({ command, args, id }) => window.key.invoke(command, args, id), { command, args, id: ws.id });
+    const act = reviewActions(shell, ws.id);
 
     // Two invented PDFs, printed by the app: the record's, and another work's.
     const print = (html) =>
@@ -127,9 +129,9 @@ const page = (title, body) => `<!doctype html><html><head><title>${title}</title
     pdfs.wrong = Buffer.from(await print(pdfHtml("Harbour fees and coastal shipping routes", "Dora Other")), "base64");
 
     // A review with three records at full text, none with an open copy.
-    const reviewId = (await call("review_create", { name: "Rivers review (smoke)", ownerName: "Ana Example" })).reviewId;
-    const ana = (await call("review_get", { reviewId, viewer: "" })).team[0].id;
-    await call("review_import_records", {
+    const reviewId = (await act("review.create", { name: "Rivers review (smoke)", ownerName: "Ana Example" })).reviewId;
+    const ana = (await act("review.summary", { reviewId, viewer: "" })).team[0].id;
+    await importRecords(act, {
       reviewId,
       records: [
         { title: RIVERS, authors: ["Example, Ada"], year: 2024, url: "http://journal.example/rivers", abstractText: "River access and market towns." },
@@ -142,8 +144,8 @@ const page = (title, body) => `<!doctype html><html><head><title>${title}</title
       batch: { group: "databases", name: "Mock" },
       actor: ana,
     });
-    const all = (await call("review_records", { reviewId, viewer: ana, query: { stage: "ta", filter: "all", text: "" } })).rows;
-    await call("review_decide", { reviewId, recordIds: all.map((r) => r.id), stage: "ta", value: "include", reasons: [], note: "", actor: ana });
+    const all = (await act("review.records.list", { reviewId, viewer: ana, query: { stage: "ta", filter: "all", text: "" } })).rows;
+    await act("review.decideMany", { reviewId, recordIds: all.map((r) => r.id), stage: "ta", value: "include", reasons: [], note: "", actor: ana });
     const idOf = (re) => all.find((r) => re.test(r.title)).id;
     const sourcesBefore = (await call("store_sources", { scope: "all", limit: 100 })).items.length;
 
@@ -188,7 +190,7 @@ const page = (title, body) => `<!doctype html><html><head><title>${title}</title
     await web.click("#pdf");
     await shell.locator(".kx-rv-reader[data-kind=pdf]").waitFor({ timeout: 40000 });
     await browser.waitFor({ state: "detached" });
-    const rivers = (await call("review_fulltexts", { reviewId })).rows.find((r) => r.id === idOf(/Rivers/));
+    const rivers = (await act("review.fulltext.list", { reviewId })).rows.find((r) => r.id === idOf(/Rivers/));
     assert.equal(rivers.state, "have");
     assert.equal(rivers.file?.origin, "browser");
     assert.equal(rivers.sourceId, null, "kept with the review");
@@ -212,7 +214,7 @@ const page = (title, body) => `<!doctype html><html><head><title>${title}</title
     await shot("wrong-work-light");
     await question.getByRole("button", { name: "Keep looking" }).click();
     await question.waitFor({ state: "detached" });
-    assert.equal((await call("review_fulltexts", { reviewId })).rows.find((r) => r.id === idOf(/Glaciers/)).state, "need");
+    assert.equal((await act("review.fulltext.list", { reviewId })).rows.find((r) => r.id === idOf(/Glaciers/)).state, "need");
     report.wrongWork = true;
 
     // 3. Closing the browser without a PDF ends the attempt; the record still needs one.
@@ -226,7 +228,7 @@ const page = (title, body) => `<!doctype html><html><head><title>${title}</title
     await shell.keyboard.press("Escape");
     await browser.waitFor({ state: "detached" });
     await until(async () => !app.windows().some((p) => /\/closing$/.test(p.url())), "the closed browser's page gone");
-    assert.equal((await call("review_fulltexts", { reviewId })).rows.find((r) => /Ferries/.test(r.title)).state, "need");
+    assert.equal((await act("review.fulltext.list", { reviewId })).rows.find((r) => /Ferries/.test(r.title)).state, "need");
     report.closed = true;
 
     // 4. Linked with the library: one full text for the same work, live both ways.
@@ -234,7 +236,7 @@ const page = (title, body) => `<!doctype html><html><head><title>${title}</title
     const harbourSource = await source({ title: HARBOUR, doi: "10.5555/harbour-tolls" });
     const bridgesSource = await source({ title: BRIDGES, doi: "10.5555/bridges" });
     // The review kept its own file for Canals before the library had the work, with another file.
-    await call("review_fulltext_attach", { reviewId, recordId: idOf(/Canal/), path: files.canalsB, name: "canals-review.pdf", origin: "upload", ownedTemp: false, actor: ana });
+    await act("review.fulltext.attach", { reviewId, recordId: idOf(/Canal/), path: files.canalsB, name: "canals-review.pdf", origin: "upload", ownedTemp: false, actor: ana });
     const canalsSource = await source({ title: CANALS, doi: "10.5555/canals" });
     await call("store_attach_file", { id: canalsSource.id, path: files.canalsA });
     await openRecord(HARBOUR);
@@ -256,7 +258,7 @@ const page = (title, body) => `<!doctype html><html><head><title>${title}</title
     await (await web.waitForSelector("#pdf")).click();
     await shell.locator(".kx-rv-reader[data-kind=pdf]").waitFor({ timeout: 40000 });
     await until(async () => (await call("store_source", { id: bridgesSource.id }))?.filePath, "the review's PDF in the library source");
-    assert.equal((await call("review_fulltexts", { reviewId })).rows.find((r) => r.id === idOf(/Bridges/)).file, null, "one file, the library's");
+    assert.equal((await act("review.fulltext.list", { reviewId })).rows.find((r) => r.id === idOf(/Bridges/)).file, null, "one file, the library's");
     await shell.evaluate(({ ws, id }) => window.key.tabAction("open-source-page", { workspaceId: ws, sourceId: id }), { ws: ws.id, id: bridgesSource.id });
     await shell.locator(".kx-review-link", { hasText: "In review Rivers review (smoke)" }).waitFor();
     await shot("source-in-review-light");
@@ -273,7 +275,7 @@ const page = (title, body) => `<!doctype html><html><head><title>${title}</title
     await reconcile.waitFor({ state: "detached" });
     const texts = await call("store_full_texts", { id: canalsSource.id });
     assert.equal(texts.length, 2, "the library keeps its own file beside the review's");
-    assert.equal((await call("review_fulltexts", { reviewId })).rows.find((r) => r.id === idOf(/Canal/)).file, null);
+    assert.equal((await act("review.fulltext.list", { reviewId })).rows.find((r) => r.id === idOf(/Canal/)).file, null);
     report.reconciled = true;
 
     assert.deepEqual(errors, []);
