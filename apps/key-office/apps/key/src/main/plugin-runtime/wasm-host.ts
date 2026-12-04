@@ -16,6 +16,7 @@ import type { Caller, FactBatch, HookResult, Verdict } from "../../shared/kernel
 import type { Manifest } from "@key/plugin-api";
 import type { Node } from "../../../../../packages/plugin-ui/src/kit";
 import { RustHost } from "../rust-bridge";
+import type { SecretPlaced } from "../kernel/client";
 import { PluginNet, type NetRequest, type NetResponse } from "./net";
 
 /** The package folders under a packages root (each with a manifest.json). */
@@ -82,6 +83,7 @@ export class WasmPluginHost {
   constructor(private readonly options: WasmHostOptions) {
     this.net = new PluginNet({
       decide: (pluginId, url) => this.options.kernel.invoke<Verdict>("net.decide", { pluginId, url }),
+      place: (pluginId, url, secret) => this.options.kernel.invoke<SecretPlaced>("secrets.plugin.place", { pluginId, url, secret }),
       hop: (pluginId, request) => this.invoke<{ ok: true; result: NetResponse & { location?: string } } | { ok: false; code: string; message: string }>("net.fetch", { pluginId, request }),
     });
   }
@@ -251,7 +253,11 @@ export class WasmPluginHost {
       return reply.ok ? { ok: true, result: reply.result } : { ok: false, code: reply.error.code, message: reply.error.message };
     }
     if (call.kind === "net" && call.request) return this.net.fetch(call.pluginId, call.request);
-    if (call.kind === "secrets.has") return { ok: true, result: false };
+    // Only whether one of its own secrets is set (kernel.secrets per plugin; false without the grant).
+    if (call.kind === "secrets.has") {
+      const { has } = await this.options.kernel.invoke<{ has: boolean }>("secrets.plugin.has", { pluginId: call.pluginId, name: call.name ?? "" });
+      return { ok: true, result: has };
+    }
     return { ok: false, code: "invalid_params", message: `Unknown plugin request ${call.kind}` };
   }
 }

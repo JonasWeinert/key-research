@@ -96,6 +96,24 @@ struct Id {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
+struct PluginSecret {
+    plugin_id: String,
+    #[serde(default)]
+    name: Option<String>,
+    #[serde(default)]
+    value: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PlaceSecret {
+    plugin_id: String,
+    url: String,
+    secret: crate::plugin_secrets::Placement,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct NetCall {
     plugin_id: String,
     url: String,
@@ -834,17 +852,21 @@ impl Host {
                 json!({"entries": k.audit.recent(r.after, r.limit.min(2048)), "last": k.audit.last_seq()})
             }
             "secrets.status" => serde_json::to_value(self.secrets()?.status()).map_err(|e| e.to_string())?,
-            "secrets.list" => json!({"secrets": self.secrets()?.list()}),
+            // Plugins' namespaces are theirs (plugin_secrets.rs): never listed or read here.
+            "secrets.list" => json!({"secrets": self.secrets()?.list().into_iter().filter(|s| !crate::plugin_secrets::is_plugin_name(&s.name)).collect::<Vec<_>>()}),
             "secrets.values" => {
                 // Main only: it places keys in the hosts' requests (prelude), never in env.
                 let store = self.secrets()?;
-                let names: Vec<String> = store.list().into_iter().map(|s| s.name).collect();
+                let names: Vec<String> = store.list().into_iter().map(|s| s.name).filter(|n| !crate::plugin_secrets::is_plugin_name(n)).collect();
                 let values: BTreeMap<String, String> = names.into_iter().filter_map(|n| store.get(&n).map(|v| (n.clone(), v.to_string()))).collect();
                 self.kernel.audit.append("secret", "main", "*", None, "read", Some(format!("{} values", values.len())));
                 json!({"values": values})
             }
             "secrets.set" => {
                 let s: SetSecret = args(a)?;
+                if crate::plugin_secrets::is_plugin_name(&s.name) {
+                    return Err("A plugin's secrets are set with secrets.plugin.set".into());
+                }
                 self.secrets()?.set(&s.name, &s.value)?;
                 self.kernel.audit.append("secret", "main", &s.name, None, "set", None);
                 json!({})
@@ -937,6 +959,40 @@ impl Host {
                 let g: GrantWorkspace = args(a)?;
                 k.grant_workspace(&g.plugin, g.workspace_id.as_deref(), g.granted)?;
                 serde_json::to_value(k.workspace_grants.get(&g.plugin)).map_err(|e| e.to_string())?
+            }
+            // kernel.secrets per plugin (plugin_secrets.rs): `has` and `place` for the plugin's
+            // runtime (main stamps the plugin), `list`, `set`, `delete` for the person in Settings.
+            "secrets.plugin.has" => {
+                let c: PluginSecret = args(a)?;
+                let has = match self.secrets.as_ref() {
+                    Some(store) => self.kernel.plugin_secret_has(store, &c.plugin_id, c.name.as_deref().unwrap_or_default()),
+                    None => false,
+                };
+                json!({"has": has})
+            }
+            "secrets.plugin.list" => {
+                let c: PluginSecret = args(a)?;
+                let store = self.secrets.as_ref().ok_or("Secrets are not configured for this kernel")?;
+                json!({"secrets": self.kernel.plugin_secret_list(store, &c.plugin_id)})
+            }
+            "secrets.plugin.set" => {
+                let c: PluginSecret = args(a)?;
+                let store = self.secrets.as_mut().ok_or("Secrets are not configured for this kernel")?;
+                self.kernel.plugin_secret_set(store, &c.plugin_id, c.name.as_deref().unwrap_or_default(), c.value.as_deref().unwrap_or_default())?;
+                json!({"secrets": self.kernel.plugin_secret_list(store, &c.plugin_id)})
+            }
+            "secrets.plugin.delete" => {
+                let c: PluginSecret = args(a)?;
+                let store = self.secrets.as_mut().ok_or("Secrets are not configured for this kernel")?;
+                json!({"deleted": self.kernel.plugin_secret_delete(store, &c.plugin_id, c.name.as_deref())?})
+            }
+            "secrets.plugin.place" => {
+                let c: PlaceSecret = args(a)?;
+                let store = self.secrets.as_ref().ok_or("Secrets are not configured for this kernel")?;
+                match self.kernel.plugin_secret_place(store, &c.plugin_id, &c.url, &c.secret) {
+                    Ok(insert) => json!({"verdict": "allow", "insert": insert}),
+                    Err(verdict) => serde_json::to_value(verdict).map_err(|e| e.to_string())?,
+                }
             }
             "os.fake.calls" => json!({"calls": self.native.platform.recorded()}),
             other => return Err(format!("Unknown kernel command: {other}")),

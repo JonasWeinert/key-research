@@ -14,6 +14,11 @@ import {
 } from "../../shared/kernel";
 
 /** A record of main's old credential store (B2's `<userData>/api/clients.json`), for migration. */
+/** Where a plugin asks the kernel to put one of its secrets in a `net` request. */
+export interface SecretPlacement { name: string; query?: string | null; header?: string | null }
+/** The kernel's answer: what to add to that one hop ([name, value]), or a refusal. */
+export type SecretPlaced = { verdict: "allow"; insert: { header?: [string, string]; query?: [string, string] } } | Extract<Verdict, { verdict: "refuse" }>;
+
 export interface LegacyApiClient { id: string; name: string; createdAt: string; grant: ApiGrant; digest: string }
 
 export interface KernelClientOptions {
@@ -248,6 +253,15 @@ export class KernelClient {
     clear: () => this.invoke<void>("secrets.clear"),
     unlock: () => this.invoke<SecretsStatus>("secrets.unlock"),
     import: async (secrets: Record<string, { value: string; updatedAt?: number }>) => (await this.invoke<{ imported: number }>("secrets.import", { secrets })).imported,
+    /** kernel.secrets per plugin (crates/key-kernel/src/plugin_secrets.rs): `has` and `place`
+     *  for a plugin's runtime (main stamps the plugin), the rest for the person in Settings. */
+    plugin: {
+      has: async (pluginId: string, name: string) => (await this.invoke<{ has: boolean }>("secrets.plugin.has", { pluginId, name })).has,
+      list: async (pluginId: string) => (await this.invoke<{ secrets: SecretInfo[] }>("secrets.plugin.list", { pluginId })).secrets,
+      set: async (pluginId: string, name: string, value: string) => (await this.invoke<{ secrets: SecretInfo[] }>("secrets.plugin.set", { pluginId, name, value })).secrets,
+      delete: async (pluginId: string, name?: string) => (await this.invoke<{ deleted: number }>("secrets.plugin.delete", { pluginId, ...(name ? { name } : {}) })).deleted,
+      place: (pluginId: string, url: string, secret: SecretPlacement) => this.invoke<SecretPlaced>("secrets.plugin.place", { pluginId, url, secret }),
+    },
   };
   /** The one scheduler ledger (crates/key-kernel/src/ledger.rs). */
   readonly scheduler = {

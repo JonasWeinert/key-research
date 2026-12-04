@@ -15,6 +15,7 @@ pub mod native;
 pub mod os;
 pub mod permissions;
 pub mod pins;
+pub mod plugin_secrets;
 pub mod plugin_settings;
 pub mod policy;
 pub mod register;
