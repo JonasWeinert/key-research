@@ -828,6 +828,13 @@
             "$ref": "#/$defs/ShareTarget"
           }
         },
+        "systemServices": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SystemService"
+          },
+          "description": "Entries in macOS's Services menu (`os.services.provide`, needs `os [systemServices]`)."
+        },
         "panels": {
           "type": "array",
           "items": {
@@ -1174,6 +1181,33 @@
         "text",
         "link"
       ]
+    },
+    "SystemService": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "`[a-z0-9-]`, 1 to 32 characters, unique within the plugin."
+        },
+        "title": {
+          "type": "string",
+          "description": "The menu item, 1 to 60 characters (\"Key: \" is not added)."
+        },
+        "action": {
+          "type": "string",
+          "description": "One of the plugin's own actions."
+        },
+        "returnsText": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "action"
+      ],
+      "description": "A Services menu entry (`os.services.provide`): the text another app's selection holds is\nhanded to one of the plugin's own actions as `{text}`; with `returnsText`, the action's\n`{text}` answer replaces the selection. The entries reach Key's Info.plist when Key is\npackaged (`NSServices`); the kernel serves only those of plugins that are on and granted."
     },
     "Panel": {
       "type": "object",

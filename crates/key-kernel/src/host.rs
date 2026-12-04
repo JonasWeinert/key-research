@@ -54,6 +54,8 @@ pub struct Host {
     pub secrets: Option<SecretStore>,
     /// Native OS services: tickets for main's presenters, share copies, the platform.
     pub native: Native,
+    /// The Services menu provider (`os.services.provide`, services.rs).
+    pub services: crate::services::Services,
 }
 
 fn args<T: for<'de> Deserialize<'de>>(value: Value) -> Result<T, String> {
@@ -92,6 +94,16 @@ struct SettingsImport {
 #[serde(rename_all = "camelCase")]
 struct Id {
     id: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ServiceReply {
+    request: u64,
+    #[serde(default)]
+    text: Option<String>,
+    #[serde(default)]
+    error: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -529,7 +541,7 @@ impl Host {
         }
         // Smoke runs ask for a shorter job cadence; only test mode gets it.
         kernel.scheduler.set_test_cadence(test_cadence(std::env::var("KEY_KERNEL_OS").ok().as_deref(), std::env::var("KEY_SCHEDULER_TEST_CADENCE_MS").ok().as_deref()));
-        Host { kernel, secrets, native }
+        Host { kernel, secrets, native, services: Default::default() }
     }
 
     fn secrets(&mut self) -> Result<&mut SecretStore, String> {
@@ -926,6 +938,13 @@ impl Host {
                 let c: OsCall = args(a)?;
                 self.native.invoke_service(&mut self.kernel, c.decision, c.request)?
             }
+            // Main ran a plugin's Services menu entry (`os.services.requested`).
+            "os.services.reply" => {
+                let r: ServiceReply = args(a)?;
+                self.services.reply(&mut self.kernel, r.request, r.text, r.error)?;
+                json!({})
+            }
+            "os.services.provided" => json!({"services": crate::services::info_plist(self.kernel.registry.order().iter().filter(|id| self.kernel.registry.is_on(id)).filter_map(|id| self.kernel.registry.manifest(id))), "serving": self.services.connected()}),
             // Install-time digest pinning of third-party WASM packages (crates/key-kernel/src/pins.rs).
             "packages.pin" => {
                 let p: PinPackage = args(a)?;
@@ -1008,6 +1027,8 @@ impl Host {
             Frame(u64, String, Value),
             End(io::Result<()>),
             Unlocked(Box<dyn crate::secrets::KeyStore + Send>, Result<Option<[u8; 32]>, String>),
+            /// A Services menu request from the helper: (its id, NSUserData, text).
+            Service(u64, String, String),
         }
         let (send, receive) = std::sync::mpsc::channel::<In>();
         let result = std::thread::scope(|scope| -> io::Result<()> {
@@ -1032,6 +1053,29 @@ impl Host {
                 };
                 let _ = frames.send(In::End(end));
             });
+            // The Services menu helper, when a plugin offers an entry (macOS, not test mode).
+            #[cfg(target_os = "macos")]
+            if !self.services.connected() && crate::services::any_declared(&self.kernel) && std::env::var("KEY_KERNEL_OS").map_or(true, |v| v != "fake") {
+                let requests = send.clone();
+                if let Ok(exe) = std::env::current_exe()
+                    && let Ok(mut child) = std::process::Command::new(exe).args(["--os-helper", "services"]).stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::inherit()).spawn()
+                    && let (Some(stdin), Some(stdout)) = (child.stdin.take(), child.stdout.take())
+                {
+                    self.services.connect(Box::new(stdin));
+                    std::thread::spawn(move || {
+                        use std::io::BufRead;
+                        for line in std::io::BufReader::new(stdout).lines().map_while(Result::ok) {
+                            let Ok(v) = serde_json::from_str::<Value>(&line) else { continue };
+                            let (Some(id), Some(user)) = (v.get("id").and_then(Value::as_u64), v.get("userData").and_then(Value::as_str)) else { continue };
+                            let text = v.get("text").and_then(Value::as_str).unwrap_or_default().to_string();
+                            if requests.send(In::Service(id, user.to_string(), text)).is_err() {
+                                break;
+                            }
+                        }
+                        let _ = child.wait();
+                    });
+                }
+            }
             // Requests waiting for the unlock under way.
             let mut unlocking: Vec<u64> = Vec::new();
             let mut ended: Option<io::Result<()>> = None;
@@ -1063,6 +1107,10 @@ impl Host {
                             Err(error) => json!({"id": id, "ok": false, "error": error, "binaryLength": 0}),
                         };
                         vec![reply]
+                    }
+                    In::Service(id, user, text) => {
+                        self.services.requested(&mut self.kernel, id, &user, text);
+                        Vec::new()
                     }
                     In::Unlocked(keys, loaded) => {
                         let status = self.secrets.as_mut().map(|s| s.finish_unlock(keys, loaded));

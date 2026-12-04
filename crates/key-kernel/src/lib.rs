@@ -22,6 +22,7 @@ pub mod register;
 pub mod registry;
 pub mod runtime;
 pub mod seams;
+pub mod services;
 pub mod secrets;
 pub mod workspaces;
 pub mod themes;
@@ -140,7 +141,7 @@ pub struct Kernel {
     choices: Choices,
     choices_path: Option<PathBuf>,
     pending: BTreeMap<u64, Pending>,
-    events: Vec<KernelEvent>,
+    pub(crate) events: Vec<KernelEvent>,
     /// The app-wide `kernel.scheduler` ledger (crates/key-scheduler): every plugin that is on
     /// is registered, every approved call activates its owner, idle plugins unload.
     pub scheduler: key_scheduler::Scheduler,

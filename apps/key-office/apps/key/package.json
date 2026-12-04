@@ -94,6 +94,7 @@
     ],
     "asar": true,
     "npmRebuild": false,
+    "afterPack": "scripts/after-pack-services.cjs",
     "extraResources": [
       {
         "from": "../../../../target/backend/release/key-desktop-host",

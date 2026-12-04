@@ -576,6 +576,19 @@ decision main resolves each handle to the item's file through the workspace host
 callers (the person's windows, main, granted clients and agents) may pass either; their paths stay
 confined to their file folders.
 
+`os.services.provide` (as built, `crates/key-kernel/src/services.rs`): a plugin with
+`os [systemServices]` declares `contributes.systemServices: [{id, title, action, returnsText?}]`,
+each running one of its own actions with `{text}`. Packaging writes the entries of the plugins
+Key ships into Info.plist's `NSServices` (port `KeyServices`, message `keyService`, user data
+`<plugin>/<id>`; electron-builder's `afterPack`, `scripts/after-pack-services.cjs`, asks the packed
+kernel with `--services-plist json`). Electron gives main no `NSApp.servicesProvider`, so the
+kernel starts a helper (`key-kernel-host --os-helper services`) that registers the provider with
+`NSRegisterServicesProvider` and runs an AppKit loop. A request goes helper → kernel (plugin on,
+granted, declared; audited) → main (`os.services.requested`, run through the gate as the person,
+`main/services-provider.ts`) → kernel (`os.services.reply`) → helper → the other app. Entries are
+fixed when Key is packaged: a plugin installed later cannot add one to the signed bundle's
+Info.plist.
+
 `kernel.secrets` per plugin (as built, `crates/key-kernel/src/plugin_secrets.rs`): a plugin with
 `secrets` has its own namespace (`plugin:<id>:<name>`). The person sets values in Settings ›
 Plugins › the plugin › Secrets; the plugin asks `secrets.has` and names a secret in a `net`

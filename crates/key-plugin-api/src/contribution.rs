@@ -18,6 +18,9 @@ pub struct Contributions {
     pub keybindings: Vec<Keybinding>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub share_targets: Vec<ShareTarget>,
+    /// Entries in macOS's Services menu (`os.services.provide`, needs `os [systemServices]`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub system_services: Vec<SystemService>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub panels: Vec<Panel>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -253,6 +256,23 @@ pub struct Keybinding {
     pub other: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub when: Option<When>,
+}
+
+/// A Services menu entry (`os.services.provide`): the text another app's selection holds is
+/// handed to one of the plugin's own actions as `{text}`; with `returnsText`, the action's
+/// `{text}` answer replaces the selection. The entries reach Key's Info.plist when Key is
+/// packaged (`NSServices`); the kernel serves only those of plugins that are on and granted.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SystemService {
+    /// `[a-z0-9-]`, 1 to 32 characters, unique within the plugin.
+    pub id: String,
+    /// The menu item, 1 to 60 characters ("Key: " is not added).
+    pub title: String,
+    /// One of the plugin's own actions.
+    pub action: String,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub returns_text: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

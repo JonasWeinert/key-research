@@ -36,6 +36,7 @@ import { kernelSettingsStore, migratePluginSettings } from "./plugin-runtime/ser
 import { ConfirmSheet } from "./kernel/confirm-sheet";
 import { connectKernel, gateBridge } from "./plugin-runtime/kernel-wiring";
 import { pluginGate } from "./kernel/plugin-gate";
+import { servicesProvider } from "./services-provider";
 import { WasmPluginHost, extractorSocket, packageFolders } from "./plugin-runtime/wasm-host";
 import { WasmSurfaces, wasmSurfaceIpc } from "./plugin-runtime/wasm-surfaces";
 import { POOL_SCHEME_PRIVILEGES } from "./plugin-runtime/sandbox";
@@ -132,6 +133,7 @@ else
       let pluginData: PluginDataLifecycle;
       let nativePlugins: NativePluginStates | undefined;
       let registry: Registry;
+      let provideService: ((request: unknown) => Promise<void>) | undefined;
       let actionCatalogue: ActionCatalogueService;
       const root = resolve(app.getAppPath(), "../../../..");
       // The kernel authority (crates/key-kernel): every action call is decided there; while it
@@ -163,6 +165,8 @@ else
           themes.kernelEvent(name);
           // A revoked API client: a live event, so the local API closes its streams.
           if (name === "client.revoked") { bus.live("client.revoked", result); return; }
+          // A plugin's Services menu entry was chosen in another app (services-provider.ts).
+          if (name === "os.services.requested") { void provideService?.(result); return; }
           if (name !== "plugin.stateChanged") return;
           void appPlugins.stateChanged(result as { id: string; state: string });
           // Every window's shell shows or hides the plugin's contributions and actions.
@@ -304,6 +308,11 @@ else
         ? await pinDevPackages(devWasm, { digest: hostDigest(wasmHostExecutable), pin: (id, sha256, repin) => kernelClient.invoke("packages.pin", { id, sha256, repin }), repin: devRepinIds() })
         : { load: [], issues: [] };
       for (const issue of pinnedDev.issues) { console.error(`[plugins] ${issue}`); notify("error", "A developer plugin was not loaded.", issue); }
+      // Plugins' Services menu entries run for the person through the same gate.
+      provideService = servicesProvider({
+        run: (action, params) => runtimeGate.reply({ kind: "main" }, action, params),
+        reply: (args) => kernelClient.invoke("os.services.reply", args),
+      });
       // WASM plugins (crates/key-plugin-host), on the kernel's grants, limits and ledger.
       const wasmHost = new WasmPluginHost({
         executable: wasmHostExecutable, kernel: kernelClient, gate: runtimeGate,
