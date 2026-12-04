@@ -416,3 +416,22 @@ fn large_files_stay_fast() {
     eprintln!("12k entries: parse {parse_time:?}, import {import_time:?}, export {export_time:?}");
     assert!(import_time.as_secs_f64() < 120.0);
 }
+
+#[test]
+fn an_import_can_take_only_the_entries_with_given_keys() {
+    let text = "@article{doe2020, title={Wanted one}, author={Doe, Jane}, year={2020}}\n@book{roe2019, title={Not wanted}, author={Roe, Rick}, year={2019}}\n@misc{poe2021, title={Wanted two}, year={2021}}\n";
+    let (_dir, store) = store();
+    let options = ImportOptions { keys: vec!["poe2021".into(), "doe2020".into(), "absent".into()], ..Default::default() };
+    let parsed = parse(text, Format::Bibtex, &|_, _| {}).unwrap();
+    let preview = import::preview(&store, &parsed, &options).unwrap();
+    assert_eq!(preview.total, 2);
+    let report = import::run(&store, parsed, &options, "keys", &|_| {}, &|_, _| Ok(())).unwrap();
+    assert_eq!((report.total, report.added), (2, 2));
+    let sources = store.list_sources(&key_store::ListQuery::default()).unwrap().items;
+    let mut titles: Vec<&str> = sources.iter().map(|s| s.title()).collect();
+    titles.sort();
+    assert_eq!(titles, ["Wanted one", "Wanted two"]);
+    // The document's keys stay the sources' keys, so its citations resolve now.
+    let keys: Vec<&str> = sources.iter().filter_map(|s| s.field("citationKey")).collect();
+    assert!(keys.contains(&"doe2020") && keys.contains(&"poe2021"), "{keys:?}");
+}

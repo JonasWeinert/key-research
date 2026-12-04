@@ -40,6 +40,17 @@ pub struct ImportOptions {
     pub notes: bool,
     /// Where relative file paths start (the imported file's folder).
     pub base_dir: Option<PathBuf>,
+    /// Only the entries with these citation keys (none: every entry). The browser panel adds a
+    /// document's missing citations from its own .bib file this way.
+    pub keys: Vec<String>,
+}
+
+/// The records `options.keys` asks for (all when it names none), in the file's order.
+pub fn only_keys(mut parsed: Parsed, options: &ImportOptions) -> Parsed {
+    if !options.keys.is_empty() {
+        parsed.records.retain(|r| r.citation_key().is_some_and(|k| options.keys.iter().any(|w| w == k)));
+    }
+    parsed
 }
 
 #[derive(Clone, Copy, Debug, Serialize, PartialEq, Eq)]
@@ -287,6 +298,13 @@ fn filled_fields(record: &Record) -> Vec<String> {
 }
 
 pub fn preview(store: &Store, parsed: &Parsed, options: &ImportOptions) -> Result<Preview, String> {
+    let filtered;
+    let parsed = if options.keys.is_empty() {
+        parsed
+    } else {
+        filtered = only_keys(parsed.clone(), options);
+        &filtered
+    };
     // The library's duplicates, then earlier entries of the same file.
     let library = find_duplicates(store, &parsed.records)?;
     let mut seen = DuplicateIndex::default();
@@ -443,6 +461,7 @@ pub fn run(
     progress: &dyn Fn(Progress),
     attach: &dyn Fn(&str, &Path) -> Result<(), String>,
 ) -> Result<Report, String> {
+    let parsed = only_keys(parsed, options);
     let total = parsed.records.len();
     let journal_id = key_store::new_id();
     let mut report = Report { id: journal_id.clone(), format: parsed.format.label().into(), total, warnings: parsed.warnings.clone(), ..Default::default() };
