@@ -4092,6 +4092,8 @@ async function start(services: KernelServices): Promise<unknown> {
       }
       const result = await operation;
       notifyCommand(command, args ?? {}, result, targetWorkspace);
+      // Plugins that follow commands (Files' folder watcher) hear a window's own calls too.
+      appPlugins.commandCompleted(command, args ?? {}, result, targetWorkspace);
       return result;
     },
   );
