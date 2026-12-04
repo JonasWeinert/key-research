@@ -9,11 +9,16 @@ import { join } from "node:path";
 
 import { findExecutable, INSTALL, readVersion } from "../discovery.ts";
 import { failureMessage, readJsonLines, startProcess } from "../process.ts";
+import { Snapshots } from "../snapshots.ts";
 import type {
   AccessMode,
   ApprovalDecision,
   ApprovalKind,
+  CatalogRequest,
+  CommandInfo,
   EmitEvent,
+  ModelInfo,
+  ProviderCatalog,
   ProviderDriver,
   ProviderSession,
   ProviderStatus,
@@ -46,19 +51,18 @@ export function writeMcpConfig(config: Frame): { path: string; remove: () => voi
   return { path, remove: () => rmSync(directory, { recursive: true, force: true }) };
 }
 
+const STREAM_ARGS = ["-p", "--output-format", "stream-json", "--input-format", "stream-json", "--verbose"];
+
 export function claudeArgs(start: SessionStart, nativeId: string, mcpConfigPath?: string): string[] {
-  const args = [
-    "-p",
-    "--output-format",
-    "stream-json",
-    "--input-format",
-    "stream-json",
-    "--verbose",
-    "--include-partial-messages",
-    "--permission-prompt-tool",
-    "stdio",
-  ];
-  args.push(...(start.resume ? ["--resume", start.resume] : ["--session-id", nativeId]));
+  const args = [...STREAM_ARGS, "--include-partial-messages", "--permission-prompt-tool", "stdio"];
+  if (start.rewind && start.resume) {
+    // Edit and resend: a fork of the conversation that ends at the turn before the
+    // edited one. Rewinding to the start is a new conversation.
+    if (start.rewind.checkpoint) {
+      args.push("--resume", start.resume, "--fork-session", "--resume-session-at", start.rewind.checkpoint);
+    }
+    args.push("--session-id", nativeId);
+  } else args.push(...(start.resume ? ["--resume", start.resume] : ["--session-id", nativeId]));
   if (start.model) args.push("--model", start.model);
   args.push(...accessArgs(start.access));
   if (mcpConfigPath) args.push("--mcp-config", mcpConfigPath);
@@ -104,6 +108,33 @@ export function toolPatch(name: string, input: Frame | undefined): { path: strin
   return hunks.length ? { path, patch: header + hunks.join("") } : null;
 }
 
+/** The tools whose writes Key keeps a copy before (Claude Code's PreToolUse hook). */
+export const SNAPSHOT_HOOK = "key-snapshot";
+export const claudeHooks = (snapshots: boolean) =>
+  snapshots ? { PreToolUse: [{ matcher: [...EDIT_TOOLS].join("|"), hookCallbackIds: [SNAPSHOT_HOOK] }] } : null;
+const editedPath = (input: Frame | undefined): string | null =>
+  typeof input?.file_path === "string" ? input.file_path : typeof input?.notebook_path === "string" ? input.notebook_path : null;
+
+/** Claude Code's model and command lists from its `initialize` answer. */
+export function claudeCatalog(response: Frame): { models: ModelInfo[]; commands: CommandInfo[] } {
+  const models: ModelInfo[] = (Array.isArray(response.models) ? response.models : [])
+    .filter((model: Frame) => typeof model?.value === "string" && model.value)
+    .map((model: Frame) => ({
+      id: model.value,
+      label: typeof model.displayName === "string" && model.displayName ? model.displayName : model.value,
+      description: typeof model.description === "string" && model.description ? model.description : null,
+      isDefault: model.value === "default",
+    }));
+  const commands: CommandInfo[] = (Array.isArray(response.commands) ? response.commands : [])
+    .filter((command: Frame) => typeof command?.name === "string" && command.name)
+    .map((command: Frame) => ({
+      name: String(command.name).replace(/^\//, ""),
+      description: typeof command.description === "string" && command.description ? command.description : null,
+      hint: typeof command.argumentHint === "string" && command.argumentHint ? command.argumentHint : null,
+    }));
+  return { models, commands };
+}
+
 function resultText(content: unknown): string | null {
   if (typeof content === "string") return content;
   if (Array.isArray(content)) {
@@ -130,11 +161,41 @@ export function claudeDriver(options: { executable?: () => string | null } = {})
         problem: path && !version ? "claude did not report a version" : null,
       };
     },
+    async catalog(request: CatalogRequest): Promise<ProviderCatalog> {
+      const executable = locate();
+      if (!executable) throw new Error("Claude Code is not installed");
+      // Its `initialize` answer lists the models and commands; no conversation starts.
+      const agent = startProcess(executable, STREAM_ARGS, request.cwd);
+      const requestId = randomUUID();
+      try {
+        const response = await new Promise<Frame>((resolve, reject) => {
+          const timer = setTimeout(() => reject(new Error("Claude Code did not list its models in time")), 30_000);
+          readJsonLines(agent.child.stdout, (frame) => {
+            const answer = frame.type === "control_response" ? ((frame.response ?? {}) as Frame) : null;
+            if (answer?.request_id !== requestId) return;
+            clearTimeout(timer);
+            if (answer.subtype === "success") resolve(answer.response ?? {});
+            else reject(new Error(String(answer.error ?? "Claude Code refused the request")));
+          });
+          void agent.exited.then((exit) => {
+            clearTimeout(timer);
+            reject(new Error(failureMessage(agent, exit) ?? "Claude Code stopped before it listed its models"));
+          });
+          agent.child.stdin.write(`${JSON.stringify({ type: "control_request", request_id: requestId, request: { subtype: "initialize", hooks: null } })}\n`);
+        });
+        return { provider: "claude", rewind: true, ...claudeCatalog(response) };
+      } finally {
+        await agent.stop();
+      }
+    },
     async start(start: SessionStart, emit: EmitEvent): Promise<ProviderSession> {
       const executable = locate();
       if (!executable) throw new Error("Claude Code is not installed");
       const { sessionId } = start;
-      const nativeId = start.resume ?? randomUUID();
+      // A rewind forks the conversation under a new id.
+      const nativeId = start.rewind ? randomUUID() : (start.resume ?? randomUUID());
+      const snapshots = new Snapshots(start.snapshots, sessionId, start.cwd, emit);
+      let checkpoint: string | null = null;
       const mcpConfig = claudeMcpConfig(start);
       const mcpFile = mcpConfig ? writeMcpConfig(mcpConfig) : null;
       const agent = startProcess(executable, claudeArgs(start, nativeId, mcpFile?.path), start.cwd);
@@ -161,12 +222,21 @@ export function claudeDriver(options: { executable?: () => string | null } = {})
         if (!turn) return;
         const { id } = turn;
         turn = null;
-        emit({ type: "turn.completed", sessionId, turnId: id, status, error });
+        emit({ type: "turn.completed", sessionId, turnId: id, status, error, checkpoint });
       };
 
       const onControlRequest = (frame: Frame) => {
         const requestId = String(frame.request_id);
         const request = frame.request ?? {};
+        if (request.subtype === "hook_callback") {
+          // Before Claude Code writes a file: keep its contents for a revert.
+          const input = (request.input ?? {}) as Frame;
+          const path = editedPath(input.tool_input);
+          const itemId = typeof request.tool_use_id === "string" ? request.tool_use_id : typeof input.tool_use_id === "string" ? input.tool_use_id : null;
+          if (request.callback_id === SNAPSHOT_HOOK && path && itemId) snapshots.take(itemId, path);
+          write({ type: "control_response", response: { subtype: "success", request_id: requestId, response: {} } });
+          return;
+        }
         if (request.subtype !== "can_use_tool") {
           write({ type: "control_response", response: { subtype: "error", request_id: requestId, error: `Key does not handle ${request.subtype}` } });
           return;
@@ -205,12 +275,16 @@ export function claudeDriver(options: { executable?: () => string | null } = {})
         if (frame.parent_tool_use_id) return;
         const message = frame.message ?? {};
         const turnId = turn?.id ?? "";
+        if (typeof frame.uuid === "string") checkpoint = frame.uuid;
         for (const block of message.content ?? []) {
           if (block.type === "text" && block.text) {
             const text = (completed.get(message.id) ?? "") + block.text;
             completed.set(message.id, text);
             emit({ type: "message.completed", sessionId, turnId, itemId: message.id, text });
           } else if (block.type === "tool_use") {
+            // The hook keeps the copy; this covers a CLI without hook callbacks.
+            const path = EDIT_TOOLS.has(block.name) ? editedPath(block.input) : null;
+            if (path && snapshots.enabled) snapshots.take(block.id, path);
             emit({ type: "tool.started", sessionId, turnId, itemId: block.id, kind: toolKind(block.name), title: toolTitle(block.name, block.input), detail: null });
             const patch = toolPatch(block.name, block.input);
             if (patch) emit({ type: "diff", sessionId, itemId: block.id, ...patch });
@@ -288,10 +362,11 @@ export function claudeDriver(options: { executable?: () => string | null } = {})
         emit({ type: "session.exited", sessionId, error });
       });
 
+      let initialized: Frame;
       try {
-        await Promise.race([
-          control({ subtype: "initialize", hooks: null }),
-          agent.exited.then((exit) => {
+        initialized = await Promise.race([
+          control({ subtype: "initialize", hooks: claudeHooks(snapshots.enabled) }),
+          agent.exited.then((exit): never => {
             throw new Error(failureMessage(agent, exit) ?? "Claude Code stopped before it was ready");
           }),
         ]);
@@ -301,6 +376,8 @@ export function claudeDriver(options: { executable?: () => string | null } = {})
         throw error;
       }
       emit({ type: "session.ready", sessionId, provider: "claude", nativeId, model: start.model ?? null });
+      const catalog = claudeCatalog(initialized);
+      emit({ type: "session.catalog", sessionId, models: catalog.models.length ? catalog.models : null, commands: catalog.commands });
 
       return {
         nativeId,

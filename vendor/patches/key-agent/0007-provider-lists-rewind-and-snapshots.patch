@@ -1,0 +1,934 @@
+diff --git a/packages/key-agent-runtime/src/index.ts b/packages/key-agent-runtime/src/index.ts
+index a8287a9dd8..b4053e9c9c 100644
+--- a/packages/key-agent-runtime/src/index.ts
++++ b/packages/key-agent-runtime/src/index.ts
+@@ -1,8 +1,9 @@
+ export { encodeFrame, FrameDecoder, serveFrames } from "./frames.ts";
+ export { AgentRuntime, PROTOCOL_VERSION } from "./runtime.ts";
+-export { codexDriver, codexPolicy } from "./providers/codex.ts";
+-export { claudeArgs, claudeDriver, toolPatch } from "./providers/claude.ts";
+-export { acpDriver } from "./providers/acp.ts";
++export { codexBefore, codexCommands, codexDriver, codexModels, codexPolicy, slashCommand } from "./providers/codex.ts";
++export { claudeArgs, claudeCatalog, claudeDriver, claudeHooks, toolPatch } from "./providers/claude.ts";
++export { acpCommands, acpDriver, acpModels } from "./providers/acp.ts";
++export { reversePatch, Snapshots } from "./snapshots.ts";
+ export { findExecutable, searchPath } from "./discovery.ts";
+ export { RUNTIME_VERSION } from "./version.ts";
+ export type * from "./types.ts";
+diff --git a/packages/key-agent-runtime/src/providers/acp.ts b/packages/key-agent-runtime/src/providers/acp.ts
+index e984d98834..63353a01d8 100644
+--- a/packages/key-agent-runtime/src/providers/acp.ts
++++ b/packages/key-agent-runtime/src/providers/acp.ts
+@@ -6,10 +6,15 @@ import * as AcpClient from "../../../effect-acp/src/client.ts";
+ import { findExecutable, INSTALL } from "../discovery.ts";
+ import { errorText, makeScope } from "../effect.ts";
+ import { failureMessage, processStdio, startProcess } from "../process.ts";
++import { Snapshots } from "../snapshots.ts";
+ import type {
+   ApprovalDecision,
+   ApprovalKind,
++  CatalogRequest,
++  CommandInfo,
+   EmitEvent,
++  ModelInfo,
++  ProviderCatalog,
+   ProviderDriver,
+   ProviderSession,
+   ProviderStatus,
+@@ -39,6 +44,34 @@ function diffPatch(path: string, oldText: string | null | undefined, newText: st
+   ].join("\n")}\n`;
+ }
+ 
++/** The agent's model selector (a config option in the "model" category), as a model list. */
++export function acpModels(configOptions: unknown): { configId: string; models: ModelInfo[] } | null {
++  if (!Array.isArray(configOptions)) return null;
++  const option = configOptions.find((entry: Payload) => entry?.category === "model" && entry?.type === "select");
++  if (!option) return null;
++  const flat: Payload[] = (option.options ?? []).flatMap((entry: Payload) => (Array.isArray(entry?.options) ? entry.options : [entry]));
++  return {
++    configId: String(option.configId),
++    models: flat
++      .filter((entry) => typeof entry?.value === "string")
++      .map((entry) => ({
++        id: entry.value,
++        label: typeof entry.name === "string" && entry.name ? entry.name : entry.value,
++        description: typeof entry.description === "string" && entry.description ? entry.description : null,
++        isDefault: entry.value === option.currentValue,
++      })),
++  };
++}
++
++export const acpCommands = (commands: unknown): CommandInfo[] =>
++  (Array.isArray(commands) ? commands : [])
++    .filter((command: Payload) => typeof command?.name === "string" && command.name)
++    .map((command: Payload) => ({
++      name: String(command.name).replace(/^\//, ""),
++      description: typeof command.description === "string" && command.description ? command.description : null,
++      hint: typeof command.input?.hint === "string" && command.input.hint ? command.input.hint : null,
++    }));
++
+ export function acpMcpServers(start: SessionStart) {
+   return (start.mcp ?? []).map((endpoint) => ({
+     type: "http",
+@@ -55,14 +88,64 @@ export function acpDriver(): ProviderDriver {
+     async detect(): Promise<ProviderStatus> {
+       return { id: "acp", label: "ACP agent", available: true, path: null, version: null, install: INSTALL.acp, problem: null };
+     },
++    async catalog(request: CatalogRequest): Promise<ProviderCatalog> {
++      const [command, ...args] = request.command ?? [];
++      if (!command) return { provider: "acp", models: [], commands: [], rewind: false };
++      const executable = command.includes("/") ? command : findExecutable(command);
++      if (!executable) throw new Error(`${command} is not installed`);
++      const agent = startProcess(executable, args, request.cwd);
++      const scope = makeScope();
++      try {
++        const acp = await scope.run(AcpClient.make(processStdio(agent) as never));
++        const run = <A>(effect: Effect.Effect<A, unknown, any>) =>
++          Promise.race([
++            scope.run(effect as Effect.Effect<A, unknown>),
++            agent.exited.then((exit): never => {
++              throw new Error(failureMessage(agent, exit) ?? "The agent stopped before it listed its models");
++            }),
++          ]);
++        let commands: CommandInfo[] = [];
++        let listed: () => void = () => {};
++        const arrived = new Promise<void>((resolve) => (listed = resolve));
++        await run(
++          acp.handleSessionUpdate((notification: Payload) =>
++            Effect.sync(() => {
++              if (notification.update?.sessionUpdate !== "available_commands_update") return;
++              commands = acpCommands(notification.update.availableCommands);
++              listed();
++            }),
++          ),
++        );
++        await run(acp.agent.initialize({ protocolVersion: 2, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false }, clientInfo: { name: "key-agent", title: "Key", version: RUNTIME_VERSION } } as never));
++        const created = await run<Payload>(acp.agent.createSession({ cwd: request.cwd, mcpServers: [] } as never));
++        // Agents announce their commands just after the session opens, if at all.
++        await Promise.race([arrived, new Promise((resolve) => setTimeout(resolve, 1500))]);
++        return { provider: "acp", models: acpModels(created.configOptions)?.models ?? [], commands, rewind: false };
++      } catch (error) {
++        throw new Error(failureMessage(agent, null) ?? errorText(error));
++      } finally {
++        await agent.stop();
++        await scope.close();
++      }
++    },
+     async start(start: SessionStart, emit: EmitEvent): Promise<ProviderSession> {
+       const [command, ...args] = start.command ?? [];
+       if (!command) throw new Error("Choose the command that starts the ACP agent");
++      // ACP has no way to end a conversation at an earlier turn.
++      if (start.rewind) throw new Error("This agent can't rewind its conversation");
+       const executable = command.includes("/") ? command : findExecutable(command);
+       if (!executable) throw new Error(`${command} is not installed`);
+       const agent = startProcess(executable, args, start.cwd);
+       const scope = makeScope();
+       const { sessionId } = start;
++      const snapshots = new Snapshots(start.snapshots, sessionId, start.cwd, emit);
++      let models: ModelInfo[] | null = null;
++      const keepDiffs = (toolCallId: string, content: unknown) => {
++        for (const part of Array.isArray(content) ? content : []) {
++          // The agent reports each file's text before its change: that is the copy to keep.
++          if (part?.type === "diff" && typeof part.path === "string") snapshots.take(toolCallId, part.path, part.oldText ?? null);
++        }
++      };
+       const approvals = new Map<string, (decision: ApprovalDecision) => void>();
+       let nativeId = "";
+       let turn: { id: string; cancelled: boolean } | null = null;
+@@ -79,8 +162,13 @@ export function acpDriver(): ProviderDriver {
+       await run(
+         acp.handleSessionUpdate((notification: Payload) =>
+           Effect.sync(() => {
+-            if (notification.sessionId !== nativeId || !turn) return;
++            if (notification.sessionId !== nativeId) return;
+             const update = notification.update ?? {};
++            if (update.sessionUpdate === "available_commands_update") {
++              emit({ type: "session.catalog", sessionId, models, commands: acpCommands(update.availableCommands) });
++              return;
++            }
++            if (!turn) return;
+             const turnId = turn.id;
+             switch (update.sessionUpdate) {
+               case "agent_message_chunk":
+@@ -97,6 +185,7 @@ export function acpDriver(): ProviderDriver {
+                 return;
+               }
+               case "tool_call": {
++                keepDiffs(update.toolCallId, update.content);
+                 emit({ type: "tool.started", sessionId, turnId, itemId: update.toolCallId, kind: kindOf(update.kind), title: update.title ?? "Tool", detail: contentText(update.content) });
+                 for (const part of update.content ?? []) {
+                   if (part?.type === "diff") emit({ type: "diff", sessionId, itemId: update.toolCallId, path: part.path, patch: diffPatch(part.path, part.oldText, part.newText) });
+@@ -104,6 +193,7 @@ export function acpDriver(): ProviderDriver {
+                 return;
+               }
+               case "tool_call_update": {
++                keepDiffs(update.toolCallId, update.content);
+                 for (const part of update.content ?? []) {
+                   if (part?.type === "diff") emit({ type: "diff", sessionId, itemId: update.toolCallId, path: part.path, patch: diffPatch(part.path, part.oldText, part.newText) });
+                 }
+@@ -162,8 +252,15 @@ export function acpDriver(): ProviderDriver {
+         } else {
+           const created = await run<Payload>(acp.agent.createSession({ cwd: start.cwd, mcpServers } as never));
+           nativeId = created.sessionId;
++          const selector = acpModels(created.configOptions);
++          models = selector?.models ?? null;
++          // The model the user chose in Key, when the agent offers a model selector.
++          if (selector && start.model && start.model !== selector.models.find((m) => m.isDefault)?.id && selector.models.some((m) => m.id === start.model)) {
++            await run(acp.agent.setSessionConfigOption({ sessionId: nativeId, configId: selector.configId, value: start.model } as never));
++          }
+         }
+         emit({ type: "session.ready", sessionId, provider: "acp", nativeId, model: start.model ?? null });
++        if (models) emit({ type: "session.catalog", sessionId, models, commands: [] });
+       } catch (error) {
+         ended = true;
+         await agent.stop();
+diff --git a/packages/key-agent-runtime/src/providers/claude.ts b/packages/key-agent-runtime/src/providers/claude.ts
+index b5d58a0fc9..130cb81b9f 100644
+--- a/packages/key-agent-runtime/src/providers/claude.ts
++++ b/packages/key-agent-runtime/src/providers/claude.ts
+@@ -9,11 +9,16 @@ import { join } from "node:path";
+ 
+ import { findExecutable, INSTALL, readVersion } from "../discovery.ts";
+ import { failureMessage, readJsonLines, startProcess } from "../process.ts";
++import { Snapshots } from "../snapshots.ts";
+ import type {
+   AccessMode,
+   ApprovalDecision,
+   ApprovalKind,
++  CatalogRequest,
++  CommandInfo,
+   EmitEvent,
++  ModelInfo,
++  ProviderCatalog,
+   ProviderDriver,
+   ProviderSession,
+   ProviderStatus,
+@@ -46,19 +51,18 @@ export function writeMcpConfig(config: Frame): { path: string; remove: () => voi
+   return { path, remove: () => rmSync(directory, { recursive: true, force: true }) };
+ }
+ 
++const STREAM_ARGS = ["-p", "--output-format", "stream-json", "--input-format", "stream-json", "--verbose"];
++
+ export function claudeArgs(start: SessionStart, nativeId: string, mcpConfigPath?: string): string[] {
+-  const args = [
+-    "-p",
+-    "--output-format",
+-    "stream-json",
+-    "--input-format",
+-    "stream-json",
+-    "--verbose",
+-    "--include-partial-messages",
+-    "--permission-prompt-tool",
+-    "stdio",
+-  ];
+-  args.push(...(start.resume ? ["--resume", start.resume] : ["--session-id", nativeId]));
++  const args = [...STREAM_ARGS, "--include-partial-messages", "--permission-prompt-tool", "stdio"];
++  if (start.rewind && start.resume) {
++    // Edit and resend: a fork of the conversation that ends at the turn before the
++    // edited one. Rewinding to the start is a new conversation.
++    if (start.rewind.checkpoint) {
++      args.push("--resume", start.resume, "--fork-session", "--resume-session-at", start.rewind.checkpoint);
++    }
++    args.push("--session-id", nativeId);
++  } else args.push(...(start.resume ? ["--resume", start.resume] : ["--session-id", nativeId]));
+   if (start.model) args.push("--model", start.model);
+   args.push(...accessArgs(start.access));
+   if (mcpConfigPath) args.push("--mcp-config", mcpConfigPath);
+@@ -104,6 +108,33 @@ export function toolPatch(name: string, input: Frame | undefined): { path: strin
+   return hunks.length ? { path, patch: header + hunks.join("") } : null;
+ }
+ 
++/** The tools whose writes Key keeps a copy before (Claude Code's PreToolUse hook). */
++export const SNAPSHOT_HOOK = "key-snapshot";
++export const claudeHooks = (snapshots: boolean) =>
++  snapshots ? { PreToolUse: [{ matcher: [...EDIT_TOOLS].join("|"), hookCallbackIds: [SNAPSHOT_HOOK] }] } : null;
++const editedPath = (input: Frame | undefined): string | null =>
++  typeof input?.file_path === "string" ? input.file_path : typeof input?.notebook_path === "string" ? input.notebook_path : null;
++
++/** Claude Code's model and command lists from its `initialize` answer. */
++export function claudeCatalog(response: Frame): { models: ModelInfo[]; commands: CommandInfo[] } {
++  const models: ModelInfo[] = (Array.isArray(response.models) ? response.models : [])
++    .filter((model: Frame) => typeof model?.value === "string" && model.value)
++    .map((model: Frame) => ({
++      id: model.value,
++      label: typeof model.displayName === "string" && model.displayName ? model.displayName : model.value,
++      description: typeof model.description === "string" && model.description ? model.description : null,
++      isDefault: model.value === "default",
++    }));
++  const commands: CommandInfo[] = (Array.isArray(response.commands) ? response.commands : [])
++    .filter((command: Frame) => typeof command?.name === "string" && command.name)
++    .map((command: Frame) => ({
++      name: String(command.name).replace(/^\//, ""),
++      description: typeof command.description === "string" && command.description ? command.description : null,
++      hint: typeof command.argumentHint === "string" && command.argumentHint ? command.argumentHint : null,
++    }));
++  return { models, commands };
++}
++
+ function resultText(content: unknown): string | null {
+   if (typeof content === "string") return content;
+   if (Array.isArray(content)) {
+@@ -130,11 +161,41 @@ export function claudeDriver(options: { executable?: () => string | null } = {})
+         problem: path && !version ? "claude did not report a version" : null,
+       };
+     },
++    async catalog(request: CatalogRequest): Promise<ProviderCatalog> {
++      const executable = locate();
++      if (!executable) throw new Error("Claude Code is not installed");
++      // Its `initialize` answer lists the models and commands; no conversation starts.
++      const agent = startProcess(executable, STREAM_ARGS, request.cwd);
++      const requestId = randomUUID();
++      try {
++        const response = await new Promise<Frame>((resolve, reject) => {
++          const timer = setTimeout(() => reject(new Error("Claude Code did not list its models in time")), 30_000);
++          readJsonLines(agent.child.stdout, (frame) => {
++            const answer = frame.type === "control_response" ? ((frame.response ?? {}) as Frame) : null;
++            if (answer?.request_id !== requestId) return;
++            clearTimeout(timer);
++            if (answer.subtype === "success") resolve(answer.response ?? {});
++            else reject(new Error(String(answer.error ?? "Claude Code refused the request")));
++          });
++          void agent.exited.then((exit) => {
++            clearTimeout(timer);
++            reject(new Error(failureMessage(agent, exit) ?? "Claude Code stopped before it listed its models"));
++          });
++          agent.child.stdin.write(`${JSON.stringify({ type: "control_request", request_id: requestId, request: { subtype: "initialize", hooks: null } })}\n`);
++        });
++        return { provider: "claude", rewind: true, ...claudeCatalog(response) };
++      } finally {
++        await agent.stop();
++      }
++    },
+     async start(start: SessionStart, emit: EmitEvent): Promise<ProviderSession> {
+       const executable = locate();
+       if (!executable) throw new Error("Claude Code is not installed");
+       const { sessionId } = start;
+-      const nativeId = start.resume ?? randomUUID();
++      // A rewind forks the conversation under a new id.
++      const nativeId = start.rewind ? randomUUID() : (start.resume ?? randomUUID());
++      const snapshots = new Snapshots(start.snapshots, sessionId, start.cwd, emit);
++      let checkpoint: string | null = null;
+       const mcpConfig = claudeMcpConfig(start);
+       const mcpFile = mcpConfig ? writeMcpConfig(mcpConfig) : null;
+       const agent = startProcess(executable, claudeArgs(start, nativeId, mcpFile?.path), start.cwd);
+@@ -161,12 +222,21 @@ export function claudeDriver(options: { executable?: () => string | null } = {})
+         if (!turn) return;
+         const { id } = turn;
+         turn = null;
+-        emit({ type: "turn.completed", sessionId, turnId: id, status, error });
++        emit({ type: "turn.completed", sessionId, turnId: id, status, error, checkpoint });
+       };
+ 
+       const onControlRequest = (frame: Frame) => {
+         const requestId = String(frame.request_id);
+         const request = frame.request ?? {};
++        if (request.subtype === "hook_callback") {
++          // Before Claude Code writes a file: keep its contents for a revert.
++          const input = (request.input ?? {}) as Frame;
++          const path = editedPath(input.tool_input);
++          const itemId = typeof request.tool_use_id === "string" ? request.tool_use_id : typeof input.tool_use_id === "string" ? input.tool_use_id : null;
++          if (request.callback_id === SNAPSHOT_HOOK && path && itemId) snapshots.take(itemId, path);
++          write({ type: "control_response", response: { subtype: "success", request_id: requestId, response: {} } });
++          return;
++        }
+         if (request.subtype !== "can_use_tool") {
+           write({ type: "control_response", response: { subtype: "error", request_id: requestId, error: `Key does not handle ${request.subtype}` } });
+           return;
+@@ -205,12 +275,16 @@ export function claudeDriver(options: { executable?: () => string | null } = {})
+         if (frame.parent_tool_use_id) return;
+         const message = frame.message ?? {};
+         const turnId = turn?.id ?? "";
++        if (typeof frame.uuid === "string") checkpoint = frame.uuid;
+         for (const block of message.content ?? []) {
+           if (block.type === "text" && block.text) {
+             const text = (completed.get(message.id) ?? "") + block.text;
+             completed.set(message.id, text);
+             emit({ type: "message.completed", sessionId, turnId, itemId: message.id, text });
+           } else if (block.type === "tool_use") {
++            // The hook keeps the copy; this covers a CLI without hook callbacks.
++            const path = EDIT_TOOLS.has(block.name) ? editedPath(block.input) : null;
++            if (path && snapshots.enabled) snapshots.take(block.id, path);
+             emit({ type: "tool.started", sessionId, turnId, itemId: block.id, kind: toolKind(block.name), title: toolTitle(block.name, block.input), detail: null });
+             const patch = toolPatch(block.name, block.input);
+             if (patch) emit({ type: "diff", sessionId, itemId: block.id, ...patch });
+@@ -288,10 +362,11 @@ export function claudeDriver(options: { executable?: () => string | null } = {})
+         emit({ type: "session.exited", sessionId, error });
+       });
+ 
++      let initialized: Frame;
+       try {
+-        await Promise.race([
+-          control({ subtype: "initialize", hooks: null }),
+-          agent.exited.then((exit) => {
++        initialized = await Promise.race([
++          control({ subtype: "initialize", hooks: claudeHooks(snapshots.enabled) }),
++          agent.exited.then((exit): never => {
+             throw new Error(failureMessage(agent, exit) ?? "Claude Code stopped before it was ready");
+           }),
+         ]);
+@@ -301,6 +376,8 @@ export function claudeDriver(options: { executable?: () => string | null } = {})
+         throw error;
+       }
+       emit({ type: "session.ready", sessionId, provider: "claude", nativeId, model: start.model ?? null });
++      const catalog = claudeCatalog(initialized);
++      emit({ type: "session.catalog", sessionId, models: catalog.models.length ? catalog.models : null, commands: catalog.commands });
+ 
+       return {
+         nativeId,
+diff --git a/packages/key-agent-runtime/src/providers/codex.ts b/packages/key-agent-runtime/src/providers/codex.ts
+index cbc1a97332..e2459beb1f 100644
+--- a/packages/key-agent-runtime/src/providers/codex.ts
++++ b/packages/key-agent-runtime/src/providers/codex.ts
+@@ -1,5 +1,8 @@
+ // Codex through the user's `codex app-server`, spoken with the upstream
+ // effect-codex-app-server client and its generated schemas.
++import { readFile } from "node:fs/promises";
++import { isAbsolute, resolve } from "node:path";
++
+ import * as Effect from "effect/Effect";
+ 
+ import * as CodexClient from "../../../effect-codex-app-server/src/client.ts";
+@@ -7,10 +10,15 @@ import * as CodexError from "../../../effect-codex-app-server/src/errors.ts";
+ import { findExecutable, INSTALL, readVersion } from "../discovery.ts";
+ import { errorText, makeScope } from "../effect.ts";
+ import { failureMessage, processStdio, startProcess } from "../process.ts";
++import { reversePatch, Snapshots } from "../snapshots.ts";
+ import type {
+   AccessMode,
+   ApprovalDecision,
++  CatalogRequest,
++  CommandInfo,
+   EmitEvent,
++  ModelInfo,
++  ProviderCatalog,
+   ProviderDriver,
+   ProviderSession,
+   ProviderStatus,
+@@ -50,6 +58,67 @@ export function codexMcpConfig(start: SessionStart): Payload | undefined {
+ const turnStatus = (status: unknown): TurnStatus =>
+   status === "completed" ? "completed" : status === "interrupted" ? "interrupted" : "failed";
+ 
++/** Codex's own commands Key forwards to its app-server methods. Skills come on top. */
++export const CODEX_COMMANDS: CommandInfo[] = [
++  { name: "compact", description: "Summarise the conversation to free context", hint: null },
++  { name: "review", description: "Review the uncommitted changes, or what you describe", hint: "[instructions]" },
++];
++
++export function codexModels(data: readonly Payload[]): ModelInfo[] {
++  return data
++    .filter((model) => !model.hidden && typeof (model.model ?? model.id) === "string")
++    .map((model) => ({
++      id: String(model.model ?? model.id),
++      label: typeof model.displayName === "string" && model.displayName ? model.displayName : String(model.model ?? model.id),
++      description: typeof model.description === "string" && model.description ? model.description : null,
++      isDefault: model.isDefault === true,
++    }));
++}
++
++export type CodexSkill = { name: string; path: string; description: string | null };
++export function codexSkills(response: Payload): CodexSkill[] {
++  const skills: CodexSkill[] = [];
++  for (const entry of response.data ?? []) {
++    for (const skill of entry.skills ?? []) {
++      if (skill.enabled === false || typeof skill.name !== "string" || typeof skill.path !== "string") continue;
++      if (skills.some((known) => known.name === skill.name)) continue;
++      skills.push({ name: skill.name, path: skill.path, description: skill.shortDescription ?? skill.description ?? null });
++    }
++  }
++  return skills;
++}
++
++export const codexCommands = (skills: readonly CodexSkill[]): CommandInfo[] => [
++  ...CODEX_COMMANDS,
++  ...skills
++    .filter((skill) => !CODEX_COMMANDS.some((command) => command.name === skill.name))
++    .map((skill) => ({ name: skill.name, description: skill.description, hint: null })),
++];
++
++/** "/name rest" split, or null when the text is not a slash command. */
++export function slashCommand(text: string): { name: string; rest: string } | null {
++  const match = /^\/([\w:.-]+)(?:\s+([\s\S]*))?$/.exec(text.trim());
++  return match ? { name: match[1]!, rest: (match[2] ?? "").trim() } : null;
++}
++
++/** The contents of a changed file before Codex's change, from the change itself. */
++export function codexBefore(change: Payload, now: string | null): { contents: string | null } | null {
++  const kind = change.kind?.type;
++  if (kind === "add") return { contents: null };
++  if (kind === "delete") return typeof change.diff === "string" ? { contents: change.diff } : null;
++  if (now === null || typeof change.diff !== "string") return null;
++  const before = reversePatch(now, change.diff);
++  return before === null ? null : { contents: before };
++}
++
++async function readText(path: string): Promise<string | null> {
++  try {
++    return await readFile(path, "utf8");
++  } catch {
++    return null;
++  }
++}
++
+ export function codexDriver(options: { executable?: () => string | null } = {}): ProviderDriver {
+   const locate = options.executable ?? (() => findExecutable("codex"));
+   return {
+@@ -68,21 +137,75 @@ export function codexDriver(options: { executable?: () => string | null } = {}):
+         problem: path && !version ? "codex did not report a version" : null,
+       };
+     },
++    async catalog(request: CatalogRequest): Promise<ProviderCatalog> {
++      const executable = locate();
++      if (!executable) throw new Error("Codex is not installed");
++      const agent = startProcess(executable, ["app-server"], request.cwd);
++      const scope = makeScope();
++      try {
++        const client = await scope.run(CodexClient.make(processStdio(agent)));
++        const call = <A>(method: string, params: unknown) =>
++          Promise.race([
++            scope.run(client.request(method as never, params as never) as Effect.Effect<A, unknown>),
++            agent.exited.then((exit): never => {
++              throw new Error(failureMessage(agent, exit) ?? "Codex stopped before it listed its models");
++            }),
++          ]);
++        await call("initialize", { clientInfo: { name: "key-agent", title: "Key", version: RUNTIME_VERSION }, capabilities: { experimentalApi: true } });
++        await scope.run(client.notify("initialized" as never, undefined as never));
++        const models: Payload[] = [];
++        let cursor: string | null = null;
++        for (let page = 0; page < 5; page++) {
++          const listed: Payload = await call<Payload>("model/list", { ...(cursor ? { cursor } : {}) });
++          models.push(...(listed.data ?? []));
++          cursor = typeof listed.nextCursor === "string" && listed.nextCursor ? listed.nextCursor : null;
++          if (!cursor) break;
++        }
++        const skills = await call<Payload>("skills/list", { cwds: [request.cwd] }).then(codexSkills, () => []);
++        return { provider: "codex", models: codexModels(models), commands: codexCommands(skills), rewind: true };
++      } catch (error) {
++        throw new Error(failureMessage(agent, null) ?? errorText(error));
++      } finally {
++        await agent.stop();
++        await scope.close();
++      }
++    },
+     async start(start: SessionStart, emit: EmitEvent): Promise<ProviderSession> {
+       const executable = locate();
+       if (!executable) throw new Error("Codex is not installed");
+       const agent = startProcess(executable, ["app-server"], start.cwd);
+       const scope = makeScope();
+       const { sessionId } = start;
++      const snapshots = new Snapshots(start.snapshots, sessionId, start.cwd, emit);
++      /** Each changed file as it was when Codex announced the change (before it applies it). */
++      const announced = new Map<string, string | null>();
++      let skills: CodexSkill[] | null = null;
+       const approvals = new Map<string, (decision: ApprovalDecision) => void>();
+       let threadId = "";
+       let activeTurn: string | null = null;
++      /** A command that starts its turn on its own (compact) waits for the turn's id. */
++      let pendingTurn: ((turnId: string) => void) | null = null;
+       let lastError: string | null = null;
+       let ended = false;
+       const fail = (error: unknown): never => {
+         throw new Error(failureMessage(agent, null) ?? errorText(error));
+       };
+ 
++      /** Keeps each applied file as it was before: worked back from the change itself, else
++       *  the copy read when Codex announced it (if Codex had not written it yet). */
++      const snapshotChanges = async (item: Payload) => {
++        for (const change of item.changes ?? []) {
++          if (typeof change.path !== "string") continue;
++          const path = isAbsolute(change.path) ? change.path : resolve(start.cwd, change.path);
++          const now = await readText(path);
++          const derived = codexBefore(change, now);
++          const early = announced.get(`${item.id}\u0000${path}`);
++          announced.delete(`${item.id}\u0000${path}`);
++          if (derived) snapshots.take(item.id, path, derived.contents);
++          else if (early !== undefined && early !== now) snapshots.take(item.id, path, early);
++        }
++      };
++
+       const client = await scope.run(CodexClient.make(processStdio(agent))).catch(fail);
+       const request = <A>(method: string, params: unknown) =>
+         scope.run(client.request(method as never, params as never) as Effect.Effect<A, unknown>);
+@@ -119,6 +242,8 @@ export function codexDriver(options: { executable?: () => string | null } = {}):
+       await Promise.all([
+         on("turn/started", (p) => {
+           activeTurn = p.turn.id;
++          pendingTurn?.(p.turn.id);
++          pendingTurn = null;
+           emit({ type: "turn.started", sessionId, turnId: p.turn.id });
+         }),
+         on("item/agentMessage/delta", (p) =>
+@@ -135,6 +260,12 @@ export function codexDriver(options: { executable?: () => string | null } = {}):
+           if (item.type === "commandExecution") {
+             emit({ type: "tool.started", sessionId, turnId: p.turnId, itemId: item.id, kind: "command", title: item.command, detail: item.cwd ?? null });
+           } else if (item.type === "fileChange") {
++            if (snapshots.enabled) {
++              for (const change of item.changes ?? []) {
++                const path = typeof change.path === "string" ? (isAbsolute(change.path) ? change.path : resolve(start.cwd, change.path)) : null;
++                if (path) void readText(path).then((text) => { if (!announced.has(`${item.id}\u0000${path}`)) announced.set(`${item.id}\u0000${path}`, text); });
++              }
++            }
+             const paths = (item.changes ?? []).map((change: Payload) => change.path).join(", ");
+             emit({ type: "tool.started", sessionId, turnId: p.turnId, itemId: item.id, kind: "fileChange", title: "Edit files", detail: paths || null });
+           } else if (item.type === "mcpToolCall") {
+@@ -152,6 +283,7 @@ export function codexDriver(options: { executable?: () => string | null } = {}):
+               }
+             }
+             const status = item.status === "completed" ? "completed" : item.status === "declined" ? "declined" : "failed";
++            if (item.type === "fileChange" && status === "completed" && snapshots.enabled) void snapshotChanges(item);
+             emit({ type: "tool.completed", sessionId, itemId: item.id, status, output: item.aggregatedOutput ?? null });
+           }
+         }),
+@@ -196,6 +328,8 @@ export function codexDriver(options: { executable?: () => string | null } = {}):
+           ...(config ? { config } : {}),
+         });
+         threadId = opened.thread.id;
++        // Edit and resend: the thread's history ends before the edited turn.
++        if (start.rewind) await request("thread/revert", { threadId, beforeTurnId: start.rewind.beforeTurnId });
+         emit({ type: "session.ready", sessionId, provider: "codex", nativeId: threadId, model: opened.model ?? start.model ?? null });
+       } catch (error) {
+         ended = true;
+@@ -208,9 +342,36 @@ export function codexDriver(options: { executable?: () => string | null } = {}):
+         nativeId: threadId,
+         async send(text) {
+           if (activeTurn) throw new Error("A turn is already running");
++          // Codex's own slash commands are app-server methods; a skill goes as a skill input.
++          const command = slashCommand(text);
++          if (command?.name === "compact") {
++            const turnId = await new Promise<string>((resolveTurn, reject) => {
++              pendingTurn = resolveTurn;
++              request("thread/compact/start", { threadId }).catch((error) => {
++                pendingTurn = null;
++                reject(error);
++              });
++            }).catch(fail);
++            return { turnId };
++          }
++          if (command?.name === "review") {
++            const result = await request<Payload>("review/start", {
++              threadId,
++              delivery: "inline",
++              target: command.rest ? { type: "custom", instructions: command.rest } : { type: "uncommittedChanges" },
++            }).catch(fail);
++            activeTurn = result.turn.id;
++            return { turnId: result.turn.id };
++          }
++          // Skills are asked for once, when a slash command first needs them.
++          if (command && !skills) skills = await request<Payload>("skills/list", { cwds: [start.cwd] }).then(codexSkills, () => []);
++          const skill = command ? skills?.find((known) => known.name === command.name) : undefined;
++          const input = skill
++            ? [{ type: "skill", name: skill.name, path: skill.path }, ...(command!.rest ? [{ type: "text", text: command!.rest }] : [])]
++            : [{ type: "text", text }];
+           const result = await request<Payload>("turn/start", {
+             threadId,
+-            input: [{ type: "text", text }],
++            input,
+             cwd: start.cwd,
+             ...codexPolicy(start.access),
+             approvalsReviewer: "user",
+diff --git a/packages/key-agent-runtime/src/runtime.ts b/packages/key-agent-runtime/src/runtime.ts
+index 1082ceda4f..7c8c9c87ea 100644
+--- a/packages/key-agent-runtime/src/runtime.ts
++++ b/packages/key-agent-runtime/src/runtime.ts
+@@ -7,6 +7,7 @@ import type {
+   ProviderDriver,
+   ProviderId,
+   ProviderSession,
++  Rewind,
+   RuntimeEvent,
+   SessionStart,
+ } from "./types.ts";
+@@ -45,6 +46,23 @@ function parseMcp(value: unknown): McpEndpoint[] | undefined {
+   });
+ }
+ 
++function commandLine(value: unknown): string[] | undefined {
++  if (value === undefined) return undefined;
++  if (!Array.isArray(value) || !value.length || !value.every((part) => typeof part === "string" && part)) {
++    throw new Error("command must be a list of strings");
++  }
++  return value as string[];
++}
++
++function parseRewind(value: unknown): Rewind | undefined {
++  if (value === undefined) return undefined;
++  const { beforeTurnId, checkpoint, ...rest } = (value ?? {}) as Record<string, unknown>;
++  if (Object.keys(rest).length) throw new Error("Unknown rewind field");
++  if (typeof beforeTurnId !== "string" || !beforeTurnId) throw new Error("rewind needs beforeTurnId");
++  if (checkpoint !== null && (typeof checkpoint !== "string" || !checkpoint)) throw new Error("rewind checkpoint must be a string or null");
++  return { beforeTurnId, checkpoint: checkpoint as string | null };
++}
++
+ /** Provider sessions behind Key's typed commands. Session metadata and Key action
+  *  approvals stay in key-agent-core; this process only runs the user's agents. */
+ export class AgentRuntime {
+@@ -69,6 +87,15 @@ export class AgentRuntime {
+       case "providers.detect":
+         only(args, []);
+         return this.detect();
++      case "providers.catalog": {
++        only(args, ["provider", "cwd", "command"]);
++        const driver = this.drivers.get(args.provider as ProviderId);
++        if (!driver) throw new Error("Unknown provider");
++        const cwd = text(args, "cwd")!;
++        if (!isAbsolute(cwd)) throw new Error("cwd must be absolute");
++        const command = commandLine(args.command);
++        return driver.catalog({ cwd, ...(command ? { command } : {}) });
++      }
+       case "session.start":
+         return this.start(args);
+       case "turn.send": {
+@@ -118,7 +145,7 @@ export class AgentRuntime {
+   }
+ 
+   private async start(args: Record<string, unknown>) {
+-    only(args, ["sessionId", "provider", "cwd", "title", "model", "access", "resume", "command", "mcp"]);
++    only(args, ["sessionId", "provider", "cwd", "title", "model", "access", "resume", "command", "mcp", "rewind", "snapshots"]);
+     const id = sessionId(args);
+     const driver = this.drivers.get(args.provider as ProviderId);
+     if (!driver) throw new Error("Unknown provider");
+@@ -126,10 +153,11 @@ export class AgentRuntime {
+     if (!isAbsolute(cwd)) throw new Error("cwd must be absolute");
+     const access = (args.access ?? "ask") as AccessMode;
+     if (!ACCESS.includes(access)) throw new Error("Unknown access mode");
+-    const command = args.command;
+-    if (command !== undefined && (!Array.isArray(command) || !command.every((part) => typeof part === "string" && part))) {
+-      throw new Error("command must be a list of strings");
+-    }
++    const command = commandLine(args.command);
++    const snapshots = text(args, "snapshots", true);
++    if (snapshots !== undefined && !isAbsolute(snapshots)) throw new Error("snapshots must be absolute");
++    const rewind = parseRewind(args.rewind);
++    if (rewind && args.resume === undefined) throw new Error("rewind needs the conversation to resume");
+     if (this.sessions.has(id) || this.starting.has(id)) throw new Error("That session is already running");
+     const options: SessionStart = {
+       sessionId: id,
+@@ -139,8 +167,10 @@ export class AgentRuntime {
+       access,
+       ...(args.model !== undefined ? { model: text(args, "model")! } : {}),
+       ...(args.resume !== undefined ? { resume: text(args, "resume")! } : {}),
+-      ...(command ? { command: command as string[] } : {}),
++      ...(command ? { command } : {}),
+       ...(args.mcp !== undefined ? { mcp: parseMcp(args.mcp) } : {}),
++      ...(rewind ? { rewind } : {}),
++      ...(snapshots ? { snapshots } : {}),
+     };
+     this.starting.add(id);
+     try {
+diff --git a/packages/key-agent-runtime/src/snapshots.ts b/packages/key-agent-runtime/src/snapshots.ts
+new file mode 100644
+index 0000000000..24e05cdb54
+--- /dev/null
++++ b/packages/key-agent-runtime/src/snapshots.ts
+@@ -0,0 +1,119 @@
++// The files' contents before an agent writes them, so Key can put one file back.
++// Each snapshot is two private files in the directory Key names for the session:
++// `<id>.bin` (the contents) and `<id>.json` (path, whether it existed, digest).
++// Key's core reads them back when the user reverts a file; nothing here restores.
++import { createHash, randomBytes } from "node:crypto";
++import { lstatSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
++import { isAbsolute, join, resolve } from "node:path";
++
++import type { EmitEvent } from "./types.ts";
++
++/** Files larger than this are not kept: their revert is not offered. */
++export const MAX_SNAPSHOT = 8 * 1024 * 1024;
++
++export type SnapshotRecord = { path: string; existed: boolean; size: number; sha256: string };
++
++export class Snapshots {
++  private readonly taken = new Set<string>();
++
++  constructor(
++    private readonly directory: string | undefined,
++    private readonly sessionId: string,
++    private readonly cwd: string,
++    private readonly emit: EmitEvent,
++  ) {}
++
++  get enabled() {
++    return Boolean(this.directory);
++  }
++
++  /** Saves `path` as it is before `itemId` writes it. `contents` given: those are the
++   *  contents before (null: the file did not exist); omitted: read from disk now. */
++  take(itemId: string, path: string, contents?: string | Buffer | null): boolean {
++    if (!this.directory) return false;
++    const absolute = isAbsolute(path) ? path : resolve(this.cwd, path);
++    const key = `${itemId}\u0000${absolute}`;
++    if (this.taken.has(key)) return true;
++    let data: Buffer | null;
++    if (contents === undefined) {
++      try {
++        const stat = lstatSync(absolute);
++        if (!stat.isFile() || stat.size > MAX_SNAPSHOT) return false;
++        data = readFileSync(absolute);
++      } catch (error) {
++        if ((error as NodeJS.ErrnoException).code !== "ENOENT") return false;
++        data = null;
++      }
++    } else data = contents === null ? null : Buffer.isBuffer(contents) ? contents : Buffer.from(contents, "utf8");
++    if (data && data.length > MAX_SNAPSHOT) return false;
++    try {
++      mkdirSync(this.directory, { recursive: true, mode: 0o700 });
++      const id = `s-${randomBytes(12).toString("hex")}`;
++      const body = data ?? Buffer.alloc(0);
++      const record: SnapshotRecord = {
++        path: absolute,
++        existed: data !== null,
++        size: body.length,
++        sha256: createHash("sha256").update(body).digest("hex"),
++      };
++      writeFileSync(join(this.directory, `${id}.bin`), body, { mode: 0o600, flag: "wx" });
++      writeFileSync(join(this.directory, `${id}.json`), JSON.stringify(record), { mode: 0o600, flag: "wx" });
++      this.taken.add(key);
++      this.emit({ type: "file.snapshot", sessionId: this.sessionId, itemId, path: absolute, snapshot: id, existed: record.existed });
++      return true;
++    } catch {
++      return false;
++    }
++  }
++}
++
++/** Undoes a unified diff on `after`, the file as the diff left it. Null when the diff
++ *  does not fit (the file changed since): then no revert is offered. */
++export function reversePatch(after: string, diff: string): string | null {
++  const lines = after.split("\n");
++  const hunks: { start: number; before: string[]; after: string[] }[] = [];
++  let current: (typeof hunks)[number] | null = null;
++  for (const line of diff.split("\n")) {
++    const header = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(line);
++    if (header) {
++      current = { start: Number(header[2]), before: [], after: [] };
++      hunks.push(current);
++      continue;
++    }
++    if (!current || line.startsWith("---") || line.startsWith("+++") || line.startsWith("\\")) continue;
++    if (line.startsWith("+")) current.after.push(line.slice(1));
++    else if (line.startsWith("-")) current.before.push(line.slice(1));
++    else if (line.startsWith(" ") || line === "") {
++      current.before.push(line.slice(1));
++      current.after.push(line.slice(1));
++    }
++  }
++  if (!hunks.length) return null;
++  // A trailing empty context line from the diff's final newline is not part of a hunk.
++  for (const hunk of hunks) {
++    while (hunk.before.at(-1) === "" && hunk.after.at(-1) === "" && hunk.before.length && hunk.after.length) {
++      hunk.before.pop();
++      hunk.after.pop();
++    }
++  }
++  let offset = 0;
++  for (const hunk of hunks) {
++    // "+c,0" places nothing after line c; otherwise the block starts at line c.
++    const near = Math.max(0, (hunk.after.length ? hunk.start - 1 : hunk.start) + offset);
++    const at = find(lines, hunk.after, near);
++    if (at < 0) return null;
++    lines.splice(at, hunk.after.length, ...hunk.before);
++    offset += hunk.before.length - hunk.after.length;
++  }
++  return lines.join("\n");
++}
++
++function find(lines: string[], block: string[], near: number): number {
++  if (!block.length) return Math.min(near, lines.length);
++  const fits = (at: number) => at >= 0 && at + block.length <= lines.length && block.every((line, i) => lines[at + i] === line);
++  for (let distance = 0; distance <= lines.length; distance++) {
++    if (fits(near - distance)) return near - distance;
++    if (fits(near + distance)) return near + distance;
++  }
++  return -1;
++}
+diff --git a/packages/key-agent-runtime/src/types.ts b/packages/key-agent-runtime/src/types.ts
+index 1e20f04af4..c6c9c953a3 100644
+--- a/packages/key-agent-runtime/src/types.ts
++++ b/packages/key-agent-runtime/src/types.ts
+@@ -35,6 +35,46 @@ export interface SessionStart {
+   /** For ACP: the agent command line, e.g. ["gemini", "--experimental-acp"]. */
+   readonly command?: readonly string[];
+   readonly mcp?: readonly McpEndpoint[];
++  /** Start from an earlier point of the provider's conversation (edit and resend). */
++  readonly rewind?: Rewind;
++  /** A private directory for the files' contents before the agent writes them. */
++  readonly snapshots?: string;
++}
++
++/** Where to rewind to: drop `beforeTurnId` and every later turn. `checkpoint` is the
++ *  provider's own marker for the end of the turn before it (null: rewind to the start). */
++export interface Rewind {
++  readonly beforeTurnId: string;
++  readonly checkpoint: string | null;
++}
++
++/** A model the provider offers, as its CLI lists it. */
++export interface ModelInfo {
++  readonly id: string;
++  readonly label: string;
++  readonly description: string | null;
++  readonly isDefault: boolean;
++}
++
++/** A slash command the provider runs itself; Key forwards `/name args` to it. */
++export interface CommandInfo {
++  readonly name: string;
++  readonly description: string | null;
++  readonly hint: string | null;
++}
++
++export interface ProviderCatalog {
++  readonly provider: ProviderId;
++  readonly models: readonly ModelInfo[];
++  readonly commands: readonly CommandInfo[];
++  /** Whether edit-and-resend can rewind this provider's conversation. */
++  readonly rewind: boolean;
++}
++
++/** What `providers.catalog` needs to ask a provider for its lists. */
++export interface CatalogRequest {
++  readonly cwd: string;
++  readonly command?: readonly string[];
+ }
+ 
+ export type ApprovalKind = "command" | "fileChange" | "tool";
+@@ -66,6 +106,17 @@ export type RuntimeEvent =
+       output: string | null;
+     }
+   | { type: "diff"; sessionId: string; itemId: string; path: string; patch: string }
++  | {
++      type: "file.snapshot";
++      sessionId: string;
++      itemId: string;
++      path: string;
++      /** The saved contents' id in the snapshot directory. */
++      snapshot: string;
++      /** False when the file did not exist yet (reverting removes it). */
++      existed: boolean;
++    }
++  | { type: "session.catalog"; sessionId: string; models: readonly ModelInfo[] | null; commands: readonly CommandInfo[] }
+   | {
+       type: "approval.requested";
+       sessionId: string;
+@@ -76,7 +127,15 @@ export type RuntimeEvent =
+       cwd: string | null;
+     }
+   | { type: "approval.resolved"; sessionId: string; requestId: string; decision: ApprovalDecision }
+-  | { type: "turn.completed"; sessionId: string; turnId: string; status: TurnStatus; error: string | null };
++  | {
++      type: "turn.completed";
++      sessionId: string;
++      turnId: string;
++      status: TurnStatus;
++      error: string | null;
++      /** The provider's marker for the conversation's end after this turn (Claude Code). */
++      checkpoint?: string | null;
++    };
+ 
+ export type EmitEvent = (event: RuntimeEvent) => void;
+ 
+@@ -94,4 +153,6 @@ export interface ProviderDriver {
+   readonly label: string;
+   detect(): Promise<ProviderStatus>;
+   start(options: SessionStart, emit: EmitEvent): Promise<ProviderSession>;
++  /** The provider's own model and command lists, asked of its CLI. */
++  catalog(request: CatalogRequest): Promise<ProviderCatalog>;
+ }
