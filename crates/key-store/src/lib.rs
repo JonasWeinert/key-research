@@ -1779,6 +1779,19 @@ impl Store {
             .map_err(e)
     }
 
+    /// One source's passages still without vectors (id, text), in order.
+    pub fn source_chunks_without_vectors(&self, source_id: &str, limit: usize) -> Result<Vec<(i64, String)>> {
+        let db = self.db()?;
+        let mut statement = db
+            .prepare_cached("SELECT id, text FROM chunks WHERE source_id = ?1 AND embedded = 0 ORDER BY seq LIMIT ?2")
+            .map_err(e)?;
+        statement
+            .query_map(params![source_id, limit as i64], |r| Ok((r.get(0)?, r.get(1)?)))
+            .map_err(e)?
+            .collect::<std::result::Result<Vec<_>, _>>()
+            .map_err(e)
+    }
+
     /// Stores passages' vectors, in batches with a pause for user actions between.
     pub fn set_chunk_vectors(&self, vectors: &[(i64, Vec<f32>)]) -> Result<()> {
         for (batch, list) in vectors.chunks(WRITE_BATCH).enumerate() {

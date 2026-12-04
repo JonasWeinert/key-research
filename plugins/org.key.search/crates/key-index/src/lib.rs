@@ -1,10 +1,12 @@
 // Background indexing for a key-store workspace. Sources are hashed, their text is
 // extracted (PDF pages through the host's PDFium service, HTML snapshots, plain
 // text), cut into overlapping chunks that keep page geometry for highlighting,
-// and embedded with EmbeddingGemma 2 when the model is available. Text becomes
-// keyword-searchable immediately; vectors are back-filled once the model arrives.
+// and embedded with EmbeddingGemma 2 when the model is available. A source counts as indexed
+// and is keyword-searchable once its text is in; vectors come after, on a lane of their own:
+// at once for what the person opened or selected, else from the back-fill at background
+// class, in batches, whenever bulk reading pauses (and once the model arrives).
 //
-// Scheduling: one source is extracted while the previous one is embedded. What the
+// Scheduling: documents are read one after another (more while the Mac lends capacity). What the
 // user is working with goes first (opened in the reader, then selected, then on
 // screen); everything else follows files-before-references, smallest first.
 //
@@ -79,9 +81,6 @@ pub fn checkpoint() {
 
 /// The longest a user action (not reading) holds one bulk embedding batch back.
 const BULK_PRESSURE_WAIT: Duration = Duration::from_secs(2);
-/// How long indexing waits for the search model to come up before going on without vectors
-/// (they are back-filled once it is there).
-const MODEL_WAIT: Duration = Duration::from_secs(120);
 
 /// Bulk embedding's turn, before every batch it sends: none while the person scrolls, zooms
 /// or types (the host's reading signal: the scheduler opens one-second slices in a long
@@ -669,12 +668,6 @@ impl Indexer {
         self.embedder.get_or_start(move || Embedder::load(&models), move || signal.wake())
     }
 
-    /// The embedder for indexing, which can wait for it to come up (up to `MODEL_WAIT`, on a
-    /// condition variable: a search asking meanwhile is answered at once).
-    fn indexing_embedder(&self) -> Option<Arc<Embedder>> {
-        self.embedder().or_else(|| self.embedder.wait(MODEL_WAIT))
-    }
-
     /// Cuts a note into passages and records its links. Unchanged passages keep their
     /// vectors; the rest are embedded by the back-fill once the note settles.
     pub fn index_note(&self, note: &Note) -> Result<()> {
@@ -1116,9 +1109,11 @@ impl Indexer {
         }
     }
 
-    /// Embeds up to one batch of chunks that were indexed before the model was ready.
+    /// The vector lane: embeds one batch of passages without vectors (bulk-indexed sources, or
+    /// any indexed before the model was ready), at background class through the bulk server.
     fn backfill_vectors(&self) -> bool {
-        let Some(embedder) = self.indexing_embedder() else { return false };
+        // Not up yet: its loading started, and the next quiet round asks again.
+        let Some(embedder) = self.embedder() else { return false };
         let Ok(rows) = self.store.chunks_without_vectors(64) else { return false };
         if rows.is_empty() {
             return false;
@@ -1425,7 +1420,12 @@ impl Indexer {
         Ok(())
     }
 
-    /// Stage two: embed the chunks and mark the source ready.
+    /// Stage two: mark the source indexed, then its vectors. Text comes first: once its
+    /// passages are saved (stage one) the source is ready and keyword-searchable. Vectors follow
+    /// on their own lane: at once, at its class, for what the person opened or selected; for
+    /// everything else from the vector back-fill (`backfill_vectors`), at background class and
+    /// in batches, once bulk reading pauses. Hybrid search goes by keywords for a source
+    /// without vectors yet.
     fn embed(&self, prepared: Prepared) -> Result<()> {
         let result = self.embed_inner(prepared);
         if let Ok(mut live) = self.live.lock() {
@@ -1434,42 +1434,49 @@ impl Indexer {
         result
     }
 
-    fn embed_inner(&self, mut prepared: Prepared) -> Result<()> {
+    fn embed_inner(&self, prepared: Prepared) -> Result<()> {
         let total = prepared.chunks.len() as i64;
-        let job = Job {
+        self.store.set_index_status(&prepared.id, prepared.status, None, total, total)?;
+        if total == 0 || self.current_class(&prepared.id) > Class::Foreground {
+            return Ok(());
+        }
+        // Not loaded yet: the back-fill gives it vectors once the model is up.
+        let Some(embedder) = self.embedder() else { return Ok(()) };
+        self.embed_source(&prepared, &embedder)
+    }
+
+    /// Vectors for one source's passages that have none, 32 at a time, as long as it stays the
+    /// person's (a source they moved on from leaves the rest to the back-fill).
+    fn embed_source(&self, prepared: &Prepared, embedder: &Embedder) -> Result<()> {
+        let mut job = Job {
             id: prepared.id.clone(),
             title: prepared.title.clone(),
             kind: prepared.kind.clone(),
             stage: "embedding".into(),
-            total: total as u64,
+            total: prepared.chunks.len() as u64,
             priority: self.priority_of(&prepared.id),
             ..Default::default()
         };
-        if let Some(embedder) = (total > 0).then(|| self.indexing_embedder()).flatten() {
+        job.done = job.total.saturating_sub(self.store.source_chunks_without_vectors(&prepared.id, usize::MAX >> 1)?.len() as u64);
+        loop {
+            let class = self.current_class(&prepared.id);
+            if class > Class::Foreground || self.is_stopped() {
+                return Ok(());
+            }
+            let batch = self.store.source_chunks_without_vectors(&prepared.id, 32)?;
+            if batch.is_empty() {
+                return Ok(());
+            }
             if let Ok(mut live) = self.live.lock() {
                 live.embedding = Some(job.clone());
             }
-            let mut done = 0;
-            for batch in prepared.chunks.chunks_mut(32) {
-                // Looked at per batch: a document the person opens meanwhile goes first, one
-                // they moved on from becomes bulk work.
-                let class = self.current_class(&prepared.id);
-                priority::with_class(class, priority::yield_if_needed);
-                let items: Vec<(&str, &str)> = batch.iter().map(|c| (prepared.title.as_str(), c.text.as_str())).collect();
-                // Background documents go to the bulk server, and wait while the person reads.
-                let vectors = if class >= Class::Background { embedder.embed_bulk_gated(&items, &bulk_turn)? } else { embedder.embed_documents(&items)? };
-                for (chunk, vector) in batch.iter_mut().zip(vectors) {
-                    chunk.embedding = Some(vector);
-                }
-                done += batch.len() as i64;
-                self.store.set_index_status(&prepared.id, "indexing", None, done, total)?;
-                if let Ok(mut live) = self.live.lock() {
-                    live.embedding = Some(Job { done: done as u64, ..job.clone() });
-                }
-            }
-            self.store.replace_chunks(&prepared.id, &prepared.chunks)?;
+            priority::with_class(class, priority::yield_if_needed);
+            let items: Vec<(&str, &str)> = batch.iter().map(|(_, text)| (prepared.title.as_str(), text.as_str())).collect();
+            let vectors = embedder.embed_documents(&items)?;
+            let pairs: Vec<(i64, Vec<f32>)> = batch.iter().map(|(id, _)| *id).zip(vectors).collect();
+            self.store.set_chunk_vectors(&pairs)?;
+            job.done += pairs.len() as u64;
         }
-        self.store.set_index_status(&prepared.id, prepared.status, None, total, total)
     }
 }
 
@@ -1919,6 +1926,32 @@ mod tests {
         fn layout_model_ready(&self) -> bool {
             true
         }
+    }
+
+    #[test]
+    fn a_bulk_source_is_ready_after_its_text_and_its_passages_wait_on_the_vector_lane() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path().join(".key")).unwrap();
+        let indexer = idle(&store, dir.path());
+        let pdf = Layered(Mutex::default());
+        let source = add_pdf(&store, dir.path(), "Income and health");
+        let prepared = priority::with_class(Class::Background, || indexer.prepare(&source.id, &pdf)).unwrap().unwrap();
+        // Read, not yet indexed: its passages are not the vector lane's yet.
+        assert!(store.chunks_without_vectors(10).unwrap().is_empty());
+        let started = Instant::now();
+        indexer.embed(prepared).unwrap();
+        // Indexed at once, with no wait for the search model…
+        assert!(started.elapsed() < Duration::from_secs(5));
+        assert_eq!(store.source(&source.id).unwrap().unwrap().index_status, "ready");
+        // …and every passage waits for its vector on the lane.
+        let own = store.source_chunks_without_vectors(&source.id, 100).unwrap();
+        assert!(!own.is_empty());
+        let lane: Vec<i64> = store.chunks_without_vectors(10).unwrap().into_iter().map(|(id, _, _)| id).collect();
+        assert_eq!(lane, own.iter().map(|(id, _)| *id).collect::<Vec<_>>());
+        // A vector stored takes it off both.
+        store.set_chunk_vectors(&[(own[0].0, vec![0.5; key_store::EMBEDDING_DIMENSIONS])]).unwrap();
+        assert_eq!(store.source_chunks_without_vectors(&source.id, 100).unwrap().len(), own.len() - 1);
+        assert_eq!(store.chunks_without_vectors(10).unwrap().len(), own.len() - 1);
     }
 
     #[test]
