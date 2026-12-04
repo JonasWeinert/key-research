@@ -6,7 +6,7 @@
 // with a warning dismissed with a reason; an extraction pilot whose agreement report records
 // "forms piloted"; a contact with the authors. Screenshots (light and dark) go to the printed folder.
 const { electron } = require("./lib/launch.cjs");
-const { reviewActions, importRecords, saveTeam } = require("./lib/review-actions.cjs");
+const { reviewActions, importRecords, saveTeam, goTo } = require("./lib/review-actions.cjs");
 const { mkdir, mkdtemp, writeFile } = require("node:fs/promises");
 const { createServer } = require("node:http");
 const { tmpdir } = require("node:os");
@@ -121,8 +121,8 @@ const GRAPH = [
     await page.getByRole("heading", { name: "Movement and health (conduct smoke)" }).waitFor();
 
     // 1. Citation searching from the two included studies.
-    await page.getByRole("tab", { name: /Sources/ }).click();
-    await page.getByRole("radio", { name: /Citation searching/ }).click();
+    await goTo(page, "Records", "Imports and duplicates");
+    await page.getByRole("radiogroup", { name: "Sources view" }).getByRole("radio", { name: /Citation searching/ }).click();
     const chase = page.locator(".kx-sb-chase");
     await chase.getByRole("list", { name: "Studies to start from" }).getByRole("checkbox").first().waitFor();
     assert.equal(await chase.getByRole("list", { name: "Studies to start from" }).getByRole("checkbox", { checked: true }).count(), 2, "both included studies are chosen");
@@ -178,7 +178,7 @@ const GRAPH = [
     assert.match(statement.content, /mock-screener/);
 
     // 3. Overview: the Conduct panel; dismiss a warning with a reason; AI use details.
-    await page.getByRole("tab", { name: "Overview" }).click();
+    await goTo(page, "Overview", "Conduct");
     const conduct = page.getByRole("region", { name: "Conduct" });
     await conduct.waitFor();
     const registers = conduct.locator('[data-check="registers"]');
@@ -215,7 +215,7 @@ const GRAPH = [
     await aiSheet.waitFor({ state: "detached" });
 
     // 4. An extraction pilot with both reviewers on the two studies.
-    await page.getByRole("tab", { name: /Extraction/ }).click();
+    await goTo(page, "Extraction", "Reader and tools");
     await page.getByRole("button", { name: "Pilot round" }).click();
     const pilotSheet = page.getByRole("dialog", { name: "Extraction pilot" });
     await pilotSheet.getByRole("button", { name: "Start the pilot" }).click();

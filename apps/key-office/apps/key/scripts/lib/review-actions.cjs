@@ -43,8 +43,18 @@ function reviewActions(page, workspaceId) {
 function importRecords(act, { reviewId, records, batch = {} }) {
   const name = batch.name ?? "";
   const kind = /citation/i.test(name) || batch.kind === "citations" ? "citations" : batch.group === "databases" ? "database" : batch.group === "registers" ? "register" : batch.group === "websites" ? "website" : "other";
-  const rows = records.map(({ abstractText, ...r }) => ({ ...r, ...(abstractText === undefined ? {} : { abstract: abstractText }) }));
+  // v2's record names the journal `venue` and the abstract `abstract`.
+  const rows = records.map(({ abstractText, journal, ...r }) => ({ ...r, ...(abstractText === undefined ? {} : { abstract: abstractText }), ...(journal === undefined ? {} : { venue: journal }) }));
   return act("review.records.add", { reviewId, records: rows, label: name, kind, ...(batch.strategy ? { query: batch.strategy } : {}) });
+}
+
+/** v1's screening rule for a review made in the sheet: one reviewer per record at both stages
+ *  (v2 starts at two). */
+async function oneScreener(act, reviewId) {
+  const s = await act("review.summary", { reviewId, viewer: "" });
+  const rules = s.protocol.rules;
+  const protocol = { ...s.protocol, rules: { ...rules, ta: { ...rules.ta, reviewers: 1 }, ft: { ...rules.ft, reviewers: 1 } } };
+  await act("review.protocol.save", { reviewId, protocol, note: "", actor: s.team[0].id, rescreen: false });
 }
 
 /** v1's team save on v2: `review.update {team}` (an owner leads; everyone else reviews). */
@@ -62,4 +72,12 @@ async function openNewReviewSheet(app, page, workspaceId) {
   return sheet;
 }
 
-module.exports = { reviewActions, v2Params, importRecords, saveTeam, openNewReviewSheet };
+/** A review tab's stage (its tab in "Review stages") and one of its views (the "View" control):
+ *  v1's tabs are v2's stages, and v1's full panels are each stage's second view. */
+async function goTo(page, stage, view) {
+  const esc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  await page.getByRole("tablist", { name: "Review stages" }).getByRole("tab", { name: new RegExp(`^${esc(stage)}`) }).click();
+  if (view) await page.getByRole("radiogroup", { name: "View", exact: true }).getByRole("radio", { name: view, exact: true }).click();
+}
+
+module.exports = { reviewActions, v2Params, importRecords, saveTeam, openNewReviewSheet, goTo, oneScreener };

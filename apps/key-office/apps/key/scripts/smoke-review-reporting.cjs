@@ -6,7 +6,7 @@
 // whose export then carries each source's strategy and dates. No network. Screenshots (light
 // and dark) go to the printed temp folder.
 const { electron } = require("./lib/launch.cjs");
-const { reviewActions, importRecords, saveTeam, openNewReviewSheet } = require("./lib/review-actions.cjs");
+const { reviewActions, importRecords, saveTeam, openNewReviewSheet, goTo, oneScreener } = require("./lib/review-actions.cjs");
 const { mkdtemp, writeFile } = require("node:fs/promises");
 const { tmpdir } = require("node:os");
 const path = require("node:path");
@@ -51,6 +51,7 @@ const ris = STUDIES.map(([t, a, y, d]) => ["TY  - JOUR", `TI  - ${t}`, `AU  - ${
     await page.getByRole("heading", { name: "Walking and blood pressure (smoke)" }).waitFor();
     const [review] = await act("review.summaries");
     const reviewId = review.id;
+    await oneScreener(act, reviewId);
     const summary = () => act("review.summary", { reviewId, viewer: "" });
     let s = await summary();
     const ana = s.team[0].id;
@@ -67,7 +68,7 @@ const ris = STUDIES.map(([t, a, y, d]) => ["TY  - JOUR", `TI  - ${t}`, `AU  - ${
     await importRecords(act, { reviewId, actor: ana, batch: { kind: "other", group: "other", name: "Citation searching", strategy: "Reference lists of included studies, checked by hand" }, records: [{ title: "Nordic walking and blood pressure", authors: ["Berg, Gus"], year: 2020 }] });
 
     // Setup › Protocol: write the rationale and funding; they save as typed (no decisions yet).
-    await page.getByRole("tab", { name: /Setup/ }).click();
+    await goTo(page, "Overview", "Setup");
     await page.getByRole("navigation", { name: "Setup sections" }).getByRole("button", { name: "Protocol", exact: true }).click();
     const builder = page.getByTestId("protocol-builder");
     await builder.waitFor();
@@ -121,7 +122,7 @@ const ris = STUDIES.map(([t, a, y, d]) => ["TY  - JOUR", `TI  - ${t}`, `AU  - ${
     await decide([yoga], "ft", "include", ana);
 
     // Overview › PRISMA checklist.
-    await page.getByRole("tab", { name: /Overview/ }).click();
+    await goTo(page, "Overview");
     await page.getByRole("radio", { name: "PRISMA checklist" }).click();
     const checklist = page.getByTestId("prisma-checklist");
     await checklist.waitFor();
@@ -142,7 +143,7 @@ const ris = STUDIES.map(([t, a, y, d]) => ["TY  - JOUR", `TI  - ${t}`, `AU  - ${
     // Its link opens where it is evidenced: Setup › Protocol.
     await item("24c").getByRole("button", { name: /Setup › Protocol › Deviations from protocol/ }).click();
     await page.getByTestId("protocol-builder").waitFor();
-    await page.getByRole("tab", { name: /Overview/ }).click();
+    await goTo(page, "Overview");
     await page.getByRole("radio", { name: "PRISMA checklist" }).click();
     await checklist.waitFor();
 
@@ -194,7 +195,7 @@ const ris = STUDIES.map(([t, a, y, d]) => ["TY  - JOUR", `TI  - ${t}`, `AU  - ${
     await checklist.waitFor();
     await item("8").getByRole("button").first().click();
     await shot(page, "11-checklist-dark");
-    await page.getByRole("tab", { name: /Setup/ }).click();
+    await goTo(page, "Overview", "Setup");
     await page.getByRole("navigation", { name: "Setup sections" }).getByRole("button", { name: "Protocol", exact: true }).click();
     await page.getByTestId("protocol-builder").waitFor();
     await shot(page, "12-protocol-dark");

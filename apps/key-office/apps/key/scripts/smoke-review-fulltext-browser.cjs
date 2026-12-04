@@ -11,7 +11,7 @@
 //     the library source (whose page then says it is in the review), and when both hold
 //     different files the person chooses which one the work keeps.
 const { electron } = require("./lib/launch.cjs");
-const { reviewActions, importRecords, saveTeam } = require("./lib/review-actions.cjs");
+const { reviewActions, importRecords, saveTeam, goTo } = require("./lib/review-actions.cjs");
 const { mkdir, mkdtemp, writeFile } = require("node:fs/promises");
 const { createServer } = require("node:http");
 const { tmpdir } = require("node:os");
@@ -151,7 +151,7 @@ const page = (title, body) => `<!doctype html><html><head><title>${title}</title
 
     await shell.evaluate(({ ws, id }) => window.key.tabAction("open-content", { section: "review", workspaceId: ws, entityId: id, title: "Rivers review (smoke)" }), { ws: ws.id, id: reviewId });
     await shell.getByRole("heading", { name: "Rivers review (smoke)" }).waitFor();
-    await shell.getByRole("tab", { name: /Full text/ }).click();
+    await goTo(shell, "Full text", "Reader");
     const tabsBefore = (await shell.evaluate(() => window.key.tabs())).tabs.length;
     const openRecord = async (title) => {
       await shell.getByRole("radio", { name: /Full texts/ }).click();
@@ -194,7 +194,10 @@ const page = (title, body) => `<!doctype html><html><head><title>${title}</title
     assert.equal(rivers.state, "have");
     assert.equal(rivers.file?.origin, "browser");
     assert.equal(rivers.sourceId, null, "kept with the review");
-    assert.equal((await call("store_sources", { scope: "all", limit: 100 })).items.length, sourcesBefore, "no library source");
+    // The review cites its reporting guideline (PRISMA 2020) as a reference of its own; the
+    // full text adds no source.
+    const sourcesNow = (await call("store_sources", { scope: "all", limit: 100 })).items.filter((x) => (x.addedVia ?? x.origin) !== "org.key.review");
+    assert.equal(sourcesNow.length, sourcesBefore, `no library source: ${JSON.stringify(sourcesNow.map((x) => x.title))}`);
     await shot("reader-after-pdf-light");
     await shell.getByRole("radio", { name: /Full texts/ }).click();
     await shell.getByRole("radio", { name: "All at full text" }).click();

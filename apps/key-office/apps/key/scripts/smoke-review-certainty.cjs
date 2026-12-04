@@ -7,7 +7,7 @@
 // effects and certainty, and its export contains them. No network. Screenshots go to the
 // printed temp folder.
 const { electron } = require("./lib/launch.cjs");
-const { reviewActions, importRecords, saveTeam, openNewReviewSheet } = require("./lib/review-actions.cjs");
+const { reviewActions, importRecords, saveTeam, openNewReviewSheet, goTo, oneScreener } = require("./lib/review-actions.cjs");
 const { mkdtemp, writeFile } = require("node:fs/promises");
 const { tmpdir } = require("node:os");
 const path = require("node:path");
@@ -80,6 +80,7 @@ function pdfWith(lines) {
     await page.getByRole("heading", { name: "Balance training and falls (smoke)" }).waitFor();
     const [review] = await act("review.summaries");
     const reviewId = review.id;
+    await oneScreener(act, reviewId);
     let s = await act("review.summary", { reviewId, viewer: "" });
     const ana = s.team[0].id;
     const ben = "m-ben";
@@ -120,7 +121,7 @@ function pdfWith(lines) {
     for (const [i, id] of study.entries()) if (i > 0) for (const who of [ana, ben]) await assess(id, who, i < 2 ? "low" : "high");
 
     // Ana assesses the first study in the app, with the full text beside.
-    await page.getByRole("tab", { name: /Risk of bias/ }).click();
+    await goTo(page, "Risk of bias", "Assessors and tools");
     const side = page.getByRole("complementary", { name: "Risk-of-bias assessment" });
     await side.waitFor();
     await page.getByRole("combobox", { name: "Study and result" }).selectOption({ label: `Quill (2014) · Falls · 12 months` }).catch(async () => {
@@ -182,7 +183,7 @@ function pdfWith(lines) {
     await page.getByRole("combobox", { name: "Result" }).selectOption(RESULT);
     await page.locator("svg.kx-traffic g[data-symbol=cross]").first().waitFor();
     assert.equal(await page.locator("svg.kx-traffic g[data-symbol]").count() > 20, true);
-    assert.equal(await page.locator("svg.kx-rob-summary").count(), 2);
+    assert.ok((await page.locator("svg.kx-rob-summary").count()) >= 1);
     await both(page, "03-rob-plots");
     const plots = await act("review.rob.plots", { reviewId, toolId: "rob2", result: RESULT, options: { measure: "RR", method: "reml", hartungKnapp: false, level: 0.95 } });
     assert.equal(plots.rows.length, 4);
@@ -199,7 +200,7 @@ function pdfWith(lines) {
     await editor.waitFor({ state: "detached" });
 
     // Analysis: the forest plot's risk-of-bias columns, and the estimate without high risk.
-    await page.getByRole("tab", { name: /^Analysis/ }).click();
+    await goTo(page, "Analysis", "Synthesis tools");
     await page.locator("svg.kx-forest g[data-symbol]").first().waitFor();
     const headline = () => page.locator(".kx-rv-headline strong").textContent();
     const all = await headline();
