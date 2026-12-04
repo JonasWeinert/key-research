@@ -1553,6 +1553,53 @@ impl Store {
             .map_err(e)
     }
 
+    /// Indexes up to `limit` waiting sources without a file (references: their abstract is their
+    /// one passage) in one transaction, in the queue's order, `skip` aside; answers how many.
+    /// The same passages and status as indexing them one by one, for a fraction of the writes:
+    /// a library of thousands of references is through in seconds. Their vectors come from the
+    /// back-fill, like any passage indexed before the search model was there.
+    pub fn index_metadata_only(&self, limit: usize, skip: &[String]) -> Result<usize> {
+        let db = self.db()?;
+        let tx = db.unchecked_transaction().map_err(e)?;
+        let rows: Vec<(String, Option<String>)> = {
+            let mut statement = tx
+                .prepare(
+                    "SELECT id, abstract FROM sources WHERE trashed_at IS NULL AND index_status IN ('pending','indexing') AND file_path IS NULL
+                     ORDER BY file_size IS NULL, file_size, index_status = 'indexing' DESC, added_at DESC LIMIT ?",
+                )
+                .map_err(e)?;
+            statement
+                .query_map([(limit + skip.len()) as i64], |r| Ok((r.get(0)?, r.get(1)?)))
+                .map_err(e)?
+                .collect::<std::result::Result<Vec<_>, _>>()
+                .map_err(e)?
+        };
+        let mut done = 0;
+        {
+            let mut delete = tx.prepare_cached("DELETE FROM chunks WHERE source_id = ?").map_err(e)?;
+            let mut insert = tx.prepare_cached("INSERT INTO chunks(source_id, seq, text, embedded) VALUES (?1, 0, ?2, 0)").map_err(e)?;
+            let mut status = tx
+                .prepare_cached("UPDATE sources SET index_status = 'ready', index_error = NULL, indexed_chunks = ?2, index_total = ?2 WHERE id = ?1")
+                .map_err(e)?;
+            for (id, text) in rows.iter().filter(|(id, _)| !skip.contains(id)).take(limit) {
+                delete.execute([id]).map_err(e)?;
+                let text = text.as_deref().map(str::trim).unwrap_or_default();
+                let count = if text.is_empty() {
+                    0
+                } else {
+                    insert.execute(params![id, text]).map_err(e)?;
+                    let language = stem::source_language(&tx, id)?;
+                    stem::index_chunk(&tx, tx.last_insert_rowid(), text, language)?;
+                    1
+                };
+                status.execute(params![id, count]).map_err(e)?;
+                done += 1;
+            }
+        }
+        tx.commit().map_err(e)?;
+        Ok(done)
+    }
+
     /// PDFs the fast layout pass read (structure engine `layout`, no layout model) and the
     /// layout model has not refined yet: fewest pages first, PDFs without text last.
     pub fn sources_to_refine(&self, limit: usize) -> Result<Vec<String>> {

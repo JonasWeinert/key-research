@@ -826,6 +826,25 @@ impl Indexer {
                 continue;
             };
             self.busy.store(true, Ordering::SeqCst);
+            // Bulk references without a file (all that is left once the files are read): their
+            // abstracts go in batches, one transaction each, not one source at a time.
+            if self.priority_of(&id).is_none() && self.store.source(&id).ok().flatten().is_some_and(|s| s.file_path().is_none()) {
+                self.release(&id);
+                match self.store.index_metadata_only(METADATA_BATCH, &skip) {
+                    Ok(done) => {
+                        if let Ok(mut live) = self.live.lock() {
+                            live.batch_done += done as u64;
+                        }
+                        if done > 0 {
+                            continue;
+                        }
+                    }
+                    Err(error) => eprintln!("Key indexing of references: {error}"),
+                }
+                if !self.claim(&id) {
+                    continue;
+                }
+            }
             // While the Mac lends spare capacity, more documents are read beside this one.
             if !held {
                 self.widen(&sender, &pdf);
@@ -1430,6 +1449,9 @@ impl Indexer {
     }
 }
 
+/// References without a file indexed per transaction (`Store::index_metadata_only`).
+const METADATA_BATCH: usize = 200;
+
 /// The longest PDF the layout model refines at once when the person opens it.
 const OPENED_REFINE_PAGES: u64 = 100;
 
@@ -1939,6 +1961,28 @@ mod tests {
         let secs = started.elapsed().as_secs_f64();
         eprintln!("{n} metadata sources in {secs:.1}s = {:.0}/s", n as f64 / secs);
         indexer.stop();
+    }
+
+    #[test]
+    fn references_are_indexed_in_batches_like_one_by_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path().join(".key")).unwrap();
+        let add = |title: &str, abstract_text: &str| {
+            let input = serde_json::from_value(serde_json::json!({"kind": "reference", "title": title, "abstract": abstract_text, "indexStatus": "pending"})).unwrap();
+            store.insert_source(input).unwrap().id
+        };
+        let (one, two, empty) = (add("One", "Income and health move together."), add("Two", "Schooling and wages."), add("Three", "  "));
+        let indexer = idle(&store, dir.path());
+        indexer.index(&one, &NoPdf).unwrap();
+        let single = store.chunks_without_vectors(10).unwrap();
+        assert_eq!(store.index_metadata_only(10, &[]).unwrap(), 2);
+        for id in [&one, &two, &empty] {
+            assert_eq!(store.source(id).unwrap().unwrap().index_status, "ready");
+        }
+        let texts: Vec<String> = store.chunks_without_vectors(10).unwrap().into_iter().map(|(_, _, t)| t).collect();
+        assert_eq!(single.len(), 1);
+        assert_eq!(texts, ["Income and health move together.", "Schooling and wages."]);
+        assert!(store.pending_sources(10, false).unwrap().is_empty());
     }
 
     #[test]
