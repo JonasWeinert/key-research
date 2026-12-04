@@ -71,7 +71,7 @@ describe.skipIf(!existsSync(core))("AgentService", () => {
     await first.done(1);
     await new Promise((resolve) => setTimeout(resolve, 100));
     const recorded = (await first.service.thread(thread.session.id)).entries;
-    expect(recorded.map((entry) => entry.type)).toEqual(["thread", "session.ready", "user", "message.completed", "turn.completed"]);
+    expect(recorded.map((entry) => entry.type)).toEqual(["thread", "session.ready", "user", "turn.started", "message.completed", "turn.completed"]);
     expect(recorded.find((entry) => entry.type === "message.completed")?.text).toBe("provider thread resume fixture first turn complete");
     expect(first.events.some((e) => e.event.type === "message.delta")).toBe(true);
     await first.runtime.shutdown();
