@@ -58,6 +58,8 @@ struct ClientInner {
     clock: Arc<dyn MonotonicClock>,
     active: AtomicUsize,
     rate_history: Mutex<VecDeque<Duration>>,
+    /// `shared`'s purpose: the account of bytes sent on threads with none (`meter`).
+    purpose: Option<String>,
 }
 
 impl SafeHttpClient {
@@ -93,6 +95,7 @@ impl SafeHttpClient {
                 clock,
                 active: AtomicUsize::new(0),
                 rate_history: Mutex::new(VecDeque::new()),
+                purpose: None,
             }),
         }
     }
@@ -115,7 +118,10 @@ impl SafeHttpClient {
             // Idle entries only: a client someone still holds keeps its limits for them.
             shared.retain(|_, client| Arc::strong_count(&client.inner) > 1);
         }
-        let client = Self::new(policy);
+        let mut client = Self::new(policy);
+        if let Some(inner) = Arc::get_mut(&mut client.inner) {
+            inner.purpose = Some(purpose.to_string());
+        }
         if shared.len() < MAX_SHARED {
             shared.insert(key, client.clone());
         }
@@ -179,7 +185,10 @@ impl SafeHttpClient {
                 within_time_limit(self.inner.policy.limits().request_timeout, TimeoutStage::Request)?,
                 cancellation.clone(),
             );
+            let sent = (url.as_str().len() + 20 + headers.iter().map(|h| h.name().len() + h.value().len() + 4).sum::<usize>() + body.len()) as u64;
             let response = self.inner.transport.execute(transport_request)?;
+            let header_bytes = response.headers.iter().map(|h| h.name.len() + h.value.len() + 4).sum::<usize>() as u64;
+            crate::meter::book(self.inner.purpose.as_deref(), sent + header_bytes + 16);
             if let Some(gate) = &gate {
                 gate.observe(
                     response.status,
@@ -261,6 +270,7 @@ impl SafeHttpClient {
                     cancellation,
                 )?
             };
+            crate::meter::book(self.inner.purpose.as_deref(), response_body.len() as u64);
             let headers = validated_headers
                 .into_iter()
                 .map(|header| ResponseHeader::new(header.name, header.value))
@@ -277,6 +287,12 @@ impl SafeHttpClient {
         Err(HttpError::Redirect(
             "redirect state was exhausted".to_owned(),
         ))
+    }
+
+    /// The purpose `shared` gave this client, if any.
+    #[must_use]
+    pub fn purpose(&self) -> Option<&str> {
+        self.inner.purpose.as_deref()
     }
 
     fn resolve_endpoint(
@@ -773,6 +789,21 @@ mod tests {
                 .collect::<Vec<_>>(),
             vec![PUBLIC_TWO, PUBLIC_ONE]
         );
+    }
+
+    #[test]
+    fn every_hop_books_its_bytes_to_the_threads_account() {
+        let resolver = Arc::new(FakeResolver::default());
+        resolver.answer("api.example.com", vec![PUBLIC_ONE]);
+        let transport = Arc::new(FakeTransport::default());
+        transport.push(ResponseSpec::json(200, &[b'x'; 1000]));
+        let client = make_client(policy(&["api.example.com"]), resolver, Arc::clone(&transport), Arc::new(FakeClock::default()));
+        crate::meter::with_account("test.meter.plugin", || {
+            client.execute(HttpRequest::get("https://api.example.com/work").unwrap(), &CancellationToken::active())
+        })
+        .unwrap();
+        let booked: u64 = crate::meter::take_bytes().into_iter().filter(|(k, _)| k == "test.meter.plugin").map(|(_, b)| b).sum();
+        assert!((1000..2000).contains(&booked), "booked {booked}");
     }
 
     #[test]

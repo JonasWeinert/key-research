@@ -17,6 +17,7 @@ mod cancellation;
 mod client;
 mod error;
 mod gate;
+pub mod meter;
 mod network;
 mod policy;
 mod priority;
@@ -31,6 +32,7 @@ pub use gate::{
     CROSSREF_HOST, GateError, MAX_COOLDOWN, OPENALEX_HOST, Pacer, RequestGate, SEMANTIC_SCHOLAR_HOST,
     fallback_delay, gate_for_host, register_host_gate, reset_header_delay, sleep_until,
 };
+pub use meter::{take_bytes, with_account};
 pub use network::is_public_ip;
 pub use policy::{
     ContentTypePolicy, ContentTypeRule, ExactHostAllowlist, HttpLimits, HttpPolicy, RateLimit,
