@@ -146,9 +146,10 @@ pub fn export(dbs: &dyn Databases, database: &str, mapping: &EffectMapping, opti
     let schema = dbs.schema(database)?;
     let title = schema.title_column.clone();
     let mut studies = Vec::new();
-    // Formula columns (a log odds ratio from four cells, a pooled SD …) feed analyses with
-    // their computed values, as the database shows them (dbs.rs computes them).
-    let rows = dbs.rows(database)?;
+    // Formula and rollup columns (a log odds ratio from four cells, a pooled SD, a sum over
+    // related rows, a value from the study's library item) feed analyses with their computed
+    // values, as the database page shows them (the host's resolver computes them).
+    let rows = dbs.computed_rows(database)?;
     for row in rows {
         if let Some((column, value)) = &mapping.filter {
             let cell = row.cells.get(column).cloned().unwrap_or(Json::Null);
@@ -203,5 +204,30 @@ mod formula_tests {
         let mut estimates: Vec<f64> = input.studies.iter().map(|s| s.estimate.unwrap()).collect();
         estimates.sort_by(f64::total_cmp);
         assert_eq!(estimates, vec![-0.2, 0.4]);
+    }
+
+    #[test]
+    fn rollup_columns_feed_analyses() {
+        let dir = tempfile::tempdir().unwrap();
+        let dbs = StoreDatabases(key_store::Store::open(dir.path()).unwrap());
+        let f = |id: &str, label: &str, kind: &str| Field { id: id.into(), label: label.into(), kind: kind.into(), ..Default::default() };
+        let mut schema = schema(&[f("events", "Events", "number"), f("n", "Participants", "number"), f("pooled", "Pooled", "checkbox")]).unwrap();
+        // Arms are sub-rows; the study row sums them.
+        for (id, field) in [("e", "events"), ("total", "n")] {
+            schema.columns.push(key_store::databases::Column { id: id.into(), name: id.into(), kind: "rollup".into(), config: json!({"relation": "$subitems", "field": field, "fn": "sum"}) });
+        }
+        let db = dbs.create("x", &schema).unwrap();
+        let ops: Vec<DatabaseOp> = serde_json::from_value(json!([
+            {"type": "addRow", "rowId": "s1", "rank": "A", "cells": {"study": "Study 1", "pooled": true}},
+            {"type": "addRow", "rowId": "s1a", "rank": "B", "parentId": "s1", "cells": {"events": 3, "n": 20}},
+            {"type": "addRow", "rowId": "s1b", "rank": "C", "parentId": "s1", "cells": {"events": 5, "n": 30}},
+            {"type": "addRow", "rowId": "s2", "rank": "D", "cells": {"study": "Study 2", "pooled": true}},
+            {"type": "addRow", "rowId": "s2a", "rank": "E", "parentId": "s2", "cells": {"events": 4, "n": 40}}
+        ])).unwrap();
+        dbs.apply(&db, &ops, None).unwrap();
+        let mapping = EffectMapping { columns: [("e1".to_string(), "e".to_string()), ("n1".to_string(), "total".to_string())].into_iter().collect(), filter: Some(("pooled".into(), json!(true))), ..Default::default() };
+        let input = export(&dbs, &db, &mapping, Default::default(), "Pooled arms").unwrap();
+        let got: Vec<(String, Option<f64>, Option<f64>)> = input.studies.iter().map(|s| (s.label.clone(), s.e1, s.n1)).collect();
+        assert_eq!(got, vec![("Study 1".into(), Some(8.0), Some(50.0)), ("Study 2".into(), Some(4.0), Some(40.0))]);
     }
 }

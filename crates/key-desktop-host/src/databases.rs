@@ -60,6 +60,9 @@ pub fn seam(packages: Packages) -> key_plugin::Service {
         let command = match method {
             "create" => "store_database_create_with_schema",
             "apply" => "store_database_apply_as",
+            // A window as the database page shows it: formulas with the rows' library items
+            // and rollups across relations computed (the review's analyses read these).
+            "window" => "store_database_window",
             other => return Err(key_plugin::ServiceError::from(format!("library.databases has no method {other}"))),
         };
         plugins.dispatch(command, args).unwrap_or_else(|| Err("Databases is not installed".into())).map_err(key_plugin::ServiceError::from)
