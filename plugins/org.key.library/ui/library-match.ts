@@ -71,7 +71,11 @@ export function matchOne(invoke: Invoke, workspaceId: string, work: Omit<MatchWo
         .then((found) =>
           queue.items.forEach((p, i) => {
             const hit = found[String(i)] ?? null;
-            if (asked === generation) answers.set(cacheKey(workspaceId, p.work), hit);
+            if (asked === generation) {
+              answers.set(cacheKey(workspaceId, p.work), hit);
+              // Long sessions of browsing related works: the oldest answers go first.
+              while (answers.size > 5000) answers.delete(answers.keys().next().value!);
+            }
             p.resolve(hit);
           }),
         )

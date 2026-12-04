@@ -350,17 +350,16 @@ export class NotesStory implements InputSinkView {
 
   private watchDpr(): void {
     if (typeof matchMedia !== "function") return;
+    this.dprQuery?.removeEventListener?.("change", this.onDprChange);
     this.dprQuery = matchMedia(`(resolution: ${this.dpr}dppx)`);
-    this.dprQuery.addEventListener?.(
-      "change",
-      () => {
-        if (this.destroyed) return;
-        this.resized(true);
-        this.watchDpr();
-      },
-      { once: true },
-    );
+    this.dprQuery.addEventListener?.("change", this.onDprChange, { once: true });
   }
+
+  private onDprChange = () => {
+    if (this.destroyed) return;
+    this.resized(true);
+    this.watchDpr();
+  };
 
   // ── drawing over the picture ────────────────────────────────────────
   /** Notes text empty (`deck.notes`): the prompt shows until the notes are edited. */
@@ -556,6 +555,9 @@ export class NotesStory implements InputSinkView {
     for (const u of this.unsubs) u();
     this.unsubs = [];
     this.ownQueue.close();
+    // A media query's listener would keep the closed story (and its layers) alive.
+    this.dprQuery?.removeEventListener?.("change", this.onDprChange);
+    this.dprQuery = null;
     this.root.removeEventListener("keydown", this.onKeyCapture, true);
     this.sink.destroy();
     this.caret.destroy();

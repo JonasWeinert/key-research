@@ -94,6 +94,8 @@ export default function DocumentPane({ invoke, workspaceId, viewId, path, templa
   const editorRef = useRef<OfficeEditor | null>(null);
   const disposeCommands = useRef<(() => void) | undefined>(undefined);
   useEffect(() => () => disposeCommands.current?.(), []);
+  const automationRelease = useRef<(() => void) | undefined>(undefined);
+  useEffect(() => () => automationRelease.current?.(), []);
   const status = useRef({ dirty: false, title: "" });
   const root = useRef<HTMLDivElement>(null);
   // Save As gives an untitled document its file: the open editor keeps its document.
@@ -345,7 +347,14 @@ export default function DocumentPane({ invoke, workspaceId, viewId, path, templa
         .catch(() => {});
     // Automated checks (scripts/smoke-docx.cjs, smoke-pptx.cjs) drive the editor through its controller.
     const page = window as unknown as { key?: { automation?: boolean }; __keyDocx?: Record<string, OfficeEditor>; __keyDeck?: Record<string, OfficeEditor> };
-    if (page.key?.automation) (deck ? (page.__keyDeck ??= {}) : (page.__keyDocx ??= {}))[viewId] = editor;
+    if (page.key?.automation) {
+      const registry = deck ? (page.__keyDeck ??= {}) : (page.__keyDocx ??= {});
+      registry[viewId] = editor;
+      // Closed: the registry must not keep the editor (and its whole canvas) alive.
+      automationRelease.current = () => {
+        if (registry[viewId] === editor) delete registry[viewId];
+      };
+    }
   };
 
   // A recovery copy that can't be opened (its write never finished): the file, or a new document.
