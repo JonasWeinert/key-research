@@ -147,6 +147,14 @@ interface %agent {
     /// Mutates.
     %archive: func(params: %archive-params) -> result<json, action-error>;
 
+    record %catalog-params {
+        %provider: string,
+        %command: option<list<string>>,
+    }
+
+    /// The models and slash commands the agent's own tool offers, asked of it.
+    %catalog: func(params: %catalog-params) -> result<json, action-error>;
+
     record %configure-params {
         %id: string,
         %model: option<string>,
@@ -188,6 +196,16 @@ interface %agent {
     /// Delete a thread and its stored conversation.
     /// Mutates.
     %delete: func(params: %delete-params) -> result<json, action-error>;
+
+    record %edit-params {
+        %id: string,
+        %index: s64,
+        %message: string,
+    }
+
+    /// Rewind the thread to before one of its messages and send the edited text in its place.
+    /// Mutates.
+    %edit: func(params: %edit-params) -> result<json, action-error>;
 
     record %install-help-params {
         %url: string,
@@ -242,6 +260,24 @@ interface %agent {
     /// Allow or deny what a thread asks, once or for the rest of the thread, with an optional note.
     /// Mutates.
     %respond: func(params: %respond-params) -> result<json, action-error>;
+
+    record %revert-file-params {
+        %id: string,
+        %snapshot: string,
+    }
+
+    /// Put back one file as it was before the agent changed it.
+    /// Mutates.
+    %revert-file: func(params: %revert-file-params) -> result<json, action-error>;
+
+    record %revoke-rule-params {
+        %id: string,
+        %rule: string,
+    }
+
+    /// Withdraw an “allow for this thread” rule: the agent asks again.
+    /// Mutates.
+    %revoke-rule: func(params: %revoke-rule-params) -> result<json, action-error>;
 
     record %send-params {
         %id: string,
@@ -498,6 +534,21 @@ interface %browser-bridge {
     %unpair: func(params: %unpair-params) -> result<json, action-error>;
 }
 
+interface %browser-bridge-pill {
+    use types.{json, action-error};
+
+    /// The browser extension's floating button settings as Key mirrors them: on or off, the kinds of page it shows on, and the sites it always or never shows on.
+    %get: func() -> result<json, action-error>;
+
+    record %set-params {
+        %settings: json,
+    }
+
+    /// Change the browser extension's floating button settings (enabled, categories, allow and block site lists); every connected browser takes them.
+    /// Mutates.
+    %set: func(params: %set-params) -> result<json, action-error>;
+}
+
 interface %cli-install {
     use types.{json, action-error};
 
@@ -723,6 +774,23 @@ interface %database-auto-add {
     /// Add the library items that match each database's auto-add rules. Runs at idle priority; the scheduler's autoAdd job, asked for after each change in the workspace. Answers the databases that changed.
     /// Mutates.
     %run: func(params: %run-params) -> result<json, action-error>;
+}
+
+interface %database-cell {
+    use types.{json, action-error};
+
+    record %link-matching-params {
+        %apply: option<bool>,
+        %column-id: string,
+        %database-id: string,
+        %row-id: string,
+        %search: string,
+        %workspace-id: string,
+    }
+
+    /// Find the items an explicit row's relation cell can link to whose title matches search (the target database's rows, or Key's title search over the column's kinds), at most 200. With apply, add the ones not linked yet after the cell's links as one undoable step, mirrored into two-way partners; without, return them only.
+    /// Mutates.
+    %link-matching: func(params: %link-matching-params) -> result<json, action-error>;
 }
 
 interface %database-formula {
@@ -1557,6 +1625,16 @@ interface %library-bibliography {
     /// Mutates.
     %export: func(params: %export-params) -> result<json, action-error>;
 
+    record %export-text-params {
+        %format: string,
+        %options: option<json>,
+        %scope: option<json>,
+        %workspace-id: string,
+    }
+
+    /// Export a selection, a collection or the library (scope) in any export format (bibtex, biblatex, ris, csl-json …) with options, as text only. Nothing is written, so read-only clients can use it.
+    %export-text: func(params: %export-text-params) -> result<json, action-error>;
+
     record %history-params {
         %workspace-id: string,
     }
@@ -1836,6 +1914,27 @@ interface %library-cite {
 
     /// The installed citation styles and locales, the styles folder, the style and locale in use and the shipped data's state.
     %styles: func(params: %styles-params) -> result<json, action-error>;
+}
+
+interface %library-cleanup {
+    use types.{json, action-error};
+
+    record %apply-params {
+        %picks: json,
+        %workspace-id: string,
+    }
+
+    /// Apply the chosen field fixes (picks: source id and the fields to change, all when empty), worked out again by the store, as one undoable step.
+    /// Mutates.
+    %apply: func(params: %apply-params) -> result<json, action-error>;
+
+    record %list-params {
+        %ids: option<list<string>>,
+        %workspace-id: string,
+    }
+
+    /// Propose fixes for fields in the wrong shape (an issue holding the volume and year, labelled volumes, issues and pages, DOIs written as links, stray spaces in titles); ids limits it to those sources. Changes nothing.
+    %list: func(params: %list-params) -> result<json, action-error>;
 }
 
 interface %library-collection {
@@ -3069,7 +3168,7 @@ interface %library-scholarly {
         %workspace-id: string,
     }
 
-    /// Look up the scholarly metadata of an explicit resource (a DOI, a DOI link or a title) through the workspace's lookup cache; a stale answer shows at once and refreshes in the background.
+    /// Look up the scholarly metadata of an explicit resource (a DOI, a DOI link, an ISBN or a title) through the workspace's lookup cache; a stale answer shows at once and refreshes in the background. An ISBN is looked up in Open Library and its answer adds isbn, publisher, place and itemType.
     %lookup: func(params: %lookup-params) -> result<json, action-error>;
 }
 
@@ -3610,6 +3709,13 @@ interface %library-zotero {
     /// Mutates.
     %configure: func(params: %configure-params) -> result<json, action-error>;
 
+    record %conflicts-params {
+        %workspace-id: string,
+    }
+
+    /// The Zotero sync's open conflicts in this workspace, from Key's one list of sync conflicts (kernel.sync.conflicts): each with its id, what it concerns, and the choices that settle it (zotero, key; none when it can only be dismissed).
+    %conflicts: func(params: %conflicts-params) -> result<json, action-error>;
+
     /// While Zotero sync is on, ask each workspace that follows Zotero's database to sync (each reads zotero.sqlite again only when the file changed). Run by the plugin's scheduled `database` job every 30 seconds. Returns how many workspaces synced.
     /// Mutates.
     %database-sync-all: func() -> result<json, action-error>;
@@ -3714,6 +3820,32 @@ interface %library-zotero {
     /// The running Zotero import's stage and counts, or null.
     %progress: func(params: %progress-params) -> result<json, action-error>;
 
+    record %resolve-conflicts-params {
+        %choices: json,
+        %workspace-id: string,
+    }
+
+    /// Settle values changed in both Key and Zotero: for each, the Zotero item key, the value's name (as the conflict lists it) and the choice: zotero (take Zotero's value) or key (keep Key's and, while sending changes back, send it). The next sync applies them.
+    /// Mutates.
+    %resolve-conflicts: func(params: %resolve-conflicts-params) -> result<json, action-error>;
+
+    record %route-params {
+        %workspace-id: string,
+    }
+
+    /// Which route keeps this workspace in sync with Zotero: webApi, plugin or null.
+    %route: func(params: %route-params) -> result<json, action-error>;
+
+    record %settle-conflict-params {
+        %choice: json,
+        %id: string,
+        %workspace-id: string,
+    }
+
+    /// Settle one open Zotero sync conflict: zotero takes Zotero's value, key keeps Key's (and sends it while sending changes back), dismiss only clears it from the list. A sync runs at once to apply it.
+    /// Mutates.
+    %settle-conflict: func(params: %settle-conflict-params) -> result<json, action-error>;
+
     record %status-params {
         %workspace-id: string,
     }
@@ -3729,6 +3861,42 @@ interface %library-zotero {
     /// Import what changed in the Zotero database since the last run (cheap when nothing changed; force reads it all). Skipped while the Key Sync plugin keeps the library.
     /// Mutates.
     %sync: func(params: %sync-params) -> result<json, action-error>;
+}
+
+interface %library-zotero-web-api {
+    use types.{json, action-error};
+
+    record %configure-params {
+        %base-url: option<string>,
+        %library: option<json>,
+        %options: option<json>,
+        %paused: option<bool>,
+        %remove: option<bool>,
+        %user-i-d: option<s64>,
+        %username: option<string>,
+        %workspace-id: string,
+        %write-back: option<bool>,
+        %write-back-all: option<bool>,
+    }
+
+    /// Choose the Zotero Web API as this workspace's sync route (the Key Sync plugin's sync is turned off; items already linked stay linked by their Zotero keys) and change its settings: library, scope options, paused, sending changes back (writeBack, writeBackAll) or remove. What is left out stays as it is.
+    /// Mutates.
+    %configure: func(params: %configure-params) -> result<json, action-error>;
+
+    record %probe-params {
+        %base-url: option<string>,
+        %workspace-id: string,
+    }
+
+    /// Whether zotero.org accepts the API key Key keeps in its secret store, and the libraries it may read (your own and your groups), with whether it may write to each. The key itself is never sent or answered.
+    %probe: func(params: %probe-params) -> result<json, action-error>;
+
+    record %status-params {
+        %workspace-id: string,
+    }
+
+    /// The Web API sync: whether it is set up or paused, the library, the version read up to, waits zotero.org asked for, whether a key is set, and its last outcome.
+    %status: func(params: %status-params) -> result<json, action-error>;
 }
 
 interface %link {
@@ -4163,6 +4331,18 @@ interface %metadata-cited {
     %fill: func(params: %fill-params) -> result<json, action-error>;
 }
 
+interface %metadata-icons {
+    use types.{json, action-error};
+
+    record %sweep-params {
+        %workspace-id: string,
+    }
+
+    /// Forget this workspace's uses of site icons whose files are gone, mark the ones it shows as in use, and remove icons no workspace has used for 180 days from the shared icon store. Answers when to run again. Run by the scheduler.
+    /// Mutates.
+    %sweep: func(params: %sweep-params) -> result<json, action-error>;
+}
+
 interface %metadata-lookups {
     use types.{json, action-error};
 
@@ -4399,10 +4579,11 @@ interface %plugin-data {
 
     record %declare-params {
         %data: json,
+        %plugin: option<json>,
         %workspace-id: string,
     }
 
-    /// Record the plugin's data declaration (its manifest's data section: version, item fields, collections, indexes, queryable fields) and build its JSON-path indexes. The kernel calls it when the plugin is enabled; a dormant plugin's data is reattached. Runs as the calling plugin, which the kernel names; it is never a parameter.
+    /// Record the plugin's data declaration (its manifest's data section: version, item fields, collections, indexes, queryable fields) and build its JSON-path indexes. The kernel calls it when the plugin is enabled; a dormant plugin's data is reattached. A plugin calling it acts on its own data and leaves plugin out (the kernel names it). An API, MCP, CLI or agent client names the plugin; its grant must cover that plugin's namespace. Field and record data are the plugin's own JSON.
     /// Mutates.
     %declare: func(params: %declare-params) -> result<json, action-error>;
 
@@ -4447,10 +4628,11 @@ interface %plugin-data {
         %equals: json,
         %limit: option<s64>,
         %cursor: option<string>,
+        %plugin: option<json>,
         %workspace-id: string,
     }
 
-    /// Equality lookup on a declared index: a collection's, or the item fields' when collection is null; one value per indexed path (a prefix is allowed). Paged with cursor. Runs as the calling plugin, which the kernel names; it is never a parameter.
+    /// Equality lookup on a declared index: a collection's, or the item fields' when collection is null; one value per indexed path (a prefix is allowed). Paged with cursor. A plugin calling it acts on its own data and leaves plugin out (the kernel names it). An API, MCP, CLI or agent client names the plugin; its grant must cover that plugin's namespace. Field and record data are the plugin's own JSON.
     %query: func(params: %query-params) -> result<json, action-error>;
 
     record %sweep-params {
@@ -4477,10 +4659,11 @@ interface %plugin-data-cache {
 
     record %clear-params {
         %collection: option<string>,
+        %plugin: option<json>,
         %workspace-id: string,
     }
 
-    /// Drop the plugin's cache records (one collection's, or all); they are rebuildable. Returns how many. Runs as the calling plugin, which the kernel names; it is never a parameter.
+    /// Drop the plugin's cache records (one collection's, or all); they are rebuildable. Returns how many. A plugin calling it acts on its own data and leaves plugin out (the kernel names it). An API, MCP, CLI or agent client names the plugin; its grant must cover that plugin's namespace. Field and record data are the plugin's own JSON.
     /// Mutates.
     %clear: func(params: %clear-params) -> result<json, action-error>;
 }
@@ -4493,28 +4676,31 @@ interface %plugin-data-field {
         %field: string,
         %expected-revision: option<s64>,
         %undoable: option<bool>,
+        %plugin: option<json>,
         %workspace-id: string,
     }
 
-    /// Remove one of the plugin's fields from an item; false when it was not set. Runs as the calling plugin, which the kernel names; it is never a parameter.
+    /// Remove one of the plugin's fields from an item; false when it was not set. A plugin calling it acts on its own data and leaves plugin out (the kernel names it). An API, MCP, CLI or agent client names the plugin; its grant must cover that plugin's namespace. Field and record data are the plugin's own JSON.
     /// Mutates.
     %delete: func(params: %delete-params) -> result<json, action-error>;
 
     record %get-params {
         %item: json,
         %field: string,
+        %plugin: option<json>,
         %workspace-id: string,
     }
 
-    /// Read one of the plugin's fields on an item, upgraded to the plugin's current data version; null when unset. Runs as the calling plugin, which the kernel names; it is never a parameter.
+    /// Read one of the plugin's fields on an item, upgraded to the plugin's current data version; null when unset. A plugin calling it acts on its own data and leaves plugin out (the kernel names it). An API, MCP, CLI or agent client names the plugin; its grant must cover that plugin's namespace. Field and record data are the plugin's own JSON.
     %get: func(params: %get-params) -> result<json, action-error>;
 
     record %list-params {
         %item: json,
+        %plugin: option<json>,
         %workspace-id: string,
     }
 
-    /// Read all of the plugin's fields on an item. Runs as the calling plugin, which the kernel names; it is never a parameter.
+    /// Read all of the plugin's fields on an item. A plugin calling it acts on its own data and leaves plugin out (the kernel names it). An API, MCP, CLI or agent client names the plugin; its grant must cover that plugin's namespace. Field and record data are the plugin's own JSON.
     %list: func(params: %list-params) -> result<json, action-error>;
 
     record %set-params {
@@ -4523,20 +4709,22 @@ interface %plugin-data-field {
         %data: json,
         %expected-revision: option<s64>,
         %undoable: option<bool>,
+        %plugin: option<json>,
         %workspace-id: string,
     }
 
-    /// Set one of the plugin's declared fields on an item, checked against its schema. expectedRevision makes it optimistic (0: only when unset). undoable journals it as the user's edit. Returns the new revision. Runs as the calling plugin, which the kernel names; it is never a parameter.
+    /// Set one of the plugin's declared fields on an item, checked against its schema. expectedRevision makes it optimistic (0: only when unset). undoable journals it as the user's edit. Returns the new revision. A plugin calling it acts on its own data and leaves plugin out (the kernel names it). An API, MCP, CLI or agent client names the plugin; its grant must cover that plugin's namespace. Field and record data are the plugin's own JSON.
     /// Mutates.
     %set: func(params: %set-params) -> result<json, action-error>;
 
     record %set-many-params {
         %writes: json,
         %undoable: option<bool>,
+        %plugin: option<json>,
         %workspace-id: string,
     }
 
-    /// Set many fields in one transaction: writes are {item, field, data, expectedRevision?}. Returns the new revisions in order. Runs as the calling plugin, which the kernel names; it is never a parameter.
+    /// Set many fields in one transaction: writes are {item, field, data, expectedRevision?}. Returns the new revisions in order. A plugin calling it acts on its own data and leaves plugin out (the kernel names it). An API, MCP, CLI or agent client names the plugin; its grant must cover that plugin's namespace. Field and record data are the plugin's own JSON.
     /// Mutates.
     %set-many: func(params: %set-many-params) -> result<json, action-error>;
 }
@@ -4549,20 +4737,22 @@ interface %plugin-data-record {
         %id: string,
         %expected-revision: option<s64>,
         %undoable: option<bool>,
+        %plugin: option<json>,
         %workspace-id: string,
     }
 
-    /// Delete one record; false when it was absent. Runs as the calling plugin, which the kernel names; it is never a parameter.
+    /// Delete one record; false when it was absent. A plugin calling it acts on its own data and leaves plugin out (the kernel names it). An API, MCP, CLI or agent client names the plugin; its grant must cover that plugin's namespace. Field and record data are the plugin's own JSON.
     /// Mutates.
     %delete: func(params: %delete-params) -> result<json, action-error>;
 
     record %get-params {
         %collection: string,
         %id: string,
+        %plugin: option<json>,
         %workspace-id: string,
     }
 
-    /// Read one record of one of the plugin's collections, upgraded; null when absent. Runs as the calling plugin, which the kernel names; it is never a parameter.
+    /// Read one record of one of the plugin's collections, upgraded; null when absent. A plugin calling it acts on its own data and leaves plugin out (the kernel names it). An API, MCP, CLI or agent client names the plugin; its grant must cover that plugin's namespace. Field and record data are the plugin's own JSON.
     %get: func(params: %get-params) -> result<json, action-error>;
 
     record %list-params {
@@ -4570,10 +4760,11 @@ interface %plugin-data-record {
         %item-id: option<string>,
         %limit: option<s64>,
         %cursor: option<string>,
+        %plugin: option<json>,
         %workspace-id: string,
     }
 
-    /// A collection's records in id order (only one item's with itemId), paged with cursor. Runs as the calling plugin, which the kernel names; it is never a parameter.
+    /// A collection's records in id order (only one item's with itemId), paged with cursor. A plugin calling it acts on its own data and leaves plugin out (the kernel names it). An API, MCP, CLI or agent client names the plugin; its grant must cover that plugin's namespace. Field and record data are the plugin's own JSON.
     %list: func(params: %list-params) -> result<json, action-error>;
 
     record %put-params {
@@ -4583,20 +4774,22 @@ interface %plugin-data-record {
         %data: json,
         %expected-revision: option<s64>,
         %undoable: option<bool>,
+        %plugin: option<json>,
         %workspace-id: string,
     }
 
-    /// Save a record into a declared collection, checked against its schema; the id is made when absent, item is required for item-scope collections. Returns its id and revision. Runs as the calling plugin, which the kernel names; it is never a parameter.
+    /// Save a record into a declared collection, checked against its schema; the id is made when absent, item is required for item-scope collections. Returns its id and revision. A plugin calling it acts on its own data and leaves plugin out (the kernel names it). An API, MCP, CLI or agent client names the plugin; its grant must cover that plugin's namespace. Field and record data are the plugin's own JSON.
     /// Mutates.
     %put: func(params: %put-params) -> result<json, action-error>;
 
     record %put-many-params {
         %writes: json,
         %undoable: option<bool>,
+        %plugin: option<json>,
         %workspace-id: string,
     }
 
-    /// Save many records in one transaction: writes are {collection, id?, item?, data, expectedRevision?}. Runs as the calling plugin, which the kernel names; it is never a parameter.
+    /// Save many records in one transaction: writes are {collection, id?, item?, data, expectedRevision?}. A plugin calling it acts on its own data and leaves plugin out (the kernel names it). An API, MCP, CLI or agent client names the plugin; its grant must cover that plugin's namespace. Field and record data are the plugin's own JSON.
     /// Mutates.
     %put-many: func(params: %put-many-params) -> result<json, action-error>;
 }
@@ -7111,9 +7304,11 @@ world catalogue {
     import %api-clients;
     import %api-sessions;
     import %browser-bridge;
+    import %browser-bridge-pill;
     import %cli-install;
     import %database;
     import %database-auto-add;
+    import %database-cell;
     import %database-formula;
     import %feeds;
     import %feeds-environment;
@@ -7135,6 +7330,7 @@ world catalogue {
     import %library-canvas;
     import %library-citation-key;
     import %library-cite;
+    import %library-cleanup;
     import %library-collection;
     import %library-document;
     import %library-documents;
@@ -7175,6 +7371,7 @@ world catalogue {
     import %library-web;
     import %library-workspace;
     import %library-zotero;
+    import %library-zotero-web-api;
     import %link;
     import %literature-connector;
     import %literature-estimate;
@@ -7194,6 +7391,7 @@ world catalogue {
     import %metadata;
     import %metadata-citations-by-year;
     import %metadata-cited;
+    import %metadata-icons;
     import %metadata-lookups;
     import %metadata-metrics;
     import %metadata-person;
