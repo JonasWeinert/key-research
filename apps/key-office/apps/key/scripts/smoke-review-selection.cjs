@@ -214,7 +214,9 @@ const menuGeometry = () => {
         await page.keyboard.press("Escape");
         await page.locator(".ksm").waitFor({ state: "detached" });
         // A click on the mark opens the same menu for it.
-        const mark = await page.locator(".kx-rv-reader .pdfjs-host-mark.tone-notMet").first().boundingBox();
+        const markEl = page.locator(".kx-rv-reader .pdfjs-host-mark.tone-notMet").first();
+        await markEl.waitFor();
+        const mark = await markEl.boundingBox();
         await page.mouse.click(mark.x + mark.width / 2, mark.y + mark.height / 2);
         await page.locator(".ksm[data-mode=screen-mark]").waitFor();
         await page.locator(".ksm").getByRole("menuitem", { name: /Remove this mark/ }).waitFor();

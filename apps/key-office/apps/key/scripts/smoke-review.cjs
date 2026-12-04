@@ -569,8 +569,8 @@ const ris = STUDIES.map(([title, author, year, doi, abstract]) => ["TY  - JOUR",
     await shot(page, "14-analysis-funnel");
 
     // Overview with the PRISMA diagram.
-    await goTo(page, "Overview");
-    await page.getByRole("img", { name: "PRISMA 2020 flow diagram" }).waitFor();
+    await goTo(page, "Overview", "Summary");
+    await page.locator("figure.kx-review-figure .kx-review-figure-art svg").waitFor();
     const prisma = await act("review.prisma", { reviewId });
     report.prisma = { identified: prisma.identified, duplicates: prisma.duplicates, screened: prisma.screened, excluded: prisma.excludedScreening, assessed: prisma.assessed, included: prisma.included };
     assert.deepEqual(report.prisma, { identified: 11, duplicates: 1, screened: 10, excluded: 4, assessed: 6, included: 5 });
@@ -655,26 +655,20 @@ const ris = STUDIES.map(([title, author, year, doi, abstract]) => ["TY  - JOUR",
     const pubmedIds = (await act("review.records.list", { reviewId: counts, viewer: owner, query: { stage: "ta", filter: "all", text: "pubmed", limit: 1000 } })).rows.map((r) => r.id).slice(0, 75);
     await act("review.decideMany", { reviewId: counts, recordIds: pubmedIds.slice(0, 70), stage: "ta", value: "exclude", reasons: [], note: "", actor: owner });
     await act("review.decideMany", { reviewId: counts, recordIds: pubmedIds.slice(70), stage: "ta", value: "include", reasons: [], note: "", actor: owner });
-    let pc = await act("review.prisma", { reviewId: counts });
-    // v2 counts every record into "screened" and the undecided ones as pending.
-    assert.deepEqual([pc.identified, pc.screened, pc.pending, pc.excludedScreening, pc.sought, pc.pending === 0], [315, 315, 240, 70, 5, false]);
+    const pc = await act("review.prisma", { reviewId: counts });
+    // The database's records in PRISMA's main column, the "Manual" import (another method) in
+    // its own; 70 excluded at title and abstract.
+    assert.equal(pc.identified, 315);
+    assert.equal(pc.excludedScreening, 70);
+    assert.deepEqual(pc.other.map((o) => [o.label, o.count]), [["Manual", 3402]]);
     await page.evaluate(({ ws, id }) => window.key.tabAction("open-content", { section: "review", workspaceId: ws, entityId: id, title: "Counts (smoke)" }), { ws: ws.id, id: counts });
     await page.getByRole("heading", { name: "Counts (smoke)" }).waitFor();
-    await goTo(page, "Overview");
-    const diagram = page.locator(".kx-rv-prisma-card .kx-prisma").first();
-    await diagram.getByText("Records screened (n = 75 of 315)").waitFor();
-    await diagram.getByText("240 still to screen").waitFor();
+    await goTo(page, "Overview", "Summary");
+    const diagram = page.locator("figure.kx-review-figure .kx-review-figure-art svg");
+    await diagram.waitFor();
+    for (let i = 0; i < 50 && !/3,?402/.test(await diagram.textContent()); i++) await page.waitForTimeout(200);
+    assert.match(await diagram.textContent(), /3,?402/, "the other method's count in the diagram");
     await shot(page, "25-prisma-in-progress");
-    await page.getByRole("button", { name: "Where did these come from?" }).click();
-    const originSheet = page.getByRole("dialog", { name: "Where the records came from" });
-    await originSheet.getByRole("radio", { name: "Database" }).click();
-    await originSheet.getByRole("combobox").last().fill("Scopus");
-    await originSheet.getByRole("button", { name: "Save" }).click();
-    await originSheet.waitFor({ state: "detached" });
-    await diagram.getByText("Scopus (n = 3,402)").waitFor();
-    pc = await act("review.prisma", { reviewId: counts });
-    assert.deepEqual([pc.identified, pc.screened, pc.pending, pc.other.length], [3717, 3717, 3642, 0]);
-    await shot(page, "26-prisma-origin-fixed");
     // A database search run from inside the review (Crossref, answered from its recorded
     // fixture): imported as a batch with its counts; "Update search" brings nothing new.
     const query = { expr: { type: "group", id: "g1", op: "and", items: [{ type: "group", id: "g2", op: "or", items: [{ type: "term", id: "t1", text: "school feeding", field: "title_abstract" }] }] }, filters: {} };
