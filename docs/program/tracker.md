@@ -1202,6 +1202,22 @@ Open:
   - Old action names are hidden aliases for at least six months.
   - Agent sessions get their working folder as their only file grant and are listed in Settings › Local API.
 
+## Citation portability (`wave/citation-portability`)
+
+Un-parked 2026-12-04. Most of the plan was already on main; this branch checked it and filled the gaps.
+
+| Item | Status |
+|---|---|
+| Round-trip mode: Zotero, Mendeley, Word and EndNote citations edited as Key's, every save (autosave, Save, export) back in their format, untouched ones as they were, edited and new ones generated, the document's style driving Key's | done (2f957c04) |
+| Support levels: Zotero, Mendeley, Word full; EndNote partial (no RecNum for new ones); Citavi, Papers, Paperpile and others weak, with a notice | done (2f957c04) |
+| Banner with the format and "Switch to Key format" (`citations.useKeyFormat`) | done (5c47c252) |
+| Exports for Zotero, Word and plain text (`document.exportFor`, `doc.export {citations}`, the export menu) | done (2f957c04, 5c47c252) |
+| Corpus round-trip tests: synthetic DOCX corpus (Zotero fields, notes, bookmarks; Mendeley Desktop and Cite; EndNote inline and `w:fldData`; Word `CITATION` + `b:Sources`; Citavi, Papers, Paperpile, mixed, tracked), unchanged saves, one edit changes one citation | done (2f957c04, a626b0c1) |
+| Untouched saves compared with the original file itself, not only with a plain save: field codes, `w:fldData`, control tags, bookmarks, custom properties and custom XML byte for byte. Fixed what it found: EndNote's `w:fldData` citations were saved inline (now put back as they were unless edited), and Papers' and Citavi's codes got the engine's spacing (now as the file had them) | done (0e1fb283) |
+| PPTX: no manager has a citation form in PowerPoint files (documented in docs/office/host-protocol.md). Decks get the plain export (`doc.export {citations: plain}`, `document.exportFor` target plain, "PowerPoint Presentation with Plain Citations"); Zotero and Word targets are refused for decks | done (e6010249) |
+| Public reference page | done before (not redone) |
+| Check against real files from colleagues' Zotero, Mendeley, EndNote and Word (`KEY_DOCX_CITE_CORPUS`, ignored test) and in the real app | verify (needs the user's files) |
+
 ## Parked
 
 - Regression hardening, to add later (the user said current safeguards are enough for now):
@@ -1216,5 +1232,5 @@ Open:
 - Fonts beyond local and bundled files; remote assets in themes (never).
 - GitHub fork stripping of upstream apps (keep the full upstream; vendor only audited files).
 - Zotero two-way sync plugin, EndNote, .bib and the reference-manager plan (memory `reference-manager-sync-plan`).
-- Citation portability plan (memory `citation-portability-plan`).
+- Citation portability plan (memory `citation-portability-plan`): un-parked 2026-12-04, see "Citation portability" above.
 - Phone passkey (memory `phone-passkey-set-aside`).
