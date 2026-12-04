@@ -3,7 +3,7 @@
 // opened in a table and scrolled 200 steps of 500 px. Prints frame times; --profile also
 // prints the renderer's hottest functions during the scroll (CDP CPU profile).
 //
-//   node scripts/perf-database-scroll.cjs [--rows 3000] [--profile] [--hosts dir]
+//   node scripts/perf-database-scroll.cjs [--rows 3000] [--step 500] [--profile] [--trace file.cjs] [--hosts dir]
 //
 // Budget: p95 frame ≤ 50 ms (the suite's), aiming at 60 fps.
 const { mkdtemp, rm } = require("node:fs/promises");
@@ -100,7 +100,7 @@ function pickHosts() {
     await metricsCdp.send("Performance.enable");
     const metrics = async () => Object.fromEntries((await metricsCdp.send("Performance.getMetrics")).metrics.map((m) => [m.name, m.value]));
     const before = await metrics();
-    const scroll = await scrollProbe(shell, "[data-e2e-scroller]", { steps: 200, stepPx: 500 });
+    const scroll = await scrollProbe(shell, "[data-e2e-scroller]", { steps: 200, stepPx: Number(opt("--step", 500)) });
     const after = await metrics();
     // Where the forward scroll's time went (ms): script, style, layout, and the counts.
     scroll.costMs = Object.fromEntries(["ScriptDuration", "RecalcStyleDuration", "LayoutDuration", "TaskDuration"].map((k) => [k, Math.round((after[k] - before[k]) * 1000)]));
