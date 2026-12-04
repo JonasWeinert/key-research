@@ -284,6 +284,9 @@ export class PdfJsTileController {
   private peakResidentBytes = 0;
   private peakResidentTiles = 0;
   private fallbackBytes = 0;
+  /** What the reader drew and threw away, and how often what the view wanted was already
+   *  drawn (cacheMetrics; the headless reader benchmark reads them). */
+  private readonly counters = { tilesStarted: 0, tilesCancelled: 0, tilesDiscarded: 0, visibleHits: 0, visibleMisses: 0, fallbacksStarted: 0, fallbacksCancelled: 0 };
   private currentVisiblePages = new Set<number>();
   private scrollFrame = 0;
   private resizeFrame = 0;
@@ -831,6 +834,8 @@ export class PdfJsTileController {
       fallbackBytes: this.fallbackBytes,
       fallbackBudgetBytes: MAX_FALLBACK_BYTES,
       suspended: this.suspended,
+      thumbnails: this.thumbnails.size,
+      ...this.counters,
     };
   }
 
@@ -1090,6 +1095,7 @@ export class PdfJsTileController {
   private replaceDemand() {
     if (this.destroyed || this.suspended || this.pages.length === 0) return;
     // Low-resolution backings are background work. If the user moves, tiles win.
+    this.counters.fallbacksCancelled += this.fallbackTasks.size;
     for (const task of this.fallbackTasks.values()) task.cancel();
     this.revision += 1;
     const revision = this.revision;
@@ -1186,6 +1192,7 @@ export class PdfJsTileController {
     for (const [key, pending] of this.pending) {
       if (!this.desiredAll.has(key)) {
         pending.task.cancel();
+        this.counters.tilesCancelled += 1;
         this.pending.delete(key);
       }
     }
@@ -1193,6 +1200,10 @@ export class PdfJsTileController {
     for (const spec of specs) {
       const cached = this.cache.get(spec.key);
       if (cached) cached.lastUsed = now;
+      if (spec.visible) {
+        if (cached) this.counters.visibleHits += 1;
+        else this.counters.visibleMisses += 1;
+      }
     }
     this.queue = specs.filter(spec => !this.cache.has(spec.key) && !this.pending.has(spec.key));
     this.evict();
@@ -1257,6 +1268,7 @@ export class PdfJsTileController {
       background: '#ffffff',
     });
     this.pending.set(spec.key, { task, revision });
+    this.counters.tilesStarted += 1;
     this.scheduler.begin();
     try {
       await task.promise;
@@ -1266,6 +1278,7 @@ export class PdfJsTileController {
         !this.desiredAll.has(spec.key) ||
         this.pending.get(spec.key)?.revision !== revision
       ) {
+        this.counters.tilesDiscarded += 1;
         canvas.width = 0;
         canvas.height = 0;
         return;
@@ -1357,6 +1370,7 @@ export class PdfJsTileController {
   }
 
   private cancelPending() {
+    this.counters.tilesCancelled += this.pending.size;
     for (const pending of this.pending.values()) pending.task.cancel();
     this.pending.clear();
     this.queue = [];
@@ -1396,6 +1410,7 @@ export class PdfJsTileController {
         background: '#ffffff',
       });
       this.fallbackTasks.set(pageIndex, task);
+      this.counters.fallbacksStarted += 1;
       await task.promise;
       if (this.destroyed || this.suspended || page.fallbackCanvas) {
         canvas.width = 0;
