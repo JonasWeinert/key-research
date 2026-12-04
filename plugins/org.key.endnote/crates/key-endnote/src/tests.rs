@@ -381,6 +381,35 @@ fn finds_libraries_as_files_and_packages() {
 }
 
 #[test]
+fn a_library_whose_enl_is_the_database_syncs_added_changed_and_deleted_records() {
+    // EndNote 20 and later: the .enl is SQLite with the refs schema; here without sdb.eni.
+    let dir = tempfile::tempdir().unwrap();
+    let enl = dir.path().join("Twenty.enl");
+    std::fs::create_dir_all(dir.path().join("Twenty.Data/PDF")).unwrap();
+    let db = Connection::open(&enl).unwrap();
+    db.execute_batch(SCHEMA).unwrap();
+    let (_ws, store) = workspace();
+    let first = import(&store, &enl, &ImportOptions::default()).unwrap();
+    assert_eq!(first.added, 3);
+    // Sync needs the stamp to change and settle; force the pass as a "Sync now" does.
+    let sync_now = |store: &Store| run(store, &enl, &ImportOptions::default(), Mode::Sync, &|_| {}).unwrap();
+    db.execute_batch(
+        "UPDATE refs SET title = 'A Book, Second Edition' WHERE id = 2;
+         DELETE FROM refs WHERE id = 3;
+         INSERT INTO refs(id, title, year, added_to_library) VALUES (9, 'Added in EndNote', '2025', 1700000900);",
+    )
+    .unwrap();
+    let report = sync_now(&store);
+    assert_eq!((report.added, report.updated, report.trashed), (1, 1, 1), "{report:?}");
+    assert_eq!(source(&store, 2).fields["title"], "A Book, Second Edition");
+    assert!(source(&store, 3).trashed_at.is_some());
+    assert_eq!(source(&store, 9).fields["title"], "Added in EndNote");
+    // Nothing more changed: the next pass leaves Key alone.
+    let quiet = sync_now(&store);
+    assert_eq!((quiet.added, quiet.updated, quiet.trashed), (0, 0, 0));
+}
+
+#[test]
 fn maps_types_names_and_identifiers() {
     let fields = |pairs: &[(&str, &str)]| -> Vec<(String, String)> { pairs.iter().map(|(n, v)| (n.to_string(), v.to_string())).collect() };
     let chapter = map_record(
