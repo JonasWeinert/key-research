@@ -1869,7 +1869,13 @@ impl Host {
                 library_source(HostState(&self.legacy), arg(args, "hash")?)?.0,
             )),
             "scholarly_lookup_resource" => {
-                json_output(scholarly_lookup_resource(HostState(&self.legacy), arg(args, "resource")?).await?)
+                let resource: String = arg(args, "resource")?;
+                // A book: looked up by its ISBN in Open Library (add by identifier's path).
+                if let Some(isbn) = web_search::identifiers::isbn_resource(&resource) {
+                    scholarly_resolver::lookups_allowed()?;
+                    return tokio::task::block_in_place(|| web_search::identifiers::lookup_isbn(&self.web, &isbn)).map(Output::Json);
+                }
+                json_output(scholarly_lookup_resource(HostState(&self.legacy), resource).await?)
             }
             "disposable_text_page" => json_output(
                 disposable_text_page(

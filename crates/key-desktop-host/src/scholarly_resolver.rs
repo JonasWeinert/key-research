@@ -185,10 +185,15 @@ static LOOKUPS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::n
 pub fn set_lookups(on: bool) {
     LOOKUPS.store(on, std::sync::atomic::Ordering::SeqCst);
 }
-fn fetch(resource: &str, interactive: bool) -> Result<Value, String> {
+/// Lookups are refused while Metadata is turned off.
+pub(super) fn lookups_allowed() -> Result<(), String> {
     if !LOOKUPS.load(std::sync::atomic::Ordering::SeqCst) {
         return Err("Metadata is turned off in Settings › Plugins".into());
     }
+    Ok(())
+}
+fn fetch(resource: &str, interactive: bool) -> Result<Value, String> {
+    lookups_allowed()?;
     let (fetcher, events) = ScholarlyFetcher::new();
     let mut session = ScholarlySession::default();
     fetcher.begin_document(1);

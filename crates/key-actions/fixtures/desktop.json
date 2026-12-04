@@ -2813,7 +2813,7 @@
     {
       "name": "library.scholarly.lookup",
       "title": "Look up a work's metadata",
-      "description": "Look up the scholarly metadata of an explicit resource (a DOI, a DOI link or a title) through the workspace's lookup cache; a stale answer shows at once and refreshes in the background.",
+      "description": "Look up the scholarly metadata of an explicit resource (a DOI, a DOI link, an ISBN or a title) through the workspace's lookup cache; a stale answer shows at once and refreshes in the background. An ISBN is looked up in Open Library and its answer adds isbn, publisher, place and itemType.",
       "kinds": [
         "library"
       ],
