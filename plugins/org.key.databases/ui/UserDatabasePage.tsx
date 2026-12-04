@@ -124,6 +124,7 @@ export default function UserDatabasePage(
     } | null
   >(null);
   const page = useRef<HTMLElement>(null);
+  const indexedRows = useRef(new WeakMap<DatabaseRow, DatabaseRow & { index: number; refs: ResolvedDatabaseRef[] }>());
   const focus = useRef<CellPosition | null>(null);
   const lastInserted = useRef<string | undefined>(undefined);
   const handledReveal = useRef<string | undefined>(undefined);
@@ -934,7 +935,13 @@ export default function UserDatabasePage(
               renderGroup: (group) => groupLabel(group.value, client?.groupRefs),
               rowAt: (index) => {
                 const result = client?.rowAt(index);
-                return result ? { ...result.row, index, refs: result.refs } : undefined;
+                if (!result) return undefined;
+                // The same row object while nothing about it changed: rows are memoised.
+                const cached = indexedRows.current.get(result.row);
+                if (cached && cached.index === index && cached.refs === result.refs) return cached;
+                const value = { ...result.row, index, refs: result.refs };
+                indexedRows.current.set(result.row, value);
+                return value;
               },
             }}
             rowId={(row) => row.id}

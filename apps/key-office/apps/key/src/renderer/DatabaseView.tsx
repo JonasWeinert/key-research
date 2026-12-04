@@ -14,6 +14,7 @@ import { OverflowItem, OverflowToolbar } from "@key/design-system/overflow";
 import { useTokenPx } from "./theme/token-px";
 import {
   forwardRef,
+  memo,
   useCallback,
   useEffect,
   useImperativeHandle,
@@ -629,6 +630,13 @@ function DatabaseViewInner<T>(
     ...rowAttrs?.(row),
   });
 
+  // Table rows are memoised (scrolling redraws only the rows that came into view); their
+  // handlers reach the latest props through this ref.
+  const latestRow = useRef<RowHandlers<T>>(null as unknown as RowHandlers<T>);
+  latestRow.current = { onPointer, onOpen, onDragStart, onDragEnd, onDrop, onRowDragOver, onRowContextMenu, keyboardRow };
+  const template = gridTemplate(visible, !!tableHeaderEnd);
+  const rowFlags = { draggable: !!onDragStart && !dragHandleOnly, drag: !!onDragStart, dragEnd: !!onDragEnd, drop: !!onDrop, menu: !!onRowContextMenu };
+
   return (
     <div
       className={className}
@@ -708,24 +716,19 @@ function DatabaseViewInner<T>(
                 ? <div key={rowId(row)} className="kx-table-row key-db-list-row" {...rowProps(row, navigationIndex)} style={{ transform: `translateY(${item.start}px)`, height: listRowHeight }}>{renderListRow(row, item.start, { selected: isSelected(row), focused: isFocused(row) })}</div>
                 : <ListSlot key={rowId(row)}>{renderListRow(row, item.start, { selected: isSelected(row), focused: isFocused(row) })}</ListSlot>;
               return (
-                <div
+                <TableRow<T>
                   key={rowId(row)}
-                  className="kx-table-row"
-                  {...rowProps(row, navigationIndex)}
-                  style={{ transform: `translateY(${item.start}px)`, gridTemplateColumns: gridTemplate(visible, !!tableHeaderEnd) }}
-                >
-                  {visible.map((r) => (
-                    <span
-                      key={r.column.id}
-                      className={`kx-db-cell${r.column.numeric ? " kx-cell-number" : ""}`}
-                      data-pinned={r.pinned || undefined}
-                      data-column={r.column.id}
-                      style={r.pinned ? { left: pinnedLeft(visible, r) } : undefined}
-                    >
-                      {r.column.render(row)}
-                    </span>
-                  ))}
-                </div>
+                  row={row}
+                  navigationIndex={navigationIndex}
+                  start={item.start}
+                  selected={isSelected(row)}
+                  focused={isFocused(row)}
+                  attrs={rowAttrs?.(row)}
+                  visible={visible}
+                  template={template}
+                  flags={rowFlags}
+                  latest={latestRow}
+                />
               );
             })}
           </div>
@@ -737,6 +740,74 @@ function DatabaseViewInner<T>(
 }
 
 const ListSlot = ({ children }: { children: ReactNode }) => <>{children}</>;
+
+interface RowHandlers<T> {
+  onPointer: (row: T, event: React.MouseEvent) => void;
+  onOpen: (row: T) => void;
+  onDragStart?: (row: T, event: React.DragEvent) => void;
+  onDragEnd?: () => void;
+  onDrop?: (row: T, event: React.DragEvent) => void;
+  onRowDragOver?: (row: T, event: React.DragEvent) => void;
+  onRowContextMenu?: (row: T, event: React.MouseEvent) => void;
+  keyboardRow: React.MutableRefObject<number>;
+}
+interface TableRowProps<T> {
+  row: T;
+  navigationIndex: number;
+  start: number;
+  selected: boolean;
+  focused: boolean;
+  attrs?: Record<string, string | undefined>;
+  visible: ResolvedColumn<DatabaseColumn<T>>[];
+  template: string;
+  flags: { draggable: boolean; drag: boolean; dragEnd: boolean; drop: boolean; menu: boolean };
+  latest: React.MutableRefObject<RowHandlers<T>>;
+}
+const sameAttrs = (a?: Record<string, string | undefined>, b?: Record<string, string | undefined>) => {
+  if (a === b) return true;
+  const ka = Object.keys(a ?? {}), kb = Object.keys(b ?? {});
+  return ka.length === kb.length && ka.every((k) => a?.[k] === b?.[k]);
+};
+/** One table row. It redraws only when its row, place, state or columns change, so a scroll
+ *  frame draws just the rows that came into view. */
+const TableRow = memo(function TableRow<T>({ row, navigationIndex, start, selected, focused, attrs, visible, template, flags, latest }: TableRowProps<T>) {
+  const on = () => latest.current;
+  return (
+    <div
+      className="kx-table-row"
+      data-navigation-index={navigationIndex}
+      role="option"
+      aria-selected={selected}
+      data-focused={focused}
+      onMouseDown={(e) => { on().keyboardRow.current = navigationIndex; on().onPointer(row, e); }}
+      onDoubleClick={() => on().onOpen(row)}
+      draggable={flags.draggable}
+      onContextMenu={flags.menu ? (e) => on().onRowContextMenu?.(row, e) : undefined}
+      onDragStart={flags.drag ? (e) => on().onDragStart?.(row, e) : undefined}
+      onDragEnd={flags.dragEnd ? () => on().onDragEnd?.() : undefined}
+      onDragOver={flags.drop ? (e) => { e.preventDefault(); on().onRowDragOver?.(row, e); } : undefined}
+      onDrop={flags.drop ? (e) => on().onDrop?.(row, e) : undefined}
+      {...attrs}
+      style={{ transform: `translateY(${start}px)`, gridTemplateColumns: template }}
+    >
+      {visible.map((r) => (
+        <span
+          key={r.column.id}
+          className={`kx-db-cell${r.column.numeric ? " kx-cell-number" : ""}`}
+          data-pinned={r.pinned || undefined}
+          data-column={r.column.id}
+          style={r.pinned ? { left: pinnedLeft(visible, r) } : undefined}
+        >
+          {r.column.render(row)}
+        </span>
+      ))}
+    </div>
+  );
+}, (a, b) =>
+  a.row === b.row && a.navigationIndex === b.navigationIndex && a.start === b.start && a.selected === b.selected && a.focused === b.focused &&
+  a.visible === b.visible && a.template === b.template && a.latest === b.latest && sameAttrs(a.attrs, b.attrs) &&
+  a.flags.draggable === b.flags.draggable && a.flags.drag === b.flags.drag && a.flags.dragEnd === b.flags.dragEnd && a.flags.drop === b.flags.drop && a.flags.menu === b.flags.menu,
+) as <T>(props: TableRowProps<T>) => ReactNode;
 
 export const DatabaseView = forwardRef(DatabaseViewInner) as <T>(
   props: Props<T> & { ref?: React.Ref<DatabaseViewHandle> },

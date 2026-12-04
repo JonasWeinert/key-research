@@ -1,5 +1,5 @@
 import { toast } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
-import { Button, Checkbox, Input } from "@key/design-system";
+import { Button, Input, ListCheckbox } from "@key/design-system";
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useAnchoredOverlay } from "@key/design-system/anchored";
 import { createPortal } from "react-dom";
@@ -188,7 +188,7 @@ export function DatabaseCell({ column, row, position, onSelect, onMove, onCommit
     <Input ref={input as React.RefObject<HTMLInputElement>} aria-label={`Edit ${column.name}`} value={draft} onChange={event => setDraft(event.target.value)} onBlur={event => { if (!event.currentTarget.parentElement?.contains(event.relatedTarget)) save(undefined, false); }} />
   </span>;
   const body = column.type === "checkbox" ? <span tabIndex={0} role="gridcell" className="key-db-checkbox-cell" data-db-row={position.row} data-db-column={position.column} onFocus={onSelect} onKeyDown={key}>
-    <Checkbox label={`${column.name}: ${value ? "Checked" : "Unchecked"}`} checked={!!value} disabled={!editable} tabIndex={-1} onChange={checked => void onCommit(checked).catch(() => toast("Could not save this cell. Try again."))} />
+    <ListCheckbox label={`${column.name}: ${value ? "Checked" : "Unchecked"}`} checked={!!value} disabled={!editable} tabIndex={-1} onChange={checked => void onCommit(checked).catch(() => toast("Could not save this cell. Try again."))} />
   </span> : column.type === "url" && safeDatabaseUrl(value) ? <span ref={relation} tabIndex={0} role="gridcell" className="key-db-url-cell" data-db-row={position.row} data-db-column={position.column} onFocus={onSelect} onKeyDown={key} onDoubleClick={event => { event.stopPropagation(); begin(); }}>
     <a href={safeDatabaseUrl(value)!} target="_blank" rel="noopener noreferrer" onMouseDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}>{String(value)} <Icon name="external" size={11} /></a>
     {editable && <Button type="button" aria-label={`Edit ${column.name}`} onMouseDown={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); begin(); }}><Icon name="pen" size={11} /></Button>}

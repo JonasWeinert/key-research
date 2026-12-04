@@ -329,15 +329,19 @@ export class DatabaseClient {
     if (ranges.some(({ offset, count }) => !Number.isSafeInteger(offset) || offset < 0 || !Number.isSafeInteger(count) || count < 0)) throw new Error("Invalid database range");
     this.priority = priority;
     const key = JSON.stringify(view);
-    if (key !== this.viewKey) {
+    const changedView = key !== this.viewKey;
+    if (changedView) {
       this.view = structuredClone(view);
       this.viewKey = key;
       this.invalidate();
     }
+    const resident = this.windows.size;
     this.viewports = ranges.map(range => ({ ...range }));
     this.updateDesired();
     this.fetchDesired();
-    this.notify();
+    // Scrolling moves the viewport every frame: views redraw only when what they show changed
+    // (another view, or windows let go); arriving windows notify on their own.
+    if (changedView || this.windows.size !== resident) this.notify();
   }
   private invalidate() { this.epoch++; this.windows.clear(); this.cacheRevision = undefined; this.discardStaleOnRefresh = false; this.staleWindows.clear(); this.inFlight.clear(); this.windowTotal = undefined; this.windowGroups = []; this.changedProjection(); }
   refresh() {

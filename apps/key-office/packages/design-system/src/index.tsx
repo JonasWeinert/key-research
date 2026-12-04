@@ -238,7 +238,7 @@ export function Disclosure({
     </section>
   );
 }
-export { Checkbox } from "./Checkbox";
+export { Checkbox, ListCheckbox } from "./Checkbox";
 
 /* Layout primitives (docs/design/ui-standards.md). They carry the spacing, row and header rules so
    views stop re-deriving them: a list whose hovered or selected row is a full-bleed band, a

@@ -56,6 +56,18 @@ export function useLinkOpener(invoke: Invoke, workspaceId: string) {
 }
 
 /** Compact chips for linked items, each with its type icon. */
+/** The resolved ends by key, built once per window's list (a table shows many chips of one list). */
+const endIndexes = new WeakMap<ResolvedDatabaseRef[], Map<string, ResolvedDatabaseRef>>();
+function endsByKey(ends: ResolvedDatabaseRef[]) {
+  let index = endIndexes.get(ends);
+  if (!index) {
+    index = new Map();
+    for (const end of ends) { const key = refKey(end); if (!index.has(key)) index.set(key, end); }
+    endIndexes.set(ends, index);
+  }
+  return index;
+}
+
 export function LinkChips({ refs, ends, invoke, workspaceId, more = 0, onMore, max = 8 }: {
   refs: DatabaseRef[]; ends: ResolvedDatabaseRef[]; invoke: Invoke; workspaceId: string; more?: number; onMore?: () => void; max?: number;
 }) {
@@ -63,7 +75,7 @@ export function LinkChips({ refs, ends, invoke, workspaceId, more = 0, onMore, m
   const extra = more + Math.max(0, refs.length - max);
   return <span className="key-db-link-chips">
     {refs.slice(0, max).map((ref, index) => {
-      const end = ends.find(item => sameRef(item, ref));
+      const end = endsByKey(ends).get(refKey(ref));
       const label = labelOfRef(ref, end);
       const broken = end?.exists === false;
       const openable = ITEM_KINDS.includes(ref.kind as ItemKind) || ref.kind === "collection";
