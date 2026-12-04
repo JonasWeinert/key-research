@@ -7056,7 +7056,7 @@ interface %search-index {
         %workspace-id: string,
     }
 
-    /// Pause, resume, retry failed work or queue explicit sources for retry/reindex using the existing indexer.
+    /// Pause, resume, retry failed work or queue explicit sources for retry/reindex using the existing indexer. `warm` starts the search model when it is not running (a search field got focus), so the next query has vectors.
     /// Mutates.
     %control: func(params: %control-params) -> result<json, action-error>;
 

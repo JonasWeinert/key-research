@@ -31153,7 +31153,7 @@
       "contexts": [
         "workspace"
       ],
-      "description": "Pause, resume, retry failed work or queue explicit sources for retry/reindex using the existing indexer.",
+      "description": "Pause, resume, retry failed work or queue explicit sources for retry/reindex using the existing indexer. `warm` starts the search model when it is not running (a search field got focus), so the next query has vectors.",
       "destructive": false,
       "kinds": [
         "library"
@@ -31169,7 +31169,8 @@
               "resume",
               "retry_failed",
               "retry",
-              "reindex"
+              "reindex",
+              "warm"
             ],
             "type": "string"
           },
@@ -50753,6 +50754,7 @@
       "name": "agent.catalog",
       "title": "List agent models and commands",
       "description": "The models and slash commands the agent's own tool offers, asked of it.",
+      "mutates": false,
       "personOnly": true,
       "scope": "app",
       "params": {

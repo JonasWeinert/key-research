@@ -729,22 +729,36 @@ impl Indexer {
         match embedder.embed_query_within(text, key_embed::QUERY_TIMEOUT) {
             Ok(vector) => Some(vector),
             Err(_) => {
-                // The server may have gone (it exits with the host that started it): bring it
-                // back on a thread of its own, once.
-                if !self.reconnecting.swap(true, Ordering::SeqCst) {
-                    let flag = self.reconnecting.clone();
-                    let spawned = thread::Builder::new().name("key-search-model".into()).spawn(move || {
-                        if let Err(error) = embedder.reconnect() {
-                            eprintln!("Key search model: {error}");
-                        }
-                        flag.store(false, Ordering::SeqCst);
-                    });
-                    if spawned.is_err() {
-                        self.reconnecting.store(false, Ordering::SeqCst);
-                    }
-                }
+                // The server may have gone (it exits with the host that started it, and stops
+                // after `key_embed::SEARCH_IDLE` unused): bring it back.
+                self.reconnect(embedder);
                 None
             }
+        }
+    }
+
+    /// Brings the shared server back on a thread of its own, once at a time.
+    fn reconnect(&self, embedder: Arc<Embedder>) {
+        if self.reconnecting.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        let flag = self.reconnecting.clone();
+        let spawned = thread::Builder::new().name("key-search-model".into()).spawn(move || {
+            if let Err(error) = embedder.reconnect() {
+                eprintln!("Key search model: {error}");
+            }
+            flag.store(false, Ordering::SeqCst);
+        });
+        if spawned.is_err() {
+            self.reconnecting.store(false, Ordering::SeqCst);
+        }
+    }
+
+    /// A search field got focus: the search model starts now (if it is not running), so the
+    /// query typed next has vectors. Never waits; keyword results do not need it.
+    pub fn warm_search_model(&self) {
+        if let Some(embedder) = self.embedder() {
+            self.reconnect(embedder);
         }
     }
 
@@ -764,10 +778,8 @@ impl Indexer {
     }
 
     fn run(self, pdf: Arc<dyn PdfText>) {
-        // A model already on disk starts now, so the first search does not wait for it.
-        if self.embeddings.load(Ordering::SeqCst) && self.models.is_ready() {
-            let _ = self.embedder();
-        }
+        // The search model is not started here: a host may run only for a background sync. A
+        // search field's focus (`warm_search_model`), a query or vector work starts it.
         // The app comes up first: bulk indexing starts a few seconds after it, unless the
         // person opens or selects something that is not indexed yet.
         let delay = start_delay();
@@ -822,9 +834,11 @@ impl Indexer {
                     if let Ok(mut live) = self.live.lock() {
                         *live = Live::default();
                     }
-                    // The bulk embedding server goes once it has been idle a minute.
+                    // The bulk embedding server goes once it has been idle a minute, the shared
+                    // search server after `SEARCH_IDLE` without queries or work from any host.
                     if let Some(embedder) = self.embedder.get() {
                         embedder.stop_bulk_server_if_idle(Duration::from_secs(60));
+                        embedder.stop_server_if_idle(key_embed::SEARCH_IDLE);
                     }
                     // Idle: older PDFs are identified in the background, one at a time with
                     // a pause between, so anything new or wanted goes first.
@@ -833,7 +847,10 @@ impl Indexer {
                         continue;
                     }
                 }
-                self.wait(self.idle_wait(Duration::from_secs(if in_flight.is_empty() { 60 } else { 2 })));
+                // While a model server of this host runs, the round comes back sooner, so the
+                // server stops close to its idle time rather than up to a minute after.
+                let serving = self.embedder.get().is_some_and(|e| e.has_bulk_server() || e.has_own_server());
+                self.wait(self.idle_wait(Duration::from_secs(if !in_flight.is_empty() { 2 } else if serving { 15 } else { 60 })));
                 continue;
             };
             self.busy.store(true, Ordering::SeqCst);

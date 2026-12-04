@@ -155,6 +155,8 @@ impl Search {
                 match action.as_str() {
                     "pause" => self.indexer.set_paused(true),
                     "resume" => self.indexer.set_paused(false),
+                    // A search field got focus: the search model starts if it is not running.
+                    "warm" => self.indexer.warm_search_model(),
                     "retry_failed" => {
                         let count = self.store.retry_failed()?;
                         self.indexer.wake();

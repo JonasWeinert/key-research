@@ -194,7 +194,7 @@ export interface LibraryActionContract {
   "workspace.uiState.set": [{ key: string; value: unknown }, boolean];
   "search.index.status": [Empty, LibraryStatus];
   "library.status.get": [Empty, LibraryStatus];
-  "search.index.control": [{ action: "pause" | "resume" | "retry_failed" | "retry" | "reindex"; ids?: string[] | null }, boolean | number];
+  "search.index.control": [{ action: "pause" | "resume" | "retry_failed" | "retry" | "reindex" | "warm"; ids?: string[] | null }, boolean | number];
   "search.index.prioritize": [Ids & { reason: "visible" | "selected" | "opened" }, boolean];
   // Item 15: canvases and source details.
   "library.canvas.list": [Empty, CanvasSummary[]];

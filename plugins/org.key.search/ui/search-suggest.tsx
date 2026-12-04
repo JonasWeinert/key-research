@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { IconName } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { Highlight, prefixPattern } from "./search-highlight";
 import { FilterBuilder, FilterBuilderButton, fieldNamed, fieldsStarting, parseQuery, useFilterFields, type DetectedKind, type Detection, type FilterField } from "./deps";
+import { libraryAction } from "../../../apps/key-office/apps/key/src/renderer/actions-library";
 import SearchField, { FIELD, filterKey, provideSearchField, storeFilters, tokenScope, type SearchFieldItem, type SearchFieldSource, type SearchFieldSuggestArgs, type SearchFilter } from "../../../apps/key-office/apps/key/src/renderer/search-field";
 
 export default SearchField;
@@ -30,6 +31,21 @@ const CONTAINS: [string, string][] = [
   ["fulltext", "Full text contains"],
 ];
 
+/** When each workspace's search model was last asked to start (a focused field asks at most
+ *  every 30 s; the host does nothing when it runs). */
+const warmed = new Map<string, number>();
+/** A search field got focus: the workspace's search model starts now if it stopped while
+ *  unused (key-embed's SEARCH_IDLE), so the query typed next has vectors. Keyword results
+ *  never wait for it. */
+export function warmSearchModel(workspaceId: string, now = Date.now()): boolean {
+  if (!workspaceId || now - (warmed.get(workspaceId) ?? -Infinity) < 30_000) return false;
+  warmed.set(workspaceId, now);
+  void Promise.resolve()
+    .then(() => libraryAction("search.index.control", { workspaceId, action: "warm" }))
+    .catch(() => {});
+  return true;
+}
+
 function useLibrarySuggestions({ invoke, workspaceId, view, text, onText, filters, inputRef, menu, onKinds, onAddIdentifier }: SearchFieldSuggestArgs) {
   const fields = useFilterFields(invoke, workspaceId);
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
@@ -37,6 +53,16 @@ function useLibrarySuggestions({ invoke, workspaceId, view, text, onText, filter
   // A newer keystroke's lookup replaces this box's older one still waiting for the host.
   const supersede = useRef(`suggest:${Math.random().toString(36).slice(2)}`);
   const typed = text.trim();
+
+  // Focus starts the search model (it stops after a few minutes unused).
+  useEffect(() => {
+    const input = inputRef.current;
+    if (!input) return;
+    const focused = () => warmSearchModel(workspaceId);
+    if (document.activeElement === input) focused();
+    input.addEventListener("focus", focused);
+    return () => input.removeEventListener("focus", focused);
+  }, [inputRef, workspaceId]);
 
   // The host's reading of the query (identifiers, years, citations, kinds, the workspace's
   // tag and collection names). A short debounce: it answers in a millisecond or two.

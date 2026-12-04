@@ -244,7 +244,7 @@
       {
         "name": "search.index.control",
         "title": "Control library indexing",
-        "description": "Pause, resume, retry failed work or queue explicit sources for retry/reindex using the existing indexer.",
+        "description": "Pause, resume, retry failed work or queue explicit sources for retry/reindex using the existing indexer. `warm` starts the search model when it is not running (a search field got focus), so the next query has vectors.",
         "mutates": true,
         "params": {
           "additionalProperties": false,
@@ -255,7 +255,8 @@
                 "resume",
                 "retry_failed",
                 "retry",
-                "reindex"
+                "reindex",
+                "warm"
               ],
               "type": "string"
             },

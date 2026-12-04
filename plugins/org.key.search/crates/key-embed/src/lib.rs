@@ -30,6 +30,12 @@ pub const QUERY_TIMEOUT: Duration = Duration::from_millis(400);
 /// Each of the server's 8 slots holds 4,096 tokens; longer inputs are rejected. Text past
 /// this many characters (roughly 2,000–2,700 tokens) adds little to one passage's meaning.
 const MAX_INPUT_CHARS: usize = 8000;
+/// How long the shared search server may go without a query or embedding work (from any
+/// host) before the host that started it stops it. Starting it again takes 0.6–0.7 s until
+/// the first query answers (4.5 s with the model file out of the disk cache); running, it
+/// holds about 110 MiB. Three minutes keeps it through a person's run of searches; past that,
+/// a search field's focus starts it again and keyword results show while it loads.
+pub const SEARCH_IDLE: Duration = Duration::from_secs(180);
 
 fn clip(text: &str) -> &str {
     text.char_indices().nth(MAX_INPUT_CHARS).map_or(text, |(at, _)| &text[..at])
@@ -76,6 +82,11 @@ impl ModelDir {
     }
     fn server_file(&self) -> PathBuf {
         self.path().join(".server.json")
+    }
+    /// Touched by every host that uses the shared server (at most every few seconds), so the
+    /// host that started it knows whether anyone still does.
+    fn used_file(&self) -> PathBuf {
+        self.path().join(".server.used")
     }
 
     pub fn status(&self) -> ModelStatus {
@@ -245,6 +256,8 @@ pub struct Embedder {
     /// Bulk work runs on a second server (`KEY_EMBED_BULK_SERVER=0` turns it off).
     second: bool,
     bulk: Mutex<Option<BulkServer>>,
+    /// This host's last request (queries and embedding work).
+    used: Mutex<Instant>,
 }
 
 struct BulkServer {
@@ -280,7 +293,7 @@ impl Embedder {
             .map_err(|e| e.to_string())?;
         let lower = std::env::var("KEY_EMBED_BACKGROUND").map_or(true, |v| v != "0");
         let second = std::env::var("KEY_EMBED_BULK_SERVER").map_or(true, |v| v != "0");
-        let embedder = Self { dir: dir.clone(), client, port: Mutex::new(None), child: Mutex::new(None), server_pid: Mutex::new(None), lanes: Mutex::default(), lower, second, bulk: Mutex::new(None) };
+        let embedder = Self { dir: dir.clone(), client, port: Mutex::new(None), child: Mutex::new(None), server_pid: Mutex::new(None), lanes: Mutex::default(), lower, second, bulk: Mutex::new(None), used: Mutex::new(Instant::now().checked_sub(Duration::from_secs(10)).unwrap_or_else(Instant::now)) };
         embedder.port()?;
         Ok(embedder)
     }
@@ -394,6 +407,68 @@ impl Embedder {
         false
     }
 
+    /// Stops the shared server this host started once neither it nor any other host has used it
+    /// for `idle` ([`SEARCH_IDLE`]) and nothing is in flight. The next query or batch starts
+    /// it again (a query meanwhile searches by keywords). Answers whether it stopped one.
+    pub fn stop_server_if_idle(&self, idle: Duration) -> bool {
+        // Lock order as in `port` and `spawn`: the port, then the child. A start in progress
+        // holds the port: not idle.
+        let Ok(mut port) = self.port.try_lock() else { return false };
+        let Ok(mut slot) = self.child.lock() else { return false };
+        if slot.is_none() {
+            return false;
+        }
+        if self.lanes.lock().map_or(true, |l| l.bulk + l.waiting > 0) || self.used.lock().map_or(true, |u| u.elapsed() < idle) {
+            return false;
+        }
+        let shared = fs::metadata(self.dir.used_file()).and_then(|m| m.modified()).ok().and_then(|t| SystemTime::now().duration_since(t).ok());
+        if shared.is_some_and(|age| age < idle) {
+            return false;
+        }
+        let Some(mut child) = slot.take() else { return false };
+        // The server first: killing its watchdog shell outright skips the shell's trap.
+        if let Some(pid) = child_of(child.id()) {
+            let _ = Command::new("kill").arg(pid.to_string()).status();
+        }
+        let _ = child.kill();
+        let _ = child.wait();
+        if let Ok(mut pids) = SPAWNED.lock() {
+            pids.retain(|&pid| pid != child.id());
+        }
+        let info = fs::read(self.dir.server_file()).ok().and_then(|b| serde_json::from_slice::<ServerInfo>(&b).ok());
+        if info.is_some_and(|info| info.pid == child.id()) {
+            let _ = fs::remove_file(self.dir.server_file());
+        }
+        *port = None;
+        if let Ok(mut pid) = self.server_pid.lock() {
+            *pid = None;
+        }
+        if let Ok(mut lanes) = self.lanes.lock() {
+            lanes.background = false;
+        }
+        true
+    }
+
+    /// Whether this host has a shared server it started running now (tests, status).
+    pub fn has_own_server(&self) -> bool {
+        self.child.lock().map(|c| c.is_some()).unwrap_or(false)
+    }
+
+    /// Notes a request: this host's own clock, and the shared stamp every few seconds.
+    fn mark_used(&self) {
+        let stamp = match self.used.lock() {
+            Ok(mut used) => {
+                let stale = used.elapsed() >= Duration::from_secs(5);
+                *used = Instant::now();
+                stale
+            }
+            Err(_) => false,
+        };
+        if stamp {
+            let _ = fs::write(self.dir.used_file(), b"");
+        }
+    }
+
     /// Whether the bulk server is running (tests, benchmarks).
     pub fn has_bulk_server(&self) -> bool {
         self.bulk.lock().map(|s| s.is_some()).unwrap_or(false)
@@ -500,6 +575,7 @@ impl Embedder {
         struct Response {
             data: Vec<Item>,
         }
+        self.mark_used();
         let body = serde_json::to_vec(&serde_json::json!({ "input": inputs })).map_err(|e| e.to_string())?;
         let mut request = self.client.post(format!("http://127.0.0.1:{port}/v1/embeddings")).header("Content-Type", "application/json").body(body);
         if let Some(timeout) = timeout {
