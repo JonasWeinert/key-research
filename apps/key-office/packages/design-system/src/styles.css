@@ -14,7 +14,7 @@
   --key-ui-control: 40px;
   --key-ui-field: 44px;
   --key-ui-font: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
-  --key-ui-mono: "Geist Mono Variable", var(--kx-font-mono);
+  --key-ui-mono: var(--kx-font-mono);
   --key-ui-bg: oklch(99% 0 0);
   --key-ui-surface: oklch(97% 0 0);
   --key-ui-text: oklch(15% 0 0);
