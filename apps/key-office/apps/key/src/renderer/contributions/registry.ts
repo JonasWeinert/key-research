@@ -23,6 +23,10 @@ export interface Contributed<D, B> {
 }
 
 let seq = 0;
+/** Every contribution point ever made, so the capability ledger (scripts/capability-ledger.mjs)
+ *  lists every point's entries without a list of points to keep up to date. */
+const points = new Set<ContributionPoint<object, unknown>>();
+export const contributionPoints = (): readonly ContributionPoint<object, unknown>[] => [...points];
 const whenOf = (data: object): When | null | undefined => (data as { when?: When | null }).when;
 
 /** `D` is the point's key-plugin-api shape; most carry a `when` (settings pages do not). */
@@ -35,7 +39,12 @@ export class ContributionPoint<D extends object, B = undefined> {
     /** The entry's identity within the point; contributing it again replaces it. */
     private readonly key: (data: D) => string,
     private readonly order: (data: D) => number = () => 0,
-  ) {}
+  ) {
+    points.add(this as unknown as ContributionPoint<object, unknown>);
+  }
+
+  /** An entry's identity within this point (the ledger lists entries by it). */
+  keyOf = (data: D): string => this.key(data);
 
   contribute(owner: PluginId, data: D, native: B): () => void {
     if (!PLUGIN_ID.test(owner)) throw new Error(`${this.id}: "${owner}" is not a plugin id`);

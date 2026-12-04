@@ -56,7 +56,10 @@ export async function compareDirectories(baseline, current, shots = baselineShot
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const results = await compareDirectories(process.env.KEY_BASELINES || '/tmp/key-baselines', process.env.KEY_SPECIMEN_SHOTS || '/tmp/key-current-shots');
+  // The golden set on main (tests/golden/specimens, docs/program/tracker.md › Regression hardening)
+  // unless another baseline is named.
+  const golden = fileURLToPath(new URL('../../../tests/golden/specimens', import.meta.url));
+  const results = await compareDirectories(process.env.KEY_BASELINES || golden, process.env.KEY_SPECIMEN_SHOTS || '/tmp/key-current-shots');
   const changes = results.filter(result => result.changed);
   if (changes.length) { console.error(JSON.stringify(changes, null, 2)); process.exitCode = 1; }
   else console.log(`${results.length} light/dark images match (channel tolerance ${NOISE}, zero changed pixels allowed)`);

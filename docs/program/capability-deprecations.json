@@ -1,0 +1,5 @@
+{
+  "version": 1,
+  "about": "Capabilities removed on purpose. Each entry: section and id as in docs/program/capability-ledger.json, the reason, the date (YYYY-MM-DD) and, when something replaces it, replacedBy. The ledger check (apps/key-office/scripts/capability-ledger.mjs --check) fails on a removal without an entry here. A renamed action needs no entry: its deprecated alias in crates/key-actions register counts.",
+  "entries": []
+}
