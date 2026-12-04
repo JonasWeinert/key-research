@@ -1047,6 +1047,11 @@ impl Kernel {
                 let fact = self.is_fact(&n.name).then(|| {
                     let mut draft = Draft::new(&n.name, n.workspace_id.as_deref(), n.payload.clone());
                     draft.context = bus::context_of(&n.payload);
+                    // The change name the local API's stream sent live, so a client resuming
+                    // from a kernel cursor after a restart hears the same change.
+                    if let Some(change) = &n.change {
+                        draft.context.insert("change".into(), serde_json::Value::String(change.clone()));
+                    }
                     self.publish(draft, source)
                 });
                 (fact, n)

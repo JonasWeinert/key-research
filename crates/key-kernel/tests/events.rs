@@ -493,10 +493,12 @@ fn the_host_serves_the_bus_and_hooks() {
     assert_eq!(out[7]["ok"], false, "plugin consumers are the kernel's");
     assert_eq!(out[8]["result"], json!({"hook": "export.write", "mode": "waterfall", "budgetMs": 500, "listeners": []}));
     // After a restart, the reader resumes after what it acknowledged.
-    let out = serve(dir.path(), &[json!(["events.subscribe", {"consumer": "main:api"}]), json!(["events.read", {"consumer": "main:api"}]), json!(["kernel.status", {}])]);
+    let out = serve(dir.path(), &[json!(["events.subscribe", {"consumer": "main:api"}]), json!(["events.read", {"consumer": "main:api"}]), json!(["kernel.status", {}]), json!(["events.replay", {"after": 0, "filters": [], "limit": 10}])]);
     assert_eq!(out[0]["result"]["cursor"], 2);
     assert_eq!(out[1]["result"]["events"].as_array().unwrap().iter().map(|e| e["seq"].as_u64().unwrap()).collect::<Vec<_>>(), [3]);
     assert_eq!(out[2]["result"]["eventSeq"], 3);
+    // The local API resumes `/v1/events` from a kernel cursor: the journal keeps each change name.
+    assert_eq!(out[3]["result"]["events"][0]["context"]["change"], "note-changed");
 }
 
 /// A JS worker that asks for item, annotation and another plugin's facts without the

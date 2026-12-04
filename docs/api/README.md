@@ -125,7 +125,18 @@ results and other workspaces are filtered. Tagged changes emitted during an acti
 its completion. This is not a durable change log. Reconnect with `Last-Event-ID`; the last
 256 events are retained, with a 64 KiB per-event bound. A larger event says `omitted:true`:
 query current state. HTTP 409 `replay_unavailable` also means query current state and open a
-fresh stream. Slow streams, revoked clients and shutdown are disconnected. Maximum 8 streams
+fresh stream.
+
+A change Key's kernel journaled also carries its kernel cursor, `cursor:"k<seq>"`. Kernel
+cursors outlive app restarts. Open the stream with `Last-Event-ID: k<seq>` or
+`?cursor=k<seq>` to resume after that change, also after Key restarted. The workspace's
+journaled changes are replayed first, then live events follow. On such a stream, change
+frames carry `id: k<seq>`, and other frames (`action-result`, changes the kernel did not
+journal) carry no id, so a reconnect resumes from the kernel's journal. `action-result`
+events are not replayed from a kernel cursor. The kernel keeps its last 4,096 facts; an older
+cursor answers HTTP 409 `replay_unavailable`. Numeric ids keep working as before.
+
+Slow streams, revoked clients and shutdown are disconnected. Maximum 8 streams
 per client and 64 overall. Untagged legacy notifications are not exposed across workspaces.
 
 ## MCP availability

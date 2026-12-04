@@ -31,6 +31,33 @@ describe("API event stream", () => {
     hub.change("w1", "fourth"); await expect(connect("one", "w1", "0")).rejects.toMatchObject({ status: 409 });
     for (const cursor of ["999", "-1", "abc", "1\n", "9007199254740992"]) await expect(connect("one", "w1", cursor)).rejects.toMatchObject({ status: 400 });
   });
+  it("resumes from a kernel cursor after a restart and keeps the old ids working", async () => {
+    // The kernel's journal outlives this server: a fresh hub replays from it.
+    const facts = [
+      { seq: 41, workspaceId: "w1", context: { change: "library-changed" } },
+      { seq: 42, workspaceId: "w2", context: { change: "library-changed" } },
+      { seq: 43, workspaceId: "w1", context: {} },
+      { seq: 44, workspaceId: "w1", context: { change: "note-changed" } },
+    ];
+    const replay = vi.fn(async (after: number) => {
+      if (after < 40) throw new Error("replay_unavailable: events before 41 have expired");
+      return { events: facts.filter(f => f.seq > after), cursor: 44, more: false };
+    });
+    const hub = new ApiEvents({ current: async id => ({ id, name: id, createdAt: "", grant: grant({ workspaceIds: ["w1", "w2"] }) }), onRevoked: () => () => {} }, 256, undefined, undefined, replay); hubs.push(hub);
+    const open = async (headers: Record<string, string>, url = "/v1/events?workspaceId=w1") => { const res = new MemoryResponse(); await hub.connect("one", "w1", request("", headers, url), res.response); return res; };
+    const resumed = await open({ "last-event-id": "k40" });
+    expect(resumed.text).toContain("id: k41\nevent: change"); expect(resumed.text).toContain("id: k44"); expect(resumed.text).toContain('"name":"note-changed"');
+    expect(resumed.text).not.toContain("k42"); expect(resumed.text).not.toContain("k43");
+    // Live changes carry their kernel cursor; the kernel-cursor stream is framed with it.
+    hub.change("w1", "links-changed", 45); hub.change("w1", "live-only");
+    expect(resumed.text).toContain("id: k45"); expect(resumed.text).toContain('"cursor":"k45"');
+    const byQuery = await open({}, "/v1/events?workspaceId=w1&cursor=k43");
+    expect(byQuery.text).toContain("id: k44"); expect(byQuery.text).not.toContain("id: k41");
+    await expect(open({ "last-event-id": "k1" })).rejects.toMatchObject({ status: 409 });
+    // Old numeric ids still replay this server's window.
+    const old = await open({ "last-event-id": "0" });
+    expect(old.text).toContain("id: 1\nevent: change"); expect(old.text).toContain("id: 2\nevent: change");
+  });
   it("bounds event data and closes blocked, disconnected, revoked and stopped streams", async () => {
     const { hub, connect, revoke } = setup(256, 300);
     const slow = await connect("slow"), active = await connect("active"), dead = await connect("dead");
