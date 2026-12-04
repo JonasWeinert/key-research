@@ -33,15 +33,24 @@ function pickHosts() {
   try {
     const [ws] = await shell.evaluate(() => window.key.workspaces());
     const call = (command, args = {}) => shell.evaluate(({ command, args, id }) => window.key.invoke(command, args, id), { command, args, id: ws.id });
-    // Time spent in store_database_apply alone (the seed also opens each database per batch).
+    // Time spent in store_database_apply alone (the seed also opens each database per batch),
+    // timed in the page. The batch is handed to the page first and the answer stays there:
+    // moving 1,000 ops between this script and the page over CDP is no part of the app's cost
+    // (it was about 130 ms a batch, a third of what was timed). `handoverMs` is that part.
     let applyMs = 0;
+    let handoverMs = 0;
     const apply = async (databaseId, ops) => {
       for (let i = 0; i < ops.length; i += 1000) {
         const opened = await call("store_database_open", { databaseId });
-        const started = Date.now();
-        // The answer stays in the page (handing it to this script over CDP is no part of the app's cost).
-        await shell.evaluate(({ args, id }) => window.key.invoke("store_database_apply", args, id).then(() => null), { args: { databaseId, baseRevision: opened.revision, ops: ops.slice(i, i + 1000) }, id: ws.id });
-        applyMs += Date.now() - started;
+        const handed = Date.now();
+        await shell.evaluate((batch) => { window.__e2eOps = batch; }, ops.slice(i, i + 1000));
+        handoverMs += Date.now() - handed;
+        applyMs += await shell.evaluate(async ({ databaseId, revision, id }) => {
+          const started = performance.now();
+          await window.key.invoke("store_database_apply", { databaseId, baseRevision: revision, ops: window.__e2eOps }, id);
+          window.__e2eOps = undefined;
+          return performance.now() - started;
+        }, { databaseId, revision: opened.revision, id: ws.id });
       }
     };
     const rank = (i) => `${i.toString(36).padStart(6, "0")}V`;
@@ -61,7 +70,7 @@ function pickHosts() {
         cells: { title: `Paper ${i}`, year: 1980 + (i % 45), read: i % 3 === 0, authors: [{ kind: "record", id: people, anchor: `row:p${i % PEOPLE}` }, { kind: "record", id: people, anchor: `row:p${(i * 13) % PEOPLE}` }] },
       })),
     ]);
-    console.error(`seeded ${ROWS} rows in ${Date.now() - t0} ms (apply ${applyMs} ms)`);
+    console.error(`seeded ${ROWS} rows in ${Date.now() - t0} ms (apply ${Math.round(applyMs)} ms; handing the ops to the page ${handoverMs} ms)`);
     const opened = Date.now();
     await shell.evaluate(({ id, db }) => window.key.tabAction("open-content", { section: "record", workspaceId: id, record: { id: db } }), { id: ws.id, db: papers });
     const openMs = await until(shell, () => document.querySelectorAll("section.key-user-database .kx-db-cell").length > 10, null, opened, 60000);
