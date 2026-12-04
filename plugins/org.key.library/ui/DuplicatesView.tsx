@@ -3,7 +3,8 @@
 // differing field, like the people merge review (MergeReview.tsx). A merge keeps the
 // union of tags, collections, notes, highlights and links, and the merged-away ids keep
 // resolving; it is journaled, so ⌘Z brings the sources back. A preprint and its published
-// version are offered as "versions" to link rather than duplicates to merge.
+// version are offered as "versions" to link rather than duplicates to merge. "Clean up fields…"
+// beside them opens the field cleanup (CleanupSheet.tsx) for the whole library.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { GlobalDrawer } from "../../../apps/key-office/apps/key/src/renderer/GlobalDrawer";
 import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
@@ -14,6 +15,7 @@ import "../../../apps/key-office/apps/key/src/renderer/entity.css";
 import "../../../apps/key-office/apps/key/src/renderer/hygiene.css";
 import { Explain } from "../../../apps/key-office/apps/key/src/renderer/explain";
 import { libraryAction } from "../../../apps/key-office/apps/key/src/renderer/actions-library";
+import { SheetFooter, SheetHeader } from "../../../apps/key-office/apps/key/src/renderer/sheet";
 
 const KIND_LABEL = { exact: "Same identifier", likely: "Likely duplicate", version: "Preprint and published" } as const;
 
@@ -35,7 +37,7 @@ function MemberRow({ source }: { source: Source }) {
   );
 }
 
-export function DuplicatesView({ invoke, workspaceId, onChanged, onToast }: { invoke: Invoke; workspaceId: string; onChanged: () => void; onToast: (text: string) => void }) {
+export function DuplicatesView({ invoke, workspaceId, onChanged, onToast, onCleanup }: { invoke: Invoke; workspaceId: string; onChanged: () => void; onToast: (text: string) => void; onCleanup?: () => void }) {
   const [report, setReport] = useState<DuplicateReport>();
   const [review, setReview] = useState<string[]>();
   const [confirmAll, setConfirmAll] = useState(false);
@@ -76,6 +78,11 @@ export function DuplicatesView({ invoke, workspaceId, onChanged, onToast }: { in
           {report.groups.length > report.count && ` · ${report.groups.length - report.count} preprint and published ${report.groups.length - report.count === 1 ? "pair" : "pairs"}`}
           . Nothing is merged unless you choose to. <Explain help="duplicates.what" />
         </p>
+        {onCleanup && (
+          <button className="kx-page-action" onClick={onCleanup} title="Fix volumes, issues, pages, DOIs and titles in the wrong shape">
+            Clean up fields…
+          </button>
+        )}
         {report.exactGroups > 0 && (
           <button className="kx-page-action" onClick={() => setConfirmAll(true)}>
             Merge all exact duplicates…
@@ -218,13 +225,11 @@ export function SourceMergeSheet({ invoke, workspaceId, ids, onClose, onDone }: 
   return (
     <GlobalDrawer onClose={onClose} presentation="sheet" label="Merge sources">
       <div className="key-property-editor kx-merge-review kx-source-merge" role="dialog" aria-label="Merge sources">
-        <header>
-          <h2>Merge {ids.length} sources</h2>
-          <p>Click the one to keep. Its id stays; the others point to it, so links in notes, canvases and Zotero keep working. You can undo a merge.</p>
-          <button className="kx-sheet-close" aria-label="Close" onClick={onClose}>
-            <Icon name="close" size={10} />
-          </button>
-        </header>
+        <SheetHeader
+          title={`Merge ${ids.length} sources`}
+          subtitle="Click the one to keep, then pick each differing field's value. Its id stays; the others point to it, so links in notes, canvases and Zotero keep working. You can undo a merge."
+          onClose={onClose}
+        />
         <div className="key-property-body">
           {!preview ? (
             error ? <p className="kx-inline-error">{error}</p> : <div className="kx-skeleton-line" />
@@ -304,21 +309,25 @@ export function SourceMergeSheet({ invoke, workspaceId, ids, onClose, onDone }: 
             </>
           )}
         </div>
-        <footer className="kx-merge-actions">
-          <button className="kx-page-action" disabled={busy} onClick={() => void run(() => libraryAction("library.duplicate.markDistinct", { ids, workspaceId }))} title="Never suggest these as duplicates again">
-            Not duplicates
-          </button>
-          <button className="kx-page-action" disabled={busy} onClick={() => void run(() => libraryAction("library.version.link", { ids, workspaceId }))} title="Keep both, linked as versions of one work">
-            Link as versions
-          </button>
-          <span className="kx-spacer" />
+        <SheetFooter
+          leading={
+            <>
+              <button className="kx-page-action" disabled={busy} onClick={() => void run(() => libraryAction("library.duplicate.markDistinct", { ids, workspaceId }))} title="Never suggest these as duplicates again">
+                Not duplicates
+              </button>
+              <button className="kx-page-action" disabled={busy} onClick={() => void run(() => libraryAction("library.version.link", { ids, workspaceId }))} title="Keep both, linked as versions of one work">
+                Link as versions
+              </button>
+            </>
+          }
+        >
           <button className="kx-page-action" onClick={onClose}>
             Cancel
           </button>
           <button className="kx-page-action kx-page-action-primary" disabled={busy || !preview || !!preview.blocked} onClick={merge}>
             Merge
           </button>
-        </footer>
+        </SheetFooter>
       </div>
     </GlobalDrawer>
   );

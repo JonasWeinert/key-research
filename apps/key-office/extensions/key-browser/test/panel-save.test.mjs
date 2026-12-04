@@ -119,6 +119,26 @@ test('each item type shows its own fields, and Add field reaches the rest', () =
     assert.deepEqual(labels().slice(0, 4), ['Institution', 'Degree', 'Date', 'Place']);
   } finally { f.close(); }
 });
+test('news sections, versions and a chapter’s editors have their own fields', () => {
+  const state = base();
+  state.preview.candidate = { itemType: 'newspaperArticle', title: 'Story', containerTitle: 'The Daily', section: 'Science', date: '2025-01-02' };
+  let f = fixture(state);
+  const labels = () => [...f.form.querySelectorAll('.item-card .field-list > .field-row:not(.add-field) > .field-label')].map(l => l.textContent);
+  try {
+    assert.deepEqual(labels().slice(0, 3), ['Publication', 'Section', 'Date']); assert.equal(f.form.elements.section.value, 'Science');
+    const type = f.form.querySelector('select[aria-label="Item type"]'); type.value = 'computerProgram'; type.dispatchEvent(new f.dom.window.Event('change'));
+    assert.deepEqual(labels().slice(0, 2), ['Repository', 'Version']);
+    f.form.elements.version.value = '1.4.2'; f.form.elements.version.dispatchEvent(new f.dom.window.Event('input')); assert.equal(f.changes.at(-1).draft.patch.version, '1.4.2');
+  } finally { f.close(); }
+  state.preview.candidate = { itemType: 'bookSection', title: 'Chapter', containerTitle: 'Handbook', creators: [{ family: 'Doe', given: 'Jane' }, { family: 'Roe', given: 'Ann', role: 'editor' }] };
+  f = fixture(state);
+  try {
+    assert.deepEqual(labels().slice(0, 2), ['Book', 'Editors']);
+    assert.deepEqual([...f.form.querySelectorAll('.authors .token')].map(t => t.textContent.trim()), ['Jane Doe']);
+    const editors = f.form.querySelector('input[aria-label="Editors"]'); editors.value = 'Bo Lee'; f.key(editors, { key: 'Enter' });
+    assert.deepEqual(f.changes.at(-1).draft.editors, ['Ann Roe', 'Bo Lee']);
+  } finally { f.close(); }
+});
 test('a long byline shows six names and a chip that opens the rest', () => {
   const state = base(); state.preview.candidate.authors = Array.from({ length: 34 }, (_, i) => `Author ${i + 1}`);
   const f = fixture(state);

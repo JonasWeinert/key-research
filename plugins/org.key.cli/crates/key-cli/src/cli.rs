@@ -265,7 +265,7 @@ pub struct BibExport {
     /// Comma-separated source ids instead of a collection
     #[arg(long, value_delimiter = ',', conflicts_with = "collection")]
     pub ids: Vec<String>,
-    /// bibtex, biblatex, ris, csl-json, csv, tsv, endnote-xml, endnote-tagged, medline or mods
+    /// bibtex, biblatex, ris, csl-json, csv, tsv, endnote-xml or endnote-tagged
     #[arg(short, long, default_value = "bibtex")]
     pub format: String,
     /// Write to this file instead of stdout

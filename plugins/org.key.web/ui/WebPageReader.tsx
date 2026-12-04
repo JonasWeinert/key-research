@@ -5,6 +5,8 @@ import { useNavigation } from "../../../apps/key-office/apps/key/src/renderer/co
 import { readerNavigation } from "../../../apps/key-office/apps/key/src/renderer/commands/reader-navigation";
 import { installVim, registerNavigation } from "../../../apps/key-office/apps/key/src/renderer/commands/navigation";
 import { useKeyboardPreferences } from "../../../apps/key-office/apps/key/src/renderer/commands/useKeyboardPreferences";
+import { currentPlatform, matchesBinding } from "../../../apps/key-office/apps/key/src/renderer/commands/keys";
+import { withKeys } from "../../../apps/key-office/apps/key/src/renderer/contributions/shortcuts";
 // A saved web page, read offline and annotated like a PDF. The page is shown in a sandboxed
 // frame that runs no scripts (none are kept, and the frame may not run any) and makes no
 // requests (its Content-Security-Policy allows only inlined data). The reader reaches into
@@ -32,6 +34,10 @@ import { useStatusItems } from "../../../apps/key-office/apps/key/src/renderer/s
 import { useWebReferences } from "./web-reader-references";
 import "./web-page.css";
 import { couldNot } from "../../../apps/key-office/apps/key/src/shared/plain-error";
+
+/** The reader's own keys (handled here, shown in its hover texts by the shared formatter). */
+export const READING_KEYS = "Mod+Shift+r";
+export const FIND_KEYS = "Mod+f";
 
 export const HIGHLIGHT_COLORS = ["orange", "green", "blue", "pink", "purple"] as const;
 type Color = (typeof HIGHLIGHT_COLORS)[number];
@@ -771,12 +777,11 @@ function WebPageReaderBody({
   // Shift-Cmd-R as Safari's Reader; Cmd-F finds.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (!event.metaKey || event.altKey) return;
-      const key = event.key.toLowerCase();
-      if (event.shiftKey && key === "r") {
+      const platform = currentPlatform();
+      if (matchesBinding(READING_KEYS, event, platform)) {
         event.preventDefault();
         toggleReading();
-      } else if (!event.shiftKey && key === "f") {
+      } else if (matchesBinding(FIND_KEYS, event, platform)) {
         event.preventDefault();
         setFinding(true);
         requestAnimationFrame(() => findInput.current?.select());
@@ -848,7 +853,7 @@ function WebPageReaderBody({
             </OverflowItem>
           )}
           {pdf && <OverflowItem id="reading" priority={2} label={reading ? "Back to the saved page" : "Reading mode"} icon={<Icon name="readingMode" size={13} />}>
-            <button type="button" className="kx-icon-button" aria-label="Reading mode" title={reading ? "Back to the saved page (⇧⌘R)" : "Reading mode: the article as text (⇧⌘R)"} aria-pressed={!!reading} onClick={toggleReading}>
+            <button type="button" className="kx-icon-button" aria-label="Reading mode" title={withKeys(reading ? "Back to the saved page" : "Reading mode: the article as text", READING_KEYS)} aria-pressed={!!reading} onClick={toggleReading}>
               <Icon name="readingMode" size={14} />
             </button>
           </OverflowItem>}
@@ -857,7 +862,7 @@ function WebPageReaderBody({
               type="button"
               className="kx-icon-button"
               aria-label="Find"
-              title="Find on this page (⌘F)"
+              title={withKeys("Find on this page", FIND_KEYS)}
               aria-pressed={finding}
               onClick={() => {
                 if (finding) closeFind();

@@ -88,7 +88,7 @@ fn library_actions_reject_missing_wrong_extra_and_aggregate_inputs_before_dispat
 #[test]
 fn library_specs_close_the_workspace_envelope_and_mark_what_destroys() {
     let specs = key_library_app::plugin().specs();
-    assert_eq!(specs.len(), 96);
+    assert_eq!(specs.len(), 98);
     for spec in &specs {
         assert_eq!(spec["params"]["additionalProperties"], false, "{}", spec["name"]);
         assert!(spec["params"]["required"].as_array().unwrap().contains(&json!("workspaceId")), "{}", spec["name"]);

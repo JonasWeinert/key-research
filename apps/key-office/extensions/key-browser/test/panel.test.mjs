@@ -42,6 +42,26 @@ test('every state gives one clear next step and renders untrusted text as text',
     assert.equal(f.doc.querySelectorAll('.steps li').length, 3); assert.equal(f.doc.querySelector('.actions a.primary').getAttribute('href'), 'key://');
   } finally { f.close(); }
 });
+test('a bot-check page whose address names a DOI saves the work by its DOI; the check is left alone', async () => {
+  let answer = Error('Key found no work for the DOI 10.1016/x');
+  const f = fixture(m => m.keyUi === 'saveDoi' ? (answer instanceof Error ? Promise.reject(answer) : answer) : new Promise(() => {}));
+  try {
+    const check = { ...base, phase: 'check', draft: { tags: ['to read'], collectionId: 'c' }, preview: { pageState: 'bot-check', candidate: { doi: '10.1016/x' } } };
+    f.panel.render(check);
+    const main = f.doc.querySelector('main'), save = [...main.querySelectorAll('.btn')].find(b => b.textContent === 'Save by DOI');
+    assert.ok(save.classList.contains('primary')); assert.ok([...main.querySelectorAll('.btn')].some(b => b.textContent === 'Try again'));
+    save.click(); await tick(); await tick();
+    const sent = f.calls.find(m => m.keyUi === 'saveDoi');
+    assert.deepEqual({ doi: sent.doi, url: sent.url, tabId: sent.tabId, workspaceId: sent.workspaceId, draft: sent.draft }, { doi: '10.1016/x', url: base.tab.url, tabId: 1, workspaceId: 'w', draft: { tags: ['to read'], collectionId: 'c' } });
+    assert.match(f.doc.querySelector('main [role=alert]').textContent, /found no work/, 'a refusal is said on the check page');
+    answer = { id: 's9', title: 'The work', workspace: { id: 'w' } };
+    [...f.doc.querySelectorAll('main .btn')].find(b => b.textContent === 'Save by DOI').click(); await tick(); await tick();
+    assert.match(f.doc.querySelector('main').textContent, /Saved to Research/); assert.match(f.doc.querySelector('main').textContent, /The work/);
+    // Without a DOI in the address there is nothing to save by.
+    f.panel.render({ ...base, phase: 'check', saved: undefined, preview: { pageState: 'bot-check', candidate: {} } });
+    assert.equal([...f.doc.querySelectorAll('main .btn')].some(b => b.textContent === 'Save by DOI'), false);
+  } finally { f.close(); }
+});
 test('status dot is green only when connected, amber while connecting or unpaired, grey offline', async () => {
   const f = fixture(() => new Promise(() => {}));
   try {

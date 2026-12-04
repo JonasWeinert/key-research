@@ -87,9 +87,25 @@ export function DatabaseRelationEditor({ column, value, invoke, workspaceId, onS
     } catch { if (active.current) toast("Could not save these links. Try again."); }
     finally { if (active.current) setBusy(false); }
   };
+  // "Add all that match": the host finds every item the column can link to that matches (not
+  // only the listed ones); they join what is chosen and are saved with Done, one undo step.
+  const matchAll = async (text: string) => {
+    if (!cell) return undefined;
+    try {
+      const found = await databaseCommands(workspaceId).linkMatching(cell.databaseId, cell.rowId, column.id, text);
+      if (!found.refs.length) { toast(`Nothing matches “${text}”`); return undefined; }
+      setLabels(current => [...current, ...found.resolvedRefs]);
+      toast(found.capped ? `Added the first ${found.refs.length} that match` : `Added ${found.refs.length} that match`);
+      return { refs: found.refs, labels: found.resolvedRefs };
+    } catch {
+      if (active.current) toast("Could not find the matching items. Try again.");
+      return undefined;
+    }
+  };
   return <div className="key-db-cell-editor key-db-relation-editor">
     <LinkPicker invoke={invoke} workspaceId={workspaceId} label={`Find items for ${column.name}`} kinds={config.kinds} targetDatabase={config.targetDatabase}
       allowAnchors={allowAnchors} selected={loaded} labels={labels} more={more} onLoadMore={cell ? () => void loadMore() : undefined} busy={busy || disabled} commitLabel={commitLabel} footer={footer} commitRef={commitRef}
+      onMatchAll={cell ? text => matchAll(text) : undefined}
       onCreate={config.targetDatabase ? { label: text => `New row “${text}”`, run: text => createTargetRow(workspaceId, config.targetDatabase!, text).catch(() => { toast("Could not create the row. Try again."); return undefined; }) } : undefined}
       onCancel={onCancel} onCommit={(chosen, how) => void commit(chosen, how.move)} />
   </div>;

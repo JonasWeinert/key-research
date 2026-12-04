@@ -30,6 +30,13 @@
         "everySecs": 120,
         "class": "background",
         "grace": "none"
+      },
+      {
+        "id": "icons",
+        "action": "metadata.icons.sweep",
+        "everySecs": 86400,
+        "class": "background",
+        "grace": "none"
       }
     ],
     "commands": [
@@ -105,6 +112,10 @@
       },
       {
         "command": "metadata_retraction_recheck",
+        "class": "background"
+      },
+      {
+        "command": "metadata_icons_sweep",
         "class": "background"
       }
     ]
@@ -781,6 +792,53 @@
           "type": "object",
           "properties": {
             "nextRunInMs": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "nextRunInMs"
+          ]
+        }
+      },
+      {
+        "name": "metadata.icons.sweep",
+        "title": "Sweep site icons",
+        "description": "Forget this workspace's uses of site icons whose files are gone, mark the ones it shows as in use, and remove icons no workspace has used for 180 days from the shared icon store. Answers when to run again. Run by the scheduler.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "nextRunInMs": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "forgotten": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "removedFiles": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "freedBytes": {
               "type": "integer",
               "minimum": 0
             }

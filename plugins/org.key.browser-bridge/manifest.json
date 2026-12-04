@@ -113,6 +113,47 @@
         "result": {
           "type": "object"
         }
+      },
+      {
+        "name": "browserBridge.pill.get",
+        "title": "Floating button settings",
+        "description": "The browser extension's floating button settings as Key mirrors them: on or off, the kinds of page it shows on, and the sites it always or never shows on.",
+        "mutates": false,
+        "personOnly": true,
+        "target": "main",
+        "scope": "app",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {}
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "browserBridge.pill.set",
+        "title": "Change floating button settings",
+        "description": "Change the browser extension's floating button settings (enabled, categories, allow and block site lists); every connected browser takes them.",
+        "mutates": true,
+        "personOnly": true,
+        "target": "main",
+        "scope": "app",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "settings": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "settings"
+          ]
+        },
+        "result": {
+          "type": "object"
+        }
       }
     ]
   },

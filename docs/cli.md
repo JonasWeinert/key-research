@@ -85,7 +85,7 @@ key search dreams --mode keyword --kind pdf
 
 key add 10.1038/s41586-020-2649-2                 # DOI, doi.org link or doi:…
 key add arXiv:1706.03762 https://arxiv.org/abs/2101.00001
-key add 978-0-262-03384-8                         # ISBN (checksummed)
+key add 978-0-262-03384-8                         # ISBN (checksummed), looked up in Open Library
 key add https://example.org/essay ~/Downloads/paper.pdf
 key add 10.1000/xyz --collection Thesis --tags sleep,to-read
 key add 10.1000/xyz --inbox                       # keep it in the Inbox
@@ -102,6 +102,7 @@ key cite 9f1c… -f bibtex | -f biblatex | -f ris | -f csl-json | -f key-link
 key bib export --collection Thesis -f bibtex -o thesis.bib
 key bib export --ids 9f1c…,2b7a… -f ris
 key bib export -f csl-json > library.json         # the whole library
+key bib export -f endnote-xml -o library.xml       # any format, read-only clients too
 
 key collections                                   # tree
 key collections create "Chapter 2" --parent Thesis
@@ -129,7 +130,9 @@ key db add "Reading log" "Walker 2017" --set Pages=12 --set Status=Reading
 Collections, databases and workspaces are named by id, name or (collections) path, case
 insensitive. `--where` takes `column=value`, `column!=value`, `column~text` (contains),
 `column>n`, `column<n`, and `column=` for empty. `key add` reports each item and goes on after
-a failure; the exit code is then 1 (or 7 for a single failed lookup).
+a failure; the exit code is then 1 (or 7 for a single failed lookup). `bib export` asks Key for
+the text (`library.bibliography.exportText`, which writes nothing, so a read-only client may run
+it) and writes the file itself.
 
 `key watch` streams the workspace's events (Ctrl-C stops; it reconnects with `Last-Event-ID`):
 

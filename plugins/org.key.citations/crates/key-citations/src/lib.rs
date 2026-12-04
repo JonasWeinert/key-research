@@ -43,6 +43,7 @@ key_plugin::register! {
         "library.bibliography.history" => "store_biblio_history",
         "library.bibliography.undo" => "store_biblio_undo",
         "library.bibliography.export" => "store_biblio_export",
+        "library.bibliography.exportText" => "store_biblio_export",
         "library.bibliography.copy" => "store_biblio_copy",
         "library.citationKey.get" => "store_citation_key",
         "library.citationKey.sources" => "store_citation_key_sources",

@@ -9,7 +9,7 @@ import type { Highlight } from "./item-actions";
 import type { WorkspaceSettingsState } from "./workspace-settings-api";
 import type { AnalysisReport, HostFind } from "../../../../../../plugins/org.key.search/ui/api";
 import type { ActionTransportOptions } from "../shared/actions";
-import type { BatchEdit, DuplicateReport, JournalEntry, MergePreview, Operation, Published, RefreshProposal, RetractionSummary } from "../../../../../../plugins/org.key.library/ui/library-hygiene";
+import type { BatchEdit, CleanupPick, CleanupReport, DuplicateReport, JournalEntry, MergePreview, Operation, Published, RefreshProposal, RetractionSummary } from "../../../../../../plugins/org.key.library/ui/library-hygiene";
 import type { SelectionOverview } from "../../../../../../plugins/org.key.library/ui/SelectionPanel";
 import type { ItemLinks as LibraryItemLinks, LinkTarget as LibraryLinkTarget } from "../../../../../../plugins/org.key.library/ui/item-links";
 import type { HighlightUse as LibraryHighlightUse } from "../../../../../../plugins/org.key.library/ui/highlight-usage";
@@ -93,6 +93,7 @@ export interface LibraryActionContract {
   "database.cellRefs": [DatabaseId & { rowId: string; columnId: string; offset: number; limit: number }, { refs: DB["DatabaseRef"][]; resolvedRefs: DB["ResolvedDatabaseRef"][]; total: number }];
   "database.resolve": [{ refs: DB["DatabaseRef"][] }, DB["ResolvedDatabaseRef"][]];
   "database.suggestions": [DatabaseId & { search: string }, { titleColumn: string; window: DB["DatabaseWindow"] }];
+  "database.cell.linkMatching": [DatabaseId & { rowId: string; columnId: string; search: string; apply?: boolean }, { refs: DB["DatabaseRef"][]; resolvedRefs: DB["ResolvedDatabaseRef"][]; added: number; capped: boolean; applied: DB["DatabaseApply"] | null }];
   "database.rankBetween": [{ left?: string | null; right?: string | null }, string];
   "database.operators": [{ types: string[] }, Record<string, string[]>];
   "database.formula.check": [DatabaseId & { formula: string; columnId?: string | null }, DB["DatabaseFormulaCheck"]];
@@ -166,6 +167,8 @@ export interface LibraryActionContract {
   "library.merge.exact": [Empty, Operation];
   "library.version.link": [Ids & { linked?: boolean | null }, Operation];
   "library.version.list": [Id, Source[]];
+  "library.cleanup.list": [{ ids?: string[] | null }, CleanupReport];
+  "library.cleanup.apply": [{ picks: CleanupPick[] }, Operation];
   "library.tag.list": [Empty, TagIndex];
   "library.tag.suggest": [{ dismissed?: string[] | null; maxThemes?: number | null }, Suggestion[]];
   "library.tag.previewConversion": [{ tags: string[] }, { name: string; values: Record<string, string> }];

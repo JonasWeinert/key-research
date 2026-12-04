@@ -248,6 +248,16 @@ pub fn valid_hash(hash: &str) -> bool {
     hash.len() == 64 && hash.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 
+/// What a sweep of the store did.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Sweep {
+    /// Icon files looked at (two per icon).
+    pub files: usize,
+    /// Files removed: unused icons and half-written ones.
+    pub removed_files: usize,
+    pub freed_bytes: u64,
+}
+
 /// The shared icon store: `<dir>/<first two hex>/<hash>.png` (128 px) and `<hash>-64.png`.
 /// Files are written once, atomically, and never change, so readers may cache them forever.
 #[derive(Clone, Debug)]
@@ -294,6 +304,69 @@ impl IconStore {
         }
         Ok(true)
     }
+    /// Marks an icon as still in use: both files' modification time becomes now, so a sweep
+    /// keeps it. Every workspace shares the store and marks only its own icons.
+    pub fn touch(&self, hash: &str) -> bool {
+        let now = std::time::SystemTime::now();
+        [LARGE, SMALL].into_iter().all(|size| {
+            self.path(hash, size)
+                .and_then(|p| std::fs::OpenOptions::new().append(true).open(p).ok())
+                .is_some_and(|f| f.set_modified(now).is_ok())
+        })
+    }
+
+    /// Clears out the store. `in_use` (the caller's own icons) are marked as used; any other
+    /// icon not marked by any workspace for `unused_for` is removed (another workspace that
+    /// still shows it fetches it again), with the half-written files of a crashed write and
+    /// empty folders. An icon written moments ago is never old enough to go.
+    pub fn sweep(&self, in_use: &std::collections::HashSet<String>, unused_for: std::time::Duration) -> Sweep {
+        let mut report = Sweep::default();
+        let now = std::time::SystemTime::now();
+        let age = |meta: &std::fs::Metadata| meta.modified().ok().and_then(|m| now.duration_since(m).ok()).unwrap_or_default();
+        let Ok(folders) = std::fs::read_dir(&self.dir) else { return report };
+        for folder in folders.flatten() {
+            let path = folder.path();
+            let name = folder.file_name().to_string_lossy().into_owned();
+            if !(path.is_dir() && name.len() == 2 && name.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))) {
+                continue;
+            }
+            let Ok(files) = std::fs::read_dir(&path) else { continue };
+            for file in files.flatten() {
+                let file_name = file.file_name().to_string_lossy().into_owned();
+                let Ok(meta) = file.metadata() else { continue };
+                if !meta.is_file() {
+                    continue;
+                }
+                // A temp file left by a write that never finished.
+                if file_name.starts_with('.') && file_name.ends_with(".tmp") {
+                    if age(&meta) > std::time::Duration::from_secs(3600) && std::fs::remove_file(file.path()).is_ok() {
+                        report.removed_files += 1;
+                        report.freed_bytes += meta.len();
+                    }
+                    continue;
+                }
+                let Some(hash) = file_name.strip_suffix("-64.png").or_else(|| file_name.strip_suffix(".png")) else { continue };
+                if !valid_hash(hash) || !hash.starts_with(&name) {
+                    continue;
+                }
+                report.files += 1;
+                if in_use.contains(hash) {
+                    // Marked about once a day at most: each sweep, not each look.
+                    if age(&meta) > std::time::Duration::from_secs(24 * 3600) {
+                        let _ = std::fs::OpenOptions::new().append(true).open(file.path()).and_then(|f| f.set_modified(now));
+                    }
+                    continue;
+                }
+                if age(&meta) > unused_for && std::fs::remove_file(file.path()).is_ok() {
+                    report.removed_files += 1;
+                    report.freed_bytes += meta.len();
+                }
+            }
+            let _ = std::fs::remove_dir(&path); // only when empty
+        }
+        report
+    }
+
     /// The small PNG as a `data:` URL, for surfaces that cannot reach Key's protocol
     /// (the browser extension's panel).
     pub fn data_url(&self, hash: &str) -> Option<String> {

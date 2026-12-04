@@ -40,6 +40,19 @@
   text-transform: none;
 }
 
+/* A document or deck in normal mode: the drawn caret becomes a block over the character after
+   it (the view gives its width as --kdx-caret-next), tinted like the notes' block so the
+   character shows through. */
+[data-vim-mode="normal"] .kdx-caret {
+  width: var(--kdx-caret-next, 0.55em) !important;
+  border-radius: var(--kx-radius-hair);
+  background: color-mix(in srgb, var(--kx-accent) 32%, transparent) !important;
+  box-shadow: inset 0 -2px 0 var(--kx-accent);
+}
+[data-vim-mode="normal"] .kdx-caret.kdx-caret-rtl {
+  margin-left: calc(-1 * var(--kdx-caret-next, 0.55em));
+}
+
 /* The note editor in normal mode: a block on the character instead of the caret. */
 .ProseMirror[data-vim-mode="normal"] {
   caret-color: transparent;

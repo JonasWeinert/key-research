@@ -78,8 +78,9 @@ it("draws Settings › Library access with the plugin's typed actions only", asy
   await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
   expect(host.textContent).toContain("Your institution");
   expect(host.textContent).toContain("Connected · extension 1.4.0");
-  expect(asked.map((a) => a.name).sort()).toEqual(["access.platform.list", "access.proxy.list", "access.status.get"]);
-  expect(asked.every((a) => a.params.workspaceId === "w1")).toBe(true);
+  // The extension's floating button settings are the browser bridge's (app-scoped: no workspace).
+  expect(asked.map((a) => a.name).sort()).toEqual(["access.platform.list", "access.proxy.list", "access.status.get", "browserBridge.pill.get"]);
+  expect(asked.every((a) => a.name.startsWith("browserBridge.") || a.params.workspaceId === "w1")).toBe(true);
   await act(async () => root.unmount());
   host.remove();
 });

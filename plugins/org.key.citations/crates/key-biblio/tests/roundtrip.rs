@@ -156,6 +156,28 @@ fn csl_json_roundtrips() {
 }
 
 #[test]
+fn sections_versions_and_editors_travel_through_csl_json_and_bibtex() {
+    let (_dir, store) = store();
+    let csl = r#"[{"id":"a","type":"article-newspaper","title":"Story","container-title":"The Daily","section":"Science"},
+      {"id":"b","type":"software","title":"Tool","version":"2.1.0"},
+      {"id":"c","type":"chapter","title":"Chapter","container-title":"Handbook","author":[{"family":"Doe","given":"Jane"}],"editor":[{"family":"Roe","given":"Ann"}]}]"#;
+    let report = import_all(&store, csl, Format::CslJson);
+    assert_eq!(report.added, 3);
+    let options = ExportOptions { notes: false, abstracts: true, files: false, keywords: true, encoding: Encoding::Unicode };
+    let (written, _) = export::export(&store, &Scope::default(), Format::CslJson, &options).unwrap();
+    let items: Json = serde_json::from_str(&written).unwrap();
+    let find = |title: &str| items.as_array().unwrap().iter().find(|i| i["title"] == title).unwrap().clone();
+    assert_eq!(find("Story")["section"], "Science");
+    assert_eq!(find("Tool")["version"], "2.1.0");
+    assert_eq!(find("Chapter")["editor"][0]["family"], "Roe");
+    let (bib, _) = export::export(&store, &Scope::default(), Format::Biblatex, &options).unwrap();
+    assert!(bib.contains("version = {2.1.0}"), "{bib}");
+    let parsed = parse(&bib, Format::Biblatex, &|_, _| {}).unwrap();
+    let tool = parsed.records.iter().find(|r| r.title() == "Tool").unwrap();
+    assert_eq!(tool.source.fields.get("version").and_then(Json::as_str), Some("2.1.0"));
+}
+
+#[test]
 fn csv_roundtrips() {
     roundtrip(RIS, Format::Ris, Format::Csv, Encoding::Unicode);
 }
@@ -415,4 +437,23 @@ fn large_files_stay_fast() {
     assert!(written.len() > 1_000_000);
     eprintln!("12k entries: parse {parse_time:?}, import {import_time:?}, export {export_time:?}");
     assert!(import_time.as_secs_f64() < 120.0);
+}
+
+#[test]
+fn an_import_can_take_only_the_entries_with_given_keys() {
+    let text = "@article{doe2020, title={Wanted one}, author={Doe, Jane}, year={2020}}\n@book{roe2019, title={Not wanted}, author={Roe, Rick}, year={2019}}\n@misc{poe2021, title={Wanted two}, year={2021}}\n";
+    let (_dir, store) = store();
+    let options = ImportOptions { keys: vec!["poe2021".into(), "doe2020".into(), "absent".into()], ..Default::default() };
+    let parsed = parse(text, Format::Bibtex, &|_, _| {}).unwrap();
+    let preview = import::preview(&store, &parsed, &options).unwrap();
+    assert_eq!(preview.total, 2);
+    let report = import::run(&store, parsed, &options, "keys", &|_| {}, &|_, _| Ok(())).unwrap();
+    assert_eq!((report.total, report.added), (2, 2));
+    let sources = store.list_sources(&key_store::ListQuery::default()).unwrap().items;
+    let mut titles: Vec<&str> = sources.iter().map(|s| s.title()).collect();
+    titles.sort();
+    assert_eq!(titles, ["Wanted one", "Wanted two"]);
+    // The document's keys stay the sources' keys, so its citations resolve now.
+    let keys: Vec<&str> = sources.iter().filter_map(|s| s.field("citationKey")).collect();
+    assert!(keys.contains(&"doe2020") && keys.contains(&"poe2021"), "{keys:?}");
 }

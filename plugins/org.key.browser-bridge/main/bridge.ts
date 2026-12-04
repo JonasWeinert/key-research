@@ -14,7 +14,8 @@ import { mkdir, readFile, rename, writeFile, rm } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { dirname, join } from "node:path";
 
-import { web, clipInput, previewInput, draftInput, searchInput, citeInput, bibliographyInput, documentInput, fullTextInput, transcriptInput, contributeInput, type ExtensionApi } from "./extension-api";
+import { web, clipInput, previewInput, draftInput, searchInput, citeInput, bibliographyInput, documentInput, fullTextInput, transcriptInput, contributeInput, bibImportInput, doiInput, type ExtensionApi } from "./extension-api";
+import { pillSettings as normalizePill, type PillState } from "./pill-settings";
 
 export const BRIDGE_PORT = 47615;
 const POLL_MS = 20_000;
@@ -98,7 +99,7 @@ export interface OutboxItem {
 /** How long an output waits to be taken (and, taken, to be acknowledged). */
 export const OUTBOX_MS = 10 * 60_000;
 const MAX_BLOCK = 8 * 1024 * 1024;
-type Job = { kind: "reload" } | { kind: "outbox" } | { kind: "pdf"; id: string; url: string; stay?: boolean; pdf?: string; title?: string; doi?: string } | { kind: "show" | "cancel"; for: string };
+type Job = { kind: "reload" } | { kind: "outbox" } | { kind: "settings" } | { kind: "pdf"; id: string; url: string; stay?: boolean; pdf?: string; title?: string; doi?: string } | { kind: "show" | "cancel"; for: string };
 interface Line {
   queue: Job[];
   waiting?: (job?: Job) => void;
@@ -138,6 +139,8 @@ export class BrowserBridge {
   private readonly running = new Map<string, Running>();
   private readonly listeners = new Set<() => void>();
   private readonly outbox = new Map<string, OutboxItem>();
+  /** The floating button's settings, mirrored from (and to) the extension (pill-settings.ts). */
+  private pill?: PillState;
 
   constructor(
     private readonly options: {
@@ -172,8 +175,9 @@ export class BrowserBridge {
 
   async start() {
     try {
-      const stored = JSON.parse(await readFile(this.options.file, "utf8")) as { browsers?: PairedBrowser[] };
+      const stored = JSON.parse(await readFile(this.options.file, "utf8")) as { browsers?: PairedBrowser[]; pill?: { settings?: unknown; changedAt?: unknown } };
       this.paired = (stored.browsers ?? []).filter((b) => b && typeof b.id === "string" && typeof b.token === "string" && b.token.length >= 32);
+      if (stored.pill && typeof stored.pill.changedAt === "number") this.pill = { settings: normalizePill(stored.pill.settings), changedAt: stored.pill.changedAt };
     } catch {
       this.paired = [];
     }
@@ -205,7 +209,7 @@ export class BrowserBridge {
     const write = async () => {
       await mkdir(dirname(this.options.file), { recursive: true });
       const temp = `${this.options.file}.${process.pid}.tmp`;
-      await writeFile(temp, JSON.stringify({ browsers: this.paired }, null, 2), { mode: 0o600 });
+      await writeFile(temp, JSON.stringify({ browsers: this.paired, ...(this.pill ? { pill: this.pill } : {}) }, null, 2), { mode: 0o600 });
       await rename(temp, this.options.file);
     };
     this.saving = this.saving.then(write, write).catch(() => undefined);
@@ -239,6 +243,25 @@ export class BrowserBridge {
       if (!line.queue.some((job) => job.kind === "reload")) this.send(browser.id, { kind: "reload" });
     }
     return browsers.length;
+  }
+
+  /** The floating button's settings as Key has them (the extension's defaults until it says). */
+  pillSettings(): PillState {
+    return this.pill ?? { settings: normalizePill({}), changedAt: 0 };
+  }
+  /** New floating button settings, from Key's Settings (now) or a browser (when it changed
+   * there). An older copy than Key's is ignored; the other connected browsers are told. */
+  async setPillSettings(raw: unknown, changedAt = this.now(), from?: string): Promise<PillState> {
+    if (!Number.isFinite(changedAt) || changedAt <= (this.pill?.changedAt ?? 0)) return this.pillSettings();
+    this.pill = { settings: normalizePill(raw), changedAt: Math.min(changedAt, this.now() + 60_000) };
+    for (const browser of this.paired) {
+      if (browser.id === from || !this.isConnected(browser.id)) continue;
+      const line = this.line(browser.id);
+      if (!line.queue.some((job) => job.kind === "settings")) this.send(browser.id, { kind: "settings" });
+    }
+    await this.save();
+    this.changed();
+    return this.pill;
   }
 
   /** The address to open in `browser` so its extension takes Key's token. */
@@ -377,6 +400,20 @@ export class BrowserBridge {
       return void response.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify({ browser: browser.id, ...(await this.options.extension?.info() ?? { canClip: false, canCite: false }) }));
     }
 
+    // The floating button's settings: the extension reads Key's copy and sends its own.
+    if (kind === "settings") {
+      const send = (status: number, value: unknown) => response.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(value));
+      if (request.method === "GET") return void send(200, this.pillSettings());
+      if (request.method !== "POST") return void send(405, { error: "Use GET or POST" });
+      const body = await readBody(request, 64 * 1024);
+      if (!body) return void send(413, { error: "Settings are too large" });
+      try {
+        const input = JSON.parse(body.toString("utf8")) as { pill?: unknown; changedAt?: unknown };
+        if (!input?.pill || typeof input.pill !== "object" || typeof input.changedAt !== "number") throw Error("Invalid settings");
+        return void send(200, await this.setPillSettings(input.pill, input.changedAt, browser.id));
+      } catch (error) { return void send(400, { error: error instanceof Error ? error.message : "Invalid settings" }); }
+    }
+
     if (["targets", "styles"].includes(kind ?? "") && request.method === "GET") {
       const send = (status: number, value: unknown) => response.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(value));
       try {
@@ -414,11 +451,11 @@ export class BrowserBridge {
       finally { await rm(directory, { recursive: true, force: true }); }
     }
 
-    if (["clip", "preview", "save", "search", "cite", "bibtex", "document", "full-text", "transcript", "contributions", "contribute"].includes(kind ?? "") && request.method === "POST") {
+    if (["clip", "preview", "save", "search", "cite", "bibtex", "document", "full-text", "transcript", "contributions", "contribute", "import-bib", "add-doi"].includes(kind ?? "") && request.method === "POST") {
       const send = (status: number, result: unknown) => response.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(result));
       const api = this.options.extension;
       if (!api) return void send(503, { error: "This version of Key does not support browser sources or citations" });
-      const body = await readBody(request, ["clip", "preview", "save", "bibtex", "document", "full-text"].includes(kind ?? "") ? 9 * 1024 * 1024 : kind === "transcript" ? 5 * 1024 * 1024 : 64 * 1024);
+      const body = await readBody(request, ["clip", "preview", "save", "bibtex", "document", "full-text", "import-bib"].includes(kind ?? "") ? 9 * 1024 * 1024 : kind === "transcript" ? 5 * 1024 * 1024 : 64 * 1024);
       if (!body) return void send(413, { error: "Request is too large" });
       try {
         const input = JSON.parse(body.toString("utf8"));
@@ -432,6 +469,8 @@ export class BrowserBridge {
         else if (kind === "contributions") { if (!api.contributions) throw Error("Update Key to use plugins in the browser"); result = await api.contributions(web((input as { url?: unknown })?.url)); }
         else if (kind === "contribute") { if (!api.contribute) throw Error("Update Key to use plugins in the browser"); result = await api.contribute(contributeInput(input)); }
         else if (kind === "search") { const p = searchInput(input); result = await api.search(p.query, p.workspaceId); }
+        else if (kind === "import-bib") { if (!api.importBibliography) throw Error("Update Key to add sources from a document's .bib file"); result = await api.importBibliography(bibImportInput(input)); }
+        else if (kind === "add-doi") { if (!api.addDoi) throw Error("Update Key to save a page by its DOI"); result = await api.addDoi(doiInput(input)); }
         else if (at.pathname === "/bibtex") { if (!api.bibliography) throw Error("Update Key to edit bibliographies"); const p = bibliographyInput(input); result = await api.bibliography(p.existing, p.incoming, p.workspaceId); }
         else { const p = citeInput(input); result = p.items || p.style || p.locale ? await api.cite(p.ids, p.workspaceId, { ...(p.items ? { items: p.items } : {}), ...(p.style ? { style: p.style } : {}), ...(p.locale ? { locale: p.locale } : {}) }) : await api.cite(p.ids, p.workspaceId); }
         return void send(200, result);

@@ -1603,51 +1603,45 @@ mod view_tests {
     }
     #[cfg(target_os = "macos")]
     fn resident_bytes() -> u64 {
-        // PROC_PIDTASKINFO includes the current resident size, unlike getrusage's peak.
+        // The physical footprint (TASK_VM_INFO), not the resident size: under memory pressure
+        // from parallel builds macOS compresses or pages out part of the process, so its
+        // resident size moves with the machine's load. The footprint counts compressed and
+        // swapped dirty pages too, so it measures what the process allocated whatever the load.
         #[repr(C)]
-        struct TaskInfo {
+        #[derive(Default)]
+        struct TaskVmInfo {
             virtual_size: u64,
+            region_count: i32,
+            page_size: i32,
             resident_size: u64,
-            total_user: u64,
-            total_system: u64,
-            threads_user: u64,
-            threads_system: u64,
-            policy: i32,
-            faults: i32,
-            pageins: i32,
-            cow_faults: i32,
-            messages_sent: i32,
-            messages_received: i32,
-            syscalls_mach: i32,
-            syscalls_unix: i32,
-            csw: i32,
-            threadnum: i32,
-            numrunning: i32,
-            priority: i32,
+            resident_size_peak: u64,
+            device: u64,
+            device_peak: u64,
+            internal: u64,
+            internal_peak: u64,
+            external: u64,
+            external_peak: u64,
+            reusable: u64,
+            reusable_peak: u64,
+            purgeable_volatile_pmap: u64,
+            purgeable_volatile_resident: u64,
+            purgeable_volatile_virtual: u64,
+            compressed: u64,
+            compressed_peak: u64,
+            compressed_lifetime: u64,
+            phys_footprint: u64,
         }
-        #[link(name = "proc")]
         unsafe extern "C" {
-            fn proc_pidinfo(
-                pid: i32,
-                flavor: i32,
-                arg: u64,
-                buffer: *mut std::ffi::c_void,
-                size: i32,
-            ) -> i32;
+            static mach_task_self_: u32;
+            fn task_info(task: u32, flavor: u32, info: *mut i32, count: *mut u32) -> i32;
         }
-        let mut info = std::mem::MaybeUninit::<TaskInfo>::uninit();
-        let size = std::mem::size_of::<TaskInfo>() as i32;
-        let result = unsafe {
-            proc_pidinfo(
-                std::process::id() as i32,
-                4,
-                0,
-                info.as_mut_ptr().cast(),
-                size,
-            )
-        };
-        assert_eq!(result, size, "proc_pidinfo failed");
-        unsafe { info.assume_init().resident_size }
+        const TASK_VM_INFO: u32 = 22;
+        let mut info = TaskVmInfo::default();
+        let mut count = (std::mem::size_of::<TaskVmInfo>() / 4) as u32;
+        let result = unsafe { task_info(mach_task_self_, TASK_VM_INFO, (&raw mut info).cast(), &mut count) };
+        assert_eq!(result, 0, "task_info failed");
+        assert!(info.phys_footprint > 0, "no physical footprint reported");
+        info.phys_footprint
     }
     #[cfg(target_os = "linux")]
     fn resident_bytes() -> u64 {

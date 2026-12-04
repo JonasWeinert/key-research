@@ -188,3 +188,16 @@ test('a confirmed insertion clears the selection and the search, ready for the n
     assert.deepEqual(chips(f), []);
   } finally { f.close(); }
 });
+test('filters typed as in Key\'s search field are sent as typed and shown in words above the results', async () => {
+  const f = await fixture(m => m.keyUi === 'search' && m.query.startsWith('tag:') ? { workspace: { id: 'w' }, items: m.query.includes('none') ? [] : [sources[1]], filters: 'Only sources: Tag thesis, then searches “evidence”' } : undefined);
+  try {
+    const q = f.form.querySelector('[role=combobox]');
+    q.value = 'tag:thesis evidence'; q.dispatchEvent(new f.dom.window.Event('input')); await delay();
+    assert.equal(f.calls.filter(m => m.keyUi === 'search').at(-1).query, 'tag:thesis evidence');
+    assert.deepEqual([...f.form.querySelectorAll('.result-title')].map(n => n.textContent), ['More evidence']);
+    const status = f.form.querySelector('.list-status');
+    assert.match(status.textContent, /Only sources: Tag thesis/); assert.equal(status.nextElementSibling, f.form.querySelector('.result-list'));
+    q.value = 'tag:none'; q.dispatchEvent(new f.dom.window.Event('input')); await delay();
+    assert.match(f.form.querySelector('.list-status').textContent, /Tag thesis.*Nothing matches/);
+  } finally { f.close(); }
+});

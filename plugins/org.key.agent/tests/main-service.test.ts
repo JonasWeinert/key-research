@@ -8,9 +8,10 @@ import { spawnSync } from "node:child_process";
 import { AgentHost } from "../main/host";
 import { AgentRuntime, type AgentRuntimeEvent } from "../main/runtime";
 import { AgentService, type AgentServiceEvent } from "../main/service";
+import { agentHostBinary, agentHostMissing } from "./agent-host-binary";
 
 const repo = resolve(import.meta.dirname, "../../..");
-const core = join(process.env.CARGO_TARGET_DIR ?? join(repo, "target"), "debug/key-agent-host");
+const core = agentHostBinary;
 const fixtures = join(repo, "tools/key-agent/fixtures");
 let script = "";
 const cleanup: (() => unknown)[] = [];
@@ -57,7 +58,7 @@ function boot(r: ReturnType<typeof replay>) {
 const prompts = (transcript: string) => readFileSync(transcript, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line))
   .filter((entry) => entry.frame?.method === "turn/start").map((entry) => entry.frame.params.input[0].text as string);
 
-describe.skipIf(!existsSync(core))("AgentService", () => {
+describe.skipIf(agentHostMissing !== null)("AgentService", () => {
   it("runs a thread's turn, records it, and resumes the provider thread after a restart", async () => {
     const r = replay("provider_thread_resume");
     const first = boot(r);

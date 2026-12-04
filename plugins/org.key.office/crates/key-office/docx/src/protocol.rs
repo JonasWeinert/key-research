@@ -32,6 +32,9 @@ pub struct Caret {
     pub rtl: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub slant: Option<f32>,
+    /// The width of the character after the caret on its line (Vim's block caret covers it).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub next: Option<f32>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]

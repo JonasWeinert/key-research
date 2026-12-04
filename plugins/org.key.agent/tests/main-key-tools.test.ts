@@ -15,9 +15,10 @@ import { AgentHost } from "../main/host";
 import { AgentRuntime, type AgentProviderId, type AgentRuntimeEvent } from "../main/runtime";
 import { AgentService, type AgentServiceEvent } from "../main/service";
 import { toolsOpener } from "../main/session-tools";
+import { agentHostBinary, agentHostMissing } from "./agent-host-binary";
 
 const repo = resolve(import.meta.dirname, "../../..");
-const core = join(process.env.CARGO_TARGET_DIR ?? join(repo, "target"), "debug/key-agent-host");
+const core = agentHostBinary;
 const fixtures = join(repo, "tools/key-agent/fixtures");
 let script = "";
 const cleanup: (() => unknown)[] = [];
@@ -111,7 +112,7 @@ const turnDone = (events: { event: { type: string } }[]) => new Promise<void>((r
   tick();
 });
 
-describe.skipIf(!existsSync(core))("Key's tools through MCP", () => {
+describe.skipIf(agentHostMissing !== null)("Key's tools through MCP", () => {
   for (const provider of ["codex", "claude", "acp"] as const) {
     it(`${provider}: reads, asks before writes, hides other views' tools and stays in its workspace`, async () => {
       const r = replay(provider);

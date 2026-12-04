@@ -63,6 +63,29 @@ export interface MergePreview {
   blocked?: string | null;
 }
 
+/** A field in the wrong shape and its fix (key-store cleanup.rs). */
+export interface FieldFix {
+  field: string;
+  label: string;
+  old: unknown;
+  new: unknown;
+}
+export interface CleanupProposal {
+  id: string;
+  title: string;
+  reason: string;
+  changes: FieldFix[];
+}
+export interface CleanupReport {
+  proposals: CleanupProposal[];
+  count: number;
+}
+/** The fields to change on one source (all of its fixes when empty). */
+export interface CleanupPick {
+  id: string;
+  fields: string[];
+}
+
 export interface FieldChange {
   field: string;
   label: string;

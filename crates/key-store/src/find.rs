@@ -472,6 +472,61 @@ impl Store {
         Ok(entries)
     }
 
+    /// Site icons for what was found without one: a source matched by its title (the link
+    /// targets carry none) takes its stored icon, else the icon already known for its URL's
+    /// site; a database row bound to a source shows that source's. Highlights keep theirs.
+    fn fill_icons(&self, found: &mut FindResult) -> Result<()> {
+        let is_row = |f: &Found| f.kind == "record" && f.anchor.as_deref().is_some_and(|a| a.starts_with("row:"));
+        let wants = |f: &Found| f.site_icon.is_none() && ((f.kind == "source" && kind_of(f) == "source") || is_row(f));
+        let lists = [&found.titles, &found.text, &found.meaning];
+        let row_ids: Vec<String> = lists.iter().flat_map(|l| l.iter()).filter(|f| wants(f) && is_row(f)).filter_map(|f| f.anchor.as_deref()?.strip_prefix("row:").map(String::from)).collect();
+        let subjects = if row_ids.is_empty() { HashMap::new() } else { self.database_row_search_subjects(&row_ids)? };
+        let source_of = |f: &Found| -> Option<String> {
+            if f.kind == "source" {
+                Some(f.id.clone())
+            } else {
+                let subject = subjects.get(f.anchor.as_deref()?.strip_prefix("row:")?)?;
+                (subject.kind == "source").then(|| subject.id.clone())
+            }
+        };
+        let mut ids: Vec<String> = lists.iter().flat_map(|l| l.iter()).filter(|f| wants(f)).filter_map(source_of).collect();
+        ids.sort();
+        ids.dedup();
+        if ids.is_empty() {
+            return Ok(());
+        }
+        let page = self.list_sources(&ListQuery { ids: Some(ids.clone()), scope: Some("all".into()), limit: Some(ids.len()), ..Default::default() })?;
+        let mut sites: HashMap<String, Option<serde_json::Value>> = HashMap::new();
+        let mut icons: HashMap<String, serde_json::Value> = HashMap::new();
+        for source in &page.items {
+            let icon = match source.fields.get("siteIcon") {
+                Some(icon) => Some(icon.clone()),
+                None => match source.field("url").and_then(crate::icons::site_key) {
+                    Some(site) => match sites.get(&site) {
+                        Some(known) => known.clone(),
+                        None => {
+                            let known = self.owner_icon("site", &site)?.and_then(|i| serde_json::to_value(i).ok());
+                            sites.insert(site, known.clone());
+                            known
+                        }
+                    },
+                    None => None,
+                },
+            };
+            if let Some(icon) = icon {
+                icons.insert(source.id.clone(), icon);
+            }
+        }
+        for list in [&mut found.titles, &mut found.text, &mut found.meaning] {
+            for f in list.iter_mut().filter(|f| wants(f)) {
+                if let Some(icon) = source_of(f).and_then(|id| icons.get(&id)) {
+                    f.site_icon = Some(icon.clone());
+                }
+            }
+        }
+        Ok(())
+    }
+
     /// Titles and details: names of notes, sources, highlights, canvases and pages, ranked;
     /// with library filters only sources (and their highlights) can match.
     fn find_titles(&self, q: &FindQuery, records: &[PageRecord], database_rows: &[Found], limit: usize) -> Result<Vec<Found>> {
@@ -540,6 +595,7 @@ impl Store {
         let kinds = if q.counted { None } else { q.kinds.as_ref() };
         let mut found = merge(titles, more, kinds);
         found.pending = pending;
+        self.fill_icons(&mut found)?;
         Ok(if q.counted { narrow(found, q) } else { found })
     }
 }
@@ -722,4 +778,35 @@ mod tests {
         let in_note = store.find(&FindQuery { item: Some(ItemFilter { kind: "note".into(), id: note.id.clone(), label: "Malaria reading list".into() }), ..q }, &records, None).unwrap();
         assert!(in_note.titles.iter().all(|f| f.id == note.id));
     }
+
+    #[test]
+    fn title_matches_show_the_source_or_its_sites_icon() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let add = |title: &str, url: &str| store.insert_source(serde_json::from_value(json!({"kind": "web", "title": title, "url": url})).unwrap()).unwrap().id;
+        let own = add("Favicon owned page", "https://a.example.org/one");
+        let by_site = add("Favicon site page", "https://www.b.example.org/two");
+        let none = add("Favicon unknown page", "https://c.example.org/three");
+        let a = crate::icons::IconRef { hash: "a".repeat(64), tone: "plain".into() };
+        let b = crate::icons::IconRef { hash: "b".repeat(64), tone: "dark".into() };
+        store.attach_icon(&own, &a, Some("a.example.org")).unwrap();
+        store.set_owner_icon("site", "b.example.org", &b, Some("b.example.org")).unwrap();
+        let q: FindQuery = serde_json::from_value(json!({"text": "favicon", "phase": "titles"})).unwrap();
+        let found = store.find(&q, &[], None).unwrap();
+        let icon = |id: &str| found.titles.iter().find(|f| f.id == id).unwrap().site_icon.as_ref().map(|i| i["hash"].as_str().unwrap().to_string());
+        assert_eq!(icon(&own), Some(a.hash.clone()), "its own icon");
+        assert_eq!(icon(&by_site), Some(b.hash.clone()), "the icon its site already has");
+        assert_eq!(icon(&none), None, "no icon known: the type icon shows");
+        assert_eq!(found.titles.iter().find(|f| f.id == by_site).unwrap().site_icon.as_ref().unwrap()["tone"], "dark");
+        // A database row bound to a source shows the source's icon.
+        use crate::databases::{Column, Schema};
+        let schema = Schema { title_column: "title".into(), done_column: None, views: vec![], columns: vec![Column { id: "title".into(), name: "Title".into(), kind: "title".into(), config: json!({}) }] };
+        store.create_database("db", &schema).unwrap();
+        store.save_database_row("db", Some("bound"), "A", Some(&crate::ItemRef::new("source", &own, None)), json!({"title": "x"}).as_object().unwrap(), "").unwrap();
+        let rows = store.find_database_rows_by_subject_title("favicon owned", 10).unwrap();
+        let found = store.find_with_database_rows(&q, &[], &rows, None).unwrap();
+        let row = found.titles.iter().find(|f| f.anchor.as_deref() == Some("row:bound")).unwrap();
+        assert_eq!(row.site_icon.as_ref().map(|i| i["hash"].as_str().unwrap().to_string()), Some(a.hash.clone()));
+    }
+
 }

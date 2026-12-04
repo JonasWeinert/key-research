@@ -203,6 +203,17 @@ fn text_geometry(st: &DocState, ts: &TextSel, page: usize, g: &mut SelectionGeom
     }
     if let Some((top, bot)) = ecmd::text::caret_line(st, ts) {
         let upright = (top.x - bot.x).abs() < 1e-6;
+        // The character after the caret on its line: its drawn width (Vim's block caret).
+        let next = (!ts.is_range() && upright)
+            .then(|| ecmd::text::text_frame(st, ts))
+            .flatten()
+            .and_then(|(l, m)| {
+                let at = deckcraft_text::Pos { para: ts.caret.0, ch: ts.caret.1 };
+                let r = l.selection_rects(at, deckcraft_text::Pos { para: at.para, ch: at.ch + 1 }).into_iter().next()?;
+                let (a, b) = (m * Point::new(r.x0, r.y0), m * Point::new(r.x1, r.y0));
+                let w = (b.x - a.x).abs();
+                (w > 0.01).then_some(w)
+            });
         g.caret = Some(Caret {
             page,
             x: top.x,
@@ -211,6 +222,7 @@ fn text_geometry(st: &DocState, ts: &TextSel, page: usize, g: &mut SelectionGeom
             x2: (!upright).then_some(bot.x),
             y2: (!upright).then_some(bot.y),
             color: ecmd::text::caret_color(st, ts).map(|c| format!("#{}", c.hex().trim_start_matches('#'))),
+            next,
         });
     }
     let lines = ecmd::text::composition_underlines(st);

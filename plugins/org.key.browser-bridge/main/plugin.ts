@@ -106,6 +106,12 @@ const plugin: MainPlugin = {
       },
       "browserBridge.show": async (p) => ({ shown: await bringForward(text(p.jobId, "jobId")) }),
       "browserBridge.unpair": async (p) => (await bridge?.unpair(text(p.browser, "browser"))) ?? {},
+      // The extension's floating button settings, mirrored here (Settings › Library access).
+      "browserBridge.pill.get": async () => running().pillSettings(),
+      "browserBridge.pill.set": async (p) => {
+        if (!p.settings || typeof p.settings !== "object") throw Error("settings is required");
+        return running().setPillSettings(p.settings);
+      },
     });
     context.events.emit("access-changed");
     return {

@@ -55,6 +55,9 @@
       const missing = resolved?.missing ?? [];
       if (missing.length) {
         const note = el('p', 'inline-note attention'); note.append(icon('alert'), el('span', '', `${plural(missing.length, 'source')} ${missing.length === 1 ? 'isn’t' : 'aren’t'} in this library. Add ${missing.length === 1 ? 'it' : 'them'} to keep the bibliography complete.`)); box.append(note);
+        // LaTeX keys: the project's own .bib file has their entries.
+        const keys = [...new Set(missing.map(m => typeof m === 'string' ? m : m?.key).filter(k => typeof k === 'string' && k))];
+        if (overleaf && keys.length > 1) { const all = button(`Add ${keys.length} from the .bib file`, { kind: 'small', icon: 'plus', onClick: () => void addFromBib(keys, all) }); note.append(all); }
       }
       const list = el('ol', 'citation-list'); list.setAttribute('aria-label', 'Citations in document order');
       scanned.citations.forEach((c, index) => {
@@ -70,7 +73,9 @@
           const part = el('li', `citation-part${item.missing ? ' missing' : ''}`);
           if (item.missing) {
             part.append(icon('alert', 12), el('span', 'part-text', item.key ? `${item.key} isn’t in your library` : 'Not in your library'));
-            part.append(button('Add', { kind: 'quiet small', icon: 'plus', onClick: () => cite(item.key ?? '') }));
+            const add = button('Add', { kind: 'quiet small', icon: 'plus', onClick: () => void addFromBib(item.key ? [item.key] : [], add) });
+            add.title = overleaf && item.key ? 'Add it from the project’s .bib file' : 'Find it in your library';
+            part.append(add);
           } else {
             part.append(icon('check', 12), el('span', 'part-text', item.title));
             const meta = [item.authors?.length > 2 ? `${item.authors[0]} et al.` : item.authors?.join(' & '), item.year].filter(Boolean).join(', ');
@@ -81,6 +86,23 @@
         li.append(parts); list.append(li);
       });
       box.append(list, settingsPanel(overleaf, scanned));
+    }
+    /** Missing citations added from the document's own .bib file (Overleaf): Key imports the
+     * entries with these keys, keys kept, so the citations resolve. Elsewhere, or when the
+     * file has no entry for the one key, Cite looks for it in the library. */
+    async function addFromBib(keys, control) {
+      if (!cached?.scanned || cached.scanned.service !== 'overleaf' || !keys.length) return cite(keys[0] ?? '');
+      control.disabled = true;
+      try {
+        const read = await page('bibRead', { settings: K.serviceSettings(state, settings) });
+        if (!read.text?.trim()) throw Error(`${read.file || 'The .bib file'} is empty`);
+        const result = await send({ keyUi: 'importBib', workspaceId: state.workspace?.id, text: read.text, keys, fileName: read.file });
+        const added = (result.added ?? 0) + (result.merged ?? 0);
+        if (!added && keys.length === 1) return cite(keys[0]);
+        await load({ rescan: false });
+        if (!added) flash(`None of these keys has an entry in ${read.file}. Find them in Cite.`, 'attention');
+        else flash(`Added ${plural(added, 'source')} from ${read.file}${result.notInFile ? `. ${plural(result.notInFile, 'key')} had no entry there` : ''}.`, result.notInFile ? 'attention' : 'success');
+      } catch (error) { control.disabled = false; flash(`${error.message}. Nothing was added; you can find the source in Cite.`); }
     }
     function flash(text, tone = 'error') {
       box.querySelector('.doc-outcome')?.remove();

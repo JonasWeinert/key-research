@@ -4451,7 +4451,7 @@
     {
       "name": "library_scholarly_lookup",
       "title": "Look up a work's metadata",
-      "description": "Look up the scholarly metadata of an explicit resource (a DOI, a DOI link or a title) through the workspace's lookup cache; a stale answer shows at once and refreshes in the background.",
+      "description": "Look up the scholarly metadata of an explicit resource (a DOI, a DOI link, an ISBN or a title) through the workspace's lookup cache; a stale answer shows at once and refreshes in the background. An ISBN is looked up in Open Library and its answer adds isbn, publisher, place and itemType.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -11288,6 +11288,87 @@
       }
     },
     {
+      "name": "library_bibliography_exportText",
+      "title": "Export a bibliography as text",
+      "description": "Export a selection, a collection or the library (scope) in any export format (bibtex, biblatex, ris, csl-json …) with options, as text only. Nothing is written, so read-only clients can use it.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "format": {
+            "type": "string"
+          },
+          "options": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "scope": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "format"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
       "name": "library_bibliography_copy",
       "title": "Copy references",
       "description": "Explicit library sources (ids), or works outside the library in a source's shape (sources), as text in a quick-copy format (sources wins when both are given): bibtex, biblatex, ris, csl-json, pandoc, latex or keys.",
@@ -12912,6 +12993,141 @@
       }
     },
     {
+      "name": "database_cell_linkMatching",
+      "title": "Add all that match to a relation cell",
+      "description": "Find the items an explicit row's relation cell can link to whose title matches search (the target database's rows, or Key's title search over the column's kinds), at most 200. With apply, add the ones not linked yet after the cell's links as one undoable step, mirrored into two-way partners; without, return them only.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "apply": {
+            "type": "boolean"
+          },
+          "columnId": {
+            "type": "string"
+          },
+          "databaseId": {
+            "type": "string"
+          },
+          "rowId": {
+            "type": "string"
+          },
+          "search": {
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "databaseId",
+          "rowId",
+          "columnId",
+          "search"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "properties": {
+              "added": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "applied": {
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "capped": {
+                "type": "boolean"
+              },
+              "refs": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "anchor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "id"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "resolvedRefs": {
+                "type": "array"
+              }
+            },
+            "required": [
+              "refs",
+              "resolvedRefs",
+              "added",
+              "capped",
+              "applied"
+            ],
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
       "name": "database_resolve",
       "title": "Resolve references",
       "description": "Resolve explicit item references (kind, id, optional anchor) to their titles, existence and anchor labels, in order.",
@@ -13985,6 +14201,53 @@
                     },
                     "type": {
                       "const": "setCellLinks",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "rowId",
+                    "columnId",
+                    "refs",
+                    "type"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "columnId": {
+                      "type": "string"
+                    },
+                    "refs": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "anchor": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "rowId": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "const": "addCellRefs",
                       "type": "string"
                     }
                   },
@@ -25766,6 +26029,197 @@
       }
     },
     {
+      "name": "library_cleanup_list",
+      "title": "Find fields to clean up",
+      "description": "Propose fixes for fields in the wrong shape (an issue holding the volume and year, labelled volumes, issues and pages, DOIs written as links, stray spaces in titles); ids limits it to those sources. Changes nothing.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "properties": {
+              "count": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "proposals": {
+                "items": {
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "proposals",
+              "count"
+            ],
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "library_cleanup_apply",
+      "title": "Clean up fields",
+      "description": "Apply the chosen field fixes (picks: source id and the fields to change, all when empty), worked out again by the store, as one undoable step.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "picks": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "fields": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "picks"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "properties": {
+              "affected": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "entry": {
+                "type": [
+                  "object",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "affected",
+              "entry"
+            ],
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
       "name": "library_merge_exact",
       "title": "Merge exact duplicates",
       "description": "Merge the workspace's exact duplicate groups through the existing undoable operation.",
@@ -33178,6 +33632,90 @@
           "result": {
             "properties": {
               "nextRunInMs": {
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "nextRunInMs"
+            ],
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "metadata_icons_sweep",
+      "title": "Sweep site icons",
+      "description": "Forget this workspace's uses of site icons whose files are gone, mark the ones it shows as in use, and remove icons no workspace has used for 180 days from the shared icon store. Answers when to run again. Run by the scheduler.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "properties": {
+              "forgotten": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "freedBytes": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "nextRunInMs": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "removedFiles": {
                 "minimum": 0,
                 "type": "integer"
               }
@@ -74963,6 +75501,121 @@
         },
         "required": [
           "browser"
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "browserBridge_pill_get",
+      "title": "Floating button settings",
+      "description": "The browser extension's floating button settings as Key mirrors them: on or off, the kinds of page it shows on, and the sites it always or never shows on.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "browserBridge_pill_set",
+      "title": "Change floating button settings",
+      "description": "Change the browser extension's floating button settings (enabled, categories, allow and block site lists); every connected browser takes them.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "settings": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "settings"
         ]
       },
       "outputSchema": {

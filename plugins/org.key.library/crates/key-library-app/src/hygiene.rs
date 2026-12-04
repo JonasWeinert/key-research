@@ -6,6 +6,7 @@
 // A low-priority background job runs only while indexing is idle: the duplicate count for
 // the status bar (recomputed when the library changed). It ends when the plugin is turned off.
 use crate::{Library, arg, out};
+use key_store::cleanup::CleanupPick;
 use key_store::duplicates::{MergeRequest, Work};
 use key_store::{BatchEdit, Store};
 use serde_json::{Value as Json, json};
@@ -159,6 +160,16 @@ pub fn dispatch(library: &Library, command: &str, args: &Json) -> Option<Result<
             changed();
             out(op)
         })(),
+        // Field cleanup (key-store cleanup.rs): proposals, and the person's picks applied.
+        "store_cleanup_proposals" => (|| {
+            let ids: Option<Vec<String>> = arg(args, "ids")?;
+            out(store.cleanup_proposals(ids.as_deref())?)
+        })(),
+        "store_cleanup_apply" => arg::<Vec<CleanupPick>>(args, "picks").and_then(|picks| {
+            let op = store.apply_cleanup(&picks)?;
+            changed();
+            out(op)
+        }),
         "store_versions" => arg::<String>(args, "id").and_then(|id| {
             let sources: Vec<_> = store.versions_of(&id)?.iter().filter_map(|v| store.source(v).ok().flatten()).collect();
             out(sources)

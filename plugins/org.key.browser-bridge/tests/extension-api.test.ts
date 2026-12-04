@@ -46,6 +46,17 @@ describe("extension routes", () => {
     expect((await route("/search", { query: "x" })).status).toBe(503);
     expect((await route("/search", "x".repeat(65537), {}, service)).status).toBe(413);
   });
+  it("adds a document's .bib entries by key and a work by DOI only from valid, authenticated requests", async () => {
+    const service = { ...api(), importBibliography: vi.fn(async () => ({ added: 1 })), addDoi: vi.fn(async () => ({ id: "s" })) };
+    expect((await route("/import-bib", { text: "@misc{k}", keys: ["k"] }, { authorization: "Bearer wrong" }, service)).status).toBe(401);
+    expect((await route("/import-bib", { text: "@misc{k}", keys: ["k", "k"], fileName: "refs.bib", workspaceId: "w" }, {}, service)).status).toBe(200);
+    expect(service.importBibliography).toHaveBeenCalledWith({ text: "@misc{k}", keys: ["k"], fileName: "refs.bib", workspaceId: "w" });
+    for (const body of [{ text: "", keys: ["k"] }, { text: "@misc{k}", keys: [] }, { text: "@misc{k}", keys: ["a b"] }, { text: "@misc{k}", keys: Array(501).fill("k") }]) expect((await route("/import-bib", body, {}, service)).status).toBe(400);
+    expect((await route("/add-doi", { doi: "10.1016/j.cell.2024.01.001", url: "https://publisher.test/doi/10.1016/j.cell.2024.01.001", tags: ["to read"], collectionId: "" }, {}, service)).status).toBe(200);
+    expect(service.addDoi).toHaveBeenCalledWith({ doi: "10.1016/j.cell.2024.01.001", url: "https://publisher.test/doi/10.1016/j.cell.2024.01.001", tags: ["to read"] });
+    for (const body of [{ doi: "not a doi", url: "https://p.test/" }, { doi: "10.1016/x", url: "file:///etc/passwd" }]) expect((await route("/add-doi", body, {}, service)).status).toBe(400);
+    expect((await route("/add-doi", { doi: "10.1016/x", url: "https://p.test/" }, {}, api())).status).toBe(400);
+  });
   it("imports only authenticated PDF bytes and removes temporary files", async () => {
     const incoming = await mkdtemp(join(tmpdir(), "key-bridge-pdf-"));
     let file = "";

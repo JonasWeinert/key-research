@@ -189,6 +189,42 @@ pub fn backfill_queued() -> usize {
     QUEUE.lock().unwrap_or_else(|e| e.into_inner()).len()
 }
 
+/// The scheduler's job that sweeps the shared icon store (manifest `scheduling.jobs`,
+/// `metadata.icons.sweep`).
+pub const SWEEP_JOB: &str = "icons";
+/// How long an icon no workspace has marked as in use stays in the store. Workspaces mark
+/// their icons each time they sweep (about daily while open), so only icons of workspaces
+/// left closed for half a year, or of nothing at all, go; those are fetched again if needed.
+pub const UNUSED_FOR: Duration = Duration::from_secs(180 * 24 * 3600);
+/// The wait after opening before the first sweep, and between sweeps.
+const SWEEP_SETTLE: Duration = Duration::from_secs(10 * 60);
+const SWEEP_EVERY: Duration = Duration::from_secs(24 * 3600);
+
+/// One run of the sweep job: tidies this workspace's icon records and removes icons unused for
+/// `UNUSED_FOR` from the shared store, at idle priority. Answers `{nextRunInMs}` (the rest of
+/// the settling time after opening, else a day) and what it removed.
+pub fn sweep(store: &Store, opened: Duration) -> Value {
+    key_store::priority::with_class(key_store::priority::Class::Idle, || sweep_at_this_priority(store, opened))
+}
+
+/// `sweep` at the calling thread's priority.
+fn sweep_at_this_priority(store: &Store, opened: Duration) -> Value {
+    let settling = SWEEP_SETTLE.saturating_sub(opened);
+    if !settling.is_zero() {
+        return json!({ "nextRunInMs": settling.as_millis() as u64 });
+    }
+    match store.sweep_icons(&icon_store(store), UNUSED_FOR) {
+        Ok(report) => json!({
+            "nextRunInMs": SWEEP_EVERY.as_millis() as u64,
+            "forgotten": report.forgotten,
+            "removedFiles": report.removed_files,
+            "freedBytes": report.freed_bytes,
+        }),
+        // A busy or broken store: try again in an hour.
+        Err(_) => json!({ "nextRunInMs": 3_600_000u64 }),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -215,6 +251,18 @@ mod tests {
         backfill_later(store.clone(), "held".into());
         assert!(started.elapsed() < Duration::from_millis(50));
         assert!(backfill_queued() <= before + 1);
+    }
+
+    #[test]
+    fn the_sweep_waits_for_the_app_to_settle_then_runs_daily() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        // At the test thread's priority: idle QoS can starve a test on a busy machine.
+        assert_eq!(sweep_at_this_priority(&store, Duration::from_secs(60))["nextRunInMs"], 9 * 60 * 1000);
+        assert!(sweep_at_this_priority(&store, Duration::from_secs(60)).get("removedFiles").is_none(), "nothing swept while settling");
+        let ran = sweep_at_this_priority(&store, Duration::from_secs(3600));
+        assert_eq!(ran["nextRunInMs"], 24 * 3600 * 1000);
+        assert_eq!(ran["removedFiles"], 0);
     }
 
     #[test]

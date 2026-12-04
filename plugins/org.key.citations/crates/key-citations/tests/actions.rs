@@ -81,6 +81,7 @@ fn bibliography_and_key_actions_prepare_exact_existing_commands() {
         ("library.bibliography.history", "store_biblio_history", json!({})),
         ("library.bibliography.undo", "store_biblio_undo", json!({"id":"i"})),
         ("library.bibliography.export", "store_biblio_export", json!({"format":"ris","scope":{"ids":["s"]},"path":"/x.ris"})),
+        ("library.bibliography.exportText", "store_biblio_export", json!({"format":"endnote-xml","scope":{"ids":["s"]},"options":null})),
         ("library.bibliography.copy", "store_biblio_copy", json!({"ids":["s"],"format":"bibtex"})),
         ("library.bibliography.copy", "store_biblio_copy", json!({"sources":[{"title":"T"}],"format":"bibtex"})),
         ("library.bibliography.upsert", "store_biblio_upsert", json!({"existingPath":"/a.bib","incomingPath":"/b.bib"})),
@@ -100,6 +101,8 @@ fn bibliography_actions_reject_ambiguous_or_open_inputs() {
     rejected(&plugins, &[
         ("library.bibliography.copy", json!({"ids":["s"]})),
         ("library.bibliography.export", json!({"scope":{}})),
+        // Text only: it can't be given a path to write.
+        ("library.bibliography.exportText", json!({"format":"ris","path":"/x.ris"})),
         ("library.bibliography.import", json!({"text":"x","dryRun":true})),
         ("library.citationKey.pattern", json!({"pattern":"[auth]"})),
         ("library.citationKey.setPattern", json!({})),

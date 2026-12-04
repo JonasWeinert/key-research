@@ -373,6 +373,12 @@ impl Core {
 
     pub fn dispatch(&mut self, command: &str, a: &Value, bin: &[u8]) -> Result<Reply, String> {
         let j = |v: Value| Ok(Reply::json(v));
+        // Vim: a change's insert ends at anything but typing; its typing joins the change's step.
+        if crate::vim::ends_insert(command, a)
+            && let Ok(e) = self.entry(a)
+        {
+            crate::vim::end_insert(&mut e.s, &mut e.vim_insert);
+        }
         match command {
             "hello" => j(json!({"version": env!("CARGO_PKG_VERSION"), "engine": "deckcraft-engine"})),
             "commands.list" => {
@@ -734,12 +740,16 @@ impl Core {
             // Key's Vim layer (vim.rs): the text being edited as lines, and one command's edit.
             "vim.text" => {
                 let e = self.entry(a)?;
-                j(crate::vim::text(&e.s))
+                j(crate::vim::text(&e.s, a))
             }
             "vim.edit" => {
                 let e = self.entry(a)?;
                 e.preview = None;
+                let depth = crate::vim::undo_depth(&e.s);
                 let mut r = crate::vim::edit(&mut e.s, a)?;
+                if a.get("insert").and_then(Value::as_bool) == Some(true) {
+                    e.vim_insert = crate::vim::insert_mark(&e.s, depth);
+                }
                 r["patch"] = to_json(&self.patch_of(a, false, true)?);
                 j(r)
             }

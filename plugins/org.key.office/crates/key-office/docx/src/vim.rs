@@ -7,14 +7,25 @@
 //!
 //! `vim.edit` runs its steps as one undo step: `{"select": {"anchor": [line, col], "head":
 //! [line, col]}}` places the selection (no undo entry), any other step is a registry command
-//! `{"id", "params"}`. Nothing is applied when a step fails.
+//! `{"id", "params"}`. Nothing is applied when a step fails. With `"insert": true` (a change
+//! that enters insert mode: `cw`, `o`, `S`) what is typed next joins that undo step until the
+//! insert ends (`ends_insert`: the next Vim command, a click, a caret key), as in Vim.
+//!
+//! `vim.text` with `"display": n` also says where `j`/`k` go: the caret `n` drawn (wrapped)
+//! lines down and up, from the layout, and the column they keep (`goal`, given back next time).
+//!
+//! The window reaches the whole story when asked (`MAX_RADIUS`): reading 20,000 paragraphs
+//! takes milliseconds (see tests/vim.rs), and the renderer asks for that much only for a jump to
+//! the story's ends, a line number or a long count.
 
 use serde_json::{Value, json};
 use wordcraft_doc::{Pos, StoryRef};
 use wordcraft_engine::Session;
 
-/// Most paragraphs either side of the caret one `vim.text` reads.
-pub const MAX_RADIUS: usize = 5000;
+/// Most paragraphs either side of the caret one `vim.text` reads: in practice the whole story.
+pub const MAX_RADIUS: usize = 1_000_000;
+/// Most drawn lines one `j`/`k` moves.
+const MAX_DISPLAY: usize = 10_000;
 const DEFAULT_RADIUS: usize = 400;
 
 /// UTF-16 units before byte `off` of `text` (clamped to a character boundary).
@@ -36,10 +47,32 @@ pub fn byte_of(text: &str, col: usize) -> usize {
 }
 
 /// The caret story's paragraphs around the caret, or null without a text caret.
-pub fn text(s: &Session, a: &Value) -> Value {
+pub fn text(s: &mut Session, a: &Value) -> Value {
     let radius = a.get("radius").and_then(Value::as_u64).map_or(DEFAULT_RADIUS, |r| (r as usize).min(MAX_RADIUS));
     let focus = s.sel.focus.clone();
     let story = focus.story;
+    // `j`/`k`: where the layout takes the caret, drawn line by drawn line.
+    let display = a.get("display").and_then(Value::as_u64).map(|n| (n as usize).clamp(1, MAX_DISPLAY)).map(|n| {
+        let goal = a.get("goal").and_then(Value::as_f64).map(|g| g as f32).or(s.goal_x);
+        let layout = s.layout();
+        let hint = s.page_hint;
+        let walk = |dir: i32| {
+            let (mut at, mut gx) = (focus.clone(), goal);
+            for _ in 0..n {
+                match layout.vertical(&at, gx, dir, hint) {
+                    Some((p, g)) if p.story == story && p != at => {
+                        at = p;
+                        gx = Some(g);
+                    }
+                    _ => break,
+                }
+            }
+            (at, gx)
+        };
+        let (down, g1) = walk(1);
+        let (up, g2) = walk(-1);
+        (down, up, g1.or(g2))
+    });
     let paths = s.doc.para_paths(story);
     let Some(i) = paths.iter().position(|p| *p == focus.path) else { return Value::Null };
     let first = i.saturating_sub(radius);
@@ -55,7 +88,9 @@ pub fn text(s: &Session, a: &Value) -> Value {
     };
     let head = at(&focus);
     let anchor = at(&s.sel.anchor).or(head);
+    let display = display.map(|(down, up, goal)| json!({"down": at(&down), "up": at(&up), "goal": goal}));
     json!({
+        "display": display,
         "lines": lines,
         "head": head,
         "anchor": anchor,
@@ -77,6 +112,35 @@ fn place(s: &Session, story: StoryRef, first: usize, at: &Value) -> Result<Pos, 
 /// Commands that change nothing (selection, caret, copy): they never join an undo step.
 fn pure(id: &str) -> bool {
     id == "edit.copy" || id.starts_with("select.") || id.starts_with("caret.")
+}
+
+/// The undo history as a change that enters insert mode found it: what is typed until the
+/// insert ends folds into the change's undo step.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct InsertMark(pub u64);
+
+/// Ends an insert a change began: the change and what was typed after it become one undo step.
+pub fn end_insert(s: &mut Session, mark: &mut Option<InsertMark>) {
+    if let Some(InsertMark(m)) = mark.take()
+        && s.undo_mark() > m + 1
+    {
+        s.merge_undo_since(m);
+    }
+}
+
+/// Does host command `command` end Vim's insert (anything but typing into the text: the next
+/// Vim command, a click, a caret key, a shortcut, a ribbon command)?
+pub fn ends_insert(command: &str, a: &Value) -> bool {
+    match command {
+        "input.text" | "input.compose" | "input.commitComposition" | "input.paste" => false,
+        "input.key" => {
+            let m = |k: &str| a.get("mods").and_then(|m| m.get(k)).and_then(Value::as_bool).unwrap_or(false);
+            let key = a.get("key").and_then(Value::as_str).unwrap_or("");
+            m("ctrl") || m("meta") || matches!(key, "ArrowLeft" | "ArrowRight" | "ArrowUp" | "ArrowDown" | "Home" | "End" | "PageUp" | "PageDown" | "Tab")
+        }
+        "vim.text" | "vim.edit" | "pointer.down" | "cmd.run" | "cmd.runSteps" | "input.copy" | "doc.close" => true,
+        _ => false,
+    }
 }
 
 /// The steps of one Vim command, as one undo step; `clipboard` when a step copied or cut.
@@ -116,6 +180,10 @@ pub fn edit(s: &mut Session, a: &Value) -> Result<Value, String> {
             s.restore(snapshot);
             return Err(e);
         }
+    }
+    // `j`/`k` keep their column across lines of other lengths (given back by `vim.text`).
+    if let Some(goal) = a.get("goal").and_then(Value::as_f64) {
+        s.goal_x = Some(goal as f32);
     }
     let mut out = json!({});
     if copied {

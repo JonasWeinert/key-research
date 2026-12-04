@@ -98,7 +98,7 @@ test('dragging the mark moves the pill and remembers the place; a plain click op
 // The worker's decision, with Key's preview answered here.
 function decide({ settings, preview = { candidate: { itemType: 'journalArticle', title: 'Work' }, pageState: 'page', matches: [], hints: [{ mediaType: 'application/pdf', url: 'https://www.nature.com/x.pdf' }] } } = {}) {
   const requests = [];
-  const w = worker({ token: "secret", fetch: async (url, init) => { requests.push([String(url), init]); if (String(url).includes('/next')) return new Promise(() => {}); return Response.json(preview); }, setup(api) { api.scripting = { executeScript: async a => a.files ? [] : [{ result: { kind: 'page', url: 'x', pageUrl: 'x', title: 'Work', html: '<html>' } }] }; } });
+  const w = worker({ token: "secret", fetch: async (url, init) => { if (String(url).endsWith('/settings')) return Response.json({ changedAt: 0 }); requests.push([String(url), init]); if (String(url).includes('/next')) return new Promise(() => {}); return Response.json(preview); }, setup(api) { api.scripting = { executeScript: async a => a.files ? [] : [{ result: { kind: 'page', url: 'x', pageUrl: 'x', title: 'Work', html: '<html>' } }] }; } });
   if (settings) w.local.settings = settings;
   const ask = (url, facts) => new Promise(resolve => w.events.get('message')({ keyContent: true, action: 'pill', facts: { url, metas: {}, types: [], ...facts } }, { id: 'key-test', tab: { id: 3, url }, frameId: 0, url }, resolve));
   return { w, requests, ask };

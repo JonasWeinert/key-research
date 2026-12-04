@@ -5,7 +5,7 @@ Usage: key bib export [OPTIONS]
 Options:
   -c, --collection <COLLECTION>  Collection name or id (default: the whole library)
       --ids <IDS>                Comma-separated source ids instead of a collection
-  -f, --format <FORMAT>          bibtex, biblatex, ris, csl-json, csv, tsv, endnote-xml, endnote-tagged, medline or mods [default: bibtex]
+  -f, --format <FORMAT>          bibtex, biblatex, ris, csl-json, csv, tsv, endnote-xml or endnote-tagged [default: bibtex]
   -o, --output <FILE>            Write to this file instead of stdout
   -h, --help                     Print help
 

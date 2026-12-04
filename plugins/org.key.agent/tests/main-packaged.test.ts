@@ -11,11 +11,12 @@ import { dirname, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { AgentHost } from "../main/host";
 import { AgentRuntime, runtimeScript, type AgentRuntimeEvent } from "../main/runtime";
+import { agentHostBinary, agentHostMissing } from "./agent-host-binary";
 
 const repo = resolve(import.meta.dirname, "../../..");
 const app = resolve(repo, "apps/key-office/apps/key");
 const electron = join(app, "../../node_modules/electron/dist/Electron.app/Contents/MacOS/Electron");
-const debugHost = join(process.env.CARGO_TARGET_DIR ?? join(repo, "target"), "debug/key-agent-host");
+const debugHost = agentHostBinary;
 const fixtures = join(repo, "tools/key-agent/fixtures");
 type Resource = { from: string; to: string; filter?: string[] };
 const resources = (JSON.parse(readFileSync(join(app, "package.json"), "utf8")).build.extraResources as Resource[]).filter((r) => /key-agent/.test(r.to));
@@ -41,7 +42,7 @@ beforeAll(() => {
 }, 120_000);
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
-describe.skipIf(!existsSync(electron) || !existsSync(debugHost))("packaged agent", () => {
+describe.skipIf(!existsSync(electron) || agentHostMissing !== null)("packaged agent", () => {
   it("ships the host, the runtime and its licences, and nothing else of the runtime build", () => {
     expect(resources.map((r) => r.to).sort()).toEqual(["backend/key-agent-host", "key-agent"]);
     expect(readdirSync(join(staged, "key-agent")).sort()).toEqual(["LICENSE", "LICENSE.effect", "key-agent-runtime.mjs"]);

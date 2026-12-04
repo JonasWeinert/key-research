@@ -602,6 +602,102 @@
         }
       },
       {
+        "name": "database.cell.linkMatching",
+        "title": "Add all that match to a relation cell",
+        "description": "Find the items an explicit row's relation cell can link to whose title matches search (the target database's rows, or Key's title search over the column's kinds), at most 200. With apply, add the ones not linked yet after the cell's links as one undoable step, mirrored into two-way partners; without, return them only.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "apply": {
+              "type": "boolean"
+            },
+            "columnId": {
+              "type": "string"
+            },
+            "databaseId": {
+              "type": "string"
+            },
+            "rowId": {
+              "type": "string"
+            },
+            "search": {
+              "pattern": "\\S",
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "databaseId",
+            "rowId",
+            "columnId",
+            "search"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "properties": {
+            "added": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "applied": {
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "capped": {
+              "type": "boolean"
+            },
+            "refs": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "anchor": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "resolvedRefs": {
+              "type": "array"
+            }
+          },
+          "required": [
+            "refs",
+            "resolvedRefs",
+            "added",
+            "capped",
+            "applied"
+          ],
+          "type": "object"
+        }
+      },
+      {
         "name": "database.resolve",
         "title": "Resolve references",
         "description": "Resolve explicit item references (kind, id, optional anchor) to their titles, existence and anchor labels, in order.",
@@ -1415,6 +1511,53 @@
                       "type"
                     ],
                     "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "columnId": {
+                        "type": "string"
+                      },
+                      "refs": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "anchor": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "id": {
+                              "type": "string"
+                            },
+                            "kind": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "id"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "rowId": {
+                        "type": "string"
+                      },
+                      "type": {
+                        "const": "addCellRefs",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "rowId",
+                      "columnId",
+                      "refs",
+                      "type"
+                    ],
+                    "type": "object"
                   }
                 ]
               },
@@ -1880,6 +2023,7 @@
       "database.rowPosition",
       "database.row",
       "database.cellRefs",
+      "database.cell.linkMatching",
       "database.resolve",
       "database.suggestions",
       "database.rankBetween",
@@ -2065,6 +2209,10 @@
       {
         "command": "store_database_suggestions",
         "class": "foreground"
+      },
+      {
+        "command": "store_database_link_matching",
+        "class": "interactive"
       },
       {
         "command": "store_database_sweep",

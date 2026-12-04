@@ -34,6 +34,16 @@ mod tests {
             let exported = run("library.bibliography.export", json!({"format":"bibtex","scope":{"ids":[id]}}));
             assert_eq!(exported, legacy("store_biblio_export", json!({"format":"bibtex","scope":{"ids":[id]}})));
             assert_eq!(exported["count"], 1);
+            // The read-only export: every format, as text, the same as export without a path.
+            for format in ["bibtex", "biblatex", "ris", "csl-json", "csv", "tsv", "endnote-xml", "endnote-tagged"] {
+                let text = run("library.bibliography.exportText", json!({"format":format,"scope":{"ids":[id]}}));
+                assert_eq!(text, legacy("store_biblio_export", json!({"format":format,"scope":{"ids":[id]}})), "{format}");
+                assert!(text["text"].as_str().is_some_and(|t| t.contains("Analytical Engine")), "{format}: {text}");
+            }
+            // MEDLINE and MODS are read only.
+            for format in ["medline", "mods"] {
+                assert!(reply("library.bibliography.exportText", json!({"format":format,"scope":{"ids":[id]}}))["error"]["message"].as_str().is_some_and(|m| m.contains("not exported")), "{format}");
+            }
             let folder = outside();
             let file = folder.path().join("refs.bib");
             assert_eq!(run("library.bibliography.export", json!({"format":"bibtex","path":file}))["count"], 1);

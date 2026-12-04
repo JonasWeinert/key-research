@@ -59,6 +59,9 @@ pub struct Caret {
     /// The colour of the text typed there (`#RRGGBB`), so the caret shows on dark slides.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub color: Option<String>,
+    /// The width of the character after the caret on its line (Vim's block caret covers it).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub next: Option<f64>,
 }
 
 /// One part of the selection the UI draws.

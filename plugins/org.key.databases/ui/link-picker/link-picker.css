@@ -61,28 +61,18 @@
 @keyframes key-link-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .key-link-picker-spinner { animation: none; } }
 
-.key-link-picker-kinds {
+/* The kinds are the shell's segmented tabs (OverflowTabs): what does not fit the picker's
+   width goes into its "N more" pop-up, so no tab is ever cut at the edge. The row is a
+   `key-ui-root` so the tabs get the design system's tokens inside a popup; it keeps the
+   picker's own surface and type. */
+.key-link-picker .key-link-picker-kinds {
   flex: none;
   display: flex;
-  gap: 4px;
+  min-width: 0;
   padding: 8px 8px 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.key-link-picker-kinds button {
-  flex: none;
-  height: 24px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: var(--kx-radius-sm);
   background: transparent;
-  color: var(--kx-text-2);
-  font: 500 var(--kx-font-size-small)/24px var(--kx-font);
-  cursor: default;
+  font: inherit;
 }
-.key-link-picker-kinds button:hover { background: var(--kx-fill); }
-.key-link-picker-kinds button[aria-pressed="true"] { background: var(--kx-accent-soft); color: var(--kx-accent-text); }
-.key-link-picker-kinds button:focus-visible { outline: 2px solid var(--kx-accent); outline-offset: -2px; }
 
 .key-link-picker-results {
   flex: 1 1 auto;

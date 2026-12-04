@@ -33,6 +33,33 @@ async function key(path, init = {}) {
   if (!secret) throw Error("not paired");
   return fetch(`${KEY}${path}`, { cache: "no-store", ...init, headers: { ...(init.headers ?? {}), authorization: `Bearer ${secret}` } });
 }
+
+// ── The floating button's settings, mirrored in Key's Settings › Library access ──
+// Whichever side changed them last wins (`settingsChangedAt` here, `changedAt` in Key).
+/** Keeps settings changed here and tells Key, when it is paired and running. */
+async function storeSettings(settings) {
+  const changedAt = Date.now();
+  await api.storage.local.set({ settings, settingsChangedAt: changedAt });
+  void key("/settings", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ pill: settings.pill, changedAt }) }).catch(() => undefined);
+  return settings;
+}
+/** Takes Key's copy when it is newer, else sends this one when Key's is older. */
+async function syncSettings() {
+  try {
+    const response = await key("/settings");
+    if (!response.ok) return;
+    const theirs = await response.json(), { settings } = await api.storage.local.get("settings"), { settingsChangedAt } = await api.storage.local.get("settingsChangedAt");
+    const current = KeyBrowser.settings(settings);
+    // Settings kept from before the mirror count as the oldest change, so Key learns them.
+    const mine = typeof settingsChangedAt === "number" ? settingsChangedAt : settings ? 1 : 0;
+    if (typeof theirs?.changedAt === "number" && theirs.changedAt > mine && theirs.settings) {
+      const pill = KeyBrowser.settings({ pill: theirs.settings }).pill;
+      await api.storage.local.set({ settings: KeyBrowser.settings({ ...current, pill, floatingButton: pill.categories.editors }), settingsChangedAt: theirs.changedAt });
+    } else if (mine > (theirs?.changedAt ?? 0)) {
+      await key("/settings", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ pill: current.pill, changedAt: mine }) });
+    }
+  } catch { /* Key is not running: the next connection syncs. */ }
+}
 // A job of Key's own is told to Key; a full-text job the extension started after a save (its id
 // is "local:<capture>") moves that capture along instead.
 const report = (id, status, detail = "") => String(id).startsWith("local:") ? localStatus(String(id).slice(6), status, detail) : key(`/status/${id}`, { method: "POST", body: JSON.stringify({ status, detail }) }).catch(() => undefined);
@@ -105,10 +132,10 @@ async function contentRequest(message, sender) {
   if (message.action === "docsExport") return docsExport(message, sender);
   if (message.action === "docsApi") return docsApi(message, sender);
   if (message.action === "documentEvent") { void api.runtime.sendMessage({ keyDocumentEvent: message.keyDocumentEvent === "confirmed" ? "confirmed" : "unconfirmed", op: String(message.op ?? "").slice(0, 40), tabId: sender.tab.id })?.catch?.(() => {}); return { ok: true }; }
-  if (message.action !== "editor" || !["save", "insert", "bibliography", "cancel", "scan", "reveal", "refresh", "bibOpen", "detect"].includes(message.operation)) throw Error("Unknown content action");
+  if (message.action !== "editor" || !["save", "insert", "bibliography", "cancel", "scan", "reveal", "refresh", "bibOpen", "bibRead", "detect"].includes(message.operation)) throw Error("Unknown content action");
   if (!api.scripting) throw Error("Advanced editor insertion currently needs Chromium");
   const target = { tabId: sender.tab.id, frameIds: [sender.frameId ?? 0] };
-  if (["save", "scan", "bibOpen", "detect"].includes(message.operation)) {
+  if (["save", "scan", "bibOpen", "bibRead", "detect"].includes(message.operation)) {
     const [probe] = await api.scripting.executeScript({ target, world: "MAIN", func: () => typeof globalThis.KeyBrowser?.adapterOperation === "function" });
     if (!probe?.result) await api.scripting.executeScript({ target, world: "MAIN", files: ["citation-links.js", "model.js", "editor.js", "overleaf.js", "google-docs.js", "adapters.js", "document-scan.js"] });
   }
@@ -337,10 +364,34 @@ async function uiRequest(message) {
     if (!response.ok) throw Error(answer.error ?? "Key could not complete this citation request");
     return answer;
   }
+  // A document's missing citations from its own .bib text (the panel read it through `bibRead`).
+  if (message.keyUi === "importBib") {
+    const response = await key("/import-bib", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: message.text, keys: message.keys, fileName: message.fileName, workspaceId: message.workspaceId }) });
+    const answer = await response.json();
+    if (!response.ok) throw Error(answer.error ?? "Key could not add these sources");
+    return answer;
+  }
+  // A bot-check page: saved by the DOI Key read from its address (the preview's candidate). The
+  // check itself is left to the person; only a DOI the tab's own address carries is accepted.
+  if (message.keyUi === "saveDoi") {
+    const tab = await api.tabs.get(message.tabId), pageUrl = new URL(tab.url), expected = new URL(message.url); pageUrl.hash = ""; expected.hash = "";
+    if (pageUrl.href !== expected.href) throw Error("The page changed. Read it again before saving.");
+    const doi = typeof message.doi === "string" ? message.doi.trim().slice(0, 300) : "";
+    let address = tab.url; try { address = decodeURIComponent(tab.url); } catch {}
+    if (!/^10\.\d{4,9}\/\S+$/.test(doi) || !address.toLowerCase().includes(doi.toLowerCase())) throw Error("This page’s address names no DOI");
+    const draft = KeyBrowser.saveDraft(message.draft);
+    const response = await key("/add-doi", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ doi, url: tab.url, workspaceId: message.workspaceId, ...(draft.collectionId ? { collectionId: draft.collectionId } : {}), ...(draft.tags?.length ? { tags: draft.tags } : {}) }) });
+    const result = await response.json(); if (!response.ok) throw Error(result.error || "Key could not save this work by its DOI");
+    const { recent } = await api.storage.local.get("recent");
+    await api.storage.local.set({ recent: KeyBrowser.recentClips([{ id: result.id, title: result.title, savedAt: Date.now() }, ...KeyBrowser.recentClips(recent).filter(c => c.id !== result.id)]) });
+    return result;
+  }
   if (message.keyUi === "clip") return clipTab(message.tabId, { ...message.intent, workspaceId: message.workspaceId });
   if (message.keyUi === "state") {
     const paired = !!(await token());
     const info = paired ? await key("/info").then(r => r.ok ? r.json() : null).catch(() => null) : null;
+    // Connected: the floating button settings follow whichever side changed them last.
+    if (info) await syncSettings();
     const { settings } = await api.storage.local.get("settings");
     const { recent } = await api.storage.local.get("recent");
     if (info) readingListKnown = { at: Date.now(), on: info.readingList !== false };
@@ -348,7 +399,7 @@ async function uiRequest(message) {
   }
   if (message.keyUi === "settings") {
     const settings = KeyBrowser.settings(message.settings);
-    await api.storage.local.set({ settings });
+    await storeSettings(settings);
     return { ok: true, settings };
   }
   if (message.keyUi === "clearRecent") { await api.storage.local.remove("recent"); return { ok: true }; }
@@ -391,6 +442,8 @@ async function keyGroup(windowId, tabId) {
 async function begin(job) {
   // Key has outputs waiting (a review's figure, table or TikZ for the open document).
   if (job.kind === "outbox") return deliverOutbox();
+  // The floating button's settings changed in Key's Settings: take them.
+  if (job.kind === "settings") return syncSettings();
   if (job.kind === "reload") {
     if (Object.keys(await jobs()).length) return api.storage.session.set({ reloadPending: true });
     return api.runtime.reload();
@@ -437,6 +490,8 @@ async function poll() {
   if (polling || !(await token())) return;
   polling = true;
   try {
+    // Reconnected: settings changed in Key while this browser was away are taken now.
+    await syncSettings();
     for (;;) {
       const response = await key(`/next?browser=${NAME}&version=${VERSION}`);
       if (response.status === 200) await begin(await response.json()).catch(() => undefined);
@@ -972,7 +1027,7 @@ async function pillHide(tab, scope) {
     await api.storage.local.set({ pillSnooze: { ...live, [site]: Date.now() + 24 * 60 * 60 * 1000 } });
   } else {
     const { settings } = await api.storage.local.get("settings"), current = KeyBrowser.settings(settings);
-    await api.storage.local.set({ settings: KeyBrowser.settings({ ...current, pill: { ...current.pill, block: [...current.pill.block, site] } }) });
+    await storeSettings(KeyBrowser.settings({ ...current, pill: { ...current.pill, block: [...current.pill.block, site] } }));
   }
   return { ok: true };
 }

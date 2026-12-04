@@ -1203,6 +1203,7 @@ fn pass(store: &Store, state: &mut State, link: &LinkRow, attach: Attach, total:
                 files: true,
                 notes: true,
                 base_dir: link.path.parent().map(Path::to_path_buf),
+                keys: Vec::new(),
             };
             let imported = import::run(store, parsed, &options, &link.name(), &|_| {}, attach)?;
             if imported.created_ids.len() != to_import.len() {

@@ -114,7 +114,8 @@ subject?, cells?, body?, parentId?}`, `deleteRow {rowId}`, `moveRow {rowId, rank
 `setParent {rowId, parentId, after?}`, `indent {rowId}`, `outdent {rowId}`, `setBody
 {rowId, body}`, `setDoneColumn {columnId}`, `addColumn {column, index?}`, `updateColumn
 {column}`, `deleteColumn {columnId}`, `reorderColumns {columnIds}`, `addView {view}`,
-`updateView {view}`, `deleteView {viewId}` and `setCellLinks {rowId, columnId, refs}`. `setParent` moves the subtree after a
+`updateView {view}`, `deleteView {viewId}`, `setCellLinks {rowId, columnId, refs}` and `addCellRefs {rowId, columnId,
+refs}` (a relation's links plus these, each once, in order). `setParent` moves the subtree after a
 sibling or to the first position if `after` is null; indent/outdent are no-ops when no
 appropriate sibling/parent exists. Apply emits `database-changed` with workspace, database
 and revision. Open pages also refresh after relevant library changes.
@@ -133,6 +134,16 @@ column's id in the target. Writing `twoWay: true` (and an optional `reverseName`
 ids; `false`, a type change or deleting either side makes the other one-way. Adding,
 removing or deleting rows mirrors into the partner in the same transaction; a target in
 another database gets its own revision and `database-changed` event.
+
+Cell edits (`setCell`, `setPersonCell`, `setCellLinks`, `addCellRefs`) are journaled: the
+batch watches the edited rows, their links and the rows a two-way edit mirrors into, so one
+undo (or redo) puts both sides of a relation and their backlinks back.
+
+"Add all that match" fills one relation cell: `database.cell.linkMatching {databaseId, rowId,
+columnId, search, apply?}` finds what the column can link to whose title matches (the target
+database's rows, or Key's title search over the column's kinds), at most 200. The cell's link
+picker offers it under the results; the matches join what is chosen and Done saves them as
+one step. With `apply` the host adds them itself through `addCellRefs`.
 
 Auto-add rules (`db_auto_add`) keep a bulk-add choice: a kind and, for sources, library
 filters. Items matching when the rule is saved count as considered (`db_auto_add_seen`);

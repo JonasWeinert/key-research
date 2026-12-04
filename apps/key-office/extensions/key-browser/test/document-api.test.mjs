@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url), { JSDOM } = require('jsdom');
 globalThis.KeyCitationLinks = require('../src/citation-links.ts');
-const K = require('../src/model.js'); require('../src/editor.js'); require('../src/trigger.js'); require('../src/overleaf.js'); require('../src/google-docs.js'); require('../src/adapters.js'); require('../src/document-scan.js'); require('../src/google-docs-read.js'); require('../src/document-api.js'); require('../src/docs-oauth.js');
+const K = require('../src/model.js'); require('../src/editor.js'); require('../src/trigger.js'); require('../src/overleaf.js'); require('../src/google-docs.js'); require('../src/adapters.js'); require('../src/document-scan.js'); require('../src/google-docs-read.js'); require('../src/document-api.js'); require('../src/docs-oauth.js'); require('../src/panel-protocol.js');
 const D1 = 'https://cite.test/r/-?k=s&w=w&m=e30', D1b = 'https://cite.test/r/-?k=r&w=w&m=e30';
 const wrap = href => `https://www.google.com/url?q=${encodeURIComponent(href)}&amp;sa=D&amp;source=editors&amp;ust=1764500000000000&amp;usg=AOvVaw0x`;
 // The shape Docs exports: class-styled spans, links through google.com/url, title and h-ids.
@@ -124,4 +124,43 @@ test('Docs API: OAuth URL and redirect checks, the reference-list range and its 
   const planned = K.docsApiRefreshRequests(linked, [{ from: D1, to: D1, text: '[1]' }, { from: D1b, to: D1b, text: '[2]' }]);
   assert.equal(planned.updated, 1);
   assert.deepEqual(planned.requests.filter(r => r.deleteContentRange).map(r => r.deleteContentRange.range), [{ startIndex: 20, endIndex: 31 }, { startIndex: 7, endIndex: 18 }]);
+});
+
+// An Overleaf project as the content script sees it: a file tree and one CM6 view whose
+// document Overleaf swaps when a file is opened.
+function overleafProject(files) {
+  const dom = new JSDOM(`<ul>${Object.keys(files).map(name => `<li role="treeitem" aria-label="${name}" aria-selected="${name === 'main.tex'}"></li>`).join('')}</ul><div class="cm-editor"><div class="cm-content"></div></div>`, { url: 'https://www.overleaf.com/project/p1', pretendToBeVisual: true });
+  const doc = dom.window.document, text = t => ({ toString: () => t }), written = [];
+  const view = { dom: doc.querySelector('.cm-editor'), state: { doc: text(files['main.tex']), selection: { main: { from: 3, to: 3 } } }, scrollDOM: { scrollTop: 40, scrollLeft: 0 }, dispatch: tr => { if (tr.changes) written.push(tr); if (tr.selection) view.state.selection = tr.selection; }, focus() {} };
+  doc.querySelector('.cm-content').cmView = { view };
+  for (const item of doc.querySelectorAll('[role=treeitem]')) item.addEventListener('click', () => {
+    for (const other of doc.querySelectorAll('[role=treeitem]')) other.setAttribute('aria-selected', String(other === item));
+    setTimeout(() => { view.state = { ...view.state, doc: text(files[item.getAttribute('aria-label')]) }; }, 20);
+  });
+  return { dom, doc, view, written };
+}
+test('Overleaf: the .bib is read by opening it, and the TeX file is shown again where it was; nothing is written', async () => {
+  const bib = '@article{roe2020, title={Methods}}';
+  const p = overleafProject({ 'main.tex': 'See \\cite{roe2020}.', 'refs.bib': bib, 'extra.bib': '@misc{x}' });
+  try {
+    const read = await K.overleafBibRead(p.doc, { bibliography: 'refs.bib' });
+    assert.deepEqual(read, { text: bib, file: 'refs.bib' });
+    assert.equal(p.doc.querySelector('[aria-selected=true]').getAttribute('aria-label'), 'main.tex');
+    assert.equal(p.view.state.doc.toString(), 'See \\cite{roe2020}.'); assert.equal(p.view.state.selection.main.from, 3); assert.deepEqual(p.written, []);
+    // A scan now knows the .bib's keys (the panel shows which entries it has).
+    assert.deepEqual(K.overleafScan(p.doc, { bibliography: 'refs.bib' }).bibliography.entries, ['roe2020']);
+    await assert.rejects(K.overleafBibRead(p.doc, { bibliography: 'other.bib' }), /Choose the project’s \.bib file/);
+  } finally { p.dom.window.close(); }
+  const none = overleafProject({ 'main.tex': 'text' });
+  try { await assert.rejects(K.overleafBibRead(none.doc, {}), /no \.bib file/); } finally { none.dom.window.close(); }
+});
+test('the document API reads a .bib only in Overleaf, through the MAIN-world editor', async () => {
+  const asked = [];
+  const host = href => ({ location: () => ({ href }), editor: async (op, args) => { asked.push([op, args]); return { text: '@misc{k}', file: 'refs.bib' }; } });
+  const overleaf = K.createDocumentApi(host('https://www.overleaf.com/project/p1'));
+  assert.deepEqual(await overleaf.handle('bibRead', { settings: { bibliography: 'refs.bib' } }), { ok: true, text: '@misc{k}', file: 'refs.bib' });
+  assert.deepEqual(asked, [['bibRead', { bibliography: 'refs.bib' }]]);
+  const other = K.createDocumentApi(host('https://editor.test/doc'));
+  assert.match((await other.handle('bibRead', {})).error, /only in an Overleaf project/);
+  assert.deepEqual(K.panelProtocol.normalizeResponse('bibRead', { ok: true, text: '@misc{k}', file: 'refs.bib', extra: 1 }), { ok: true, text: '@misc{k}', file: 'refs.bib' });
 });

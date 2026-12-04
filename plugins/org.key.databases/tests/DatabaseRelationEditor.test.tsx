@@ -179,6 +179,55 @@ describe("relation editor on Key's search", () => {
     expect(save).toHaveBeenCalledWith(refs);
   });
 
+  it("adds all that match, as the host decides, and saves them with Done in one step", async () => {
+    const asked: Record<string, unknown>[] = [];
+    const invoke: Invoke = async <T,>(command: string, args?: Record<string, unknown>) => {
+      if (command === "store_find") return titles(args?.text ? [{ kind: "note", id: "n1", title: "Malaria one" }, { kind: "note", id: "n2", title: "Malaria two" }] : []) as T;
+      if (command === "store_database_link_matching") {
+        asked.push(args!);
+        // More than the picker lists: every match, decided by the host.
+        const refs = [{ kind: "note", id: "n1" }, { kind: "note", id: "n2" }, { kind: "note", id: "n3" }];
+        return { refs, resolvedRefs: refs.map((ref, i) => ({ ...ref, title: `Malaria ${i + 1}`, exists: true })), added: 3, capped: false, applied: null } as T;
+      }
+      throw Error(command);
+    };
+    const { save } = await render({ invoke, cell: { databaseId: "db", rowId: "r" }, value: [{ kind: "note", id: "n0" }], refs: [{ kind: "note", id: "n0", title: "Kept", exists: true }] });
+    await act(async () => { const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!; set.call(field(), "malaria"); field().dispatchEvent(new Event("input", { bubbles: true })); await tick(); });
+    const all = row("Add all that match “malaria”");
+    expect(all).toBeTruthy();
+    await act(async () => { all!.click(); await tick(); });
+    expect(asked).toEqual([{ databaseId: "db", rowId: "r", columnId: "c", search: "malaria" }]);
+    expect(field().value).toBe("");
+    expect(host.textContent).toContain("Malaria 3");
+    await act(async () => button("Done").click());
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save).toHaveBeenCalledWith([{ kind: "note", id: "n0" }, { kind: "note", id: "n1" }, { kind: "note", id: "n2" }, { kind: "note", id: "n3" }]);
+  });
+
+  it("offers no add-all where there is no cell to add to", async () => {
+    const invoke: Invoke = async <T,>(command: string) => {
+      if (command === "store_find") return titles([{ kind: "note", id: "n1", title: "Malaria one" }, { kind: "note", id: "n2", title: "Malaria two" }]) as T;
+      throw Error(command);
+    };
+    await render({ invoke });
+    await act(async () => { const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!; set.call(field(), "malaria"); field().dispatchEvent(new Event("input", { bubbles: true })); await tick(); });
+    expect(row("Malaria one")).toBeTruthy();
+    expect(row("Add all that match")).toBeUndefined();
+  });
+
+  it("draws the kinds as overflow tabs that keep every kind reachable", async () => {
+    const invoke: Invoke = async <T,>(command: string) => {
+      if (command === "store_find") return titles([]) as T;
+      throw Error(command);
+    };
+    await render({ invoke, column: { ...column, config: {} } });
+    const tabs = [...host.querySelectorAll<HTMLElement>(".key-link-picker-kinds [role=tab]")];
+    expect(tabs.map(tab => tab.textContent)).toEqual(["All", "Sources", "Notes", "Pages and rows", "Canvases", "Files", "People", "Journals", "Topics", "Tags", "Collections"]);
+    expect(host.querySelector(".key-link-picker-kinds .kui-otabs-more")).toBeTruthy();
+    await act(async () => tabs.at(-1)!.click());
+    expect(host.querySelector(".key-link-picker-kinds [aria-selected=true]")?.textContent).toBe("Collections");
+  });
+
   it("keeps links on pages it never loaded", () => {
     expect(relationSaveOrder([{ kind: "note", id: "a" }, { kind: "note", id: "b" }], [{ kind: "note", id: "b" }, { kind: "tag", id: "x" }], [{ kind: "note", id: "c" }]))
       .toEqual([{ kind: "note", id: "b" }, { kind: "note", id: "c" }, { kind: "tag", id: "x" }]);

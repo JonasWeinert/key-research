@@ -122,7 +122,15 @@ registration entry rather than an import.
   "why it is here", what is followed, Check now and Feeds & alerts); it consumes the library's
   `org.key.library.inbox` (the Inbox changed, was looked at, open it, its counts).
 - Import app modules by relative path (`../../../apps/key-office/apps/key/src/renderer/…`);
-  bare imports resolve through the app's `tsconfig.json` paths and Vite's `dedupe`. CSS is
+  bare imports resolve through the app's `tsconfig.json` paths and Vite's `dedupe`.
+  Bare imports: a package has no `package.json` dependencies and no `node_modules`. It uses the
+  app's copy of an npm package. To import one (for example `@tanstack/react-virtual`): add it
+  to the app's `package.json` dependencies, add its name to `DEDUPE` in
+  `apps/key/package-dedupe.ts` (Vite, electron-vite, vitest and package specimens resolve it
+  from the app, one copy), and add a `paths` entry for it, or its scope's `/*`, to
+  `apps/key/tsconfig.json` (TypeScript finds its types). `npm run check:package-imports` fails
+  when either is missing. Exempt: Node built-ins, the app's own aliases (`@key/*`,
+  `@key-reader/*`, the `@tauri-apps/api/*` shim), `vitest` and `electron`. CSS is
   imported by the component that uses it; keep the import order of moved files (it sets the
   cascade).
 - A lazily loaded part (a tab's page, an editor) never imports an app module that only the
@@ -401,7 +409,7 @@ it, and nothing is sent while literature is off). It reaches the library through
 `library.add` seam and other plugins' UI through `org.key.library.works`, `org.key.pdf.find`,
 `org.key.library.sourceMove` and `org.key.review.send`; review reaches it through
 `org.key.literature.search` and the host's `Plugins`. A package's bare npm imports other than
-React need the app's tsconfig `paths` and Vite `dedupe` (`@tanstack/react-virtual`,
+React need the app's tsconfig `paths` and Vite `dedupe` (§4, `check:package-imports`; `@tanstack/react-virtual`,
 `@key/design-system`); vitest
 compiles package JSX with the automatic runtime (`esbuild.jsx`).
 Its `db_*` commands' classes and slow lane are the manifest's `scheduling.commands`;
@@ -878,7 +886,7 @@ OpenAlex requests through `metadata.openalex` are refused. Sources keep their fi
 and icons; the source page shows the notice without Dismiss and no OpenAlex row when nothing was
 found. On again, main re-sends the options and the jobs are back on the ledger.
 
-Background work is the kernel scheduler's (the follow-up): two manifest jobs, both `grace: "none"`
+Background work is the kernel scheduler's (the follow-up): manifest jobs, all `grace: "none"`
 so they keep the old threads' timing. `lookups` (`metadata.lookups.run`, every 30 s) looks sources
 up one at a time for up to 15 seconds a run and answers its own pace (`nextRunInMs`): a second
 while more waits or something asked meanwhile, four seconds while older PDFs wait, else 30; a run
@@ -889,8 +897,12 @@ the plugin's `Lookups::wake` calls the host's `scheduler.jobs` `runNow`, the hos
 run ask for the next at once. Without the kernel's ledger (a host on its own, tests) the plugin
 runs once on a thread instead. `retractions` (`metadata.retraction.recheck`, first after 120 s,
 then its own pace: 30 s while DOIs are due, half an hour once none is, five minutes while lookups
-are off or indexing is busy) rechecks up to 25 DOIs a run. Both show in the activity monitor and
-pause there. The Update metadata sheet is as tall as what it lists (its frame had
+are off or indexing is busy) rechecks up to 25 DOIs a run. `icons` (`metadata.icons.sweep`, ten
+minutes after opening, then daily, at idle priority) sweeps the shared site icon store
+(key-favicons `IconStore::sweep`, key-store `Store::sweep_icons`): the workspace forgets uses of
+icons whose files are gone (the type icon shows and the next save or refresh fetches the icon
+again), drops icon rows nothing uses, marks its own icons as in use, and removes icons no
+workspace has marked for 180 days. The jobs show in the activity monitor and pause there. The Update metadata sheet is as tall as what it lists (its frame had
 `.key-ui-root`'s full height).
 
 ## 26. The on-device model store (a kernel service)

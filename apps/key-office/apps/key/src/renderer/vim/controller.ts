@@ -33,7 +33,7 @@ export const VIM_KEYS: readonly VimKeySpec[] = [
   k("wordForward", "w", "Next Word"), k("wordBackward", "b", "Previous Word"), k("wordEnd", "e", "End of Word"),
   k("bigWordForward", "W", "Next WORD", "Shift+w"), k("bigWordBackward", "B", "Previous WORD", "Shift+b"), k("bigWordEnd", "E", "End of WORD", "Shift+e"),
   k("lineStart", "0", "Start of Line"), k("firstNonBlank", "^", "First Character of Line"), k("lineEnd", "$", "End of Line"),
-  k("goPrefix", "g", "Go (gg: First Line)"), k("lastLine", "G", "Last Line", "Shift+g"),
+  k("goPrefix", "g", "Go (gg: First Line; gj, gk: by Paragraph)"), k("lastLine", "G", "Last Line", "Shift+g"),
   k("paragraphBackward", "{", "Previous Paragraph"), k("paragraphForward", "}", "Next Paragraph"),
   k("findForward", "f", "Find Character"), k("findBackward", "F", "Find Character Backward", "Shift+f"),
   k("tillForward", "t", "Till Character"), k("tillBackward", "T", "Till Character Backward", "Shift+t"),

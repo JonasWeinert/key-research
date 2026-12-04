@@ -66,7 +66,7 @@ const MAX_RECORD_BYTES: usize = 64 * 1024;
 pub const CANDIDATE_FIELDS: &[&str] = &[
     "itemType", "title", "shortTitle", "date", "containerTitle", "containerShort", "volume", "issue", "pages", "edition", "series", "publisher", "place",
     "institution", "genre", "doi", "isbn", "issn", "pmid", "pmcid", "arxivId", "url", "accessed", "abstract", "language", "rights", "extra", "openalexId",
-    "workType", "oaStatus", "oaUrl", "year", "durationSeconds", "citedByCount",
+    "workType", "oaStatus", "oaUrl", "year", "durationSeconds", "citedByCount", "section", "version",
 ];
 const NUMBERS: &[&str] = &["year", "durationSeconds", "citedByCount"];
 /// One work has one of each: a different value is a different claim, never merged.

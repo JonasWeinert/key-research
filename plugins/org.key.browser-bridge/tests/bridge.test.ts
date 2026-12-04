@@ -304,3 +304,52 @@ describe("BrowserBridge outbox", () => {
     expect(bridge.outboxStatus("missing")).toBeUndefined();
   });
 });
+
+describe("BrowserBridge floating button settings", () => {
+  const mine = { enabled: false, categories: { academic: true, preprint: false, book: true, video: true, news: true, editors: false }, allow: ["nature.com"], block: ["*.example.org"] };
+  it("starts from the extension's defaults until a browser or Key says", async () => {
+    const { token } = await pair();
+    expect(JSON.parse((await call("/settings", { token })).body.toString())).toEqual({
+      settings: { enabled: true, categories: { academic: true, preprint: true, book: true, video: true, news: false, editors: true }, allow: [], block: [] },
+      changedAt: 0,
+    });
+    expect((await call("/settings")).status).toBe(401);
+  });
+
+  it("takes a browser's newer copy, ignores an older one, and keeps it across a restart", async () => {
+    const { token } = await pair();
+    const post = (pill: unknown, changedAt: unknown) => call("/settings", { method: "POST", token, body: JSON.stringify({ pill, changedAt }) });
+    expect((await post(mine, Date.now())).status).toBe(200);
+    expect(bridge.pillSettings().settings).toEqual(mine);
+    const older = await post({ ...mine, enabled: true }, 5);
+    expect(JSON.parse(older.body.toString()).settings.enabled).toBe(false);
+    expect((await post(mine, "now")).status).toBe(400);
+    expect((await call("/settings", { method: "POST", token, body: "not json" })).status).toBe(400);
+    bridge.stop();
+    await bridge.saved();
+    bridge = await new BrowserBridge({ file: join(dir, "bridge.json"), incoming: join(dir, "incoming"), port }).start();
+    expect(bridge.pillSettings().settings).toEqual(mine);
+  });
+
+  it("drops what is not a site and tells the other connected browsers of a change", async () => {
+    const chrome = (await pair()).token;
+    const firefox = (await pair("firefox", "Firefox")).token;
+    const waiting = call("/next?browser=firefox", { token: firefox });
+    const own = call("/next?browser=chrome", { token: chrome });
+    await new Promise((r) => setTimeout(r, 50));
+    const changed: number[] = [];
+    bridge.onChange(() => changed.push(1));
+    // From Chrome: Firefox is told, Chrome (which sent it) is not.
+    await call("/settings", { method: "POST", token: chrome, body: JSON.stringify({ pill: { ...mine, allow: ["Nature.com/", "not a site", "https://ac.uk"] }, changedAt: Date.now() }) });
+    expect(JSON.parse((await waiting).body.toString())).toEqual({ kind: "settings" });
+    expect(bridge.pillSettings().settings.allow).toEqual(["nature.com", "ac.uk"]);
+    expect(changed.length).toBeGreaterThan(0);
+    // From Key's Settings: every connected browser is told.
+    const again = call("/next?browser=firefox", { token: firefox });
+    await new Promise((r) => setTimeout(r, 30));
+    const state = await bridge.setPillSettings({ ...mine, enabled: true });
+    expect(state.settings.enabled).toBe(true);
+    expect(JSON.parse((await own).body.toString())).toEqual({ kind: "settings" });
+    expect(JSON.parse((await again).body.toString())).toEqual({ kind: "settings" });
+  });
+});

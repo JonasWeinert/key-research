@@ -265,6 +265,42 @@ fn resolve_at_priority(web: &WebSearch, id: &Identifier) -> Result<Option<(WebRe
     }
 }
 
+/// The ISBN-13 a lookup resource names, when it is only an ISBN: "ISBN 0-262-03384-4",
+/// "isbn:9780262033848" or the bare digits (hyphens and spaces allowed, checksum checked).
+pub fn isbn_resource(resource: &str) -> Option<String> {
+    let text = resource.trim();
+    let rest = match text.get(..4) {
+        Some(label) if label.eq_ignore_ascii_case("isbn") => text[4..].trim_start_matches([':', ' ', '-']),
+        _ => text,
+    };
+    if rest.is_empty() || !rest.chars().all(|c| c.is_ascii_digit() || matches!(c, '-' | ' ' | 'X' | 'x')) {
+        return None;
+    }
+    key_store::normalize::isbn(rest)
+}
+
+/// `library.scholarly.lookup` for an ISBN: the book in Open Library, in the lookup's shape
+/// (title, authors, year, landingUrl) with the book's own fields (isbn, publisher, place,
+/// itemType). An error when Open Library has no record of it.
+pub fn lookup_isbn(web: &WebSearch, isbn: &str) -> Result<Json, String> {
+    let id = Identifier { kind: "isbn", value: isbn.to_string() };
+    let Some((work, extra)) = resolve(web, &id)? else {
+        return Err(format!("No record of ISBN {isbn} was found in Open Library"));
+    };
+    Ok(json!({
+        "source": "openlibrary",
+        "sources": ["openlibrary"],
+        "title": work.title,
+        "authors": work.authors,
+        "year": work.year,
+        "landingUrl": work.landing_url,
+        "isbn": isbn,
+        "publisher": extra["publisher"],
+        "place": extra["place"],
+        "itemType": "book",
+    }))
+}
+
 fn match_query(id: &Identifier) -> Json {
     let mut q = json!({ "key": "id" });
     q[id.kind] = json!(id.value);
@@ -406,6 +442,27 @@ mod tests {
         assert!(resolve(&web, &isbn).unwrap().is_none());
         with_priority(Priority::Background, || resolve(&web, &isbn)).unwrap();
         assert_eq!(*seen.lock().unwrap(), [Priority::Interactive, Priority::Background]);
+    }
+
+    #[test]
+    fn an_isbn_is_looked_up_in_open_library_in_the_lookups_shape() {
+        for text in ["ISBN 0-262-03384-4", "isbn:9780262033848", "978-0-262-03384-8", " 0262033844 "] {
+            assert_eq!(isbn_resource(text).as_deref(), Some("9780262033848"), "{text}");
+        }
+        for text in ["10.1000/x", "ISBN 0-262-03384-5", "Introduction to Algorithms", "1706.03762", ""] {
+            assert_eq!(isbn_resource(text), None, "{text}");
+        }
+        let (_calls, web) = Recorded::routed(|url| match url.host_str().unwrap_or("") {
+            "openlibrary.org" if url.query().unwrap_or("").contains("9780262033848") => (200, OPEN_LIBRARY.into()),
+            _ => (200, "{}".into()),
+        })
+        .search();
+        let book = lookup_isbn(&web, "9780262033848").unwrap();
+        assert_eq!(book["title"], "Introduction to Algorithms: Third edition");
+        assert_eq!(book["authors"], json!(["Thomas H. Cormen", "Charles E. Leiserson"]));
+        assert_eq!((book["year"].as_i64(), book["publisher"].as_str(), book["itemType"].as_str()), (Some(2009), Some("MIT Press"), Some("book")));
+        assert_eq!(book["landingUrl"], "https://openlibrary.org/books/OL1M/x");
+        assert!(lookup_isbn(&web, "9780306406157").unwrap_err().contains("No record of ISBN 9780306406157"));
     }
 
     #[test]
