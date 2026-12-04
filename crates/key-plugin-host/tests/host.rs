@@ -169,6 +169,8 @@ fn a_component_importing_wasi_files_cannot_start() {
 fn time_and_memory_limits_stop_the_call_not_the_host() {
     let (host, main, _root) = host_granted();
     host.set_limits_for_tests(P, Limits { call_ms: 200, memory_mb: 32 });
+    // Compiling the component (slow in an unoptimised test build) is not the plugin's time.
+    host.run_action(P, "org.example.probe.echo", &json!({})).unwrap();
     let t = std::time::Instant::now();
     let e = host.run_action(P, "org.example.probe.loop", &json!({})).unwrap_err();
     assert_eq!(e.code, "timed_out", "{e:?}");
