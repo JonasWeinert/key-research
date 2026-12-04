@@ -39,8 +39,10 @@ by default.
   recently used first out, visible tiles and the previous zoom's grid spared.
   A fling (more than a screen per frame) starts no tiles; they start once it
   slows. A hidden reader (another tab, `visibilitychange`, `setShown`) asks
-  for nothing new and keeps only the tiles of its current view; after 30 s
-  hidden it lets those go too and calls `cleanup()` on the document
+  for nothing new; renders under way finish. The last three hidden (and any
+  hidden under 10 s) keep their view and the rows above and below it, so
+  switching back draws nothing again; older ones keep only their view and
+  stop drawing. After 30 s hidden a reader lets its tiles go too and calls `cleanup()` on the document
   (parsed-warm: the document and the page fallbacks stay). Beyond the two warm
   viewers main closes the reader (`viewer-residency.ts`), and reports every
   reader's residency to the kernel's ledger. Touch pinch scales the pages as a

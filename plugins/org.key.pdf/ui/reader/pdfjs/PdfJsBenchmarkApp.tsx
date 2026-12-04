@@ -118,6 +118,10 @@ const HIDDEN_SUSPEND_MS = 30_000;
 /** Touch pinch: the page scales as a preview and is drawn again at the new zoom this long
  *  after the fingers stop (or when they lift). */
 const PINCH_COMMIT_MS = 120;
+/** Hidden readers that keep their view and its margin (rapid switching between PDFs draws
+ *  nothing again): the last few hidden, for this long. */
+const RECENT_HIDDEN = 3;
+const RECENT_HIDDEN_MS = 10_000;
 const PAGE_GAP_CSS_PX = 16;
 const PAGE_PADDING_CSS_PX = 24;
 /** Matches the `top/right/bottom` inset of `.key-panel-shell` in styles.css. */
@@ -248,13 +252,26 @@ export class PdfJsTileController {
   private static readonly controllers = new Set<PdfJsTileController>();
   private static rebalanceBudgets() {
     const live = [...this.controllers].filter(c => !c.destroyed && !c.suspended);
-    // Shown readers share the budget; a hidden (warm) reader keeps only the tiles of its
-    // current view, so showing it again is instant without holding its overscan and history.
+    // Shown readers share the budget. The most recently hidden ones (the last RECENT_HIDDEN,
+    // and any hidden under RECENT_HIDDEN_MS) keep their view and its margin, so switching back and forth
+    // draws nothing again; older hidden readers keep only the tiles of their view.
     const shown = live.filter(c => c.shown);
+    const now = performance.now();
+    const hidden = live.filter(c => !c.shown).sort((a, b) => b.hiddenAt - a.hiddenAt);
+    const recent = new Set(hidden.filter((c, at) => at < RECENT_HIDDEN || now - c.hiddenAt < RECENT_HIDDEN_MS));
     for (const controller of live) {
-      controller.maxRenderBytes = controller.shown
-        ? Math.max(Math.min(controller.configuredRenderBytes, MAX_RENDER_BYTES / Math.max(1, shown.length)), controller.viewportTileBytes())
-        : controller.visibleTileBytes();
+      if (controller.shown) {
+        controller.maxRenderBytes = Math.max(Math.min(controller.configuredRenderBytes, MAX_RENDER_BYTES / Math.max(1, shown.length)), controller.viewportTileBytes());
+      } else if (recent.has(controller)) {
+        controller.maxRenderBytes = controller.viewportTileBytes(false);
+      } else {
+        // Trimmed: what it was still drawing for the margin stops.
+        controller.cancelPending();
+        controller.desiredAll = new Set(controller.desiredVisible);
+        controller.maxRenderBytes = controller.visibleTileBytes();
+      }
+      // Hidden, low-resolution backings of pages out of view are not needed until it scrolls.
+      if (!controller.shown) controller.releaseOffscreenFallbacks();
       controller.evict();
     }
   }
@@ -313,6 +330,9 @@ export class PdfJsTileController {
   /** Whether the reader is on screen (its view shown and the page visible). */
   private shown = typeof document === 'undefined' || document.visibilityState !== 'hidden';
   private hiddenTimer = 0;
+  private trimTimer = 0;
+  /** When the reader was last hidden (performance.now()). */
+  private hiddenAt = 0;
   private pinchTimer = 0;
   private pinchTarget: { zoom: number; clientX: number; clientY: number } | null = null;
   /** Where the last scroll frame left the view: a fling skips starting tiles. */
@@ -901,14 +921,18 @@ export class PdfJsTileController {
     if (this.destroyed || this.shown === shown) return;
     this.shown = shown;
     if (this.hiddenTimer) window.clearTimeout(this.hiddenTimer);
+    if (this.trimTimer) window.clearTimeout(this.trimTimer);
     this.hiddenTimer = 0;
+    this.trimTimer = 0;
     if (!shown) {
-      this.cancelPending();
-      this.counters.fallbacksCancelled += this.fallbackTasks.size;
-      for (const task of this.fallbackTasks.values()) task.cancel();
-      // Only what is on screen now is kept: the view comes back as it was left.
-      this.desiredAll = new Set(this.desiredVisible);
+      // Renders under way finish (their tiles are wanted when it comes back); none start.
+      // Recently hidden, it keeps its view and margin; later only its view (rebalanceBudgets).
+      this.hiddenAt = performance.now();
       PdfJsTileController.rebalanceBudgets();
+      this.trimTimer = window.setTimeout(() => {
+        this.trimTimer = 0;
+        if (!this.shown && !this.destroyed) PdfJsTileController.rebalanceBudgets();
+      }, RECENT_HIDDEN_MS + 50);
       this.hiddenTimer = window.setTimeout(() => {
         this.hiddenTimer = 0;
         if (!this.shown && !this.destroyed && !this.suspended) this.suspendRaster(true);
@@ -952,6 +976,7 @@ export class PdfJsTileController {
     this.resizeObserver?.disconnect();
     document.removeEventListener('visibilitychange', this.onVisibilityChange);
     if (this.hiddenTimer) window.clearTimeout(this.hiddenTimer);
+    if (this.trimTimer) window.clearTimeout(this.trimTimer);
     if (this.pinchTimer) window.clearTimeout(this.pinchTimer);
     if (this.wheelZoomTimer) window.clearTimeout(this.wheelZoomTimer);
     if (this.zoomAnimation) cancelAnimationFrame(this.zoomAnimation);
@@ -1134,8 +1159,9 @@ export class PdfJsTileController {
     return bytes;
   }
 
-  private viewportTileBytes() {
-    const columns = Math.ceil((this.scroll.clientWidth * this.dpr) / TILE_PHYSICAL_PX) + 2;
+  /** The view's tiles and a ring around it; `sideMargin` false keeps only the rows above and below. */
+  private viewportTileBytes(sideMargin = true) {
+    const columns = Math.ceil((this.scroll.clientWidth * this.dpr) / TILE_PHYSICAL_PX) + (sideMargin ? 2 : 0);
     const rows = Math.ceil((this.scroll.clientHeight * this.dpr) / TILE_PHYSICAL_PX) + 2;
     return columns * rows * TILE_PHYSICAL_PX * TILE_PHYSICAL_PX * 4;
   }
@@ -1582,6 +1608,12 @@ export class PdfJsTileController {
     for (const page of candidates) {
       if (this.fallbackBytes <= MAX_FALLBACK_BYTES) break;
       this.releaseFallback(page);
+    }
+  }
+
+  private releaseOffscreenFallbacks() {
+    for (const page of this.pages) {
+      if (page.fallbackCanvas && !this.currentVisiblePages.has(page.index)) this.releaseFallback(page);
     }
   }
 
