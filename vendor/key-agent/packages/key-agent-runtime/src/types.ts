@@ -76,7 +76,7 @@ export type RuntimeEvent =
       cwd: string | null;
     }
   | { type: "approval.resolved"; sessionId: string; requestId: string; decision: ApprovalDecision }
-  | { type: "turn.completed"; sessionId: string; turnId: string; status: TurnStatus; error: string | null };
+  | { type: "turn.completed"; sessionId: string; turnId: string; status: TurnStatus; error: string | null; /** Tokens the turn used, when the provider says. */ tokens?: number | null };
 
 export type EmitEvent = (event: RuntimeEvent) => void;
 

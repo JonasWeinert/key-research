@@ -25,6 +25,16 @@ export interface NetDeps {
   /** One hop through the plugin host's safe HTTP; a 3xx answers with its `location`. Undefined
    *  while the plugin host is not running. */
   hop?(pluginId: string, request: NetRequest): Promise<{ ok: true; result: NetResponse & { location?: string } } | { ok: false; code: string; message: string }>;
+  /** Books a hop's bytes (sent and received) to the plugin on the kernel's ledger. */
+  book?(pluginId: string, bytes: number): void;
+}
+
+/** About how many bytes a hop moved: request line, headers and body out; headers and body in. */
+export function hopBytes(request: NetRequest, response?: NetResponse): number {
+  const headers = (list: { name: string; value: string }[]) => list.reduce((n, h) => n + h.name.length + h.value.length + 4, 0);
+  const base64 = (text?: string | null) => (text ? Math.floor((text.length * 3) / 4) : 0);
+  const sent = request.method.length + request.url.length + 12 + headers(request.headers) + base64(request.body);
+  return sent + (response ? 16 + headers(response.headers) + base64(response.body) : 0);
 }
 
 export const MAX_REDIRECTS = 5;
@@ -65,6 +75,7 @@ export class PluginNet {
         return { ok: false, code: verdict.verdict === "refuse" ? verdict.code : "scope_denied", message: verdict.verdict === "refuse" ? verdict.message : `${current.url} is outside the plugin's network grant` };
       }
       const reply = await hop(pluginId, current).catch((error: unknown) => ({ ok: false as const, code: "target_unavailable", message: error instanceof Error ? error.message : String(error) }));
+      this.deps.book?.(pluginId, hopBytes(current, reply.ok ? reply.result : undefined));
       if (!reply.ok) return reply;
       const { location, ...response } = reply.result;
       if (response.status >= 300 && response.status < 400 && location) {

@@ -18,6 +18,8 @@ async function ask(context: MainPluginContext, request: CompletionRequest) {
   const ai = context.service<AiCompletionSeam>(AI);
   if (!ai) throw Error("AI providers is turned off in Key Settings › Plugins, so AI suggestions cannot run");
   const answer = await ai.ask(request);
+  // The review's AI screening tokens, on the kernel's ledger as org.key.review's.
+  context.usage?.({ tokens: (answer.tokensIn ?? 0) + (answer.tokensOut ?? 0) });
   const status = ai.status();
   const call = { provider: status.provider ?? "", providerName: status.providerName ?? "", model: status.model ?? "", modelReported: answer.model ?? "", tokensIn: answer.tokensIn ?? 0, tokensOut: answer.tokensOut ?? 0 };
   return { content: answer.content, model: status.model ?? "", call };

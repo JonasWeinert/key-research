@@ -50,6 +50,7 @@ const plugin: MainPlugin = {
       emit: (event, value) => context.events.emit(event, value),
       openExternal: (url) => host.openExternal(url),
       notify: (message) => host.notify(message),
+      usage: (tokens) => context.usage?.({ tokens }),
     });
     const handlers: Record<string, MainActionHandler> = {};
     for (const [action, command] of Object.entries(AI_COMMANDS))

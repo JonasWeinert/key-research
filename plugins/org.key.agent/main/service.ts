@@ -67,6 +67,8 @@ export class AgentService {
   private readonly failed = new Set<string>();
   /** Opens Key's tools for a session; set by org.key.agent once org.key.api is there. */
   openTools?: AgentToolsOpener;
+  /** Books a turn's tokens on the kernel's ledger (the plugin's `usage`). */
+  usage?: (tokens: number) => void;
   constructor(
     private readonly core: AgentCore,
     private readonly runtime: Pick<AgentRuntime, "invoke">,
@@ -304,6 +306,8 @@ export class AgentService {
     }
     if (event.type === "approval.resolved") statusChanged = this.pending.delete(event.requestId);
     if (event.type === "turn.completed") {
+      // The tokens the provider says the turn used, on org.key.agent's account in the ledger.
+      if (typeof event.tokens === "number" && event.tokens > 0) this.usage?.(event.tokens);
       this.turns.delete(id);
       for (const [requestId, p] of this.pending) if (p.threadId === id) this.pending.delete(requestId);
       if (event.status === "failed") this.failed.add(id);

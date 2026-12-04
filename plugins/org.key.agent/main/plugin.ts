@@ -32,6 +32,7 @@ const plugin: MainPlugin = {
       const runtime = new AgentRuntime(runtimeScript(app.isPackaged, process.resourcesPath, repo), { onEvent: (event) => void parts?.service.onRuntimeEvent(event) });
       // Thread events reach every window (the agent window too) as a live event on the bus.
       const service = new AgentService(core, runtime, (message) => context.events.emit("agent-event", message, "all"));
+      service.usage = (tokens) => context.usage?.({ tokens });
       service.openTools = toolsOpener(() => context.service<ApiSessions>(API_SESSIONS_SEAM), core, service);
       parts = { core, runtime, service };
       return service;

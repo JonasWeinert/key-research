@@ -78,6 +78,9 @@ export function codexDriver(options: { executable?: () => string | null } = {}):
       let threadId = "";
       let activeTurn: string | null = null;
       let lastError: string | null = null;
+      // The thread's token total (Codex reports it as it goes) and where this turn started.
+      let threadTokens = 0;
+      let turnStartTokens = 0;
       let ended = false;
       const fail = (error: unknown): never => {
         throw new Error(failureMessage(agent, null) ?? errorText(error));
@@ -117,7 +120,12 @@ export function codexDriver(options: { executable?: () => string | null } = {}):
         );
 
       await Promise.all([
+        on("thread/tokenUsage/updated", (p) => {
+          const total = Number(p.tokenUsage?.total?.totalTokens);
+          if (Number.isFinite(total)) threadTokens = total;
+        }),
         on("turn/started", (p) => {
+          turnStartTokens = threadTokens;
           activeTurn = p.turn.id;
           emit({ type: "turn.started", sessionId, turnId: p.turn.id });
         }),
@@ -163,7 +171,9 @@ export function codexDriver(options: { executable?: () => string | null } = {}):
           const status = turnStatus(p.turn.status);
           const error = p.turn.error?.message ?? (status === "failed" ? lastError : null);
           lastError = null;
-          emit({ type: "turn.completed", sessionId, turnId: p.turn.id, status, error });
+          const tokens = threadTokens > turnStartTokens ? threadTokens - turnStartTokens : null;
+          turnStartTokens = threadTokens;
+          emit({ type: "turn.completed", sessionId, turnId: p.turn.id, status, error, tokens });
         }),
         approval("item/commandExecution/requestApproval", "command"),
         approval("item/fileChange/requestApproval", "fileChange"),

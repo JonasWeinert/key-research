@@ -23,7 +23,7 @@ export type AgentRuntimeEvent =
   | { type: "diff"; sessionId: string; itemId: string; path: string; patch: string }
   | { type: "approval.requested"; sessionId: string; requestId: string; kind: "command" | "fileChange" | "tool"; title: string; detail: string | null; cwd: string | null }
   | { type: "approval.resolved"; sessionId: string; requestId: string; decision: "allow" | "deny" }
-  | { type: "turn.completed"; sessionId: string; turnId: string; status: "completed" | "interrupted" | "failed"; error: string | null };
+  | { type: "turn.completed"; sessionId: string; turnId: string; status: "completed" | "interrupted" | "failed"; error: string | null; /** Tokens the turn used, when the provider says. */ tokens?: number | null };
 
 export interface AgentRuntimeArgs {
   "runtime.capabilities": Record<string, never>;

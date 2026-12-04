@@ -157,11 +157,11 @@ export function claudeDriver(options: { executable?: () => string | null } = {})
           controls.set(requestId, { resolve, reject });
           write({ type: "control_request", request_id: requestId, request });
         });
-      const finishTurn = (status: "completed" | "interrupted" | "failed", error: string | null) => {
+      const finishTurn = (status: "completed" | "interrupted" | "failed", error: string | null, tokens: number | null = null) => {
         if (!turn) return;
         const { id } = turn;
         turn = null;
-        emit({ type: "turn.completed", sessionId, turnId: id, status, error });
+        emit({ type: "turn.completed", sessionId, turnId: id, status, error, tokens });
       };
 
       const onControlRequest = (frame: Frame) => {
@@ -269,10 +269,13 @@ export function claudeDriver(options: { executable?: () => string | null } = {})
           case "user":
             return onUser(frame);
           case "result": {
-            if (turn?.interrupted) return finishTurn("interrupted", null);
+            const usage = (frame.usage ?? {}) as Record<string, unknown>;
+            const count = (key: string) => (typeof usage[key] === "number" ? (usage[key] as number) : 0);
+            const tokens = count("input_tokens") + count("output_tokens") + count("cache_creation_input_tokens") + count("cache_read_input_tokens") || null;
+            if (turn?.interrupted) return finishTurn("interrupted", null, tokens);
             const failed = frame.is_error === true || frame.subtype !== "success";
             const error = failed ? (resultText(frame.result) ?? ((frame.errors ?? []) as string[]).join("\n") ?? String(frame.subtype)) : null;
-            return finishTurn(failed ? "failed" : "completed", error || null);
+            return finishTurn(failed ? "failed" : "completed", error || null, tokens);
           }
         }
       });

@@ -80,6 +80,9 @@ export interface MainPluginContext {
   /** Runs the plugin's own `target: "main"` manifest actions (plugin-packages.md §5): the kernel
    *  decides each call, its closed parameters are checked here, then the handler runs. */
   actions(handlers: Record<string, MainActionHandler>): () => void;
+  /** Books usage outside a call to the plugin itself on the kernel's ledger (the activity
+   *  monitor's numbers): AI tokens its asks used, network bytes it sent and received. */
+  usage(usage: { tokens?: number; netBytes?: number }): void;
 }
 /** A package's main-side action: parameters checked against its manifest, workspaceId included
  *  unless it is about the whole app (manifest `scope: "app"`). */
@@ -95,7 +98,14 @@ export interface MainContentHandler {
   canClose?(window: ShellWindowRef, viewId: string): Promise<boolean>;
 }
 export interface PageWindowOptions { title: string; width: number; height: number; minWidth: number; minHeight: number }
-export type KernelSupplied = "onWorkspaceChange" | "onOfficeHostStart" | "onCommand" | "provide" | "service" | "events" | "hostPrelude" | "actions" | "menu" | "tabActions" | "content";
+export type KernelSupplied = "onWorkspaceChange" | "onOfficeHostStart" | "onCommand" | "provide" | "service" | "events" | "hostPrelude" | "actions" | "menu" | "tabActions" | "content" | "usage";
+
+/** A plugin's own usage as the kernel's ledger reads it (`scheduler.report`, kind `usage`). */
+export function usageReport(plugin: string, usage: { tokens?: number; netBytes?: number }) {
+  const whole = (n?: number) => (Number.isFinite(n) && n! > 0 ? Math.round(n!) : 0);
+  const tokens = whole(usage.tokens), netBytes = whole(usage.netBytes);
+  return tokens || netBytes ? { kind: "usage", plugin, usage: { cpuMs: 0, wallMs: 0, netBytes, tokens } } : undefined;
+}
 export interface MainPluginHandle { stop(): Promise<void> }
 export interface MainPlugin {
   id: string;
@@ -256,6 +266,10 @@ export class MainPlugins {
         },
         service: <T extends object>(seam: string) => this.seams.get(seam)?.service as T | undefined,
         hostPrelude: (request) => { this.preludes.add(request); const off = () => { this.preludes.delete(request); }; owned.push(off); return off; },
+        usage: (usage) => {
+          const report = usageReport(plugin.id, usage);
+          if (report && hasKernel()) void kernel().scheduler.report([report]).catch(() => undefined);
+        },
         actions: (handlers) => {
           const offs = Object.entries(handlers).map(([name, run]) => {
             const spec = PACKAGE_MAIN_SPECS.find((s) => s.name === name);

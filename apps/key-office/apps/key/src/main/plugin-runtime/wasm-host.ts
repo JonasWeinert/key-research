@@ -78,6 +78,8 @@ export class WasmPluginHost {
     this.net = new PluginNet({
       decide: (pluginId, url) => this.options.kernel.invoke<Verdict>("net.decide", { pluginId, url }),
       hop: (pluginId, request) => this.invoke<{ ok: true; result: NetResponse & { location?: string } } | { ok: false; code: string; message: string }>("net.fetch", { pluginId, request }),
+      // Each hop's bytes go on the plugin's account in the kernel's ledger.
+      book: (pluginId, bytes) => void this.options.kernel.invoke("scheduler.report", { reports: [{ kind: "usage", plugin: pluginId, usage: { cpuMs: 0, wallMs: 0, netBytes: bytes, tokens: 0 } }] }).catch(() => undefined),
     });
   }
   /** Whether the process that fetches for plugins is up. */
