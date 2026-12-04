@@ -85,8 +85,33 @@ export class OfficeHost {
       onStart?: () => void;
       /** A page opened a document (Key's AutoCorrect list goes into its engine). */
       onOpened?: (doc: number) => void;
+      /** How long the engine stays up with no document open and nothing asked (then it ends;
+       *  the next call starts it again). */
+      idleMs?: number;
     } = {},
   ) {}
+
+  /** Ends the engine once no document has been open and nothing asked of it for `idleMs`: a
+   *  closed last document should not keep a process and its memory. */
+  private idleTimer?: ReturnType<typeof setTimeout>;
+  private armIdle(): void {
+    clearTimeout(this.idleTimer);
+    this.idleTimer = undefined;
+    if (this.ended || !this.host || this.owners.size || this.closing.size) return;
+    this.idleTimer = setTimeout(() => {
+      this.idleTimer = undefined;
+      const host = this.host;
+      if (!host || this.ended || this.owners.size || this.closing.size) return;
+      if (!host.isIdle()) return this.armIdle();
+      // Let go of it at once, so a call that comes while it ends starts a new one.
+      this.host = undefined;
+      void host.shutdown(5000).then((clean) => logLine("info", `The document engine ended after ${Math.round(this.idleMs / 1000)} s with no document open${clean ? "" : " (stopped)"}`));
+    }, this.idleMs);
+    this.idleTimer.unref?.();
+  }
+  private get idleMs(): number {
+    return this.options.idleMs ?? 60_000;
+  }
 
   /** Documents closing because their page went (awaited before a clean shutdown). */
   private closing = new Set<Promise<unknown>>();
@@ -128,7 +153,11 @@ export class OfficeHost {
     if (!this.available()) return Promise.reject(new Error("The document engine is not built (npm run build:backend)"));
     if (this.ended && !this.host) return Promise.reject(new Error("The document engine has stopped (Key is quitting)"));
     const prio = command.startsWith("render.") ? RENDER_CLASS[args.prio as keyof typeof RENDER_CLASS] : undefined;
-    return this.process().invoke(command, args, { binary, withBinary: true, timeoutMs: LONG.has(command) ? 300_000 : 60_000, priority: prio, signal });
+    clearTimeout(this.idleTimer);
+    const call = this.process().invoke(command, args, { binary, withBinary: true, timeoutMs: LONG.has(command) ? 300_000 : 60_000, priority: prio, signal }) as Promise<{ result: unknown; binary?: Uint8Array }>;
+    const after = () => this.armIdle();
+    call.then(after, after);
+    return call;
   }
 
   /** Gives `contents` a port of its own to the host (see the top of this file). */
@@ -276,6 +305,7 @@ export class OfficeHost {
 
   /** Kills the process (its documents go with it; their recovery copies stay). */
   close(): void {
+    clearTimeout(this.idleTimer);
     this.host?.close();
     this.host = undefined;
   }
@@ -375,6 +405,7 @@ export class OfficeHost {
     const owner = this.owners.get(doc);
     owner?.docs.delete(doc);
     this.owners.delete(doc);
+    this.armIdle();
   }
 
   private exited(error: Error): void {
