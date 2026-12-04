@@ -721,6 +721,11 @@ async function closeAllTabs(shell) {
       r.stageOpen = await processes(app, mainPid);
       await closeAllTabs(shell);
       await delay(8000);
+      // The warm-up's basis without a layout helper still finishing (closed PDFs' runs of the
+      // model are put off, so this is short): what stays is what the cycle loaded for good.
+      const settleStart = Date.now();
+      while (Date.now() - settleStart < 60_000 && (await processes(app, mainPid, { footprint: false })).processes.some((p) => /layout-helper/.test(p.role))) await delay(1000);
+      r.helpersGoneAfterCloseMs = Date.now() - settleStart;
       const after = await processes(app, mainPid);
       r.footprintAfterFirstMiB = after.totalFootprintMiB;
       r.memoryAfterFirstCloseRatio = Math.round((after.totalFootprintMiB / before.totalFootprintMiB) * 100) / 100;
@@ -906,15 +911,16 @@ async function closeAllTabs(shell) {
     await close(app);
     app = null;
 
-    // 13. The layout model's idle refinement on its own: relaunched with it on at once (the
+    // 13. The layout model's idle refinement on its own: relaunched with it on after 20 s (the
     // person still at the Mac, so the ledger does not widen anything else), measured for a
     // while, then stopped (pausing indexing ends its helper at once, as the person coming back
     // does); its memory must be back within a minute.
     await flow("refine", async () => {
-      ({ app, shell, mainPid } = await launch({ ...present, env: { ...present.env, KEY_LAYOUT_REFINE: "always", KEY_LAYOUT_REFINE_AFTER_MS: "0" } }));
+      ({ app, shell, mainPid } = await launch({ ...present, env: { ...present.env, KEY_LAYOUT_REFINE: "always", KEY_LAYOUT_REFINE_AFTER_MS: "20000" } }));
       const [rws] = await shell.evaluate(() => window.key.workspaces());
       const rcall = (command, args = {}) => shell.evaluate(({ command, args, id }) => window.key.invoke(command, args, id), { command, args, id: rws.id });
-      await delay(5000);
+      // Settled before the lane may start (20 s after launch), so `before` has no helper.
+      await delay(12000);
       const before = await processes(app, mainPid);
       const helpers = (snap) => snap.processes.filter((p) => /layout-helper/.test(p.role));
       const stop = monitor(app, mainPid, 2000);
@@ -959,7 +965,7 @@ async function closeAllTabs(shell) {
         timeline: resources.timeline,
       };
     });
-    await close(app);
+    if (app) await close(app);
     app = null;
   } finally {
     if (app) await close(app);
