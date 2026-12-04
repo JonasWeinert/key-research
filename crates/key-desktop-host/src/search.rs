@@ -53,6 +53,11 @@ impl SearchIndex {
         self.ask("store_index_priority", &json!({ "ids": keys, "reason": reason }));
     }
 
+    /// The person closed these sources' readers: their indexing is no longer theirs to wait for.
+    pub fn closed(&self, ids: &[String]) {
+        self.ask("search_index_closed", &json!({ "ids": ids }));
+    }
+
     /// `{busy, paused, held, layoutModel}`; `None` while Search is off.
     fn state(&self) -> Option<Json> {
         self.ask("search_index_state", &Json::Null)

@@ -437,6 +437,18 @@ impl Indexer {
         }
     }
 
+    /// The person closed these documents: what they opened stops being theirs to wait for, so
+    /// its work (a run of the layout model included) becomes background work, which the host
+    /// ends while the Mac does not lend idle capacity. A selection or a visible row stays.
+    pub fn closed(&self, ids: &[String]) {
+        let Ok(mut wanted) = self.priorities.lock() else { return };
+        for id in ids {
+            if wanted.get(id).is_some_and(|(priority, _)| *priority == Priority::Opened) {
+                wanted.remove(id);
+            }
+        }
+    }
+
     /// Claims a source for indexing; false when a lane already has it.
     fn claim(&self, id: &str) -> bool {
         self.working.lock().map(|mut w| w.insert(id.to_string())).unwrap_or(false)
@@ -1020,7 +1032,9 @@ impl Indexer {
         if shown {
             self.set_reading(None);
         }
-        let layout = layout?.filter(|l| l.engine != "layout").ok_or("the layout model did not run")?;
+        // Read without the model instead: the person moved on while it ran and the host put the
+        // model off (`layout_helper`); it is refined later, not failed.
+        let layout = layout?.filter(|l| l.engine != "layout").ok_or(meter::PUT_OFF)?;
         // Another reading may have replaced the fast pass meanwhile (the file was read again).
         if !self.store.needs_refinement(id)? {
             return Ok(());
@@ -1745,6 +1759,10 @@ mod tests {
         indexer.prioritize(&ids("a"), Priority::Opened);
         assert_eq!(indexer.current_class("a"), Class::Foreground);
         assert_eq!(indexer.current_class("b"), Class::Background);
+        // Closed: its work is background work at once; a visible row keeps its class.
+        indexer.closed(&[String::from("a"), String::from("v")]);
+        assert_eq!(indexer.current_class("a"), Class::Background);
+        assert_eq!(indexer.current_class("v"), Class::Visible);
     }
 
     #[test]

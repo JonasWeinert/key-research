@@ -1651,6 +1651,16 @@ impl Host {
         }
     }
     /// The document the reader shows goes first: its analysis, its lookups and its indexing.
+    /// The reader of the PDF with `hash` closed: the indexer stops treating it as opened (off
+    /// the thread that reads requests, as `prioritize`).
+    fn closed(&self, hash: &str) {
+        let (library, hash) = (self.library.clone(), hash.to_string());
+        let _ = thread::Builder::new().name("key-closed".into()).spawn(move || {
+            if let Ok(Some(source)) = library.store.source_by_hash(&hash) {
+                library.indexer.closed(std::slice::from_ref(&source.id));
+            }
+        });
+    }
     fn prioritize(&self, hash: &str) {
         analysis_scheduler().prioritize(hash);
         enrichment_scheduler().prioritize(hash);
@@ -1908,10 +1918,11 @@ impl Host {
                 )
                 .await?,
             ),
-            "release_disposable_document" => json_output(release_disposable_document(
-                HostState(&self.store),
-                arg(args, "id")?,
-            )),
+            "release_disposable_document" => {
+                let id: String = arg(args, "id")?;
+                self.closed(&id);
+                json_output(release_disposable_document(HostState(&self.store), id))
+            }
             "benchmark_fixture" => json_output(benchmark_fixture()?),
             "benchmark_fixture_names" => json_output(benchmark_fixture_names()),
             "benchmark_workspace_mode" => json_output(benchmark_workspace_mode()),

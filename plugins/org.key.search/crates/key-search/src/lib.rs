@@ -135,6 +135,12 @@ impl Search {
                 "held": self.indexer.is_held(),
                 "layoutModel": self.indexer.layout_model(),
             })),
+            // The host: the person closed these documents (their reader went away).
+            "search_index_closed" => (|| {
+                let ids: Vec<String> = arg(args, "ids")?;
+                self.indexer.closed(&ids);
+                Ok(json!(true))
+            })(),
             // The renderer reports what the person is working with, so indexing follows them.
             "store_index_priority" => (|| {
                 let ids: Vec<String> = arg(args, "ids")?;
