@@ -7,8 +7,8 @@
 //   node tools/build-wasm-plugins.mjs            build every guest
 //   node tools/build-wasm-plugins.mjs springer   build the named ones
 //
-// Needs a Rust toolchain with the wasm32-unknown-unknown target: the pinned one if it has it,
-// else `stable` (rustup target add wasm32-unknown-unknown).
+// Builds on the repository's pinned toolchain (rust-toolchain.toml), which lists the
+// wasm32-unknown-unknown target, so rustup adds it on first use.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -25,21 +25,21 @@ const GUESTS = {
   wordcount: { crate: "plugins/examples/wordcount", module: "key_example_wordcount.wasm", out: "plugins/examples/packages/org.example.wordcount/wordcount.wasm", pin: "plugins/examples/packages" },
 };
 
-function toolchain() {
-  const has = (args) => {
-    try { return execFileSync("rustup", [...args, "target", "list", "--installed"], { cwd: root, encoding: "utf8" }).split("\n").includes("wasm32-unknown-unknown"); } catch { return false; }
-  };
-  if (has([])) return [];
-  if (has(["+stable"])) return ["+stable"];
-  throw new Error("No Rust toolchain here has wasm32-unknown-unknown: run `rustup target add wasm32-unknown-unknown`");
+/** The pinned toolchain must have the target (rust-toolchain.toml's `targets` adds it). */
+function checkTarget() {
+  let installed = "";
+  try { installed = execFileSync("rustup", ["target", "list", "--installed"], { cwd: root, encoding: "utf8" }); } catch { /* rustup missing: cargo says why */ }
+  if (installed && !installed.split("\n").includes("wasm32-unknown-unknown")) {
+    throw new Error("The pinned toolchain has no wasm32-unknown-unknown target: run `rustup target add wasm32-unknown-unknown` in the repository");
+  }
 }
 
 const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(GUESTS);
-const plus = toolchain();
+checkTarget();
 for (const name of names) {
   const guest = GUESTS[name];
   if (!guest) throw new Error(`Unknown guest ${name} (${Object.keys(GUESTS).join(", ")})`);
-  execFileSync("cargo", [...plus, "build", "--release", "--target", "wasm32-unknown-unknown", "--manifest-path", join(root, guest.crate, "Cargo.toml")], {
+  execFileSync("cargo", ["build", "--release", "--target", "wasm32-unknown-unknown", "--manifest-path", join(root, guest.crate, "Cargo.toml")], {
     cwd: root, stdio: "inherit", env: { ...process.env, CARGO_TARGET_DIR: target },
   });
   const out = join(root, guest.out);
