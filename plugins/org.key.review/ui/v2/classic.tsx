@@ -14,6 +14,8 @@ import { LoadError } from "./kit";
 import "../review.css";
 
 const STAGE: Record<ClassicStage, StageId> = { overview: "overview", setup: "overview", sources: "records", ta: "tiab", ft: "ft", extract: "extract", analysis: "analysis", rob: "rob", certainty: "certainty" };
+/** The full panel's view at each stage (ReviewTab's `VIEWS`). */
+const VIEW: Partial<Record<ClassicStage, string>> = { setup: "setup", sources: "sources", ta: "reader", ft: "reader", extract: "tools", analysis: "synthesis", rob: "assessors", certainty: "outcomes" };
 
 /** Draws a classic panel with its stage props. */
 export function Classic({ cx, render, bare, stage }: { cx: ReviewContext; render: (props: StageProps) => ReactNode; bare?: boolean; stage?: ClassicStage }) {
@@ -34,7 +36,14 @@ export function Classic({ cx, render, bare, stage }: { cx: ReviewContext; render
     active: cx.active,
     onChanged: changed,
     notify: show,
-    go: (stage) => cx.go(STAGE[stage] ?? "overview"),
+    // A full panel's link to another stage opens that stage's full panel (Setup is Overview ›
+    // Setup, Sources is Records › Imports and duplicates, and so on), where the link's target is.
+    go: (stage) => {
+      const to = STAGE[stage] ?? "overview";
+      cx.go(to);
+      const view = VIEW[stage];
+      if (view) cx.setView(to, view);
+    },
   };
   if (bare) return <>{render(props)}</>;
   return (

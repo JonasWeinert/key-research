@@ -10,7 +10,7 @@
 //   - a highlight on a full text kept only with the review survives a restart, is listed as
 //     "My highlights" and is in the review's export.
 const { electron } = require("./lib/launch.cjs");
-const { reviewActions, importRecords, saveTeam } = require("./lib/review-actions.cjs");
+const { reviewActions, importRecords, saveTeam, goTo } = require("./lib/review-actions.cjs");
 const { mkdir, mkdtemp, writeFile } = require("node:fs/promises");
 const { tmpdir } = require("node:os");
 const path = require("node:path");
@@ -56,7 +56,8 @@ const pdfHtml = (title, extra = "") => `<!doctype html><html><head><title>${titl
   try {
     let ws = await start();
     const call = (command, args = {}) => shell.evaluate(({ command, args, id }) => window.key.invoke(command, args, id), { command, args, id: ws.id });
-    const act = reviewActions(shell, ws.id);
+    // Bound late: the app starts again below, with a new window.
+    const act = (name, params) => reviewActions(shell, ws.id)(name, params);
     const shot = async (name) => {
       await wait(400);
       for (const scheme of ["light", "dark"]) {
@@ -113,8 +114,8 @@ const pdfHtml = (title, extra = "") => `<!doctype html><html><head><title>${titl
 
     await shell.evaluate(({ ws, id }) => window.key.tabAction("open-content", { section: "review", workspaceId: ws, entityId: id, title: "Movement review (smoke)" }), { ws: ws.id, id: reviewId });
     await shell.getByRole("heading", { name: "Movement review (smoke)" }).waitFor();
-    await shell.getByRole("tab", { name: /Sources/ }).click();
-    await shell.getByRole("radio", { name: /^Records/ }).click();
+    await goTo(shell, "Records", "Imports and duplicates");
+    await shell.getByRole("radiogroup", { name: "Sources view" }).getByRole("radio", { name: /^Records/ }).click();
     await shell.locator(".kx-rv-record-row .kx-rv-list-main", { hasText: WALK }).click();
     const panel = shell.locator(".kx-rv-record-panel");
     await panel.locator("[data-linked]").waitFor();
@@ -158,7 +159,7 @@ const pdfHtml = (title, extra = "") => `<!doctype html><html><head><title>${titl
     report.matchConfirmed = true;
 
     // 3. The file replaced in the library: the open review reader follows it.
-    await shell.getByRole("tab", { name: /Full text/ }).click();
+    await goTo(shell, "Full text", "Reader");
     await shell.getByRole("radio", { name: /Full texts/ }).click();
     await shell.getByRole("radio", { name: "All at full text" }).click().catch(() => {});
     await shell.locator(".kx-rv-fulltext-table button", { hasText: STRETCH }).click();
@@ -212,7 +213,7 @@ const pdfHtml = (title, extra = "") => `<!doctype html><html><head><title>${titl
     assert.ok(file.includes('"highlight.set"'), "in the review file's events");
     await shell.evaluate(({ ws, id }) => window.key.tabAction("open-content", { section: "review", workspaceId: ws, entityId: id, title: "Movement review (smoke)" }), { ws: ws.id, id: reviewId });
     await shell.getByRole("heading", { name: "Movement review (smoke)" }).waitFor();
-    await shell.getByRole("tab", { name: /Full text/ }).click();
+    await goTo(shell, "Full text", "Reader");
     await shell.getByRole("radio", { name: /Full texts/ }).click();
     await shell.getByRole("radio", { name: "All at full text" }).click().catch(() => {});
     await shell.locator(".kx-rv-fulltext-table button", { hasText: YOGA }).click();

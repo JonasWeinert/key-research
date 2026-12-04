@@ -5,7 +5,7 @@
 // the replication bundle (their zips are opened and their files checked). Screenshots (light
 // and dark) go to the printed temp folder.
 const { electron } = require("./lib/launch.cjs");
-const { reviewActions, importRecords, saveTeam } = require("./lib/review-actions.cjs");
+const { reviewActions, importRecords, saveTeam, goTo } = require("./lib/review-actions.cjs");
 const { mkdtemp } = require("node:fs/promises");
 const { tmpdir } = require("node:os");
 const path = require("node:path");
@@ -106,7 +106,7 @@ const STUDIES = [
     // Open the review and convert Jarvis's median and IQR in Extraction.
     await page.evaluate(({ ws, id }) => window.key.tabAction("open-content", { section: "review", workspaceId: ws, entityId: id }), { ws: ws.id, id: reviewId });
     await page.getByRole("heading", { name: "Programme trials (synthesis smoke)" }).waitFor();
-    await page.getByRole("tab", { name: /Extraction/ }).click();
+    await goTo(page, "Extraction", "Reader and tools");
     const pick = page.locator("select.kx-rv-study-pick");
     await pick.waitFor();
     const jarvis = await pick.locator("option", { hasText: "Jarvis" }).getAttribute("value");
@@ -139,7 +139,7 @@ const STUDIES = [
     report.conversion = { m1: row.m1, sd1: row.sd1, method: row._conversions[0].method };
 
     // Analysis: several estimates per study, then the robust and three-level models.
-    await page.getByRole("tab", { name: /Analysis/ }).click();
+    await goTo(page, "Analysis", "Synthesis tools");
     await page.locator(".kx-forest").waitFor();
     await page.getByRole("combobox", { name: "Effect measure" }).selectOption("MD");
     const more = page.getByRole("region", { name: "Analyses", exact: true });

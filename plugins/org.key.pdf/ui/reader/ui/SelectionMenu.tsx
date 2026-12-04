@@ -204,18 +204,26 @@ export function SelectionMenu(props: Props) {
   // Actions worked out for the passage: asked for once per selection.
   const given = props.actions;
   const [resolved, setResolved] = useState<ReaderSelectionAction[] | null>(null);
+  // Read through a ref: a host may hand a new function on every render, and asking again each
+  // time would leave the menu reading the passage for as long as the host keeps rendering.
+  const givenRef = useRef(given);
+  givenRef.current = given;
+  const asks = typeof given === 'function';
   useEffect(() => {
-    if (!open || typeof given !== 'function') return;
+    if (!open || !asks) return;
     let live = true;
     setResolved(null);
     void Promise.resolve(propsRef.current.passage())
-      .then(p => (p ? given(p) : []))
+      .then(p => {
+        const ask = givenRef.current;
+        return p && typeof ask === 'function' ? ask(p) : [];
+      })
       .then(list => live && setResolved(list))
       .catch(() => live && setResolved([]));
     return () => {
       live = false;
     };
-  }, [open, anchorKey, given]);
+  }, [open, anchorKey, asks]);
   const loading = typeof given === 'function' && resolved === null;
   const actions = useMemo(() => (typeof given === 'function' ? resolved ?? [] : given ?? []), [given, resolved]);
 

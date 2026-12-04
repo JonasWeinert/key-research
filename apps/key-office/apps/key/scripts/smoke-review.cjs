@@ -12,7 +12,7 @@
 // database connectors replay their recorded fixtures for a search run inside the review.
 // Screenshots (light and dark) go to the printed temp folder.
 const { electron } = require("./lib/launch.cjs");
-const { reviewActions, importRecords, saveTeam, openNewReviewSheet } = require("./lib/review-actions.cjs");
+const { reviewActions, importRecords, saveTeam, openNewReviewSheet, goTo, oneScreener } = require("./lib/review-actions.cjs");
 const { mkdir, mkdtemp, readFile, readdir, writeFile } = require("node:fs/promises");
 const { createServer } = require("node:http");
 const { tmpdir } = require("node:os");
@@ -146,14 +146,15 @@ const ris = STUDIES.map(([title, author, year, doi, abstract]) => ["TY  - JOUR",
     await shot(page, "01-new-review");
     await sheet.getByRole("button", { name: "Create review" }).click();
     await page.getByRole("heading", { name: "Exercise and health (smoke)" }).waitFor();
-    await page.getByRole("heading", { name: "Add the records you found" }).waitFor();
+    await page.getByText("Bring in records", { exact: true }).waitFor();
     await shot(page, "02-overview-empty");
     const [review] = await act("review.summaries");
     const reviewId = review.id;
+    await oneScreener(act, reviewId);
     const summary = () => act("review.summary", { reviewId, viewer: "" });
 
     // Sources: import the RIS file through the file chooser.
-    await page.getByRole("tab", { name: /Sources/ }).click();
+    await goTo(page, "Records", "Imports and duplicates");
     await page.locator(".kx-rv-sources input[type=file]").first().setInputFiles(file);
     const importSheet = page.getByRole("dialog", { name: "Import records" });
     await importSheet.getByText("11 records", { exact: true }).waitFor();
@@ -168,7 +169,7 @@ const ris = STUDIES.map(([title, author, year, doi, abstract]) => ["TY  - JOUR",
     await shot(page, "04-sources");
     report.import = { records: s.records, active: s.active, duplicates: s.duplicates };
     // Records: every record in one table; one without an abstract, filtered.
-    await page.getByRole("radio", { name: /^Records/ }).click();
+    await page.getByRole("radiogroup", { name: "Sources view" }).getByRole("radio", { name: /^Records/ }).click();
     await page.locator(".kx-rv-record-row .kx-rv-list-title").first().waitFor();
     assert.equal(await page.locator(".kx-rv-records .kx-rv-muted", { hasText: /^11 records$/ }).count(), 1);
     await page.getByRole("combobox", { name: "Status" }).selectOption("active");
@@ -222,7 +223,7 @@ const ris = STUDIES.map(([title, author, year, doi, abstract]) => ["TY  - JOUR",
     assert.equal(cycling.filled.journal, "crossref");
     await page.locator(".kx-rv-bulk").getByRole("button", { name: "Clear" }).click();
     // Duplicates: the automatic decision, with why; split, then merged again.
-    await page.getByRole("radio", { name: /^Duplicates/ }).click();
+    await page.getByRole("radiogroup", { name: "Sources view" }).getByRole("radio", { name: /^Duplicates/ }).click();
     const dupGroup = page.locator(".kx-rv-dup-groups > li").first();
     await dupGroup.getByText("Automatically").waitFor();
     await shot(page, "04c-sources-duplicates");
@@ -266,16 +267,23 @@ const ris = STUDIES.map(([title, author, year, doi, abstract]) => ["TY  - JOUR",
     });
 
     await act("review.protocol.save", { reviewId, protocol, note: "", actor: s.team[0].id, rescreen: false });
-    await page.getByRole("tab", { name: /Setup/ }).click();
+    await goTo(page, "Overview", "Setup");
     await page.getByRole("button", { name: "Criteria", exact: false }).first().click();
     // The criterion saved through the host shows before any edit (the editor starts from it).
     await page.locator('.kx-rv-criterion input[value="Published 2000 or later"]').waitFor();
-    for (const chip of ["Wrong population", "Wrong intervention", "Wrong study design", "Not in an included language"]) {
-      await page.locator(".kx-rv-chip", { hasText: chip }).click();
-      await page.locator(".kx-rv-chip", { hasText: chip }).waitFor({ state: "detached" });
+    // One suggestion taken in the editor (saved as it is made: nothing was decided yet), the
+    // rest through the action the editor's suggestions come from.
+    const chip = page.locator(".kx-rv-suggest .kui-chip", { hasText: "Wrong population" });
+    await chip.click();
+    await chip.waitFor({ state: "detached" });
+    for (let i = 0; i < 50 && (await summary()).protocol.criteria.length !== 2; i++) await page.waitForTimeout(200);
+    {
+      const now = (await summary()).protocol;
+      const offered = (await act("review.protocol.criteria", { reviewId, question: now.question })).criteria;
+      for (const reason of ["Wrong intervention", "Wrong study design", "Not in an included language"]) now.criteria.push(offered.find((c) => (c.reason || c.label) === reason));
+      await act("review.protocol.save", { reviewId, protocol: now, note: "", actor: s.team[0].id, rescreen: false });
     }
     // The question's words became the guidance of the population criterion.
-    // Saved as they are made (an amendment: nothing was decided yet).
     for (let i = 0; i < 50 && (await summary()).protocol.criteria.length !== 5; i++) await page.waitForTimeout(200);
     s = await summary();
     assert.equal(s.protocol.criteria.find((c) => c.id === "c-population")?.guidance, "Include: adults of any age");
@@ -285,8 +293,8 @@ const ris = STUDIES.map(([title, author, year, doi, abstract]) => ["TY  - JOUR",
 
     // A database search from inside the review, started from the question's parts and saved
     // with the review (running it needs the network, which the smoke does not have).
-    await page.getByRole("tab", { name: /Sources/ }).click();
-    await page.getByRole("radio", { name: /^Imports/ }).click();
+    await goTo(page, "Records", "Imports and duplicates");
+    await page.getByRole("radiogroup", { name: "Sources view" }).getByRole("radio", { name: /^Imports/ }).click();
     await page.getByRole("button", { name: /Search databases/ }).click();
     await page.locator(".kx-rv-search-builder").getByText("a supervised exercise programme").first().waitFor();
     await shot(page, "05b-sources-search");
@@ -296,7 +304,7 @@ const ris = STUDIES.map(([title, author, year, doi, abstract]) => ["TY  - JOUR",
     assert.equal((await summary()).searches[0].name, "Exercise trials");
 
     // Title and abstract: keyboard screening.
-    await page.getByRole("tab", { name: /Title & abstract/ }).click();
+    await goTo(page, "Title & abstract", "Reader");
     await page.locator(".kx-rv-record-title").waitFor();
     await shot(page, "06-screen-first");
     const decide = async (key) => {
@@ -382,7 +390,7 @@ const ris = STUDIES.map(([title, author, year, doi, abstract]) => ["TY  - JOUR",
     const librarySources = (await call("store_sources", { limit: 50 })).items.length;
     // The aquatic trial is known only by its journal page (no DOI).
     await act("review.records.edit", { reviewId, recordId: await recordOf(/Aquatic/), fields: { doi: "", url: "http://journal.example/aqua" }, actor: s.team[0].id });
-    await page.getByRole("tab", { name: /Full text/ }).click();
+    await goTo(page, "Full text", "Reader");
     await page.getByRole("radio", { name: /Full texts/ }).click();
     await page.locator(".kx-rv-fulltext-table tbody tr").first().waitFor();
     // Find automatically: Unpaywall (the mock) has the stretching trial's PDF; it is kept with
@@ -510,7 +518,7 @@ const ris = STUDIES.map(([title, author, year, doi, abstract]) => ["TY  - JOUR",
     const answer = JSON.stringify({ values: [{ fieldId: "country", value: "Norway", quote: "randomised 240 adults", passage: "P1" }, { fieldId: "n_total", value: 240, quote: "made up words", passage: "P1" }] });
     const ai = await call("review_ai_extract_answer", { reviewId, recordId: first.id, formId: "f-characteristics", content: answer, model: "smoke" });
     assert.equal(ai.suggested, 2);
-    await page.getByRole("tab", { name: /Extraction/ }).click();
+    await goTo(page, "Extraction", "Reader and tools");
     await page.locator(".kx-rv-xform").first().waitFor();
     await page.locator(".kx-rv-xsuggestion", { hasText: "Norway" }).waitFor();
     await shot(page, "12-extraction");
@@ -550,7 +558,7 @@ const ris = STUDIES.map(([title, author, year, doi, abstract]) => ["TY  - JOUR",
     await design.locator(".kx-rv-pill", { hasText: "Complete" }).waitFor();
 
     // Analysis: forest plot of the pooled risk ratio.
-    await page.getByRole("tab", { name: /Analysis/ }).click();
+    await goTo(page, "Analysis", "Synthesis tools");
     await page.locator(".kx-forest").waitFor();
     const headline = await page.locator(".kx-rv-headline strong").textContent();
     report.pooled = headline;
@@ -561,15 +569,15 @@ const ris = STUDIES.map(([title, author, year, doi, abstract]) => ["TY  - JOUR",
     await shot(page, "14-analysis-funnel");
 
     // Overview with the PRISMA diagram.
-    await page.getByRole("tab", { name: "Overview" }).click();
-    await page.getByRole("img", { name: "PRISMA 2020 flow diagram" }).waitFor();
+    await goTo(page, "Overview", "Summary");
+    await page.locator("figure.kx-review-figure .kx-review-figure-art svg").waitFor();
     const prisma = await act("review.prisma", { reviewId });
     report.prisma = { identified: prisma.identified, duplicates: prisma.duplicates, screened: prisma.screened, excluded: prisma.excludedScreening, assessed: prisma.assessed, included: prisma.included };
     assert.deepEqual(report.prisma, { identified: 11, duplicates: 1, screened: 10, excluded: 4, assessed: 6, included: 5 });
     await shot(page, "15-overview-prisma");
 
     // Team, a stricter rule after decisions (a new version, flagged records), pilot, audit.
-    await page.getByRole("tab", { name: /Setup/ }).click();
+    await goTo(page, "Overview", "Setup");
     await page.getByRole("button", { name: "Team & rules" }).click();
     await page.getByRole("button", { name: "Add a person" }).click();
     await page.locator(".kx-rv-team tr").nth(1).waitFor();
@@ -597,7 +605,7 @@ const ris = STUDIES.map(([title, author, year, doi, abstract]) => ["TY  - JOUR",
     const blind = await act("review.record", { reviewId, recordId: fresh, stage: "ta", viewer: second.id });
     assert.deepEqual(blind.others, [], "blind: the second reviewer does not see the first decision");
     await act("review.decideMany", { reviewId, recordIds: [fresh], stage: "ta", value: "exclude", reasons: [], other: "Not an exercise intervention", note: "", actor: second.id });
-    await page.getByRole("tab", { name: /Title & abstract/ }).click();
+    await goTo(page, "Title & abstract", "Reader");
     await page.getByRole("radio", { name: /Conflicts/ }).click();
     await page.locator(".kx-rv-resolve-note").waitFor();
     await shot(page, "22-conflict");
@@ -607,8 +615,8 @@ const ris = STUDIES.map(([title, author, year, doi, abstract]) => ["TY  - JOUR",
 
     // The library's "Send to review…" (its selection action opens this sheet).
     await page.evaluate(({ ws, id }) => window.dispatchEvent(new CustomEvent("key:review-sheet", { detail: { kind: "send", workspaceId: ws, sourceIds: [id] } })), { ws: ws.id, id: source.id });
-    const send = page.getByRole("dialog", { name: "Send to review" });
-    await send.getByRole("button", { name: /Exercise and health \(smoke\)/ }).click();
+    const send = page.getByRole("dialog", { name: /^Send 1 source to a review/ });
+    await send.getByRole("option", { name: /Exercise and health \(smoke\)/ }).click();
     await send.waitFor({ state: "detached" });
     s = await summary();
     assert(s.batches.some((b) => b.batch.kind === "library"), "the library source arrived as an import");
@@ -630,7 +638,7 @@ const ris = STUDIES.map(([title, author, year, doi, abstract]) => ["TY  - JOUR",
     assert.deepEqual(migrated.protocol.criteria.map((c) => c.id), ["c-design", "c-animal", "c-other"]);
     await page.evaluate(({ ws, id }) => window.key.tabAction("open-content", { section: "review", workspaceId: ws, entityId: id, title: "An older review" }), { ws: ws.id, id: legacyId });
     await page.getByRole("heading", { name: "An older review" }).waitFor();
-    await page.getByRole("tab", { name: /Setup/ }).click();
+    await goTo(page, "Overview", "Setup");
     await page.getByRole("button", { name: "Criteria", exact: false }).first().click();
     await page.locator(".kx-rv-criterion").nth(2).waitFor();
     await shot(page, "23-setup-migrated");
@@ -647,32 +655,26 @@ const ris = STUDIES.map(([title, author, year, doi, abstract]) => ["TY  - JOUR",
     const pubmedIds = (await act("review.records.list", { reviewId: counts, viewer: owner, query: { stage: "ta", filter: "all", text: "pubmed", limit: 1000 } })).rows.map((r) => r.id).slice(0, 75);
     await act("review.decideMany", { reviewId: counts, recordIds: pubmedIds.slice(0, 70), stage: "ta", value: "exclude", reasons: [], note: "", actor: owner });
     await act("review.decideMany", { reviewId: counts, recordIds: pubmedIds.slice(70), stage: "ta", value: "include", reasons: [], note: "", actor: owner });
-    let pc = await act("review.prisma", { reviewId: counts });
-    // v2 counts every record into "screened" and the undecided ones as pending.
-    assert.deepEqual([pc.identified, pc.screened, pc.pending, pc.excludedScreening, pc.sought, pc.pending === 0], [315, 315, 240, 70, 5, false]);
+    const pc = await act("review.prisma", { reviewId: counts });
+    // The database's records in PRISMA's main column, the "Manual" import (another method) in
+    // its own; 70 excluded at title and abstract.
+    assert.equal(pc.identified, 315);
+    assert.equal(pc.excludedScreening, 70);
+    assert.deepEqual(pc.other.map((o) => [o.label, o.count]), [["Manual", 3402]]);
     await page.evaluate(({ ws, id }) => window.key.tabAction("open-content", { section: "review", workspaceId: ws, entityId: id, title: "Counts (smoke)" }), { ws: ws.id, id: counts });
     await page.getByRole("heading", { name: "Counts (smoke)" }).waitFor();
-    await page.getByRole("tab", { name: "Overview" }).click();
-    const diagram = page.locator(".kx-rv-prisma-card .kx-prisma").first();
-    await diagram.getByText("Records screened (n = 75 of 315)").waitFor();
-    await diagram.getByText("240 still to screen").waitFor();
+    await goTo(page, "Overview", "Summary");
+    const diagram = page.locator("figure.kx-review-figure .kx-review-figure-art svg");
+    await diagram.waitFor();
+    for (let i = 0; i < 50 && !/3,?402/.test(await diagram.textContent()); i++) await page.waitForTimeout(200);
+    assert.match(await diagram.textContent(), /3,?402/, "the other method's count in the diagram");
     await shot(page, "25-prisma-in-progress");
-    await page.getByRole("button", { name: "Where did these come from?" }).click();
-    const originSheet = page.getByRole("dialog", { name: "Where the records came from" });
-    await originSheet.getByRole("radio", { name: "Database" }).click();
-    await originSheet.getByRole("combobox").last().fill("Scopus");
-    await originSheet.getByRole("button", { name: "Save" }).click();
-    await originSheet.waitFor({ state: "detached" });
-    await diagram.getByText("Scopus (n = 3,402)").waitFor();
-    pc = await act("review.prisma", { reviewId: counts });
-    assert.deepEqual([pc.identified, pc.screened, pc.pending, pc.other.length], [3717, 3717, 3642, 0]);
-    await shot(page, "26-prisma-origin-fixed");
     // A database search run from inside the review (Crossref, answered from its recorded
     // fixture): imported as a batch with its counts; "Update search" brings nothing new.
     const query = { expr: { type: "group", id: "g1", op: "and", items: [{ type: "group", id: "g2", op: "or", items: [{ type: "term", id: "t1", text: "school feeding", field: "title_abstract" }] }] }, filters: {} };
     await act("review.search.save", { reviewId: counts, search: { id: "s-smoke", name: "School feeding (Crossref)", query, connectors: ["crossref"], overrides: {} }, actor: owner });
-    await page.getByRole("tab", { name: /Sources/ }).click();
-    await page.getByRole("radio", { name: /^Database searches/ }).click();
+    await goTo(page, "Records", "Imports and duplicates");
+    await page.getByRole("radiogroup", { name: "Sources view" }).getByRole("radio", { name: /^Database searches/ }).click();
     const searchRow = page.locator(".kx-rv-search-row", { hasText: "School feeding (Crossref)" });
     await searchRow.getByRole("button", { name: "Run" }).click();
     for (let i = 0; i < 300 && !((await act("review.summary", { reviewId: counts, viewer: owner })).searches[0].runs?.length > 0); i++) await page.waitForTimeout(200);
@@ -695,13 +697,13 @@ const ris = STUDIES.map(([title, author, year, doi, abstract]) => ["TY  - JOUR",
     // Dark mode.
     await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
     await shot(page, "16-overview-dark");
-    await page.getByRole("tab", { name: /Title & abstract/ }).click();
+    await goTo(page, "Title & abstract", "Reader");
     await page.getByRole("radio", { name: "List" }).click();
     await shot(page, "17-list-dark");
-    await page.getByRole("tab", { name: /Analysis/ }).click();
+    await goTo(page, "Analysis", "Synthesis tools");
     await page.locator(".kx-forest").waitFor();
     await shot(page, "18-analysis-dark");
-    await page.getByRole("tab", { name: /Setup/ }).click();
+    await goTo(page, "Overview", "Setup");
     await page.getByRole("button", { name: "Criteria", exact: false }).first().click();
     await page.locator(".kx-rv-criterion").first().waitFor();
     await shot(page, "24-setup-criteria-dark");

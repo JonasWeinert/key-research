@@ -7,7 +7,7 @@
 // selection without a menu. At 300, 380 and 520 px reader widths no two controls of the menu
 // overlap and none is clipped. Screenshots (light and dark) go to the printed temp folder.
 const { electron } = require("./lib/launch.cjs");
-const { reviewActions, importRecords, saveTeam } = require("./lib/review-actions.cjs");
+const { reviewActions, importRecords, saveTeam, goTo } = require("./lib/review-actions.cjs");
 const { mkdtemp, writeFile } = require("node:fs/promises");
 const { tmpdir } = require("node:os");
 const path = require("node:path");
@@ -157,7 +157,7 @@ const menuGeometry = () => {
 
     await page.evaluate(({ ws, id }) => window.key.tabAction("open-content", { section: "review", workspaceId: ws, entityId: id, title: "Selection (smoke)" }), { ws: ws.id, id: reviewId });
     await page.getByRole("heading", { name: "Selection (smoke)" }).waitFor();
-    await page.getByRole("tab", { name: /Full text/ }).click();
+    await goTo(page, "Full text", "Reader");
     await page.getByRole("radio", { name: "Screen" }).click();
     await page.locator(".kx-rv-compact .kx-rv-record-title").waitFor();
 
@@ -214,7 +214,9 @@ const menuGeometry = () => {
         await page.keyboard.press("Escape");
         await page.locator(".ksm").waitFor({ state: "detached" });
         // A click on the mark opens the same menu for it.
-        const mark = await page.locator(".kx-rv-reader .pdfjs-host-mark.tone-notMet").first().boundingBox();
+        const markEl = page.locator(".kx-rv-reader .pdfjs-host-mark.tone-notMet").first();
+        await markEl.waitFor();
+        const mark = await markEl.boundingBox();
         await page.mouse.click(mark.x + mark.width / 2, mark.y + mark.height / 2);
         await page.locator(".ksm[data-mode=screen-mark]").waitFor();
         await page.locator(".ksm").getByRole("menuitem", { name: /Remove this mark/ }).waitFor();
@@ -314,7 +316,7 @@ const menuGeometry = () => {
     await page.locator(".kx-rv-done").waitFor();
 
     // Extraction: focus the mean, select "12.3 (4.5)", Enter: mean and SD with their source.
-    await page.getByRole("tab", { name: /Extraction/ }).click();
+    await goTo(page, "Extraction", "Reader and tools");
     await page.locator(".kx-rv-xform").first().waitFor();
     await page.locator(".kx-rv-reader .pdfjs-text-layer span", { hasText: "Norway" }).first().waitFor();
     await page.locator('.kx-rv-xfield[data-field="mean_pain"] input').click();
@@ -435,7 +437,7 @@ const menuGeometry = () => {
     await importRecords(act, { reviewId: many, records: [{ title: "A record to screen", authors: ["A, B."], year: 2020, abstractText: "Invented." }], batch: { group: "databases", name: "PubMed" }, actor: k.team[0].id });
     await page.evaluate(({ ws, id }) => window.key.tabAction("open-content", { section: "review", workspaceId: ws, entityId: id, title: "Keys (smoke)" }), { ws: ws.id, id: many });
     await page.getByRole("heading", { name: "Keys (smoke)" }).waitFor();
-    await page.getByRole("tab", { name: /Title & abstract/ }).click();
+    await goTo(page, "Title & abstract", "Reader");
     await page.locator(".kx-rv-criteria-pick label").nth(13).waitFor();
     const keys = await page.locator(".kx-rv-criteria-pick label").evaluateAll((ls) => ls.map((l) => l.querySelector("kbd")?.textContent ?? ""));
     assert.deepEqual(keys.slice(9), ["A", "C", "D", "F", "G"], `letters after 9: ${keys}`);

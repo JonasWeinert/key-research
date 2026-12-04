@@ -202,6 +202,18 @@ it("sends the full tool panels' calls to the engine's ported actions with v2's p
   expect(calls.at(-1)).toEqual({ name: "review.xpilots", params: { workspaceId: "w1", reviewId: spec.id, person: "p_ana" } });
 });
 
+it("saves the full panels' team, name and hand-added records through v2's own actions", async () => {
+  const { reviewAction } = await import("../ui/review-actions");
+  await reviewAction("w1", "library.review.teamSave", { reviewId: spec.id, members: [{ id: "p_ana", name: "Ana", roles: ["owner", "reviewer"] }, { id: "m2", name: "Ben", roles: ["reviewer"] }], actor: "p_ana" }).catch(() => undefined);
+  expect(calls.at(-1)).toEqual({ name: "review.update", params: { workspaceId: "w1", reviewId: spec.id, team: [expect.objectContaining({ id: "p_ana", role: "lead" }), expect.objectContaining({ id: "m2", role: "reviewer" })] } });
+  await reviewAction("w1", "library.review.rename", { reviewId: spec.id, name: "Walking", actor: "p_ana" }).catch(() => undefined);
+  expect(calls.at(-1)).toEqual({ name: "review.update", params: { workspaceId: "w1", reviewId: spec.id, title: "Walking" } });
+  overrides.set("review.records.add", () => ({ search: "s9", found: 1, added: 1, duplicates: 0, inLibrary: 0 }));
+  const answer = await reviewAction("w1", "library.review.importRecords", { reviewId: spec.id, records: [{ title: "T", journal: "J", abstractText: "A" }], batch: { name: "Added by hand", group: "other" }, actor: "p_ana" });
+  expect(calls.at(-1)).toEqual({ name: "review.records.add", params: { workspaceId: "w1", reviewId: spec.id, records: [{ title: "T", venue: "J", abstract: "A" }], label: "Added by hand", kind: "other", query: null } });
+  expect(answer).toEqual({ report: { batchId: "s9", added: 1, duplicates: 0, possibleDuplicates: 0, autoExcluded: 0 } });
+});
+
 it("opens a stage's full tool panel with the review's summary as the person sees it", async () => {
   overrides.set("review.summary", () => {
     throw new Error("engine down");

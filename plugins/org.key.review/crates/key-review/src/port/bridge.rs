@@ -131,24 +131,32 @@ pub fn person(m: &Member) -> Person {
 }
 
 /// PRISMA's group for a v2 search kind, and back.
+/// The full panels' group for a v2 search kind: databases, registers, or "other" for every
+/// other method (citation searching, websites, organisations …), as PRISMA's two columns.
 fn group_of(kind: &str) -> &'static str {
     match kind {
         "register" => "registers",
-        "citations" => "citations",
-        "website" => "websites",
-        "organisation" => "organisations",
-        "other" => "other",
+        "citations" | "website" | "organisation" | "other" => "other",
         _ => "databases",
     }
 }
 
-fn kind_of(group: &str, batch_kind: &str) -> String {
+/// A v2 search kind from the full panels' group: another method keeps the kind it had, or is
+/// told by its name ("Citation searching", "Websites", "Organisations").
+fn kind_of(group: &str, batch_kind: &str, name: &str, before: &str) -> String {
     match group {
         "registers" => "register".into(),
+        // Older names for the other methods' groups.
         "citations" => "citations".into(),
         "websites" => "website".into(),
         "organisations" => "organisation".into(),
-        "other" => "other".into(),
+        "other" if matches!(before, "citations" | "website" | "organisation") => before.into(),
+        "other" => match name.trim().to_lowercase().as_str() {
+            "citation searching" => "citations".into(),
+            "websites" => "website".into(),
+            "organisations" => "organisation".into(),
+            _ => "other".into(),
+        },
         _ if batch_kind == "library" => "library".into(),
         _ => "database".into(),
     }
@@ -159,6 +167,10 @@ pub fn batch(s: &Search) -> Batch {
     raw.insert("id".into(), json!(s.id));
     raw.insert("name".into(), json!(s.label));
     raw.entry("group").or_insert_with(|| json!(group_of(&s.kind)));
+    // Saved before the other methods shared one group.
+    if matches!(raw.get("group").and_then(Json::as_str), Some("citations" | "websites" | "organisations")) {
+        raw.insert("group".into(), json!("other"));
+    }
     raw.entry("kind").or_insert_with(|| json!(match s.kind.as_str() { "database" => "database", "library" => "library", _ => "other" }));
     raw.entry("count").or_insert_with(|| json!(s.found));
     raw.entry("dbRunId").or_insert_with(|| json!(s.run_id.clone().unwrap_or_default()));
@@ -181,7 +193,7 @@ pub fn search(b: &Batch, before: Option<&Search>) -> Search {
     Search {
         id: b.id.clone(),
         label: b.name.clone(),
-        kind: kind_of(&b.group, &b.kind),
+        kind: kind_of(&b.group, &b.kind, &b.name, &base.kind),
         run_id: Some(b.db_run_id.clone()).filter(|r| !r.is_empty()),
         query: if b.strategy.is_empty() { base.query.clone() } else { b.strategy.clone() },
         at: if b.at > 0 { b.at } else { base.at },
