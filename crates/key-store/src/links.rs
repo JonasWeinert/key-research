@@ -636,6 +636,50 @@ pub(crate) fn write_links(db: &Connection, owner: &ItemRef, links: &[LinkInput])
     Ok(())
 }
 
+/// Adds `links` after an owner's `first_seq` links, leaving those as they are (a row that others
+/// keep pointing back at). `owner_part` is what each new link's `owner_part` says.
+pub(crate) fn append_links(db: &Connection, owner: &ItemRef, first_seq: usize, links: &[LinkInput], owner_part: Option<&str>) -> Result<()> {
+    if links.is_empty() {
+        return Ok(());
+    }
+    let now = now_ms();
+    let exists = link_ends_exist(db, &links.iter().map(|link| link.to.clone()).collect::<Vec<_>>())?;
+    let count = i64::try_from(links.len()).map_err(e)?;
+    let first_id = db
+        .prepare_cached("UPDATE link_id_counter SET next_id=next_id+?1 WHERE id=1 RETURNING next_id-?1")
+        .map_err(e)?
+        .query_row([count], |r| r.get::<_, i64>(0))
+        .map_err(e)?;
+    let mut insert = db
+        .prepare_cached(
+            "INSERT INTO links(id, owner_kind, owner_id, from_kind, from_id, from_anchor, to_kind, to_id, to_anchor, label, context, seq, broken_at, created_at, owner_part)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
+        )
+        .map_err(e)?;
+    for (n, link) in links.iter().enumerate() {
+        insert
+            .execute(params![
+                first_id + n as i64,
+                owner.kind,
+                owner.id,
+                link.from.kind,
+                link.from.id,
+                link.from.anchor,
+                link.to.kind,
+                link.to.id,
+                link.to.anchor,
+                link.label,
+                link.context,
+                (first_seq + n) as i64,
+                (!exists[n]).then_some(now),
+                now,
+                owner_part
+            ])
+            .map_err(e)?;
+    }
+    Ok(())
+}
+
 fn target_exists(db: &Connection, item: &ItemRef) -> Result<bool> {
     if item.kind == RECORD {
         if let Some(row) = item.anchor.as_deref().and_then(|a| a.strip_prefix("row:")) {

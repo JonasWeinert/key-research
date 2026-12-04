@@ -562,15 +562,20 @@ fn sync_two_way_many(db: &rusqlite::Connection, database_id: &str, target: &str,
             .query_row(params![target, id], row).optional().map_err(e)? else { continue };
         let mut refs = refs_of(row.cells.get(partner));
         let mut dirty = false;
+        let mut dropped = false;
+        let start = refs.len();
         for (back, add) in &edits[&id] {
             let has = refs.contains(back);
             if *add == has { continue; }
-            if *add { refs.push(back.clone()); } else { refs.retain(|r| r != back); }
+            if *add { refs.push(back.clone()); } else { refs.retain(|r| r != back); dropped = true; }
             dirty = true;
         }
         if !dirty { continue; }
         row.cells.insert(partner.to_string(), serde_json::to_value(&refs).map_err(e)?);
-        super::relations::sync_row(db, target, &id, &schema, row.subject.as_ref(), &row.cells)?;
+        // Only added at the end: just the new links (a row many point at isn't rewritten).
+        if dropped || !super::relations::append_row_links(db, target, &id, &schema, row.subject.as_ref(), &row.cells, partner, &refs[start..])? {
+            super::relations::sync_row(db, target, &id, &schema, row.subject.as_ref(), &row.cells)?;
+        }
         db.prepare_cached("UPDATE db_rows SET cells=?3,revision=revision+1,updated_at=?4 WHERE database_id=?1 AND id=?2").map_err(e)?
             .execute(params![target, id, Json::Object(row.cells).to_string(), now]).map_err(e)?;
         written.push(id);

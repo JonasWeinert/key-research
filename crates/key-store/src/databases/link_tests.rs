@@ -246,5 +246,14 @@ fn bulk_rows_with_two_way_relations_mirror_every_link() {
     for p in [0, 1, 7, people - 1] {
         let back = refs_of(store.database_row("people", &format!("p{p}")).unwrap().unwrap().cells.get(&partner));
         assert_eq!(back.len(), expected[p], "person {p}");
+        // Its links are what a full rewrite would leave: one per reference, in order, each
+        // under the partner column.
+        let db = store.db().unwrap();
+        let links: Vec<(i64, String, Option<String>)> = db
+            .prepare("SELECT seq, to_anchor, owner_part FROM links WHERE owner_kind='row' AND owner_id=?1 ORDER BY seq").unwrap()
+            .query_map([format!("p{p}")], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap()
+            .map(|r| r.unwrap()).collect();
+        let part = format!("people/{partner}");
+        assert_eq!(links, back.iter().enumerate().map(|(i, r)| (i as i64, r.anchor.clone().unwrap(), Some(part.clone()))).collect::<Vec<_>>());
     }
 }
