@@ -189,6 +189,13 @@ impl RequestQueue {
     /// The next request: the reader's first, unless background work has waited
     /// [`BACKGROUND_AGING`]; `None` once closed and empty.
     pub(crate) fn pop(&self) -> Option<Request> {
+        self.pop_within(None).unwrap_or(None)
+    }
+
+    /// As [`RequestQueue::pop`], waiting at most `wait` (`None`: as long as it takes):
+    /// `Err(Quiet)` when nothing came in that time.
+    pub(crate) fn pop_within(&self, wait: Option<Duration>) -> Result<Option<Request>, Quiet> {
+        let deadline = wait.map(|wait| Instant::now() + wait);
         let mut lanes = self.lanes.lock().unwrap_or_else(|e| e.into_inner());
         loop {
             let aged = lanes.background.front().is_some_and(|(at, _)| at.elapsed() >= BACKGROUND_AGING);
@@ -196,12 +203,21 @@ impl RequestQueue {
             if let Some(request) = next {
                 drop(lanes);
                 self.space.notify_all();
-                return Some(request);
+                return Ok(Some(request));
             }
             if lanes.closed {
-                return None;
+                return Ok(None);
             }
-            lanes = self.ready.wait(lanes).unwrap_or_else(|e| e.into_inner());
+            lanes = match deadline {
+                None => self.ready.wait(lanes).unwrap_or_else(|e| e.into_inner()),
+                Some(deadline) => {
+                    let left = deadline.saturating_duration_since(Instant::now());
+                    if left.is_zero() {
+                        return Err(Quiet);
+                    }
+                    self.ready.wait_timeout(lanes, left).unwrap_or_else(|e| e.into_inner()).0
+                }
+            };
         }
     }
 
@@ -216,6 +232,10 @@ impl RequestQueue {
         std::iter::from_fn(move || self.pop())
     }
 }
+
+/// Nothing came while [`RequestQueue::pop_within`] waited.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Quiet;
 
 /// Closes the queue when the last handle on the service goes, so its owner thread ends.
 struct QueueHandle(Arc<RequestQueue>);
@@ -241,7 +261,7 @@ pub(crate) struct NativePdfService {
 impl NativePdfService {
     pub(crate) fn start() -> Self {
         let queue = Arc::new(RequestQueue::default());
-        let receiver = queue.clone().drain();
+        let bridge_queue = queue.clone();
         let process_input = Arc::new(Mutex::new(None));
         let worker_input = process_input.clone();
         let render_cancellations = Arc::new(Mutex::new(HashMap::new()));
@@ -253,9 +273,9 @@ impl NativePdfService {
                 // Tests (whose executable is a test runner, not the host) keep PDFium in this
                 // process; the app always isolates it in the helper process.
                 if env::var_os("KEY_PDF_ENGINE_IN_PROCESS").is_some() {
-                    run_pdfium_owner(receiver)
+                    run_pdfium_owner(bridge_queue.drain())
                 } else {
-                    process::run_bridge(receiver, worker_input)
+                    process::run_bridge(&bridge_queue, worker_input)
                 }
             })
             .expect("failed to start the PDFium owner thread");
@@ -914,6 +934,18 @@ mod tests {
         assert!(!queue.push(Lane::Reader, text("refused")));
         assert_eq!(order(&queue, 1), ["last"]);
         assert!(queue.pop().is_none());
+    }
+
+    #[test]
+    fn a_quiet_queue_says_so_after_the_wait_so_the_helper_process_can_end() {
+        let queue = RequestQueue::default();
+        let started = Instant::now();
+        assert_eq!(queue.pop_within(Some(Duration::from_millis(40))).err(), Some(Quiet));
+        assert!(started.elapsed() >= Duration::from_millis(40));
+        queue.push(Lane::Reader, text("after"));
+        assert!(matches!(queue.pop_within(Some(Duration::from_millis(40))), Ok(Some(Request::Text { .. }))));
+        queue.close();
+        assert!(matches!(queue.pop_within(Some(Duration::from_millis(40))), Ok(None)));
     }
 
     #[test]

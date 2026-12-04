@@ -90,6 +90,41 @@ pub fn lending() -> bool {
     width() > 1
 }
 
+/// Indexers paused by the person (each counts once while paused).
+static PAUSED: AtomicUsize = AtomicUsize::new(0);
+
+/// The message a background run of the layout model ends with when it is put off (the Mac
+/// stopped lending capacity, indexing was paused, or `KEY_LAYOUT_REFINE=off`): not a failure,
+/// the document is analysed with the model again later.
+pub const PUT_OFF: &str = "the layout model's background work was put off until the Mac is idle";
+
+/// An indexer was paused (`true`) or resumed (`false`) by the person.
+pub fn paused_changed(paused: bool) {
+    if paused {
+        PAUSED.fetch_add(1, Ordering::SeqCst);
+    } else {
+        let _ = PAUSED.fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1));
+    }
+}
+
+/// Whether the layout model may run as background work now (the refinement lane, and a
+/// document the person moved on from while the model read it): only while the Mac lends idle
+/// capacity and no indexing is paused. `KEY_LAYOUT_REFINE=always` drops the lending condition,
+/// `off` never allows it. The host ends such a helper as soon as this turns false, so the
+/// model's memory goes back when the person returns.
+pub fn background_model_allowed() -> bool {
+    model_allowed(PAUSED.load(Ordering::SeqCst), std::env::var("KEY_LAYOUT_REFINE").ok().as_deref(), lending())
+}
+
+fn model_allowed(paused: usize, mode: Option<&str>, lending: bool) -> bool {
+    paused == 0
+        && match mode {
+            Some("off") => false,
+            Some("always") => true,
+            _ => lending,
+        }
+}
+
 /// The width for the ledger's background limit: 1 normally; while the ledger lends more
 /// background slots than its own floor (`floor`), one more reader per extra slot.
 pub fn width_for(background_limit: usize, floor: usize) -> usize {
@@ -122,5 +157,20 @@ mod tests {
         set_width(9);
         assert_eq!(width(), MAX_WIDTH);
         set_width(1);
+    }
+
+    #[test]
+    fn a_paused_indexer_or_a_person_at_the_mac_holds_the_layout_models_background_work() {
+        assert!(model_allowed(0, None, true), "lending allows it");
+        assert!(!model_allowed(0, None, false), "the person at the Mac holds it");
+        assert!(!model_allowed(1, None, true), "paused holds it");
+        assert!(model_allowed(0, Some("always"), false));
+        assert!(!model_allowed(1, Some("always"), false));
+        assert!(!model_allowed(0, Some("off"), true));
+        let before = PAUSED.load(Ordering::SeqCst);
+        paused_changed(true);
+        assert!(!background_model_allowed(), "paused holds it");
+        paused_changed(false);
+        assert_eq!(PAUSED.load(Ordering::SeqCst), before);
     }
 }

@@ -5,7 +5,8 @@
 // opening each kind of source, the PDF reader (500-page scroll, zoom bursts, switching between
 // open PDFs, memory returning after closing), the library list (scroll, sort, filter at size),
 // keyword and hybrid search, the database view with many rows and relations, bulk metadata
-// lookup against OpenAlex fixtures, and idle afterwards (CPU and memory settle, no leak).
+// lookup against OpenAlex fixtures, idle afterwards (CPU and memory settle, no leak), and the
+// layout model's idle refinement on its own (its helper's peak, CPU, and memory back once it stops).
 // Every flow has a time budget (2–3× what an Apple-silicon Mac measures, as perf-budget.cjs)
 // and RSS / physical footprint per process (main, renderers, hosts, kernel, index workers).
 //
@@ -21,6 +22,10 @@
 // --heap: the shell renderer's heap, DOM and listeners before the flows and after the idle
 //   (--heap-dir keeps the snapshots; --memdump adds Chromium's per-process allocators).
 //   E2E_HOLD_MS keeps the app open that long after the idle, for a look with heap or vmmap.
+// The person counts as at the Mac from the warm start on (KEY_SCHEDULER_SIGNALS=off: the hidden
+// test windows get no keyboard or mouse input, so the Mac would otherwise look idle and lend the
+// layout model's refinement its capacity during the flows and the idle stage). The `refine` flow
+// relaunches with the refinement on (KEY_LAYOUT_REFINE=always) and measures it alone.
 // Fixtures are generated once and cached (large-library-fixtures.cjs). Profiles, workspaces and
 // the working copies of the linked folder and .bib are temp folders; the user's library and
 // Zotero are never touched, and windows stay hidden (lib/launch.cjs test mode).
@@ -45,6 +50,7 @@ if (!N) throw Error(`--size must be one of ${Object.keys(SIZES).join(", ")}`);
 const K = N / 10000; // 1, 2.5, 5
 const RUNS = QUICK ? 1 : 3;
 const IDLE_MS = (QUICK ? 0.5 : 5) * 60_000;
+const REFINE_MS = (QUICK ? 1 : 3) * 60_000;
 const INDEX_TIMEOUT_MS = (QUICK ? 20 : 90) * 60_000;
 const REPO = path.resolve(__dirname, "../../../../..");
 const SLACK = Number(process.env.KEY_PERF_SLACK) || 1;
@@ -100,7 +106,7 @@ const BUDGETS = [
   ["pdf.scroll.longTaskMs", 1500, "max", "500-page PDF fast scroll long tasks total"],
   ["pdf.zoom.settleMs", t(2000), "max", "zoom burst (5 in, 5 out) until canvases settle"],
   ["pdf.switchP50Ms", t(800), "max", "switching between open PDFs, p50"],
-  ["pdf.memoryAfterCloseRatio", 1.15, "max", "footprint after closing the PDFs / before opening them"],
+  ["pdf.memoryAfterCloseRatio", 1.15, "max", "footprint after a second open-and-close of the PDFs / after the first (warm-up: code and caches loaded on first use)"],
   ["sync.zotero.firstItemsPerSec", 40 / SLACK, "min", "first Zotero sync (plugin route), items per second"],
   ["sync.zotero.deltaMs", t(5000), "max", "Zotero sync of a 5 % change"],
   ["sync.bib.linkEntriesPerSec", 80 / SLACK, "min", ".bib link: entries per second"],
@@ -112,6 +118,10 @@ const BUDGETS = [
   ["lookup.perItemMs", t(150), "max", "bulk identify / lookup (OpenAlex fixtures), per item"],
   ["idle.cpuPct", 3, "max", "CPU at idle after everything (all processes)"],
   ["idle.rssGrowthPct", 15, "max", "footprint after closing everything vs before the flows"],
+  ["refine.peakHelperFootprintMiB", 1300, "max", "the layout model's refinement helper, peak footprint"],
+  ["refine.helperCpuPct", 450, "max", "the refinement helper's average CPU (% of one core; half the performance cores at most)"],
+  ["refine.releaseMs", 60000, "max", "from stopping the refinement until no layout helper is left"],
+  ["refine.memoryAfterStopRatio", 1.15, "max", "footprint after the refinement stopped / before it started"],
 ];
 
 // ── Measuring helpers ────────────────────────────────────────────────────────────────────────
@@ -448,11 +458,12 @@ async function closeAllTabs(shell) {
     });
     await close(app);
 
-    // 4. Warm start on the large library.
+    // 4. Warm start on the large library, the person at the Mac from here on (see the header).
+    const present = { ...main, env: { ...main.env, KEY_SCHEDULER_SIGNALS: "off" } };
     await flow("warmStart", async () => {
       const runs = [];
       for (let i = 0; i < RUNS; i++) {
-        launched = await launch(main);
+        launched = await launch(present);
         runs.push(launched.timings);
         if (i < RUNS - 1) await close(launched.app);
       }
@@ -721,12 +732,39 @@ async function closeAllTabs(shell) {
       r.stageOpen = await processes(app, mainPid);
       await closeAllTabs(shell);
       await delay(8000);
+      // The warm-up's basis without a layout helper still finishing (closed PDFs' runs of the
+      // model are put off, so this is short): what stays is what the cycle loaded for good.
+      const settleStart = Date.now();
+      while (Date.now() - settleStart < 60_000 && (await processes(app, mainPid, { footprint: false })).processes.some((p) => /layout-helper/.test(p.role))) await delay(1000);
+      r.helpersGoneAfterCloseMs = Date.now() - settleStart;
       const after = await processes(app, mainPid);
-      r.footprintAfterMiB = after.totalFootprintMiB;
-      r.memoryAfterCloseRatio = Math.round((after.totalFootprintMiB / before.totalFootprintMiB) * 100) / 100;
+      r.footprintAfterFirstMiB = after.totalFootprintMiB;
+      r.memoryAfterFirstCloseRatio = Math.round((after.totalFootprintMiB / before.totalFootprintMiB) * 100) / 100;
       result.stages.pdfsOpen = r.stageOpen;
       delete r.stageOpen;
       result.stages.afterPdfClose = after;
+      // The same again: the first cycle loads the reader's code and caches for good (the shell
+      // renderer's malloc, V8 and Blink heaps grow once), so the budget compares the second
+      // close with the first. Memory that keeps growing per cycle is what it catches.
+      const again = await bySource(big);
+      await delay(1000);
+      await scrollProbe(again.page, ".pdfjs-scroll", { steps: 60, stepPx: 1500 });
+      for (const s of others) await bySource(s).catch(() => null);
+      for (const tab of (await shell.evaluate(() => window.key.tabs())).tabs) await shell.evaluate((id) => window.key.tabAction("activate", { tabId: id }), tab.id);
+      await closeAllTabs(shell);
+      await delay(8000);
+      // Main and the shell let go of the cycle's garbage at their own pace: the lowest of a
+      // few readings, so a collection that has not run yet is not counted as kept.
+      let second = await processes(app, mainPid);
+      for (let i = 0; i < 4; i++) {
+        await delay(3000);
+        const again = await processes(app, mainPid);
+        if (again.totalFootprintMiB < second.totalFootprintMiB) second = again;
+      }
+      result.stages.afterPdfClose2 = second;
+      r.footprintAfterMiB = second.totalFootprintMiB;
+      r.memoryAfterCloseRatio = Math.round((second.totalFootprintMiB / after.totalFootprintMiB) * 100) / 100;
+      r.memoryAfterCloseVsStartRatio = Math.round((second.totalFootprintMiB / before.totalFootprintMiB) * 100) / 100;
       return r;
     });
 
@@ -852,6 +890,19 @@ async function closeAllTabs(shell) {
     // 12. Idle afterwards: everything closed, CPU and memory settle.
     await flow("idle", async () => {
       await closeAllTabs(shell);
+      // Indexing left from the flows is not idle: wait until no imported PDF waits for its
+      // first (fast) reading. The layout model's refinement is held (the person is at the Mac).
+      const pdfIds = (seeded?.pdfSources ?? []).map((x) => x?.id).filter(Boolean);
+      const waitStart = Date.now();
+      let pdfsLeft = null;
+      for (;;) {
+        const items = (await call("store_sources", { ids: pdfIds, limit: pdfIds.length, scope: "all" }).catch(() => null))?.items ?? [];
+        pdfsLeft = items.filter((x) => /index|pend|queue|process/i.test(String(x.indexStatus ?? ""))).length;
+        if (!pdfsLeft || Date.now() - waitStart > (QUICK ? 3 : 15) * 60_000) break;
+        await delay(2000);
+      }
+      const waitedForIndexMs = Date.now() - waitStart;
+      if (pdfsLeft) result.notes.push(`idle: ${pdfsLeft} PDFs still waited for indexing when the idle stage began`);
       log(`idling ${IDLE_MS / 1000}s`);
       await delay(IDLE_MS);
       const cpu = await cpuOver(app, mainPid, QUICK ? 15000 : 30000);
@@ -873,9 +924,66 @@ async function closeAllTabs(shell) {
         await delay(5000);
         afterPressure = (await processes(app, mainPid)).processes.map((p) => ({ role: p.role, footprintMiB: p.footprintMiB }));
       }
-      return { afterPressure, cpuPct: cpu.totalPct, cpuBy: cpu.processes, footprintBeforeMiB: baseline.totalFootprintMiB, footprintAfterMiB: after.totalFootprintMiB, rssGrowthPct: growth, perRole };
+      return { waitedForIndexMs, pdfsLeft, afterPressure, cpuPct: cpu.totalPct, cpuBy: cpu.processes, footprintBeforeMiB: baseline.totalFootprintMiB, footprintAfterMiB: after.totalFootprintMiB, rssGrowthPct: growth, perRole };
     });
     await close(app);
+    app = null;
+
+    // 13. The layout model's idle refinement on its own: relaunched with it on after 20 s (the
+    // person still at the Mac, so the ledger does not widen anything else), measured for a
+    // while, then stopped (pausing indexing ends its helper at once, as the person coming back
+    // does); its memory must be back within a minute.
+    await flow("refine", async () => {
+      ({ app, shell, mainPid } = await launch({ ...present, env: { ...present.env, KEY_LAYOUT_REFINE: "always", KEY_LAYOUT_REFINE_AFTER_MS: "20000" } }));
+      const [rws] = await shell.evaluate(() => window.key.workspaces());
+      const rcall = (command, args = {}) => shell.evaluate(({ command, args, id }) => window.key.invoke(command, args, id), { command, args, id: rws.id });
+      // Settled before the lane may start (20 s after launch), so `before` has no helper.
+      await delay(12000);
+      const before = await processes(app, mainPid);
+      const helpers = (snap) => snap.processes.filter((p) => /layout-helper/.test(p.role));
+      const stop = monitor(app, mainPid, 2000);
+      const t0 = Date.now();
+      let firstHelperMs = null;
+      while (Date.now() - t0 < REFINE_MS) {
+        await delay(2000);
+        if (firstHelperMs == null && helpers(await processes(app, mainPid, { footprint: false })).length) firstHelperMs = Date.now() - t0;
+      }
+      const resources = await stop();
+      const helperRoles = Object.keys(resources.peakByRole).filter((role) => /layout-helper/.test(role));
+      const peakHelperFootprintMiB = Math.max(0, ...helperRoles.map((role) => resources.peakByRole[role].footprintMiB));
+      const helperCpuPct = Math.round(helperRoles.reduce((sum, role) => sum + (resources.avgCpuByRole[role] ?? 0), 0) * 10) / 10;
+      const cores = require("node:os").cpus().length;
+      // Stop it and wait for every layout helper to end.
+      const stopped = Date.now();
+      await rcall("store_index_control", { action: "pause" });
+      let releaseMs = null;
+      while (Date.now() - stopped < 90_000) {
+        if (!helpers(await processes(app, mainPid, { footprint: false })).length) {
+          releaseMs = Date.now() - stopped;
+          break;
+        }
+        await delay(500);
+      }
+      await delay(3000);
+      const after = await processes(app, mainPid);
+      result.stages.refineBefore = before;
+      result.stages.afterRefineStop = after;
+      await rcall("store_index_control", { action: "resume" }).catch(() => {});
+      if (firstHelperMs == null) result.notes.push("refine: no layout helper started (the model not downloaded, or nothing left to refine)");
+      return {
+        firstHelperMs,
+        peakHelperFootprintMiB: firstHelperMs == null ? null : peakHelperFootprintMiB,
+        helperCpuPct: firstHelperMs == null ? null : helperCpuPct,
+        helperCpuShareOfMacPct: firstHelperMs == null ? null : Math.round((helperCpuPct / cores) * 10) / 10,
+        avgCpuPct: resources.avgCpuPct,
+        releaseMs,
+        footprintBeforeMiB: before.totalFootprintMiB,
+        footprintAfterMiB: after.totalFootprintMiB,
+        memoryAfterStopRatio: Math.round((after.totalFootprintMiB / before.totalFootprintMiB) * 100) / 100,
+        timeline: resources.timeline,
+      };
+    });
+    if (app) await close(app);
     app = null;
   } finally {
     if (app) await close(app);
@@ -895,6 +1003,7 @@ async function closeAllTabs(shell) {
     sync: { zotero: result.flows.syncZotero, bib: result.flows.syncBib, folder: result.flows.syncFolder },
     lookup: result.flows.lookup,
     idle: result.flows.idle,
+    refine: result.flows.refine,
   });
   result.budgets = BUDGETS.map(([metric, limit, kind, what]) => {
     const value = get(metric);

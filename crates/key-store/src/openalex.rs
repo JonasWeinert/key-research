@@ -234,25 +234,39 @@ impl Store {
     pub fn next_enrichment(&self, auto: bool, focus: &[String]) -> Result<Option<EnrichJob>> {
         let db = self.read()?;
         let focus = serde_json::to_string(focus).map_err(e)?;
-        db.query_row(
-            "SELECT id, doi, pmid, openalex_id, title, year, enrich_attempts FROM sources
-             WHERE trashed_at IS NULL AND (enrich_status = 'requested' OR (?1 AND enrich_status = 'pending')) AND coalesce(enrich_after, 0) <= ?2
-             ORDER BY enrich_status = 'requested' DESC, id IN (SELECT value FROM json_each(?3)) DESC, added_at DESC LIMIT 1",
-            params![auto, now_ms(), focus],
-            |r| {
-                Ok(EnrichJob {
-                    id: r.get(0)?,
-                    doi: r.get(1)?,
-                    pmid: r.get(2)?,
-                    openalex_id: r.get(3)?,
-                    title: r.get(4)?,
-                    year: r.get(5)?,
-                    attempts: r.get(6)?,
-                })
-            },
-        )
-        .optional()
-        .map_err(e)
+        let now = now_ms();
+        let job = |r: &rusqlite::Row<'_>| {
+            Ok(EnrichJob { id: r.get(0)?, doi: r.get(1)?, pmid: r.get(2)?, openalex_id: r.get(3)?, title: r.get(4)?, year: r.get(5)?, attempts: r.get(6)? })
+        };
+        // Asked for first, then (automatic lookups on) the waiting ones; in each, sources open
+        // in a view first, then the newest. Each step reads `sources_enrich_waiting` from its
+        // newest end (with the columns it filters on) and stops at the first source due, so a pick costs a few rows, not every
+        // waiting row of a large library (which kept a 10,000-source library's host busy).
+        let statuses: &[&str] = if auto { &["requested", "pending"] } else { &["requested"] };
+        for status in statuses {
+            let mut in_view = db
+                .prepare_cached(
+                    "SELECT s.id, s.doi, s.pmid, s.openalex_id, s.title, s.year, s.enrich_attempts FROM json_each(?1) j
+                     JOIN sources s ON s.id = j.value
+                     WHERE s.enrich_status = ?2 AND s.trashed_at IS NULL AND coalesce(s.enrich_after, 0) <= ?3
+                     ORDER BY s.added_at DESC LIMIT 1",
+                )
+                .map_err(e)?;
+            if let Some(found) = in_view.query_row(params![focus, status, now], job).optional().map_err(e)? {
+                return Ok(Some(found));
+            }
+            let mut newest = db
+                .prepare_cached(
+                    "SELECT id, doi, pmid, openalex_id, title, year, enrich_attempts FROM sources INDEXED BY sources_enrich_waiting
+                     WHERE enrich_status = ?1 AND trashed_at IS NULL AND coalesce(enrich_after, 0) <= ?2
+                     ORDER BY added_at DESC LIMIT 1",
+                )
+                .map_err(e)?;
+            if let Some(found) = newest.query_row(params![status, now], job).optional().map_err(e)? {
+                return Ok(Some(found));
+            }
+        }
+        Ok(None)
     }
 
     /// The lookups of these sources that still wait for one the person asked for
