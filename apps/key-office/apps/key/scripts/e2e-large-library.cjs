@@ -14,7 +14,7 @@
 //
 // --quick: fewer files (PDFs, linked files, .bib and Zotero items), shorter idle, fewer
 //   repeats; the library keeps its full source count.
-// --only a,b: run only these flows (seeding and the warm start always run; skipped flows are
+// --only a,b: run only these flows (the cold start, seeding and the warm start always run; skipped flows are
 //   left out of the budgets). Without the indexing flow, the warm start still resumes indexing.
 // --hosts dir: a folder with key-desktop-host, key-kernel-host, key-plugin-host (and
 //   key-office-host) to run, e.g. target/backend/release. Default: target/backend/release when
@@ -44,7 +44,7 @@ const flag = (name) => argv.includes(name);
 const opt = (name, fallback) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : fallback);
 const SIZE = opt("--size", "10k");
 const QUICK = flag("--quick");
-const ONLY = opt("--only", "") ? new Set(opt("--only", "").split(",").map((x) => x.trim()).concat(["seed", "warmStart"])) : null;
+const ONLY = opt("--only", "") ? new Set(opt("--only", "").split(",").map((x) => x.trim()).concat(["coldStart", "seed", "warmStart"])) : null;
 const N = SIZES[SIZE];
 if (!N) throw Error(`--size must be one of ${Object.keys(SIZES).join(", ")}`);
 const K = N / 10000; // 1, 2.5, 5
@@ -80,7 +80,9 @@ const BUDGETS = [
   ["start.warm.footprintMiB", 900 + 150 * K, "max", "total footprint at idle Home after a warm start"],
   ["seed.recordsPerSec", 250 / SLACK, "min", "metadata sources created per second (store_create)"],
   ["seed.pdfImportPerSec", 10 / SLACK, "min", "PDFs imported per second (store_import_files)"],
-  ["index.pagesPerSec", 15 / SLACK, "min", "PDF pages indexed per second"],
+  ["index.pagesPerSec", 15 / SLACK, "min", "PDF pages indexed per second (text in, keyword-searchable)"],
+  ["index.vectorsPerSec", 40 / SLACK, "min", "passage vectors built per second on the vector lane, once it runs"],
+  ["index.vectorsDoneMs", t(600_000 * K), "max", "from resuming indexing until no passage waits for its vector"],
   ["index.peakFootprintMiB", 2600 + 200 * K, "max", "peak total footprint while indexing"],
   ["index.peakHostRssMiB", 1600, "max", "peak RSS of any one host process while indexing"],
   ["index.avgCpuPct", 400, "max", "average CPU while indexing (% of one core, all processes)"],
@@ -360,6 +362,9 @@ async function closeAllTabs(shell) {
       for (let i = 0; i < RUNS; i++) {
         const dir = path.join(temp, `cold-${i}`);
         const launched = await launch({ profile: path.join(dir, "profile"), workspaces: path.join(dir, "ws"), env });
+        // The first window shows the fresh profile's first workspace (created while it loaded).
+        const tabs = await launched.shell.evaluate(() => window.key.tabs()).catch(() => null);
+        if (!tabs?.workspaceId) result.notes.push("coldStart: the first window has no workspace");
         runs.push(launched.timings);
         await close(launched.app);
       }
@@ -398,6 +403,7 @@ async function closeAllTabs(shell) {
       const before = await processes(app, mainPid);
       const stop = monitor(app, mainPid, 3000);
       const t0 = Date.now();
+      const vectorsBefore = (await call("store_status"))?.vectors ?? 0;
       await call("store_index_control", { action: "resume" });
       const probes = [];
       const pdfIds = (seeded?.pdfSources ?? []).map((x) => x?.id).filter(Boolean);
@@ -409,7 +415,9 @@ async function closeAllTabs(shell) {
       let quietSince = null;
       for (;;) {
         probes.push(await uiProbe(shell, ws.id).catch(() => null));
+        const samples = s?.vectorSamples ?? [];
         s = await call("store_status");
+        s.vectorSamples = [...samples, { t: Date.now() - t0, vectors: s?.vectors ?? 0, pending: s?.activity?.vectorsPending ?? null }];
         // The imported PDFs themselves: done once none is waiting or being read.
         const items = (await call("store_sources", { ids: pdfIds, limit: pdfIds.length, scope: "all" }))?.items ?? [];
         left = items.filter((x) => /index|pend|queue|process/i.test(String(x.indexStatus ?? ""))).length;
@@ -425,6 +433,29 @@ async function closeAllTabs(shell) {
       }
       const indexMs = (quietSince ?? Date.now()) - t0;
       const finalItems = (await call("store_sources", { ids: pdfIds, limit: pdfIds.length, scope: "all" }))?.items ?? [];
+      // The vector lane after the text: until no passage waits for its vector (the search
+      // model on this profile; without it nothing is built and the rate stays unmeasured).
+      const vectorsAtText = s?.vectors ?? 0;
+      let vectorsStartedAt = null;
+      let vectorsDoneAt = null;
+      let vectorsPending = s?.activity?.vectorsPending ?? null;
+      let vectorsNow = vectorsAtText;
+      const vectorTimeline = [];
+      for (;;) {
+        probes.push(await uiProbe(shell, ws.id).catch(() => null));
+        const st = await call("store_status").catch(() => null);
+        vectorsNow = st?.vectors ?? vectorsNow;
+        vectorsPending = st?.activity?.vectorsPending ?? vectorsPending;
+        vectorTimeline.push({ t: Date.now() - t0, vectors: vectorsNow, pending: vectorsPending });
+        if (!vectorsPending) { vectorsDoneAt = Date.now(); break; }
+        if (st?.model?.state && st.model.state !== "ready" && st.model.state !== "loading") { result.notes.push(`indexing: search model ${st.model.state}; ${vectorsPending} passages without vectors`); break; }
+        if (Date.now() - t0 > INDEX_TIMEOUT_MS) { result.notes.push(`indexing: ${vectorsPending} passages still waited for vectors after ${INDEX_TIMEOUT_MS / 60000} min`); break; }
+        await delay(2000);
+      }
+      // When vectors started to grow (from the samples during the text phase too).
+      const grew = [...(s?.vectorSamples ?? []), ...vectorTimeline].find((x) => x.vectors > vectorsBefore);
+      vectorsStartedAt = grew ? t0 + grew.t : null;
+      const vectorsBuilt = vectorsNow - vectorsBefore;
       const done = finished(finalItems);
       const pagesDone = done.reduce((sum, x) => sum + (pagesOf.get(x.id) ?? 0), 0);
       const resources = await stop();
@@ -444,7 +475,15 @@ async function closeAllTabs(shell) {
         pdfStatuses: finalItems.reduce((o, x) => ((o[x.indexStatus ?? "none"] = (o[x.indexStatus ?? "none"] ?? 0) + 1), o), {}),
         // Which PDFs finished first: the order the indexer took them in.
         doneTitles: done.slice(0, 12).map((x) => x.title),
-        vectors: s?.vectors,
+        vectors: vectorsNow,
+        vectorsAtText,
+        vectorsBuilt,
+        vectorsPending,
+        // Vectors per second while the lane ran (first new vector until none waits), and the
+        // time from resuming until no passage waits.
+        vectorsPerSec: vectorsBuilt > 0 && vectorsDoneAt && vectorsStartedAt ? Math.round((vectorsBuilt / Math.max(1, vectorsDoneAt - vectorsStartedAt)) * 1000 * 10) / 10 : null,
+        vectorsDoneMs: vectorsDoneAt && vectorsBuilt > 0 ? vectorsDoneAt - t0 : null,
+        vectorTimeline: vectorTimeline.filter((_, i) => i % 5 === 0),
         model: s?.model ?? null,
         peakFootprintMiB: resources.peakTotalFootprintMiB,
         peakHostRssMiB: hostPeak,
@@ -898,17 +937,21 @@ async function closeAllTabs(shell) {
       // Background metadata lookups of the seeded sources are work too, not idle: wait until
       // their queue is empty as well (in the same time limit).
       let lookupsLeft = null;
+      // And the vector lane: passages waiting for vectors are work too.
+      let vectorsLeft = null;
       for (;;) {
         const items = (await call("store_sources", { ids: pdfIds, limit: pdfIds.length, scope: "all" }).catch(() => null))?.items ?? [];
         pdfsLeft = items.filter((x) => /index|pend|queue|process/i.test(String(x.indexStatus ?? ""))).length;
         const status = await call("store_status").catch(() => null);
         lookupsLeft = typeof status?.enrichment === "number" ? status.enrichment : null;
-        if ((!pdfsLeft && !lookupsLeft) || Date.now() - waitStart > (QUICK ? 3 : 15) * 60_000) break;
+        vectorsLeft = status?.model?.state === "ready" ? status?.activity?.vectorsPending ?? 0 : 0;
+        if ((!pdfsLeft && !lookupsLeft && !vectorsLeft) || Date.now() - waitStart > (QUICK ? 3 : 15) * 60_000) break;
         await delay(2000);
       }
       const waitedForIndexMs = Date.now() - waitStart;
       if (pdfsLeft) result.notes.push(`idle: ${pdfsLeft} PDFs still waited for indexing when the idle stage began`);
       if (lookupsLeft) result.notes.push(`idle: ${lookupsLeft} sources still waited for a metadata lookup when the idle stage began`);
+      if (vectorsLeft) result.notes.push(`idle: ${vectorsLeft} passages still waited for vectors when the idle stage began`);
       log(`idling ${IDLE_MS / 1000}s`);
       await delay(IDLE_MS);
       const cpu = await cpuOver(app, mainPid, QUICK ? 15000 : 30000);
@@ -930,7 +973,7 @@ async function closeAllTabs(shell) {
         await delay(5000);
         afterPressure = (await processes(app, mainPid)).processes.map((p) => ({ role: p.role, footprintMiB: p.footprintMiB }));
       }
-      return { waitedForIndexMs, pdfsLeft, lookupsLeft, afterPressure, cpuPct: cpu.totalPct, cpuBy: cpu.processes, footprintBeforeMiB: baseline.totalFootprintMiB, footprintAfterMiB: after.totalFootprintMiB, rssGrowthPct: growth, perRole };
+      return { waitedForIndexMs, pdfsLeft, lookupsLeft, vectorsLeft, afterPressure, cpuPct: cpu.totalPct, cpuBy: cpu.processes, footprintBeforeMiB: baseline.totalFootprintMiB, footprintAfterMiB: after.totalFootprintMiB, rssGrowthPct: growth, perRole };
     });
     await close(app);
     app = null;
@@ -1045,6 +1088,7 @@ function table(r) {
   if (ix && !ix.error) {
     lines.push("— indexing —");
     row("PDFs / pages done", `${ix.pdfsDone} of ${ix.pdfs} PDFs, ${ix.pagesDone} of ${ix.pages} pages in ${ix.indexMs} ms (${ix.pagesPerSec} pages/s)${ix.finished ? "" : ", not finished"}`);
+    row("vectors", `${ix.vectorsBuilt ?? "—"} built, ${ix.vectorsPerSec ?? "—"}/s while the lane ran, all done ${ix.vectorsDoneMs ?? "—"} ms after resuming${ix.vectorsPending ? `, ${ix.vectorsPending} still waiting` : ""}`);
     row("avg CPU by role", Object.entries(ix.avgCpuByRole).map(([k, v]) => `${k} ${v}%`).join(", "));
     row("peak by role (RSS MiB)", Object.entries(ix.peakByRole).map(([k, v]) => `${k} ${v.rssMiB}`).join(", "));
   }
