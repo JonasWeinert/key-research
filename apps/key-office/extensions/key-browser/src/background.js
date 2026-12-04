@@ -33,6 +33,33 @@ async function key(path, init = {}) {
   if (!secret) throw Error("not paired");
   return fetch(`${KEY}${path}`, { cache: "no-store", ...init, headers: { ...(init.headers ?? {}), authorization: `Bearer ${secret}` } });
 }
+
+// ── The floating button's settings, mirrored in Key's Settings › Library access ──
+// Whichever side changed them last wins (`settingsChangedAt` here, `changedAt` in Key).
+/** Keeps settings changed here and tells Key, when it is paired and running. */
+async function storeSettings(settings) {
+  const changedAt = Date.now();
+  await api.storage.local.set({ settings, settingsChangedAt: changedAt });
+  void key("/settings", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ pill: settings.pill, changedAt }) }).catch(() => undefined);
+  return settings;
+}
+/** Takes Key's copy when it is newer, else sends this one when Key's is older. */
+async function syncSettings() {
+  try {
+    const response = await key("/settings");
+    if (!response.ok) return;
+    const theirs = await response.json(), { settings } = await api.storage.local.get("settings"), { settingsChangedAt } = await api.storage.local.get("settingsChangedAt");
+    const current = KeyBrowser.settings(settings);
+    // Settings kept from before the mirror count as the oldest change, so Key learns them.
+    const mine = typeof settingsChangedAt === "number" ? settingsChangedAt : settings ? 1 : 0;
+    if (typeof theirs?.changedAt === "number" && theirs.changedAt > mine && theirs.settings) {
+      const pill = KeyBrowser.settings({ pill: theirs.settings }).pill;
+      await api.storage.local.set({ settings: KeyBrowser.settings({ ...current, pill, floatingButton: pill.categories.editors }), settingsChangedAt: theirs.changedAt });
+    } else if (mine > (theirs?.changedAt ?? 0)) {
+      await key("/settings", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ pill: current.pill, changedAt: mine }) });
+    }
+  } catch { /* Key is not running: the next connection syncs. */ }
+}
 // A job of Key's own is told to Key; a full-text job the extension started after a save (its id
 // is "local:<capture>") moves that capture along instead.
 const report = (id, status, detail = "") => String(id).startsWith("local:") ? localStatus(String(id).slice(6), status, detail) : key(`/status/${id}`, { method: "POST", body: JSON.stringify({ status, detail }) }).catch(() => undefined);
@@ -363,6 +390,8 @@ async function uiRequest(message) {
   if (message.keyUi === "state") {
     const paired = !!(await token());
     const info = paired ? await key("/info").then(r => r.ok ? r.json() : null).catch(() => null) : null;
+    // Connected: the floating button settings follow whichever side changed them last.
+    if (info) await syncSettings();
     const { settings } = await api.storage.local.get("settings");
     const { recent } = await api.storage.local.get("recent");
     if (info) readingListKnown = { at: Date.now(), on: info.readingList !== false };
@@ -370,7 +399,7 @@ async function uiRequest(message) {
   }
   if (message.keyUi === "settings") {
     const settings = KeyBrowser.settings(message.settings);
-    await api.storage.local.set({ settings });
+    await storeSettings(settings);
     return { ok: true, settings };
   }
   if (message.keyUi === "clearRecent") { await api.storage.local.remove("recent"); return { ok: true }; }
@@ -413,6 +442,8 @@ async function keyGroup(windowId, tabId) {
 async function begin(job) {
   // Key has outputs waiting (a review's figure, table or TikZ for the open document).
   if (job.kind === "outbox") return deliverOutbox();
+  // The floating button's settings changed in Key's Settings: take them.
+  if (job.kind === "settings") return syncSettings();
   if (job.kind === "reload") {
     if (Object.keys(await jobs()).length) return api.storage.session.set({ reloadPending: true });
     return api.runtime.reload();
@@ -459,6 +490,8 @@ async function poll() {
   if (polling || !(await token())) return;
   polling = true;
   try {
+    // Reconnected: settings changed in Key while this browser was away are taken now.
+    await syncSettings();
     for (;;) {
       const response = await key(`/next?browser=${NAME}&version=${VERSION}`);
       if (response.status === 200) await begin(await response.json()).catch(() => undefined);
@@ -994,7 +1027,7 @@ async function pillHide(tab, scope) {
     await api.storage.local.set({ pillSnooze: { ...live, [site]: Date.now() + 24 * 60 * 60 * 1000 } });
   } else {
     const { settings } = await api.storage.local.get("settings"), current = KeyBrowser.settings(settings);
-    await api.storage.local.set({ settings: KeyBrowser.settings({ ...current, pill: { ...current.pill, block: [...current.pill.block, site] } }) });
+    await storeSettings(KeyBrowser.settings({ ...current, pill: { ...current.pill, block: [...current.pill.block, site] } }));
   }
   return { ok: true };
 }

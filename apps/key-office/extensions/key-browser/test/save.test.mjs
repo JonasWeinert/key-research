@@ -30,3 +30,26 @@ test('a document’s missing citations go to Key with its .bib text and the want
   assert.equal(requests[0][0], 'http://127.0.0.1:47615/import-bib');
   assert.deepEqual(JSON.parse(requests[0][1].body), { text: '@misc{k, title={T}}', keys: ['k'], fileName: 'refs.bib', workspaceId: 'w' });
 });
+
+test('floating button settings go to Key when changed here, and Key’s newer copy is taken', async () => {
+  const requests = [];
+  const keyCopy = { settings: { enabled: false, categories: { academic: true, preprint: true, book: true, video: true, news: true, editors: false }, allow: ['nature.com'], block: [] }, changedAt: Date.now() + 1000 };
+  const w = worker({ fetch: async (url, init) => { requests.push([String(url), init]); if (String(url).endsWith('/info')) return Response.json({ version: 'test' }); if (String(url).endsWith('/settings')) return Response.json(keyCopy); return Response.json({}); } });
+  w.local.token = 'secret';
+  const ask = message => new Promise(resolve => w.events.get('message')(message, { id: 'key-test', url: 'chrome-extension://key-test/options.html' }, resolve));
+  // Connected: Key's copy is newer, so it is taken.
+  await ask({ keyUi: 'state' });
+  assert.equal(w.local.settings.pill.enabled, false);
+  assert.equal(JSON.stringify(w.local.settings.pill.allow), '["nature.com"]');
+  assert.equal(w.local.settings.floatingButton, false);
+  assert.equal(w.local.settingsChangedAt, keyCopy.changedAt);
+  // Changed here: Key is told, with when.
+  requests.length = 0;
+  await ask({ keyUi: 'settings', settings: { ...w.local.settings, pill: { ...w.local.settings.pill, enabled: true } } });
+  await new Promise(r => setTimeout(r, 0));
+  const post = requests.find(([url, init]) => url === 'http://127.0.0.1:47615/settings' && init?.method === 'POST');
+  assert.ok(post);
+  const body = JSON.parse(post[1].body);
+  assert.equal(body.pill.enabled, true);
+  assert.equal(typeof body.changedAt, 'number');
+});
