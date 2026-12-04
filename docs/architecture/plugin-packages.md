@@ -1169,7 +1169,14 @@ keeps its id, owned by search now).
     (`key_index::Loader`, one loader, retried 30 s after a failure): a search asks without
     waiting and goes by keywords until the model is there, and a query vector that takes over
     400 ms (`key_embed::QUERY_TIMEOUT`) is dropped for keywords; a lost server is brought back
-    in the background. A document's class is looked at while it is indexed (`current_class`:
+    in the background. The shared server is not started with the host (a host may run only
+    for a background sync): a search field's focus (`search.index.control {action: "warm"}`,
+    at most every 30 s), a query or vector work starts it. The host that started it stops it
+    after `key_embed::SEARCH_IDLE` (3 min) without a query or batch from any host (each host
+    touches `.server.used` beside `.server.json`); starting it again takes 0.6–0.7 s to the
+    first answer (4.5 s with the model file out of the disk cache), and it holds about 110 MiB.
+    llama-server's own `--sleep-idle-seconds` was measured and not used: asleep it still holds
+    93 of its 107 MiB. A document's class is looked at while it is indexed (`current_class`:
     the last opened one is foreground, one the person moved on from is background), for its
     layout helper and for each batch of its vectors. Tests: key-index `loader.rs`, key-search
     `tests/model_loading.rs` (a stand-in llama-server), key-desktop-host `layout_helper.rs`,

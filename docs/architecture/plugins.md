@@ -510,6 +510,7 @@ Types: [`scheduler.rs`](../../crates/key-plugin-api/src/scheduler.rs).
 | Borrowing | capacity a class does not use goes to the next class down; capacity a plugin does not use goes to the others in its class [U] |
 | On-demand activation | the first trigger loads the instance ([§2.2](#22-plugin-lifecycle-and-manifest)) |
 | Idle unload | after `idleUnloadSecs` without work (default 60); the two most recently used instances stay warm, the rule `viewer-residency.ts` uses for viewers (`WARM_VIEWERS = 2`) |
+| Workspace hosts | main retires an idle workspace host (`Registry.retireIdle`, checked every 15 s, `host_can_suspend` must agree): a minute after the last call made for a person. A workspace no window shows is asked only by background work (a scheduled sync such as the Zotero Web API's, marked `$background`): its host goes 10 s after the last such call and the job's next run starts it again, so it never stays up with its search model between runs (`retirable`, `BACKGROUND_RETIRE_MS`) |
 | Resident slots | only with the user's `resident` grant; shown in the monitor with their cost [U] |
 | Scheduled jobs | the kernel wakes the plugin for `jobs[]`: never early, delayed under battery or load (`power-state.ts`), a missed run runs once later [U] |
 | Residency | B1's `library.database.residency` and main's viewer residency become one kernel request, `scheduler.residency.set {target, state: shown/warm/putAway}` |
