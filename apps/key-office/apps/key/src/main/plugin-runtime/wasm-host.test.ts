@@ -80,6 +80,19 @@ describe("the WASM plugin host on the kernel", () => {
     await expect(host.drain(ID)).resolves.toBeUndefined();
   }, 60_000);
 
+  it("draws the plugin's kit panel and redraws it on its events", async () => {
+    await kernel.enable(ID);
+    expect((await host.manifests()).map((m) => m.id).sort()).toEqual([ID, "org.key.springer"]);
+    expect(await host.enabled(ID)).toBe(true);
+    const tree = await host.render(ID, "panel-1", "WordCountPanel", { text: "one two" }) as { component: string; children: { component: string; props: Record<string, unknown>; children?: { props: Record<string, unknown> }[] }[] };
+    expect(tree.component).toBe("Section");
+    expect(tree.children[0]).toMatchObject({ component: "TextArea", props: { value: "one two", onChange: { $handler: "text" } } });
+    expect(tree.children[1].children?.[0].props.text).toBe("2 words");
+    const next = await host.uiEvent(ID, "panel-1", "text", ["one two three"]) as typeof tree;
+    expect(next.children[1].children?.[0].props.text).toBe("3 words");
+    await expect(host.render(ID, "panel-1", "Elsewhere", {})).rejects.toThrow(/WordCountPanel/);
+  }, 60_000);
+
   it("turns off with the kernel and unloads when idle", async () => {
     await kernel.enable(ID);
     await gate.reply({ kind: "ui", windowId: 1 }, `${ID}.count`, { text: "a" });

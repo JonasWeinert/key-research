@@ -37,6 +37,7 @@ import { ConfirmSheet } from "./kernel/confirm-sheet";
 import { connectKernel, gateBridge } from "./plugin-runtime/kernel-wiring";
 import { pluginGate } from "./kernel/plugin-gate";
 import { WasmPluginHost, extractorSocket, packageFolders } from "./plugin-runtime/wasm-host";
+import { WasmSurfaces, wasmSurfaceIpc } from "./plugin-runtime/wasm-surfaces";
 import { POOL_SCHEME_PRIVILEGES } from "./plugin-runtime/sandbox";
 import { WEBVIEW_SCHEME_PRIVILEGES } from "./plugin-runtime/webview";
 import type { BrowserManifest } from "./plugin-runtime/browser-contributions";
@@ -303,6 +304,8 @@ else
       if (wasmHost.available()) void wasmHost.start().then(({ plugins, issues }) => {
         wasmManifests = plugins.map((p) => p.manifest as BrowserManifest); for (const issue of issues) console.error(`[plugins] ${issue}`); }).catch((error) => console.error(`[plugins] The WASM plugin host could not start: ${error instanceof Error ? error.message : error}`));
       app.on("will-quit", () => void wasmHost?.stop());
+      // WASM plugins' kit surfaces (world `ui-plugin`) in Key's own UI, beside JS plugins' ones.
+      const wasmSurfaces = new WasmSurfaces(wasmHost);
       if (devFolders.length) {
         const loaded = await Promise.allSettled(devFolders.map((folder) => loadDevPlugin(folder)));
         for (const failed of loaded) if (failed.status === "rejected") console.error(`[plugins] ${failed.reason instanceof Error ? failed.reason.message : failed.reason}`);
@@ -322,10 +325,11 @@ else
           settings: kernelSettingsStore(ledger),
           net: { fetch: (pluginId, request) => wasmHost ? wasmHost.net.fetch(pluginId, request) : Promise.resolve({ ok: false as const, code: "target_unavailable", message: "Key's network service for plugins is not running" }) },
           publish: (pluginId, events) => ledger.events.publish(events, { kind: "plugin", pluginId }),
+          wasm: wasmSurfaces,
         }, plugins);
         connectKernel(pluginHost.runtime, gate, ledger, { enable: plugins.map((p) => p.manifest.id) });
         if (testMode) (globalThis as { __keyPlugins?: unknown }).__keyPlugins = pluginHost;
-      } else ipcMain.handle("plugin-ui:plugins", () => []);
+      } else wasmSurfaceIpc(wasmSurfaces);
       // App settings (app-settings.json), for the shell and the services it starts.
       const appSettings = new AppSettingsStore(join(app.getPath("userData"), "app-settings.json"));
       await appSettings.load();

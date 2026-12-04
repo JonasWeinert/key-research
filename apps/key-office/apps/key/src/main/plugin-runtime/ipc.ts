@@ -5,14 +5,15 @@ import { app, ipcMain, type BrowserWindow, type WebContents } from "electron";
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import { extname } from "node:path";
-import type { Manifest, UiSource } from "@key/plugin-api";
 import type { ActionReply } from "../../shared/actions";
+import { mountableComponents, webviewEntries, type PluginSummary } from "./surfaces-manifest";
 import { InterimKernel, type KernelBridge, type PluginCaller } from "./kernel-bridge";
 import { RendererPool, type PoolOptions } from "./pool";
 import { cleanSettings, PluginRuntime, type PluginSettingsStore, type RuntimeOptions, type SurfaceSink } from "./runtime";
 import { ElectronSandbox, electronChannel } from "./sandbox";
 import { packageFile, WebviewHost } from "./webview";
 import type { DevPlugin } from "./dev-loader";
+import type { WasmSurfaces } from "./wasm-surfaces";
 
 export interface PluginHostDeps {
   preloadDir: string;
@@ -37,6 +38,8 @@ export interface PluginHostDeps {
   activated?(pluginId: string): void;
   /** Every plugin call the kernel answered (K1's sealed audit log takes this over). */
   audit?(caller: PluginCaller, action: string, ok: boolean): void;
+  /** WASM plugins' kit surfaces (wasm-surfaces.ts): their mounts and events go there. */
+  wasm?: WasmSurfaces;
 }
 
 /** The settings file main kept before the kernel's store (userData/plugin-settings.json), for
@@ -50,20 +53,7 @@ export function legacySettingsFile(path: string) {
   };
 }
 
-/** What the shell is told about a running third-party plugin. */
-export interface PluginSummary { id: string; name: string; version: string; contributes: Manifest["contributes"]; permissions: Manifest["permissions"] }
-
-const tree = (ui: UiSource | null | undefined) => (ui?.kind === "tree" ? ui.render : undefined);
-/** Every component name a manifest lets the shell mount. */
-export function mountableComponents(manifest: Manifest): Set<string> {
-  const c = manifest.contributes ?? {};
-  const names = [...(c.panels ?? []).map((p) => tree(p.ui)), ...(c.inspectorSections ?? []).map((s) => tree(s.ui)), ...(c.views ?? []).map((v) => tree(v.ui)), ...(c.columnTypes ?? []).flatMap((t) => [tree(t.cell), tree(t.editor)])];
-  return new Set(names.filter((n): n is string => !!n));
-}
-export function webviewEntries(manifest: Manifest): Set<string> {
-  const c = manifest.contributes ?? {};
-  return new Set([...(c.panels ?? []), ...(c.inspectorSections ?? []), ...(c.views ?? [])].flatMap((x) => (x.ui.kind === "webview" ? [x.ui.entry] : [])));
-}
+export { mountableComponents, webviewEntries, type PluginSummary } from "./surfaces-manifest";
 
 const IMAGE_TYPES: Record<string, string> = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif", ".svg": "image/svg+xml" };
 
@@ -104,8 +94,9 @@ export function startPluginHost(deps: PluginHostDeps, plugins: DevPlugin[]) {
     if (!sink) {
       const created: SurfaceSink = { send: (m) => !contents.isDestroyed() && contents.send("plugin-ui:message", m), alive: () => !contents.isDestroyed() };
       sinks.set(contents, created);
-      contents.once("destroyed", () => runtime.forget(created));
-      contents.on("did-start-navigation", (_e, _url, inPlace, isMainFrame) => { if (isMainFrame && !inPlace) runtime.forget(created); });
+      const forget = () => { runtime.forget(created); deps.wasm?.forget(created); };
+      contents.once("destroyed", forget);
+      contents.on("did-start-navigation", (_e, _url, inPlace, isMainFrame) => { if (isMainFrame && !inPlace) forget(); });
       sink = created;
     }
     return sink;
@@ -113,22 +104,30 @@ export function startPluginHost(deps: PluginHostDeps, plugins: DevPlugin[]) {
   const str = (v: unknown, max = 512) => typeof v === "string" && v.length > 0 && v.length <= max;
   const json = (v: unknown) => { try { return JSON.parse(JSON.stringify(v ?? null)); } catch { return null; } };
 
-  ipcMain.handle("plugin-ui:plugins", (): PluginSummary[] => runtime.pluginIds().map((id) => {
+  ipcMain.handle("plugin-ui:plugins", async (): Promise<PluginSummary[]> => [...runtime.pluginIds().map((id) => {
     const m = runtime.manifest(id)!;
     return { id, name: m.name, version: m.version, contributes: m.contributes ?? {}, permissions: m.permissions ?? [] };
-  }));
+  }), ...(deps.wasm ? await deps.wasm.summaries() : [])]);
   ipcMain.on("plugin-ui:mount", (event, surface, pluginId, render, props) => {
+    if (deps.wasm && str(pluginId) && !runtime.manifest(pluginId) && deps.wasm.ownsPlugin(pluginId)) {
+      if (str(surface) && str(render)) void deps.wasm.mount(surface, pluginId, render, json(props), sinkOf(event.sender));
+      return;
+    }
     const manifest = str(pluginId) ? runtime.manifest(pluginId) : undefined;
     if (!str(surface) || !manifest || !mountableComponents(manifest).has(render)) return;
     void runtime.mount(surface, pluginId, render, json(props), sinkOf(event.sender));
   });
+  const wasmSurface = (surface: unknown, contents: WebContents) => !!deps.wasm && str(surface) && !!deps.wasm.surfacePlugin(surface as string, sinkOf(contents));
   ipcMain.on("plugin-ui:update", (event, surface, props) => {
+    if (wasmSurface(surface, event.sender)) return deps.wasm!.update(surface, sinkOf(event.sender), json(props));
     if (str(surface) && runtime.surfacePlugin(surface, sinkOf(event.sender))) runtime.update(surface, json(props));
   });
   ipcMain.on("plugin-ui:unmount", (event, surface) => {
+    if (wasmSurface(surface, event.sender)) return deps.wasm!.unmount(surface, sinkOf(event.sender));
     if (str(surface) && runtime.surfacePlugin(surface, sinkOf(event.sender))) runtime.unmount(surface);
   });
   ipcMain.on("plugin-ui:event", (event, surface, handler, args) => {
+    if (wasmSurface(surface, event.sender)) { if (str(handler, 128) && Array.isArray(args)) void deps.wasm!.event(surface, sinkOf(event.sender), handler, json(args)); return; }
     if (str(surface) && str(handler, 128) && Array.isArray(args)) runtime.event(surface, sinkOf(event.sender), handler, json(args));
   });
   ipcMain.handle("plugin-ui:action", (event, surface, name, params) =>

@@ -13,6 +13,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { ActionRunError, type ActionErrorCode, type ActionReply } from "../../shared/actions";
 import type { Caller, FactBatch, HookResult, Verdict } from "../../shared/kernel";
+import type { Manifest } from "@key/plugin-api";
+import type { Node } from "../../../../../packages/plugin-ui/src/kit";
 import { RustHost } from "../rust-bridge";
 import { PluginNet, type NetRequest, type NetResponse } from "./net";
 
@@ -86,9 +88,42 @@ export class WasmPluginHost {
   available(): boolean { return existsSync(this.options.executable); }
   owns(pluginId: string): boolean { return this.ids.has(pluginId); }
 
+  private starting?: Promise<{ plugins: WasmPluginInfo[]; issues: string[] }>;
   /** Starts the process, learns its verified packages, mirrors the kernel's state into it and
    *  takes the `<pluginId>.*` route for them. Returns the packages and their problems. */
-  async start(): Promise<{ plugins: WasmPluginInfo[]; issues: string[] }> {
+  start(): Promise<{ plugins: WasmPluginInfo[]; issues: string[] }> {
+    this.starting ??= this.begin();
+    return this.starting;
+  }
+
+  /** The packages' manifests once the host started (none when it did not). */
+  async manifests(): Promise<Manifest[]> {
+    const started = await this.starting?.catch(() => undefined);
+    return (started?.plugins ?? []).map((p) => p.manifest as unknown as Manifest);
+  }
+
+  /** Whether the kernel has the plugin on. */
+  async enabled(pluginId: string): Promise<boolean> {
+    const { plugins } = await this.options.kernel.plugins();
+    const state = plugins.find((p) => p.id === pluginId)?.state;
+    return !!state && state !== "disabled" && state !== "declared";
+  }
+
+  /** A kit surface's tree (world `ui-plugin`), checked against the kit by the host. */
+  async render(pluginId: string, surface: string, component: string, props: unknown): Promise<Node | null> {
+    const reply = await this.invoke<Reply>("ui.render", { pluginId, surface, component, props: props ?? null });
+    if (!reply.ok) throw new ActionRunError({ action: `${pluginId}.ui.render`, code: (reply.code as ActionErrorCode) ?? "execution_failed", message: reply.message });
+    return reply.result as Node | null;
+  }
+
+  /** A handler in a surface's tree fired: the surface's next tree. */
+  async uiEvent(pluginId: string, surface: string, handler: string, args: unknown[]): Promise<Node | null> {
+    const reply = await this.invoke<Reply>("ui.event", { pluginId, surface, handler, args });
+    if (!reply.ok) throw new ActionRunError({ action: `${pluginId}.ui.event`, code: (reply.code as ActionErrorCode) ?? "execution_failed", message: reply.message });
+    return reply.result as Node | null;
+  }
+
+  private async begin(): Promise<{ plugins: WasmPluginInfo[]; issues: string[] }> {
     if (this.options.socket) mkdirSync(dirname(this.options.socket), { recursive: true, mode: 0o700 });
     const args = this.options.packages.flatMap((p) => ["--packages", p]);
     if (this.options.socket) args.push("--socket", this.options.socket);
