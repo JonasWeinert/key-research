@@ -3,7 +3,7 @@
 // workspace host. What the host held for Zotero (one import or sync at a time, its progress)
 // is the instance's now. The library is reached through the host's `library.import` seam:
 // after an import or a sync that brought something, indexing and lookups start.
-use crate::{ImportOptions, Mode, Progress, plugin};
+use crate::{ImportOptions, Mode, Progress, plugin, webapi};
 use key_plugin::{Host, Instance, Service, arg};
 use key_store::Store;
 use serde_json::{Value as Json, json};
@@ -20,6 +20,8 @@ pub struct Zotero {
     progress: Arc<Mutex<Option<Progress>>>,
     busy: AtomicUsize,
     stopped: AtomicBool,
+    /// The Zotero Web API key, as main told it (from Key's secret store); only in memory.
+    web_key: Mutex<Option<String>>,
 }
 
 impl Zotero {
@@ -28,7 +30,7 @@ impl Zotero {
     }
 
     pub fn new(store: Store, library: Option<Service>) -> Self {
-        Self { store, library, running: Mutex::new(()), progress: Default::default(), busy: AtomicUsize::new(0), stopped: AtomicBool::new(false) }
+        Self { store, library, running: Mutex::new(()), progress: Default::default(), busy: AtomicUsize::new(0), stopped: AtomicBool::new(false), web_key: Mutex::new(None) }
     }
 
     pub fn store(&self) -> &Store {
@@ -69,12 +71,22 @@ impl Zotero {
                 Err(_) => return Ok(plugin::Outcome::default()),
             }
         };
-        let outcome = plugin::sync(&self.store, force, &self.report());
+        // The route the person chose: the Web API or the Key Sync plugin, never both.
+        let outcome = if webapi::configured(&self.store) {
+            let key = self.web_key();
+            webapi::sync(&self.store, &webapi::HttpWebTransport, key.as_deref(), force, &self.report())
+        } else {
+            plugin::sync(&self.store, force, &self.report())
+        };
         *self.progress.lock().map_err(|e| e.to_string())? = None;
         if outcome.as_ref().is_ok_and(|o| o.ran) {
             self.imported();
         }
         outcome
+    }
+
+    fn web_key(&self) -> Option<String> {
+        self.web_key.lock().ok().and_then(|k| k.clone()).filter(|k| !k.trim().is_empty())
     }
 
     fn command(&self, command: &str, args: &Json) -> Option<Result<Json, String>> {
@@ -109,7 +121,8 @@ impl Zotero {
                 }
                 match self.plugin_sync(force) {
                     Ok(mut outcome) => {
-                        outcome.next_ms = Some(plugin::next_delay(&root, outcome.connection.as_ref(), false));
+                        let pace = plugin::next_delay(&root, outcome.connection.as_ref(), false);
+                        outcome.next_ms = Some(if webapi::configured(&self.store) { outcome.next_ms.unwrap_or(0).max(pace).max(webapi::WEB_EVERY_MS) } else { pace });
                         json(outcome)
                     }
                     Err(error) => {
@@ -122,13 +135,43 @@ impl Zotero {
                 }
             })(),
             "store_zotero_plugin_status" => plugin::status(&self.store).and_then(json),
+            // The Web API route. Main tells the key (never stored here, never answered).
+            "store_zotero_web_key" => (|| {
+                let key = arg::<Option<String>>(args, "apiKey")?.map(|k| k.trim().to_string()).filter(|k| !k.is_empty());
+                *self.web_key.lock().map_err(|e| e.to_string())? = key;
+                Ok(json!({}))
+            })(),
+            "store_zotero_web_probe" => {
+                let base = arg::<Option<String>>(args, "baseUrl").ok().flatten();
+                json(webapi::probe(Some(&self.store), &webapi::HttpWebTransport, self.web_key().as_deref(), base.as_deref()))
+            }
+            "store_zotero_web_configure" => (|| {
+                let configure: webapi::WebConfigure = serde_json::from_value(args.clone()).map_err(|e| e.to_string())?;
+                let _running = self.running.lock().map_err(|e| e.to_string())?;
+                json(webapi::configure(&self.store, configure, self.web_key().is_some())?)
+            })(),
+            "store_zotero_web_status" => webapi::status(&self.store, self.web_key().is_some()).and_then(json),
+            // Which route keeps this workspace in sync: "webApi", "plugin" or null.
+            "store_zotero_route" => json(json!({ "route": webapi::route(&self.store) })),
+            // Conflicts the person settled (through kernel.sync.conflicts): applied by the next sync.
+            "store_zotero_resolve" => (|| {
+                #[derive(serde::Deserialize)]
+                struct Choice {
+                    key: String,
+                    name: String,
+                    choice: String,
+                }
+                let choices: Vec<Choice> = arg(args, "choices")?;
+                let count = crate::resolve(&self.store, &choices.into_iter().map(|c| (c.key, c.name, c.choice)).collect::<Vec<_>>())?;
+                Ok(json!({ "resolved": count }))
+            })(),
             "store_zotero_progress" => self.progress.lock().map_err(|e| e.to_string()).and_then(|p| json(p.clone())),
             "store_zotero_status" => crate::last_run(&self.store).and_then(json),
             // Called on a timer while sync is on: cheap unless zotero.sqlite changed.
             "store_zotero_sync" => (|| {
                 let force = arg::<Option<bool>>(args, "force")?.unwrap_or(false);
                 // The plugin keeps this library in sync instead.
-                if plugin::configured(&self.store) {
+                if plugin::configured(&self.store) || webapi::configured(&self.store) {
                     return Ok(json!({ "ran": false, "reason": "plugin" }));
                 }
                 let Some(options) = crate::last_run(&self.store)?.options else {

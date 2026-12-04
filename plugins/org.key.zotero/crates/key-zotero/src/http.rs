@@ -25,17 +25,25 @@ impl std::fmt::Display for HttpError {
 pub struct Response {
     pub status: u16,
     pub body: String,
+    /// Header names in lower case.
+    pub headers: Vec<(String, String)>,
 }
 
 pub fn request(port: u16, method: &str, path: &str, token: Option<&str>, body: Option<&str>, timeout: Duration) -> Result<Response, HttpError> {
+    let auth = token.map(|t| ("Authorization".to_string(), format!("Bearer {t}")));
+    request_with(port, method, path, auth.as_slice(), body, timeout)
+}
+
+/// A request with any headers (the Zotero Web API's mock server in tests and smokes).
+pub fn request_with(port: u16, method: &str, path: &str, headers: &[(String, String)], body: Option<&str>, timeout: Duration) -> Result<Response, HttpError> {
     let address = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
     let mut stream = TcpStream::connect_timeout(&address, Duration::from_millis(1500)).map_err(|_| HttpError::Unreachable)?;
     stream.set_read_timeout(Some(timeout)).map_err(|e| HttpError::Other(e.to_string()))?;
     stream.set_write_timeout(Some(timeout)).map_err(|e| HttpError::Other(e.to_string()))?;
     let body = body.unwrap_or("");
     let mut head = format!("{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nUser-Agent: Key\r\nAccept: application/json\r\nConnection: close\r\n");
-    if let Some(token) = token {
-        head.push_str(&format!("Authorization: Bearer {token}\r\n"));
+    for (name, value) in headers {
+        head.push_str(&format!("{name}: {value}\r\n"));
     }
     if method != "GET" {
         head.push_str(&format!("Content-Type: application/json\r\nContent-Length: {}\r\n", body.len()));
@@ -78,13 +86,14 @@ fn parse(raw: &[u8]) -> Result<Response, HttpError> {
     let head = String::from_utf8_lossy(&raw[..end]).to_string();
     let status = head.split_whitespace().nth(1).and_then(|s| s.parse().ok()).ok_or_else(|| HttpError::Other("Zotero sent an unreadable answer.".into()))?;
     let lower = head.to_lowercase();
+    let headers = head.lines().skip(1).filter_map(|line| line.split_once(':').map(|(n, v)| (n.trim().to_lowercase(), v.trim().to_string()))).collect();
     let mut body = raw[end + 4..].to_vec();
     if let Some(length) = header(&lower, "content-length").and_then(|v| v.parse::<usize>().ok()) {
         body.truncate(length);
     } else if header(&lower, "transfer-encoding").is_some_and(|v| v.contains("chunked")) {
         body = dechunk(&body);
     }
-    Ok(Response { status, body: String::from_utf8_lossy(&body).to_string() })
+    Ok(Response { status, body: String::from_utf8_lossy(&body).to_string(), headers })
 }
 
 fn dechunk(mut data: &[u8]) -> Vec<u8> {

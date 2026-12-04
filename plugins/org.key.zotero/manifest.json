@@ -637,6 +637,236 @@
         "result": {}
       },
       {
+        "name": "library.zotero.webApi.probe",
+        "title": "Check the Zotero Web API key",
+        "description": "Whether zotero.org accepts the API key Key keeps in its secret store, and the libraries it may read (your own and your groups), with whether it may write to each. The key itself is never sent or answered.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "baseUrl": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "library.zotero.webApi.configure",
+        "title": "Set up Zotero Web API sync",
+        "description": "Choose the Zotero Web API as this workspace's sync route (the Key Sync plugin's sync is turned off; items already linked stay linked by their Zotero keys) and change its settings: library, scope options, paused, sending changes back (writeBack, writeBackAll) or remove. What is left out stays as it is.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "baseUrl": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "library": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "user",
+                    "group"
+                  ]
+                },
+                "id": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "editable": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "options": {
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "paused": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "remove": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "userID": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "username": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            },
+            "writeBack": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "writeBackAll": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "library.zotero.webApi.status",
+        "title": "Zotero Web API sync status",
+        "description": "The Web API sync: whether it is set up or paused, the library, the version read up to, waits zotero.org asked for, whether a key is set, and its last outcome.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "library.zotero.route",
+        "title": "Zotero sync route",
+        "description": "Which route keeps this workspace in sync with Zotero: webApi, plugin or null.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "library.zotero.resolveConflicts",
+        "title": "Settle Zotero sync conflicts",
+        "description": "Settle values changed in both Key and Zotero: for each, the Zotero item key, the value's name (as the conflict lists it) and the choice: zotero (take Zotero's value) or key (keep Key's and, while sending changes back, send it). The next sync applies them.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "choices": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "key",
+                  "name",
+                  "choice"
+                ],
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "choice": {
+                    "enum": [
+                      "zotero",
+                      "key"
+                    ]
+                  }
+                }
+              }
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "choices",
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
         "name": "library.zotero.pluginSyncAll",
         "title": "Sync every Zotero workspace through Key Sync",
         "description": "Ask each workspace set up to sync with Zotero to sync through the Key Sync plugin; the hosts pace it (steady while Zotero answers, backing off while it is not running). Run by the plugin's scheduled `sync` job and when a window gets focus. Returns how many workspaces synced and, as nextRunInMs, when to ask again.",
@@ -765,6 +995,16 @@
       },
       {
         "command": "store_zotero_location"
+      },
+      {
+        "command": "store_zotero_web_status",
+        "class": "background"
+      },
+      {
+        "command": "store_zotero_route"
+      },
+      {
+        "command": "store_zotero_web_key"
       }
     ]
   },
