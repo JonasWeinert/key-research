@@ -6,7 +6,15 @@
 //
 // Scheduling: one source is extracted while the previous one is embedded. What the
 // user is working with goes first (opened in the reader, then selected, then on
-// screen); everything else follows files-before-references, newest first.
+// screen); everything else follows files-before-references, smallest first.
+//
+// PDFs are read in two passes. Bulk indexing runs layout analysis without the layout model
+// (reading order, sections, page furniture; tens of pages a second, a small helper), so a
+// PDF is searchable within seconds. The layout model (about 1 GB and under a second a page)
+// then refines it on a lane of its own (`refine_lane`): fewest pages first, only once bulk
+// indexing has nothing left and while the Mac lends idle capacity, one document at a time.
+// Passages the refinement keeps word for word keep their vectors. What the person opens is
+// analysed with the model at once, as before.
 //
 // Notes are cut into passages as they are saved (cheap, so keyword search is current);
 // their vectors follow through the same back-fill once a note has been left alone.
@@ -101,6 +109,12 @@ pub trait PdfText: Send + Sync + 'static {
     /// lowered and frozen while they read, without losing what it has done).
     fn layout_with_class(&self, path: &Path, hash: &str, model: bool, progress: &dyn Fn(&str, usize, usize), _class: &(dyn Fn() -> Class + Sync)) -> Result<Option<Layout>> {
         self.layout_with_progress(path, hash, model, progress)
+    }
+    /// Whether the layout model is on disk. When it is, bulk indexing reads PDFs without it
+    /// first and the model refines them later; when it is not, `layout` with `model` set asks
+    /// for it and reads the PDF without it meanwhile.
+    fn layout_model_ready(&self) -> bool {
+        false
     }
     /// The document information and the text of the first pages and the last, for
     /// identifying an added PDF. `None` when the host cannot read them.
@@ -304,6 +318,12 @@ pub struct Indexer {
     stopped: Arc<AtomicBool>,
     /// Extra bulk readers running now (idle borrowing, `meter::width`).
     wide: Arc<std::sync::atomic::AtomicUsize>,
+    /// Wakes the refinement lane (`refine_lane`), which waits apart from the bulk loop.
+    refine_signal: Arc<Signal>,
+    /// PDFs the layout model could not refine this session (not tried again until restart).
+    refine_failed: Arc<Mutex<std::collections::HashSet<String>>>,
+    /// When indexing started: bulk work waits `start_delay` after it, refinement `REFINE_AFTER`.
+    started: Instant,
 }
 
 impl Indexer {
@@ -327,12 +347,21 @@ impl Indexer {
             embeddings: Arc::new(AtomicBool::new(std::env::var("KEY_INDEX_EMBEDDINGS").map_or(true, |v| v != "0"))),
             stopped: Arc::default(),
             wide: Arc::default(),
+            refine_signal: Arc::default(),
+            refine_failed: Arc::default(),
+            started: Instant::now(),
         };
         let worker = indexer.clone();
+        let refine_pdf = pdf.clone();
         thread::Builder::new()
             .name("key-index".into())
             .spawn(move || worker.run(pdf))
             .expect("spawn indexer");
+        let refiner = indexer.clone();
+        thread::Builder::new()
+            .name("key-index-refine".into())
+            .spawn(move || refiner.refine_lane(refine_pdf))
+            .expect("spawn layout refinement");
         indexer
     }
 
@@ -350,9 +379,11 @@ impl Indexer {
     }
 
     pub fn wake(&self) {
-        if let Ok(mut wake) = self.signal.wake.lock() {
-            *wake = true;
-            self.signal.condvar.notify_all();
+        for signal in [&self.signal, &self.refine_signal] {
+            if let Ok(mut wake) = signal.wake.lock() {
+                *wake = true;
+                signal.condvar.notify_all();
+            }
         }
     }
     pub fn set_paused(&self, paused: bool) {
@@ -415,21 +446,22 @@ impl Indexer {
 
     /// While bulk indexing is busy with another document, indexes the opened ones on a lane
     /// of their own at foreground priority (one lane at most).
+    /// An opened PDF the fast pass read is refined by the layout model on this lane too, at
+    /// once (whether or not bulk indexing is busy).
     fn start_opened_lane(&self) {
-        if !self.is_busy() || self.is_paused() || self.opened_lane.swap(true, Ordering::SeqCst) {
+        let Some(pdf) = self.pdf.lock().ok().and_then(|p| p.clone()) else { return };
+        if (!self.is_busy() && self.next_opened_refinement(pdf.as_ref()).is_none()) || self.is_paused() || self.opened_lane.swap(true, Ordering::SeqCst) {
             return;
         }
-        let Some(pdf) = self.pdf.lock().ok().and_then(|p| p.clone()) else {
-            self.opened_lane.store(false, Ordering::SeqCst);
-            return;
-        };
         let lane = self.clone();
         let spawned = thread::Builder::new().name("key-index-opened".into()).spawn(move || {
             priority::set_thread_class(Class::Foreground);
             let mut meter = meter::ThreadMeter::start();
-            while let Some(id) = lane.next_opened() {
+            while let Some((id, refine)) = lane.next_opened(pdf.as_ref()) {
                 meter.book();
-                if let Err(error) = lane.index(&id, pdf.as_ref()) {
+                if refine {
+                    lane.refine_one(&id, pdf.as_ref());
+                } else if let Err(error) = lane.index(&id, pdf.as_ref()) {
                     let _ = lane.store.set_index_status(&id, "failed", Some(&error), 0, 0);
                 }
                 lane.release(&id);
@@ -442,10 +474,44 @@ impl Indexer {
         }
     }
 
-    /// The next opened source no lane has, claimed.
-    fn next_opened(&self) -> Option<String> {
-        let (id, _) = self.queue(1, &self.working()).into_iter().find(|(_, p)| *p == Some(Priority::Opened))?;
-        self.claim(&id).then_some(id)
+    /// The next opened source no lane has, claimed; `true` when it is a refinement.
+    fn next_opened(&self, pdf: &dyn PdfText) -> Option<(String, bool)> {
+        if let Some((id, _)) = self.queue(1, &self.working()).into_iter().find(|(_, p)| *p == Some(Priority::Opened)) {
+            if self.claim(&id) {
+                return Some((id, false));
+            }
+        }
+        let id = self.next_opened_refinement(pdf)?;
+        self.claim(&id).then_some((id, true))
+    }
+
+    /// An opened PDF (the newest first) the layout model has yet to refine, when it can. A
+    /// long one (over `OPENED_REFINE_PAGES`) waits for the idle refinement instead: minutes of
+    /// the model at the person's priority would cost more than its structure gives them now.
+    fn next_opened_refinement(&self, pdf: &dyn PdfText) -> Option<String> {
+        if !self.layout_model() || !pdf.layout_model_ready() {
+            return None;
+        }
+        let working = self.working();
+        let failed = self.refine_failed.lock().map(|f| f.clone()).unwrap_or_default();
+        let mut opened: Vec<(String, Instant)> = self
+            .priorities
+            .lock()
+            .ok()?
+            .iter()
+            .filter(|(id, (p, at))| *p == Priority::Opened && at.elapsed() <= p.lifetime() && !id.starts_with(FILE_PREFIX))
+            .map(|(id, (_, at))| (id.clone(), *at))
+            .collect();
+        opened.sort_by(|a, b| b.1.cmp(&a.1));
+        opened
+            .into_iter()
+            .map(|(id, _)| id)
+            .find(|id| {
+                !working.contains(id)
+                    && !failed.contains(id)
+                    && self.store.needs_refinement(id).unwrap_or(false)
+                    && self.store.source(id).ok().flatten().and_then(|s| s.fields.get("pageCount").and_then(|v| v.as_u64())).is_some_and(|pages| pages <= OPENED_REFINE_PAGES)
+            })
     }
 
     /// The stage `id` is in right now (reading before embedding), if it is being indexed.
@@ -683,17 +749,19 @@ impl Indexer {
     }
 
     fn wait(&self, timeout: Duration) {
-        if let Ok(guard) = self.signal.wake.lock() {
-            if let Ok((mut guard, _)) = self.signal.condvar.wait_timeout_while(guard, timeout, |wake| !*wake) {
-                *guard = false;
-            }
-        }
+        wait_on(&self.signal, timeout);
     }
 
     fn run(self, pdf: Arc<dyn PdfText>) {
         // A model already on disk starts now, so the first search does not wait for it.
         if self.embeddings.load(Ordering::SeqCst) && self.models.is_ready() {
             let _ = self.embedder();
+        }
+        // The app comes up first: bulk indexing starts a few seconds after it, unless the
+        // person opens or selects something that is not indexed yet.
+        let delay = start_delay();
+        while self.started.elapsed() < delay && !self.is_stopped() && !self.has_urgent_work() {
+            self.wait(delay.saturating_sub(self.started.elapsed()));
         }
         // Two stages: extraction of the next documents overlaps embedding of the current one.
         let (sender, receiver) = mpsc::sync_channel::<Prepared>(2);
@@ -758,6 +826,25 @@ impl Indexer {
                 continue;
             };
             self.busy.store(true, Ordering::SeqCst);
+            // Bulk references without a file (all that is left once the files are read): their
+            // abstracts go in batches, one transaction each, not one source at a time.
+            if self.priority_of(&id).is_none() && self.store.source(&id).ok().flatten().is_some_and(|s| s.file_path().is_none()) {
+                self.release(&id);
+                match self.store.index_metadata_only(METADATA_BATCH, &skip) {
+                    Ok(done) => {
+                        if let Ok(mut live) = self.live.lock() {
+                            live.batch_done += done as u64;
+                        }
+                        if done > 0 {
+                            continue;
+                        }
+                    }
+                    Err(error) => eprintln!("Key indexing of references: {error}"),
+                }
+                if !self.claim(&id) {
+                    continue;
+                }
+            }
             // While the Mac lends spare capacity, more documents are read beside this one.
             if !held {
                 self.widen(&sender, &pdf);
@@ -827,6 +914,127 @@ impl Indexer {
     /// Extra bulk readers running now.
     pub fn wide_readers(&self) -> usize {
         self.wide.load(Ordering::SeqCst)
+    }
+
+    /// Something the person opened or selected waits for indexing.
+    fn has_urgent_work(&self) -> bool {
+        self.queue(1, &[]).first().is_some_and(|(_, p)| matches!(p, Some(Priority::Opened | Priority::Selected)))
+    }
+
+    /// Whether background refinement may run now: the layout model is on and on disk, bulk
+    /// indexing has nothing left, the app has been up a while, and (unless `KEY_LAYOUT_REFINE`
+    /// says `always` or `off`) the Mac lends idle capacity.
+    fn may_refine(&self, pdf: &dyn PdfText) -> bool {
+        let mode = std::env::var("KEY_LAYOUT_REFINE").unwrap_or_default();
+        if mode == "off" || self.is_stopped() || self.is_paused() || self.is_held() || !self.layout_model() {
+            return false;
+        }
+        if self.started.elapsed() < refine_after() || (mode != "always" && !meter::lending()) {
+            return false;
+        }
+        !self.is_busy() && self.next_source(&self.working()).is_none() && pdf.layout_model_ready()
+    }
+
+    /// The layout model's refinement of PDFs the fast pass read, one at a time at background
+    /// class (its helper lowered and frozen while the person reads), fewest pages first. It
+    /// waits while bulk indexing has work, and runs only while the Mac lends idle capacity, so
+    /// the model's memory is held only while it works and never while the person does.
+    fn refine_lane(self, pdf: Arc<dyn PdfText>) {
+        let mut meter = meter::ThreadMeter::start();
+        loop {
+            meter.book();
+            priority::set_thread_class(Class::Background);
+            if self.is_stopped() {
+                return;
+            }
+            let next = if self.may_refine(pdf.as_ref()) { self.next_refinement() } else { None };
+            let Some(id) = next else {
+                wait_on(&self.refine_signal, Duration::from_secs(15));
+                continue;
+            };
+            if !self.claim(&id) {
+                continue;
+            }
+            priority::yield_if_needed();
+            self.refine_one(&id, pdf.as_ref());
+            self.release(&id);
+            self.wake();
+        }
+    }
+
+    /// The next PDF to refine no lane has and that did not fail this session.
+    fn next_refinement(&self) -> Option<String> {
+        let working = self.working();
+        let failed = self.refine_failed.lock().map(|f| f.clone()).unwrap_or_default();
+        self.store
+            .sources_to_refine(working.len() + failed.len() + 4)
+            .unwrap_or_default()
+            .into_iter()
+            .find(|id| !working.contains(id) && !failed.contains(id))
+    }
+
+    /// Refines one PDF; a failure is remembered so it is not tried again this session (its
+    /// fast-pass passages stay).
+    fn refine_one(&self, id: &str, pdf: &dyn PdfText) {
+        if let Err(error) = self.refine(id, pdf) {
+            eprintln!("Key layout refinement for {id}: {error}");
+            if let Ok(mut failed) = self.refine_failed.lock() {
+                failed.insert(id.to_string());
+            }
+        }
+    }
+
+    /// The layout model's reading of a PDF the fast pass read: its passages, structure and
+    /// Markdown are replaced; passages kept word for word keep their vectors (the rest get
+    /// theirs from the back-fill); its references stay unless its bibliography reads differently.
+    fn refine(&self, id: &str, pdf: &dyn PdfText) -> Result<()> {
+        let Some(source) = self.store.source(id)? else { return Ok(()) };
+        if !self.store.needs_refinement(id)? {
+            return Ok(());
+        }
+        let path = source.file_path().filter(|p| p.is_file()).ok_or("the file is missing")?;
+        let hash = file_hash(&path)?;
+        if source.file_hash() != Some(hash.as_str()) {
+            return Err("the file changed since it was read".into());
+        }
+        let class = || self.current_class(id);
+        // What the person opened shows its progress; idle refinement stays out of the way.
+        let shown = class() < Class::Background;
+        let job = Job { id: id.to_string(), title: source.title().to_string(), kind: source.kind.clone(), stage: "analysing".into(), priority: self.priority_of(id), ..Default::default() };
+        let progress = |phase: &str, done: usize, total: usize| {
+            if shown {
+                self.set_reading(Some(Job { done: done as u64, total: total as u64, phase: Some(phase.to_string()), step: Some(1), steps: Some(1), ..job.clone() }));
+            }
+        };
+        let layout = pdf.layout_with_class(&path, &hash, true, &progress, &class);
+        if shown {
+            self.set_reading(None);
+        }
+        let layout = layout?.filter(|l| l.engine != "layout").ok_or("the layout model did not run")?;
+        // Another reading may have replaced the fast pass meanwhile (the file was read again).
+        if !self.store.needs_refinement(id)? {
+            return Ok(());
+        }
+        let body = chunk_layout(&layout.blocks);
+        let status = if body.is_empty() { "no_text" } else { "ready" };
+        let mut chunks: Vec<ChunkInput> = abstract_chunk(&source).into_iter().chain(body).collect();
+        let vectors = self.store.chunk_vectors_by_text(id)?;
+        for chunk in &mut chunks {
+            chunk.embedding = vectors.get(&chunk.text).cloned();
+        }
+        let before = self.store.structure(id)?.and_then(|s| serde_json::from_str::<Layout>(&s.layout).ok());
+        let same_references = before.is_some_and(|b| reference_text(&b.blocks) == reference_text(&layout.blocks));
+        self.store.replace_chunks(id, &chunks)?;
+        self.store.set_structure(id, &hash, &layout.engine, &serde_json::to_string(&layout).map_err(|e| e.to_string())?)?;
+        if let Err(error) = html_align::apply_html_hint(&self.store, id) {
+            eprintln!("Key: the web page could not be aligned to the PDF of {id}: {error}");
+        }
+        if same_references {
+            self.store.set_analysis_keeping_references(id, &layout.engine, Some(&layout.markdown))?;
+        } else {
+            self.store.set_analysis(id, &layout.engine, Some(&layout.markdown), status == "ready")?;
+        }
+        self.store.set_index_status(id, status, None, chunks.len() as i64, chunks.len() as i64)
     }
 
     fn embed_stage(self, receiver: mpsc::Receiver<Prepared>) {
@@ -961,7 +1169,11 @@ impl Indexer {
             let carried = if source.kind == "pdf" { self.store.take_carried_analysis(&hash)? } else { None };
             if carried.is_none() && source.kind == "pdf" {
                 self.set_reading(Some(Job { stage: "analysing".into(), ..job.clone() }));
-                let model = self.layout_model();
+                // Bulk work reads without the layout model first (fast, small); the model
+                // refines it later (`refine_lane`). What the person opened, selected or has on
+                // screen gets the model at once. Without the model on disk, asking for it
+                // fetches it and reads the PDF without it meanwhile.
+                let model = self.layout_model() && (self.current_class(id) < Class::Background || !pdf.layout_model_ready());
                 let steps = if model { 2 } else { 1 };
                 let class = || self.current_class(id);
                 let progress = |phase: &str, done: usize, total: usize| {
@@ -1237,6 +1449,38 @@ impl Indexer {
     }
 }
 
+/// References without a file indexed per transaction (`Store::index_metadata_only`).
+const METADATA_BATCH: usize = 200;
+
+/// The longest PDF the layout model refines at once when the person opens it.
+const OPENED_REFINE_PAGES: u64 = 100;
+
+/// Waits on `signal` up to `timeout`, or until woken.
+fn wait_on(signal: &Signal, timeout: Duration) {
+    if let Ok(guard) = signal.wake.lock() {
+        if let Ok((mut guard, _)) = signal.condvar.wait_timeout_while(guard, timeout, |wake| !*wake) {
+            *guard = false;
+        }
+    }
+}
+
+/// How long after start bulk indexing waits (`KEY_INDEX_START_DELAY_MS`, default 4 s), so the
+/// app comes up first.
+fn start_delay() -> Duration {
+    Duration::from_millis(std::env::var("KEY_INDEX_START_DELAY_MS").ok().and_then(|v| v.parse().ok()).unwrap_or(4_000))
+}
+
+/// How long after start the layout model's refinement may begin (`KEY_LAYOUT_REFINE_AFTER_MS`,
+/// default 60 s), so a warm start never brings the model up.
+fn refine_after() -> Duration {
+    Duration::from_millis(std::env::var("KEY_LAYOUT_REFINE_AFTER_MS").ok().and_then(|v| v.parse().ok()).unwrap_or(60_000))
+}
+
+/// A layout's bibliography, as text: refinement keeps the references found when it is unchanged.
+fn reference_text(blocks: &[LayoutBlock]) -> Vec<String> {
+    blocks.iter().filter(|b| b.kind == "reference_list").map(|b| b.text.split_whitespace().collect::<Vec<_>>().join(" ")).collect()
+}
+
 struct Prepared {
     id: String,
     title: String,
@@ -1437,6 +1681,9 @@ mod tests {
             pdf: Arc::default(),
             stopped: Arc::default(),
             wide: Arc::default(),
+            refine_signal: Arc::default(),
+            refine_failed: Arc::default(),
+            started: Instant::now(),
         }
     }
 
@@ -1453,9 +1700,9 @@ mod tests {
         // Bulk indexing has the first one; the user opens the second.
         assert!(indexer.claim(&bulk));
         indexer.prioritize(std::slice::from_ref(&opened), Priority::Opened);
-        assert_eq!(indexer.next_opened().as_deref(), Some(opened.as_str()));
+        assert_eq!(indexer.next_opened(&NoPdf), Some((opened.clone(), false)));
         // Neither lane takes what the other has.
-        assert_eq!(indexer.next_opened(), None);
+        assert_eq!(indexer.next_opened(&NoPdf), None);
         assert!(!indexer.claim(&opened));
         assert_eq!(job_class(indexer.priority_of(&opened)), Class::Foreground);
         assert_eq!(job_class(indexer.priority_of(&bulk)), Class::Background);
@@ -1623,6 +1870,134 @@ mod tests {
             let page = |index: i64, text: &str| PageText { page: Some(index), ..PageText::plain(text.into()) };
             Ok(Some(DocumentInfo { title: Some("Untitled".into()), metadata: vec![], pages: vec![page(0, self.0), page(5, self.1)], page_count: 6 }))
         }
+    }
+
+    /// A PDF whose layout reads one paragraph without the model, and two with it (the model
+    /// splits off a table); it records whether the model was asked for.
+    struct Layered(Mutex<Vec<bool>>);
+    impl PdfText for Layered {
+        fn pages(&self, _: &Path, _: &str, _: &dyn Fn(usize, usize)) -> Result<Vec<PageText>> {
+            Ok(Vec::new())
+        }
+        fn layout_with_class(&self, _: &Path, _: &str, model: bool, _: &dyn Fn(&str, usize, usize), _: &(dyn Fn() -> Class + Sync)) -> Result<Option<Layout>> {
+            self.0.lock().unwrap().push(model);
+            let block = |kind: &str, text: &str| LayoutBlock { page: 0, kind: kind.into(), text: text.into(), bounds: [1, 2, 3, 4], ..Default::default() };
+            let mut blocks = vec![block("paragraph", "Income and health move together."), block("reference_list", "[1] Someone. A paper.")];
+            if model {
+                blocks.push(block("table", "Year Income 2020 10"));
+            }
+            Ok(Some(Layout { engine: if model { "layout-onnx" } else { "layout" }.into(), page_count: 1, markdown: "# Paper".into(), blocks, pages: Vec::new() }))
+        }
+        fn layout_model_ready(&self) -> bool {
+            true
+        }
+    }
+
+    #[test]
+    fn bulk_pdfs_are_searchable_from_a_fast_pass_and_the_layout_model_refines_them_later() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path().join(".key")).unwrap();
+        let indexer = idle(&store, dir.path());
+        let pdf = Layered(Mutex::default());
+        let source = add_pdf(&store, dir.path(), "Income and health");
+        // Bulk work: no model, searchable at once.
+        let prepared = priority::with_class(Class::Background, || indexer.prepare(&source.id, &pdf)).unwrap().unwrap();
+        indexer.embed(prepared).unwrap();
+        assert_eq!(*pdf.0.lock().unwrap(), [false]);
+        assert_eq!(store.source(&source.id).unwrap().unwrap().index_status, "ready");
+        assert_eq!(store.structure(&source.id).unwrap().unwrap().engine, "layout");
+        assert_eq!(store.sources_to_refine(10).unwrap(), [source.id.clone()]);
+        // A vector the fast pass's passage got.
+        let chunk = store.chunks_without_vectors(10).unwrap().into_iter().find(|(_, _, text)| text.contains("Income")).unwrap();
+        store.set_chunk_vectors(&[(chunk.0, vec![0.5; key_store::EMBEDDING_DIMENSIONS])]).unwrap();
+        store.set_analysis(&source.id, "layout", Some("# Paper"), true).unwrap();
+        store.set_references_status(&source.id, "done", None, 1, 1).unwrap();
+        // The refinement: the model runs, the kept passage keeps its vector, the new one waits for its own.
+        indexer.refine(&source.id, &pdf).unwrap();
+        assert_eq!(*pdf.0.lock().unwrap(), [false, true]);
+        assert_eq!(store.structure(&source.id).unwrap().unwrap().engine, "layout-onnx");
+        assert!(store.sources_to_refine(10).unwrap().is_empty() && !store.needs_refinement(&source.id).unwrap());
+        let vectors = store.chunk_vectors_by_text(&source.id).unwrap();
+        assert_eq!(vectors.len(), 1);
+        assert!(vectors.contains_key("Income and health move together."));
+        let waiting: Vec<String> = store.chunks_without_vectors(10).unwrap().into_iter().map(|(_, _, t)| t).collect();
+        assert_eq!(waiting, ["Year Income 2020 10"]);
+        let analysis = store.analysis(&source.id).unwrap().unwrap();
+        assert_eq!((analysis.engine.as_str(), analysis.references_status.as_str()), ("layout-onnx", "done"), "the same bibliography keeps its references");
+        assert_eq!(store.source(&source.id).unwrap().unwrap().index_status, "ready");
+        // What the person opens gets the model at once.
+        let opened = add_pdf(&store, dir.path(), "Opened");
+        indexer.prioritize(std::slice::from_ref(&opened.id), Priority::Opened);
+        priority::with_class(Class::Foreground, || indexer.prepare(&opened.id, &pdf)).unwrap();
+        assert_eq!(pdf.0.lock().unwrap().last(), Some(&true));
+    }
+
+    /// Throughput of metadata-only sources (abstracts): `cargo test --release -- --ignored metadata_throughput --nocapture`.
+    #[test]
+    #[ignore]
+    fn metadata_throughput() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path().join(".key")).unwrap();
+        let n: usize = std::env::var("N").ok().and_then(|v| v.parse().ok()).unwrap_or(3000);
+        for i in 0..n {
+            let input = serde_json::from_value(serde_json::json!({"kind": "reference", "title": format!("Paper {i}"), "abstract": "Income and health move together in many countries over many years. ".repeat(6), "indexStatus": "pending"})).unwrap();
+            store.insert_source(input).unwrap();
+        }
+        let t = Instant::now();
+        for _ in 0..50 {
+            store.pending_sources(9, false).unwrap();
+        }
+        eprintln!("pending_sources: {:.2} ms a call", t.elapsed().as_secs_f64() * 1000.0 / 50.0);
+        if std::env::var("QUEUE_ONLY").is_ok() {
+            return;
+        }
+        unsafe { std::env::set_var("KEY_INDEX_START_DELAY_MS", "0") };
+        let started = Instant::now();
+        let indexer = Indexer::start(store.clone(), ModelDir::new(dir.path()), Arc::new(NoPdf));
+        indexer.set_layout_model(false);
+        while store.pending_sources(1, false).unwrap().len() > 0 && started.elapsed() < Duration::from_secs(300) {
+            thread::sleep(Duration::from_millis(200));
+        }
+        let secs = started.elapsed().as_secs_f64();
+        eprintln!("{n} metadata sources in {secs:.1}s = {:.0}/s", n as f64 / secs);
+        indexer.stop();
+    }
+
+    #[test]
+    fn references_are_indexed_in_batches_like_one_by_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path().join(".key")).unwrap();
+        let add = |title: &str, abstract_text: &str| {
+            let input = serde_json::from_value(serde_json::json!({"kind": "reference", "title": title, "abstract": abstract_text, "indexStatus": "pending"})).unwrap();
+            store.insert_source(input).unwrap().id
+        };
+        let (one, two, empty) = (add("One", "Income and health move together."), add("Two", "Schooling and wages."), add("Three", "  "));
+        let indexer = idle(&store, dir.path());
+        indexer.index(&one, &NoPdf).unwrap();
+        let single = store.chunks_without_vectors(10).unwrap();
+        assert_eq!(store.index_metadata_only(10, &[]).unwrap(), 2);
+        for id in [&one, &two, &empty] {
+            assert_eq!(store.source(id).unwrap().unwrap().index_status, "ready");
+        }
+        let texts: Vec<String> = store.chunks_without_vectors(10).unwrap().into_iter().map(|(_, _, t)| t).collect();
+        assert_eq!(single.len(), 1);
+        assert_eq!(texts, ["Income and health move together.", "Schooling and wages."]);
+        assert!(store.pending_sources(10, false).unwrap().is_empty());
+    }
+
+    #[test]
+    fn small_files_are_indexed_before_big_ones() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path().join(".key")).unwrap();
+        let add = |name: &str, size: u64| {
+            let input = serde_json::from_value(serde_json::json!({"kind": "pdf", "title": name, "filePath": dir.path().join(name), "fileSize": size, "indexStatus": "pending"})).unwrap();
+            store.insert_source(input).unwrap().id
+        };
+        let book = add("book", 900_000);
+        let article = add("article", 40_000);
+        let scan = add("scan", 550_000);
+        let reference = store.insert_source(serde_json::from_value(serde_json::json!({"kind": "reference", "title": "r", "indexStatus": "pending"})).unwrap()).unwrap().id;
+        assert_eq!(store.pending_sources(10, false).unwrap(), [article, scan, book, reference]);
     }
 
     fn add_pdf(store: &Store, dir: &Path, name: &str) -> Source {

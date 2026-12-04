@@ -22,6 +22,9 @@ import type { OfficeHost } from "../../../../../../plugins/org.key.office/main/o
 const BATCH = 400;
 /** Suggestions given to the host for each misspelled word. */
 const SUGGESTIONS = 8;
+/** The hidden checker page closes after this long unused (it is a renderer process of its own,
+ *  about 20 MB) and opens again for the next words. */
+const WORKER_IDLE_MS = 60_000;
 
 export interface SpellingDeps {
   office: () => OfficeHost | undefined;
@@ -53,16 +56,11 @@ export function spellingEnv(s: SpellingSetting): Record<string, string> {
   return { KEY_OFFICE_SPELLING: s.engine, KEY_OFFICE_GRAMMAR: s.grammar ? "1" : "0", KEY_OFFICE_CHECK_SPELLING: s.checkAsYouType ? "1" : "0" };
 }
 
-/** How long Chromium's checker page stays without a word to check. */
-export const SPELLING_WORKER_IDLE_MS = 60_000;
-
 export class SpellingService {
   private worker?: WebContents;
   /** Held so the view (and its page) isn't collected while in use. */
   private workerView?: WebContentsView;
   private workerReady?: Promise<WebContents>;
-  /** The worker page closes after this long without a check: a renderer process of its own
-   *  must not stay for the session once the documents that asked are closed. */
   private workerIdle?: ReturnType<typeof setTimeout>;
   private draining = false;
   private drainAgain = false;
@@ -89,8 +87,24 @@ export class SpellingService {
     for (const w of this.taught) chromium.remove(w);
     this.taught.clear();
     await this.forgetSessionWords();
+    this.closeWorker();
+  }
+
+  /** Lets the hidden checker page go (its renderer process ends); the next check opens it again. */
+  private closeWorker(): void {
     if (this.workerIdle) clearTimeout(this.workerIdle);
+    this.workerIdle = undefined;
     if (this.worker && !this.worker.isDestroyed()) this.worker.close();
+  }
+
+  /** Closes the checker page once it has been unused for `WORKER_IDLE_MS`. */
+  private releaseWhenIdle(): void {
+    if (this.workerIdle) clearTimeout(this.workerIdle);
+    this.workerIdle = setTimeout(() => {
+      if (this.draining) return this.releaseWhenIdle();
+      this.closeWorker();
+    }, WORKER_IDLE_MS);
+    this.workerIdle.unref?.();
   }
 
   setting(): SpellingSetting {
@@ -166,7 +180,6 @@ export class SpellingService {
    *  measured faster than asking about many words joined in one string. */
   async check(words: string[]): Promise<{ word: string; misspelled: boolean; suggestions: string[] }[]> {
     const page = await this.page();
-    this.closeWorkerWhenIdle();
     const code = `(() => {
       const { webFrame } = require("electron");
       return ${JSON.stringify(words)}.map((word) => {
@@ -174,17 +187,11 @@ export class SpellingService {
         return { word, misspelled, suggestions: misspelled ? webFrame.getWordSuggestions(word).slice(0, ${SUGGESTIONS}) : [] };
       });
     })()`;
-    return (await page.executeJavaScript(code)) as { word: string; misspelled: boolean; suggestions: string[] }[];
-  }
-
-  private closeWorkerWhenIdle() {
-    if (this.workerIdle) clearTimeout(this.workerIdle);
-    this.workerIdle = setTimeout(() => {
-      this.workerIdle = undefined;
-      // Asked again later: page() makes a new one (a second or so to warm up).
-      if (this.worker && !this.worker.isDestroyed()) this.worker.close();
-    }, SPELLING_WORKER_IDLE_MS);
-    this.workerIdle.unref?.();
+    try {
+      return (await page.executeJavaScript(code)) as { word: string; misspelled: boolean; suggestions: string[] }[];
+    } finally {
+      this.releaseWhenIdle();
+    }
   }
 
   /** A page on Key's session that only asks Chromium's checker (no content of its own). A view in

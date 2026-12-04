@@ -1234,7 +1234,7 @@ Release hosts built on this branch. Temp profile, hidden windows. 37 pass, 6 fai
 | Linked folder | 7937 files/s on link, watch 35 ms, rescan 83 ms |
 | Lookup | 200 items in 43 s |
 
-Over budget (not fixed here; for the lead to assign):
+Over budget (the indexing, warm-start and idle items are fixed below; the rest are for the lead to assign):
 
 - `index.pagesPerSec` 0.5 (budget ≥15). Only 7 of 128 PDFs finished in 20 min: the 500-page book and the 6 scans. 120 are still pending. The layout helper took the large PDFs first, at 0.5–2 pages/s and only 44–116% CPU. Suspected: head-of-line blocking behind large PDFs, and slow or throttled per-page layout analysis.
 - `start.warm.footprintMiB` 1294 (budget ≤1050). The layout helper sits at about 938 MiB on the Home screen right after a warm start, because indexing resumes at once.
@@ -1242,6 +1242,32 @@ Over budget (not fixed here; for the lead to assign):
 - `lookup.perItemMs` 216 (budget ≤150). 200 items took 43 s at about 100% CPU. Suspected: bulk `store_enrich` runs at background pace, not interactive priority. Fixture mode also re-reads every fixture JSON per request, which inflates this a little.
 - `idle.cpuPct` 113.5 (budget ≤3). Desktop host 34%, layout helper 76%. Indexing had not finished, so this is mostly the first item.
 - `idle.rssGrowthPct` 42 (budget ≤15). Footprint went from 1294 to 1839 MiB. Shell renderer 121 → 230 MiB (RSS 522 MiB), GPU 69 → 128 MiB, a second layout helper at 476 MiB, the office host at 47 MiB and a leftover about:blank web renderer. Right after the PDFs closed the shell renderer held 632 MiB RSS.
+
+### Indexing and resident memory fixes, 2026-12-04 (`wave/perf-indexing`)
+
+Done. The first, fourth, fifth and sixth items above now pass. Rerun with `--size 10k --quick --only indexing,warmStart,openKinds,pdf,idle` (new `--only` flag), release hosts from this branch, a loaded machine (load average 20–90 from other builds).
+
+| Metric | Budget | Before | After |
+| --- | --- | --- | --- |
+| `index.pagesPerSec` | ≥15 | 0.5 (7 of 128 PDFs in 20 min) | 48.6 (128 of 128 in 47 s; all 9,400 sources ready) |
+| `start.warm.footprintMiB` | ≤1050 | 1294 | 465 (no layout helper) |
+| `idle.cpuPct` | ≤3 | 113.5 | 2.9 |
+| `idle.rssGrowthPct` | ≤15 | 42 | 14.8 |
+| `index.peakFootprintMiB` | ≤2800 | — | 661 |
+| `pdf.memoryAfterCloseRatio` | ≤1.15 | 0.99 | 1.08 |
+
+What was wrong and what changed:
+
+- Why layout ran at 0.5–2 pages/s: the layout model (PP-DocLayoutV3, fp16, ONNX Runtime CPU) costs about 0.6 s a page at full speed on 4 cores and holds about 950 MiB, almost all activations at 800×800 (the weights are 65 MB). Background helpers also ran clamped to utility QoS (efficiency cores), nice 10, frozen while the person reads. Measured alternatives: an fp32 copy is 15–40% faster with the same memory; Core ML fails on this graph or needs 4.5 GB. Without the model, layout analysis runs at about 60 pages/s in 30 MiB. So the model cannot be on the indexing path. (`95648dc4`)
+- Two passes. Bulk indexing reads PDFs with layout analysis but without the model (reading order, sections, page furniture removed), so they are searchable at once. A refinement lane then runs the model, one PDF at a time, fewest pages first, PDFs without text last. It starts only when bulk indexing is empty, at least 60 s after start, and while the scheduler lends idle capacity (person away, on power, cool). Passages that stay the same keep their vectors, and the references are kept when the bibliography reads the same. What the person opens gets the model at once, as before (up to 100 pages when already read). The end result is unchanged: every PDF ends up analysed with the model. `KEY_LAYOUT_REFINE=always|off` and `KEY_LAYOUT_REFINE_AFTER_MS` override this. (`95648dc4`)
+- Order: files before references, smallest file first, so a book or a scan never holds up the articles. Helpers without the model take no slot, so they never wait behind a refinement. While the scheduler lends capacity, the model helper gets half the cores and no utility clamp. (`95648dc4`)
+- Memory: each helper analyses one document and exits, so the model is loaded only while it works and released right after. The arena and memory-pattern planning were already off. Bulk indexing starts 4 s after launch (`KEY_INDEX_START_DELAY_MS`), unless the person opens or selects something not yet indexed. (`95648dc4`)
+- Idle CPU after the PDFs was the 9,400 references: each took several database round trips, and each pick of the next one sorted all waiting rows from the table. The queue now reads from its own index (`e795ebcf`), and references without a file are indexed 200 per transaction (`b8ccddea`): 9,000 in 3.4 s instead of 35–95 s.
+- The two layout helpers: one was bulk indexing (background slot), the other the PDFs the reader flow opened (the person's slot). Bulk indexing no longer uses the model, so only an opened PDF can bring one in.
+- The leftover `about:blank` renderer was the hidden spelling page the DOCX flow started. It now closes after 60 s unused and opens again on demand (`7aaf07e0`).
+- Still open, not indexing: after idle the shell renderer is 55 MiB above its start (142 → 197) and the office host stays at 47 MiB once a document was opened. Idle growth is at 14.8%, just under budget.
+
+Tests: key-index (29, including the fast-pass/refinement flow, batched references and queue order), key-store `structure`, key-search `text::`, key-desktop-host `layout_helper`, app `tsc --noEmit`.
 
 Notes:
 

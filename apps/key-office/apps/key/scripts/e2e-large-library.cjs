@@ -9,7 +9,10 @@
 // Every flow has a time budget (2–3× what an Apple-silicon Mac measures, as perf-budget.cjs)
 // and RSS / physical footprint per process (main, renderers, hosts, kernel, index workers).
 //
-//   node scripts/e2e-large-library.cjs [--size 10k|25k|50k] [--quick] [--out file.json] [--hosts dir] [--keep]
+//   node scripts/e2e-large-library.cjs [--size 10k|25k|50k] [--quick] [--out file.json] [--hosts dir] [--keep] [--only a,b]
+//
+// --only coldStart,indexing,…: run only these flows (seeding always runs); the rest are skipped
+//   and their budgets show as missing.
 //
 // --quick: fewer files (PDFs, linked files, .bib and Zotero items), shorter idle, fewer
 //   repeats; the library keeps its full source count.
@@ -279,7 +282,7 @@ async function closeAllTabs(shell) {
   const out = opt("--out", path.join(temp, "e2e-large-library.json"));
   const log = (s) => console.error(`[e2e ${((Date.now() - started) / 1000).toFixed(0)}s] ${s}`);
   const started = Date.now();
-  const result = { suite: "e2e-large-library", date: new Date().toISOString(), size: SIZE, sources: N, quick: QUICK, hosts, temp, flows: {}, stages: {}, errors: {}, notes: [] };
+  const result = { suite: "e2e-large-library", date: new Date().toISOString(), size: SIZE, sources: N, quick: QUICK, only: ONLY, hosts, temp, flows: {}, stages: {}, errors: {}, notes: [] };
   const m = generate({ size: SIZE, quick: QUICK, log });
   result.fixtures = { key: m.key, dir: m.dir, plan: m.plan, generateMs: m.generateMs };
   log(`fixtures ready: ${m.dir}`);

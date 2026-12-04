@@ -198,6 +198,19 @@ impl Store {
             .map_err(e)
     }
 
+    /// Records a new reading of a source's text whose bibliography did not change (the layout
+    /// model refining the fast pass): its references, and how far their lookup got, stay.
+    pub fn set_analysis_keeping_references(&self, source_id: &str, engine: &str, markdown: Option<&str>) -> Result<()> {
+        let changed = self
+            .db()?
+            .execute("UPDATE source_analysis SET engine = ?2, markdown = ?3, analyzed_at = ?4 WHERE source_id = ?1", params![source_id, engine, markdown, now_ms()])
+            .map_err(e)?;
+        if changed == 0 {
+            return self.set_analysis(source_id, engine, markdown, false);
+        }
+        Ok(())
+    }
+
     pub fn analysis(&self, source_id: &str) -> Result<Option<SourceAnalysis>> {
         self.read()?
             .query_row(
