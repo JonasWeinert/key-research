@@ -135,7 +135,7 @@ function claude(path) {
       access = o.permissionMode === "bypassPermissions" ? "full" : o.permissionMode === "acceptEdits" ? "auto" : "ask";
       const args = ["-p", "--output-format", "stream-json", "--input-format", "stream-json", "--permission-prompt-tool", "stdio", "--model", o.model];
       out.push({ type: "expect_args", label: `args:${count}`, args: o.resume ? [...args, "--resume", o.resume] : [...args, "--session-id"], absent: o.resume ? ["--session-id"] : ["--resume"], ...(access === "full" ? { present: ["--dangerously-skip-permissions"] } : {}) });
-      out.push({ type: "expect_outbound", label: `initialize:${count}`, frame: { type: "control_request", request_id: `<id:init-${count}>`, request: { subtype: "initialize", hooks: null } } });
+      out.push({ type: "expect_outbound", label: `initialize:${count}`, frame: { type: "control_request", request_id: `<id:init-${count}>`, request: { subtype: "initialize", hooks: "<any>" } } }); // Key may set its snapshot hook
       out.push({ type: "emit_inbound", label: `initialized:${count}`, frame: { type: "control_response", response: { subtype: "success", request_id: `<id:init-${count}>`, response: { commands: [], models: [] } } } });
       continue;
     }
