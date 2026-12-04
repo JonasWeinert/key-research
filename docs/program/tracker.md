@@ -1329,6 +1329,39 @@ Still open:
 
 Tests: key-store and key-metadata lookups tests (`asked_lookups_go_to_openalex_fifty_at_a_time_at_interactive_priority`), `database-client.test.ts`, the library plugin tests, the office canvas and notes tests, and the typecheck. Second round: key-store lib tests (385, with `bulk_rows_with_two_way_relations_mirror_every_link`), key-databases, the office plugin tests (`office-host.test.ts`), `css-buckets.test.ts`, the databases UI tests, the library plugin tests, the PDF floating-card and shell-layout tests, and the typecheck.
 
+### Fixes on `wave/perf-idle`, 2026-12-04
+
+Idle CPU and memory, the layout model's refinement lane, and the suite's idle measurement. Run with `--size 10k --quick --only pdf,openKinds,idle,refine --heap` on release hosts from this branch (`--hosts target-wave-perf-idle/release`), load average 6–20 (other builds). Before is the merged build (`wave/closeout-decisions`, 5c0cf37b).
+
+| Metric | Budget | Before | After |
+| --- | --- | --- | --- |
+| `idle.cpuPct` | ≤3 | 460.9 | 3.4–4.4 |
+| `idle.rssGrowthPct` | ≤15 | 183.7 (543 → 1542 MiB) | −1.5 to 0.7 (410 → 405 MiB) |
+| `pdf.memoryAfterCloseRatio` | ≤1.15 | 1.93 | 1.01–1.08 (after a warm-up cycle; 0.86–0.87 against the start) |
+| `refine.peakHelperFootprintMiB` (new) | ≤1300 | — | 951 |
+| `refine.helperCpuPct` (new) | ≤450 | — | 45–111 (utility QoS, 4 threads) |
+| `refine.releaseMs` (new) | ≤60000 | — | 57–618 |
+| `refine.memoryAfterStopRatio` (new) | ≤1.15 | — | 0.83–0.88 |
+| Layout helpers after closing the PDFs | — | 953 + 203 MiB, through idle | none (gone 55 ms after closing) |
+| Interactive PDF helper after idle | — | 56 MiB, stays | ends after 30 s quiet |
+
+What was wrong and what changed:
+
+- The suite's windows get no keyboard or mouse input, so macOS reports the Mac idle (HID idle time) and the ledger lends background work its capacity. The refinement lane then ran during the flows and the idle stage. The suite now runs from the warm start with `KEY_SCHEDULER_SIGNALS=off` (the person at the Mac). A new `refine` flow relaunches with `KEY_LAYOUT_REFINE=always`, measures the helper for 1 min (3 min full), pauses indexing and checks the helper is gone and memory back. The idle stage waits until no PDF waits for its fast pass. 74189dfa, ec84dfb0, bf110c0a.
+- Background runs of the layout model (the refinement lane, and a PDF the person moved on from) run only while the Mac lends capacity and no indexing is paused (`meter::background_model_allowed`). The moment that ends, the host ends the helper: a refinement is tried later, not failed; a demoted document is read again at once without the model and refined later. A second background helper ends rather than staying frozen with the model loaded (that was the 203 MiB helper). The refinement keeps its utility QoS clamp with half the performance cores (4 here). 1e5d3df6.
+- Closing a PDF's reader tells the indexer (`search_index_closed`): its work becomes background work, so a run of the model nobody waits for is put off. That was the 953 MiB helper after the PDFs closed. 6e5bf35a.
+- Supervised helpers start in their own process group. A helper frozen (SIGSTOP) when its host ended stayed stopped for good, holding its memory: about ten such helpers (200–440 MiB each) from earlier runs were still on this Mac. An orphaned group with a stopped member now gets SIGHUP and SIGCONT and ends. d98ac248.
+- The interactive PDF helper ends after 30 s without requests and no document open (2 min with documents open; they reopen from their paths). cbc3e1e4, 132159fa.
+- Idle CPU after that was the host: picking the next metadata lookup sorted every waiting source (10,000 seeded ones), and the duplicate count ran every minute over the whole library. The lookup queue reads from its own covering index (12e8cb6a, e31e5fd8). Duplicates are counted again only after the sources changed and settled for 30 s (10 min at most) (11906bb4, 13a46f38).
+- Shell renderer: a second open and close cycle plateaus (176–183 MiB after the first close, 176–180 after the second, 172–175 after idle). It is code and caches loaded on first use, not a leak. The budget now compares the second close with the first (after any layout helper ended); the ratio against the start is kept as `memoryAfterCloseVsStartRatio`.
+
+Still open:
+
+- `idle.cpuPct` is 3.4–4.4: the host at about 3% is the 10,000 seeded sources' background lookups at their pace, plus the first duplicate count once indexing settles. It is backlog work, not idle; the 50k run will show it the same way.
+- Orphaned stopped helpers from runs before d98ac248 are still on this Mac (ps state `T`, parent 1). They can be ended with `kill -9`.
+
+Tests: key-index (30, with `a_paused_indexer_or_a_person_at_the_mac_holds_the_layout_models_background_work` and closing in `an_opened_documents_work_becomes_background_once_the_person_moves_on`), key-search lib, key-desktop-host `layout_helper` (4, with `background_runs_of_the_model_end_when_the_mac_stops_lending_or_another_runs_first`), key-pdf `engine::tests` (with `a_quiet_queue_says_so_after_the_wait_so_the_helper_process_can_end`), key-scheduler `helper` (with `each_child_leads_its_own_process_group_so_a_frozen_orphan_ends`), key-store (`the_lookup_queue_takes_asked_then_in_view_then_newest_and_skips_those_waiting_to_retry`, `the_duplicate_count_sees_the_library_unchanged_until_a_source_changes`, the OpenAlex test), key-library-app (28, with `duplicates_are_counted_again_once_a_change_settles`), `node --check` on the suite. No renderer TypeScript changed.
+
 ## Decisions on record
 
 - 2026-12-04: every action is exposed to API/MCP/CLI by default; plugins may opt out per action; first-party plugins expose everything; sealed or permission-changing actions ask the person.
