@@ -20,6 +20,7 @@
     "smoke": "node scripts/run-smokes.cjs",
     "bench": "node scripts/bench-electron.cjs",
     "perf-budget": "node scripts/perf-budget.cjs",
+    "e2e:large-library": "node scripts/e2e-large-library.cjs",
     "specimen:shots": "node ../../scripts/specimen-shots.mjs",
     "specimen:baselines": "node ../../scripts/specimen-baselines.mjs",
     "specimen:diff": "node ../../scripts/specimen-diff.mjs"

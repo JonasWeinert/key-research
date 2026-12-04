@@ -220,6 +220,30 @@ async function scrollProbe(page, selector, { steps = 120, stepPx = 120 } = {}) {
   );
 }
 
+/** JS heap and DOM size of a page now (durations need the domain enabled before the work: see shellLoadWork). */
+async function scriptMetrics(page) {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Performance.enable");
+  const { metrics } = await cdp.send("Performance.getMetrics");
+  const m = Object.fromEntries(metrics.map((x) => [x.name, x.value]));
+  await cdp.detach().catch(() => {});
+  return { jsHeapMiB: Math.round(m.JSHeapUsedSize / 1048576), nodes: m.Nodes };
+}
+
+async function pdfReady(app, hash, start) {
+  for (;;) {
+    for (const page of app.windows().filter((p) => p.url().endsWith("/pdf.html"))) {
+      try {
+        if ((await page.evaluate(() => window.key.readerReady())).source.hash !== hash) continue;
+        await page.waitForFunction(() => [...document.querySelectorAll("canvas")].some((c) => c.width > 0 && c.height > 0), undefined, { polling: "raf", timeout: 30000 });
+        return { page, ms: Date.now() - start };
+      } catch {}
+    }
+    if (Date.now() - start > 60000) throw Error("Reader did not render");
+    await delay(16);
+  }
+}
+
 /** Chromium CPU throttling on a page (1 = off). */
 async function throttle(page, rate) {
   const cdp = await page.context().newCDPSession(page);
@@ -227,4 +251,4 @@ async function throttle(page, rate) {
   return cdp;
 }
 
-module.exports = { launch, close, processes, cpuOver, until, scrollProbe, throttle, delay, FIXTURES, mib, psTable, descendants };
+module.exports = { launch, close, processes, cpuOver, until, scrollProbe, throttle, delay, FIXTURES, mib, psTable, descendants, scriptMetrics, pdfReady };

@@ -39,3 +39,6 @@ __pycache__/
 /crates/key-semantic-search/resources/snowflake-arctic-embed-xs-q/
 *.onnx
 *.gguf
+
+# Cached fixtures of the large-library performance suite (apps/key/scripts/large-library-fixtures.cjs).
+/apps/key-office/apps/key/.cache/

@@ -21,25 +21,7 @@ const { tmpdir } = require("node:os");
 const path = require("node:path");
 const assert = require("node:assert/strict");
 
-const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
-const para = (text, level) => `<w:p>${level === undefined ? "" : `<w:pPr><w:outlineLvl w:val="${level}"/></w:pPr>`}<w:r><w:t xml:space="preserve">${text}</w:t></w:r></w:p>`;
-const pageBreak = `<w:p><w:r><w:br w:type="page"/></w:r></w:p>`;
-/** A Word document from paragraphs (`[text, outline level]`, `"page"` for a page break). */
-function writeDocx(file, paragraphs) {
-  const dir = mkdtempSync(path.join(tmpdir(), "key-docx-src-"));
-  const put = (name, text) => {
-    mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
-    writeFileSync(path.join(dir, name), text);
-  };
-  const body = paragraphs.map((p) => (p === "page" ? pageBreak : para(p[0], p[1]))).join("");
-  put("[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`);
-  put("_rels/.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`);
-  put("word/document.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${W}><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/></w:sectPr></w:body></w:document>`);
-  const out = path.join(dir, "out.docx");
-  execFileSync("zip", ["-q", "-X", "-r", out, "[Content_Types].xml", "_rels", "word"], { cwd: dir });
-  // Written the way another app saves: a new file put in place.
-  execFileSync("mv", [out, file]);
-}
+const { writeDocx } = require("./lib/docx.cjs");
 const documentXml = (file) => execFileSync("unzip", ["-p", file, "word/document.xml"], { encoding: "utf8" });
 const coreXml = (file) => execFileSync("unzip", ["-p", file, "docProps/core.xml"], { encoding: "utf8" });
 /** Pages of a PDF (Chromium's and the engine's write a `/Type /Page` dictionary each). */

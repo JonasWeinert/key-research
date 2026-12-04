@@ -1,0 +1,784 @@
+// End-to-end performance suite on a LARGE library of every source kind (10k / 25k / 50k sources):
+// cold and warm start, seeding through Key's own import paths, full-text indexing (throughput,
+// CPU share, RSS ceiling, UI latency while it runs), sync (mock Zotero through the Key Sync
+// plugin route, the .bib two-way sync, a linked folder with thousands of files changing),
+// opening each kind of source, the PDF reader (500-page scroll, zoom bursts, switching between
+// open PDFs, memory returning after closing), the library list (scroll, sort, filter at size),
+// keyword and hybrid search, the database view with many rows and relations, bulk metadata
+// lookup against OpenAlex fixtures, and idle afterwards (CPU and memory settle, no leak).
+// Every flow has a time budget (2–3× what an Apple-silicon Mac measures, as perf-budget.cjs)
+// and RSS / physical footprint per process (main, renderers, hosts, kernel, index workers).
+//
+//   node scripts/e2e-large-library.cjs [--size 10k|25k|50k] [--quick] [--out file.json] [--hosts dir] [--keep]
+//
+// --quick: fewer files (PDFs, linked files, .bib and Zotero items), shorter idle, fewer
+//   repeats; the library keeps its full source count.
+// --hosts dir: a folder with key-desktop-host, key-kernel-host, key-plugin-host (and
+//   key-office-host) to run, e.g. target/backend/release. Default: target/backend/release when
+//   it has them, else what the app finds itself (debug). KEY_*_EXECUTABLE still win.
+// Fixtures are generated once and cached (large-library-fixtures.cjs). Profiles, workspaces and
+// the working copies of the linked folder and .bib are temp folders; the user's library and
+// Zotero are never touched, and windows stay hidden (lib/launch.cjs test mode).
+// Writes JSON (measurements, budgets, pass/fail) and prints a table. Exit code 0 even when a
+// budget fails (it is a measurement run); --strict exits 1 on any failed budget.
+const { mkdtemp, mkdir, writeFile, readFile, cp, rm, appendFile, unlink } = require("node:fs/promises");
+const { existsSync, readFileSync } = require("node:fs");
+const path = require("node:path");
+const { tmpdir } = require("node:os");
+const { launch, close, processes, until, scrollProbe, delay, psTable, descendants, pdfReady, cpuOver } = require("./perf-lib.cjs");
+const { startMockZotero } = require("./mock-zotero-plugin.cjs");
+const { generate, seedLibrary, SIZES } = require("./large-library-fixtures.cjs");
+
+const argv = process.argv.slice(2);
+const flag = (name) => argv.includes(name);
+const opt = (name, fallback) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : fallback);
+const SIZE = opt("--size", "10k");
+const QUICK = flag("--quick");
+const N = SIZES[SIZE];
+if (!N) throw Error(`--size must be one of ${Object.keys(SIZES).join(", ")}`);
+const K = N / 10000; // 1, 2.5, 5
+const RUNS = QUICK ? 1 : 3;
+const IDLE_MS = (QUICK ? 0.5 : 5) * 60_000;
+const INDEX_TIMEOUT_MS = (QUICK ? 20 : 90) * 60_000;
+const REPO = path.resolve(__dirname, "../../../../..");
+const SLACK = Number(process.env.KEY_PERF_SLACK) || 1;
+
+// ── Hosts: the release build when there is one ──────────────────────────────────────────────
+function pickHosts() {
+  const dir = opt("--hosts", path.join(REPO, "target/backend/release"));
+  const used = {};
+  const set = (env, name) => {
+    const file = path.join(dir, name);
+    if (!process.env[env] && existsSync(file)) process.env[env] = file;
+    used[name] = process.env[env] ?? "default (debug)";
+  };
+  set("KEY_HOST_EXECUTABLE", "key-desktop-host");
+  set("KEY_KERNEL_EXECUTABLE", "key-kernel-host");
+  set("KEY_PLUGIN_HOST_EXECUTABLE", "key-plugin-host");
+  set("KEY_OFFICE_HOST_EXECUTABLE", "key-office-host");
+  return used;
+}
+
+// ── Budgets (2–3× an Apple-silicon Mac; time budgets × KEY_PERF_SLACK) ─────────────────────────
+// [metric, limit, "max" | "min", what]. Size-dependent ones scale with K (10k = 1).
+const t = (ms) => Math.round(ms * SLACK);
+const BUDGETS = [
+  ["start.cold.interactiveMs", t(3000), "max", "fresh profile to Home interactive"],
+  ["start.warm.interactiveMs", t(3000 + 400 * K), "max", "launch on the large library to Home interactive"],
+  ["start.warm.footprintMiB", 900 + 150 * K, "max", "total footprint at idle Home after a warm start"],
+  ["seed.recordsPerSec", 250 / SLACK, "min", "metadata sources created per second (store_create)"],
+  ["seed.pdfImportPerSec", 10 / SLACK, "min", "PDFs imported per second (store_import_files)"],
+  ["index.pagesPerSec", 15 / SLACK, "min", "PDF pages indexed per second"],
+  ["index.peakFootprintMiB", 2600 + 200 * K, "max", "peak total footprint while indexing"],
+  ["index.peakHostRssMiB", 1600, "max", "peak RSS of any one host process while indexing"],
+  ["index.avgCpuPct", 400, "max", "average CPU while indexing (% of one core, all processes)"],
+  ["index.ui.maxFrameGapMs", 120, "max", "longest frame in the shell while indexing (p95 of probes)"],
+  ["index.ui.listP95Ms", t(400), "max", "library page (store_sources) latency while indexing, p95"],
+  ["index.ui.searchP95Ms", t(800), "max", "keyword search latency while indexing, p95"],
+  ["library.openMs", t(1500 + 500 * K), "max", "open the library to first rows"],
+  ["library.scroll.p95FrameMs", 50, "max", "library scroll p95 frame"],
+  ["library.scroll.longTaskMs", 800, "max", "library scroll long tasks total"],
+  ["library.sortMs", t(1200 + 400 * K), "max", "sort by year (column header)"],
+  ["library.filterMs", t(1200 + 400 * K), "max", "kind filter chip"],
+  ["library.searchAfterLastKeyMs", t(1000 + 300 * K), "max", "type-to-search, first hits after the last key"],
+  ["library.store.sortP50Ms", t(250 * K + 150), "max", "store_sources sorted page, p50"],
+  ["library.store.filterP50Ms", t(250 * K + 150), "max", "store_sources filtered (tag / kind / collection), p50"],
+  ["search.keywordP50Ms", t(300 + 100 * K), "max", "store_search keyword, p50"],
+  ["search.hybridP50Ms", t(900 + 200 * K), "max", "store_search hybrid, p50"],
+  ["database.openMs", t(2000), "max", "open the database view to rows"],
+  ["database.scroll.p95FrameMs", 50, "max", "database view scroll p95 frame"],
+  ["database.windowP50Ms", t(200), "max", "store_database_window (100 rows) p50"],
+  ["open.maxMs", t(2500), "max", "slowest open among source kinds"],
+  ["pdf.openBigMs", t(3000), "max", "500-page PDF to first page"],
+  ["pdf.scroll.p95FrameMs", 50, "max", "500-page PDF fast scroll p95 frame"],
+  ["pdf.scroll.longTaskMs", 1500, "max", "500-page PDF fast scroll long tasks total"],
+  ["pdf.zoom.settleMs", t(2000), "max", "zoom burst (5 in, 5 out) until canvases settle"],
+  ["pdf.switchP50Ms", t(800), "max", "switching between open PDFs, p50"],
+  ["pdf.memoryAfterCloseRatio", 1.15, "max", "footprint after closing the PDFs / before opening them"],
+  ["sync.zotero.firstItemsPerSec", 40 / SLACK, "min", "first Zotero sync (plugin route), items per second"],
+  ["sync.zotero.deltaMs", t(5000), "max", "Zotero sync of a 5 % change"],
+  ["sync.bib.linkEntriesPerSec", 80 / SLACK, "min", ".bib link: entries per second"],
+  ["sync.bib.fileChangeMs", t(4000), "max", ".bib sync after the file changed"],
+  ["sync.bib.writeBackMs", t(4000), "max", ".bib sync writing Key's edits back"],
+  ["sync.folder.linkFilesPerSec", 100 / SLACK, "min", "linked folder: files per second on link"],
+  ["sync.folder.watchMs", t(5000), "max", "linked folder: a new file seen without a manual sync"],
+  ["sync.folder.rescanMs", t(5000 * K), "max", "linked folder: full rescan after bulk changes"],
+  ["lookup.perItemMs", t(150), "max", "bulk identify / lookup (OpenAlex fixtures), per item"],
+  ["idle.cpuPct", 3, "max", "CPU at idle after everything (all processes)"],
+  ["idle.rssGrowthPct", 15, "max", "footprint after closing everything vs before the flows"],
+];
+
+// ── Measuring helpers ────────────────────────────────────────────────────────────────────────
+const pct = (xs, p) => {
+  const v = xs.filter((x) => x != null).sort((a, b) => a - b);
+  return v.length ? v[Math.min(v.length - 1, Math.floor(v.length * p))] : null;
+};
+const ms = async (f) => {
+  const t0 = performance.now();
+  const value = await f();
+  return [Math.round(performance.now() - t0), value];
+};
+
+/** Resource sampler: footprint/RSS per process role and CPU per role, every `every` ms. */
+function monitor(app, mainPid, every = 3000) {
+  const samples = [];
+  let running = true;
+  let lastCpu = new Map(descendants(psTable(), mainPid).map((p) => [p.pid, p.cpuSec]));
+  let lastAt = Date.now();
+  const loop = (async () => {
+    while (running) {
+      await delay(every);
+      try {
+        const now = Date.now();
+        const tree = descendants(psTable(), mainPid);
+        const snap = await processes(app, mainPid);
+        const wall = (now - lastAt) / 1000;
+        const cpu = {};
+        for (const p of tree) {
+          const role = snap.processes.find((x) => x.pid === p.pid)?.role ?? "new";
+          cpu[role] = (cpu[role] ?? 0) + ((p.cpuSec - (lastCpu.get(p.pid) ?? p.cpuSec)) / wall) * 100;
+        }
+        lastCpu = new Map(tree.map((p) => [p.pid, p.cpuSec]));
+        lastAt = now;
+        samples.push({ at: now, totalFootprintMiB: snap.totalFootprintMiB, totalRssMiB: snap.totalRssMiB, cpu, processes: snap.processes.map(({ role, rssMiB, footprintMiB }) => ({ role, rssMiB, footprintMiB })) });
+      } catch {}
+    }
+  })();
+  return async () => {
+    running = false;
+    await loop;
+    const peak = {};
+    const cpuSum = {};
+    for (const s of samples) {
+      for (const p of s.processes) {
+        const e = (peak[p.role] ??= { rssMiB: 0, footprintMiB: 0 });
+        e.rssMiB = Math.max(e.rssMiB, p.rssMiB);
+        e.footprintMiB = Math.max(e.footprintMiB, p.footprintMiB ?? 0);
+      }
+      for (const [role, v] of Object.entries(s.cpu)) cpuSum[role] = (cpuSum[role] ?? 0) + v;
+    }
+    const avgCpu = Object.fromEntries(Object.entries(cpuSum).map(([k, v]) => [k, Math.round((v / Math.max(1, samples.length)) * 10) / 10]));
+    return {
+      samples: samples.length,
+      peakTotalFootprintMiB: Math.max(0, ...samples.map((s) => s.totalFootprintMiB)),
+      peakTotalRssMiB: Math.max(0, ...samples.map((s) => s.totalRssMiB)),
+      avgCpuPct: Math.round(Object.values(avgCpu).reduce((a, b) => a + b, 0) * 10) / 10,
+      avgCpuByRole: avgCpu,
+      peakByRole: peak,
+      timeline: samples.map((s) => ({ t: s.at - samples[0].at, footprintMiB: s.totalFootprintMiB, cpuPct: Math.round(Object.values(s.cpu).reduce((a, b) => a + b, 0)) })),
+    };
+  };
+}
+
+/** One UI latency probe in the shell: longest frame over 1 s, a library page, a keyword search. */
+async function uiProbe(shell, wsId) {
+  return shell.evaluate(async (id) => {
+    const frames = [];
+    let last = performance.now();
+    const end = last + 1000;
+    while (performance.now() < end) {
+      await new Promise(requestAnimationFrame);
+      const now = performance.now();
+      frames.push(now - last);
+      last = now;
+    }
+    let t = performance.now();
+    await window.key.invoke("store_sources", { offset: 0, limit: 100, sort: "title" }, id);
+    const listMs = performance.now() - t;
+    t = performance.now();
+    await window.key.invoke("store_search", { text: "income policy", mode: "keyword", limit: 30, passagesPerSource: 1, scope: "all", filters: [] }, id);
+    const searchMs = performance.now() - t;
+    return { maxFrameMs: Math.round(Math.max(...frames)), listMs: Math.round(listMs), searchMs: Math.round(searchMs) };
+  }, wsId);
+}
+
+/** Marks the largest scrollable element under `root` so scrollProbe can find it. */
+async function markScroller(page, root) {
+  return page.evaluate((root) => {
+    document.querySelectorAll("[data-e2e-scroller]").forEach((e) => e.removeAttribute("data-e2e-scroller"));
+    const scope = document.querySelector(root);
+    if (!scope) return null;
+    const all = [scope, ...scope.querySelectorAll("*")].filter((e) => e.scrollHeight > e.clientHeight + 200 && /(auto|scroll)/.test(getComputedStyle(e).overflowY) && e.checkVisibility?.() !== false);
+    all.sort((a, b) => b.scrollHeight - a.scrollHeight);
+    if (!all[0]) return null;
+    all[0].setAttribute("data-e2e-scroller", "");
+    return { scrollHeight: all[0].scrollHeight, className: String(all[0].className).slice(0, 80) };
+  }, root);
+}
+
+async function closeAllTabs(shell) {
+  const state = await shell.evaluate(() => window.key.tabs());
+  for (const tab of state.tabs) await shell.evaluate((id) => window.key.tabAction("close", { tabId: id }), tab.id).catch(() => {});
+  await shell.evaluate(() => window.key.tabAction("open-home")).catch(() => {});
+  await delay(500);
+}
+
+// ── The run ─────────────────────────────────────────────────────────────────────────────────
+(async () => {
+  const hosts = pickHosts();
+  const temp = await mkdtemp(path.join(tmpdir(), "key-e2e-large-"));
+  const out = opt("--out", path.join(temp, "e2e-large-library.json"));
+  const log = (s) => console.error(`[e2e ${((Date.now() - started) / 1000).toFixed(0)}s] ${s}`);
+  const started = Date.now();
+  const result = { suite: "e2e-large-library", date: new Date().toISOString(), size: SIZE, sources: N, quick: QUICK, hosts, temp, flows: {}, stages: {}, errors: {}, notes: [] };
+  const m = generate({ size: SIZE, quick: QUICK, log });
+  result.fixtures = { key: m.key, dir: m.dir, plan: m.plan, generateMs: m.generateMs };
+  log(`fixtures ready: ${m.dir}`);
+
+  // Working copies the run changes; the OpenAlex fixture folder starts empty (seeded sources
+  // never reach OpenAlex; the lookup flow fills it).
+  const work = path.join(temp, "files");
+  await mkdir(work, { recursive: true });
+  const openalex = path.join(temp, "openalex");
+  await mkdir(openalex);
+  const zoteroLibrary = JSON.parse(readFileSync(path.join(m.dir, m.zotero.file), "utf8"));
+  const zotero = await startMockZotero({ library: zoteroLibrary });
+  const env = { KEY_OPENALEX_FIXTURES: openalex, KEY_ZOTERO_PORT: String(zotero.port) };
+  const flow = async (name, f) => {
+    log(`▶ ${name}`);
+    const t0 = Date.now();
+    try {
+      result.flows[name] = { ...(await f()), wallMs: Date.now() - t0 };
+    } catch (e) {
+      result.errors[name] = String(e?.stack ?? e).split("\n").slice(0, 4).join(" | ");
+      result.flows[name] = { ...(result.flows[name] ?? {}), error: String(e?.message ?? e), wallMs: Date.now() - t0 };
+      log(`✗ ${name}: ${e?.message ?? e}`);
+    }
+  };
+  let app;
+  try {
+    // 1. Cold start on an empty profile.
+    await flow("coldStart", async () => {
+      const runs = [];
+      for (let i = 0; i < RUNS; i++) {
+        const dir = path.join(temp, `cold-${i}`);
+        const launched = await launch({ profile: path.join(dir, "profile"), workspaces: path.join(dir, "ws"), env });
+        runs.push(launched.timings);
+        await close(launched.app);
+      }
+      return { interactiveMs: pct(runs.map((r) => r.interactiveMs), 0.5), firstPaintMs: pct(runs.map((r) => r.firstPaintMs), 0.5), runs: runs.map(({ rendererScripts, ...r }) => r) };
+    });
+
+    // 2. The large library, seeded through Key's own commands.
+    const main = { profile: path.join(temp, "main/profile"), workspaces: path.join(temp, "main/ws"), env };
+    let launched = await launch(main);
+    app = launched.app;
+    let { shell, mainPid } = launched;
+    const [ws] = await shell.evaluate(() => window.key.workspaces());
+    const call = (command, args = {}) => shell.evaluate(({ command, args, id }) => window.key.invoke(command, args, id), { command, args, id: ws.id });
+    let seeded;
+    await flow("seed", async () => {
+      const stop = monitor(app, mainPid, 5000);
+      seeded = await seedLibrary(shell, ws.id, m, { log });
+      const resources = await stop();
+      const tm = seeded.timings;
+      const pdfCount = m.pdfs.length + m.bigPdfs.length + m.scans.length;
+      return {
+        timings: tm,
+        errors: seeded.errors,
+        recordsPerSec: Math.round((m.records.length / Math.max(1, tm.records)) * 1000),
+        pdfImportPerSec: Math.round((pdfCount / Math.max(1, tm.pdfImport)) * 1000 * 10) / 10,
+        counts: { records: m.records.length, duplicates: m.duplicates.length, lookupTargets: m.lookupTargets.length, snapshots: m.snapshots.length, videos: m.videos.length, notes: m.notes.length, canvases: m.canvases.length, pdfs: pdfCount, collections: m.collections, tags: m.tags, dbRows: m.dbRows },
+        resources: { peakTotalFootprintMiB: resources.peakTotalFootprintMiB, avgCpuPct: resources.avgCpuPct, peakByRole: resources.peakByRole },
+      };
+    });
+    const status = await call("store_status");
+    result.flows.seed.libraryCounts = status.counts;
+
+    // 3. Full-text indexing: resume and measure until the queue is empty.
+    await flow("indexing", async () => {
+      const pages = [...m.pdfs, ...m.bigPdfs, ...m.scans].reduce((s, x) => s + x.pages, 0);
+      const before = await processes(app, mainPid);
+      const stop = monitor(app, mainPid, 3000);
+      const t0 = Date.now();
+      await call("store_index_control", { action: "resume" });
+      const probes = [];
+      const pdfIds = (seeded?.pdfSources ?? []).map((x) => x?.id).filter(Boolean);
+      let s;
+      let left = null;
+      let quietSince = null;
+      for (;;) {
+        probes.push(await uiProbe(shell, ws.id).catch(() => null));
+        s = await call("store_status");
+        // The imported PDFs themselves: done once none is waiting or being read.
+        const items = (await call("store_sources", { ids: pdfIds, limit: pdfIds.length, scope: "all" }))?.items ?? [];
+        left = items.filter((x) => /index|pend|queue|process/i.test(String(x.indexStatus ?? ""))).length;
+        const pending = left;
+        if (!pending) quietSince ??= Date.now();
+        else quietSince = null;
+        if (quietSince && Date.now() - quietSince > 4000) break;
+        if (Date.now() - t0 > INDEX_TIMEOUT_MS) {
+          result.notes.push(`indexing did not finish within ${INDEX_TIMEOUT_MS / 60000} min`);
+          break;
+        }
+        await delay(2000);
+      }
+      const indexMs = (quietSince ?? Date.now()) - t0;
+      const resources = await stop();
+      const p = probes.filter(Boolean);
+      const hostPeak = Math.max(0, ...Object.entries(resources.peakByRole).filter(([r]) => r.startsWith("native:")).map(([, v]) => v.rssMiB));
+      return {
+        indexMs,
+        pages,
+        pagesPerSec: Math.round((pages / Math.max(1, indexMs)) * 1000 * 10) / 10,
+        finalCounts: s?.counts,
+        pdfsLeft: left,
+        pdfStatuses: ((await call("store_sources", { ids: pdfIds, limit: pdfIds.length, scope: "all" }))?.items ?? []).reduce((o, x) => ((o[x.indexStatus ?? "none"] = (o[x.indexStatus ?? "none"] ?? 0) + 1), o), {}),
+        vectors: s?.vectors,
+        model: s?.model ?? null,
+        peakFootprintMiB: resources.peakTotalFootprintMiB,
+        peakHostRssMiB: hostPeak,
+        avgCpuPct: resources.avgCpuPct,
+        avgCpuByRole: resources.avgCpuByRole,
+        peakByRole: resources.peakByRole,
+        footprintBeforeMiB: before.totalFootprintMiB,
+        timeline: resources.timeline,
+        ui: { probes: p.length, maxFrameGapMs: pct(p.map((x) => x.maxFrameMs), 0.95), listP95Ms: pct(p.map((x) => x.listMs), 0.95), searchP95Ms: pct(p.map((x) => x.searchMs), 0.95), listP50Ms: pct(p.map((x) => x.listMs), 0.5), searchP50Ms: pct(p.map((x) => x.searchMs), 0.5) },
+      };
+    });
+    await close(app);
+
+    // 4. Warm start on the large library.
+    await flow("warmStart", async () => {
+      const runs = [];
+      for (let i = 0; i < RUNS; i++) {
+        launched = await launch(main);
+        runs.push(launched.timings);
+        if (i < RUNS - 1) await close(launched.app);
+      }
+      ({ app, shell, mainPid } = launched);
+      await delay(8000);
+      const idle = await processes(app, mainPid);
+      result.stages.warmIdleHome = idle;
+      return { interactiveMs: pct(runs.map((r) => r.interactiveMs), 0.5), firstPaintMs: pct(runs.map((r) => r.firstPaintMs), 0.5), mainMarks: runs[0].mainMarks, footprintMiB: idle.totalFootprintMiB, rssMiB: idle.totalRssMiB };
+    });
+    const baseline = await processes(app, mainPid);
+    result.stages.beforeFlows = baseline;
+
+    // 5. Library list at size: open, scroll, sort, filter, type-to-search; the store calls behind them.
+    await flow("library", async () => {
+      const r = {};
+      await shell.evaluate(() => window.key.tabAction("open-home"));
+      let t0 = Date.now();
+      await shell.evaluate((id) => window.key.tabAction("open-content", { section: "sources", workspaceId: id }), ws.id);
+      r.openMs = await until(shell, () => document.querySelectorAll(".kx-row").length > 5, null, t0);
+      await delay(1000);
+      r.scroll = await scrollProbe(shell, ".kx-list", { steps: 240, stepPx: 600 });
+      await shell.evaluate(() => (document.querySelector(".kx-list").scrollTop = 0));
+      const firstRow = () => shell.evaluate(() => document.querySelector(".kx-row")?.textContent ?? "");
+      // UI steps: one failing (a control renamed or covered) is noted, the rest still run.
+      const step = async (name, f) => {
+        try {
+          await f();
+        } catch (e) {
+          result.notes.push(`library ${name}: ${String(e.message ?? e).split("\n")[0].slice(0, 160)}`);
+        }
+      };
+      // Sort by year: the table's Year header.
+      await step("sort", async () => {
+      const before = await firstRow();
+      // The toolbar's Sort menu (the default List layout has no column headers).
+      await shell.locator('.kx-library-main button[aria-label="Sort"]').first().click({ timeout: 5000 });
+      const year = shell.locator('[role^="menuitem"], [role="option"]', { hasText: /^Year/ }).first();
+      await year.waitFor({ timeout: 5000 });
+      t0 = Date.now();
+      await year.click({ timeout: 5000 });
+      r.sortMs = await until(shell, (b) => (document.querySelector(".kx-row")?.textContent ?? "") !== b, before, t0, 30000).catch(() => null);
+      await shell.keyboard.press("Escape");
+      });
+      await step("filter", async () => {
+      // Filter: the Video kind chip, then off again.
+      const chip = shell.locator(".kx-library-main button.kui-chip", { hasText: /^Video/ }).first();
+      if (await chip.count()) {
+        const b2 = await firstRow();
+        t0 = Date.now();
+        await chip.click({ timeout: 5000 });
+        r.filterMs = await until(shell, (b) => (document.querySelector(".kx-row")?.textContent ?? "") !== b, b2, t0, 30000).catch(() => null);
+        await chip.click({ timeout: 5000 });
+        await delay(800);
+      } else result.notes.push("library: no Video kind chip to filter with");
+      });
+      await step("type-to-search", async () => {
+      // Type to search, as bench-electron does.
+      const input = shell.locator(".kx-library-main .kx-search-input").first();
+      await input.click({ timeout: 5000 });
+      await input.fill("");
+      t0 = Date.now();
+      await shell.keyboard.type("moraine", { delay: 30 });
+      r.typeToSearchMs = await until(shell, () => document.querySelectorAll("[data-hit]").length > 0, null, t0, 30000).catch(() => null);
+      r.searchAfterLastKeyMs = r.typeToSearchMs == null ? null : r.typeToSearchMs - 6 * 30;
+      await input.fill("");
+      await shell.keyboard.press("Escape");
+      });
+      // The store behind it, five runs each.
+      const runs = async (args, n = 5) => {
+        const xs = [];
+        for (let i = 0; i < n; i++) xs.push((await ms(() => call("store_sources", args)))[0]);
+        return pct(xs, 0.5);
+      };
+      const tag = "income 2";
+      const sorts = [await runs({ sort: "year", descending: true, limit: 100 }), await runs({ sort: "creator", limit: 100 }), await runs({ sorts: [{ field: "container" }, { field: "year", descending: true }], limit: 100 })];
+      const filters = [await runs({ tag, limit: 100 }), await runs({ kind: "video", limit: 100 }), await runs({ collectionId: seeded?.collectionIds?.[0], limit: 100 }), await runs({ yearFrom: 2000, yearTo: 2010, limit: 100 })];
+      r.store = { sortP50Ms: Math.max(...sorts), filterP50Ms: Math.max(...filters), sorts, filters, pageDeepMs: await runs({ offset: Math.floor(N * 0.9), limit: 100 }), facetsMs: (await ms(() => call("store_facets", {})))[0], tagIndexMs: (await ms(() => call("store_tag_index", {})))[0] };
+      return r;
+    });
+
+    // 6. Search: keyword and hybrid.
+    await flow("search", async () => {
+      const queries = ["income inequality", "moraine glacier", "klbdoc5p1", "randomised trial outcome", "coastal fisheries policy"];
+      const run = async (mode) => {
+        const xs = [];
+        const hits = [];
+        for (const q of queries) {
+          const [took, res] = await ms(() => call("store_search", { text: q, mode, limit: 60, passagesPerSource: 3, scope: "all", filters: [] }));
+          xs.push(took);
+          hits.push(Array.isArray(res) ? res.length : (res?.hits?.length ?? res?.results?.length ?? null));
+        }
+        return { p50: pct(xs, 0.5), max: Math.max(...xs), all: xs, hits };
+      };
+      const keyword = await run("keyword");
+      const hybrid = await run("hybrid").catch((e) => ({ error: String(e) }));
+      const s = await call("store_status");
+      if (!s.vectors) result.notes.push("search: no vectors (the embedding model is not on this profile), so hybrid ran without its semantic half");
+      return { keywordP50Ms: keyword.p50, hybridP50Ms: hybrid.p50 ?? null, keyword, hybrid, vectors: s.vectors ?? 0 };
+    });
+
+    // 7. The database view at many rows.
+    await flow("database", async () => {
+      const db = seeded?.databases?.papers;
+      if (!db) throw Error("no database was seeded");
+      const t0 = Date.now();
+      await shell.evaluate(({ id, db }) => window.key.tabAction("open-content", { section: "record", workspaceId: id, record: { id: db } }), { id: ws.id, db });
+      const openMs = await until(shell, () => document.querySelectorAll("section.key-user-database .kx-db-cell, section.key-user-database .key-db-row-open").length > 10, null, t0, 60000);
+      await delay(800);
+      const scroller = await markScroller(shell, "section.key-user-database");
+      const scroll = scroller ? await scrollProbe(shell, "[data-e2e-scroller]", { steps: 200, stepPx: 500 }) : { error: "no scroller" };
+      const xs = [];
+      for (const offset of [0, Math.floor(m.dbRows.papers / 2), m.dbRows.papers - 100]) xs.push((await ms(() => call("store_database_window", { databaseId: db, view: {}, offset, limit: 100 })))[0]);
+      const sorted = (await ms(() => call("store_database_window", { databaseId: db, view: { sorts: [{ column: "year", descending: true }] }, offset: 0, limit: 100 }).catch((e) => ({ error: String(e) }))))[0];
+      await closeAllTabs(shell);
+      return { openMs, scroller, scroll, windowP50Ms: pct(xs, 0.5), windowMs: xs, sortedWindowMs: sorted, rows: m.dbRows };
+    });
+
+    // 8. Opening a source of each kind.
+    await flow("openKinds", async () => {
+      const page = async (args) => (await call("store_sources", { limit: 1, ...args }))?.items?.[0];
+      const sourcePage = async (s) => {
+        const t0 = Date.now();
+        await shell.evaluate(({ id, s }) => window.key.tabAction("open-source-page", { workspaceId: id, sourceId: s.id, title: s.title, read: false }), { id: ws.id, s });
+        return until(shell, () => [...document.querySelectorAll(".kx-source-page .kx-source-page-title")].some((e) => e.checkVisibility()), null, t0, 30000);
+      };
+      const opened = {};
+      const tryOpen = async (name, f) => {
+        try {
+          opened[name] = await f();
+        } catch (e) {
+          opened[name] = null;
+          result.notes.push(`open ${name}: ${String(e.message ?? e).slice(0, 160)}`);
+        }
+        await closeAllTabs(shell);
+      };
+      for (const [name, args] of [
+        ["article", { kind: "reference", itemType: "article" }],
+        ["book", { kind: "reference", itemType: "book" }],
+        ["chapter", { kind: "reference", itemType: "chapter" }],
+        ["dataset", { kind: "reference", itemType: "dataset" }],
+        ["software", { kind: "reference", itemType: "software" }],
+        ["video", { kind: "video" }],
+      ])
+        await tryOpen(name, async () => {
+          const s = await page(args);
+          if (!s) throw Error(`no ${name} source`);
+          return sourcePage(s);
+        });
+      await tryOpen("webSnapshot", async () => {
+        const id = (seeded?.snapshotIds ?? []).find((x) => typeof x === "string");
+        const s = id && (await call("store_source", { id }));
+        if (!s) throw Error("no saved web page");
+        return sourcePage(s);
+      });
+      await tryOpen("note", async () => {
+        const id = seeded.noteIds.find((x) => typeof x === "string");
+        const t0 = Date.now();
+        await shell.evaluate(({ w, id }) => window.key.tabAction("open-content", { section: "note", workspaceId: w, noteId: id, title: "Note" }), { w: ws.id, id });
+        return until(shell, () => [...document.querySelectorAll(".ProseMirror")].some((e) => e.checkVisibility()), null, t0, 30000);
+      });
+      await tryOpen("canvas", async () => {
+        const id = seeded.canvasIds.find((x) => typeof x === "string");
+        const t0 = Date.now();
+        await shell.evaluate(({ w, id }) => window.key.tabAction("open-content", { section: "canvas", workspaceId: w, canvasId: id, title: "Canvas" }), { w: ws.id, id });
+        return until(shell, () => [...document.querySelectorAll(".kx-canvas")].some((e) => e.checkVisibility()), null, t0, 30000);
+      });
+      // Word and PowerPoint files from the linked folder (linked in the sync flow; here from the cache copy).
+      const docx = m.linked.files.find((f) => f.endsWith(".docx"));
+      const pptx = m.linked.files.find((f) => f.endsWith(".pptx"));
+      for (const [name, file, probe] of [["docx", docx, "__keyDocx"], ["pptx", pptx, "__keyDeck"]])
+        if (file)
+          await tryOpen(name, async () => {
+            const target = path.join(work, "open", path.basename(file));
+            await mkdir(path.dirname(target), { recursive: true });
+            await cp(path.join(m.dir, m.linked.dir, file), target);
+            const before = await shell.evaluate((k) => Object.keys(window[k] ?? {}).length, probe);
+            const t0 = Date.now();
+            await shell.evaluate(({ p, w }) => window.key.tabAction("open-document", { path: p, workspaceId: w }), { p: target, w: ws.id });
+            return until(shell, ({ k, n }) => Object.keys(window[k] ?? {}).length > n, { k: probe, n: before }, t0, 45000);
+          });
+      const times = Object.values(opened).filter((x) => x != null);
+      return { maxMs: times.length ? Math.max(...times) : null, ...opened };
+    });
+
+    // 9. The PDF reader: a 500-page PDF, zoom bursts, switching between open PDFs, memory back after closing.
+    await flow("pdf", async () => {
+      const r = {};
+      // store_import_files answers {id, hash, title}, the title from the file name.
+      const pdfSources = (seeded?.pdfSources ?? []).filter((s) => s && s.id && (s.fileHash ?? s.hash)).map((s) => ({ ...s, fileHash: s.fileHash ?? s.hash }));
+      const big = pdfSources.find((s) => /book[ -]500p|monograph of 500/.test(s.title ?? ""));
+      const bySource = async (s) => {
+        const t0 = Date.now();
+        await shell.evaluate(({ w, s }) => window.key.tabAction("open-source-page", { workspaceId: w, sourceId: s.id, title: s.title, read: true, pdf: { documentHash: s.fileHash, documentId: s.fileHash, title: s.title, workspaceId: w } }), { w: ws.id, s });
+        return pdfReady(app, s.fileHash, t0);
+      };
+      await closeAllTabs(shell);
+      await delay(3000);
+      const before = await processes(app, mainPid);
+      r.footprintBeforeMiB = before.totalFootprintMiB;
+      if (!big) throw Error(`the 500-page PDF was not imported (${pdfSources.length} PDF sources)`);
+      const reader = await bySource(big);
+      r.openBigMs = reader.ms;
+      await delay(1500);
+      r.scroll = await scrollProbe(reader.page, ".pdfjs-scroll", { steps: 300, stepPx: 1500 });
+      // Zoom bursts: five in, five out, as fast as clicks go; then until every visible canvas has drawn.
+      const zoomIn = reader.page.getByRole("button", { name: "Zoom in", exact: true });
+      const zoomOut = reader.page.getByRole("button", { name: "Zoom out", exact: true });
+      if (await zoomIn.count()) {
+        const t0 = Date.now();
+        for (let i = 0; i < 5; i++) await zoomIn.click();
+        for (let i = 0; i < 5; i++) await zoomOut.click();
+        r.zoom = { settleMs: await until(reader.page, () => [...document.querySelectorAll("canvas")].filter((c) => c.checkVisibility()).every((c) => c.width > 0), null, t0, 20000) };
+        r.zoom.after = await scrollProbe(reader.page, ".pdfjs-scroll", { steps: 60, stepPx: 600 });
+      } else result.notes.push("pdf: no Zoom in button in the reader");
+      // Switch between 8 open PDFs.
+      const others = pdfSources.filter((s) => s !== big && !/^scan/.test(s.title ?? "")).slice(0, 7);
+      for (const s of others) await bySource(s).catch(() => null);
+      r.footprintOpenMiB = (await processes(app, mainPid)).totalFootprintMiB;
+      const state = await shell.evaluate(() => window.key.tabs());
+      const switches = [];
+      for (let round = 0; round < 3; round++)
+        for (const tab of state.tabs) {
+          if (tab.id === (await shell.evaluate(() => window.key.tabs())).activeTabId) continue;
+          const t0 = Date.now();
+          await shell.evaluate((id) => window.key.tabAction("activate", { tabId: id }), tab.id);
+          switches.push(await until(shell, (id) => document.querySelector(`[data-tab-id="${id}"][aria-selected="true"]`), tab.id, t0, 5000).catch(() => null));
+        }
+      r.switchP50Ms = pct(switches, 0.5);
+      r.switchP95Ms = pct(switches, 0.95);
+      r.stageOpen = await processes(app, mainPid);
+      await closeAllTabs(shell);
+      await delay(8000);
+      const after = await processes(app, mainPid);
+      r.footprintAfterMiB = after.totalFootprintMiB;
+      r.memoryAfterCloseRatio = Math.round((after.totalFootprintMiB / before.totalFootprintMiB) * 100) / 100;
+      result.stages.pdfsOpen = r.stageOpen;
+      delete r.stageOpen;
+      result.stages.afterPdfClose = after;
+      return r;
+    });
+
+    // 10. Sync: Zotero (plugin route), the .bib file both ways, a linked folder changing.
+    await flow("syncZotero", async () => {
+      const r = {};
+      await call("store_zotero_plugin_configure", { token: zotero.token, port: zotero.port, libraryID: 1, options: {} });
+      const before = (await call("store_sources", { limit: 0 })).total;
+      let [took, outcome] = await ms(() => call("store_zotero_plugin_sync", { force: true }));
+      r.firstMs = took;
+      r.first = outcome?.report ?? outcome;
+      const added = (await call("store_sources", { limit: 0 })).total - before;
+      r.added = added;
+      r.firstItemsPerSec = Math.round((m.zotero.items / Math.max(1, took)) * 1000);
+      // A 5 % change: edits, new items, deletions.
+      const items = zoteroLibrary.items;
+      const n = Math.max(5, Math.round(items.length * 0.05));
+      for (let i = 0; i < n; i++) zotero.edit(items[(i * 17) % items.length].key, (x) => (x.fields.title = `${x.fields.title} (edited)`));
+      for (let i = 0; i < Math.ceil(n / 3); i++) zotero.put({ key: `ZNEW${String(i).padStart(4, "0")}`, itemType: "journalArticle", fields: { title: `New Zotero paper ${i}` }, collections: [] });
+      for (let i = 0; i < Math.ceil(n / 5); i++) zotero.erase(items[items.length - 1 - i].key);
+      [took, outcome] = await ms(() => call("store_zotero_plugin_sync", { force: true }));
+      r.deltaMs = took;
+      r.delta = outcome?.report ?? outcome;
+      [took] = await ms(() => call("store_zotero_plugin_sync", { force: true }));
+      r.noChangeMs = took;
+      result.notes.push("sync: Zotero Web API route skipped: wave/refsync-closeout has not landed a Web API sync (no store_zotero_web_* commands at this commit)");
+      return r;
+    });
+
+    await flow("syncBib", async () => {
+      const r = {};
+      const file = path.join(work, "library.bib");
+      await cp(path.join(m.dir, m.bib.file), file);
+      let [took, link] = await ms(() => call("store_bib_link", { path: file, collectionId: null }));
+      r.linkMs = took;
+      r.linkReport = link?.report ?? null;
+      r.linkEntriesPerSec = Math.round((m.bib.keys.length / Math.max(1, took)) * 1000);
+      const id = link?.id;
+      // The file changes elsewhere: 5 % of titles edited, 100 entries appended.
+      let text = await readFile(file, "utf8");
+      let edited = 0;
+      text = text.replace(/title = \{([^}]*)\}/g, (all, title) => (edited++ % 20 === 0 ? `title = {${title} revised}` : all));
+      for (let i = 0; i < 100; i++) text += `@article{klbnew${i},\n  title = {Appended entry ${i}},\n  author = {Appended, A.},\n  year = {2026}\n}\n\n`;
+      await writeFile(file, text);
+      [took, link] = await ms(() => call("store_bib_sync", { id, force: true }));
+      r.fileChangeMs = took;
+      r.fileChangeReport = link?.links?.[0]?.report ?? null;
+      // Key's edits go back to the file.
+      const latest = (await call("store_sources", { sort: "added", descending: true, limit: 50 })).items ?? [];
+      for (const s of latest) await call("store_update", { id: s.id, patch: { title: `${s.title} (edited in Key)` }, byHand: true });
+      [took, link] = await ms(() => call("store_bib_sync", { id, force: true }));
+      r.writeBackMs = took;
+      r.writeBackReport = link?.links?.[0]?.report ?? null;
+      r.writtenToFile = (await readFile(file, "utf8")).split("(edited in Key)").length - 1;
+      return r;
+    });
+
+    await flow("syncFolder", async () => {
+      const r = {};
+      const dir = path.join(work, "linked");
+      await cp(path.join(m.dir, m.linked.dir), dir, { recursive: true });
+      let [took, folder] = await ms(() => call("store_linked_link", { path: dir }));
+      r.linkMs = took;
+      r.files = m.linked.files.length;
+      r.linkFilesPerSec = Math.round((m.linked.files.length / Math.max(1, took)) * 1000);
+      // A new file, found by the folder watcher with no manual sync.
+      const probe = "projects/watch-probe.md";
+      let t0 = Date.now();
+      await writeFile(path.join(dir, probe), "# Watch probe\n\nklbwatch\n");
+      r.watchMs = await (async () => {
+        for (;;) {
+          const found = await call("store_linked_file_at", { folderId: folder.id, path: probe }).catch(() => null);
+          if (found) return Date.now() - t0;
+          if (Date.now() - t0 > 30000) return null;
+          await delay(100);
+        }
+      })();
+      if (r.watchMs == null) result.notes.push("folder: the watcher did not report a new file within 30 s");
+      // Bulk changes: 10 % edited, 5 % added, 2 % deleted; then a full rescan.
+      const files = m.linked.files.filter((f) => /\.(md|txt)$/.test(f));
+      const nEdit = Math.round(files.length * 0.1);
+      for (let i = 0; i < nEdit; i++) await appendFile(path.join(dir, files[(i * 13) % files.length]), `\nEdited klbedit${i}\n`);
+      for (let i = 0; i < Math.round(files.length * 0.05); i++) await writeFile(path.join(dir, `projects/added-${i}.md`), `# Added ${i}\n\nklbadded${i}\n`);
+      for (let i = 0; i < Math.round(files.length * 0.02); i++) await unlink(path.join(dir, files[files.length - 1 - i])).catch(() => {});
+      t0 = Date.now();
+      // Watcher catching up with the bulk change (last added file seen), then the full rescan.
+      const last = `projects/added-${Math.round(files.length * 0.05) - 1}.md`;
+      for (;;) {
+        if (await call("store_linked_file_at", { folderId: folder.id, path: last }).catch(() => null)) break;
+        if (Date.now() - t0 > 60000) break;
+        await delay(200);
+      }
+      r.watchBulkMs = Date.now() - t0;
+      [took, folder] = await ms(() => call("store_linked_sync", { id: folder.id }));
+      r.rescanMs = took;
+      r.rescanReport = folder;
+      return r;
+    });
+
+    // 11. Bulk identify / lookup against OpenAlex fixtures.
+    await flow("lookup", async () => {
+      await cp(path.join(m.dir, m.openalex.file), path.join(openalex, "works-batch.json"));
+      const ids = (seeded?.lookupIds ?? []).filter((x) => typeof x === "string");
+      const stop = monitor(app, mainPid, 3000);
+      const t0 = Date.now();
+      for (let i = 0; i < ids.length; i += 50) await call("store_enrich", { ids: ids.slice(i, i + 50) }).catch((e) => result.notes.push(`lookup: ${String(e).slice(0, 120)}`));
+      const callMs = Date.now() - t0;
+      // Until every target is looked up (or 5 min).
+      let done = 0;
+      for (;;) {
+        const page = await call("store_sources", { ids, limit: ids.length });
+        done = (page.items ?? []).filter((s) => /^(done|not_found|failed|error)$/.test(String(s.enrichStatus))).length;
+        if (done >= ids.length || Date.now() - t0 > (QUICK ? 180000 : 600000)) break;
+        await delay(1000);
+      }
+      const totalMs = Date.now() - t0;
+      const sample = (await call("store_sources", { ids: ids.slice(0, 3), limit: 3 })).items?.map((s) => ({ title: s.title, enrichStatus: s.enrichStatus, year: s.year }));
+      const resources = await stop();
+      if (done < ids.length) result.notes.push(`lookup: ${done} of ${ids.length} looked up when the wait ended`);
+      return { items: ids.length, callMs, totalMs, done, perItemMs: done ? Math.round(totalMs / done) : null, sample, avgCpuPct: resources.avgCpuPct, peakTotalFootprintMiB: resources.peakTotalFootprintMiB };
+    });
+
+    // 12. Idle afterwards: everything closed, CPU and memory settle.
+    await flow("idle", async () => {
+      await closeAllTabs(shell);
+      log(`idling ${IDLE_MS / 1000}s`);
+      await delay(IDLE_MS);
+      const cpu = await cpuOver(app, mainPid, QUICK ? 15000 : 30000);
+      const after = await processes(app, mainPid);
+      result.stages.afterIdle = after;
+      const growth = Math.round(((after.totalFootprintMiB - baseline.totalFootprintMiB) / baseline.totalFootprintMiB) * 1000) / 10;
+      const perRole = after.processes.map((p) => {
+        const b = baseline.processes.find((x) => x.role === p.role);
+        return { role: p.role, beforeMiB: b?.footprintMiB ?? null, afterMiB: p.footprintMiB };
+      });
+      return { cpuPct: cpu.totalPct, cpuBy: cpu.processes, footprintBeforeMiB: baseline.totalFootprintMiB, footprintAfterMiB: after.totalFootprintMiB, rssGrowthPct: growth, perRole };
+    });
+    await close(app);
+    app = null;
+  } finally {
+    if (app) await close(app);
+    await zotero.close().catch(() => {});
+  }
+
+  // Budgets.
+  const get = (key) => key.split(".").reduce((o, k) => (o == null ? o : o[k]), {
+    start: { cold: result.flows.coldStart, warm: result.flows.warmStart },
+    seed: result.flows.seed,
+    index: result.flows.indexing,
+    library: result.flows.library,
+    search: result.flows.search,
+    database: result.flows.database,
+    open: result.flows.openKinds,
+    pdf: result.flows.pdf,
+    sync: { zotero: result.flows.syncZotero, bib: result.flows.syncBib, folder: result.flows.syncFolder },
+    lookup: result.flows.lookup,
+    idle: result.flows.idle,
+  });
+  result.budgets = BUDGETS.map(([metric, limit, kind, what]) => {
+    const value = get(metric);
+    const pass = value == null ? null : kind === "max" ? value <= limit : value >= limit;
+    return { metric, value: value ?? null, limit, kind, pass, what };
+  });
+  result.summary = { pass: result.budgets.filter((b) => b.pass === true).length, fail: result.budgets.filter((b) => b.pass === false).length, missing: result.budgets.filter((b) => b.pass === null).length, wallMs: Date.now() - started };
+  await mkdir(path.dirname(path.resolve(out)), { recursive: true });
+  await writeFile(out, JSON.stringify(result, null, 2));
+  console.log(table(result));
+  console.log(`\nJSON: ${path.resolve(out)}`);
+  if (!flag("--keep")) await rm(path.join(temp, "main"), { recursive: true, force: true }).catch(() => {});
+  if (flag("--strict") && result.summary.fail) process.exit(1);
+})().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});
+
+function table(r) {
+  const lines = [];
+  const row = (k, v) => lines.push(`${String(k).padEnd(34)} ${v}`);
+  lines.push(`Key large-library e2e — ${r.sources.toLocaleString()} sources (${r.size}${r.quick ? ", quick" : ""}) ${r.date}`);
+  lines.push(`hosts: ${Object.values(r.hosts).map((h) => (h.includes("/") ? path.relative(REPO, h) : h)).join(", ")}`);
+  lines.push("— budgets —");
+  lines.push(`${"metric".padEnd(34)} ${"value".padStart(10)} ${"limit".padStart(10)}  result`);
+  for (const b of r.budgets) lines.push(`${b.metric.padEnd(34)} ${String(b.value ?? "—").padStart(10)} ${`${b.kind === "max" ? "≤" : "≥"}${b.limit}`.padStart(10)}  ${b.pass == null ? "n/a" : b.pass ? "pass" : "FAIL"}`);
+  lines.push("— memory (MiB footprint / RSS) —");
+  for (const [name, s] of Object.entries(r.stages)) {
+    row(name, `${s.totalFootprintMiB} / ${s.totalRssMiB}`);
+    for (const p of s.processes) row(`   ${p.role}`, `${p.footprintMiB} / ${p.rssMiB}`);
+  }
+  const ix = r.flows.indexing;
+  if (ix && !ix.error) {
+    lines.push("— indexing —");
+    row("pages / time", `${ix.pages} pages in ${ix.indexMs} ms (${ix.pagesPerSec}/s)`);
+    row("avg CPU by role", Object.entries(ix.avgCpuByRole).map(([k, v]) => `${k} ${v}%`).join(", "));
+    row("peak by role (RSS MiB)", Object.entries(ix.peakByRole).map(([k, v]) => `${k} ${v.rssMiB}`).join(", "));
+  }
+  lines.push("— errors and notes —");
+  for (const [k, v] of Object.entries(r.errors)) row(`error ${k}`, v);
+  for (const n of r.notes) row("note", n);
+  lines.push(`${r.summary.pass} pass, ${r.summary.fail} fail, ${r.summary.missing} not measured; ${Math.round(r.summary.wallMs / 1000)} s`);
+  return lines.join("\n");
+}
