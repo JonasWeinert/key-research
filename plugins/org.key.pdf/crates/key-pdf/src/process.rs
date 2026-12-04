@@ -1,5 +1,5 @@
 //! Supervised interactive PDFium process. Only this child owns native handles.
-use crate::engine::{Reply, Request, run_pdfium_owner};
+use crate::engine::{Reply, Request, RequestQueue, run_pdfium_owner};
 use key_pdf_runtime::CancellationSource;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, VecDeque};
@@ -83,14 +83,36 @@ fn receive(
         .map_err(|e| format!("Interactive PDF response timed out or disconnected: {e}"))?
 }
 
-pub(crate) fn run_bridge(receiver: impl IntoIterator<Item = Request>, input: ProcessInput) {
-    let mut child = None;
+/// How long the helper process stays with no request and no document open: then it exits, and
+/// the next request starts it again (PDFium's heap and caches go back with it).
+const IDLE_EXIT: Duration = Duration::from_secs(60);
+/// The same with documents open (a reader left alone): they reopen from their paths on demand.
+const IDLE_EXIT_OPEN: Duration = Duration::from_secs(300);
+
+pub(crate) fn run_bridge(queue: &RequestQueue, input: ProcessInput) {
+    let mut child: Option<std::process::Child> = None;
     let mut output = None;
     // File paths are sufficient to recover handles after a native crash.
     let mut sources: HashMap<String, PathBuf> = HashMap::new();
     let mut temporary = HashMap::new();
     let mut resident = VecDeque::<String>::new();
-    for mut request in receiver {
+    loop {
+        // While the helper runs, a quiet spell ends it; without one, wait as long as it takes.
+        let wait = child.is_some().then(|| if sources.is_empty() { IDLE_EXIT } else { IDLE_EXIT_OPEN });
+        let mut request = match queue.pop_within(wait) {
+            Ok(Some(request)) => request,
+            Ok(None) => break,
+            Err(_) => {
+                input.lock().unwrap_or_else(|e| e.into_inner()).take();
+                if let Some(mut process) = child.take() {
+                    let _ = process.kill();
+                    let _ = process.wait();
+                }
+                output = None;
+                resident.clear();
+                continue;
+            }
+        };
         let reply = request.reply_mut().clone();
         if let Request::Render { cancellation, .. } = &request {
             if cancellation.is_cancelled() {
