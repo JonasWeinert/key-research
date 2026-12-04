@@ -1,0 +1,1239 @@
+{
+  "status": "captured; visual review pending",
+  "builtAt": "2026-12-04T18:05:47.929Z",
+  "shots": [
+    {
+      "surface": "web-reader",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/web-reader-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "web-reader",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/web-reader-dark.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "image-viewer",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/image-viewer-light.png",
+      "width": 606,
+      "height": 880
+    },
+    {
+      "surface": "image-viewer",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/image-viewer-dark.png",
+      "width": 606,
+      "height": 880
+    },
+    {
+      "surface": "video-player",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/video-player-light.png",
+      "width": 606,
+      "height": 960
+    },
+    {
+      "surface": "video-player",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/video-player-dark.png",
+      "width": 606,
+      "height": 960
+    },
+    {
+      "surface": "media-annotations",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/media-annotations-light.png",
+      "width": 604,
+      "height": 334
+    },
+    {
+      "surface": "media-annotations",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/media-annotations-dark.png",
+      "width": 604,
+      "height": 334
+    },
+    {
+      "surface": "file-typescript",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/file-typescript-light.png",
+      "width": 1200,
+      "height": 960
+    },
+    {
+      "surface": "file-typescript",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/file-typescript-dark.png",
+      "width": 1200,
+      "height": 960
+    },
+    {
+      "surface": "file-python",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/file-python-light.png",
+      "width": 1200,
+      "height": 1477
+    },
+    {
+      "surface": "file-python",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/file-python-dark.png",
+      "width": 1200,
+      "height": 1477
+    },
+    {
+      "surface": "file-r",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/file-r-light.png",
+      "width": 1200,
+      "height": 1477
+    },
+    {
+      "surface": "file-r",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/file-r-dark.png",
+      "width": 1200,
+      "height": 1477
+    },
+    {
+      "surface": "file-julia",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/file-julia-light.png",
+      "width": 1200,
+      "height": 1477
+    },
+    {
+      "surface": "file-julia",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/file-julia-dark.png",
+      "width": 1200,
+      "height": 1477
+    },
+    {
+      "surface": "file-markdown",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/file-markdown-light.png",
+      "width": 1200,
+      "height": 1477
+    },
+    {
+      "surface": "file-markdown",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/file-markdown-dark.png",
+      "width": 1200,
+      "height": 1477
+    },
+    {
+      "surface": "file-yaml",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/file-yaml-light.png",
+      "width": 1200,
+      "height": 1428
+    },
+    {
+      "surface": "file-yaml",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/file-yaml-dark.png",
+      "width": 1200,
+      "height": 1428
+    },
+    {
+      "surface": "file-search",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/file-search-light.png",
+      "width": 1200,
+      "height": 960
+    },
+    {
+      "surface": "file-search",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/file-search-dark.png",
+      "width": 1200,
+      "height": 960
+    },
+    {
+      "surface": "file-conflict",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/file-conflict-light.png",
+      "width": 1200,
+      "height": 960
+    },
+    {
+      "surface": "file-conflict",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/file-conflict-dark.png",
+      "width": 1200,
+      "height": 960
+    },
+    {
+      "surface": "large-file",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/large-file-light.png",
+      "width": 1200,
+      "height": 960
+    },
+    {
+      "surface": "large-file",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/large-file-dark.png",
+      "width": 1200,
+      "height": 960
+    },
+    {
+      "surface": "csv-table",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/csv-table-light.png",
+      "width": 1200,
+      "height": 960
+    },
+    {
+      "surface": "csv-table",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/csv-table-dark.png",
+      "width": 1200,
+      "height": 960
+    },
+    {
+      "surface": "terminal",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/terminal-light.png",
+      "width": 1004,
+      "height": 435
+    },
+    {
+      "surface": "terminal",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/terminal-dark.png",
+      "width": 1004,
+      "height": 435
+    },
+    {
+      "surface": "run-chooser",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/run-chooser-light.png",
+      "width": 1004,
+      "height": 42
+    },
+    {
+      "surface": "run-chooser",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/run-chooser-dark.png",
+      "width": 1004,
+      "height": 42
+    },
+    {
+      "surface": "run-exit",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/run-exit-light.png",
+      "width": 1004,
+      "height": 435
+    },
+    {
+      "surface": "run-exit",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/run-exit-dark.png",
+      "width": 1004,
+      "height": 435
+    },
+    {
+      "surface": "citation-reference",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/citation-reference-light.png",
+      "width": 1120,
+      "height": 1038
+    },
+    {
+      "surface": "citation-reference",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/citation-reference-dark.png",
+      "width": 1120,
+      "height": 1038
+    },
+    {
+      "surface": "citation-reference-mobile",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/citation-reference-mobile-light.png",
+      "width": 390,
+      "height": 1149
+    },
+    {
+      "surface": "citation-reference-mobile",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/citation-reference-mobile-dark.png",
+      "width": 390,
+      "height": 1149
+    },
+    {
+      "surface": "citation-fallback",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/citation-fallback-light.png",
+      "width": 1120,
+      "height": 950
+    },
+    {
+      "surface": "citation-fallback",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/citation-fallback-dark.png",
+      "width": 1120,
+      "height": 950
+    },
+    {
+      "surface": "citation-explainer",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/citation-explainer-light.png",
+      "width": 1120,
+      "height": 1212
+    },
+    {
+      "surface": "citation-explainer",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/citation-explainer-dark.png",
+      "width": 1120,
+      "height": 1212
+    },
+    {
+      "surface": "citation-offer",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/citation-offer-light.png",
+      "width": 1000,
+      "height": 720
+    },
+    {
+      "surface": "citation-offer",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/citation-offer-dark.png",
+      "width": 1000,
+      "height": 720
+    },
+    {
+      "surface": "citation-offer-mobile",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/citation-offer-mobile-light.png",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "surface": "citation-offer-mobile",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/citation-offer-mobile-dark.png",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "surface": "extension-popup",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/extension-popup-light.png",
+      "width": 348,
+      "height": 480
+    },
+    {
+      "surface": "extension-popup",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/extension-popup-dark.png",
+      "width": 348,
+      "height": 480
+    },
+    {
+      "surface": "extension-options",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/extension-options-light.png",
+      "width": 800,
+      "height": 1738
+    },
+    {
+      "surface": "extension-options",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/extension-options-dark.png",
+      "width": 800,
+      "height": 1738
+    },
+    {
+      "surface": "trigger-hover",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/trigger-hover-light.png",
+      "width": 720,
+      "height": 300
+    },
+    {
+      "surface": "trigger-hover",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/trigger-hover-dark.png",
+      "width": 720,
+      "height": 300
+    },
+    {
+      "surface": "notice-fallback",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/notice-fallback-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "notice-fallback",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/notice-fallback-dark.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "overleaf-inserted",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/overleaf-inserted-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "overleaf-inserted",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/overleaf-inserted-dark.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "docs-trigger",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/docs-trigger-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "docs-trigger",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/docs-trigger-dark.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "docs-pasted",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/docs-pasted-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "docs-pasted",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/docs-pasted-dark.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "keyboard-settings",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/keyboard-settings-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "keyboard-settings",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/keyboard-settings-dark.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "keyboard-conflicts",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/keyboard-conflicts-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "keyboard-conflicts",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/keyboard-conflicts-dark.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "keyboard-navigation",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/keyboard-navigation-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "keyboard-navigation",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/keyboard-navigation-dark.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "command-hints",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/command-hints-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "command-hints",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/command-hints-dark.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "command-palette",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/command-palette-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "command-palette",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/command-palette-dark.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "library-list",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/library-list-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "library-list",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/library-list-dark.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "source-inspector",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/source-inspector-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "source-inspector",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/source-inspector-dark.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "pdf-toolbar",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/pdf-toolbar-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "pdf-toolbar",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/pdf-toolbar-dark.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "notes-editor",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/notes-editor-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "notes-editor",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/notes-editor-dark.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "canvas",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/canvas-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "canvas",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/canvas-dark.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "app-settings",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/app-settings-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "app-settings",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/app-settings-dark.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "app-sheet",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/app-sheet-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "app-sheet",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/app-sheet-dark.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "app-menu",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/app-menu-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "app-menu",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/app-menu-dark.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "settings-plugins",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/settings-plugins-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "settings-plugins",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/settings-plugins-dark.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "settings-plugin",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/settings-plugin-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "settings-plugin",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/settings-plugin-dark.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "settings-services",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/settings-services-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "settings-services",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/settings-services-dark.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "settings-access",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/settings-access-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "settings-access",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/settings-access-dark.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "web-signin-card",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/web-signin-card-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "web-signin-card",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/web-signin-card-dark.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "app-sheet-endnote",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/app-sheet-endnote-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "app-sheet-endnote",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/app-sheet-endnote-dark.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "app-sheet-bib",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/app-sheet-bib-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "app-sheet-bib",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/app-sheet-bib-dark.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "workspace-settings-zotero",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/workspace-settings-zotero-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "workspace-settings-zotero",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/workspace-settings-zotero-dark.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "canvas-off",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/canvas-off-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "canvas-off",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/canvas-off-dark.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "media-off",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/media-off-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "media-off",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/media-off-dark.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "workspace-settings-citations",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/workspace-settings-citations-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "workspace-settings-citations",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/workspace-settings-citations-dark.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "workspace-settings-citations-off",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/workspace-settings-citations-off-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "workspace-settings-citations-off",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/workspace-settings-citations-off-dark.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "metadata-update",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/metadata-update-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "metadata-update",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/metadata-update-dark.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "source-retracted",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/source-retracted-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "source-retracted",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/source-retracted-dark.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "source-metadata-off",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/source-metadata-off-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "source-metadata-off",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/source-metadata-off-dark.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "settings-ai",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/settings-ai-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "settings-ai",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/settings-ai-dark.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "settings-web",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/settings-web-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "settings-web",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/settings-web-dark.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "settings-search",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/settings-search-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "settings-search",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/settings-search-dark.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "settings-search-ai-off",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/settings-search-ai-off-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "settings-search-ai-off",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/settings-search-ai-off-dark.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "note-page",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/note-page-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "note-page",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/note-page-dark.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "note-off",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/note-off-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "note-off",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/note-off-dark.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "markdown-notes-off",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/markdown-notes-off-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "markdown-notes-off",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/markdown-notes-off-dark.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "settings-citations",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/settings-citations-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "settings-citations",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/settings-citations-dark.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "workspace-settings-cite-off",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/workspace-settings-cite-off-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "workspace-settings-cite-off",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/workspace-settings-cite-off-dark.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "document-off",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/document-off-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "document-off",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/document-off-dark.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "shell-home",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/shell-home-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "shell-home",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/shell-home-dark.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "shell-library",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/shell-library-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "shell-library",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/shell-library-dark.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "shell-search",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/shell-search-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "shell-search",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/shell-search-dark.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "shell-search-web",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/shell-search-web-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "shell-search-web",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/shell-search-web-dark.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "shell-library-hover",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/shell-library-hover-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "shell-library-hover",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/shell-library-hover-dark.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "shell-library-selected",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/shell-library-selected-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "shell-library-selected",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/shell-library-selected-dark.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "shell-library-900",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/shell-library-900-light.png",
+      "width": 900,
+      "height": 900
+    },
+    {
+      "surface": "shell-library-900",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/shell-library-900-dark.png",
+      "width": 900,
+      "height": 900
+    },
+    {
+      "surface": "shell-tag-manager",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/shell-tag-manager-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "shell-tag-manager",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/shell-tag-manager-dark.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "shell-onboarding",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/shell-onboarding-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "shell-onboarding",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/shell-onboarding-dark.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "shell-inbox",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/shell-inbox-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "shell-inbox",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/shell-inbox-dark.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "shell-db-search",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/shell-db-search-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "shell-db-search",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/shell-db-search-dark.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "shell-feeds",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/shell-feeds-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "shell-feeds",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/shell-feeds-dark.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "shell-review",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/shell-review-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "shell-review",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/shell-review-dark.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "shell-review-screening",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/shell-review-screening-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "shell-review-screening",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/shell-review-screening-dark.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "shell-zotero-sheet",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/shell-zotero-sheet-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "shell-zotero-sheet",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/shell-zotero-sheet-dark.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "shell-library-reading",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/shell-library-reading-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "shell-library-reading",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/shell-library-reading-dark.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "shell-files-800",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/shell-files-800-light.png",
+      "width": 800,
+      "height": 900
+    },
+    {
+      "surface": "shell-files-800",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/shell-files-800-dark.png",
+      "width": 800,
+      "height": 900
+    },
+    {
+      "surface": "shell-files",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/shell-files-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "shell-files",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/shell-files-dark.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "shell-activity-bar",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/shell-activity-bar-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "shell-activity-bar",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/shell-activity-bar-dark.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "shell-activity-bar-notes-off",
+      "theme": "light",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/shell-activity-bar-notes-off-light.png",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "surface": "shell-activity-bar-notes-off",
+      "theme": "dark",
+      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/shell-activity-bar-notes-off-dark.png",
+      "width": 1200,
+      "height": 900
+    }
+  ],
+  "capturedAt": "2026-12-04T18:08:47.894Z"
+}
