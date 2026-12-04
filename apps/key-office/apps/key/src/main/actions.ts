@@ -300,8 +300,9 @@ export class ActionCatalogueService {
     const catalogue = await this.desktopChecked(workspaceId);
     if (!catalogue.actions.some(spec => spec.name === name)) return fail(name, "unknown_action", "No such action");
     // A plugin's own data calls run as that plugin: the kernel's caller, stamped for the host.
+    // Any other caller is never stamped; the host checks its parameters first, as for every
+    // action, then refuses it unless it names the plugin (key-actions `prepare_as`).
     const plugin = caller?.kind === "plugin" ? caller.pluginId : undefined;
-    if (PLUGIN_CALLER_ACTIONS.has(name) && !plugin) return fail(name, "invalid_params", "This action runs as a plugin, and no plugin called it");
     const args = { action: name, params, ...(plugin === undefined ? {} : { $plugin: plugin }), ...(options?.background === undefined ? {} : { $background: options.background }), ...(options?.supersede === undefined ? {} : { $supersede: options.supersede }) };
     const hints = options && { ...(options.gesture === undefined ? {} : { gesture: options.gesture }), ...(options.priority === undefined ? {} : { priority: options.priority }) };
     const reply = await (hints && Object.keys(hints).length ? this.hosts.desktop<ActionReply<T>>("actions_run", args, workspaceId, hints) : this.hosts.desktop<ActionReply<T>>("actions_run", args, workspaceId));

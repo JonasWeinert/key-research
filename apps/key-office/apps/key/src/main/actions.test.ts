@@ -54,10 +54,13 @@ describe("main action catalogue", () => {
   it("runs a plugin's own data actions only as the kernel's plugin caller, stamped for the host", async () => {
     const { service, transport } = fixture();
     const params = { workspaceId: "two", item: { kind: "source", id: "s" }, field: "state" };
-    // Main, the person's windows and a client's transport options cannot run it as a plugin.
-    await expect(service.reply("plugin.data.field.get", params)).resolves.toMatchObject({ ok: false, error: { code: "invalid_params" } });
+    // Main, the person's windows and a client's transport options cannot run it as a plugin:
+    // their call reaches the host unstamped, which checks its parameters and then refuses it
+    // unless it names the plugin (key-actions `prepare_as`), so its errors match every lane's.
+    await service.reply("plugin.data.field.get", params);
+    expect(transport).toHaveBeenLastCalledWith("actions_run", { action: "plugin.data.field.get", params }, "two");
     await expect(service.reply("plugin.data.field.get", params, { plugin: "org.key.feeds" } as never)).resolves.toMatchObject({ ok: false, error: { code: "invalid_params" } });
-    expect(transport).not.toHaveBeenCalledWith("actions_run", expect.anything(), "two");
+    expect(transport).not.toHaveBeenCalledWith("actions_run", expect.objectContaining({ $plugin: expect.anything() }), "two");
     await service.runAs({ kind: "plugin", pluginId: "org.key.feeds" }, "plugin.data.field.get", params);
     expect(transport).toHaveBeenLastCalledWith("actions_run", { action: "plugin.data.field.get", params, $plugin: "org.key.feeds" }, "two");
     // Another plugin's data needs the pluginData permission, decided by the kernel.

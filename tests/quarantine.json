@@ -3,27 +3,6 @@
   "about": "Known-flaky or known-red tests. scripts/run-tests.mjs fails on every red test not listed here; a listed test may fail without failing the run. Every entry needs a reason, an owner (the plugin or person who fixes it) and the date it was added. Remove an entry as soon as its test is fixed: the runner reports listed tests that passed.",
   "tests": [
     {
-      "suite": "vitest",
-      "id": "plugins/org.key.agent/tests/main-host.test.ts",
-      "reason": "Needs key-agent-host built first (tracker, Known bugs: the test should build or skip clearly).",
-      "owner": "org.key.agent",
-      "since": "2026-12-04"
-    },
-    {
-      "suite": "vitest",
-      "id": "plugins/org.key.api/tests/contracts.test.ts",
-      "reason": "Times out under heavy machine load (several parallel agents); passes alone.",
-      "owner": "org.key.api",
-      "since": "2026-12-04"
-    },
-    {
-      "suite": "vitest",
-      "id": "apps/key-office/apps/key/src/main/plugin-runtime/runtime.test.ts",
-      "reason": "Times out under heavy machine load; passes alone.",
-      "owner": "org.key.kernel",
-      "since": "2026-12-04"
-    },
-    {
       "suite": "cargo",
       "id": "key-store::databases::tests::store_tests::tree_performance_50000_rows",
       "reason": "RSS budget is tight under parallel load; passes alone (tracker, Known bugs).",
