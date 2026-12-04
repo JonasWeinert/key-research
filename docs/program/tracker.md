@@ -1388,6 +1388,42 @@ Still open:
 
 Tests: key-index (30, with `a_paused_indexer_or_a_person_at_the_mac_holds_the_layout_models_background_work` and closing in `an_opened_documents_work_becomes_background_once_the_person_moves_on`), key-search lib, key-desktop-host `layout_helper` (4, with `background_runs_of_the_model_end_when_the_mac_stops_lending_or_another_runs_first`), key-pdf `engine::tests` (with `a_quiet_queue_says_so_after_the_wait_so_the_helper_process_can_end`), key-scheduler `helper` (with `each_child_leads_its_own_process_group_so_a_frozen_orphan_ends`), key-store (`the_lookup_queue_takes_asked_then_in_view_then_newest_and_skips_those_waiting_to_retry`, `the_duplicate_count_sees_the_library_unchanged_until_a_source_changes`, the OpenAlex test), key-library-app (28, with `duplicates_are_counted_again_once_a_change_settles`), `node --check` on the suite. No renderer TypeScript changed.
 
+### Fixes on `wave/perf-start`, 2026-12-04
+
+Cold start and indexing throughput, the two budgets the merged build failed (`check10k`, 45 of 47). Runs: `--size 10k --quick --only indexing` on release hosts from this branch (`target-wave-perf-start/release`, with the search model's `llama/` folder beside them), load average 4–9 (25 at the first). Before is the merged build's `--size 10k --quick --heap` run, load average 7–21.
+
+| Metric | Budget | Before | After (two runs) |
+| --- | --- | --- | --- |
+| `start.cold.interactiveMs` | ≤3000 | 3583 | 629, 622 (610 in an earlier run) |
+| `start.warm.interactiveMs` | ≤3400 | 641 | 620, 617 |
+| `index.pagesPerSec` (text in, keyword-searchable) | ≥15 | 14.4 (15,903 vectors on the path) | 45.5, 45.5 (128 PDFs in 50 s) |
+| `index.vectorsPerSec` (new) | ≥40 | — | 110.7, 112 |
+| `index.vectorsDoneMs` (new) | ≤600,000 × K | — | 223,031, 220,309 (18,801 and 18,737 vectors) |
+| `index.avgCpuPct` | ≤400 | 147.7 | 104.6, 107.8 |
+| `index.peakHostRssMiB` | ≤1600 | 516 | 516, 515 (llama-server) |
+
+Cold start, what was wrong:
+
+- Measured, not guessed: a host started with `KEY_HOST_STARTUP_TRACE=1` (new, stderr marks) is ready in 46–56 ms on a fresh library, and `workspace_initialize` answers 7 ms later. But the first run of a newly built `key-desktop-host` took 0.9–2.3 s before `main` even ran, and the kernel's 0.4 s; later runs 5–25 ms. That is macOS checking an executable the first time it runs (it scales with size: 92 MB for the workspace host). The suite's cold start is the first launch after the hosts are built, and a fresh profile's first workspace waits on its host, so the check sat on the start's critical path (keys-loaded 611 → state-loaded 3139). After an install or update a person pays it the same way.
+- Main now runs `key-kernel-host --warm-up` and `key-desktop-host --warm-up` (both exit at once) at module load, before Electron is ready, so the check overlaps Electron's own start. a7f9da9d.
+- A fresh profile's first window and shell page no longer wait for the first workspace to be created: the listing runs, the window is created and the page loads, and the page's first asks (`key:tabs`, `key:workspaces`), the deep links and files given at launch wait for it (`firstWorkspace`). Known libraries, window restore, the launcher modes and `openAtLaunch` are unchanged (they list as before; the gate only applies when nothing is registered and the workspaces window is off). The suite notes a first window without a workspace. c6570e84.
+- Probe (`cold.cjs`, fresh copies of the hosts so each start pays the check): 3354 ms before; 881 and 777 ms after; 591–646 ms when the hosts were checked before.
+
+Indexing, what was wrong:
+
+- Embedding was on the indexing path. Stage two (`embed_inner`) embedded every passage of a document and only then set it `ready`; the reader fed it through a channel of two, so reading waited on the search model. The earlier 48.6 pages/s had 0 vectors (no model on its temp profile). With the model: 14.4 (before) and 16.6 (first try below), llama-server at 74–77% CPU.
+- A source now counts as indexed once its text is in. What the person opened or selected gets its vectors at once, at its class, after it is marked ready; everything else goes to the vector lane (the back-fill: 64 passages per batch, background class, the bulk server, gated on the person reading). Indexing no longer waits up to 2 min for the model to load. Hybrid search already fuses keyword and vector ranks, so a source without vectors is found by keywords. 99b34ca3.
+- First try: the back-fill still ran in every 3 s gap between documents and built 16,416 of 18,225 vectors during the text phase (16.6 pages/s). It now waits until bulk reading has nothing left and stops when text arrives. c8c0da36.
+- Index activity says passages gain meaning search in the background while vectors are pending and the model is ready.
+- Suite: `index.vectorsPerSec` (from the first new vector until none waits) and `index.vectorsDoneMs` (from resuming until no passage waits), UI probes during the vector lane, the idle stage also waits for the vector lane, and `--only` always runs the cold start. 8cef8aac.
+
+Notes:
+
+- `key-office-host` is the copy from `target-wave-perf-idle` (unchanged code): its craft submodules are not checked out in this worktree.
+- The 50k run needs `llama/` beside the hosts it is given, or the vector budgets stay unmeasured (the suite notes the model state).
+
+Tests: key-index (31, with `a_bulk_source_is_ready_after_its_text_and_its_passages_wait_on_the_vector_lane`), the app typecheck, `node --check` on the suite, the cold-start and first-workspace probes (`cold.cjs`, `wscheck.cjs`: the fresh window shows "Personal" and keeps it on the next launch).
+
 ## Decisions on record
 
 - 2026-12-04: every action is exposed to API/MCP/CLI by default; plugins may opt out per action; first-party plugins expose everything; sealed or permission-changing actions ask the person.
