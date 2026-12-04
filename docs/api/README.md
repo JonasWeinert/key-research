@@ -198,7 +198,10 @@ node --test apps/key-office/scripts/api-reference.test.mjs
 The generator compiles a temporary MIT binary which calls Rust discovery exports only,
 then federates the Office/main/UI TypeScript exports without starting an engine. No socket,
 Electron process, native dialog or browser is needed. B1 catalogue additions update these
-files on regeneration. Runtime discovery always uses the live exports.
+files on regeneration. The generator also regenerates (or with `--check`, checks) the typed
+`key:api` WIT that WASM plugins import, `crates/key-plugin-host/wit/deps/api/catalogue.wit`,
+through `node tools/regen-plugin-wit.mjs`; key-plugin-host's `wit` test fails with these
+instructions when it is stale. Runtime discovery always uses the live exports.
 
 Focused tests, from `apps/key-office/apps/key`:
 

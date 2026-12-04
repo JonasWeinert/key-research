@@ -32,4 +32,9 @@ try {
   if (bundled.status !== 0) throw Error('Could not bundle the reference generator');
   const result = spawnSync(process.execPath, [bundle, input, resolve(root, 'docs/api'), ...process.argv.slice(2)], { cwd: root, stdio: 'inherit' });
   if (result.status !== 0) process.exitCode = result.status ?? 1;
+  // WASM plugins' typed `key:api` interfaces follow the same catalogue (tools/regen-plugin-wit.mjs).
+  else {
+    const wit = spawnSync(process.execPath, [join(root, 'tools/regen-plugin-wit.mjs'), ...(process.argv.includes('--check') ? ['--check'] : [])], { cwd: root, stdio: 'inherit' });
+    if (wit.status !== 0) process.exitCode = wit.status ?? 1;
+  }
 } finally { await rm(temporary, { recursive: true, force: true }); }

@@ -1,5 +1,7 @@
 //! `wit/deps/api/catalogue.wit` is generated from the action catalogue (key-actions' desktop
-//! and main catalogues, and the plugin packages' manifests) by key-plugin-api's generator. `KEY_PLUGIN_BLESS=1` rewrites it.
+//! and main catalogues, and the plugin packages' manifests) by key-plugin-api's generator.
+//! `node tools/regen-plugin-wit.mjs` (or `KEY_PLUGIN_BLESS=1` on this test) rewrites it;
+//! apps/key-office/scripts/generate-api-reference.mjs runs that script with the API reference.
 use serde_json::json;
 use std::path::Path;
 
@@ -27,7 +29,14 @@ fn the_api_wit_is_generated_from_the_catalogue() {
     if std::env::var_os("KEY_PLUGIN_BLESS").is_some() {
         std::fs::write(&path, &wit).unwrap();
     }
-    assert_eq!(std::fs::read_to_string(&path).unwrap(), wit, "catalogue.wit is stale: rerun with KEY_PLUGIN_BLESS=1");
+    let committed = std::fs::read_to_string(&path).unwrap_or_default();
+    assert!(
+        committed == wit,
+        "crates/key-plugin-host/wit/deps/api/catalogue.wit is stale: the action catalogue changed.\n\
+         Regenerate it from the repository root with\n    node tools/regen-plugin-wit.mjs\n\
+         (or KEY_PLUGIN_BLESS=1 cargo test -p key-plugin-host --test wit), commit it, and rebuild\n\
+         WASM guests that use a changed typed function (node tools/build-wasm-plugins.mjs)."
+    );
 }
 
 #[test]
