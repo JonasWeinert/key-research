@@ -364,6 +364,14 @@ B1's catalogue *is* the kernel's action register. Its spec shape (`name`, `title
 | 7 | Third-party names start with the plugin id (`org.example.replications.check`); first-party plugins own short namespaces reserved by the kernel (`library`, `note`, `database`, `ui`, …) | [VSC] command ids |
 | 8 | Per-action `since` and `deprecated` metadata; renamed actions keep their old name as an alias for the deprecation window | [§7](#7-api-versioning-and-stability) |
 
+**Exposure (2026-12-04).** Every action is reachable: the API, MCP, the CLI and agents list
+and call every action through their grants. A third-party plugin may opt one action out with
+`"expose": false`; first-party plugins expose everything. Actions that change a client's
+permissions, keys or pairings (`personOnly`), changes through a sealed seam and destructive
+actions are not refused: Key asks the person in its own sheet. `shellOnly` actions run in the
+frontmost workspace window for a client. Plugin data (`plugin.data.*`) is reachable too: a client
+names the plugin, and its grant covers that plugin's namespace.
+
 ### 2.5 Events and hooks
 
 [DSH] separates durable facts from live interception points; [Cordis] fixes each event's dispatch

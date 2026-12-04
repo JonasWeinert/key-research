@@ -79,6 +79,18 @@ New tables: the crate's own `ensure_schema` on the workspace store, or K2's plug
 (`data` in the manifest). Turned off, nothing is dropped: the data stays dormant until the
 plugin is on again or uninstalled. Feeds' tables are the exception for now (see §9).
 
+Plugin data actions. A plugin reads and writes its own data with `plugin.data.field.get`,
+`.list`, `.set`, `.setMany`, `.delete`, `plugin.data.record.get`, `.put`, `.putMany`, `.delete`,
+`.list`, `plugin.data.query`, `plugin.data.cache.clear` and `plugin.data.declare` (in JS,
+`key.data.*`). It leaves `plugin` out: the kernel stamps the calling plugin, and a plugin naming
+another plugin's data needs the `pluginData {plugin, write}` permission for it. The data is the
+plugin's own JSON (`data` and each record's `data` are opaque to Key; the manifest's `data`
+section declares their schemas). The same actions are public (`docs/api`): an API, MCP, CLI or
+agent client names `plugin`, and its grant must cover that plugin's namespace (an action pattern
+such as `org.example.replications.*`, or every action), besides the `plugin.data.*` action
+itself. The parameters are the namespace (`plugin`), the key (`item` and `field`, or
+`collection` and `id`) and the JSON value.
+
 ### The registration entry
 
 Hosts do not import packages. `tools/plugin-packages.mjs` writes, from the manifests:
@@ -429,15 +441,16 @@ Turned off, the API's listener closes (`key` says Key isn't running), its caller
 are refused with `plugin_disabled`, pairing is refused, the Settings pages and IPC channels go;
 the CLI needs the API, so it goes off with it. A package's npm imports in main resolve through
 the app's one list (`package-dedupe.ts`: `dedupe` for the main, renderer and vitest builds, `PACKAGE_ALIASES` for specimens rooted in a package) and tsconfig `paths` (`@modelcontextprotocol/sdk`).
-Settings › Local API and › Command Line call the packages' shell-only actions (`shellOnly`,
-which implies `personOnly`, §16): `api.status`, `api.configure`, `api.clients.issue`, `.revoke`,
-`.activity`, `api.sessions.stop` and `cli.install.status`, `.add`, `.remove`, run in main in the
-Settings window's workspace (`ui/actions.ts`). Only a workspace shell window runs them: main
-stamps each renderer call with its origin (`facts.origin`, `shell` or `view`,
-`main/actions-ipc.ts`) and the kernel refuses a view, a plugin's page window, main and every
-external caller (`scope_denied`). No API, MCP, CLI, agent or plugin caller can list them either,
-so minting a token, changing the listener and writing to the shell's PATH stay the person's own
-act in Settings; they are not published in `docs/api`. The preload names neither plugin. MCP
+Settings › Local API and › Command Line call the packages' actions: `api.status`,
+`api.configure`, `api.clients.issue`, `.revoke`, `.activity`, `api.sessions.stop` and
+`cli.install.status`, `.add`, `.remove`, run in main in the Settings window's workspace
+(`ui/actions.ts`). Like every action they are exposed to clients and published in `docs/api`
+(2026-12-04). The changes (all but the two `status` reads) are shell-only (`shellOnly`, which
+implies `personOnly`, §16): in Key's windows only a workspace shell runs them; main stamps each
+renderer call with its origin (`facts.origin`, `shell` or `view`, `main/actions-ipc.ts`) and the
+kernel refuses a view, a plugin's page window and main. An API, MCP, CLI or agent caller may call
+them: Key asks the person in its sheet first (`reason: "person"`), and main runs the approved call
+in the frontmost workspace window, opening one when none is open. The preload names neither plugin. MCP
 tool calls keep each client's catalogue per workspace (`ExternalActions.listCached`) until a
 plugin turns on or off, the Office host restarts, a client is revoked or its grant changes.
 
@@ -462,12 +475,16 @@ window opens on (its address names it). Thread events stay a live bus event on t
 channel. Key's tools reach a thread as before, through `org.key.api.sessions`: each session is an
 `agent:<session>` caller (K9) and sees the kernel's catalogue for it.
 
-Person-only actions. A manifest action may say `"personOnly": true`: the kernel refuses it for
-API, CLI, agent and plugin callers (`scope_denied`) and leaves it out of their catalogues
-(`actions.visible`), so an agent can never answer its own approvals or start threads. Every
-`agent.*` and `browserBridge.*` action is person-only. A plugin's page window (the agent window,
-`MainPluginContext.openPage`) runs actions in the workspace its address names. An action may
-also say `"shellOnly": true`, narrower: only a workspace shell window runs it (§15).
+Exposure. Every action is exposed to API, MCP, CLI and agent clients and listed for them
+(decided 2026-12-04: Key is reachable in any way). A third-party plugin may opt one action out
+with `"expose": false` (the kernel then neither lists nor runs it for those clients); first-party
+manifests may not (`Manifest::validate`). A manifest action may say `"personOnly": true`: it is the
+person's own act, so any other caller's call asks the person in Key's sheet first (`confirm`,
+`by: "key"`, `reason: "person"`). `agent.respond` (an agent never answers its own approvals
+unasked), `agent.configure`, `browserBridge.pair` and `.unpair` are person-only. A plugin's page
+window (the agent window, `MainPluginContext.openPage`) runs actions in the workspace its address
+names. An action may also say `"shellOnly": true`: in Key's windows only a workspace shell runs it
+(§15); other callers ask and run in the frontmost workspace window.
 
 Turned off: the panel, view, palette entry, settings page and activity item leave; main's
 handlers stop (calls answer that the plugin is not running), the agent window closes and running

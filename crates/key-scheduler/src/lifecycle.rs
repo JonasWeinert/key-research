@@ -78,13 +78,18 @@ impl JobState {
     /// When the ledger will wake it, as things stand: at once when its plugin asked for it or
     /// when it has no grace, at once while the user is away (or in test mode), else after its
     /// grace. None while it runs or while pressure holds jobs back.
-    pub(crate) fn next_run(&self, signals: &crate::Signals, test_cadence: Option<Ms>) -> Option<Ms> {
+    /// A job whose `when` does not hold (or does not parse) is held until it does; one its
+    /// plugin asked to run now runs anyway.
+    pub(crate) fn next_run(&self, signals: &crate::Signals, test_cadence: Option<Ms>, context: &std::collections::BTreeMap<String, serde_json::Value>) -> Option<Ms> {
         if self.running {
             return None;
         }
         let due = self.due_at(test_cadence);
         if self.requested {
             return Some(0);
+        }
+        if self.job.when.as_ref().is_some_and(|w| !w.eval(context).unwrap_or(false)) {
+            return None;
         }
         if self.job.grace == JobGrace::None {
             return Some(due);
@@ -282,11 +287,12 @@ impl Scheduler {
     /// polling for due jobs should wait for. None when no job can run (all running, paused, or
     /// held back by pressure).
     pub fn next_job_at(&self, now: Ms) -> Option<Ms> {
+        let context = self.job_context();
         self.accounts
             .values()
             .filter(|a| !a.user_paused)
             .flat_map(|a| a.jobs.iter())
-            .filter_map(|j| j.next_run(&self.signals, self.test_cadence))
+            .filter_map(|j| j.next_run(&self.signals, self.test_cadence, &context))
             .min()
             .map(|at| at.max(now))
     }
@@ -304,13 +310,47 @@ impl Scheduler {
         self.tick_with(now, false)
     }
 
+    /// What a job's `when` is evaluated against (plugins.md §2.6 environment keys): the Mac's
+    /// signals (`power.onBattery`, `power.lowPowerMode`, `thermal`, `memory`, `user.idleSecs`,
+    /// `user.away`, `pressure`), `platform`, and keys the kernel sets (`network.online`, true
+    /// until told otherwise; [`Scheduler::set_context`]).
+    pub fn job_context(&self) -> std::collections::BTreeMap<String, serde_json::Value> {
+        use serde_json::json;
+        let s = &self.signals;
+        let mut cx = std::collections::BTreeMap::new();
+        cx.insert("platform".into(), json!("macos"));
+        cx.insert("network.online".into(), json!(true));
+        cx.insert("power.onBattery".into(), json!(!s.on_power));
+        cx.insert("power.lowPowerMode".into(), json!(s.low_power_mode));
+        cx.insert("thermal".into(), serde_json::to_value(s.thermal).unwrap_or_default());
+        cx.insert("memory".into(), serde_json::to_value(s.memory).unwrap_or_default());
+        cx.insert("pressure".into(), serde_json::to_value(s.pressure()).unwrap_or_default());
+        cx.insert("user.idleSecs".into(), json!(s.user_idle_secs));
+        cx.insert("user.away".into(), json!(s.borrowing()));
+        cx.extend(self.context.clone());
+        cx
+    }
+
+    /// Sets an environment key jobs' `when` conditions read (`network.online`); `None` removes it.
+    pub fn set_context(&mut self, key: &str, value: Option<serde_json::Value>) {
+        match value {
+            Some(v) => {
+                self.context.insert(key.into(), v);
+            }
+            None => {
+                self.context.remove(key);
+            }
+        }
+    }
+
     /// The jobs a tick would wake now, without waking them.
     pub fn due_jobs(&self, now: Ms) -> Vec<JobWake> {
+        let context = self.job_context();
         self.accounts
             .values()
             .filter(|a| !a.user_paused)
             .flat_map(|a| a.jobs.iter().map(move |state| (a, state)))
-            .filter(|(_, state)| state.next_run(&self.signals, self.test_cadence).is_some_and(|at| now >= at))
+            .filter(|(_, state)| state.next_run(&self.signals, self.test_cadence, &context).is_some_and(|at| now >= at))
             .map(|(a, state)| JobWake { plugin: a.registration.plugin.clone(), job: state.job.id.clone(), action: state.job.action.clone(), class: state.job.class, scope: state.job.scope })
             .collect()
     }

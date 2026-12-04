@@ -240,6 +240,20 @@ pub fn host_notices(workspace: &str, name: &str, result: &Value) -> Vec<Notice> 
         },
         // Background lookups filled sources in: open views refresh (the host throttles it).
         "library-changed" => vec![channel_notice("library-sources-changed", Some(workspace), json!({"workspaceId": workspace}))],
+        // The host's store committed item changes (crates/key-desktop-host/src/item_facts.rs):
+        // journaled facts only, by the names key-plugin-api declares.
+        "item-facts" => result
+            .get("facts")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(|f| {
+                let name = f.get("name").and_then(Value::as_str).filter(|n| key_plugin_api::EVENTS.contains(n))?;
+                let mut data = f.get("data").cloned().filter(Value::is_object).unwrap_or_else(|| json!({}));
+                data["workspaceId"] = json!(workspace);
+                Some(fact_only(name, workspace, data))
+            })
+            .collect(),
         // A package's own fact made in the background (a finished analysis run).
         channel if fact_of_channel(channel).is_some() && channel.starts_with("review-") => {
             let mut body = Map::new();

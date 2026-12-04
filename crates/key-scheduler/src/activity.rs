@@ -53,6 +53,10 @@ pub struct ActivityRow {
     pub default_limits: Limits,
     pub sandboxed: bool,
     pub jobs: Vec<JobRow>,
+    /// Background work that ran without a permit in the last hour because the kernel did not
+    /// answer within 120 s, and when the last did.
+    pub permit_fallbacks: usize,
+    pub last_permit_fallback: Option<Ms>,
     /// One line saying why it is over budget, when it is.
     pub over_budget: Option<String>,
 }
@@ -90,6 +94,7 @@ fn mb(bytes: u64) -> u64 {
 
 impl Scheduler {
     pub fn activity(&self, now: Ms) -> Activity {
+        let context = self.job_context();
         let rows = self
             .accounts
             .values()
@@ -126,6 +131,10 @@ impl Scheduler {
                     if mb(a.totals.memory_bytes) > u64::from(budget.memory_mb) {
                         over.push(format!("Uses {} MB of memory; its resident slot allows {} MB", mb(a.totals.memory_bytes), budget.memory_mb));
                     }
+                }
+                let fallbacks = a.permit_fallbacks.iter().filter(|at| now.saturating_sub(**at) <= 3_600_000).count();
+                if fallbacks > 0 {
+                    over.push(format!("Its background work ran {fallbacks} time{} without a slot in the last hour: Key's kernel did not answer within 2 minutes", if fallbacks == 1 { "" } else { "s" }));
                 }
                 if hour.overruns > 0 {
                     let n = hour.overruns;
@@ -164,6 +173,8 @@ impl Scheduler {
                     limits: a.limits,
                     default_limits: Limits::default(),
                     sandboxed: a.registration.sandboxed,
+                    permit_fallbacks: fallbacks,
+                    last_permit_fallback: a.permit_fallbacks.back().copied(),
                     jobs: a
                         .jobs
                         .iter()
@@ -173,7 +184,7 @@ impl Scheduler {
                             last_run: j.last_run,
                             running: j.running,
                             due_at: j.due_at(self.test_cadence),
-                            next_run: if a.user_paused { None } else { j.next_run(&self.signals, self.test_cadence).map(|at| at.max(now)) },
+                            next_run: if a.user_paused { None } else { j.next_run(&self.signals, self.test_cadence, &context).map(|at| at.max(now)) },
                         })
                         .collect(),
                     over_budget: (!over.is_empty()).then(|| over.join("; ")),

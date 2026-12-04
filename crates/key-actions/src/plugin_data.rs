@@ -112,7 +112,7 @@ pub fn needs_plugin_caller(name: &str) -> bool {
     PLUGIN_CALLER.contains(&name)
 }
 
-const AS_CALLER: &str = " Runs as the calling plugin, which the kernel names; it is never a parameter.";
+const AS_CALLER: &str = " A plugin calling it acts on its own data and leaves plugin out (the kernel names it). An API, MCP, CLI or agent client names the plugin; its grant must cover that plugin's namespace. Field and record data are the plugin's own JSON.";
 
 pub(crate) fn definitions() -> Vec<Definition> {
     let s = json!({"type":"string"});
@@ -129,8 +129,14 @@ pub(crate) fn definitions() -> Vec<Definition> {
     let written = json!({"type":"object","properties":{"id":s,"revision":{"type":"integer"}},"required":["id","revision"]});
     let report = json!({"type":"object","properties":{"plugin":s,"state":s,"path":opt_s,"entry":{"type":["object","null"]}},"required":["plugin","state"]});
     let object = json!({"type":"object"});
-    let def = |name: &str, title: &str, description: String, mutates: bool, properties: Value, required: &[&str], result: Value, command: &'static str, prepare: fn(Value) -> Result<crate::PreparedCall, String>| Definition {
-        spec: spec(name, title, &description, mutates, properties, required, result),
+    let named = json!({"anyOf":[plugin.clone(), {"type":"null"}],"description":"The plugin whose data this is: a client names it; a plugin leaves it out."});
+    let def = |name: &str, title: &str, description: String, mutates: bool, mut properties: Value, required: &[&str], result: Value, command: &'static str, prepare: fn(Value) -> Result<crate::PreparedCall, String>| Definition {
+        spec: {
+            if needs_plugin_caller(name) {
+                properties["plugin"] = named.clone();
+            }
+            spec(name, title, &description, mutates, properties, required, result)
+        },
         command,
         prepare,
     };

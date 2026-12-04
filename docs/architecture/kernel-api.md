@@ -136,6 +136,20 @@ is refused); first-party Rust in the same process may wrap (`Kernel::listen_loca
 `interceptors`; main runs `action.run` before executing and the kernel decides rewritten
 params again (`vetoed` otherwise). Every step and outcome is an audit entry (`kind: "hook"`).
 
+The other kernel-dispatched hooks run at the actions of the package that owns the operation
+(`operation_hooks.rs`: `item.create` at `library.source.create`, `export.write` at the
+library's, the review's and Office's exports, `ai.request` at AI requests, …). A decision
+lists the ones a plugin that is on listens to (`hooks`, with `stage`); main runs `before`
+hooks over `{action, params}` after `action.run`, and `search.rank` over
+`{action, params, result}` once the search answered, so listeners reorder the results.
+
+The desktop host publishes item-level facts itself (`crates/key-desktop-host/src/item_facts.rs`):
+a thread follows the store's change log (`source_input_changes`, consumer `kernel.facts`)
+after each commit and sends `item-facts` to main, which the kernel journals as
+`item.created` (with `item.kind`), `item.updated` (`fields`), `item.deleted`,
+`item.trashed`, `file.attached`, `file.detached`, `note.saved`, `collection.changed`,
+`tag.changed` and `reading.event`.
+
 ## Decisions
 
 `verdict` is `allow`, `confirm` (`by: "key"` for Key's sheet, `"owner"` for the caller's
@@ -146,10 +160,18 @@ nothing runs then.
 
 A third-party plugin's first call into Key's data in a workspace is `confirm` with `by: "key"`, `reason: "workspace"` (Q13): Key's sheet (`main/kernel/workspace-sheet.ts`, through `KernelGate`) offers Allow, Allow in All Workspaces (`grantScope: "all"`) and Don't Allow; the answer persists in `<data-dir>/workspace-grants.json`. Its own actions and its own plugin data are not asked for; first-party plugins are granted every workspace.
 
-Order: alias and parameter mapping → the owner is on (every caller) → the person is allowed →
-the caller's grant (workspace, action patterns, read-only, `os` service, `openExternalUrl`,
-the request's workspace, the window's workspaces, file folders, Office documents) →
-confirmation (sealed `os.dialogs`/`os.dragOut` always; destructive unless pre-approved).
+Every action is exposed to API, MCP, CLI and agent clients (2026-12-04); a third-party plugin may
+opt one out (`expose: false`), and the kernel then refuses and hides it for those callers.
+Nothing is refused for being the person's own: such calls ask.
+
+Order: alias and parameter mapping → the owner is on (every caller) → `shellOnly` only from a
+workspace shell among Key's windows → the person is allowed → an opted-out action is refused
+for clients → the caller's grant (workspace, action patterns, read-only, `os` service,
+`openExternalUrl`, a named plugin's data namespace, the request's workspace, the window's
+workspaces, file folders, Office documents) → confirmation by Key's sheet (sealed
+`os.dialogs`/`os.dragOut` always, `reason: "sealed"`; `personOnly` actions, `reason: "person"`;
+changes through a sealed seam such as `history.*` and `scheduler.*`, `reason: "sealed"`;
+destructive unless pre-approved).
 
 Every decision, result, lifecycle change, run-time registration, secret change and OS service
 use is an audit entry (`<data-dir>/audit.jsonl`, rotated at 8 MB; parameters never written).

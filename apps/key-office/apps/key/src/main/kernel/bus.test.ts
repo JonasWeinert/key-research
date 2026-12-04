@@ -130,3 +130,25 @@ describe("action.run interceptors", () => {
     expect(decision.interceptors ?? []).toEqual([]);
   });
 });
+
+describe("operation hooks", () => {
+  it("runs an operation's own hooks before it (note.save) and over its results (search.rank)", async () => {
+    await kernel().register("org.key.notes", { kind: "hook", hook: "note.save" });
+    await kernel().register("org.key.notes", { kind: "hook", hook: "search.rank" });
+    const f = fixture();
+    const desktop = vi.fn(async (command: string, args: any) => command === "actions_list" ? f.desktopCatalogue : { ok: true, result: args.action === "library.source.search" ? { hits: ["a", "b"] } : { params: args.params } });
+    const seen: string[] = [];
+    const hooks = { run: async (_plugin: string, hook: string, value: any): Promise<HookResult> => {
+      seen.push(hook);
+      if (hook === "note.save") return { kind: "next", value: { ...value, params: { ...value.params, body: "Signed" } } };
+      if (hook === "search.rank") return { kind: "next", value: { ...value, result: { hits: [...value.result.hits].reverse() } } };
+      return { kind: "next", value };
+    } };
+    const service = new ActionCatalogueService({ desktop: desktop as ActionHosts["desktop"], office: { list: async () => [], run: vi.fn() }, hooks });
+    const decision = await service.decide({ kind: "main" }, "note.save", { workspaceId: "w1", body: "Draft" });
+    expect(decision.hooks).toEqual([{ hook: "note.save", stage: "before" }]);
+    expect(await service.reply("note.save", { workspaceId: "w1", body: "Draft" })).toMatchObject({ ok: true, result: { params: { workspaceId: "w1", body: "Signed" } } });
+    expect(await service.reply("library.source.search", { workspaceId: "w1", query: "x" })).toEqual({ ok: true, result: { hits: ["b", "a"] } });
+    expect(seen).toEqual(expect.arrayContaining(["note.save", "search.rank"]));
+  });
+});

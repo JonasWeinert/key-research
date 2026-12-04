@@ -3582,6 +3582,14 @@ function early(lent: KernelEarly): ShellHooks {
     windows: () => liveShells().map((w) => w.window),
     frontContents: () => (liveShells().length ? focusedShell() : undefined)?.window.webContents,
     focusedWorkspace: () => focusedShell()?.workspaceId,
+    /** The frontmost workspace window, brought forward (one is opened when none is): where a
+     *  client's call of a `shellOnly` action runs. */
+    frontWindow: (): number => {
+      const w = liveShells().length ? focusedShell() : createShell({ workspaceId: knownWorkspaces[0]?.id });
+      if (w.window.isMinimized()) w.window.restore();
+      w.window.show();
+      return w.window.id;
+    },
     knownWorkspaces: () => knownWorkspaces,
     refreshWorkspaces,
     launcherChanged: () => launcher?.changed(),

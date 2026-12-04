@@ -152,9 +152,26 @@ pub fn prepare_as(
     caller: Option<&crate::plugin_data::PluginCaller>,
 ) -> Result<PreparedCall, ActionError> {
     let name = crate::resolve_alias(name);
+    let mut params = params;
+    // A client names the plugin whose data it acts on; a plugin's own call is stamped.
+    let named = if crate::plugin_data::needs_plugin_caller(name) {
+        params.as_object_mut().and_then(|p| p.remove("plugin")).filter(|v| !v.is_null())
+    } else {
+        None
+    };
     let mut call = prepare_unstamped(name, params)?;
     if crate::plugin_data::needs_plugin_caller(name) {
-        let caller = caller.ok_or_else(|| {
+        let named = match named {
+            Some(Value::String(id)) => Some(crate::plugin_data::PluginCaller::new(id).map_err(|e| ActionError::new(name, ErrorCode::InvalidParams, e))?),
+            Some(_) => return Err(ActionError::new(name, ErrorCode::InvalidParams, "plugin must be a plugin id")),
+            None => None,
+        };
+        if let (Some(stamped), Some(named)) = (caller, named.as_ref())
+            && stamped != named
+        {
+            return Err(ActionError::new(name, ErrorCode::InvalidParams, "A plugin acts on its own data here; name no other plugin"));
+        }
+        let caller = caller.or(named.as_ref()).ok_or_else(|| {
             ActionError::new(
                 name,
                 ErrorCode::InvalidParams,

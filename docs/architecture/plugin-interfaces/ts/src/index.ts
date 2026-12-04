@@ -213,11 +213,15 @@ export interface ActionContribution {
   description: string;
   mutates: boolean;
   destructive?: boolean;
-  /** Only the person, in Key's own windows, may run it; refused for API, CLI, agent and plugin callers. */
+  /** The person's own act (tokens, keys, pairings, proxies): any other caller (API, MCP, CLI, an
+   *  agent, a plugin) may run it, but Key asks the person first. */
   personOnly?: boolean;
-  /** Narrower, implying `personOnly`: only from a workspace shell window (Key's Settings), not a
-   *  view, a page window or main. */
+  /** Implies `personOnly`: in Key's windows only the workspace shell (Settings) runs it, not a view,
+   *  a page window or main; another caller's approved call runs in the frontmost workspace window. */
   shellOnly?: boolean;
+  /** Default true: every action is exposed to API, MCP and CLI clients. A third-party plugin may
+   *  opt one out with `false`; first-party plugins expose everything. */
+  expose?: boolean;
   params: JsonSchema;
   result: JsonSchema;
   when?: When | null;

@@ -4,7 +4,7 @@
 // monitor reads it alone, through the typed `scheduler.*` catalogue actions main routes to the
 // kernel. A pause, a limit or a resident grant applies to the plugin everywhere.
 import type { IpcMain } from "electron";
-import type { SchedulerActivity, SchedulerControl, SchedulerHostActivity } from "../shared/scheduler";
+import type { SchedulerActivity, SchedulerControl } from "../shared/scheduler";
 import { withWorkerRows, type RendererUsage } from "./plugin-runtime/worker-usage";
 
 export interface SchedulerActivityDeps {
@@ -16,9 +16,6 @@ export interface SchedulerActivityDeps {
   pluginName?(id: string): string;
 }
 
-/** The ledger's one answer, labelled as the kernel's. */
-export const KERNEL_LEDGER = "kernel";
-
 const CONTROLS: Record<SchedulerControl["kind"], string> = {
   pause: "scheduler.plugin.pause",
   resume: "scheduler.plugin.resume",
@@ -28,14 +25,14 @@ const CONTROLS: Record<SchedulerControl["kind"], string> = {
 };
 
 /** The kernel's activity. */
-export async function listActivity(deps: SchedulerActivityDeps): Promise<SchedulerHostActivity[]> {
+export async function listActivity(deps: SchedulerActivityDeps): Promise<SchedulerActivity> {
   const activity = (await deps.run("scheduler.activity.list", {})) as SchedulerActivity;
   const workers = deps.workers?.() ?? [];
-  return [{ workspaceId: KERNEL_LEDGER, activity: workers.length ? withWorkerRows(activity, workers, deps.pluginName ?? ((id) => id)) : activity }];
+  return workers.length ? withWorkerRows(activity, workers, deps.pluginName ?? ((id) => id)) : activity;
 }
 
 /** One control, applied in the kernel's ledger; answers the new activity. */
-export async function control(deps: SchedulerActivityDeps, request: SchedulerControl): Promise<SchedulerHostActivity[]> {
+export async function control(deps: SchedulerActivityDeps, request: SchedulerControl): Promise<SchedulerActivity> {
   const name = CONTROLS[request.kind];
   if (!name || typeof request.plugin !== "string") throw Error("Unknown scheduler control");
   if (request.plugin.startsWith("renderer:")) throw Error("A plugin renderer is not controlled on its own: pause or unload its plugins");

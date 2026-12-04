@@ -6,28 +6,12 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { SectionHeader, Toolbar } from "@key/design-system";
 import { Icon } from "./icons";
 import { bridge } from "./library-api";
-import type { ActivityRow, PluginState, SchedulerActivity, SchedulerBridge, SchedulerControl, SchedulerHostActivity } from "../shared/scheduler";
+import type { ActivityRow, PluginState, SchedulerActivity, SchedulerBridge, SchedulerControl } from "../shared/scheduler";
 import "./plugin-activity.css";
 
 const STATE_RANK: Record<PluginState, number> = { active: 0, resident: 1, paused: 2, idle: 3, unloaded: 4 };
 const STATE_LABEL: Record<PluginState, string> = { active: "Active", resident: "Resident", paused: "Paused", idle: "Idle", unloaded: "Not loaded" };
 const LAYER_LABEL: Record<string, string> = { core: "Core", app: "App", user: "Installed", kernel: "Kernel", shell: "Shell" };
-const SUM = ["cpuMsMinute", "cpuMsHour", "cpuMsTotal", "wallMsTotal", "memoryBytes", "peakMemoryBytes", "netBytes", "netBytesHour", "tokens", "tokensHour", "wakeups", "wakeupsHour", "residentMs", "calls", "errors", "overruns", "queued", "running", "views"] as const;
-
-/** One row per plugin across workspace hosts: counts add up, the busiest state shows. */
-export function mergeActivity(hosts: SchedulerHostActivity[]): { rows: ActivityRow[]; activity?: SchedulerActivity } {
-  const rows = new Map<string, ActivityRow>();
-  for (const { activity } of hosts) for (const row of activity.rows) {
-    const old = rows.get(row.plugin);
-    if (!old) { rows.set(row.plugin, structuredClone(row)); continue; }
-    for (const key of SUM) old[key] += row[key];
-    if (STATE_RANK[row.state] < STATE_RANK[old.state]) Object.assign(old, { state: row.state, pausedBy: row.pausedBy });
-    if (row.lastUsed > old.lastUsed) Object.assign(old, { lastUsed: row.lastUsed, lastActivation: row.lastActivation });
-    old.overBudget ??= row.overBudget;
-  }
-  return { rows: [...rows.values()], activity: hosts[0]?.activity };
-}
-
 type Column = { key: string; label: string; numeric?: boolean; value: (r: ActivityRow) => number | string; show: (r: ActivityRow) => string };
 const ms = (v: number) => (v < 1000 ? `${v} ms` : v < 60_000 ? `${(v / 1000).toFixed(1)} s` : `${Math.round(v / 60_000)} min`);
 const bytes = (v: number) => (v === 0 ? "—" : v < 1024 * 1024 ? `${Math.max(1, Math.round(v / 1024))} KB` : `${(v / 1024 / 1024).toFixed(v < 100 * 1024 * 1024 ? 1 : 0)} MB`);
@@ -89,18 +73,18 @@ function reason(row: ActivityRow): string {
 const schedulerBridge = () => (bridge() as { scheduler?: SchedulerBridge }).scheduler;
 
 export default function PluginActivity({ api = schedulerBridge(), interval = 2000 }: { api?: SchedulerBridge; interval?: number }) {
-  const [hosts, setHosts] = useState<SchedulerHostActivity[]>();
+  const [activity, setActivity] = useState<SchedulerActivity>();
   const [error, setError] = useState<string>();
   const [sort, setSort] = useState<{ key: string; descending: boolean }>({ key: "cpu", descending: true });
   const [selected, setSelected] = useState<string>();
   const [limits, setLimits] = useState<{ callMs: string; memoryMb: string }>();
-  const refresh = useCallback(() => api?.activity().then((next) => { setHosts(next); setError(undefined); }, (cause) => setError(String(cause?.message ?? cause))), [api]);
+  const refresh = useCallback(() => api?.activity().then((next) => { setActivity(next); setError(undefined); }, (cause) => setError(String(cause?.message ?? cause))), [api]);
   useEffect(() => {
     void refresh();
     const timer = setInterval(() => void refresh(), interval);
     return () => clearInterval(timer);
   }, [refresh, interval]);
-  const { rows, activity } = useMemo(() => mergeActivity(hosts ?? []), [hosts]);
+  const rows = useMemo(() => activity?.rows ?? [], [activity]);
   const sorted = useMemo(() => {
     const column = COLUMNS.find((c) => c.key === sort.key) ?? COLUMNS[0];
     const out = [...rows].sort((a, b) => {
@@ -113,7 +97,7 @@ export default function PluginActivity({ api = schedulerBridge(), interval = 200
   const row = rows.find((r) => r.plugin === selected);
   useEffect(() => setLimits(row ? { callMs: String(row.limits.callMs), memoryMb: String(row.limits.memoryMb) } : undefined), [row?.plugin, row?.limits.callMs, row?.limits.memoryMb]);
   if (!api) return <p className="kx-settings-footnote">Plugin activity is unavailable in this view.</p>;
-  const control = (request: SchedulerControl) => api.control(request).then((next) => { setHosts(next); setError(undefined); }, (cause) => setError(String(cause?.message ?? cause).replace(/^Error invoking remote method '[^']+': (Error: )?/, "")));
+  const control = (request: SchedulerControl) => api.control(request).then((next) => { setActivity(next); setError(undefined); }, (cause) => setError(String(cause?.message ?? cause).replace(/^Error invoking remote method '[^']+': (Error: )?/, "")));
   const over = rows.filter((r) => r.overBudget).length;
   const onSort = (key: string) => setSort((old) => ({ key, descending: old.key === key ? !old.descending : COLUMNS.find((c) => c.key === key)?.numeric === true }));
   const builtIn = row && row.layer !== "user";
@@ -190,6 +174,7 @@ export default function PluginActivity({ api = schedulerBridge(), interval = 200
             <div><h4>{row.name}<small>{LAYER_LABEL[row.layer] ?? row.layer}</small></h4><span>{reason(row)}{row.pausedBy === "pressure" ? ". Paused while the Mac is under pressure" : ""}</span></div>
           </header>
           {row.overBudget && <p className="kx-activity-over"><Icon name="warning" />{row.overBudget}.</p>}
+          {!!row.permitFallbacks && row.lastPermitFallback && <p className="kx-activity-over" role="status"><Icon name="warning" />Last ran without a slot at {new Date(row.lastPermitFallback).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}. Key's kernel did not answer within 2 minutes, so the work went ahead.</p>}
           <dl className="kx-activity-facts">
             <div><dt>CPU, last minute</dt><dd>{row.cpuMsMinute ? ms(row.cpuMsMinute) : "—"}</dd></div>
             <div><dt>CPU, last hour</dt><dd>{row.cpuMsHour ? ms(row.cpuMsHour) : "—"}</dd></div>

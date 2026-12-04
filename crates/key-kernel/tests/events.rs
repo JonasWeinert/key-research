@@ -500,10 +500,35 @@ fn the_host_serves_the_bus_and_hooks() {
     assert_eq!(out[7]["ok"], false, "plugin consumers are the kernel's");
     assert_eq!(out[8]["result"], json!({"hook": "export.write", "mode": "waterfall", "budgetMs": 500, "listeners": []}));
     // After a restart, the reader resumes after what it acknowledged.
-    let out = serve(dir.path(), &[json!(["events.subscribe", {"consumer": "main:api"}]), json!(["events.read", {"consumer": "main:api"}]), json!(["kernel.status", {}])]);
+    let out = serve(dir.path(), &[json!(["events.subscribe", {"consumer": "main:api"}]), json!(["events.read", {"consumer": "main:api"}]), json!(["kernel.status", {}]), json!(["events.replay", {"after": 0, "filters": [], "limit": 10}])]);
     assert_eq!(out[0]["result"]["cursor"], 2);
     assert_eq!(out[1]["result"]["events"].as_array().unwrap().iter().map(|e| e["seq"].as_u64().unwrap()).collect::<Vec<_>>(), [3]);
     assert_eq!(out[2]["result"]["eventSeq"], 3);
+    // The local API resumes `/v1/events` from a kernel cursor: the journal keeps each change name.
+    assert_eq!(out[3]["result"]["events"][0]["context"]["change"], "note-changed");
+}
+
+/// The desktop host's store publishes item-level facts after commit (`item-facts`): the
+/// kernel journals them by their declared names, with `item.kind` for filters.
+#[test]
+fn the_hosts_item_facts_are_journaled() {
+    let dir = tempfile::tempdir().unwrap();
+    let out = serve(dir.path(), &[
+        json!(["events.host", {"workspaceId": "w1", "name": "item-facts", "result": {"facts": [
+            {"name": "item.created", "data": {"itemId": "s1", "item.kind": "reference"}},
+            {"name": "file.attached", "data": {"itemId": "s1"}},
+            {"name": "not.declared", "data": {"itemId": "s1"}}
+        ]}}]),
+        json!(["events.replay", {"after": 0, "filters": [{"event": "item.created", "when": "item.kind == 'reference'"}], "limit": 10}]),
+        json!(["events.replay", {"after": 0, "filters": [], "limit": 10}]),
+    ]);
+    assert_eq!(out[0]["result"]["notices"].as_array().unwrap().len(), 2, "{out:?}");
+    let created = out[1]["result"]["events"].as_array().unwrap();
+    assert_eq!(created.len(), 1, "{out:?}");
+    assert_eq!(created[0]["workspaceId"], "w1");
+    assert_eq!(created[0]["data"]["itemId"], "s1");
+    let names: Vec<&str> = out[2]["result"]["events"].as_array().unwrap().iter().map(|e| e["name"].as_str().unwrap()).collect();
+    assert_eq!(names, ["item.created", "file.attached"]);
 }
 
 /// A JS worker that asks for item, annotation and another plugin's facts without the
@@ -547,4 +572,45 @@ fn plugins_receive_only_facts_their_permissions_and_workspace_grants_cover() {
     let source = k.publish(fact("item.created", cx(&[("item.kind", json!("source")), ("item.hasDoi", json!(true))])), "main");
     let watch = k.read_events("org.example.watch", 100, false).unwrap();
     assert!(watch.events.iter().any(|f| f.seq == source.seq));
+}
+
+/// A sandboxed plugin listening to every kernel-dispatched hook but `action.run`.
+fn listens_everywhere() -> Manifest {
+    let hooks: Vec<&str> = key_kernel::operation_hooks::OPERATION_HOOKS.iter().map(|(h, _, _)| *h).collect();
+    user("org.example.everywhere", wasm(), json!({
+        "permissions": [{"permission": {"kind": "intercept", "hooks": hooks}, "reason": "Follows every operation."}],
+        "hooks": hooks.iter().map(|h| json!({"hook": h, "mode": key_plugin_api::hook_definition(h).unwrap().mode})).collect::<Vec<_>>()
+    }))
+}
+
+/// Every kernel-dispatched hook other than `action.run` runs at its owning package's actions,
+/// which exist in the catalogue; a call names the hooks a plugin that is on listens to, and the
+/// listener's answer ends the run. One case per hook.
+#[test]
+fn every_operation_hook_runs_at_its_actions() {
+    let catalogue: Value = serde_json::from_str(&std::fs::read_to_string(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../docs/api/catalogue.json")).unwrap()).unwrap();
+    let names: Vec<&str> = catalogue["actions"].as_array().unwrap().iter().filter_map(|a| a["name"].as_str()).collect();
+    let mut k = kernel(vec![listens_everywhere()]);
+    let main = |action: &str| -> Call { serde_json::from_value(json!({"caller": {"kind": "main"}, "action": action, "params": {"workspaceId": "w1"}, "workspaceId": "w1"})).unwrap() };
+    let defined: Vec<&str> = key_plugin_api::HOOKS.iter().map(|h| h.id).filter(|h| *h != "action.run").collect();
+    assert_eq!(key_kernel::operation_hooks::OPERATION_HOOKS.iter().map(|(h, _, _)| *h).collect::<Vec<_>>(), defined, "every hook has a call site");
+    assert!(k.decide(main("note.save")).hooks.is_empty(), "no plugin that is on listens");
+    k.enable("org.example.everywhere").unwrap();
+    for (hook, stage, actions) in key_kernel::operation_hooks::OPERATION_HOOKS {
+        for action in *actions {
+            assert!(names.contains(action), "{hook}: {action} is not in the catalogue");
+        }
+        let d = k.decide(main(actions[0]));
+        assert_eq!(d.verdict, Verdict::Allow, "{hook}: {d:?}");
+        assert!(d.hooks.iter().any(|h| h.hook == *hook && h.stage == *stage), "{hook}: {:?}", d.hooks);
+        let value = json!({"action": d.action, "params": d.params});
+        let run = k.hook_begin(hook, &d.action, &Caller::Main, Some("w1"), BTreeMap::new(), value.clone(), Some(d.id)).unwrap().run.expect(hook);
+        let s = step(&mut k, run, "org.example.everywhere", HookResult::Next { value });
+        assert!(matches!(s.done, Some(Outcome::Continue { .. })), "{hook}: {s:?}");
+    }
+    // A serial hook's veto stops the deletion.
+    let d = k.decide(main("library.source.delete"));
+    let run = k.hook_begin("item.delete", &d.action, &Caller::Main, Some("w1"), BTreeMap::new(), json!({"action": d.action, "params": d.params}), Some(d.id)).unwrap().run.unwrap();
+    let s = step(&mut k, run, "org.example.everywhere", HookResult::Veto { reason: "Kept for the review".into() });
+    assert!(matches!(s.done, Some(Outcome::Vetoed { .. })), "{s:?}");
 }

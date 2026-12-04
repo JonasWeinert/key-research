@@ -49,7 +49,7 @@ const plugin: MainPlugin = {
     runtime.settings.useSessions(sessions);
     // Settings › Local API: the manifest's user-only actions, for the person's windows only.
     const stopSettings = context.actions(apiSettingsActions(runtime.settings));
-    const stopChanges = context.onWorkspaceChange((workspaceId, name) => runtime?.changed(workspaceId, name));
+    const stopChanges = context.onWorkspaceChange((workspaceId, name, seq) => runtime?.changed(workspaceId, name, seq));
     const stopStarts = context.onOfficeHostStart(() => runtime?.office.reset());
     await runtime.start().catch(() => console.warn("Local API could not start; check Local API Settings"));
     return {

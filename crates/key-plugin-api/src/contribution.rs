@@ -143,16 +143,22 @@ pub struct ActionContribution {
     /// Deletes or sends something that cannot be taken back; B2 maps it to `destructiveHint`.
     #[serde(default)]
     pub destructive: bool,
-    /// Only the person, in Key's own windows, may run it: the kernel refuses it for API, CLI,
-    /// agent and plugin callers and leaves it out of their catalogues (an agent never answers
-    /// its own approvals).
+    /// The person's own act (API tokens, keys, pairings, proxies, the shell's PATH): every
+    /// other caller (API, MCP, CLI, an agent, a plugin) may run it, but Key asks the person
+    /// first in its own sheet. It is listed and run like any other action (decided
+    /// 2026-12-04: every action is reachable; sealed or permission-changing ones ask).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub person_only: bool,
-    /// Narrower than `person_only`, which it implies: only from a workspace shell window (where
-    /// Key's Settings live), not from a view, a page window or main. For what must stay the
-    /// person's own act in Settings: minting API tokens, the API listener, the shell's PATH.
+    /// Implies `person_only`: in Key's own windows only the workspace shell (where Settings
+    /// live) runs it, not a view or a page window. Another caller's call asks the person and
+    /// runs in the frontmost workspace window (Key opens one when none is open).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub shell_only: bool,
+    /// Whether API, MCP, CLI and agent clients see and may call it (default true: every action
+    /// is exposed). A third-party plugin may opt one action out with `false`; first-party
+    /// plugins expose everything.
+    #[serde(default = "exposed", skip_serializing_if = "is_exposed")]
+    pub expose: bool,
     /// JSON Schema, `type: object`, closed.
     pub params: Value,
     pub result: Value,
@@ -170,6 +176,14 @@ pub struct ActionContribution {
     /// its plugin is off.
     #[serde(default, skip_serializing_if = "ActionScope::is_default")]
     pub scope: ActionScope,
+}
+
+fn exposed() -> bool {
+    true
+}
+
+fn is_exposed(v: &bool) -> bool {
+    *v
 }
 
 /// What an action is about (see [`ActionContribution::scope`]).
