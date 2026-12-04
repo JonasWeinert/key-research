@@ -1,7 +1,7 @@
 // End-to-end performance suite on a LARGE library of every source kind (10k / 25k / 50k sources):
 // cold and warm start, seeding through Key's own import paths, full-text indexing (throughput,
 // CPU share, RSS ceiling, UI latency while it runs), sync (mock Zotero through the Key Sync
-// plugin route, the .bib two-way sync, a linked folder with thousands of files changing),
+// plugin route and through the Web API route, the .bib two-way sync, a linked folder with thousands of files changing),
 // opening each kind of source, the PDF reader (500-page scroll, zoom bursts, switching between
 // open PDFs, memory returning after closing), the library list (scroll, sort, filter at size),
 // keyword and hybrid search, the database view with many rows and relations, bulk metadata
@@ -37,6 +37,7 @@ const path = require("node:path");
 const { tmpdir } = require("node:os");
 const { launch, close, processes, until, scrollProbe, delay, psTable, descendants, pdfReady, cpuOver } = require("./perf-lib.cjs");
 const { startMockZotero } = require("./mock-zotero-plugin.cjs");
+const { startMockZoteroWeb } = require("./mock-zotero-web.cjs");
 const { generate, seedLibrary, SIZES } = require("./large-library-fixtures.cjs");
 
 const argv = process.argv.slice(2);
@@ -109,6 +110,11 @@ const BUDGETS = [
   ["pdf.memoryAfterCloseRatio", 1.15, "max", "footprint after a second open-and-close of the PDFs / after the first (warm-up: code and caches loaded on first use)"],
   ["sync.zotero.firstItemsPerSec", 40 / SLACK, "min", "first Zotero sync (plugin route), items per second"],
   ["sync.zotero.deltaMs", t(5000), "max", "Zotero sync of a 5 % change"],
+  ["sync.zoteroWeb.firstItemsPerSec", 40 / SLACK, "min", "first Zotero sync (Web API route), items per second"],
+  ["sync.zoteroWeb.deltaMs", t(5000), "max", "Zotero Web API sync of a 5 % change"],
+  ["sync.zoteroWeb.noChangeMs", t(300), "max", "Zotero Web API sync with nothing changed (the timer's: one 304)"],
+  ["sync.zoteroWeb.noChangeRequests", 1, "max", "requests of a Web API sync with nothing changed"],
+  ["sync.zoteroWeb.writeBackMs", t(5000), "max", "Zotero Web API sync writing Key's edits back"],
   ["sync.bib.linkEntriesPerSec", 80 / SLACK, "min", ".bib link: entries per second"],
   ["sync.bib.fileChangeMs", t(4000), "max", ".bib sync after the file changed"],
   ["sync.bib.writeBackMs", t(4000), "max", ".bib sync writing Key's edits back"],
@@ -339,6 +345,7 @@ async function closeAllTabs(shell) {
   await mkdir(openalex);
   const zoteroLibrary = JSON.parse(readFileSync(path.join(m.dir, m.zotero.file), "utf8"));
   const zotero = await startMockZotero({ library: zoteroLibrary });
+  const web = await startMockZoteroWeb({ library: zoteroLibrary });
   const env = { KEY_OPENALEX_FIXTURES: openalex, KEY_ZOTERO_PORT: String(zotero.port) };
   const flow = async (name, f) => {
     if (ONLY && !ONLY.has(name)) return log(`– ${name} (skipped)`);
@@ -790,7 +797,88 @@ async function closeAllTabs(shell) {
       r.delta = outcome?.report ?? outcome;
       [took] = await ms(() => call("store_zotero_plugin_sync", { force: true }));
       r.noChangeMs = took;
-      result.notes.push("sync: Zotero Web API route skipped: wave/refsync-closeout has not landed a Web API sync (no store_zotero_web_* commands at this commit)");
+      return r;
+    });
+
+    // The Zotero Web API route (zotero.org, mock-zotero-web.cjs) in a workspace of its own, so
+    // its first sync is a real first import: the whole library, a 5 % change, a sync with
+    // nothing changed (one request answered 304) and Key's edits written back.
+    await flow("syncZoteroWeb", async () => {
+      const r = {};
+      const folder = path.join(temp, "zotero-web-ws");
+      await mkdir(folder, { recursive: true });
+      const opening = app.waitForEvent("window", (w) => w.url().includes("launcher.html"));
+      await shell.evaluate(() => window.key.launcher("show"));
+      const launcher = await opening;
+      const added = await launcher.evaluate((p) => window.key.launcher("add-folder", { path: p, open: false }), folder);
+      await launcher.close().catch(() => {});
+      const target = (await shell.evaluate(() => window.key.workspaces())).find((w) => w.id === added?.id || w.name === "zotero-web-ws");
+      if (!target) throw Error("the Web API workspace was not added");
+      const wcall = (command, args = {}) => shell.evaluate(({ command, args, id }) => window.key.invoke(command, args, id), { command, args, id: target.id });
+      // Main tells hosts the key from Key's secret store; the test tells this host directly
+      // (again before each sync, in case main told it the profile's empty key meanwhile).
+      const key = () => wcall("store_zotero_web_key", { apiKey: web.apiKey });
+      await key();
+      const probe = await wcall("store_zotero_web_probe", { baseUrl: web.base });
+      if (probe?.connection !== "ok") throw Error(`probe: ${JSON.stringify(probe)}`);
+      await wcall("store_zotero_web_configure", { baseUrl: web.base, userID: probe.userID, username: probe.username, library: probe.libraries[0], writeBack: true });
+      const sync = async (force) => {
+        await key();
+        const at = web.mark();
+        const [took, outcome] = await ms(() => wcall("store_zotero_plugin_sync", { force }));
+        if (outcome?.connection && outcome.connection !== "ok") throw Error(`sync: ${outcome.connection} ${outcome.message ?? ""}`);
+        return { took, report: outcome?.report ?? null, ran: !!outcome?.ran, requests: web.since(at) };
+      };
+      const count = async () => (await wcall("store_sources", { limit: 0 })).total;
+      let s = await sync(true);
+      r.firstMs = s.took;
+      r.first = s.report;
+      r.firstRequests = s.requests;
+      r.added = await count();
+      r.firstItemsPerSec = Math.round((m.zotero.items / Math.max(1, s.took)) * 1000);
+      // A 5 % change in Zotero: edits, new items, deletions.
+      const items = zoteroLibrary.items;
+      const n = Math.max(5, Math.round(items.length * 0.05));
+      for (let i = 0; i < n; i++) web.edit(items[(i * 17) % items.length].key, (x) => (x.title = `${x.title} (edited on zotero.org)`));
+      for (let i = 0; i < Math.ceil(n / 3); i++) web.put({ key: `ZWNEW${String(i).padStart(3, "0")}`, itemType: "journalArticle", fields: { title: `New Zotero Web paper ${i}` }, collections: [] });
+      for (let i = 0; i < Math.ceil(n / 5); i++) web.erase(items[items.length - 1 - i].key);
+      r.change = { edited: n, added: Math.ceil(n / 3), deleted: Math.ceil(n / 5) };
+      s = await sync(true);
+      r.deltaMs = s.took;
+      r.delta = s.report;
+      r.deltaRequests = s.requests;
+      r.afterDelta = await count();
+      // Nothing changed: the app's timer asks (not forced) and gets one 304.
+      s = await sync(false);
+      r.noChangeMs = s.took;
+      r.noChangeRequests = Object.values(s.requests).reduce((a, b) => a + b, 0);
+      r.noChangeRequestKinds = s.requests;
+      if (s.requests["items.304"] !== 1 || r.noChangeRequests !== 1) result.notes.push(`syncZoteroWeb: the no-change sync made ${JSON.stringify(s.requests)}, not one 304`);
+      // Forced ("Sync now"): one 304 too, then the merge over the mirror.
+      s = await sync(true);
+      r.noChangeForcedMs = s.took;
+      r.noChangeForcedRequests = s.requests;
+      // Key's edits go back: titles of a few synced items, written with If-Unmodified-Since-Version.
+      const picked = ((await wcall("store_sources", { sort: "title", limit: 200 })).items ?? []).filter((x) => x.originKey && !x.trashedAt).slice(0, 10);
+      for (const x of picked) await wcall("store_update", { id: x.id, patch: { title: `${x.title} (edited in Key)` }, byHand: true });
+      s = await sync(true);
+      r.writeBackMs = s.took;
+      r.writeBack = s.report;
+      r.writeBackRequests = s.requests;
+      r.writeBackEdited = picked.length;
+      r.writtenToZotero = picked.filter((x) => String(web.item(x.originKey)?.data.title ?? "").endsWith("(edited in Key)")).length;
+      // Zotero now holds Key's writes as newer versions: the next sync reads them back once.
+      s = await sync(true);
+      r.afterWriteBackMs = s.took;
+      r.afterWriteBackRequests = s.requests;
+      r.rejectedWrites = Object.fromEntries(Object.entries(web.counts).filter(([k]) => /^write\.[45]/.test(k)));
+      // Ten more timer syncs with nothing changed: their time, and the hosts' memory after.
+      const hostsMiB = async () => (await processes(app, mainPid)).processes.filter((p) => /host/.test(p.role)).reduce((a, p) => a + (p.footprintMiB ?? p.rssMiB), 0);
+      const hostsBefore = await hostsMiB();
+      const quiet = [];
+      for (let i = 0; i < 10; i++) quiet.push((await sync(false)).took);
+      r.noChangeP50Ms = pct(quiet, 0.5);
+      r.hostsFootprintMiB = { before: Math.round(hostsBefore), after: Math.round(await hostsMiB()) };
       return r;
     });
 
@@ -994,6 +1082,7 @@ async function closeAllTabs(shell) {
   } finally {
     if (app) await close(app);
     await zotero.close().catch(() => {});
+    await web.close().catch(() => {});
   }
 
   // Budgets.
@@ -1006,7 +1095,7 @@ async function closeAllTabs(shell) {
     database: result.flows.database,
     open: result.flows.openKinds,
     pdf: result.flows.pdf,
-    sync: { zotero: result.flows.syncZotero, bib: result.flows.syncBib, folder: result.flows.syncFolder },
+    sync: { zotero: result.flows.syncZotero, zoteroWeb: result.flows.syncZoteroWeb, bib: result.flows.syncBib, folder: result.flows.syncFolder },
     lookup: result.flows.lookup,
     idle: result.flows.idle,
     refine: result.flows.refine,
