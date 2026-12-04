@@ -16,7 +16,7 @@ use std::{
         atomic::{AtomicBool, Ordering},
     },
     thread,
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 #[derive(Clone, Default)]
@@ -51,13 +51,20 @@ impl Hygiene {
     fn count_duplicates(self, store: Store, idle: impl Fn() -> bool) {
         key_store::priority::set_thread_class(key_store::priority::Class::Idle);
         self.wait(Duration::from_secs(5));
-        // The change log's position the last count saw: an unchanged library is not counted again.
+        // The change log's position the last count saw: an unchanged library is not counted
+        // again, and a changing one (background lookups filling sources in) once it settles.
         let mut counted: Option<i64> = None;
+        let mut last_count = Instant::now();
+        let mut seen: (Option<i64>, Instant) = (None, Instant::now());
         while !self.stopped.load(Ordering::SeqCst) {
             key_store::priority::yield_if_needed();
             let seq = store.input_change_seq().ok();
-            if idle() && (counted.is_none() || seq.is_none() || seq != counted) {
+            if seq != seen.0 {
+                seen = (seq, Instant::now());
+            }
+            if idle() && due(counted, seq, seen.1.elapsed(), last_count.elapsed()) {
                 counted = seq;
+                last_count = Instant::now();
                 if let Ok(report) = store.duplicate_groups(false) {
                     let summary = json!({ "count": report.count, "exactGroups": report.exact_groups, "exactRemovable": report.exact_removable, "versions": report.groups.len() - report.count });
                     if let Ok(mut slot) = self.duplicates.lock() {
@@ -65,7 +72,7 @@ impl Hygiene {
                     }
                 }
             }
-            self.wait(Duration::from_secs(60));
+            self.wait(Duration::from_secs(30));
         }
     }
 
@@ -83,6 +90,17 @@ impl Hygiene {
         self.wake();
         Ok(self.duplicates.lock().map_err(|e| e.to_string())?.clone().unwrap_or(json!({ "count": 0, "pending": true })))
     }
+}
+
+/// The library settles once its change log has not moved for this long.
+const SETTLED: Duration = Duration::from_secs(30);
+/// A library that keeps changing is counted again after this long all the same.
+const RECOUNT_ANYWAY: Duration = Duration::from_secs(600);
+
+/// Whether the duplicates are counted now: never counted, the change log unreadable, or it
+/// moved since the last count and has settled (or the last count is old).
+fn due(counted: Option<i64>, seq: Option<i64>, unchanged_for: Duration, since_count: Duration) -> bool {
+    counted.is_none() || seq.is_none() || (seq != counted && (unchanged_for >= SETTLED || since_count >= RECOUNT_ANYWAY))
 }
 
 pub fn dispatch(library: &Library, command: &str, args: &Json) -> Option<Result<Json, String>> {
@@ -181,4 +199,19 @@ pub fn dispatch(library: &Library, command: &str, args: &Json) -> Option<Result<
         _ => return None,
     };
     Some(result)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn duplicates_are_counted_again_once_a_change_settles() {
+        let s = |secs| Duration::from_secs(secs);
+        assert!(due(None, Some(1), s(0), s(0)), "first count");
+        assert!(!due(Some(5), Some(5), s(100), s(100)), "unchanged");
+        assert!(!due(Some(5), Some(9), s(3), s(40)), "still changing");
+        assert!(due(Some(5), Some(9), s(31), s(40)), "settled");
+        assert!(due(Some(5), Some(9), s(1), s(601)), "changing for long: counted anyway");
+    }
 }
