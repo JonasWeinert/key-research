@@ -1370,12 +1370,15 @@ pub struct Host {
 }
 impl Host {
     pub fn new(root: PathBuf) -> Result<Self, String> {
+        startup_mark("host-new");
         let legacy = key_library::Library::open(&root)?;
+        startup_mark("legacy-open");
         if let Err(error) = legacy.finish_purges() {
             legacy.record_maintenance("pending-purge", &error)?;
         }
         // The oldest libraries' manifests become entries waiting for their PDF.
         legacy.adopt_legacy_manifests()?;
+        startup_mark("legacy-ready");
         // Background checkpoints (the indexer's, key_store::priority) give way while the person reads.
         key_store::priority::set_reading_signal(scheduler_host::reading);
         // ... and give their ledger slot back where the kernel asks (a click in any window).
@@ -1385,6 +1388,7 @@ impl Host {
         // The workspace library lives in key-store; the legacy pipeline is kept but no
         // longer resumes processing on start.
         let library = Arc::new(library_store::Library::open(&root, native.clone(), legacy.clone())?);
+        startup_mark("store-open");
         let web: Arc<web_search::WebSearch> = Arc::default();
         // Review reads database search runs through the host's packages (org.key.literature's
         // commands), bound once the packages exist.
@@ -1413,7 +1417,9 @@ impl Host {
             // org.key.search reads files and finds across the workspace through these (search.rs).
             .provide("pdf.text", search::text_seam(native.clone(), models_commands::layout_requester(library.store.clone(), library.indexer.clone())))
             .provide("library.search", search::library_seam(Arc::new(search::LibrarySearch { library: library.clone(), pages: legacy.clone(), databases: databases_from.clone() })));
+        startup_mark("packages-provided");
         let plugins = Arc::new(key_plugin::Plugins::new(plugins::first_party(), packages));
+        startup_mark("plugins-new");
         let _ = runs_from.set(Arc::downgrade(&plugins));
         let _ = databases_from.set(Arc::downgrade(&plugins));
         let _ = library.packages.set(Arc::downgrade(&plugins));
@@ -1443,6 +1449,7 @@ impl Host {
             web,
             plugins,
         };
+        startup_mark("host-built");
         scholarly_resolver::start_retry_worker(host.legacy.clone());
         host.start_legacy_migration();
         host.start_store_upkeep();
@@ -1999,5 +2006,14 @@ impl Host {
             ),
             _ => Err(format!("Unknown Key command: {command}")),
         }
+    }
+}
+
+/// Startup timing on stderr with `KEY_HOST_STARTUP_TRACE=1` (milliseconds since the process began).
+pub fn startup_mark(name: &str) {
+    static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+    let start = *START.get_or_init(std::time::Instant::now);
+    if std::env::var_os("KEY_HOST_STARTUP_TRACE").is_some() {
+        eprintln!("Key host startup: {name} {} ms", start.elapsed().as_millis());
     }
 }

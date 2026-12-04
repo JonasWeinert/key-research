@@ -61,6 +61,11 @@ impl Supersede {
 }
 
 fn main() {
+    // Main runs the host once at its start so macOS checks a new executable before a workspace
+    // needs it (main/startup-marks.ts): nothing to do.
+    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--warm-up")) {
+        return;
+    }
     // The packages' helper processes (org.key.pdf's PDFium, extraction and layout helpers).
     if let Some(code) = backend::maybe_run_package_helper() {
         std::process::exit(code)
@@ -71,6 +76,7 @@ fn main() {
     }
 }
 fn run() -> Result<(), String> {
+    backend::startup_mark("main");
     let mut arguments = std::env::args_os().skip(1);
     if arguments.next().as_deref() != Some(std::ffi::OsStr::new("--library")) {
         return Err("Usage: key-desktop-host --library WORKSPACE_DATABASE_DIRECTORY".into());
@@ -89,6 +95,7 @@ fn run() -> Result<(), String> {
     // its socket. Without one, web pages read with Key's generic reading alone.
     key_store::web_meta::extractors::SocketExtractors::install_from_env();
     let host = Arc::new(backend::Host::new(root)?);
+    backend::startup_mark("request-loop");
     // The request loop reads at the user's pace.
     key_store::priority::set_thread_class(Class::Interactive);
     let out = Arc::new(Mutex::new(std::io::stdout()));
