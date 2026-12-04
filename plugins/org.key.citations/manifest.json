@@ -705,6 +705,48 @@
         }
       },
       {
+        "name": "library.bibliography.exportText",
+        "title": "Export a bibliography as text",
+        "description": "Export a selection, a collection or the library (scope) in any export format (bibtex, biblatex, ris, csl-json …) with options, as text only. Nothing is written, so read-only clients can use it.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "format": {
+              "type": "string"
+            },
+            "options": {
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "scope": {
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "format"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
         "name": "library.bibliography.copy",
         "title": "Copy references",
         "description": "Explicit library sources (ids), or works outside the library in a source's shape (sources), as text in a quick-copy format (sources wins when both are given): bibtex, biblatex, ris, csl-json, pandoc, latex or keys.",
