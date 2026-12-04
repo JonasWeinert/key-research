@@ -35,8 +35,16 @@ abbreviation, date, volume, issue, pages, edition, series, publisher, place, ins
 type (`type`), DOI, ISBN, ISSN, PMID, PMCID, arXiv id, URL, access date, abstract, language,
 rights, note, and keywords (tags). Fields Key has no column for (`addendum`, `owner`,
 `bdsk-file-1`, …) are kept on the source as `bibtex.*` properties and follow the file, one
-way. The entry type, notes (`annote`), files and groups are read when an entry first comes
-in and not compared afterwards.
+way. The entry type, notes (`annote`) and files are read when an entry first comes in and
+not compared afterwards.
+
+Groups are merged as sets, like tags. JabRef keeps an entry's groups in its `groups` field
+(the tree is in a `jabref-meta` block); BibDesk keeps its static groups, with their members'
+keys, in a `BibDesk Static Groups` block. Each group is a collection in Key, made when Key
+does not have it yet. An entry added to or removed from a group in the file joins or leaves
+that collection in Key. An entry added to or removed from a JabRef group's collection in
+Key gets or loses that group in its `groups` field. BibDesk's block is never rewritten, so
+its groups only come in.
 
 A field that is empty in the file and that Key filled on its own (a metadata lookup after
 the import: abstract, ISSN, pages) is not written to the file. It is written once the
@@ -125,8 +133,8 @@ file kept changing, a character the file's encoding cannot hold).
 
 ## Limits
 
-- BibDesk's static groups are preserved but not read as collections, and Key does not add
-  entries to JabRef's or BibDesk's groups.
+- Key does not add entries to BibDesk's static groups, and does not make new groups in the
+  file: only groups already in JabRef's tree are written.
 - An entry reached through `crossref` reads with its parent's fields; a change to an
   inherited field in Key is written into the child entry.
 - Two entries with one key: only the first is synced.
