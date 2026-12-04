@@ -132,6 +132,52 @@ pub fn find(e: &mut DocEntry) -> Vec<Found> {
     out
 }
 
+/// A copy of the deck with its citations as plain text, for readers without Key (the "plain"
+/// export): each Key citation keeps its text and look but loses its link, and Key's citation tags
+/// (the deck's data, each shape's works, the bibliography's mark) go. The bibliography stays as
+/// text. Other hyperlinks and other tags are kept.
+pub fn flattened(p: &Presentation) -> Presentation {
+    fn body(b: &mut TextBody) {
+        for para in &mut b.paragraphs {
+            for r in &mut para.runs {
+                if url_of(r).is_some() {
+                    r.props.link = None;
+                }
+            }
+        }
+    }
+    fn shapes(list: &mut [Shape], depth: usize) {
+        if depth > 64 {
+            return;
+        }
+        for sh in list {
+            sh.tags.retain(|(k, _)| k != SHAPE_TAG && k != BIB_TAG);
+            if let Some(t) = sh.text.as_mut() {
+                body(t);
+            }
+            match &mut sh.kind {
+                ShapeKind::Group { children, .. } => shapes(children, depth + 1),
+                ShapeKind::Table(t) => {
+                    for row in &mut t.rows {
+                        for cell in &mut row.cells {
+                            body(&mut cell.text);
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    let mut out = p.clone();
+    out.tags.retain(|(k, _)| k != DATA_TAG);
+    for s in &mut out.slides {
+        let slide = Arc::make_mut(s);
+        shapes(&mut slide.shapes, 0);
+        body(&mut slide.notes);
+    }
+    out
+}
+
 /// The body at a place, to edit.
 pub(crate) fn body_mut<'a>(p: &'a mut Presentation, place: &Place) -> Option<&'a mut TextBody> {
     let slide = Arc::make_mut(p.slides.get_mut(place.slide)?);

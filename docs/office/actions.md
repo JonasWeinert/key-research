@@ -97,7 +97,7 @@ A bookmark takes inline text.
 | `document.new` | docx/pptx |  | kind, template?, theme? |
 | `document.save` | docx/pptx | yes | doc, path?, format? |
 | `document.export` | docx/pptx | yes | doc, format, path, params? (params.citations for Word copies) |
-| `document.exportFor` | docx | yes | doc, target (zotero, word, plain), path |
+| `document.exportFor` | docx/pptx | yes | doc, target (zotero, word, plain; decks: plain), path |
 | `document.close` | docx/pptx |  | doc |
 | `document.info` | docx/pptx |  | doc |
 | `document.setProperties` | docx/pptx | yes | doc, title?, subject?, author?, keywords?, category?, comments? |
@@ -145,7 +145,8 @@ Notes on some:
   › Export and a deck's Print go through it (main/index.ts). A Word copy's `params.citations`
   (`zotero`, `word`, `plain`, `key`) writes its citations for that manager; `document.exportFor`
   is the same as one action (Key's export menu: Word Document for Zotero, with Word Citations,
-  with Plain Citations).
+  with Plain Citations). A deck's copy takes `plain` or `key` only (PowerPoint Presentation with
+  Plain Citations): no citation manager has a citation form in PowerPoint files.
 - Round-trip mode (`docx/src/roundtrip.rs`): `document.open` turns a Word file's Zotero,
   Mendeley, Word and EndNote citations into Key citations for the session and every save puts them
   back in that manager's format (`roundTrip: false` keeps them as other managers' citations);
