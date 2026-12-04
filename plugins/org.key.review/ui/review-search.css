@@ -8,7 +8,7 @@
   overflow-y: auto;
   padding: 24px clamp(16px, 4cqi, 44px) 56px;
   box-sizing: border-box;
-  font-size: 13px;
+  font-size: var(--kx-font-size-body);
 }
 .kx-rv-search-builder > * {
   max-width: 1240px;
@@ -23,13 +23,13 @@
 }
 .kx-rv-db-section-head h2 {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--kx-font-size-body);
   font-weight: 600;
 }
 .kx-rv-db-build {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
-  gap: 22px;
+  gap: var(--kx-space-5);
   align-items: start;
 }
 @container (max-width: 980px) {
@@ -38,13 +38,13 @@
   }
 }
 .kx-rv-db-sentence {
-  margin: 14px 0 0;
-  padding: 9px 12px;
-  border-radius: 8px;
+  margin: var(--kx-space-3) 0 0;
+  padding: var(--kx-space-2) var(--kx-space-3);
+  border-radius: var(--kx-radius-md);
   background: var(--kx-bg-sunken);
   color: var(--kx-text);
   font-family: var(--kx-font-serif);
-  font-size: 14px;
+  font-size: var(--kx-font-size-body);
   line-height: 1.45;
 }
 .kx-rv-db-run-bar {
@@ -58,12 +58,12 @@
   flex: 0 1 260px;
   height: 28px;
   box-sizing: border-box;
-  padding: 0 9px;
+  padding: 0 var(--kx-space-2);
   border: 0.5px solid var(--kx-line-strong);
-  border-radius: 7px;
+  border-radius: var(--kx-radius-sm);
   background: var(--kx-bg);
   color: var(--kx-text);
-  font: 12.5px var(--kx-font);
+  font: var(--kx-font-size-small) var(--kx-font);
   outline: none;
 }
 .kx-rv-db-name:focus {
