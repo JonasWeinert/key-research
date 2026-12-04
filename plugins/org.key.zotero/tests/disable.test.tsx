@@ -8,7 +8,7 @@
 // host's halves are tested in crates/key-zotero/tests/lifecycle.rs.
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, beforeAll, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { isPluginEnabled, kernelPlugins, resetPluginsForTest } from "../../../apps/key-office/apps/key/src/renderer/contributions/lifecycle";
 import { statusItems } from "../../../apps/key-office/apps/key/src/renderer/contributions/status";
 import { hosts } from "../../../apps/key-office/apps/key/src/renderer/contributions/hosts";
@@ -16,6 +16,12 @@ import { seam } from "../../../apps/key-office/apps/key/src/renderer/contributio
 import { addManagers } from "../../../apps/key-office/apps/key/src/renderer/contributions/add-managers";
 import { contributedSettingsSections, settingsSections } from "../../../apps/key-office/apps/key/src/renderer/settings-catalog";
 import type { ZoteroMarks } from "../ui/api";
+vi.hoisted(() => { (globalThis as { key?: object }).key = { on: () => () => {} }; });
+// As the shell does: every plugin's renderer half, the packages' with them. Imported statically,
+// so loading them (slow under load) happens while the file is collected, under no hook's timeout.
+import { pluginModules } from "../../../apps/key-office/apps/key/src/renderer/plugin-index";
+import { MainPlugins } from "../../../apps/key-office/apps/key/src/main/app-plugins";
+import zotero from "../main/plugin";
 
 const electron = vi.hoisted(() => ({ app: { on: vi.fn(), off: vi.fn(), isPackaged: false, getAppPath: () => "/nowhere" } }));
 vi.mock("electron", () => electron);
@@ -23,11 +29,6 @@ vi.mock("electron", () => electron);
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 // The design system is compiled with the classic JSX runtime under vitest.
 (globalThis as { React?: typeof React }).React = React;
-(globalThis as { key?: object }).key = { on: () => () => {} };
-beforeAll(async () => {
-  // As the shell does: every plugin's renderer half, the packages' with them.
-  await import("../../../apps/key-office/apps/key/src/renderer/plugin-index");
-});
 afterEach(resetPluginsForTest);
 
 const ZOTERO = "org.key.zotero";
@@ -42,7 +43,6 @@ const surfaces = () => ({
 const ON = { status: ["zotero"], hosts: ["zotero-sheet"], add: ["zotero"], settings: ["workspace.zotero.zotero", "workspace.zotero.endnote", "workspace.zotero.bib"], marks: true };
 
 it("loads from the package through the shell's plugin index", async () => {
-  const { pluginModules } = await import("../../../apps/key-office/apps/key/src/renderer/plugin-index");
   expect(Object.keys(pluginModules).some((file) => file.endsWith("plugins/org.key.zotero/ui/index.tsx"))).toBe(true);
   expect(surfaces()).toEqual(ON);
 });
@@ -88,8 +88,6 @@ it("draws no Zotero mark in the library while it is off", async () => {
 
 it("stops main's half with the plugin: the sync timer, its focus listener, the installer's IPC and seam", async () => {
   vi.useFakeTimers();
-  const { MainPlugins } = await import("../../../apps/key-office/apps/key/src/main/app-plugins");
-  const { default: zotero } = await import("../main/plugin");
   const handlers = new Map<string, unknown>();
   const ipc = { handle: vi.fn((name: string, fn: unknown) => void handlers.set(name, fn)), removeHandler: vi.fn((name: string) => void handlers.delete(name)) };
   const replyAs = vi.fn(async () => ({ ok: true, result: { ran: false, nextMs: 15_000 } }));
@@ -114,8 +112,6 @@ it("stops main's half with the plugin: the sync timer, its focus listener, the i
 
 it("runs its sync as the scheduler's job at the hosts' pace, first four seconds after start and when a window gets focus", async () => {
   vi.useFakeTimers();
-  const { MainPlugins } = await import("../../../apps/key-office/apps/key/src/main/app-plugins");
-  const { default: zotero } = await import("../main/plugin");
   const { mkdtempSync, mkdirSync, writeFileSync } = await import("node:fs");
   const { join } = await import("node:path");
   const { tmpdir } = await import("node:os");

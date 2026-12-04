@@ -77,7 +77,7 @@ it("creates and renames columns in the header, changes type, edits options, filt
   expect(columns).toHaveLength(1);
   expect(view.filter).toBeNull();
   expect(ops.some(op => op.type === "deleteColumn")).toBe(true);
-});
+}, 30_000); // About 1 s alone: many full-page renders in jsdom, several times that on a loaded machine.
 
 it("adds a validated formula and a rollup through the column picker", async () => {
   let revision = 1;
@@ -110,4 +110,4 @@ it("adds a validated formula and a rollup through the column picker", async () =
   await click(host.querySelector('[aria-label="Add column"]')); await click(menu("Rollup"));
   await act(async () => { host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); await new Promise(resolve => setTimeout(resolve, 0)); });
   expect(columns[2]).toMatchObject({ type: "rollup", config: { relation: "$subitems", field: null, fn: "count" } });
-});
+}, 30_000);

@@ -260,6 +260,18 @@ export const HELP = {
       links: [{ label: "Get a key at ncbi.nlm.nih.gov", url: "https://account.ncbi.nlm.nih.gov/settings/" }],
     },
   ),
+  "settings.services.zotero": explain(
+    "A Zotero Web API key",
+    [
+      "Key can keep a Zotero library in sync through zotero.org instead of the Key Sync plugin in Zotero. You choose which way in the Zotero sheet.",
+      "Give the key read access to your library. Add write access if Key should send your changes back to Zotero.",
+    ],
+    {
+      steps: ["Sign in at zotero.org.", "Open Settings, then Security, and choose Create new private key.", "Allow library access, and write access if you want changes sent back. Save the key.", "Paste it here and press Save. Key checks it with zotero.org."],
+      links: [{ label: "Create a key at zotero.org", url: "https://www.zotero.org/settings/keys/new" }],
+      privacy: "Your library's items go between Key and zotero.org with your key.",
+    },
+  ),
   "settings.services.elsevier": explain(
     "A Scopus key",
     [

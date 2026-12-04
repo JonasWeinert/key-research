@@ -100,13 +100,15 @@ it("leaves Settings › Services working without the connectors' group, and asks
   expect(asked).toContain("literature.connector.status");
 });
 
-it("leaves a review's Searches tab empty while database search is off and draws it again after", async () => {
+it("explains a review's Searches tab while database search is off, offers to turn it on, and draws the searches again after", async () => {
   const { Searches } = await import("../../org.key.review/ui/review-search");
   type Props = React.ComponentProps<typeof Searches>;
   const props = { invoke: async () => null, workspaceId: "w1", summary: { searches: [{ id: "s1", name: "Sleep", query: { expr: { type: "group", id: "g", op: "and", items: [] }, filters: {} }, connectors: ["pubmed"], overrides: {} }], protocol: { question: {} } } } as unknown as Props;
   await kernelPlugins.setEnabled({ pluginId: LITERATURE, enabled: false });
   const off = await draw(<Searches {...props} />);
-  expect(off).toBe("");
+  expect(off).toContain("Literature search, which is turned off");
+  expect(off).toContain("Turn on literature search");
+  expect(off).not.toContain("Sleep");
   await kernelPlugins.setEnabled({ pluginId: LITERATURE, enabled: true });
   const on = await draw(<Searches {...props} />);
   expect(on).toContain("Sleep");

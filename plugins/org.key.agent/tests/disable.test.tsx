@@ -4,22 +4,23 @@
 // Agent and the activity bar's Agent go at once and come back without a reload; main stops its
 // action handlers (its `agent.*` actions answer that it is not running) and starts them again.
 // The kernel's half (refused while off, person-only) is crates/key-kernel/tests/app_packages.rs.
-import { afterEach, beforeAll, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { isPluginEnabled, kernelPlugins, resetPluginsForTest } from "../../../apps/key-office/apps/key/src/renderer/contributions/lifecycle";
 import { activityItems } from "../../../apps/key-office/apps/key/src/renderer/contributions/activity";
 import { menus } from "../../../apps/key-office/apps/key/src/renderer/contributions/menus";
 import { panels } from "../../../apps/key-office/apps/key/src/renderer/contributions/panels";
 import { views } from "../../../apps/key-office/apps/key/src/renderer/contributions/views";
 import { settingsPages } from "../../../apps/key-office/apps/key/src/renderer/settings-catalog";
+vi.hoisted(() => { (globalThis as { key?: object }).key = { on: () => () => {}, action: async () => null, invoke: async () => null }; });
+// As the shell does: every plugin's renderer half, the packages' with them. Imported statically,
+// so loading them (slow under load) happens while the file is collected, under no hook's timeout.
+import { pluginModules } from "../../../apps/key-office/apps/key/src/renderer/plugin-index";
+import { MainPlugins } from "../../../apps/key-office/apps/key/src/main/app-plugins";
+import agent from "../main/plugin";
 
 vi.mock("electron", () => ({ app: { getAppPath: () => "/app", isPackaged: false, getPath: () => "/tmp", emit: vi.fn() }, shell: { openExternal: vi.fn() }, BrowserWindow: class {} }));
 
 const AGENT = "org.key.agent";
-(globalThis as { key?: object }).key = { on: () => () => {}, action: async () => null, invoke: async () => null };
-beforeAll(async () => {
-  // As the shell does: every plugin's renderer half, the packages' with them.
-  await import("../../../apps/key-office/apps/key/src/renderer/plugin-index");
-});
 afterEach(resetPluginsForTest);
 
 const owned = (point: { all(): readonly { owner: string; data: object }[] }) => point.all().filter((c) => c.owner === AGENT).map((c) => (c.data as { id?: string; action?: string }).id ?? (c.data as { action: string }).action);
@@ -27,7 +28,6 @@ const surfaces = () => ({ panels: owned(panels), views: owned(views), menus: own
 const ON = { panels: ["agent"], views: ["agent"], menus: ["agent.panel.toggle"], settings: ["app.agent"], activity: ["agent"] };
 
 it("loads from the package through the shell's plugin index", async () => {
-  const { pluginModules } = await import("../../../apps/key-office/apps/key/src/renderer/plugin-index");
   expect(Object.keys(pluginModules).some((file) => file.endsWith("plugins/org.key.agent/ui/index.tsx"))).toBe(true);
   expect(surfaces()).toEqual(ON);
 });
@@ -62,8 +62,6 @@ it("the sidebar reaches the agent through its typed app actions, naming no works
 });
 
 it("stops main's half with the plugin and starts it again", async () => {
-  const { MainPlugins } = await import("../../../apps/key-office/apps/key/src/main/app-plugins");
-  const { default: agent } = await import("../main/plugin");
   const plugins = new MainPlugins([agent]);
   await plugins.activate(() => ({ directory: "/tmp/key-agent-test" }) as never);
   expect(plugins.handlesAction("agent.openLink")).toBe(true);
