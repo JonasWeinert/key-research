@@ -80,6 +80,8 @@ grant in every workspace. Asking for them on install is K7's.
 | `os.finish` | `{ticket, result}` → the caller's result (`{paths}`, `{path}`, `{shared, filePaths}`, `{clicked}`), validated and audited without paths |
 | `os.share.copyPath` | `{decision, name, extension}` → `{path}`: where main writes a copy made only to share; the kernel removes it 10 minutes after the sheet (an hour if it never showed), at quit, and sweeps leftovers at start |
 | `os.mail.compose`, `os.services.invoke` | `{decision, request}`: performed by the kernel (`NSSharingService` in a one-shot `--os-helper mail` run loop; `NSPerformService` on a private pasteboard) |
+| `secrets.plugin.has`, `secrets.plugin.place` | `{pluginId, name}` → `{has}` / `{pluginId, url, secret: {name, query?, header?}}` → `{verdict: "allow", insert: {header?: [name, value], query?: [name, value]}}` or a refusal: a plugin's own secrets for its runtime (granted `secrets`, on, declared host) |
+| `secrets.plugin.list`, `secrets.plugin.set`, `secrets.plugin.delete` | `{pluginId, name?, value?}`: names and hints, setting (empty removes) and removing, for the person in Settings › Plugins; `secrets.list`/`values`/`set` leave plugin namespaces out |
 | `os.fake.calls` | what the fake platform recorded (`KEY_KERNEL_OS=fake`, used by tests and test mode) |
 | `grants.workspaces.get` / `grants.workspaces.set` | `{id}` / `{plugin, workspaceId?, granted}` → `{all, workspaces}`: a third-party plugin's workspaces (Q13) |
 | `scheduler.permit.request` / `.finish`, `scheduler.permits.release` | a host's background slot `{host, ticket, plugin, class?, kind?}` → `{task, granted}`; `{task, usage, ok}`; `{host}` (`crates/key-kernel/src/ledger.rs`) |

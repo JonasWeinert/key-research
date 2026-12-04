@@ -694,7 +694,9 @@ impl Native {
                     self.releases.retain(|(d, _)| d != dir);
                     self.releases.push((dir.clone(), crate::now_ms() + SHARE_COPY_TTL_MS));
                 }
-                (json!({"shared": shown, "filePaths": t.files}), if shown { "closed" } else { "unavailable" }, None)
+                // A sandboxed plugin passed handles: it gets no paths back.
+                let files = if t.caller.starts_with("plugin:") { Vec::new() } else { t.files.clone() };
+                (json!({"shared": shown, "filePaths": files}), if shown { "closed" } else { "unavailable" }, None)
             }
             "os.notification.post" => {
                 let clicked = result.get("clicked").and_then(Value::as_bool).unwrap_or(false);

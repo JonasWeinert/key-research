@@ -2,7 +2,7 @@
 import { ActionRunError } from "../shared/actions";
 import { uiVerbRequest } from "../shared/actions-ui-verbs";
 import type { OsOpenDialog, OsSaveDialog } from "../shared/actions-os";
-import { uiActionSpecs, validateUiAction, validateUiResult, type RendererUiContext, type UiActionName, type UiActionParams, type UiShellContent, type UiPlacement, type UiRevealAnchor, type UiWindow } from "../shared/actions-ui";
+import { uiActionSpecs, validateUiAction, validateUiResult, type RendererUiContext, type UiActionName, type UiActionParams, type UiShellContent, type UiPlacement, type UiRevealAnchor, type UiWindow, type FileHandle } from "../shared/actions-ui";
 
 export interface UiWindowHost {
   snapshot(): UiWindow;
@@ -62,6 +62,24 @@ export interface UiHosts {
   renderer<T>(action: string, params: Record<string, unknown>): Promise<T>;
   /** Whether the library item a tab target names exists; undefined when it can't tell. */
   exists?(workspaceId: string, kind: UiTargetKind, id: string): Promise<boolean | undefined>;
+  /** The files that handles name (`{workspaceId, itemId, file?}`), resolved by the workspace's
+   *  host after the kernel approved the call; throws for an item without a file. */
+  resolveFiles?(handles: FileHandle[]): Promise<string[]>;
+}
+
+/** Native services take handles (sandboxed plugins) or paths (trusted callers): after the
+ *  kernel's decision, handles become the paths the presenter and kernel act on. */
+export async function withResolvedFiles(name: string, p: Record<string, unknown>, resolve: UiHosts["resolveFiles"]): Promise<Record<string, unknown>> {
+  if (!name.startsWith("os.") || (p.files === undefined && p.file === undefined)) return p;
+  const { files, file, ...rest } = p as { files?: FileHandle[]; file?: FileHandle } & Record<string, unknown>;
+  if (!resolve) throw new ActionRunError({ action: name, code: "target_unavailable", message: "Files named by item cannot be resolved here" });
+  if (file) {
+    const [path] = await resolve([file]);
+    return { ...rest, path };
+  }
+  const paths = await resolve(files ?? []);
+  const key = name === "os.mail.compose" ? "attachments" : "paths";
+  return { ...rest, [key]: [...((rest[key] as string[] | undefined) ?? []), ...paths] };
 }
 /** The targets of ui.tab.open that name one library item, checked before a tab opens. */
 export type UiTargetKind = "source" | "note" | "canvas";
@@ -73,6 +91,8 @@ function namedItem(target: UiActionParams["ui.tab.open"]["target"]): { kind: UiT
 }
 const unavailable = (action: string, message: string): never => { throw new ActionRunError({ action, code: "target_unavailable", message }); };
 const invalid = (action: string, message: string): never => { throw new ActionRunError({ action, code: "invalid_params", message }); };
+/** `os.file.*`'s file: its path, or the path its handle resolved to. */
+const filePath = (action: string, p: unknown): string => (p as { path?: string }).path ?? invalid(action, "Name a file: a path or a handle {workspaceId, itemId}");
 const notFound = (action: string, message: string): never => { throw new ActionRunError({ action, code: "not_found", message }); };
 
 export class UiActions {
@@ -83,7 +103,7 @@ export class UiActions {
     return validateUiResult(name as UiActionName, await this.execute(name, params, decision));
   }
   private async execute(name: string, params: Record<string, unknown>, decision?: number): Promise<unknown> {
-    const p = validateUiAction(name as UiActionName, params);
+    const p = await withResolvedFiles(name, validateUiAction(name as UiActionName, params) as Record<string, unknown>, this.hosts.resolveFiles) as ReturnType<typeof validateUiAction>;
     const windows = this.hosts.windows();
     if (name === "ui.context" && p.windowId === undefined) return { windows: windows.map(window => window.snapshot()) };
     const window = windows.find(window => window.snapshot().windowId === p.windowId);
@@ -249,12 +269,12 @@ export class UiActions {
         return window.osService(name, request, decision);
       }
       case "os.file.open":
-        await window.openPath((p as UiActionParams["os.file.open"]).path); return window.snapshot();
+        await window.openPath(filePath(name, p)); return window.snapshot();
       case "os.file.reveal":
-        window.revealPath((p as UiActionParams["os.file.reveal"]).path); return window.snapshot();
+        window.revealPath(filePath(name, p)); return window.snapshot();
       case "os.file.openWith": {
         const input = p as UiActionParams["os.file.openWith"];
-        return { menu: (await window.openWith(input.path, input.app)) ?? null };
+        return { menu: (await window.openWith(filePath(name, p), input.app)) ?? null };
       }
       default: {
         const viewId = (p as UiActionParams["ui.pane.focus"]).viewId;

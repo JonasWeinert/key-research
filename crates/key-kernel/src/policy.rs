@@ -215,6 +215,58 @@ fn lexical(path: &Path) -> PathBuf {
     out
 }
 
+/// A file named by its item, as sandboxed plugins pass files to native services.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct FileHandle {
+    pub workspace_id: String,
+    pub item_id: String,
+    /// One of the item's files, when it has several (an attachment's name or hash).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file: Option<String>,
+}
+
+/// The handles in a native service's parameters: `files` (share, drag, mail) and `file`
+/// (`os.file.*`). Malformed ones are an error.
+pub fn file_handles(p: &serde_json::Map<String, Value>) -> Result<Vec<FileHandle>, String> {
+    let mut out = Vec::new();
+    let bad = |e: serde_json::Error| format!("A file handle is {{workspaceId, itemId, file?}}: {e}");
+    if let Some(list) = p.get("files") {
+        let list: Vec<FileHandle> = serde_json::from_value(list.clone()).map_err(bad)?;
+        if list.len() > 200 {
+            return Err("At most 200 files".into());
+        }
+        out.extend(list);
+    }
+    if let Some(one) = p.get("file") {
+        out.push(serde_json::from_value(one.clone()).map_err(bad)?);
+    }
+    if out.iter().any(|h| h.workspace_id.is_empty() || h.item_id.is_empty() || h.item_id.len() > 200 || h.item_id.contains(['/', '\0'])) {
+        return Err("A file handle names a workspace and an item".into());
+    }
+    Ok(out)
+}
+
+/// Why handles or paths in a native service's parameters are refused for this caller.
+fn handle_refusal(call: &Call, grant: &Grant, p: &serde_json::Map<String, Value>) -> Option<Verdict> {
+    let handles = match file_handles(p) {
+        Ok(h) => h,
+        Err(e) => return Some(refuse(400, "invalid_params", e)),
+    };
+    if matches!(call.caller, Caller::Plugin { .. }) {
+        let paths = ["path", "paths", "attachments"].iter().any(|k| p.get(*k).is_some_and(|v| !v.is_null() && v.as_array().is_none_or(|a| !a.is_empty())));
+        if paths {
+            return Some(refuse(403, "scope_denied", "A plugin passes files as handles ({workspaceId, itemId, file}), never as paths"));
+        }
+    }
+    for h in &handles {
+        if !grant.workspace_allowed(&h.workspace_id) || call.workspace_id.as_deref().is_some_and(|ws| ws != h.workspace_id) {
+            return Some(refuse(403, "scope_denied", "A file handle names a workspace outside this caller's grant"));
+        }
+    }
+    None
+}
+
 /// Confines a file to the grant's folders, following links on disk. `output`: the file may
 /// not exist yet, but its folder must, and a dangling link is never a new file.
 pub fn confine(path: &str, roots: &[String], output: bool) -> Result<(), String> {
@@ -318,6 +370,13 @@ pub(crate) fn decide_granted(call: &Call, grant: &Grant, name: &str, params: &Va
         && (workspace.is_some_and(|ws| window.workspace_id != ws) || !window_allowed(grant, window))
     {
         return refuse(403, "scope_denied", "Window is outside this client's workspace grant");
+    }
+    // Files cross native services as handles (plugins.md §2.11): a sandboxed plugin names
+    // `{workspaceId, itemId, file?}`, never a path; trusted callers may pass either.
+    if (name.starts_with("os.file.") || matches!(os_service(name), Some(OsService::Share | OsService::DragOut | OsService::Mail)))
+        && let Some(v) = handle_refusal(call, grant, p)
+    {
+        return v;
     }
     if name.starts_with("os.file.")
         && let Some(path) = p.get("path").and_then(Value::as_str)

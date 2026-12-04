@@ -49,7 +49,7 @@ import { registerActionIpc } from "./actions-ipc";
 import { RendererActionRouter, registerRendererActionReplies, rendererActionTarget } from "./actions-routing";
 import { UiActions, type UiWindowHost } from "./actions-ui";
 import type { OsOpenDialog, OsSaveDialog } from "../shared/actions-os";
-import { unwrapActionReply } from "../shared/actions";
+import { ActionRunError, unwrapActionReply } from "../shared/actions";
 import { savedTabItem } from "./saved-tabs";
 import { paneHistoryEntry as paneEntry, stepPaneHistory } from "./actions-pane-history";
 import { groupLayoutActions } from "./actions-group-layout";
@@ -3594,6 +3594,13 @@ function early(lent: KernelEarly): ShellHooks {
         const read = { source: "library.source.get", note: "note.get", canvas: "library.canvas.get" }[kind];
         return actionCatalogue.run(read, { workspaceId, id }).then((item) => item != null, () => undefined);
       },
+      // A sandboxed plugin's file handles: the item's file, as the workspace's host knows it.
+      resolveFiles: (handles) => Promise.all(handles.map(async (h) => {
+        const found = await registry.invoke<{ items: { id: string; filePath?: string | null }[] }>("store_sources", { ids: [h.itemId], limit: 1, scope: "all" }, h.workspaceId);
+        const path = found.items[0]?.filePath;
+        if (!path) throw new ActionRunError({ action: "os", code: "not_found", message: `Item ${h.itemId} has no file` });
+        return path;
+      })),
     }),
   };
 }

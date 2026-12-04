@@ -46383,11 +46383,38 @@
               "type": "string",
               "pattern": "\\S"
             }
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "workspaceId": {
+                  "type": "string",
+                  "pattern": "\\S",
+                  "maxLength": 4096
+                },
+                "itemId": {
+                  "type": "string",
+                  "pattern": "\\S",
+                  "maxLength": 4096
+                },
+                "file": {
+                  "type": "string",
+                  "pattern": "\\S",
+                  "maxLength": 4096
+                }
+              },
+              "required": [
+                "workspaceId",
+                "itemId"
+              ],
+              "additionalProperties": false
+            }
           }
         },
         "required": [
-          "windowId",
-          "paths"
+          "windowId"
         ],
         "additionalProperties": false
       },
@@ -47149,11 +47176,35 @@
           "path": {
             "type": "string",
             "pattern": "\\S"
+          },
+          "file": {
+            "type": "object",
+            "properties": {
+              "workspaceId": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 4096
+              },
+              "itemId": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 4096
+              },
+              "file": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 4096
+              }
+            },
+            "required": [
+              "workspaceId",
+              "itemId"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
-          "windowId",
-          "path"
+          "windowId"
         ],
         "additionalProperties": false
       },
@@ -47373,11 +47424,35 @@
           "path": {
             "type": "string",
             "pattern": "\\S"
+          },
+          "file": {
+            "type": "object",
+            "properties": {
+              "workspaceId": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 4096
+              },
+              "itemId": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 4096
+              },
+              "file": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 4096
+              }
+            },
+            "required": [
+              "workspaceId",
+              "itemId"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
-          "windowId",
-          "path"
+          "windowId"
         ],
         "additionalProperties": false
       },
@@ -47598,6 +47673,31 @@
             "type": "string",
             "pattern": "\\S"
           },
+          "file": {
+            "type": "object",
+            "properties": {
+              "workspaceId": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 4096
+              },
+              "itemId": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 4096
+              },
+              "file": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 4096
+              }
+            },
+            "required": [
+              "workspaceId",
+              "itemId"
+            ],
+            "additionalProperties": false
+          },
           "app": {
             "type": "string",
             "pattern": "\\S",
@@ -47605,8 +47705,7 @@
           }
         },
         "required": [
-          "windowId",
-          "path"
+          "windowId"
         ],
         "additionalProperties": false
       },
@@ -48001,6 +48100,34 @@
             "items": {
               "type": "string",
               "pattern": "\\S"
+            }
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "workspaceId": {
+                  "type": "string",
+                  "pattern": "\\S",
+                  "maxLength": 4096
+                },
+                "itemId": {
+                  "type": "string",
+                  "pattern": "\\S",
+                  "maxLength": 4096
+                },
+                "file": {
+                  "type": "string",
+                  "pattern": "\\S",
+                  "maxLength": 4096
+                }
+              },
+              "required": [
+                "workspaceId",
+                "itemId"
+              ],
+              "additionalProperties": false
             }
           },
           "urls": {
@@ -48594,6 +48721,34 @@
             "items": {
               "type": "string",
               "pattern": "\\S"
+            }
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "workspaceId": {
+                  "type": "string",
+                  "pattern": "\\S",
+                  "maxLength": 4096
+                },
+                "itemId": {
+                  "type": "string",
+                  "pattern": "\\S",
+                  "maxLength": 4096
+                },
+                "file": {
+                  "type": "string",
+                  "pattern": "\\S",
+                  "maxLength": 4096
+                }
+              },
+              "required": [
+                "workspaceId",
+                "itemId"
+              ],
+              "additionalProperties": false
             }
           }
         },

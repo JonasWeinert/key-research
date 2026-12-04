@@ -568,7 +568,21 @@ decides, resolves handles, checks the grant and writes the audit log.
 | `kernel.secrets` (sealed) | `secrets.has`, `secrets.set` (via Settings only), secret placement in `net` | Keychain (`security-framework`) | `secrets` | **sealed** | `main/secrets.ts` `safeStorage` |
 
 Files cross these services as handles (`{workspaceId, itemId, file}` or a dialog result), never as
-paths a sandboxed plugin can read.
+paths a sandboxed plugin can read. As built: `os.share.show`, `os.drag.start` and `os.mail.compose`
+take `files: [handle]`, `os.file.*` take `file: handle`. The kernel refuses paths from plugin
+callers and handles outside the caller's workspaces (`policy.rs` `file_handles`); after its
+decision main resolves each handle to the item's file through the workspace host
+(`withResolvedFiles` in `main/actions-ui.ts`), and a plugin's share answers without paths. Trusted
+callers (the person's windows, main, granted clients and agents) may pass either; their paths stay
+confined to their file folders.
+
+`kernel.secrets` per plugin (as built, `crates/key-kernel/src/plugin_secrets.rs`): a plugin with
+`secrets` has its own namespace (`plugin:<id>:<name>`). The person sets values in Settings ›
+Plugins › the plugin › Secrets; the plugin asks `secrets.has` and names a secret in a `net`
+request (`{name, query}` or `{name, header}`), which the kernel places into the first hop to a
+host its `network` grant lists (`secrets.plugin.place`), never a redirect. Values never reach the
+plugin, main's own key lists or host preludes; every use is audited. These are kernel commands,
+not catalogue actions, so API clients cannot reach them.
 
 ---
 
