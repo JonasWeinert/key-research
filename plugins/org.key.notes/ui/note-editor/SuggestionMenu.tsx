@@ -72,7 +72,10 @@ export const SuggestionMenu = forwardRef<SuggestionMenuHandle, { state: MenuStat
   const items = state?.kind === "source" ? GROUP_ORDER.flatMap((g) => (collapsed.includes(g) ? [] : (all as SourceRef[]).filter((r) => refGroup(r) === g))) : all;
   const count = items.length;
   const listRef = useRef<HTMLDivElement>(null);
-  const { ref: boxRef, style } = usePopoverPosition(state?.rect ?? null, [count, state?.kind, state?.loading]);
+  // An unmatched slash query is probably just text: the menu hides instead of nagging. It is
+  // anchored only while shown, so it is placed again when it comes back.
+  const unmatched = state?.kind === "slash" && count === 0 && state.query.length > 2;
+  const { ref: boxRef, style } = usePopoverPosition(unmatched ? null : (state?.rect ?? null), [count, state?.kind, state?.loading]);
 
   useEffect(() => setIndex(0), [state?.items, state?.kind]);
 
@@ -114,9 +117,7 @@ export const SuggestionMenu = forwardRef<SuggestionMenuHandle, { state: MenuStat
     [state, index, count, items, collapsed],
   );
 
-  if (!state || !state.rect) return null;
-  // an unmatched slash query is probably just text: hide instead of nagging
-  if (state.kind === "slash" && count === 0 && state.query.length > 2) return null;
+  if (!state || !state.rect || unmatched) return null;
 
   let body: ReactNode;
   if (state.kind === "slash") {

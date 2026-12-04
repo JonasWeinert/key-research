@@ -17,7 +17,7 @@ const path = require("node:path");
 const assert = require("node:assert/strict");
 
 const fixtures = path.resolve(__dirname, "../../../../../crates/key-desktop-host/src/web_search/fixtures");
-const feedFixtures = path.resolve(__dirname, "../../../../../crates/key-desktop-host/src/feeds/fixtures");
+const feedFixtures = path.resolve(__dirname, "../../../../../plugins/org.key.feeds/crates/key-feeds/src/fixtures");
 
 const item = (n, doi) => `<item><title>Inbox work number ${n} on cell tracking</title><link>http://journal.test/articles/${n}</link><description>&lt;p&gt;Summary of work ${n}.&lt;/p&gt;</description><dc:creator>Ada Lovelace</dc:creator><pubDate>Tue, 1${n} Jun 2025 04:00:00 +0000</pubDate>${doi ? `<prism:doi>${doi}</prism:doi>` : ""}</item>`;
 
@@ -99,7 +99,7 @@ const item = (n, doi) => `<item><title>Inbox work number ${n} on cell tracking</
     const reading = await call("store_collection_create", { name: "Reading group" });
 
     // The sidebar's Inbox row, under Library: nothing followed yet.
-    const row = page.locator(".kx-inbox-row button");
+    const row = page.locator(".kx-sidebar-item[aria-label=\"Inbox\"] .kx-tree-label");
     await row.waitFor();
     await row.click();
     const inbox = page.locator(".kx-inbox");
@@ -143,7 +143,7 @@ const item = (n, doi) => `<item><title>Inbox work number ${n} on cell tracking</
     await rows.first().waitFor();
     assert.equal(await rows.count(), 2, "both items arrived");
     assert.equal(await rows.first().locator(".kx-work-title").textContent(), "Inbox work number 2 on cell tracking");
-    await page.locator(".kx-inbox-row small", { hasText: "2" }).waitFor();
+    await page.locator(".kx-sidebar-item[aria-label=\"Inbox\"] small", { hasText: "2" }).waitFor();
 
     // A new item on the next check; unchanged checks are answered 304.
     await inbox.getByRole("button", { name: "Check now" }).click();

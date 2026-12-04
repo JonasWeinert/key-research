@@ -67,8 +67,12 @@ pub fn note_links(note_id: &str, markdown: &str) -> Vec<LinkInput> {
     links
 }
 
-/// `key://source/abc#page:3` → the item and its anchor. Older notes wrote `?page=3`.
+/// `key://source/abc#page:3` → the item and its anchor. Older notes wrote `?page=3`. A link
+/// to Key's public reference page names its source too (`public_href`).
 pub fn parse_href(href: &str) -> Option<ItemRef> {
+    if let Some(item) = public_href(href) {
+        return Some(item);
+    }
     let rest = href.strip_prefix(LINK_SCHEME)?;
     let (kind, rest) = rest.split_once('/')?;
     if !KINDS.contains(&kind) {
@@ -88,11 +92,40 @@ pub fn parse_href(href: &str) -> Option<ItemRef> {
     Some(ItemRef { kind: kind.into(), id, anchor })
 }
 
+/// Key's public reference links, which notes' citations and copied source links carry
+/// (docs/citation-links.md): `https://<host>/r/<public-id>?k=<source>&w=<workspace>&m=<metadata>`,
+/// with `&cite=…` for a citation and `#<anchor>` for a place in it, name the source `k`. Read
+/// as the renderer's `publicCitationSource` reads them (crates/key-citation-links builds them).
+fn public_href(href: &str) -> Option<ItemRef> {
+    if !href.starts_with("https://") || href.len() > 16_000 {
+        return None;
+    }
+    let url = url::Url::parse(href).ok()?;
+    if !url.username().is_empty() || url.password().is_some() {
+        return None;
+    }
+    let public = percent_decode(url.path().strip_prefix("/r/").filter(|p| !p.is_empty() && !p.contains('/'))?);
+    if !(public == "-" || ["doi:", "isbn:", "arxiv:", "pmid:", "pmcid:", "url:"].iter().any(|p| public.len() > p.len() && public.starts_with(p))) {
+        return None;
+    }
+    let one = |name: &str| {
+        let values: Vec<String> = url.query_pairs().filter(|(k, _)| k == name).map(|(_, v)| v.into_owned()).collect();
+        (values.len() == 1 && !values[0].is_empty()).then(|| values[0].clone())
+    };
+    let id = one("k")?;
+    one("w")?;
+    if !one("m")?.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_') {
+        return None;
+    }
+    let anchor = url.fragment().map(percent_decode).filter(|a| !a.is_empty());
+    Some(ItemRef { kind: "source".into(), id, anchor })
+}
+
 /// Markdown links on one line whose target is a Key item, with their labels.
 fn inline_links(line: &str) -> Vec<(String, ItemRef)> {
     let mut found = Vec::new();
     let mut from = 0;
-    while let Some(at) = line[from..].find(&format!("]({LINK_SCHEME}")).map(|i| from + i) {
+    while let Some(at) = line[from..].find("](").map(|i| from + i) {
         let href_start = at + 2;
         let Some(href_end) = line[href_start..].find([')', ' ']).map(|i| href_start + i) else { break };
         let label_start = line[..at].rfind('[').map(|i| i + 1).unwrap_or(at);
@@ -243,6 +276,25 @@ mod tests {
         let cite = "key://source/a?cite=%5B%7B%22id%22%3A%22a%22%2C%22locator%22%3A%224%22%7D%2C%7B%22id%22%3A%22b%22%7D%5D";
         assert_eq!(parse_href(cite), Some(ItemRef::new("source", "a", None)));
         assert_eq!(cited_ids(cite), vec!["a".to_string(), "b".to_string()]);
+    }
+
+    #[test]
+    fn public_reference_links_name_their_source() {
+        let cite = "https://cite.example/r/doi%3A10.1%2Fx?k=a&w=ws&m=e30&cite=%5B%7B%22id%22%3A%22a%22%2C%22locator%22%3A%224%22%7D%2C%7B%22id%22%3A%22b%22%7D%5D";
+        assert_eq!(parse_href(cite), Some(ItemRef::new("source", "a", None)));
+        assert_eq!(cited_ids(cite), vec!["a".to_string(), "b".to_string()]);
+        assert_eq!(parse_href("https://cite.example/r/-?k=a&w=ws&m=e30#page%3A3"), Some(ItemRef::new("source", "a", Some("page:3"))));
+        // Not Key's: another path, a missing or repeated parameter, plain http, metadata not base64url.
+        assert_eq!(parse_href("https://cite.example/x/-?k=a&w=ws&m=e30"), None);
+        assert_eq!(parse_href("https://cite.example/r/-?k=a&m=e30"), None);
+        assert_eq!(parse_href("https://cite.example/r/-?k=a&k=b&w=ws&m=e30"), None);
+        assert_eq!(parse_href("http://cite.example/r/-?k=a&w=ws&m=e30"), None);
+        assert_eq!(parse_href("https://cite.example/r/-?k=a&w=ws&m=e3%2B0"), None);
+        assert_eq!(parse_href("https://cite.example/r/isbn%3A?k=a&w=ws&m=e30"), None);
+        let md = format!("As shown [(Doe, 2020; Roe, 2021)]({cite}), and [a page](https://example.org/r/x).");
+        let links = note_links("n1", &md);
+        assert_eq!(targets(&links), vec![("source".into(), "a".into(), None), ("source".into(), "b".into(), None)]);
+        assert_eq!(links[0].label.as_deref(), Some("(Doe, 2020; Roe, 2021)"));
     }
 
     #[test]

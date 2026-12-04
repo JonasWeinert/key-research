@@ -21,7 +21,7 @@ import { copyCitation, copyInTextCitation, copyItemLink, describeCount, openItem
 import { seam } from "./contributions/seams";
 import { isPluginEnabled } from "./contributions/lifecycle";
 import type { CanvasItems } from "../../../../../../plugins/org.key.canvas/ui/api";
-import { onSendTo, quickLook, selectedItems, showInInspector } from "./item-ui";
+import { onSendTo, quickLook, quickLookCurrent, quickLookTarget, selectedItems, showInInspector } from "./item-ui";
 import { bridge, type Invoke, type Note } from "./library-api";
 import Palette, { type Command } from "./Palette";
 import { useSearchPopup } from "./contributions/search";
@@ -138,7 +138,9 @@ export default function CommandCenter({
       { id: "copy-in-text", label: "Copy in-text citation", icon: "quote", run: () => run("copy-in-text") },
       { id: "send-to", label: "Send to…", icon: "arrowRight", run: () => run("send-to") },
       { id: "selection.open-beside", label: "Open selection beside", icon: "split", run: () => { const item = current()[0]; if (item) openItemAt(item, "split", item.title); } },
-      { id: "selection.quick-look", label: "Quick Look", icon: "search", run: () => { const item = current()[0]; if (item) quickLook(item); } },
+      // Space and ⌘Y preview what the window's keys would (item-ui's quickLookCurrent): the row
+      // under the pointer or the focused row before the selection.
+      { id: "selection.quick-look", label: "Quick Look", icon: "search", run: () => { if (quickLookCurrent()) return; const item = current()[0]; if (item) quickLook(item); } },
       { id: "selection.inspect", label: "Show selection in inspector", icon: "panelRight", run: () => showInInspector(current()) },
     ];
     const disposers = [...base, ...commands].map(command => commandRegistry.register(commandSpec(command, () => {
@@ -146,6 +148,8 @@ export default function CommandCenter({
       if ((command.id === "copy-citation" || command.id === "copy-in-text") && !isPluginEnabled("org.key.citations")) return false;
       // Open quickly and Search everything are org.key.search's; ⌘K still lists the commands.
       if ((command.id === "quick-open" || command.id === "search") && !isPluginEnabled("org.key.search")) return false;
+      // A focused button or tab keeps Space for itself (⌘Y still previews, from item-ui's keys).
+      if (command.id === "selection.quick-look") return !!workspaceId && quickLookTarget(true) !== null && (current().length > 0 || !!quickLookTarget(false));
       if (["copy-link", "copy-citation", "copy-in-text", "send-to"].includes(command.id) || command.id.startsWith("selection."))
         return !!workspaceId && current().length > 0 && (command.id !== "copy-link" || !document.getSelection()?.toString());
       return !!workspaceId || ["settings", "workspace-settings", "shortcuts", "inspector", "sidebar"].includes(command.id);

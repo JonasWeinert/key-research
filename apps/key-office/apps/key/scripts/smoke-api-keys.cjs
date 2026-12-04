@@ -125,9 +125,9 @@ async function filesUnder(dir) {
     // The old plaintext key moved into the secret store and out of the settings file.
     const settingsFile = await readFile(path.join(profile, "app-settings.json"), "utf8");
     assert.ok(!settingsFile.includes(OPENALEX_KEY), "the settings file no longer holds the key");
-    const secretsFile = await readFile(path.join(profile, "secrets.json"), "utf8");
+    const secretsFile = await readFile(path.join(profile, "kernel", "secrets.json"), "utf8");
     assert.equal(JSON.parse(secretsFile).backend, "local", "smokes never use the Keychain");
-    assert.equal((await stat(path.join(profile, "secrets.json"))).mode & 0o777, 0o600);
+    assert.equal((await stat(path.join(profile, "kernel", "secrets.json"))).mode & 0o777, 0o600);
     const listed = seen("services_list", await call("services_list"));
     const openalex = listed.services.find((s) => s.id === "openalex");
     assert.deepEqual([openalex.key.set, openalex.key.hint, openalex.mode], [true, OPENALEX_KEY.slice(-4), "fallback"]);

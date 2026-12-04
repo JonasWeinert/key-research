@@ -27,6 +27,18 @@ export interface OsPresenter {
 
 const panelOptions = ({ kind: _kind, ...options }: OsOpenPanel | OsSavePanel) => options;
 
+/** Electron's panel (or the one a smoke put in its place). */
+async function drawPanel(window: BaseWindow | undefined, instruction: OsOpenPanel | OsSavePanel): Promise<PanelAnswer> {
+  if (instruction.kind === "openPanel") {
+    const options = panelOptions(instruction) as Electron.OpenDialogOptions;
+    const result = window ? await dialog.showOpenDialog(window as BrowserWindow, options) : await dialog.showOpenDialog(options);
+    return { paths: result.canceled ? [] : result.filePaths };
+  }
+  const options = panelOptions(instruction) as Electron.SaveDialogOptions;
+  const result = window ? await dialog.showSaveDialog(window as BrowserWindow, options) : await dialog.showSaveDialog(options);
+  return { path: result.canceled ? null : result.filePath || null };
+}
+
 const isTestRun = () => process.env.KEY_SKIP_ONBOARDING === "1" || process.env.KEY_TEST_MODE === "1" || Boolean(process.env.KEY_TEST);
 export class ElectronPresenter implements OsPresenter {
   private readonly shown = new Map<string, Notification>();
@@ -39,14 +51,7 @@ export class ElectronPresenter implements OsPresenter {
       this.log(`auto-canceled ${open ? "an open" : "a save"} panel`);
       return open ? { paths: [] } : { path: null };
     }
-    if (instruction.kind === "openPanel") {
-      const options = panelOptions(instruction) as Electron.OpenDialogOptions;
-      const result = window ? await dialog.showOpenDialog(window as BrowserWindow, options) : await dialog.showOpenDialog(options);
-      return { paths: result.canceled ? [] : result.filePaths };
-    }
-    const options = panelOptions(instruction) as Electron.SaveDialogOptions;
-    const result = window ? await dialog.showSaveDialog(window as BrowserWindow, options) : await dialog.showSaveDialog(options);
-    return { path: result.canceled ? null : result.filePath || null };
+    return drawPanel(window, instruction);
   }
   share(window: BaseWindow, instruction: OsShare): Promise<{ shown: boolean }> {
     if (process.platform !== "darwin") return Promise.resolve({ shown: false });
@@ -92,14 +97,20 @@ export interface Recorded {
   withdrawn: string[];
 }
 
-/** Records every instruction and acts on none: panels cancel, shares count as shown. */
+/** Records every instruction and acts on none: panels cancel (unless a smoke stubbed
+ *  `dialog.*`: then its answer, as with ElectronPresenter), shares count as shown. */
 export class RecordingPresenter implements OsPresenter {
   readonly recorded: Recorded = { panels: [], shares: [], drags: [], notifications: [], withdrawn: [] };
   private readonly ends = new Map<string, (clicked: boolean) => void>();
+  /** Electron's own panels, as they were at start: a smoke that replaced them wants its answer
+   *  (unit tests' electron has no `dialog`). */
+  private readonly unstubbed = { open: dialog?.showOpenDialog, save: dialog?.showSaveDialog };
   constructor(private readonly on: { share?(instruction: OsShare): void; drag?(files: string[]): void } = {}) {}
-  async panel(_window: BaseWindow | undefined, instruction: OsOpenPanel | OsSavePanel): Promise<PanelAnswer> {
+  async panel(window: BaseWindow | undefined, instruction: OsOpenPanel | OsSavePanel): Promise<PanelAnswer> {
     this.recorded.panels.push(instruction);
-    return instruction.kind === "openPanel" ? { paths: [] } : { path: null };
+    const open = instruction.kind === "openPanel";
+    if (open ? dialog?.showOpenDialog !== this.unstubbed.open : dialog?.showSaveDialog !== this.unstubbed.save) return drawPanel(window, instruction);
+    return open ? { paths: [] } : { path: null };
   }
   async share(_window: BaseWindow, instruction: OsShare) {
     this.recorded.shares.push(instruction);

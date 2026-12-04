@@ -87,6 +87,8 @@ const assert = require("node:assert/strict");
     await confirm.getByRole("button", { name: "Rename 2 files" }).click();
     const renamed = path.join(docs, "Smith - 2021 - Growth and inequality.pdf");
     await waitFor(async () => existsSync(renamed) && existsSync(path.join(docs, "Muller - 2019 - Evolution des inegalites - une histoire.pdf")), "files renamed on disk");
+    // The files move first, then the sources follow in one journaled step: done when it says so.
+    await page.locator(".kx-toast", { hasText: "Renamed 2 files" }).waitFor();
     assert.ok(!existsSync(path.join(docs, "scan0002.pdf")));
     const smith = (await call("store_sources", { limit: 10 })).items.find((s) => s.id === created[1].id);
     assert.equal(smith.filePath, renamed);

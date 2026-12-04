@@ -69,7 +69,7 @@ const ris = STUDIES.map(([title, author, year, doi, abstract]) => ["TY  - JOUR",
   // The local network: web lookups (Crossref, Unpaywall; OpenAlex knows nothing), a journal's
   // page, a PDF, and the database connectors' recorded exchanges.
   const stretchPdf = pdfWith(["Stretching breaks at work: a cluster randomised trial", "Offices were randomised to stretching breaks."]);
-  const fixtures = path.resolve(__dirname, "../../../../../connectors/fixtures");
+  const fixtures = path.resolve(__dirname, "../../../../../plugins/org.key.literature/connectors/fixtures");
   const exchanges = [];
   for (const dir of await readdir(fixtures)) {
     for (const f of await readdir(path.join(fixtures, dir)).catch(() => [])) {

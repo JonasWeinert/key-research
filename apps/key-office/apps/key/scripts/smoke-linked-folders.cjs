@@ -81,15 +81,18 @@ async function until(what, check, timeout = 15000) {
     assert.ok(Math.abs(gap.name - gap.sub) <= 1, `the name follows the icon like other rows (${JSON.stringify(gap)})`);
     assert.ok(Math.abs(gap.indent - 12) <= 1, `a level in is 12px (${JSON.stringify(gap)})`);
 
-    // Markdown opens in the editor and writes back to the file.
+    // Markdown opens in the source editor and offers its formatted (note) editor, which writes
+    // back to the file (docs/files-and-terminal.md).
     await tree.locator(".kx-linked-file-row", { hasText: "plan.md" }).click();
     const view = page.locator(".kx-linked-file:visible");
+    await view.locator(".cm-content", { hasText: "Visit the clinic on Tuesday." }).waitFor();
+    await view.getByRole("toolbar", { name: "File view" }).getByRole("button", { name: "Formatted", exact: true }).click();
     await view.locator(".ProseMirror", { hasText: "Visit the clinic on Tuesday." }).waitFor();
     await view.locator(".ProseMirror p", { hasText: "Visit the clinic" }).click();
     await page.keyboard.press("End");
     await page.keyboard.type(" Bring bed nets.");
     await until("the edit on disk", async () => (await readFile(path.join(outside, "plan.md"), "utf8")).includes("Bring bed nets."));
-    await until("the save to finish", async () => (await view.locator(".kx-note-saved").textContent()).startsWith("Saved"));
+    await until("the save to finish", async () => (await view.locator(".kx-file-status").textContent()).startsWith("Saved to disk"));
     await view.locator(".ProseMirror").blur();
     await page.waitForTimeout(600);
 
@@ -98,9 +101,12 @@ async function until(what, check, timeout = 15000) {
     await view.locator(".ProseMirror", { hasText: "Wednesday instead" }).waitFor();
     await shot(page, "2-markdown-file");
 
-    // Other files: a preview and Open in default app; text files show read-only.
+    // Other files: a preview and Open in default app; text files open in the source editor, and
+    // CSV also as a table.
     await tree.locator(".kx-linked-file-row", { hasText: "survey.csv" }).click();
-    await page.locator(".kx-linked-file:visible .kx-linked-file-text", { hasText: "village,nets" }).waitFor();
+    await page.locator(".kx-linked-file:visible .cm-content", { hasText: "village,nets" }).waitFor();
+    await page.locator(".kx-linked-file:visible").getByRole("toolbar", { name: "File view" }).getByRole("button", { name: "Table", exact: true }).click();
+    await page.locator(".kx-linked-file:visible").getByRole("table", { name: "Delimited file preview" }).getByRole("cell", { name: "village", exact: true }).waitFor();
     // Word files open in Key's document editor, in place (this one is not really a Word file).
     await tree.locator(".kx-linked-file-row", { hasText: "Interview guide.docx" }).click();
     const wordTab = await until("the document tab", async () =>

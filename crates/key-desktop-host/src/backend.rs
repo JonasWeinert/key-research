@@ -1564,7 +1564,8 @@ impl Host {
                     _ => "retry",
                 };
                 let args = serde_json::json!({"action": mapped, "ids": [source.id]});
-                self.library.dispatch("store_index_control", &args, &self.root)
+                // Indexing is org.key.search's (a package command), not the library's.
+                self.plugins.dispatch("store_index_control", &args).map(|r| r.map(Output::Json))
             }
             _ => None,
         }
@@ -1800,7 +1801,7 @@ impl Host {
                 let source = legacy_library::source(&self.library.store, &self.legacy, &arg::<String>(args, "hash")?)?;
                 let action: String = arg(args, "action")?;
                 let mapped = if action == "pause" || action == "resume" { action.as_str() } else { "retry" };
-                self.library.dispatch("store_index_control", &serde_json::json!({"action": mapped, "ids": [source.id]}), &self.root).unwrap_or_else(|| Err("Search is not available".into()))
+                self.plugins.dispatch("store_index_control", &serde_json::json!({"action": mapped, "ids": [source.id]})).map(|r| r.map(Output::Json)).unwrap_or_else(|| Err("Search is not available".into()))
             }
             "library_removed_documents" => {
                 let mut filter = legacy_library::filter(args)?;

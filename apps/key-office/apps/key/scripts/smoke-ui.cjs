@@ -91,6 +91,16 @@ const assert = require("node:assert/strict");
     await page
       .getByRole("button", { name: "New database", exact: true })
       .click();
+    // New database makes a table database (store_database_create, marked `table`) and opens its
+    // page (docs/databases-checklist.md 5.2).
+    await page.locator("[data-content-view]:visible section.key-user-database[aria-label=Database]").waitFor();
+    const tables = await page.evaluate((id) => window.key.invoke("workspace_records", { limit: 100, offset: 0 }, id), workspaces[0].id);
+    assert.ok(tables.some((r) => r.kind === "database" && r.properties.table === true), "New database makes a table database");
+    // Saved-view databases from before keep their own page: one, made as the page saved them,
+    // opened from the sidebar, then filtered in the page.
+    await page.evaluate((workspaceId) => window.key.action("library.record.save", { workspaceId, id: null, kind: "database", title: "Untitled view", body: "", properties: { view: { kind: "", property: "", value: "" } }, expectedRevision: null }), workspaces[0].id);
+    await page.evaluate(() => window.dispatchEvent(new Event("key:records-changed")));
+    await page.locator(".key-sidebar").getByRole("button", { name: "Untitled view", exact: false }).click();
     // The page's tab stays mounted (hidden): wait for the database's own view before filling.
     const databaseView = page.locator("[data-content-view]:visible").filter({ has: page.getByRole("combobox", { name: /Item type/ }) });
     await databaseView.waitFor();

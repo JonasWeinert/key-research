@@ -88,11 +88,12 @@ const HOUSE_STYLE = `<?xml version="1.0" encoding="utf-8"?>
 
     const clip = () => app.evaluate(() => globalThis.__keyClipboard ?? { text: "", html: "", rtf: "" });
     const clearClip = () => app.evaluate(() => void (globalThis.__keyClipboard = undefined));
+    // Menu items by id: their labels come from the command catalogue (main/command-menu.ts).
     const menu = (label) =>
       app.evaluate(({ Menu }, label) => {
         const find = (items) => {
           for (const item of items) {
-            if (item.label === label) return item;
+            if (item.id === label || item.label === label) return item;
             const inner = item.submenu && find(item.submenu.items);
             if (inner) return inner;
           }
@@ -119,7 +120,7 @@ const HOUSE_STYLE = `<?xml version="1.0" encoding="utf-8"?>
     await row.click({ position: { x: 24, y: 14 } });
 
     // 1. APA by default: the reference with HTML italics and RTF; the in-text citation.
-    let c = await copied("Copy Reference");
+    let c = await copied("command:copy-citation");
     assert.equal(
       c.text,
       "Narang, A., Bae, R., & Hong, H. (2021). Utility of a deep-learning algorithm to guide novices to acquire echocardiograms for limited diagnostic use. JAMA Cardiology, 6(6), 624–632. https://doi.org/10.1001/jamacardio.2021.0185",
@@ -127,7 +128,7 @@ const HOUSE_STYLE = `<?xml version="1.0" encoding="utf-8"?>
     assert.match(c.html, /<i>JAMA Cardiology<\/i>/);
     assert.match(c.rtf, /^\{\\rtf1/);
     assert.match(c.rtf, /\{\\i JAMA Cardiology/);
-    c = await copied("Copy In-Text Citation");
+    c = await copied("command:copy-in-text");
     assert.equal(c.text, "(Narang et al., 2021)");
     result.apa = true;
 
@@ -156,9 +157,9 @@ const HOUSE_STYLE = `<?xml version="1.0" encoding="utf-8"?>
 
     // 3. The style switch changes what is copied.
     await row.click({ position: { x: 24, y: 14 } });
-    c = await copied("Copy Reference");
+    c = await copied("command:copy-citation");
     assert.match(c.text, /^\[1\] A\. Narang, R\. Bae, and H\. Hong, “Utility of a deep-learning algorithm/);
-    c = await copied("Copy In-Text Citation");
+    c = await copied("command:copy-in-text");
     assert.equal(c.text, "[1]");
     result.styleSwitch = true;
 
@@ -185,9 +186,9 @@ const HOUSE_STYLE = `<?xml version="1.0" encoding="utf-8"?>
     await page.keyboard.press("Escape");
     await page.locator(".kx-settings").waitFor({ state: "detached" });
     await row.click({ position: { x: 24, y: 14 } });
-    c = await copied("Copy In-Text Citation");
+    c = await copied("command:copy-in-text");
     assert.equal(c.text, "[Narang et al. 2021]");
-    c = await copied("Copy Reference");
+    c = await copied("command:copy-citation");
     assert.equal(c.text, "Narang, A.; Bae, R.; Hong, H. Utility of a deep-learning algorithm to guide novices to acquire echocardiograms for limited diagnostic use.");
     assert.match(c.html, /<i>Utility of a deep-learning/);
     result.install = true;
@@ -233,7 +234,8 @@ const HOUSE_STYLE = `<?xml version="1.0" encoding="utf-8"?>
       await page.waitForTimeout(150);
       body = (await call("store_note", { id: note.id }))?.body ?? "";
     }
-    assert.match(body, /\[\(Narang et al\., 2021\)\]\(key:\/\/source\//, "the note keeps its citations as text");
+    // As text with the public reference page's link (docs/citation-links.md).
+    assert.match(body, new RegExp(`\\[\\(Narang et al\\., 2021\\)\\]\\(https://[^/)]+/r/[^?)]+\\?k=${narang.id}&`), "the note keeps its citations as text");
     assert.match(body, /```bibliography\nReferences\n```/);
     result.notes = true;
 
@@ -279,11 +281,11 @@ const HOUSE_STYLE = `<?xml version="1.0" encoding="utf-8"?>
     let saved;
     for (let i = 0; i < 40; i++) {
       saved = await call("store_note", { id: note.id });
-      if (saved?.appearance?.citationStyle === "ieee" && saved.body.includes("?cite=")) break;
+      if (saved?.appearance?.citationStyle === "ieee" && saved.body.includes("&cite=")) break;
       await page.waitForTimeout(150);
     }
     assert.equal(saved.appearance.citationStyle, "ieee", "the note keeps its own style");
-    assert.match(saved.body, /key:\/\/source\/[^)]*\?cite=/, "the citation keeps its locator in the link");
+    assert.match(saved.body, /\]\(https:\/\/[^/)]+\/r\/[^?)]+\?k=[^&)]+&[^)]*&cite=/, "the citation keeps its locator in the link (the public reference page\'s, docs/citation-links.md)");
     // The checker: a trashed source (restored in one click) and a locator written differently.
     await call("store_trash", { ids: [kahneman.id], trashed: true });
     await editor.locator(".ne-bibliography").hover();

@@ -33,3 +33,26 @@ it("surfaces async errors without leaving an unhandled rejection", async () => {
   dispatchShortcut(registry, {}, "mac", press({ key: "x" }), { context: {} }, error);
   await vi.waitFor(() => expect(error).toHaveBeenCalledWith(expect.objectContaining({ message: "offline" })));
 });
+it("leaves an editor's text keys to the editor and the controls beside it, not its shortcuts", () => {
+  const registry = new CommandRegistry(), run = vi.fn(), error = vi.fn();
+  registry.register({ id: "docx.down", title: "Down", category: "Test", when: { editor: "docx" }, allowInInput: true, ownsDefaultKeys: true, keys: { mac: ["ArrowDown"] }, run });
+  registry.register({ id: "docx.enter", title: "Enter", category: "Test", when: { editor: "docx" }, allowInInput: true, ownsDefaultKeys: true, keys: { mac: ["Enter"] }, run });
+  registry.register({ id: "docx.bold", title: "Bold", category: "Test", when: { editor: "docx" }, allowInInput: true, ownsDefaultKeys: true, keys: { mac: ["Mod+b"] }, run });
+  registry.register({ id: "docx.spelling", title: "Spelling", category: "Test", when: { editor: "docx" }, allowInInput: true, ownsDefaultKeys: true, keys: { mac: ["F7"] }, run });
+  const key = (k: string) => press({ key: k, metaKey: false });
+  const context = { editor: "docx" };
+  // In the text (where the editor's own keys see a clicked citation) and on a side pane's
+  // button (whose list moves with the arrows): not taken.
+  for (const state of [{ context, editable: true }, { context }]) {
+    expect(dispatchShortcut(registry, {}, "mac", key("ArrowDown"), state, error)).toBe(false);
+    expect(dispatchShortcut(registry, {}, "mac", key("Enter"), state, error)).toBe(false);
+  }
+  // Shortcuts and function keys still reach the editor; so does a text key the person assigned.
+  expect(dispatchShortcut(registry, {}, "mac", press({ key: "b" }), { context }, error)).toBe(true);
+  expect(dispatchShortcut(registry, {}, "mac", key("F7"), { context }, error)).toBe(true);
+  expect(dispatchShortcut(registry, { "docx.down": ["ArrowDown"] }, "mac", key("ArrowDown"), { context }, error)).toBe(true);
+  expect(run).toHaveBeenCalledTimes(3);
+  // A default text key moved elsewhere in Settings is not run here (the editor's keymap leaves it).
+  expect(dispatchShortcut(registry, { "docx.enter": ["Mod+Enter"] }, "mac", key("Enter"), { context, editable: true }, error)).toBe(true);
+  expect(run).toHaveBeenCalledTimes(3);
+});

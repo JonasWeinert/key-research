@@ -197,9 +197,9 @@ const assert = require("node:assert/strict");
       }
     }
     await theme(false);
-    // The shared look: one radius for every menu, one row height for plain menus.
+    // The shared look: one radius for every menu (menu.css: --kx-radius-md), one row height for plain menus.
     const plain = ["sidebar-context", "create-menu", "library-add", "item-context", "column-menu"];
-    for (const name of plain) if (report.metrics[name]) assert.equal(report.metrics[name].radius, "10px", `${name} radius`);
+    for (const name of plain) if (report.metrics[name]) assert.equal(report.metrics[name].radius, "8px", `${name} radius`);
     for (const name of plain) if (report.metrics[name]?.row) assert.ok(Math.abs(report.metrics[name].row - 24) <= 1, `${name} row height ${report.metrics[name].row}`);
     assert.deepEqual(errors, []);
     // Nothing stays floating once its view is left (the note's bubble, a menu).

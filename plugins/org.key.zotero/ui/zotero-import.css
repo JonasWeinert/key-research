@@ -34,6 +34,10 @@
   grid-row: 2;
   min-height: 0;
 }
+/* Overflow tabs grow along a row; in this column they keep one row's height. */
+.kx-zotero-what > .kx-zotero-scope-tabs {
+  flex: none;
+}
 .kx-zotero-bring {
   grid-row: 2;
   align-self: start;

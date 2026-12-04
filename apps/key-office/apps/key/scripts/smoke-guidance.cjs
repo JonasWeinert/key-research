@@ -96,13 +96,14 @@ const item = (n) => `<item><title>Guided work number ${n}</title><link>http://jo
       await steps.waitFor({ state: "detached" });
       await shot(`settings-services-${mode}`);
 
-      await section("Web & browser");
-      await modal().getByRole("heading", { name: "Library access" }).scrollIntoViewIfNeeded();
-      const access = modal().locator('[data-help="settings.web.access"]');
+      // Library access is a section of its own (org.key.access); its (i) explains it.
+      await section("Library access");
+      await modal().getByRole("heading", { name: "Your institution" }).scrollIntoViewIfNeeded();
+      const access = modal().locator('[data-help="access.what"]');
       assert.equal(await access.getAttribute("aria-label"), "Explain");
-      assert.equal(await access.getAttribute("aria-description"), "What is library access?", "the (i) is described by what it explains");
+      assert.equal(await access.getAttribute("aria-description"), "Library access", "the (i) is described by what it explains");
       await access.click();
-      await page.getByRole("dialog", { name: "What is library access?" }).waitFor();
+      await page.getByRole("dialog", { name: "Library access" }).waitFor();
       await page.waitForTimeout(350);
       await shot(`settings-library-access-${mode}`);
       await page.keyboard.press("Escape");
@@ -125,7 +126,8 @@ const item = (n) => `<item><title>Guided work number ${n}</title><link>http://jo
       await modal().waitFor();
       await modal().locator('[data-help="settings.scope.workspace"]').waitFor();
       await section("Zotero");
-      await modal().getByText("Key never changes your Zotero library", { exact: false }).first().waitFor();
+      // Its intro says what Key changes in Zotero (nothing, unless changes are sent back).
+      await modal().getByText("Key changes nothing in Zotero unless you turn on sending changes back", { exact: false }).first().waitFor();
       await shot(`workspace-zotero-${mode}`);
       await section("Feeds & alerts");
       await modal().getByRole("button", { name: "What are feeds and alerts?" }).waitFor();
@@ -139,7 +141,7 @@ const item = (n) => `<item><title>Guided work number ${n}</title><link>http://jo
     await theme(false);
 
     // The empty Inbox: what it is, what to do, and its action.
-    await page.locator(".kx-inbox-row button").click();
+    await page.locator(".kx-sidebar-item[aria-label=\"Inbox\"] .kx-tree-label").click();
     const inbox = page.locator(".kx-inbox");
     const empty = inbox.locator(".kx-empty-state");
     await empty.getByRole("heading", { name: "Nothing followed yet" }).waitFor();
@@ -187,7 +189,7 @@ const item = (n) => `<item><title>Guided work number ${n}</title><link>http://jo
     await page.evaluate(() => localStorage.removeItem("key.tips"));
     await page.reload();
     await page.getByRole("region", { name: "Home", exact: true }).waitFor().catch(() => {});
-    await page.locator(".kx-inbox-row button").click();
+    await page.locator(".kx-sidebar-item[aria-label=\"Inbox\"] .kx-tree-label").click();
     await page.locator(".kx-inbox-list > li").first().waitFor();
     await page.waitForTimeout(1500);
     assert.equal(await tip.count(), 0, "a dismissed tip does not come back");

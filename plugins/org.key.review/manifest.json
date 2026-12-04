@@ -8043,19 +8043,7 @@
       },
       {
         "command": "review_link_suggestions_for_source",
-        "class": "interactive",
-        "notices": [
-          {
-            "channel": "review-changed",
-            "payload": {
-              "reviewId": [
-                "args.reviewId",
-                "args.id",
-                "result.reviewId"
-              ]
-            }
-          }
-        ]
+        "class": "interactive"
       },
       {
         "command": "review_link_take",
@@ -8107,19 +8095,7 @@
       },
       {
         "command": "review_links_for_source",
-        "class": "interactive",
-        "notices": [
-          {
-            "channel": "review-changed",
-            "payload": {
-              "reviewId": [
-                "args.reviewId",
-                "args.id",
-                "result.reviewId"
-              ]
-            }
-          }
-        ]
+        "class": "interactive"
       },
       {
         "command": "review_list"

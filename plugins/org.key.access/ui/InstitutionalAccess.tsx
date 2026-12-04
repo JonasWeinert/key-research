@@ -138,7 +138,7 @@ export function InstitutionalAccess({ workspaceId, settings, onSettings }: { wor
         Accessing full texts through your institution requires the Key browser extension. Find PDF then fetches an article in your own browser, where you are signed in to your library.
       </p>
 
-      <Group title="Your institution" footer="Key uses it to send articles through your library’s proxy or the publisher’s institutional sign-in. What opens still depends on what your library subscribes to.">
+      <Group title="Your institution" help="access.what" footer="Key uses it to send articles through your library’s proxy or the publisher’s institutional sign-in. What opens still depends on what your library subscribes to.">
         {access.institution && !choosing ? (
           <div className="kx-settings-row kx-access-chosen">
             <InstitutionMark logo={access.institution.logo} />

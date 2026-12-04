@@ -4,7 +4,7 @@
 // highlight made on the page shows in reading mode; a selection in reading mode becomes a
 // highlight at its exact place on the saved page and shows there; Find and the contents work; a
 // search hit opens at its passage in reading mode; a paywalled stub says so and stays as saved.
-// Fixtures (invented pages) are crates/key-index/tests/fixtures/web; screenshots of a news
+// Fixtures (invented pages) are crates/key-reflow/tests/fixtures/web; screenshots of a news
 // article, a journal article and a blog post in light and dark land in the folder it prints.
 const { electron } = require("./lib/launch.cjs");
 const { mkdtemp, mkdir, copyFile } = require("node:fs/promises");
@@ -12,7 +12,7 @@ const { tmpdir } = require("node:os");
 const path = require("node:path");
 const assert = require("node:assert/strict");
 
-const FIXTURES = path.resolve(__dirname, "../../../../../crates/key-index/tests/fixtures/web");
+const FIXTURES = path.resolve(__dirname, "../../../../../crates/key-reflow/tests/fixtures/web");
 const PAGES = {
   news: { file: "news-article.html", url: "https://coastal-ledger.example/2026/03/14/harbour-tidal-power", title: "Harbour town backs tidal power plan" },
   paper: { file: "journal-article.html", url: "https://journals.example.org/upland-ecology/article/10.5555/uel.2025.0412", title: "Soil moisture memory and the timing of first flowering in upland meadows" },

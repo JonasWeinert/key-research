@@ -82,7 +82,8 @@ const assert = require("node:assert/strict");
     assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("data-share-action")), "file");
     await popover.getByRole("button", { name: /^Copy link/ }).click();
     await popover.waitFor({ state: "detached" });
-    assert.match(await until("the link on the clipboard", async () => ((await clip()) || "").startsWith("key://") && clip()), /^key:\/\/source\//);
+    // A source's link is the public reference page's (docs/citation-links.md), naming it in `k`.
+    assert.match(await until("the link on the clipboard", async () => ((await clip()) || "").startsWith("https://") && clip()), /^https:\/\/[^/]+\/r\/[^?]+\?k=[^&]+&/);
 
     // ── A note: Markdown to the share sheet, through File › Share… (⌥⌘S) ──
     const note = await call("store_note_save", { id: null, sourceId: null, title: "Field notes", body: "# Field notes\n\nThe second visit went well." });

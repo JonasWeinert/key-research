@@ -96,7 +96,7 @@ async function until(what, check, timeout = 20000) {
     await finder.getByRole("combobox", { name: "Search the library" }).fill("Measuring attention");
     await finder.getByRole("option", { name: /Measuring attention in reading/ }).click();
     await finder.getByRole("button", { name: "Insert", exact: true }).click();
-    const cite = editor.locator("a[href*='?cite=']", { hasText: "Doe" });
+    const cite = editor.locator("a[href*='/r/'][href*='&cite=']", { hasText: "Doe" });
     await cite.waitFor();
     await until("the formatted citation", async () => /^\(Doe, 2020\)$/.test((await cite.innerText()).trim()));
     result.insert = true;
@@ -149,7 +149,7 @@ async function until(what, check, timeout = 20000) {
     await page.evaluate(() => {
       const dom = [...document.querySelectorAll(".kx-note-page .ProseMirror")].find((el) => el.checkVisibility());
       const view = dom.editor.view;
-      const a = dom.querySelector("a[href*='?cite=']");
+      const a = dom.querySelector("a[href*='/r/'][href*='&cite=']");
       const at = view.posAtDOM(a, 0) + 3;
       dom.editor.commands.setTextSelection(at);
       view.focus();
@@ -158,9 +158,9 @@ async function until(what, check, timeout = 20000) {
     await until("the typed text after the citation", async () => (await editor.innerText()).includes("(Doe, 2020, p. 12)xy")).catch(async (e) => {
       throw Error(`${e.message}: ${JSON.stringify(await editor.innerText())} ${await page.evaluate(() => document.activeElement?.className)}`);
     });
-    assert.equal(await editor.locator("a[href*='?cite=']").count(), 1, "still one citation");
+    assert.equal(await editor.locator("a[href*='/r/'][href*='&cite=']").count(), 1, "still one citation");
     await page.waitForTimeout(1600);
-    assert.equal(await editor.locator("a[href*='?cite=']").count(), 1, "still one citation after the render");
+    assert.equal(await editor.locator("a[href*='/r/'][href*='&cite=']").count(), 1, "still one citation after the render");
     await status.getByText("1 citation").waitFor();
     await page.keyboard.press("Backspace");
     await page.keyboard.press("Backspace");
@@ -216,7 +216,8 @@ async function until(what, check, timeout = 20000) {
       const n = await call("store_note", { id: note.id });
       return /heading(:|%3A)open-questions/.test(n?.body ?? "") && n.body.includes(doe.id) ? n : null;
     });
-    assert.match(saved.body, /\[\(Doe, 2020, p\. 12\)\]\(key:\/\/source\/[^)]*\?cite=[^)]+\)/);
+    // The public reference page's link (docs/citation-links.md), the citation's items in `cite`.
+    assert.match(saved.body, new RegExp(`\\[\\(Doe, 2020, p\\. 12\\)\\]\\(https://[^/)]+/r/[^?)]+\\?k=${doe.id}&w=${ws.id}&m=[^&)]+&cite=[^)]+\\)`));
     assert.match(saved.body, /key:\/\/file\/[^)]*#heading:methods|key:\/\/file\/[^)]*#heading%3Amethods/);
 
     assert.deepEqual(errors, []);

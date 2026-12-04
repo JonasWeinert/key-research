@@ -6,7 +6,7 @@
 // The kernel never imports the shell: it finds the shell's entry by the bundler's glob and
 // meets it through main/kernel-services.ts, where the shell answers what the kernel asks of it.
 import { fileRequest } from "./file-transport";
-import { recordDrag, recordShare, testMode } from "./test-mode";
+import { recordDrag, recordKernelOs, recordShare, testMode } from "./test-mode";
 import { startupMark } from "./startup-marks";
 import { app, BrowserWindow, webContents, ipcMain } from "electron";
 import { existsSync } from "node:fs";
@@ -37,7 +37,7 @@ import { ConfirmSheet, gateSheets } from "./kernel/confirm-sheet";
 import { connectKernel, gateBridge } from "./plugin-runtime/kernel-wiring";
 import { KernelGate } from "./kernel/gate";
 import { workspaceSheet } from "./kernel/workspace-sheet";
-import { WasmPluginHost, packageFolders } from "./plugin-runtime/wasm-host";
+import { WasmPluginHost, extractorSocket, packageFolders } from "./plugin-runtime/wasm-host";
 import { POOL_SCHEME_PRIVILEGES } from "./plugin-runtime/sandbox";
 import { WEBVIEW_SCHEME_PRIVILEGES } from "./plugin-runtime/webview";
 import type { BrowserManifest } from "./plugin-runtime/browser-contributions";
@@ -85,8 +85,9 @@ installErrorHandlers();
 // Hosts still running for the workspaces window's sake (a summary) end with the app. The
 // document engine ends with org.key.office (its stop, with the other plugins'): its documents
 // close (their recovery copies go) and it exits once it has written what it was writing.
-let pluginsStopped = false;
-let kernelStopped = false;
+/** Quitting's stop of the plugins' main halves and the kernel, once begun; `stopped` once done. */
+let stopping: Promise<void> | undefined;
+let stopped = false;
 let kernelClientRef: KernelClient | undefined;
 let registryRef: Registry | undefined;
 // Plugin themes (K10): the kernel keeps the choice; every Key window applies it live.
@@ -97,15 +98,25 @@ const themes = new ThemeService({
   publish: (theme) => bus.live("theme.changed", theme),
 });
 bus.on((event) => themes.send(event.payload as Parameters<ThemeService["send"]>[0]), (event) => event.name === "theme.changed");
+/** The longest quitting waits for the plugins and the kernel to stop (Office's own steps are 5 s each). */
+const QUIT_DEADLINE_MS = 20_000;
 app.on("will-quit", (event) => {
-  if (!kernelStopped) {
-    kernelStopped = true; event.preventDefault();
-    void (async () => { if (!pluginsStopped && appPlugins.running) { pluginsStopped = true; await appPlugins.stop().catch(() => undefined); } })().finally(() => { void kernelClientRef?.shutdown().finally(() => app.quit()); });
-    return;
-  }
-  if (!pluginsStopped && appPlugins.running) {
-    pluginsStopped = true; event.preventDefault();
-    void appPlugins.stop().finally(() => app.quit());
+  // Quitting stops the plugins' main halves (Office saves and closes its documents and ends its
+  // engine), then the kernel, and quits once they are done: a quit asked again meanwhile (the
+  // last window closing) waits for them too. With no kernel client yet (a second instance quits
+  // before ready) the app still quits, and one that does not stop in time never holds it.
+  if (!stopped) {
+    event.preventDefault();
+    stopping ??= Promise.race([
+      (async () => {
+        if (appPlugins.running) await appPlugins.stop().catch(() => undefined);
+        await Promise.resolve(kernelClientRef?.shutdown()).catch(() => undefined);
+      })(),
+      new Promise<void>((done) => setTimeout(done, QUIT_DEADLINE_MS).unref()),
+    ]).finally(() => {
+      stopped = true;
+      app.quit();
+    });
     return;
   }
   if (!shell.windows().length) registryRef?.close();
@@ -130,7 +141,7 @@ else
       const wasmPackages = app.isPackaged ? join(process.resourcesPath, "plugin-packages") : join(root, "plugins/packages");
       const wasmHostExecutable = process.env.KEY_PLUGIN_HOST_EXECUTABLE ?? (app.isPackaged ? join(process.resourcesPath, "backend/key-plugin-host") : join(root, "target/backend/debug/key-plugin-host"));
       // Workspace hosts reach the `metadata.extractors` seam on the plugin host's socket.
-      if (existsSync(wasmHostExecutable)) process.env.KEY_PLUGIN_HOST_SOCKET ??= join(app.getPath("userData"), "plugin-host", "extract.sock");
+      if (existsSync(wasmHostExecutable)) process.env.KEY_PLUGIN_HOST_SOCKET ??= extractorSocket(app.getPath("userData"));
       const kernelClient = new KernelClient({
         firstPartyPackages: packageFolders(wasmPackages),
         executable: process.env.KEY_KERNEL_EXECUTABLE ?? (app.isPackaged ? join(process.resourcesPath, "backend/key-kernel-host") : join(root, "target/backend/debug/key-kernel-host")),
@@ -161,6 +172,7 @@ else
         },
       });
       kernelClientRef = kernelClient;
+      if (testMode) recordKernelOs(() => kernelClient.os.fakeCalls());
       useKernel(kernelClient);
       // Workspace hosts take background slots from the kernel's ledger and report to it.
       schedulerBridge = new SchedulerBridge({

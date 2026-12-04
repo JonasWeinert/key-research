@@ -94,11 +94,12 @@ const GRAPH = [
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1360, 900));
     const [ws] = await page.evaluate(() => window.key.workspaces());
     const call = (command, args = {}) => page.evaluate(({ command, args, id }) => window.key.invoke(command, args, id), { command, args, id: ws.id });
+    const action = (name, args = {}) => page.evaluate(({ name, args, id }) => window.key.action(name, { workspaceId: id, ...args }), { name, args, id: ws.id });
 
     // AI assistant: the local mock.
-    await call("ai_choose", { provider: "custom" });
-    await call("ai_set_base_url", { provider: "custom", baseUrl: aiBase });
-    await call("ai_set_model", { provider: "custom", model: "mock-screener" });
+    await action("ai.choose", { provider: "custom" });
+    await action("ai.setBaseUrl", { provider: "custom", baseUrl: aiBase });
+    await action("ai.setModel", { provider: "custom", model: "mock-screener" });
 
     // A review: two reviewers, AI on, the RIS imported, two studies included.
     const { reviewId, actor: ana } = await call("review_create", { name: "Movement and health (conduct smoke)", ownerName: "Ana Example" });

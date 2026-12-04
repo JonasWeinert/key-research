@@ -178,7 +178,7 @@ async function until(what, check, timeout = 20000) {
     await finder.waitFor({ state: "detached" });
     const cited = await until("the citation formatted on the slide", async () => (await deck((e) => e.client.run("cite.list", { doc: e.state.doc }))).find((c) => /Doe/.test(c.text) && !c.notes));
     assert.equal(cited.slide, 0);
-    assert.match(cited.href, /^key:\/\/source\/[^?]+\?cite=/);
+    assert.match(cited.href, /^https:\/\/[^/]+\/r\/[^?]+\?k=[^&]+&w=[^&]+&m=[^&]+&cite=/, "the public reference page's link (docs/citation-links.md)");
     assert.ok(cited.where, "a citation on a slide has its place");
     await shot(page, "4-cited");
     // A click on it: the readers' card over it, with Edit and Open.

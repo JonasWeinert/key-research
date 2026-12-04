@@ -25,6 +25,9 @@ interface TestState {
   menus: { labels: string[]; pick(label: string): boolean }[];
   /** URLs and paths the app asked the OS to open or reveal. */
   opened: { kind: string; target: string }[];
+  /** What the kernel's fake platform recorded (files opened, revealed or opened with an app,
+   *  mail, services): those OS calls are the kernel's, not main's `shell`. */
+  kernelOs(): Promise<Record<string, unknown>[]>;
   shortcuts: string[];
   drags: string[][];
   /** Print jobs (main/document-print.ts): printed to a PDF in the run's folder, not a printer. */
@@ -39,6 +42,7 @@ interface TestState {
 const state: TestState = {
   menus: [],
   opened: [],
+  kernelOs: async () => [],
   shortcuts: [],
   drags: [],
   printed: [],
@@ -54,6 +58,11 @@ export const testWindowOptions: { show?: boolean } = testMode ? { show: false } 
 export function recordPrint(job: TestState["printed"][number]) {
   state.printed.push(job);
   note(`print: ${job.title} → ${job.output}`);
+}
+
+/** The kernel's recorded OS calls, once the kernel client exists. */
+export function recordKernelOs(calls: () => Promise<Record<string, unknown>[]>) {
+  state.kernelOs = calls;
 }
 
 /** A drag main's recording presenter would have started (os.drag.start). */

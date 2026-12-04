@@ -363,10 +363,38 @@ pub(crate) fn plain_between(doc: &Document, a: &Pos, b: &Pos) -> String {
     out
 }
 
+/// Key citations in `story`: each stretch of text linked to one Key citation address, as
+/// (start, end). Key's own test of the address (`is_key_link`: `key://source/…` and the public
+/// reference page's links, docs/citation-links.md); the engine's `key_citation_spans` (Read
+/// Aloud's) knows only `key://source/…`.
+fn citation_spans(doc: &Document, story: StoryRef) -> Vec<(Pos, Pos)> {
+    let mut out = Vec::new();
+    for path in doc.para_paths(story) {
+        let Some(para) = doc.para(story, &path) else { continue };
+        let mut open: Option<(usize, &str)> = None;
+        for (off, _) in para.text.char_indices() {
+            let link = para.props_of_char(off).link.as_deref().filter(|l| is_key_link(l));
+            match (open, link) {
+                (Some((_, a)), Some(b)) if a == b => {}
+                (Some((start, _)), _) => {
+                    out.push((Pos::new(story, path.clone(), start), Pos::new(story, path.clone(), off)));
+                    open = link.map(|l| (off, l));
+                }
+                (None, Some(l)) => open = Some((off, l)),
+                (None, None) => {}
+            }
+        }
+        if let Some((start, _)) = open {
+            out.push((Pos::new(story, path.clone(), start), Pos::new(story, path.clone(), para.text.len())));
+        }
+    }
+    out
+}
+
 /// The citations of one story, in order, each with its position.
 fn story_citations(doc: &Document, story: StoryRef, note: u32) -> Vec<Found> {
     let mut out: Vec<Found> = Vec::new();
-    for (a, b) in wordcraft_engine::speech::key_citation_spans(doc, story) {
+    for (a, b) in citation_spans(doc, story) {
         let Some(p) = doc.para(story, &a.path) else { continue };
         let href = p.props_of_char(a.off).link.clone().unwrap_or_default();
         out.push(Found {

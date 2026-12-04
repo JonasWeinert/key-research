@@ -131,20 +131,22 @@ const assert = require("node:assert/strict");
     // A collection in the sidebar filters the search instead of leaving it.
     await sidebar.locator(".kx-tree-label", { hasText: "Reading list" }).click();
     await tab.locator('.kx-token[data-field="collection"]', { hasText: "Reading list" }).waitFor();
-    await tab.locator('.kx-kind-chips button[data-kind="source"][aria-pressed="true"]').waitFor();
+    // The tab's kinds are a chip row (ChipRow: data-chip); in a narrow pane they sit behind its
+    // one "Show" pop-up, so the pressed chip is there but need not be on screen.
+    await tab.locator('.kx-kind-chips button[data-chip="source"][aria-pressed="true"]').waitFor({ state: "attached" });
     await tab.locator(".kx-found-hit", { hasText: "Interaction study" }).first().waitFor();
     await page.waitForFunction(() => {
       const rows = [...document.querySelectorAll(".kx-search-page .kx-found-hit")].map((r) => r.textContent);
       return rows.length && rows.every((t) => !t.includes("budgets") && !t.includes("Alpha") && !t.includes("board"));
     });
-    assert.equal(await tab.locator('.kx-kind-chips button[data-kind="note"] .kx-count').textContent(), "0", "notes are not in a collection");
+    assert.equal(await tab.locator('.kx-kind-chips button[data-chip="note"] .kui-chip-count').textContent(), "0", "notes are not in a collection");
     assert.equal(await activeKind(), "search", "still in the search tab");
     await shot(page, "tab-collection");
 
     // The Library drops the collection but keeps sources only.
     await sidebar.locator(".kx-library-row .kx-tree-label").click();
     await page.waitForFunction(() => !document.querySelector('.kx-search-page .kx-token[data-field="collection"]'));
-    await tab.locator('.kx-kind-chips button[data-kind="source"][aria-pressed="true"]').waitFor();
+    await tab.locator('.kx-kind-chips button[data-chip="source"][aria-pressed="true"]').waitFor({ state: "attached" });
     assert.equal(await activeKind(), "search");
 
     // A note narrows to just that note; clicking it again opens it.
@@ -257,7 +259,7 @@ const assert = require("node:assert/strict");
     await page.waitForTimeout(300);
     await shot(page, "smart-kind");
     await tabDetected.first().click();
-    await searchTab.locator('.kx-kind-chips button[data-kind="note"][aria-pressed="true"]').waitFor();
+    await searchTab.locator('.kx-kind-chips button[data-chip="note"][aria-pressed="true"]').waitFor({ state: "attached" });
     assert.equal(await tabField.inputValue(), "interaction");
     await searchTab.locator(".kx-found-hit", { hasText: "Alpha" }).first().waitFor();
 
