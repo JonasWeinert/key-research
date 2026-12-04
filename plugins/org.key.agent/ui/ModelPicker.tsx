@@ -5,22 +5,22 @@
 import { useId, useMemo, useRef, useState } from "react";
 import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { PROVIDER_LABEL, type ProviderId, type ProviderStatus, type ThreadSummary } from "./model";
-import { modelChoices, modelLabel, PROVIDER_BLURB, takesCustomModel, type ModelChoice } from "./models";
+import { modelChoices, modelLabel, PROVIDER_BLURB, takesCustomModel, type ListsByProvider, type ModelChoice } from "./models";
 import { Popover } from "./Popover";
 
 export type PickerValue = { provider: ProviderId | null; model: string | null };
 
 type Option = ModelChoice & { key: string; custom?: boolean; newThread?: boolean };
 
-export function ModelPicker({ providers, threads, value, inThread, onChoose, onSetup, disabled }: {
-  providers: ProviderStatus[] | null; threads: ThreadSummary[]; value: PickerValue; inThread: boolean;
+export function ModelPicker({ providers, threads, lists, value, inThread, onChoose, onSetup, disabled }: {
+  providers: ProviderStatus[] | null; threads: ThreadSummary[]; lists?: ListsByProvider; value: PickerValue; inThread: boolean;
   onChoose: (choice: { provider: ProviderId; model: string | null }, newThread: boolean) => void;
   onSetup: (provider: ProviderStatus) => void;
   disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLButtonElement>(null);
-  const label = value.provider ? `${PROVIDER_LABEL[value.provider]} · ${modelLabel(value.provider, value.model)}` : "Choose an agent";
+  const label = value.provider ? `${PROVIDER_LABEL[value.provider]} · ${modelLabel(value.provider, value.model, lists?.[value.provider])}` : "Choose an agent";
   return (
     <>
       <button
@@ -36,12 +36,12 @@ export function ModelPicker({ providers, threads, value, inThread, onChoose, onS
       >
         <Icon name="sparkle" size={12} />
         {value.provider && <span className="kx-agent-pill-provider">{PROVIDER_LABEL[value.provider]}</span>}
-        <span className="kx-agent-pill-text">{value.provider ? modelLabel(value.provider, value.model) : "Choose an agent"}</span>
+        <span className="kx-agent-pill-text">{value.provider ? modelLabel(value.provider, value.model, lists?.[value.provider]) : "Choose an agent"}</span>
         <Icon name="chevronDown" size={12} className="kx-agent-pill-chevron" />
       </button>
       {open && (
         <Popover anchor={anchor} onClose={() => setOpen(false)} label="Agent and model" width={340}>
-          <PickerList providers={providers} threads={threads} value={value} inThread={inThread}
+          <PickerList providers={providers} threads={threads} lists={lists} value={value} inThread={inThread}
             onChoose={(choice, newThread) => { setOpen(false); anchor.current?.focus(); onChoose(choice, newThread); }}
             onSetup={(p) => { setOpen(false); onSetup(p); }} />
         </Popover>
@@ -50,8 +50,8 @@ export function ModelPicker({ providers, threads, value, inThread, onChoose, onS
   );
 }
 
-export function PickerList({ providers, threads, value, inThread, onChoose, onSetup }: {
-  providers: ProviderStatus[] | null; threads: ThreadSummary[]; value: PickerValue; inThread: boolean;
+export function PickerList({ providers, threads, lists, value, inThread, onChoose, onSetup }: {
+  providers: ProviderStatus[] | null; threads: ThreadSummary[]; lists?: ListsByProvider; value: PickerValue; inThread: boolean;
   onChoose: (choice: { provider: ProviderId; model: string | null }, newThread: boolean) => void;
   onSetup: (provider: ProviderStatus) => void;
 }) {
@@ -63,7 +63,7 @@ export function PickerList({ providers, threads, value, inThread, onChoose, onSe
   // The current agent first.
   const ordered = useMemo(() => [...(providers ?? [])].sort((a, b) => Number(b.id === value.provider) - Number(a.id === value.provider)), [providers, value.provider]);
   const groups = useMemo(() => ordered.map((provider) => {
-    const choices = provider.available ? modelChoices(provider.id, threads) : [];
+    const choices = provider.available ? modelChoices(provider.id, threads, lists?.[provider.id]) : [];
     const options: Option[] = choices
       .filter((c) => !q || `${c.label} ${c.model ?? ""} ${c.description} ${provider.label}`.toLowerCase().includes(q))
       .map((c) => ({ ...c, key: `${c.provider}:${c.model ?? ""}`, newThread: inThread && provider.id !== value.provider }));
@@ -72,7 +72,7 @@ export function PickerList({ providers, threads, value, inThread, onChoose, onSe
       options.push({ provider: provider.id, model: query.trim(), label: `Use “${query.trim()}”`, description: `A model name ${provider.label} knows`, key: `${provider.id}:custom`, custom: true, newThread: inThread && provider.id !== value.provider });
     }
     return { provider, options };
-  }).filter((g) => g.options.length || !g.provider.available || !q), [ordered, threads, q, query, inThread, value.provider]);
+  }).filter((g) => g.options.length || !g.provider.available || !q), [ordered, threads, lists, q, query, inThread, value.provider]);
   const flat = groups.flatMap((g) => g.options);
   // Until the user moves, the current choice is the active row.
   const chosen = flat.findIndex((o) => o.provider === value.provider && o.model === value.model && !o.custom);

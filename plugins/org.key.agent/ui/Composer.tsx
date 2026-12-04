@@ -6,6 +6,7 @@ import { memo, useCallback, useEffect, useId, useLayoutEffect, useRef, useState,
 import { Icon, type IconName } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { ACCESS_LABEL, type Access, type ProviderId, type ProviderStatus, type ThreadSummary } from "./model";
 import { ModelPicker, type PickerValue } from "./ModelPicker";
+import type { ListsByProvider } from "./models";
 import { Popover } from "./Popover";
 import type { Attachment } from "./useAgent";
 
@@ -13,8 +14,9 @@ import type { Attachment } from "./useAgent";
 export const ITEM_DRAG_TYPE = "application/x-key-items";
 const MAX_FIELD = 0.34;
 
-export type SlashCommand = { name: string; description: string; run: () => void };
-export type ContextChip = { id: string; icon: IconName; label: string; title?: string; onRemove: () => void };
+/** A command for `/`: Key runs `run`; a provider command (`fill`) puts `/name ` in the field, and the agent runs it when sent. */
+export type SlashCommand = { name: string; description: string; run: () => void; fill?: string; hint?: string | null };
+export type ContextChip = { id: string; icon: IconName; label: string; title?: string; onRemove: () => void; removeLabel?: string };
 export type MentionSearch = (query: string) => Promise<Attachment[]>;
 
 export type ComposerProps = {
@@ -30,6 +32,8 @@ export type ComposerProps = {
   context?: ContextChip[];
   search?: MentionSearch;
   pathOf?: (file: File) => string | null;
+  /** The agents' own model lists (agent.catalog). */
+  lists?: ListsByProvider;
   /** Text to put in the field (edit and resend), with a counter so the same text can come twice. */
   draft?: { text: string; seq: number } | null;
   onSend: (text: string, attachments: Attachment[]) => void;
@@ -158,6 +162,12 @@ export const Composer = memo(function Composer(props: ComposerProps) {
     field.current?.focus();
   };
   const runCommand = (command: SlashCommand) => {
+    if (command.fill) {
+      setText(command.fill);
+      setSuggest(null);
+      requestAnimationFrame(() => { field.current?.focus(); field.current?.setSelectionRange(command.fill!.length, command.fill!.length); });
+      return;
+    }
     setText("");
     setSuggest(null);
     command.run();
@@ -199,7 +209,7 @@ export const Composer = memo(function Composer(props: ComposerProps) {
             <div key={command.name} id={`${listId}-${i}`} role="option" aria-selected={i === active} className={`kx-agent-picker-option is-single${i === active ? " is-active" : ""}`}
               onPointerMove={() => setActive(i)} onPointerDown={(e) => e.preventDefault()} onClick={() => runCommand(command)}>
               <span className="kx-agent-picker-text is-row">
-                <span className="kx-agent-picker-label is-mono">/{command.name}</span>
+                <span className="kx-agent-picker-label is-mono">/{command.name}{command.hint ? ` ${command.hint}` : ""}</span>
                 <span className="kx-agent-picker-description">{command.description}</span>
               </span>
             </div>
@@ -233,7 +243,7 @@ export const Composer = memo(function Composer(props: ComposerProps) {
             <span key={chip.id} className="kx-agent-chip is-context" title={chip.title ?? chip.label}>
               <Icon name={chip.icon} size={12} />
               <span className="kx-agent-chip-text">{chip.label}</span>
-              <button type="button" className="kx-agent-chip-remove" aria-label={`Don’t share ${chip.label}`} onClick={chip.onRemove}><Icon name="close" size={10} /></button>
+              <button type="button" className="kx-agent-chip-remove" aria-label={chip.removeLabel ?? `Don’t share ${chip.label}`} onClick={chip.onRemove}><Icon name="close" size={10} /></button>
             </span>
           ))}
           {attachments.map((a) => (
@@ -275,7 +285,7 @@ export const Composer = memo(function Composer(props: ComposerProps) {
         }}
       />
       <div className="kx-agent-composer-bar">
-        <ModelPicker providers={props.providers} threads={props.threads} value={props.picker} inThread={inThread} onChoose={props.onPick} onSetup={props.onSetup} disabled={running} />
+        <ModelPicker providers={props.providers} threads={props.threads} lists={props.lists} value={props.picker} inThread={inThread} onChoose={props.onPick} onSetup={props.onSetup} disabled={running} />
         <AccessPicker value={props.access} onChange={props.onAccess} disabled={running} />
         <span className="kx-agent-spring" />
         {running ? (

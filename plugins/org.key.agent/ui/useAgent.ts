@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { agentActions } from "./actions";
-import { applyAll, EMPTY, fold, lastUser, type Access, type Conversation, type Entry, type Event, type ProviderId, type ProviderStatus, type ThreadSummary } from "./model";
+import { applyAll, EMPTY, fold, lastUser, type Access, type CommandInfo, type Conversation, type Entry, type Event, type ModelInfo, type ProviderId, type ProviderStatus, type ThreadSummary } from "./model";
+import type { ListsByProvider } from "./models";
 
 /** The context the agent sees: what the window shows. Sent with each new thread and on change. */
 export type AgentViewContext = {
@@ -32,6 +33,12 @@ export interface AgentApi {
   configure?(id: string, settings: { model?: string | null; access?: Access }): Promise<unknown>;
   openLink?(url: string): Promise<unknown>;
   pathOf?(file: File): string | null;
+  /** The models and slash commands the agent's own tool offers. */
+  catalog?(provider: ProviderId, command?: string[]): Promise<{ models: ModelInfo[]; commands: CommandInfo[]; rewind: boolean }>;
+  /** Edit and resend: rewinds the thread (and the agent's conversation) to before message `index`. */
+  edit?(id: string, index: number, message: string): Promise<unknown>;
+  revertFile?(id: string, snapshot: string): Promise<unknown>;
+  revokeRule?(id: string, rule: string): Promise<unknown>;
 }
 
 const ACCESS_KEY = "key.agent.access";
@@ -98,11 +105,30 @@ export function useAgent(api: AgentApi, context: AgentViewContext, options: { re
     void refreshThreads();
   }, [checkProviders, refreshThreads]);
 
+  // The installed agents' own model and command lists (main keeps them a few minutes). A
+  // tool that cannot list them leaves the built-in defaults.
+  const [catalogs, setCatalogs] = useState<ListsByProvider>({});
+  const [rewinds, setRewinds] = useState<Partial<Record<ProviderId, boolean>>>({});
+  const installedKey = (providers ?? []).filter((p) => p.available && p.id !== "acp").map((p) => p.id).join(",");
+  useEffect(() => {
+    if (!api.catalog || !installedKey) return;
+    let live = true;
+    for (const id of installedKey.split(",") as ProviderId[]) {
+      api.catalog(id).then((found) => {
+        if (!live) return;
+        setCatalogs((all) => ({ ...all, [id]: { models: found.models.length ? found.models : null, commands: found.commands } }));
+        setRewinds((all) => ({ ...all, [id]: found.rewind }));
+      }, () => undefined);
+    }
+    return () => { live = false; };
+  }, [api, installedKey]);
+
   const push = useFrameBatch((events) => setConversation((state) => applyAll(state, events)));
   const refreshTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => api.onEvent(({ threadId, event }) => {
-    // The user's own messages are shown as they are sent; a note the service sends is not.
-    if (threadId === selectedRef.current && (event.type !== "user" || event.note)) push(event);
+    // The user's own messages are shown as they are sent; a note the service sends, and an
+    // edited message (it follows its rewind), are not.
+    if (threadId === selectedRef.current && (event.type !== "user" || event.note || event.edited)) push(event);
     if (event.type === "thread.changed" || event.type === "turn.completed") {
       clearTimeout(refreshTimer.current);
       refreshTimer.current = setTimeout(() => void refreshThreads(), 50);
@@ -156,8 +182,20 @@ export function useAgent(api: AgentApi, context: AgentViewContext, options: { re
   }, [api, guard]);
 
   const current = threads.find((t) => t.id === selected);
+  // The thread's running agent reports its lists itself; they are the newest.
+  const lists = useMemo<ListsByProvider>(() => {
+    const provider = conversation.provider;
+    if (!provider || !conversation.lists) return catalogs;
+    const known = catalogs[provider];
+    return { ...catalogs, [provider]: { models: conversation.lists.models ?? known?.models ?? null, commands: conversation.lists.commands.length ? conversation.lists.commands : known?.commands ?? [] } };
+  }, [catalogs, conversation.provider, conversation.lists]);
+  const canRewind = Boolean(api.edit && conversation.provider && conversation.provider !== "acp" && rewinds[conversation.provider] !== false);
   return useMemo(() => ({
-    providers, threads, selected, title: current?.title ?? title, conversation, error, loading, context,
+    providers, threads, selected, title: current?.title ?? title, conversation, error, loading, context, lists, canRewind,
+    /** Edit and resend message `index`: the thread and the agent's conversation go back to before it. */
+    edit: (index: number, text: string) => (selected && api.edit ? guard(api.edit(selected, index, text)) : Promise.resolve()),
+    revertFile: (snapshot: string) => (selected && api.revertFile ? guard(api.revertFile(selected, snapshot)) : Promise.resolve()),
+    revokeRule: (rule: string) => (selected && api.revokeRule ? guard(api.revokeRule(selected, rule)) : Promise.resolve()),
     dismissError: () => setError(null),
     open,
     checkProviders,
@@ -197,7 +235,7 @@ export function useAgent(api: AgentApi, context: AgentViewContext, options: { re
     },
     openLink: (href: string) => guard(api.openLink?.(href) ?? Promise.resolve()),
     pathOf: (file: File) => api.pathOf?.(file) ?? null,
-  }), [providers, threads, selected, current?.title, title, conversation, error, loading, context, open, checkProviders, api, refreshThreads, send, guard]);
+  }), [providers, threads, selected, current?.title, title, conversation, error, loading, context, lists, canRewind, open, checkProviders, api, refreshThreads, send, guard]);
 }
 
 export type AgentState = ReturnType<typeof useAgent>;

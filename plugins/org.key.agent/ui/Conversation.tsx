@@ -84,7 +84,8 @@ function useStableBlocks(items: Item[]): Block[] {
 const timeOf = (at: number) => new Date(at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 const dateOf = (at: number) => new Date(at).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
-export type ThreadActions = { onRetry?: () => void; onEdit?: (text: string) => void; running: boolean };
+/** `rewinds`: editing any message rewinds the thread to it (else only the last one is offered). */
+export type ThreadActions = { onRetry?: () => void; onEdit?: (text: string, id: string) => void; running: boolean; rewinds?: boolean };
 
 const UserMessage = memo(function UserMessage({ item, last, actions }: { item: UserItem; last: boolean; actions: ThreadActions }) {
   // The text the user wrote; "Attached:" lines become a quiet footnote.
@@ -97,8 +98,8 @@ const UserMessage = memo(function UserMessage({ item, last, actions }: { item: U
       <div className="kx-agent-message-actions is-user">
         <time dateTime={new Date(item.at).toISOString()} title={dateOf(item.at)}>{timeOf(item.at)}</time>
         <CopyButton text={item.text} label="Copy message" />
-        {last && !actions.running && actions.onEdit && (
-          <button type="button" className="kx-agent-icon is-small" aria-label="Edit and send again" title="Edit and send again" onClick={() => actions.onEdit!(item.text)}>
+        {(last || actions.rewinds) && !item.note && !actions.running && actions.onEdit && (
+          <button type="button" className="kx-agent-icon is-small" aria-label="Edit and send again" title="Edit and send again" onClick={() => actions.onEdit!(item.text, item.id)}>
             <Icon name="pen" size={14} />
           </button>
         )}
