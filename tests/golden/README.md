@@ -8,8 +8,8 @@ Compare a change with it (channel noise floor 12, zero changed pixels allowed):
 
 ```sh
 cd apps/key-office
-KEY_SPECIMEN_SHOTS=/tmp/key-current-shots node scripts/specimen-shots.mjs
-node scripts/specimen-diff.mjs        # KEY_BASELINES defaults to tests/golden/specimens
+KEY_BASELINES=/tmp/key-current node scripts/specimen-baselines.mjs   # every surface, at a clean commit
+KEY_SPECIMEN_SHOTS=/tmp/key-current node scripts/specimen-diff.mjs   # KEY_BASELINES defaults to tests/golden/specimens
 ```
 
 Recapture only on purpose (an intended visual change, or an OS rendering change), at a clean
