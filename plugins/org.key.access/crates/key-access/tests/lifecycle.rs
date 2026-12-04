@@ -90,7 +90,10 @@ fn only_the_person_changes_their_library_proxies() {
     };
     for caller in [Caller::Api { client_id: "c1".into() }, Caller::Agent { session_id: "s1".into() }, Caller::Plugin { plugin_id: "org.key.fill".into() }] {
         for action in PERSON_ONLY {
-            assert_eq!(decide_as(&mut k, caller.clone(), action), "scope_denied", "{caller:?} {action}");
+            // Every action is exposed to clients (2026-12-04): a person-only change asks the person;
+            // a plugin without the permission is still refused.
+            let expected = if matches!(caller, Caller::Plugin { .. }) { "scope_denied" } else { "confirm" };
+            assert_eq!(decide_as(&mut k, caller.clone(), action), expected, "{caller:?} {action}");
         }
     }
     for action in PERSON_ONLY {
