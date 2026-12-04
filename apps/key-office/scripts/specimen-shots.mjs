@@ -3,10 +3,21 @@ import { spawnSync } from 'node:child_process';
 import { mkdir, writeFile, readFile, rm, access } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
+import { existsSync, readdirSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { expectedShots } from './specimen-surfaces.mjs';
 const office = fileURLToPath(new URL('../', import.meta.url)), repo = resolve(office, '../..'), electron = resolve(office, 'apps/key');
 const output = process.env.KEY_SPECIMEN_SHOTS || '/tmp/key-specimens';
 const env = { ...process.env, KEY_SPECIMEN_SHOTS: output, KEY_CITE_OUT_DIR: '/tmp/key-cite-specimen' };
+// The extension's in-page specimens (extension-insert.test.mjs) need a full Chromium that loads
+// extensions (new headless); without one they skip and their shots are missing. Use Playwright's
+// cached Chrome for Testing when none is named.
+if (!env.KEY_EXTENSION_CHROMIUM_EXECUTABLE) {
+  const cache = resolve(homedir(), 'Library/Caches/ms-playwright');
+  const found = existsSync(cache) && readdirSync(cache).filter((d) => /^chromium-\d+$/.test(d)).sort((a, b) => Number(b.split('-')[1]) - Number(a.split('-')[1]))
+    .map((d) => resolve(cache, d, `chrome-mac-${process.arch === 'arm64' ? 'arm64' : 'x64'}/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing`)).find((p) => existsSync(p));
+  if (found) env.KEY_EXTENSION_CHROMIUM_EXECUTABLE = found;
+}
 function run(file, args = [], cwd = office) {
   const result = spawnSync(process.execPath, [file, ...args], { cwd, env, stdio: 'inherit' });
   if (result.status !== 0) throw Error(`Specimen command failed: ${file} ${args.join(' ')} (${result.error?.message ?? result.status})`);

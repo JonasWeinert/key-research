@@ -3,6 +3,7 @@ import { chromium } from 'playwright-core';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 export async function withExtension(run) {
   const profile = await mkdtemp(join(tmpdir(), 'key-extension-specimen-'));
@@ -12,7 +13,18 @@ export async function withExtension(run) {
     context = await chromium.launchPersistentContext(profile, { ...(process.env.KEY_EXTENSION_CHROMIUM_EXECUTABLE ? { executablePath: process.env.KEY_EXTENSION_CHROMIUM_EXECUTABLE } : { channel: 'chromium' }), headless: true, ignoreDefaultArgs: ['--disable-extensions'], viewport: { width: 1200, height: 900 }, args: ['--headless=new', '--disable-background-networking', `--disable-extensions-except=${extension}`, `--load-extension=${extension}`] });
     const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker', { timeout: 10000 });
     await run(context, worker, new URL(worker.url()).hostname);
-  } finally { await context?.close(); await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
+  } finally {
+    // Chrome for Testing can hang on close after the side panel was opened; end the profile's
+    // processes if it has not closed in 15 s, so a run never waits forever.
+    if (context) {
+      const closed = context.close().then(() => true, () => true);
+      if (!(await Promise.race([closed, new Promise((r) => setTimeout(() => r(false), 15000))]))) {
+        spawnSync('pkill', ['-f', profile]);
+        await Promise.race([closed, new Promise((r) => setTimeout(r, 5000))]);
+      }
+    }
+    await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
 }
 export async function mockLibrary(worker, theme, existing = '', patched = '') {
   await worker.evaluate(async ({ theme, existing, patched }) => {
