@@ -20,6 +20,7 @@ import { fold, plural, type PropertyInfo, type Suggestion, type SuggestionKind, 
 import { ancestors, applyPrediction, buildTree, planChange, sortTree, visibleRows, type ManagerPlan, type PlannedChange, type TagNode, type TagSort, type TagTree } from "./tag-plan";
 import "./tag-manager.css";
 import { Explain, FirstUseTip } from "../../../apps/key-office/apps/key/src/renderer/explain";
+import { useTokenPx } from "../../../apps/key-office/apps/key/src/renderer/theme/token-px";
 
 
 /** A tag operation's entry in the library's operations journal (the History tab shows those). */
@@ -56,7 +57,6 @@ const GROUPS: [SuggestionKind, string, string][] = [
 ];
 const COLORS = ["blue", "indigo", "green", "amber", "red", "gray"] as const;
 const DISMISSED_KEY = "tagManager.dismissed";
-const ROW = 28;
 /** How long the tree animates after a change (rows move, counts tick). */
 const SETTLE_MS = 650;
 /** An applied card shows its check this long before it folds away. */
@@ -163,6 +163,8 @@ export default function TagManager({ invoke, workspaceId, onClose, focus }: { in
   }, [focus, !!tree]);
 
   const scroller = useRef<HTMLDivElement>(null);
+  // One list row of the mode and density (--kx-row-h, 28px regular).
+  const ROW = useTokenPx("--kx-row-h", 28);
   const virtual = useVirtualizer({ count: rows.length, getScrollElement: () => scroller.current, estimateSize: () => ROW, overscan: 12 });
 
   // ── Applying and undoing ──

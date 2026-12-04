@@ -1,5 +1,5 @@
-// The review host commands (crates/key-desktop-host/src/review_commands.rs), typed. All logic is
-// in Rust (crates/key-review); this file only names the calls and their shapes.
+// The classic panels' review calls, typed. Each goes to a typed v2 action (review-actions.ts): the
+// engine's (crates/key-review) or main's (main/plugin.ts). This file only names calls and shapes.
 import { reviewAction, type ReviewAction } from "./review-actions";
 import type { Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 
@@ -660,7 +660,7 @@ export function reviewApi(invoke: Invoke, workspaceId: string, reviewId: string)
       call<{ linked?: string; file?: FileRef; hash: string }>("library.review.fulltextAttach", { recordId, path, name, origin, ownedTemp, actor }),
     detach: (recordId: string, actor: string) => call("library.review.fulltextDetach", { recordId, actor }),
     fulltextInfo: (recordId: string) => call<{ path: string; mime: string; exists: boolean; hash?: string | null }>("library.review.fulltextInfo", { recordId }),
-    // A binary reply: the existing command, not a catalogue action.
+    // A binary reply: main's typed action `review.fulltext.bytes` (review-actions.ts maps it).
     fulltextBytes: (recordId: string) => call<Uint8Array>("library.review.fulltextBytes", { recordId }),
     toLibrary: (recordId: string, actor: string) => call<{ sourceId: string }>("library.review.fulltextToLibrary", { recordId, actor }),
     outcomes: () => call<{ outcome: string; timepoint: string; kind: string; studies: number }[]>("library.review.outcomes"),

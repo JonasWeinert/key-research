@@ -223,7 +223,8 @@ impl Recorder {
     }
 }
 
-/// Tables whose rows operations can journal, with their key columns.
+/// Tables whose rows operations can journal, with their key columns. A package's own tables
+/// join through [`journal_row_table`] (fill's cells), so the store names none of them.
 const ROW_TABLES: &[(&str, &[&str])] = &[
     ("collections", &["id"]),
     ("source_collections", &["source_id", "collection_id"]),
@@ -231,13 +232,34 @@ const ROW_TABLES: &[(&str, &[&str])] = &[
     ("links", &["id"]),
     ("meta", &["key"]),
     ("property_definitions", &["name"]),
-    ("fill_cells", &["source_id", "property"]),
     ("db_databases", &["id"]),
     ("db_rows", &["id"]),
     ("plugin_data_plugins", &["plugin_id"]),
     ("plugin_fields", &["plugin_id", "field", "item_id"]),
     ("plugin_records", &["plugin_id", "collection", "id"]),
 ];
+
+type RowTable = (&'static str, &'static [&'static str]);
+
+/// Package tables journaled with the edits that write them (in addition to `ROW_TABLES`).
+static PACKAGE_ROW_TABLES: std::sync::RwLock<Vec<RowTable>> = std::sync::RwLock::new(Vec::new());
+
+/// Lets operations journal rows of a package's own table (its key columns). Undo puts its
+/// rows back with the edit that wrote them; replaying an entry needs no registration.
+pub fn journal_row_table(table: &'static str, keys: &'static [&'static str]) {
+    if let Ok(mut tables) = PACKAGE_ROW_TABLES.write() {
+        if !tables.iter().any(|(t, _)| *t == table) {
+            tables.push((table, keys));
+        }
+    }
+}
+
+fn row_table(table: &str) -> Result<RowTable> {
+    if let Some(found) = ROW_TABLES.iter().find(|(t, _)| *t == table) {
+        return Ok(*found);
+    }
+    PACKAGE_ROW_TABLES.read().ok().and_then(|t| t.iter().find(|(t, _)| *t == table).copied()).ok_or_else(|| "Unknown table for the journal".into())
+}
 
 /// One row of another table before and after an operation (`None`: absent).
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -314,7 +336,7 @@ impl Recorder {
     /// Watches the rows of `table` matching `condition` (over `values`): whatever the
     /// operation does to them (or rows it adds that match) is journaled.
     pub(crate) fn watch(&mut self, db: &Connection, table: &str, condition: &str, values: Vec<Value>) -> Result<()> {
-        let (table, keys) = ROW_TABLES.iter().find(|(t, _)| *t == table).copied().ok_or("Unknown table for the journal")?;
+        let (table, keys) = row_table(table)?;
         let before = read_rows(db, table, condition, &values)?;
         self.watches.push(Watch { table, keys, condition: condition.into(), values, before });
         Ok(())
@@ -1122,7 +1144,7 @@ impl Store {
         let tx = db.unchecked_transaction().map_err(e)?;
         let mut payload = Payload { created: created.to_vec(), ..Default::default() };
         for (table, column, ids) in rows {
-            let (table, keys) = ROW_TABLES.iter().find(|(t, _)| t == table).copied().ok_or("Unknown table for the journal")?;
+            let (table, keys) = row_table(table)?;
             for chunk in ids.chunks(500) {
                 let marks = vec!["?"; chunk.len()].join(", ");
                 let values: Vec<Value> = chunk.iter().map(|i| Value::Text(i.clone())).collect();

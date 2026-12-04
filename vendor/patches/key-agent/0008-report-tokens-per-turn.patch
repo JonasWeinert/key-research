@@ -1,8 +1,8 @@
 diff --git a/packages/key-agent-runtime/src/providers/claude.ts b/packages/key-agent-runtime/src/providers/claude.ts
-index b5d58a0f..ee66ae70 100644
+index 130cb81b..f3e4ed8b 100644
 --- a/packages/key-agent-runtime/src/providers/claude.ts
 +++ b/packages/key-agent-runtime/src/providers/claude.ts
-@@ -157,11 +157,11 @@ export function claudeDriver(options: { executable?: () => string | null } = {})
+@@ -218,11 +218,11 @@ export function claudeDriver(options: { executable?: () => string | null } = {})
            controls.set(requestId, { resolve, reject });
            write({ type: "control_request", request_id: requestId, request });
          });
@@ -11,12 +11,12 @@ index b5d58a0f..ee66ae70 100644
          if (!turn) return;
          const { id } = turn;
          turn = null;
--        emit({ type: "turn.completed", sessionId, turnId: id, status, error });
-+        emit({ type: "turn.completed", sessionId, turnId: id, status, error, tokens });
+-        emit({ type: "turn.completed", sessionId, turnId: id, status, error, checkpoint });
++        emit({ type: "turn.completed", sessionId, turnId: id, status, error, checkpoint, tokens });
        };
  
        const onControlRequest = (frame: Frame) => {
-@@ -269,10 +269,13 @@ export function claudeDriver(options: { executable?: () => string | null } = {})
+@@ -343,10 +343,13 @@ export function claudeDriver(options: { executable?: () => string | null } = {})
            case "user":
              return onUser(frame);
            case "result": {
@@ -33,12 +33,12 @@ index b5d58a0f..ee66ae70 100644
          }
        });
 diff --git a/packages/key-agent-runtime/src/providers/codex.ts b/packages/key-agent-runtime/src/providers/codex.ts
-index cbc1a973..649cf260 100644
+index e2459beb..926e9e39 100644
 --- a/packages/key-agent-runtime/src/providers/codex.ts
 +++ b/packages/key-agent-runtime/src/providers/codex.ts
-@@ -78,6 +78,9 @@ export function codexDriver(options: { executable?: () => string | null } = {}):
-       let threadId = "";
-       let activeTurn: string | null = null;
+@@ -186,6 +186,9 @@ export function codexDriver(options: { executable?: () => string | null } = {}):
+       /** A command that starts its turn on its own (compact) waits for the turn's id. */
+       let pendingTurn: ((turnId: string) => void) | null = null;
        let lastError: string | null = null;
 +      // The thread's token total (Codex reports it as it goes) and where this turn started.
 +      let threadTokens = 0;
@@ -46,7 +46,7 @@ index cbc1a973..649cf260 100644
        let ended = false;
        const fail = (error: unknown): never => {
          throw new Error(failureMessage(agent, null) ?? errorText(error));
-@@ -117,7 +120,12 @@ export function codexDriver(options: { executable?: () => string | null } = {}):
+@@ -240,7 +243,12 @@ export function codexDriver(options: { executable?: () => string | null } = {}):
          );
  
        await Promise.all([
@@ -57,9 +57,9 @@ index cbc1a973..649cf260 100644
          on("turn/started", (p) => {
 +          turnStartTokens = threadTokens;
            activeTurn = p.turn.id;
-           emit({ type: "turn.started", sessionId, turnId: p.turn.id });
-         }),
-@@ -163,7 +171,9 @@ export function codexDriver(options: { executable?: () => string | null } = {}):
+           pendingTurn?.(p.turn.id);
+           pendingTurn = null;
+@@ -295,7 +303,9 @@ export function codexDriver(options: { executable?: () => string | null } = {}):
            const status = turnStatus(p.turn.status);
            const error = p.turn.error?.message ?? (status === "failed" ? lastError : null);
            lastError = null;
@@ -71,15 +71,15 @@ index cbc1a973..649cf260 100644
          approval("item/commandExecution/requestApproval", "command"),
          approval("item/fileChange/requestApproval", "fileChange"),
 diff --git a/packages/key-agent-runtime/src/types.ts b/packages/key-agent-runtime/src/types.ts
-index 1e20f04a..d6ef4cba 100644
+index c6c9c953..46bf63f7 100644
 --- a/packages/key-agent-runtime/src/types.ts
 +++ b/packages/key-agent-runtime/src/types.ts
-@@ -76,7 +76,7 @@ export type RuntimeEvent =
-       cwd: string | null;
-     }
-   | { type: "approval.resolved"; sessionId: string; requestId: string; decision: ApprovalDecision }
--  | { type: "turn.completed"; sessionId: string; turnId: string; status: TurnStatus; error: string | null };
-+  | { type: "turn.completed"; sessionId: string; turnId: string; status: TurnStatus; error: string | null; /** Tokens the turn used, when the provider says. */ tokens?: number | null };
+@@ -135,6 +135,8 @@ export type RuntimeEvent =
+       error: string | null;
+       /** The provider's marker for the conversation's end after this turn (Claude Code). */
+       checkpoint?: string | null;
++      /** Tokens the turn used, when the provider says. */
++      tokens?: number | null;
+     };
  
  export type EmitEvent = (event: RuntimeEvent) => void;
- 

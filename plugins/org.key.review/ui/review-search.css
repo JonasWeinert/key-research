@@ -1,0 +1,71 @@
+/* Sources › Searches (review-search.tsx): the review's own frame around Database search's
+   lent builder, so it does not lean on literature's page styles. Same values as the database
+   search page (plugins/org.key.literature/ui/db-search.css). The name field takes the shared
+   field skin (native.css). Tokens only. */
+
+.kx-rv-search-builder {
+  height: 100%;
+  overflow-y: auto;
+  padding: 24px clamp(16px, 4cqi, 44px) 56px;
+  box-sizing: border-box;
+  font-size: 13px;
+}
+.kx-rv-search-builder > * {
+  max-width: 1240px;
+  margin-left: auto;
+  margin-right: auto;
+}
+.kx-rv-db-section-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 16px 0 8px;
+}
+.kx-rv-db-section-head h2 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.kx-rv-db-build {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
+  gap: 22px;
+  align-items: start;
+}
+@container (max-width: 980px) {
+  .kx-rv-db-build {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.kx-rv-db-sentence {
+  margin: 14px 0 0;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: var(--kx-bg-sunken);
+  color: var(--kx-text);
+  font-family: var(--kx-font-serif);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.kx-rv-db-run-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 6px;
+}
+.kx-rv-db-name {
+  flex: 0 1 260px;
+  height: 28px;
+  box-sizing: border-box;
+  padding: 0 9px;
+  border: 0.5px solid var(--kx-line-strong);
+  border-radius: 7px;
+  background: var(--kx-bg);
+  color: var(--kx-text);
+  font: 12.5px var(--kx-font);
+  outline: none;
+}
+.kx-rv-db-name:focus {
+  border-color: var(--kx-accent);
+}

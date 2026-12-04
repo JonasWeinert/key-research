@@ -27,8 +27,8 @@ describe("JS workers in the activity monitor", () => {
   });
   it("the transport adds them to the ledger's answer and refuses to control a renderer", async () => {
     const run = async () => activity([]);
-    const hosts = await listActivity({ run, workers: () => [{ renderer: 3, tier: "sideloaded", label: "sideloaded-3", memoryBytes: 1024, cpuPercent: 0, plugins: ["x"] }] });
-    expect(hosts[0].activity.rows.map((r) => r.plugin)).toEqual(["x", "renderer:3"]);
+    const ledger = await listActivity({ run, workers: () => [{ renderer: 3, tier: "sideloaded", label: "sideloaded-3", memoryBytes: 1024, cpuPercent: 0, plugins: ["x"] }] });
+    expect(ledger.rows.map((r) => r.plugin)).toEqual(["x", "renderer:3"]);
     const { control } = await import("../scheduler-activity");
     await expect(control({ run }, { kind: "pause", plugin: "renderer:3" })).rejects.toThrow(/not controlled/);
   });

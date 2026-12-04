@@ -108,6 +108,9 @@ pub struct Registry {
     /// The folder the manifests were read from; a plugin's package files (theme fonts) sit
     /// in `<dir>/<id>/`.
     pub dir: Option<std::path::PathBuf>,
+    /// Each package's own folder when it is not `<dir>/<id>/` (first-party and developer
+    /// packages read from their `manifest.json`).
+    pub(crate) roots: BTreeMap<String, std::path::PathBuf>,
 }
 
 impl Registry {
@@ -136,6 +139,7 @@ impl Registry {
         names.sort();
         let packaged = packages.iter().map(|p| (p.join("manifest.json"), true));
         let mut manifests = Vec::new();
+        let mut roots = BTreeMap::new();
         let mut issues = Vec::new();
         let own = first_party.iter().map(|p| p.join("manifest.json"));
         for (path, package) in names.into_iter().chain(own).map(|p| (p, false)).chain(packaged) {
@@ -153,7 +157,14 @@ impl Registry {
             match parsed {
                 Ok(m) if package && m.layer != Layer::User => issues.push(LoadIssue { file, message: "a plugin package must be a user-layer plugin".into() }),
                 Ok(m) => match m.validate() {
-                    Ok(()) => manifests.push(m),
+                    Ok(()) => {
+                        if path.file_name().is_some_and(|n| n == "manifest.json")
+                            && let Some(root) = path.parent()
+                        {
+                            roots.insert(m.id.clone(), root.to_path_buf());
+                        }
+                        manifests.push(m)
+                    }
                     Err(list) => issues.extend(list.into_iter().map(|i| LoadIssue { file: file.clone(), message: format!("{}: {}", i.path, i.message) })),
                 },
                 Err(message) => issues.push(LoadIssue { file, message }),
@@ -161,6 +172,7 @@ impl Registry {
         }
         let mut registry = Self::from_manifests(manifests);
         registry.dir = Some(dir.to_path_buf());
+        registry.roots = roots;
         issues.append(&mut registry.issues);
         registry.issues = issues;
         Ok(registry)
@@ -251,6 +263,11 @@ impl Registry {
 
     pub fn order(&self) -> &[String] {
         &self.order
+    }
+
+    /// The folder a plugin's package files (fonts) sit in.
+    pub fn package_dir(&self, id: &str) -> Option<std::path::PathBuf> {
+        self.roots.get(id).cloned().or_else(|| self.dir.as_ref().map(|d| d.join(id)))
     }
 
     pub fn manifest(&self, id: &str) -> Option<&Manifest> {

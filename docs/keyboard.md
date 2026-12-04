@@ -33,23 +33,32 @@ only where an adapter provides them.
 
 Notes, documents and decks get a modal editing layer (`renderer/vim/`), off by default and
 turned on by the same setting: normal, insert, visual and visual line modes; counts; h j k l,
-w b e (W B E), 0 ^ $, gg G, { }, f F t T ; ,; the d c y operators with motions and text
+gj gk, w b e (W B E), 0 ^ $, gg G, { }, f F t T ; ,; the d c y operators with motions and text
 objects (iw aw iW aW ip ap, quotes, brackets); x X D C s S Y r, p P, u Ctrl-r, i a I A o O and
 `.`. The core (`core.ts`, `session.ts`) is Key's own small TypeScript implementation, shared by
 both adapters; no suitable permissively licensed core works over two engines (CodeMirror's
 Vim needs CodeMirror), so nothing is vendored. Each command is explicit engine operations,
-never synthesised keys, and one undo step:
-- notes: one ProseMirror transaction per command, closed off in the history; marks stay with
-  the text and a yanked note slice pastes with its marks; a block cursor in normal mode;
+never synthesised keys, and one undo step. A change that enters insert mode (`cw`, `o`, `S`)
+and what is typed until Escape are one undo step, as in Vim; a caret moved in insert mode (an
+arrow key, a click) ends that step. j and k move by drawn (wrapped) line, as a writer expects;
+gj and gk move by paragraph (Vim's logical lines; the two pairs are swapped from Vim's, the
+usual mapping for prose). Operators (dj, yk) and visual line mode still work on paragraphs.
+- notes: one ProseMirror transaction per command, closed off in the history (a change's insert
+  joins it as one history event); marks stay with the text and a yanked note slice pastes with
+  its marks; a block cursor in normal mode; j and k measure the drawn lines from the editor's
+  layout (`display-lines.ts`), off screen too;
 - documents and decks: one barrier op on the canvas's ordered input queue reads the lines
   around the caret (`vim.text`) and sends the host's steps (`vim.edit`: select, cut, copy,
-  paste, insert, new paragraph) as one undo step; typing after it waits for it.
+  paste, insert, new paragraph) as one undo step; typing after it waits for it. The host
+  folds a change's typing into its step when the insert ends (`vim.edit`'s `insert`), reads
+  where j and k go off its layout (`vim.text`'s `display`), and reads the whole story for gg,
+  G, a line number or a long count (a few hundred paragraphs either side otherwise; 20,000
+  paragraphs read in milliseconds). In normal mode the caret is a block over the character
+  after it (the host sends its width).
 Insert mode and input-method composition belong to the editor: only Escape (or Ctrl-[) is
 taken. Every Vim key is a `vim.*` registry command while the setting is on, so Settings ›
 Keyboard remaps them and the palette lists them; the status bar shows the mode (and keys of
-an unfinished command), with the way out of the mode as its Command-hold hint. Known limits:
-`cw` and the text typed after it are two undo steps, j and k move by paragraph (Vim's logical
-lines), and a document reads at most 5,000 paragraphs either side of the caret.
+an unfinished command), with the way out of the mode as its Command-hold hint.
 
 The whole-app audit remains open: remaining canvas/review/database/import/metadata/tab/window/file
 actions and legacy context-menu/toolbar shortcut labels still need migration. See the

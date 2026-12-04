@@ -37,7 +37,7 @@ const KINDS: &[(&str, &str)] = &[
     ("publisher", "publisher"), ("place", "place"), ("institution", "institution"), ("genre", "genre"), ("doi", "doi"), ("isbn", "isbn"), ("issn", "issn"),
     ("pmid", "pmid"), ("pmcid", "pmcid"), ("arxiv_id", "arxivId"), ("url", "url"), ("accessed", "accessed"), ("abstract", "abstract"),
     ("language", "language"), ("rights", "rights"), ("citation_key", "citationKey"), ("extra", "extra"), ("read_state", "readState"),
-    ("openalex_id", "openalexId"), ("work_type", "workType"), ("oa_status", "oaStatus"), ("oa_url", "oaUrl"), ("venue_id", "venueId"),
+    ("section", "section"), ("version", "version"), ("openalex_id", "openalexId"), ("work_type", "workType"), ("oa_status", "oaStatus"), ("oa_url", "oaUrl"), ("venue_id", "venueId"),
     ("publisher_id", "publisherId"), ("retraction_kind", "retractionKind"), ("retraction_notice", "retractionNotice"), ("retraction_date", "retractionDate"),
     ("year", "year"), ("duration_seconds", "durationSeconds"), ("page_count", "pageCount"), ("retracted", "retracted"), ("cited_by_count", "citedByCount"),
     ("fwci", "fwci"), ("retraction_dismissed", "retractionDismissed"), ("creators", "creators"), ("tags", "tags"), ("starred", "starred"), ("kind", "kind"),

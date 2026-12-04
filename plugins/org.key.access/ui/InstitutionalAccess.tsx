@@ -10,6 +10,7 @@ import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import type { AppSettings } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 import { DEFAULT_ACCESS, type AccessInstitution, type AccessSetting, type PaceRange } from "../../../apps/key-office/apps/key/src/shared/access";
 import { accessAction, type AccessStatus, type LibraryProxy } from "./actions";
+import { FloatingButton } from "./FloatingButton";
 import "./institutional-access.css";
 
 /** Main's events about browsers and proxies (they changed: read them again). */
@@ -280,6 +281,7 @@ export function InstitutionalAccess({ workspaceId, settings, onSettings }: { wor
         )}
       </Group>
       )}
+      {status?.bridge !== false && <FloatingButton />}
 
       <Group title="Pause between articles" footer="Fetching many articles from one publisher in quick succession can get your library’s access suspended for everyone. Key waits a random time within these limits between two articles from the same publisher, and leaves a publisher alone for a while after it refuses a request.">
         <Row label="Every publisher" detail={`Unless set below. ${seconds(DEFAULT_ACCESS.pace.default)} unless you change it.`}>

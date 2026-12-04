@@ -250,7 +250,20 @@ WebSocket for the UI's dev harness, one binary WebSocket message per frame.
   mode off; `doc.open {roundTrip: false}` keeps the citations as they are. `doc.export {citations:
   zotero|word|plain|key}` (or `params.citations`) writes a Word copy's citations for that manager
   or as plain text. Test: `--test citations_roundtrip` (and `-- --ignored` with
-  `KEY_DOCX_CITE_CORPUS` for real files).
+  `KEY_DOCX_CITE_CORPUS` for real files). Its
+  `untouched_citations_keep_the_original_files_codes_and_data` compares a saved file with the
+  original itself: every story part's field codes, `w:fldData`, control tags and bookmarks, the
+  custom properties and the custom XML (Word's `b:Sources`) byte for byte.
+- **Decks (PPTX) and other managers:** no citation manager writes structured citations into
+  PowerPoint files, so a deck has no round-trip mode. Zotero has no PowerPoint plugin (Quick Copy
+  pastes formatted text); Mendeley Cite and Mendeley Desktop's plugin are Word-only; EndNote's
+  PowerPoint tool (Windows) inserts formatted citations and references as static, unlinked text;
+  Word's `CITATION` fields and sources don't exist in PowerPoint; Citavi's and Paperpile's add-ins
+  are for Word and Google Docs; Papers' Magic Citations type formatted text. Their citations are
+  the deck's text and stay as they are; Key's own stay Key's. `doc.export {citations: plain}`
+  writes a copy whose Key citations are text (link and `KEY_*` citation tags dropped, other links
+  and tags kept); `zotero` and `word` are refused for decks. Test: pptx `--test citations`
+  (`a_plain_export_keeps_citation_text_and_drops_keys_links_and_tags`).
 - **Citation corpus test**: `cargo test --manifest-path plugins/org.key.office/crates/key-office/Cargo.toml -p key-office-docx --test citations_corpus` opens, lists,
   renders, cites, converts, saves and reopens the synthetic documents in
   `plugins/org.key.office/crates/key-office/docx/tests/fixtures/citations/` (Zotero in-text, notes and bookmarks modes, Mendeley

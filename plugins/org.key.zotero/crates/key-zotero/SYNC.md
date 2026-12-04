@@ -32,7 +32,35 @@ While sync is on, the app asks the Zotero library's host every 30 seconds whethe
 | Companion Zotero plugin (now used for sync) | Both ways, live | Installing a plugin (Zotero 7–9) | Live, with a change journal (no full comparisons), deletions and moves recorded as they happen; the one-time import still needs nothing. Writes go through Zotero's own item API, so they work offline and without a Zotero account. |
 
 Reading the database is the most robust choice for Zotero → Key. Key → Zotero goes through
-the plugin (next section); the web API is the other route, not built.
+the plugin (next section) or the Web API (the section after it). The person picks one.
+
+## The Zotero Web API route
+
+The other way to keep a library in sync: through zotero.org (API v3), for people who do not
+want the plugin or whose library lives mostly online (`webapi.rs`).
+
+- **One route at a time.** Settings → Zotero and the Zotero sheet ask which: the Key Sync
+  plugin or the Zotero Web API. Turning one on turns the other off (`webapi::stand_aside`,
+  `plugin::stand_aside`). The Zotero key → source map (`tracked`) is shared, so switching
+  routes adds nothing twice: each item is matched to the source it already came in as.
+- **The API key** is kept by the app in the Keychain (Settings → Services, service
+  `zotero`). The app hands it to the store host, which keeps it in memory only. Key never
+  writes it to disk itself and never shows it to a window.
+- **Library.** The key's own library or one of its groups (`library.zotero.webApi.probe`
+  lists them, with whether the key may write to each).
+- **Incremental.** Each sync asks for what changed since the last library version
+  (`?since=`, `If-Modified-Since-Version`; 304 means nothing changed), then fetches those
+  items 50 at a time, the collections the same way, and `deleted?since=` for deletions.
+  Items are kept flat (`web_items`) and put together like the plugin's records (attachments
+  with their metadata, notes, annotations), so the same merge runs over both routes.
+- **Writes** are `PATCH`es with `If-Unmodified-Since-Version`. 412 means Zotero changed the
+  item first: the next sync reads it and merges again. Only the fields that changed are sent.
+- **Rate limits.** `Backoff` and `Retry-After` (429, 503) are respected: a short wait is
+  waited out and retried, a long one is recorded and the next run waits for it.
+- **Conflicts** (a value changed on both sides) are reported to the kernel's one list
+  (`kernel.sync.conflicts`), where they are settled: take Zotero's value, keep Key's, or
+  dismiss. The choice is applied by the next sync (`library.zotero.resolveConflicts`).
+- Checked against a mock zotero.org in `webapi_tests.rs`, not against a real account.
 
 ## Sending changes back (Key → Zotero)
 

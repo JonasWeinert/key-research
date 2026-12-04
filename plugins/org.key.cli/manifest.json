@@ -42,8 +42,6 @@
         "title": "Command-line tool status",
         "description": "Settings › Command Line: the bundled key tool, where it can be linked, and whether those folders are on the PATH.",
         "mutates": false,
-        "personOnly": true,
-        "shellOnly": true,
         "target": "main",
         "params": {
           "type": "object",

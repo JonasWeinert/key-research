@@ -274,6 +274,7 @@
     if (action === "scan") return K.documentScan(doc, args);
     if (action === "refresh") return K.documentRefresh(doc, args);
     if (action === "reveal") return K.documentReveal(doc, args);
+    if (action === "bibRead") return K.overleafBibRead(doc, args);
     if (action === "bibOpen") {
       const view = K.overleafView(doc), info = K.overleafInfo(doc);
       const record = { kind: "cm6", view, dom: view.dom, state: { value: view.state.doc.toString(), from: view.state.selection.main.from, to: view.state.selection.main.to }, overleaf: info };

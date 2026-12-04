@@ -323,6 +323,8 @@ fn prepare_open(ctx: &OpenContext, command: &str, a: &Value, bin: &[u8]) -> Resu
     // sources part is kept for saving back.
     let mut kept = None;
     let mut long_tags = None;
+    let mut endnote = None;
+    let mut field_codes = None;
     if is_word_package(&name) {
         let read;
         let bytes: Option<&[u8]> = if command == "doc.open" {
@@ -338,6 +340,8 @@ fn prepare_open(ctx: &OpenContext, command: &str, a: &Value, bin: &[u8]) -> Resu
                 params["data"] = json!(base64::engine::general_purpose::STANDARD.encode(b));
             }
             long_tags = prepared.long_tags;
+            endnote = prepared.endnote;
+            field_codes = prepared.field_codes;
         }
     }
     let first = s.document_id();
@@ -354,6 +358,14 @@ fn prepare_open(ctx: &OpenContext, command: &str, a: &Value, bin: &[u8]) -> Resu
     // the tags (see `package`).
     if let Some(t) = long_tags {
         s.doc.passthrough.insert(crate::package::LONG_TAGS.into(), std::sync::Arc::new(t.into_bytes()));
+    }
+    // EndNote fields whose data was inlined: put back as they were on every save.
+    if let Some(t) = endnote {
+        s.doc.passthrough.insert(crate::package::ENDNOTE_DATA.into(), std::sync::Arc::new(t.into_bytes()));
+    }
+    // Citation field codes the engine would space otherwise: put back as the file had them.
+    if let Some(t) = field_codes {
+        s.doc.passthrough.insert(crate::package::FIELD_CODES.into(), std::sync::Arc::new(t.into_bytes()));
     }
     let roundtrip = open_round_trip(&mut s, &name, a);
     s.dirty = false;
@@ -739,6 +751,12 @@ impl Core {
 
     pub fn dispatch(&mut self, command: &str, a: &Value, bin: &[u8]) -> Result<Reply, String> {
         let j = |v: Value| Ok(Reply::json(v));
+        // Vim: a change's insert ends at anything but typing; its typing joins the change's step.
+        if crate::vim::ends_insert(command, a)
+            && let Ok(e) = self.entry(a)
+        {
+            crate::vim::end_insert(&mut e.s, &mut e.vim_insert);
+        }
         match command {
             "hello" => j(json!({"version": env!("CARGO_PKG_VERSION"), "engine": format!("wordcraft-engine {}", env!("CARGO_PKG_VERSION"))})),
             "commands.list" => j(commands_list()),
@@ -1033,12 +1051,16 @@ impl Core {
             // Key's Vim layer (vim.rs): the lines around the caret, and one command's edit.
             "vim.text" => {
                 let e = self.entry(a)?;
-                j(crate::vim::text(&e.s, a))
+                j(crate::vim::text(&mut e.s, a))
             }
             "vim.edit" => {
                 let e = self.entry(a)?;
                 e.preview = None;
+                let mark = e.s.undo_mark();
                 let mut r = crate::vim::edit(&mut e.s, a)?;
+                if a.get("insert").and_then(Value::as_bool) == Some(true) && e.s.undo_mark() > mark {
+                    e.vim_insert = Some(crate::vim::InsertMark(mark));
+                }
                 r["patch"] = to_json(&self.patch_of(a, false, true)?);
                 j(r)
             }
@@ -1318,7 +1340,11 @@ fn finish_package(saved: &[u8], doc: &wordcraft_doc::Document, kept: Option<(&cr
         None => None,
     };
     let tags = doc.passthrough.get(crate::package::LONG_TAGS).and_then(|t| crate::package::restore_long_tags(sources.as_deref().unwrap_or(saved), t));
-    tags.or(sources)
+    let tags = tags.or(sources);
+    let endnote = doc.passthrough.get(crate::package::ENDNOTE_DATA).and_then(|t| crate::package::restore_endnote_data(tags.as_deref().unwrap_or(saved), t));
+    let endnote = endnote.or(tags);
+    let codes = doc.passthrough.get(crate::package::FIELD_CODES).and_then(|t| crate::package::restore_field_codes(endnote.as_deref().unwrap_or(saved), t));
+    codes.or(endnote)
 }
 
 /// After the engine saved a Word package: a round-trip document's file is written again with its
@@ -1354,7 +1380,10 @@ fn after_engine_save(e: &mut DocEntry, id: &str) -> Result<(), String> {
 
 /// The same for a file just saved: rewritten in place (through a temporary file beside it).
 fn restore_sources_file(e: &DocEntry, path: &std::path::Path) -> Result<(), String> {
-    if e.kept_sources.is_none() && e.s.doc.sources.is_empty() && !e.s.doc.passthrough.contains_key(crate::package::LONG_TAGS) {
+    if e.kept_sources.is_none() && e.s.doc.sources.is_empty() && !e.s.doc.passthrough.contains_key(crate::package::LONG_TAGS)
+        && !e.s.doc.passthrough.contains_key(crate::package::ENDNOTE_DATA)
+        && !e.s.doc.passthrough.contains_key(crate::package::FIELD_CODES)
+    {
         return Ok(());
     }
     let Ok(saved) = std::fs::read(path) else { return Ok(()) };

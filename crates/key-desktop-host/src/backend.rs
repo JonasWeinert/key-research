@@ -13,6 +13,8 @@ pub(crate) mod media_commands;
 mod browser_preview;
 #[path = "library_store.rs"]
 mod library_store;
+#[path = "item_facts.rs"]
+mod item_facts;
 #[path = "search.rs"]
 pub(crate) mod search;
 /// What org.key.media's host tests reach (plugins/org.key.media/tests/host.rs).
@@ -1444,6 +1446,10 @@ impl Host {
         scholarly_resolver::start_retry_worker(host.legacy.clone());
         host.start_legacy_migration();
         host.start_store_upkeep();
+        // Item-level facts (`item.created`, `file.attached`, …) follow what each write committed.
+        if !cfg!(test) {
+            item_facts::start(host.library.store.clone());
+        }
         Ok(host)
     }
     /// What `Store::open` leaves for later (a large library's one-time title-lookup marking,
@@ -1872,7 +1878,13 @@ impl Host {
                 library_source(HostState(&self.legacy), arg(args, "hash")?)?.0,
             )),
             "scholarly_lookup_resource" => {
-                json_output(scholarly_lookup_resource(HostState(&self.legacy), arg(args, "resource")?).await?)
+                let resource: String = arg(args, "resource")?;
+                // A book: looked up by its ISBN in Open Library (add by identifier's path).
+                if let Some(isbn) = web_search::identifiers::isbn_resource(&resource) {
+                    scholarly_resolver::lookups_allowed()?;
+                    return tokio::task::block_in_place(|| web_search::identifiers::lookup_isbn(&self.web, &isbn)).map(Output::Json);
+                }
+                json_output(scholarly_lookup_resource(HostState(&self.legacy), resource).await?)
             }
             "disposable_text_page" => json_output(
                 disposable_text_page(

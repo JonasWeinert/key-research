@@ -72,7 +72,7 @@
   background: var(--kx-bg);
   box-shadow: inset 0 0 0 1px var(--kx-line);
   color: var(--kx-text);
-  font: var(--kx-font-size-small)/1.45 ui-monospace, "SF Mono", Menlo, monospace;
+  font: var(--kx-font-size-small)/1.45 var(--kx-font-mono);
   resize: vertical;
 }
 .kx-bib-paste textarea:focus {
@@ -190,7 +190,7 @@
 }
 .kx-bib-key {
   color: var(--kx-text-2);
-  font: var(--kx-font-size-caption) ui-monospace, "SF Mono", Menlo, monospace;
+  font: var(--kx-font-size-caption) var(--kx-font-mono);
 }
 .kx-bib-more {
   margin: 0;
@@ -449,13 +449,13 @@
 .kx-citekey input {
   flex: 1;
   min-width: 80px;
-  height: 22px;
+  height: var(--kx-control-h-sm);
   padding: 0 6px;
   border: 0;
   border-radius: var(--kx-radius-sm);
   background: transparent;
   color: var(--kx-text);
-  font: var(--kx-font-size-small) ui-monospace, "SF Mono", Menlo, monospace;
+  font: var(--kx-font-size-small) var(--kx-font-mono);
 }
 .kx-citekey input:hover {
   box-shadow: inset 0 0 0 1px var(--kx-line);
@@ -492,7 +492,7 @@
 }
 input.kx-settings-select.kx-citekey-pattern {
   width: 240px;
-  font: var(--kx-font-size-small) ui-monospace, "SF Mono", Menlo, monospace;
+  font: var(--kx-font-size-small) var(--kx-font-mono);
 }
 .kx-citekey-examples {
   display: flex;
@@ -506,7 +506,7 @@ input.kx-settings-select.kx-citekey-pattern {
 }
 .kx-citekey-examples code {
   color: var(--kx-text);
-  font: var(--kx-font-size-caption) ui-monospace, "SF Mono", Menlo, monospace;
+  font: var(--kx-font-size-caption) var(--kx-font-mono);
 }
 .kx-settings-tag {
   margin-left: 6px;
@@ -518,5 +518,5 @@ input.kx-settings-select.kx-citekey-pattern {
   font-weight: 500;
 }
 .kx-cell-mono {
-  font: var(--kx-font-size-caption) ui-monospace, "SF Mono", Menlo, monospace;
+  font: var(--kx-font-size-caption) var(--kx-font-mono);
 }

@@ -78,6 +78,9 @@ export type KernelDecision = Verdict & {
   mutates: boolean;
   /** Plugins intercepting `action.run` for this approved call, in order (K6). */
   interceptors?: string[];
+  /** Operation hooks this call runs (`item.create`, `export.write`, …; crates/key-kernel/src/
+   *  operation_hooks.rs): `before` over `{action, params}`, `result` over `{action, params, result}`. */
+  hooks?: { hook: string; stage: "before" | "result" }[];
 };
 
 /** One event on the bus (main/kernel/bus.ts). Facts carry the kernel journal's cursor;

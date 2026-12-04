@@ -174,6 +174,13 @@ pub enum DatabaseOp {
         column_id: String,
         refs: Vec<ItemRef>,
     },
+    /// Add items to a relation cell after the links it has ("add all that match"): links it
+    /// already holds keep their place, each item is there once, two-way partners mirror.
+    AddCellRefs {
+        row_id: String,
+        column_id: String,
+        refs: Vec<ItemRef>,
+    },
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -473,6 +480,39 @@ fn save_schema_in(db: &rusqlite::Connection, id: &str, schema: &Schema) -> Resul
 }
 
 /// A two-way relation column's partner: (target database, partner column).
+/// Cell edits are undoable: the journal watches the edited rows and their links, and the
+/// rows a two-way relation edit mirrors into (in this database or its partner), so one undo
+/// puts both sides back. Rows the batch deletes are watched already.
+fn watch_cell_edits(db: &rusqlite::Connection, recorder: &mut crate::journal::Recorder, database_id: &str, schema: &Schema, ops: &[DatabaseOp], deleted: &HashSet<String>) -> Result<()> {
+    let mut rows: std::collections::BTreeMap<String, std::collections::BTreeSet<String>> = Default::default();
+    for op in ops {
+        let (row_id, column_id, value) = match op {
+            DatabaseOp::SetCell { row_id, column_id, value } => (row_id, column_id, Some(refs_of(Some(value)))),
+            DatabaseOp::AddCellRefs { row_id, column_id, refs } => (row_id, column_id, Some(refs.clone())),
+            DatabaseOp::SetCellLinks { row_id, column_id, .. } | DatabaseOp::SetPersonCell { row_id, column_id, .. } => (row_id, column_id, None),
+            _ => continue,
+        };
+        if deleted.contains(row_id) { continue; }
+        rows.entry(database_id.to_string()).or_default().insert(row_id.clone());
+        let Some((target, _)) = schema.columns.iter().find(|c| c.id == *column_id).and_then(two_way_partner) else { continue };
+        let current: Option<String> = db.query_row("SELECT cells FROM db_rows WHERE database_id=?1 AND id=?2", params![database_id, row_id], |r| r.get(0)).optional().map_err(e)?;
+        let current: Map<String, Json> = current.and_then(|c| serde_json::from_str(&c).ok()).unwrap_or_default();
+        let mut ends = refs_of(current.get(column_id));
+        ends.extend(value.unwrap_or_default());
+        for end in ends {
+            if end.kind != "record" || end.id != target { continue; }
+            if let Some(id) = end.anchor.as_deref().and_then(|a| a.strip_prefix("row:")) {
+                if !(target == database_id && deleted.contains(id)) { rows.entry(target.clone()).or_default().insert(id.to_string()); }
+            }
+        }
+    }
+    for (database, ids) in rows {
+        let ids = serde_json::to_string(&ids).map_err(e)?;
+        recorder.watch(db, "db_rows", "database_id=?1 AND id IN (SELECT value FROM json_each(?2))", vec![database.into(), ids.clone().into()])?;
+        recorder.watch(db, "links", "owner_kind='row' AND owner_id IN (SELECT value FROM json_each(?1))", vec![ids.into()])?;
+    }
+    Ok(())
+}
 fn two_way_partner(col: &Column) -> Option<(String, String)> {
     if col.kind != "relation" { return None; }
     let target = col.config.get("targetDatabase")?.as_str()?;
@@ -729,6 +769,7 @@ impl Store {
                 recorder.watch(db, "db_rows", "database_id=?1 AND id IN (SELECT value FROM json_each(?2))", vec![database_id.to_string().into(), ids.clone().into()])?;
                 recorder.watch(db, "links", "(owner_kind='row' AND owner_id IN (SELECT value FROM json_each(?1))) OR (to_kind='record' AND to_id=?2 AND to_anchor IN (SELECT value FROM json_each(?3)))", vec![ids.into(), database_id.to_string().into(), anchors.into()])?;
             }
+            watch_cell_edits(db, recorder, database_id, &schema, ops, &deleted)?;
             let mut changed = std::collections::BTreeSet::new();
             let mut removed = std::collections::BTreeSet::new();
             let mut touched = false;
@@ -739,11 +780,22 @@ impl Store {
             for op in ops {
                 if !matches!(op, DatabaseOp::Indent { .. } | DatabaseOp::Outdent { .. }) { touched = true; }
                 match op {
-                    DatabaseOp::SetCell { row_id, column_id, value } => {
+                    DatabaseOp::SetCell { row_id, column_id, .. } | DatabaseOp::AddCellRefs { row_id, column_id, .. } => {
                         let col = schema.columns.iter().find(|col| col.id == *column_id).ok_or_else(|| format!("Unknown column: {column_id}"))?;
                         let kind = column_type(&col.kind).ok_or("Unknown column type")?;
-                        if !kind.editable() || !kind.valid(value, &col.config) { return Err(format!("Invalid value for {}", col.name)); }
                         let mut current = read_row_in(db, database_id, row_id)?;
+                        let value = match op {
+                            DatabaseOp::AddCellRefs { refs, .. } => {
+                                if col.kind != "relation" { return Err(format!("{} is not a relation", col.name)); }
+                                let mut list = refs_of(current.cells.get(column_id));
+                                for r in refs { if !list.contains(r) { list.push(r.clone()); } }
+                                serde_json::to_value(&list).map_err(e)?
+                            }
+                            DatabaseOp::SetCell { value, .. } => value.clone(),
+                            _ => unreachable!(),
+                        };
+                        let value = &value;
+                        if !kind.editable() || !kind.valid(value, &col.config) { return Err(format!("Invalid value for {}", col.name)); }
                         retain_cells(&mut current.cells, &schema);
                         let before = current.cells.get(column_id).cloned();
                         current.cells.insert(column_id.clone(), kind.normalize(value));

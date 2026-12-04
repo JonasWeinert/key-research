@@ -43,7 +43,7 @@
     .toast p { margin: 0; }
     .toast .actions { grid-column: 1 / -1; display: flex; gap: 8px; justify-content: flex-end; }
     .toast textarea { grid-column: 1 / -1; box-sizing: border-box; width: 100%; min-height: 56px; resize: vertical; border: 1px solid var(--kx-line); border-radius: 7px; padding: 6px 8px;
-      background: var(--kx-bg-sunken); color: var(--kx-text); font: 12px/1.4 ui-monospace, Menlo, monospace; }
+      background: var(--kx-bg-sunken); color: var(--kx-text); font: 12px/1.4 var(--kx-font-mono); }
     .toast button { font: inherit; font-size: 12px; color: var(--kx-text); background: var(--kx-bg); border: 1px solid var(--kx-line); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
     .toast button.primary { background: var(--kx-accent); color: var(--kx-accent-ink); border-color: transparent; }
     .toast button.close { border: 0; background: transparent; color: var(--kx-text-2); padding: 0 2px; font-size: 16px; line-height: 1; }

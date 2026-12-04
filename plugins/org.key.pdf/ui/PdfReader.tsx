@@ -2,6 +2,7 @@ import { useCommands } from "../../../apps/key-office/apps/key/src/renderer/comm
 import { commandRegistry } from "../../../apps/key-office/apps/key/src/renderer/commands/registry";
 import { installShortcuts } from "../../../apps/key-office/apps/key/src/renderer/commands/dispatcher";
 import { currentPlatform } from "../../../apps/key-office/apps/key/src/renderer/commands/keys";
+import { withShortcut } from "../../../apps/key-office/apps/key/src/renderer/contributions/shortcuts";
 import ShortcutHints from "../../../apps/key-office/apps/key/src/renderer/commands/ShortcutHints";
 import { bridge as appBridge } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 import { libraryAction } from "../../../apps/key-office/apps/key/src/renderer/actions-library";
@@ -476,7 +477,7 @@ export default function PdfReader() {
     setShowSearch(true); requestAnimationFrame(() => window.document.querySelector<HTMLInputElement>('[aria-label="Find in PDF"]')?.focus());
   }));
   useEffect(() => installVim(window.document, () => keyboard.vim, id => appBridge().runShellCommand?.(id)), [keyboard]);
-  useCommands([
+  const pdfCommands = [
     { id: "pdf.find", title: "Find in PDF", category: "PDF", keys: { mac: ["Mod+f"], windows: ["Mod+f"], linux: ["Mod+f"] }, allowInInput: true, run: () => setShowSearch(true) },
     { id: "pdf.reading", title: "Reading mode", category: "PDF", keys: { mac: ["Mod+Shift+r"], windows: ["Mod+Shift+r"], linux: ["Mod+Shift+r"] }, enabled: () => inLibrary, run: toggleReading },
     { id: "pdf.zoom-in", title: "Zoom in", category: "PDF", keys: { mac: ["Mod+Plus", "Mod+="], windows: ["Mod+Plus", "Mod+="], linux: ["Mod+Plus", "Mod+="] }, run: () => reader.current?.zoomIn() },
@@ -487,7 +488,10 @@ export default function PdfReader() {
     { id: "pdf.previous-match", title: "Previous match", category: "PDF", keys: { mac: ["Mod+Shift+g"], windows: ["Mod+Shift+g"], linux: ["Mod+Shift+g"] }, allowInInput: true, run: () => reading ? readingRef.current?.step(-1) : reader.current?.previousSearchResult() },
     { id: "pdf.details", title: "Details & notes", category: "PDF", run: () => showPanel("details") },
     { id: "pdf.references", title: "References", category: "PDF", run: () => showPanel("references") },
-  ].map(spec => ({ ...spec, ownsDefaultKeys: true })));
+  ].map(spec => ({ ...spec, ownsDefaultKeys: true }));
+  useCommands(pdfCommands);
+  // Hover texts show each command's shortcut as the person has it, in the formatter's order.
+  const tip = (title: string, id: string) => withShortcut(title, id, { keymap: keyboard.keymap, spec: pdfCommands.find(spec => spec.id === id) });
   useEffect(() => {
     const offKeys = installShortcuts(window.document, commandRegistry, { platform: currentPlatform(), keymap: () => keyboard.keymap, context: () => ({}), onError: error => flash(String(error)) });
     let queued = false;
@@ -551,13 +555,13 @@ export default function PdfReader() {
               </span>
             ) : (
             <span className="key-pdf-seg">
-              <button className="key-pdf-tool" data-command-id="pdf.zoom-out" aria-label="Zoom out" title="Zoom out (⌘−)" onClick={() => reader.current?.zoomOut()}>
+              <button className="key-pdf-tool" data-command-id="pdf.zoom-out" aria-label="Zoom out" title={tip("Zoom out", "pdf.zoom-out")} onClick={() => reader.current?.zoomOut()}>
                 <Icon name="minus" />
               </button>
-              <button className="key-pdf-tool key-pdf-zoom" title="Actual size (⌘0)" onClick={() => reader.current?.actualSize()}>
+              <button className="key-pdf-tool key-pdf-zoom" title={tip("Actual size", "pdf.actual-size")} onClick={() => reader.current?.actualSize()}>
                 {Math.round((chrome?.zoom ?? 1) * 100)}%
               </button>
-              <button className="key-pdf-tool" data-command-id="pdf.zoom-in" aria-label="Zoom in" title="Zoom in (⌘+)" onClick={() => reader.current?.zoomIn()}>
+              <button className="key-pdf-tool" data-command-id="pdf.zoom-in" aria-label="Zoom in" title={tip("Zoom in", "pdf.zoom-in")} onClick={() => reader.current?.zoomIn()}>
                 <Icon name="plus" />
               </button>
               <button className="key-pdf-tool" aria-label="Fit width" title="Fit width" onClick={() => reader.current?.fitWidth()}>
@@ -571,7 +575,7 @@ export default function PdfReader() {
                 <button
                   className="key-pdf-tool"
                   aria-label="Reading mode"
-                  title={reading ? "Back to the page view (⇧⌘R)" : "Reading mode: the text, reflowed (⇧⌘R)"}
+                  title={tip(reading ? "Back to the page view" : "Reading mode: the text, reflowed", "pdf.reading")}
                   aria-pressed={!!reading}
                   onClick={toggleReading}
                 >
@@ -581,7 +585,7 @@ export default function PdfReader() {
               <button
                 className="key-pdf-tool"
                 aria-label="Find"
-                title="Find in this PDF (⌘F)"
+                title={tip("Find in this PDF", "pdf.find")}
                 aria-pressed={showSearch}
                 onClick={() => {
                   setShowSearch(!showSearch);
@@ -653,10 +657,10 @@ export default function PdfReader() {
                       ? `${chrome?.searchCount ? chrome.activeSearchIndex + 1 : 0} of ${chrome?.searchCount ?? 0}`
                       : ""}
               </span>
-              <button type="button" className="key-pdf-tool" aria-label="Previous match" title="Previous match (⇧⌘G)" onClick={() => (reading ? readingRef.current?.step(-1) : reader.current?.previousSearchResult())}>
+              <button type="button" className="key-pdf-tool" aria-label="Previous match" title={tip("Previous match", "pdf.previous-match")} onClick={() => (reading ? readingRef.current?.step(-1) : reader.current?.previousSearchResult())}>
                 <Icon name="chevronUp" />
               </button>
-              <button type="submit" className="key-pdf-tool" aria-label="Next match" title="Next match (⌘G)">
+              <button type="submit" className="key-pdf-tool" aria-label="Next match" title={tip("Next match", "pdf.next-match")}>
                 <Icon name="chevronDown" />
               </button>
               <button type="button" className="key-pdf-tool" aria-label="Close find" title="Close" onClick={closeSearch}>

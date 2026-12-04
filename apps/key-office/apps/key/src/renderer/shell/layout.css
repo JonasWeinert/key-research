@@ -213,7 +213,7 @@ html[data-kx-tab-style="floating"] .kx-tabs-list {
   gap: 4px;
 }
 html[data-kx-tab-style="floating"] .kx-tab {
-  height: 28px;
+  height: var(--kx-row-h);
   border-radius: var(--kx-radius-md);
   padding: 0 4px 0 12px;
 }
@@ -234,7 +234,7 @@ html[data-kx-tab-style="floating"] .kx-tabs:not([data-focused]) .kx-tab[aria-sel
 
 /* ── Compact tabs: short and dense ──────────────────────── */
 html[data-kx-tab-style="compact"] .kx-tab {
-  height: 24px;
+  height: var(--kx-row-h-compact);
   flex-basis: 176px;
   min-width: 72px;
   gap: 6px;

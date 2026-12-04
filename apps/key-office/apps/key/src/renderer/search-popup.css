@@ -52,7 +52,7 @@
   line-height: 20px;
 }
 .kx-spot-field .kx-search-input[data-empty] {
-  height: 28px;
+  height: var(--kx-control-h);
 }
 .kx-spot-chips {
   display: flex;

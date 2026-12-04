@@ -4,7 +4,7 @@
 use serde_json::{Value, json};
 
 use crate::schema::{any, array, boolean, doc, integer, object, one_of, open_object, string};
-use crate::{BOTH, Ctx, DOCX, Spec, copy, count_words, doc_of, str_of};
+use crate::{BOTH, Ctx, Spec, copy, count_words, doc_of, str_of};
 
 pub fn specs() -> Vec<Spec> {
     vec![
@@ -69,7 +69,7 @@ pub fn specs() -> Vec<Spec> {
                         "doc": doc(),
                         "format": string("The copy's format: pdf, docx, odt, rtf, html, md, txt, pptx, potx, png"),
                         "path": string("Where to write it (not the document's own file)"),
-                        "params": open_object(json!({"citations": one_of(&["zotero", "word", "plain", "key"], "DOCX copies: the citations for Zotero, as Word's own, as plain text, or Key's (default: as the document saves them)")}), "The engine's export options (decks: layout, perPage, slides, slide, scale; Word copies: citations)"),
+                        "params": open_object(json!({"citations": one_of(&["zotero", "word", "plain", "key"], "Copies' citations: for Zotero, as Word's own, as plain text, or Key's (default: as the document saves them). Decks: plain or key")}), "The engine's export options (decks: layout, perPage, slides, slide, scale; Word copies: citations)"),
                     }),
                     &["doc", "format", "path"],
                 )
@@ -80,15 +80,15 @@ pub fn specs() -> Vec<Spec> {
         Spec {
             name: "document.exportFor",
             title: "Export for a citation manager",
-            description: "Writes a .docx copy whose citations are another manager's: for Zotero (Zotero fields with every work's details, Zotero's style preferences, a Zotero bibliography), for Word (Word's CITATION fields and sources, a BIBLIOGRAPHY field) or plain (citations and bibliography as static text, links and fields removed). The document and its file stay as they are. Key opens any of them again (Zotero's and Word's as round-trip citations).",
-            kinds: DOCX,
+            description: "Writes a .docx copy whose citations are another manager's: for Zotero (Zotero fields with every work's details, Zotero's style preferences, a Zotero bibliography), for Word (Word's CITATION fields and sources, a BIBLIOGRAPHY field) or plain (citations and bibliography as static text, links and fields removed). The document and its file stay as they are. Key opens any of them again (Zotero's and Word's as round-trip citations). Decks: plain only (a .pptx copy whose citations are static text); no citation manager has a citation form in PowerPoint files.",
+            kinds: BOTH,
             mutates: false,
             params: || {
                 object(
                     json!({
                         "doc": doc(),
                         "target": one_of(&["zotero", "word", "plain"], "For Zotero, for Word, or plain citations"),
-                        "path": string("Where to write the .docx copy (not the document's own file)"),
+                        "path": string("Where to write the copy, .docx (a deck's: .pptx), not the document's own file"),
                     }),
                     &["doc", "target", "path"],
                 )
@@ -303,7 +303,16 @@ fn export_for(c: &Ctx, p: &Value) -> Result<Value, String> {
     if !["zotero", "word", "plain"].contains(&target) {
         return Err("`target` is zotero, word or plain".into());
     }
-    let mut q = json!({"doc": doc_of(p)?, "format": "docx", "params": {"citations": target}});
+    let doc = doc_of(p)?;
+    let format = if c.kind(doc)? == "pptx" {
+        if target != "plain" {
+            return Err(format!("decks have no {target} citations: PowerPoint files only take them plain"));
+        }
+        "pptx"
+    } else {
+        "docx"
+    };
+    let mut q = json!({"doc": doc, "format": format, "params": {"citations": target}});
     copy(p, &mut q, &[("path", "path")]);
     export(c, &q)
 }

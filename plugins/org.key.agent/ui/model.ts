@@ -47,15 +47,31 @@ export type NoticeItem = Base & { kind: "notice"; tone: "error" | "info"; text: 
 export type RuleItem = Base & { kind: "rule"; label: string };
 export type Item = UserItem | AssistantItem | ReasoningItem | ToolItem | ApprovalItem | NoticeItem | RuleItem;
 
-export type Diff = { itemId: string; path: string; patch: string; at: number };
+export type Diff = { itemId: string; path: string; patch: string; at: number; turn: number };
+/** The copy of a file kept before the agent changed it: `snapshot` names it for a revert. */
+export type Snapshot = { snapshot: string; existed: boolean; reverted: boolean };
+export type ModelInfo = { id: string; label: string; description: string | null; isDefault: boolean };
+export type CommandInfo = { name: string; description: string | null; hint: string | null };
+/** The provider's own lists, as its CLI reported them (models null: it did not list any). */
+export type ProviderLists = { models: ModelInfo[] | null; commands: CommandInfo[] };
+/** An "allow for this thread" rule in force. */
+export type Rule = { rule: string; label: string };
 export type Conversation = {
   items: Item[]; diffs: Diff[]; running: boolean; provider: ProviderId | null; access: Access | null;
   model: string | null; nativeId: string | null; turn: number;
   /** When the running turn started (for its elapsed time). */
   turnStartedAt: number | null;
+  /** Kept copies by `snapshotKey(itemId, path)`. */
+  snapshots: Record<string, Snapshot>;
+  rules: Rule[];
+  lists: ProviderLists | null;
 };
 
-export const EMPTY: Conversation = { items: [], diffs: [], running: false, provider: null, access: null, model: null, nativeId: null, turn: 0, turnStartedAt: null };
+export const EMPTY: Conversation = { items: [], diffs: [], running: false, provider: null, access: null, model: null, nativeId: null, turn: 0, turnStartedAt: null, snapshots: {}, rules: [], lists: null };
+
+/** Paths compare by their file name: the runtime reports absolute paths, Codex relative ones. */
+export const snapshotKey = (itemId: string, path: string) => `${itemId}\u0000${path.replace(/^.*\//, "")}`;
+export const snapshotFor = (state: Conversation, diff: { itemId: string; path: string }) => state.snapshots[snapshotKey(diff.itemId, diff.path)] ?? null;
 
 const str = (value: unknown) => (typeof value === "string" ? value : "");
 const nullable = (value: unknown) => (typeof value === "string" ? value : null);
@@ -179,7 +195,7 @@ export function apply(state: Conversation, event: Event, now = Date.now()): Conv
       };
     }
     case "diff": {
-      const diff = { itemId: str(event.itemId), path: str(event.path), patch: str(event.patch), at };
+      const diff = { itemId: str(event.itemId), path: str(event.path), patch: str(event.patch), at, turn };
       return { ...state, diffs: [...state.diffs.filter((d) => !(d.itemId === diff.itemId && d.path === diff.path)), diff] };
     }
     case "approval.requested": {
@@ -204,8 +220,42 @@ export function apply(state: Conversation, event: Event, now = Date.now()): Conv
       if (approval.toolId) items = setDecision(items, approval.toolId, event.auto === true ? "auto" : decision);
       return { ...state, items };
     }
-    case "approval.rule":
-      return { ...state, items: [...state.items, { kind: "rule", id: nextId("r"), at, turn, label: str(event.label) }] };
+    case "approval.rule": {
+      const rule = { rule: str(event.rule) || str(event.label), label: str(event.label) };
+      return {
+        ...state, rules: [...state.rules.filter((r) => r.rule !== rule.rule), rule],
+        items: [...state.items, { kind: "rule", id: nextId("r"), at, turn, label: rule.label }],
+      };
+    }
+    case "approval.rule.revoked": {
+      const gone = state.rules.find((r) => r.rule === str(event.rule));
+      return {
+        ...state, rules: state.rules.filter((r) => r.rule !== str(event.rule)),
+        items: gone ? [...state.items, { kind: "notice", id: nextId("n"), at, turn, tone: "info", text: `Asks again: ${gone.label}` }] : state.items,
+      };
+    }
+    case "file.snapshot":
+      return { ...state, snapshots: { ...state.snapshots, [snapshotKey(str(event.itemId), str(event.path))]: { snapshot: str(event.snapshot), existed: event.existed !== false, reverted: false } } };
+    case "file.reverted": {
+      const snapshots = Object.fromEntries(Object.entries(state.snapshots).map(([key, value]) => [key, value.snapshot === event.snapshot ? { ...value, reverted: true } : value]));
+      return { ...state, snapshots };
+    }
+    case "session.catalog":
+      return {
+        ...state,
+        lists: {
+          models: Array.isArray(event.models) && event.models.length ? (event.models as ModelInfo[]) : (state.lists?.models ?? null),
+          commands: Array.isArray(event.commands) && event.commands.length ? (event.commands as CommandInfo[]) : (state.lists?.commands ?? []),
+        },
+      };
+    case "rewind": {
+      // Edit and resend: everything from the edited message on is gone, in Key and the agent.
+      let users = 0;
+      const cut = state.items.findIndex((item) => item.kind === "user" && users++ === Number(event.index));
+      if (cut < 0) return state;
+      const from = state.items[cut].turn;
+      return { ...state, items: state.items.slice(0, cut), diffs: state.diffs.filter((d) => d.turn < from), turn: from - 1, running: false, turnStartedAt: null };
+    }
     case "turn.completed": {
       const items = state.items.map((item) => {
         if ((item.kind === "assistant" || item.kind === "reasoning") && item.streaming) return { ...item, streaming: false };
@@ -267,6 +317,9 @@ export const commandRuns = (state: Conversation) => state.items.filter((item): i
 
 /** The newest user message, which the user can edit and send again. */
 export const lastUser = (state: Conversation) => state.items.findLast((item): item is UserItem => item.kind === "user") ?? null;
+
+/** A user message's place among the thread's messages (what edit-and-resend names). */
+export const userIndex = (state: Conversation, id: string) => state.items.filter((item) => item.kind === "user").findIndex((item) => item.id === id);
 
 export const PROVIDER_LABEL: Record<ProviderId, string> = { codex: "Codex", claude: "Claude Code", acp: "ACP agent" };
 export const ACCESS_LABEL: Record<Access, { title: string; short: string; detail: string }> = {

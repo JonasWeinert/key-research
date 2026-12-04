@@ -1,0 +1,217 @@
+{
+  "id": "jbi-case-series",
+  "name": "JBI: Case series",
+  "title": "JBI critical appraisal checklist for case series",
+  "version": "2020",
+  "design": "Case series",
+  "level": "study",
+  "url": "https://jbi.global/critical-appraisal-tools",
+  "citation": {
+    "token": "[@munn2020jbicaseseries]",
+    "reference": "Munn Z, Barker TH, Moola S, Tufanaru C, Stern C, McArthur A, et al. Methodological quality of case series studies: an introduction to the JBI critical appraisal tool. JBI Evid Synth. 2020;18(10):2127–2133. doi:10.11124/JBISRIR-D-19-00099",
+    "csl": {
+      "id": "munn2020jbicaseseries",
+      "type": "article-journal",
+      "title": "Methodological quality of case series studies: an introduction to the JBI critical appraisal tool",
+      "author": [
+        {
+          "family": "Munn",
+          "given": "Zachary"
+        },
+        {
+          "family": "Barker",
+          "given": "Timothy Hugh"
+        },
+        {
+          "family": "Moola",
+          "given": "Sandeep"
+        },
+        {
+          "family": "Tufanaru",
+          "given": "Catalin"
+        },
+        {
+          "family": "Stern",
+          "given": "Cindy"
+        },
+        {
+          "family": "McArthur",
+          "given": "Alexa"
+        },
+        {
+          "family": "Stephenson",
+          "given": "Matthew"
+        },
+        {
+          "family": "Aromataris",
+          "given": "Edoardo"
+        }
+      ],
+      "container-title": "JBI Evidence Synthesis",
+      "volume": "18",
+      "issue": "10",
+      "page": "2127-2133",
+      "issued": {
+        "date-parts": [
+          [
+            2020
+          ]
+        ]
+      },
+      "DOI": "10.11124/JBISRIR-D-19-00099"
+    }
+  },
+  "licence": {
+    "name": "JBI: free for research use, not for redistribution",
+    "url": "https://jbi.global/critical-appraisal-tools",
+    "source": "https://jbi.global/critical-appraisal-tools",
+    "checked": "2026-12-04",
+    "wording": "labels",
+    "attribution": "The official JBI checklist for case series is JBI’s (jbi.global); Key shows only its own short labels. Use JBI’s form for each question’s wording and guidance."
+  },
+  "answers": {
+    "YNUNA": [
+      {
+        "id": "Y",
+        "label": "Yes"
+      },
+      {
+        "id": "N",
+        "label": "No"
+      },
+      {
+        "id": "U",
+        "label": "Unclear"
+      },
+      {
+        "id": "NA",
+        "label": "Not applicable"
+      }
+    ],
+    "appraisal": [
+      {
+        "id": "include",
+        "label": "Include"
+      },
+      {
+        "id": "exclude",
+        "label": "Exclude"
+      },
+      {
+        "id": "seek",
+        "label": "Seek further info"
+      }
+    ]
+  },
+  "levels": [],
+  "domains": [
+    {
+      "id": "q",
+      "short": "",
+      "label": "Questions",
+      "algorithm": "none",
+      "applicability": false,
+      "items": [
+        {
+          "id": "1",
+          "label": "Clear inclusion criteria",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        },
+        {
+          "id": "2",
+          "label": "Condition measured in a standard, reliable way",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        },
+        {
+          "id": "3",
+          "label": "Valid methods to identify the condition",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        },
+        {
+          "id": "4",
+          "label": "Participants included consecutively",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        },
+        {
+          "id": "5",
+          "label": "All eligible participants included",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        },
+        {
+          "id": "6",
+          "label": "Demographics clearly reported",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        },
+        {
+          "id": "7",
+          "label": "Clinical information clearly reported",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        },
+        {
+          "id": "8",
+          "label": "Outcomes or follow-up clearly reported",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        },
+        {
+          "id": "9",
+          "label": "Sites or clinics described",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        },
+        {
+          "id": "10",
+          "label": "Appropriate statistical analysis",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        }
+      ]
+    },
+    {
+      "id": "appraisal",
+      "short": "",
+      "label": "Overall appraisal",
+      "algorithm": "none",
+      "applicability": false,
+      "items": [
+        {
+          "id": "appraisal",
+          "label": "Include, exclude or seek further info",
+          "wording": null,
+          "answers": "appraisal",
+          "ask": null,
+          "critical": false
+        }
+      ]
+    }
+  ],
+  "overall": "none",
+  "scored": false
+}

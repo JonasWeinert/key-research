@@ -4,9 +4,10 @@ import { tmpdir } from "node:os";
 import { resolve, join } from "node:path";
 import { AgentHost } from "../main/host";
 import type { AgentApprovalCall, AgentContext, AgentDiscovery } from "../main/protocol";
+import { agentHostBinary, agentHostMissing } from "./agent-host-binary";
 
 const repo = resolve(import.meta.dirname, "../../..");
-const binary = join(process.env.CARGO_TARGET_DIR ?? join(repo, "target"), "debug/key-agent-host");
+const binary = agentHostBinary;
 const hosts: AgentHost[] = [];
 const folders: string[] = [];
 function folder() { const value = mkdtempSync(join(tmpdir(), "key-agent-supervisor-")); folders.push(value); return value; }
@@ -16,7 +17,7 @@ function host(executable: string, directory: string, options?: ConstructorParame
 afterEach(async () => { await Promise.all(hosts.splice(0).map((value) => value.shutdown())); for (const path of folders.splice(0)) rmSync(path, { recursive: true, force: true }); });
 const context: AgentContext = { workspaceId: "w", view: "document", documentKind: "docx", activeResourceId: "doc-1", selection: null };
 
-describe("AgentHost headless supervision", () => {
+describe.skipIf(agentHostMissing !== null)("AgentHost headless supervision", () => {
   it("uses the real RustHost frames for sessions, events, discovery, approvals and restart", async () => {
     const directory = folder();
     const events: string[] = [];

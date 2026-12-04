@@ -143,7 +143,7 @@ fn recompute(tool: &Tool, cells: &Map<String, Json>, answers: &mut Answers) -> V
             out.push((format!("{}.stars", d.id), json!(algorithms::stars(&mine))));
             continue;
         }
-        let suggestion = algorithms::domain(&d.algorithm, &mine);
+        let suggestion = algorithms::suggest(d, &mine);
         out.push((format!("{}.suggested", d.id), suggestion.level.clone().map(Json::from).unwrap_or(Json::Null)));
         out.push((format!("{}.why", d.id), json!(suggestion.why)));
         let judged = cells.get(&format!("{}.judgement", d.id)).and_then(Json::as_str).map(str::to_string);

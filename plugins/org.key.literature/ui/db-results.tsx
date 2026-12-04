@@ -20,6 +20,7 @@ import { seam, useSeam } from "../../../apps/key-office/apps/key/src/renderer/co
 import type { ReviewSend } from "../../org.key.review/ui/api";
 import type { LibraryWorks, ListWork } from "../../org.key.library/ui/source-list";
 import { openWebLink } from "./db-links";
+import { useTokenPx } from "../../../apps/key-office/apps/key/src/renderer/theme/token-px";
 
 const POLL = 400;
 const PAGE = 500;
@@ -262,7 +263,9 @@ export function DbResults({ api, invoke, workspaceId, runId, connectors, label, 
   const anyNew = records.some((r) => r.isNew);
 
   const scroller = useRef<HTMLDivElement>(null);
-  const virtual = useVirtualizer({ count: shown.length, getScrollElement: () => scroller.current, estimateSize: () => 58, overscan: 8, getItemKey: (i) => `${shown[i]?.key}:${shown[i]?.provider}:${i}` });
+  // The library row of the mode and density plus its rule (58px regular); rows are measured.
+  const libraryRow = useTokenPx("--kx-row-h-library", 56) + 2;
+  const virtual = useVirtualizer({ count: shown.length, getScrollElement: () => scroller.current, estimateSize: () => libraryRow, overscan: 8, getItemKey: (i) => `${shown[i]?.key}:${shown[i]?.provider}:${i}` });
   useEffect(() => {
     if (current >= 0) virtual.scrollToIndex(current, { align: "auto" });
     // eslint-disable-next-line react-hooks/exhaustive-deps

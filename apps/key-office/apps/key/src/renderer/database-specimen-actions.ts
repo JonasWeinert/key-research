@@ -49,7 +49,7 @@ function problem(schema: Schema, value: unknown, path: string): string | undefin
 }
 
 /** The existing command a database action routes to (the Rust tests pin this naming). */
-const RENAMED: Record<string, string> = { "database.formula.check": "formulaCheck", "database.formula.previewRows": "formulaPreview", "scheduler.residency.set": "residency" };
+const RENAMED: Record<string, string> = { "database.formula.check": "formulaCheck", "database.formula.previewRows": "formulaPreview", "database.cell.linkMatching": "linkMatching", "scheduler.residency.set": "residency" };
 /** Whether an action is one the database store commands serve. */
 export const isDatabaseAction = (name: string) => name === "library.item.view" || name in RENAMED || (name.startsWith("database.") && !name.startsWith("database.formula."));
 export function databaseActionCommand(name: string): string {

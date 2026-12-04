@@ -79,6 +79,6 @@ export class LocalApiRuntime {
     });
   }
   async start(): Promise<void> { await this.credentials.list(); await this.server.start(); }
-  changed(workspaceId: string, name: string): void { this.events.change(workspaceId, name); }
+  changed(workspaceId: string, name: string, seq?: number): void { this.events.change(workspaceId, name, seq); }
   async stop(): Promise<void> { await this.server.stop(); this.events.stop(); this.mcp.disconnect(); this.stopMcpRevocations(); this.credentials.close(); this.office.reset(); }
 }

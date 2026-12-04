@@ -900,6 +900,13 @@
             "$ref": "#/$defs/Theme"
           }
         },
+        "fonts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FontContribution"
+          },
+          "description": "Font packages: font files the plugin ships. The kernel verifies and stores them when\nthe package loads; themes name them by family and Settings › Appearance offers them."
+        },
         "statusItems": {
           "type": "array",
           "items": {
@@ -968,11 +975,15 @@
         },
         "personOnly": {
           "type": "boolean",
-          "description": "Only the person, in Key's own windows, may run it: the kernel refuses it for API, CLI,\nagent and plugin callers and leaves it out of their catalogues (an agent never answers\nits own approvals)."
+          "description": "The person's own act (API tokens, keys, pairings, proxies, the shell's PATH): every\nother caller (API, MCP, CLI, an agent, a plugin) may run it, but Key asks the person\nfirst in its own sheet. It is listed and run like any other action (decided\n2026-12-04: every action is reachable; sealed or permission-changing ones ask)."
         },
         "shellOnly": {
           "type": "boolean",
-          "description": "Narrower than `person_only`, which it implies: only from a workspace shell window (where\nKey's Settings live), not from a view, a page window or main. For what must stay the\nperson's own act in Settings: minting API tokens, the API listener, the shell's PATH."
+          "description": "Implies `person_only`: in Key's own windows only the workspace shell (where Settings\nlive) runs it, not a view or a page window. Another caller's call asks the person and\nruns in the frontmost workspace window (Key opens one when none is open)."
+        },
+        "expose": {
+          "type": "boolean",
+          "description": "Whether API, MCP, CLI and agent clients see and may call it (default true: every action\nis exposed). A third-party plugin may opt one action out with `false`; first-party\nplugins expose everything."
         },
         "params": {
           "description": "JSON Schema, `type: object`, closed."
@@ -1712,7 +1723,7 @@
         "role",
         "family"
       ],
-      "description": "A font from the plugin package (`files`) or, when `files` is empty, a font installed on\nthis computer. Never a remote URL. A missing system font falls back to Key's own."
+      "description": "A font from the plugin package (`files`) or, when `files` is empty, a family named by its\nname: a font package's (`contributes.fonts` of a plugin that is on) or else one installed\non this computer. Never a remote URL. A missing family falls back to Key's own font."
     },
     "FontRole": {
       "oneOf": [
@@ -2051,6 +2062,40 @@
         "large"
       ],
       "description": "The content's corner rounding: a step of the radius scale (`--kx-radius-sm`, `-md`, `-lg`)."
+    },
+    "FontContribution": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "family": {
+          "type": "string",
+          "description": "The family name: letters, digits, spaces and hyphens, unique among the plugin's fonts."
+        },
+        "roles": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FontRole"
+          },
+          "description": "The roles Settings › Appearance offers it for; empty is every role."
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FontFile"
+          },
+          "description": "One file per face, 1 to 16."
+        },
+        "license": {
+          "type": "string",
+          "description": "The font's licence as an SPDX id (`OFL-1.1`), shown beside it in Settings."
+        }
+      },
+      "required": [
+        "family",
+        "files",
+        "license"
+      ],
+      "description": "A font the plugin package ships (the `fonts` point). Installed with the package: the\nkernel checks every file (inside the package, a real font, under 16 MB) and keeps a copy\nin Key's own font store, so a theme of any plugin may name the family and the person may\npick it for a type role. Never a remote URL."
     },
     "StatusItem": {
       "type": "object",

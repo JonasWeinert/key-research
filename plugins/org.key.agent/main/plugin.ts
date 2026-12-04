@@ -75,6 +75,18 @@ const plugin: MainPlugin = {
         ...(p.model === null || typeof p.model === "string" ? { model: p.model ? p.model.slice(0, 200) : null } : {}),
         ...(p.access === "ask" || p.access === "auto" || p.access === "full" ? { access: p.access } : {}),
       }),
+      "agent.catalog": async (p) => {
+        if (p.provider !== "codex" && p.provider !== "claude" && p.provider !== "acp") throw new Error("Unknown provider");
+        const command = Array.isArray(p.command) && p.command.every((part) => typeof part === "string" && part) && p.command.length ? (p.command as string[]) : undefined;
+        return agent().catalog(p.provider, app.getPath("documents"), command);
+      },
+      "agent.edit": async (p) => {
+        const index = Number(p.index);
+        if (!Number.isInteger(index) || index < 0) throw new Error("Unknown message");
+        return agent().edit(str(p, "id"), index, str(p, "message"));
+      },
+      "agent.revertFile": async (p) => agent().revertFile(str(p, "id"), str(p, "snapshot")),
+      "agent.revokeRule": async (p) => agent().revokeRule(str(p, "id"), str(p, "rule")),
       // key:// links in a thread open as Key tabs, through the same path as links from other
       // apps; web links open in the user's browser.
       "agent.openLink": async (p) => {

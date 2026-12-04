@@ -6,6 +6,7 @@
 // with a warning dismissed with a reason; an extraction pilot whose agreement report records
 // "forms piloted"; a contact with the authors. Screenshots (light and dark) go to the printed folder.
 const { electron } = require("./lib/launch.cjs");
+const { reviewActions, importRecords, saveTeam } = require("./lib/review-actions.cjs");
 const { mkdir, mkdtemp, writeFile } = require("node:fs/promises");
 const { createServer } = require("node:http");
 const { tmpdir } = require("node:os");
@@ -94,6 +95,7 @@ const GRAPH = [
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1360, 900));
     const [ws] = await page.evaluate(() => window.key.workspaces());
     const call = (command, args = {}) => page.evaluate(({ command, args, id }) => window.key.invoke(command, args, id), { command, args, id: ws.id });
+    const act = reviewActions(page, ws.id);
     const action = (name, args = {}) => page.evaluate(({ name, args, id }) => window.key.action(name, { workspaceId: id, ...args }), { name, args, id: ws.id });
 
     // AI assistant: the local mock.
@@ -102,18 +104,18 @@ const GRAPH = [
     await action("ai.setModel", { provider: "custom", model: "mock-screener" });
 
     // A review: two reviewers, AI on, the RIS imported, two studies included.
-    const { reviewId, actor: ana } = await call("review_create", { name: "Movement and health (conduct smoke)", ownerName: "Ana Example" });
-    await call("review_team_save", { reviewId, actor: ana, members: [{ id: ana, name: "Ana Example", roles: ["owner", "reviewer"], initials: "AE" }, { id: "ben", name: "Ben Second", roles: ["reviewer"], initials: "BS" }] });
-    let s = await call("review_get", { reviewId, viewer: ana });
+    const { reviewId, actor: ana } = await act("review.create", { name: "Movement and health (conduct smoke)", ownerName: "Ana Example" });
+    await saveTeam(act, { reviewId, actor: ana, members: [{ id: ana, name: "Ana Example", roles: ["owner", "reviewer"], initials: "AE" }, { id: "ben", name: "Ben Second", roles: ["reviewer"], initials: "BS" }] });
+    let s = await act("review.summary", { reviewId, viewer: ana });
     const protocol = { ...s.protocol, rules: { ...s.protocol.rules, aiAssist: true } };
-    await call("review_protocol_save", { reviewId, protocol, note: "", actor: ana, rescreen: false });
+    await act("review.protocol.save", { reviewId, protocol, note: "", actor: ana, rescreen: false });
     const { readFile } = require("node:fs/promises");
-    await call("review_import_file", { reviewId, text: await readFile(file, "utf8"), fileName: "search.ris", batch: { group: "databases", name: "PubMed", searchedAt: "2026-11-01" }, actor: ana });
-    const rows = (await call("review_records", { reviewId, viewer: ana, query: { stage: "ta", filter: "all", scope: "sources", limit: 50 } })).rows;
+    await act("review.records.importFile", { reviewId, text: await readFile(file, "utf8"), fileName: "search.ris", batch: { group: "databases", name: "PubMed", searchedAt: "2026-11-01" }, actor: ana });
+    const rows = (await act("review.records.list", { reviewId, viewer: ana, query: { stage: "ta", filter: "all", scope: "sources", limit: 50 } })).rows;
     const id = (re) => rows.find((r) => re.test(r.title)).id;
     const seeds = [id(/^Walking/), id(/^Stretching/)];
-    await call("review_decide", { reviewId, recordIds: seeds, stage: "ta", value: "include", reasons: [], note: "", actor: ana });
-    await call("review_decide", { reviewId, recordIds: seeds, stage: "ft", value: "include", reasons: [], note: "", actor: ana });
+    await act("review.decideMany", { reviewId, recordIds: seeds, stage: "ta", value: "include", reasons: [], note: "", actor: ana });
+    await act("review.decideMany", { reviewId, recordIds: seeds, stage: "ft", value: "include", reasons: [], note: "", actor: ana });
 
     await page.evaluate(({ ws, id }) => window.key.tabAction("open-content", { section: "review", workspaceId: ws, entityId: id, title: "Movement and health" }), { ws: ws.id, id: reviewId });
     await page.getByRole("heading", { name: "Movement and health (conduct smoke)" }).waitFor();
@@ -135,10 +137,10 @@ const GRAPH = [
     await shot(page, "02-chase-found");
     await chase.getByRole("button", { name: "Add 5 new records" }).click();
     await chase.getByRole("table").getByRole("cell", { name: "5", exact: true }).first().waitFor();
-    const prisma = await call("review_prisma", { reviewId });
-    report.otherMethods = prisma.otherMethods;
-    assert.deepEqual(prisma.otherMethods, [{ name: "Citation searching", count: 5 }]);
-    s = await call("review_get", { reviewId, viewer: ana });
+    const prisma = await act("review.prisma", { reviewId });
+    report.otherMethods = prisma.other.map((o) => ({ name: o.label, count: o.count }));
+    assert.deepEqual(report.otherMethods, [{ name: "Citation searching", count: 5 }]);
+    s = await act("review.summary", { reviewId, viewer: ana });
     const batch = s.batches.find((b) => b.batch.name === "Citation searching").batch;
     assert.equal(batch.group, "other");
     assert.match(batch.strategy, /OpenAlex/);
@@ -148,29 +150,29 @@ const GRAPH = [
     await page.evaluate(() => document.documentElement.removeAttribute("data-theme"));
 
     // 2. AI suggestions on four undecided records, a blind audit, decisions, agreement.
-    const undecided = (await call("review_queue", { reviewId, stage: "ta", viewer: ana, filter: "" })).slice(0, 4);
-    for (const r of undecided) await call("review_ai_suggest", { reviewId, recordId: r, stage: "ta" });
-    const audit = await call("review_ai_audit_draw", { reviewId, task: "screening", stage: "ta", actor: ana });
+    const undecided = (await act("review.queue", { reviewId, stage: "ta", viewer: ana, filter: "" })).slice(0, 4);
+    for (const r of undecided) await act("review.ai.suggest", { reviewId, recordId: r, stage: "ta" });
+    const audit = await act("review.ai.auditDraw", { reviewId, task: "screening", stage: "ta", actor: ana });
     assert.equal(audit.records.length, 4, "max(10 %, 100) of 4 is all of them");
-    const blind = await call("review_record", { reviewId, recordId: undecided[0], stage: "ta", viewer: ana });
+    const blind = await act("review.record", { reviewId, recordId: undecided[0], stage: "ta", viewer: ana });
     assert.equal(blind.ai, null, "hidden while in the blind audit");
     for (const [i, r] of undecided.entries()) {
-      const view = await call("review_record", { reviewId, recordId: r, stage: "ta", viewer: "ben" });
-      const ai = (await call("review_ai_use", { reviewId })).log.find((l) => l.log.recordId === r).log.output;
+      const view = await act("review.record", { reviewId, recordId: r, stage: "ta", viewer: "ben" });
+      const ai = (await act("review.ai.use", { reviewId })).log.find((l) => l.log.recordId === r).log.output;
       // Accept the first two suggestions, reject the others.
       const value = i < 2 ? ai : ai === "include" ? "exclude" : "include";
-      await call("review_decide", { reviewId, recordIds: [r], stage: "ta", value, reasons: [], other: value === "exclude" ? "Not relevant" : "", note: "", actor: ana });
+      await act("review.decideMany", { reviewId, recordIds: [r], stage: "ta", value, reasons: [], other: value === "exclude" ? "Not relevant" : "", note: "", actor: ana });
       assert.ok(view);
     }
-    const use = await call("review_ai_use", { reviewId });
+    const use = await act("review.ai.use", { reviewId });
     report.aiOutcomes = use.outcomes;
     assert.equal(use.outcomes.accepted, 2);
     assert.equal(use.outcomes.rejected, 2);
     assert.equal(use.log[0].log.modelReported, "mock-screener-2026-10-01");
     assert.equal(use.log[0].log.promptId, "screening");
     assert.equal(use.screening[0].agreement.n, 4);
-    await call("review_ai_audit_close", { reviewId, auditId: audit.id, actor: ana });
-    const statement = await call("review_export", { reviewId, kind: "ai-statement", viewer: ana });
+    await act("review.ai.auditClose", { reviewId, auditId: audit.id, actor: ana });
+    const statement = await act("review.export", { reviewId, kind: "ai-statement", viewer: ana });
     assert.match(statement.content, /never made a decision/);
     assert.match(statement.content, /Appendix: prompts/);
     assert.match(statement.content, /mock-screener/);
@@ -196,7 +198,7 @@ const GRAPH = [
     await dismiss.getByRole("button", { name: "Dismiss", exact: true }).click();
     await conduct.getByRole("button", { name: /Show 1 dismissed check/ }).waitFor();
     assert.equal(await conduct.locator('ul:not([data-dismissed]) [data-check="registers"]').count(), 0);
-    const c = await call("review_conduct", { reviewId });
+    const c = await act("review.conduct", { reviewId });
     assert.equal(c.warnings.find((w) => w.id === "registers").dismissed.reason, "No trials are registered for this kind of intervention");
     // The retraction check from the panel.
     await conduct.locator('[data-check="retractions"]').getByRole("button", { name: /Retractions and errata/ }).click();
@@ -218,18 +220,18 @@ const GRAPH = [
     const pilotSheet = page.getByRole("dialog", { name: "Extraction pilot" });
     await pilotSheet.getByRole("button", { name: "Start the pilot" }).click();
     await pilotSheet.getByRole("button", { name: "Forms piloted" }).waitFor();
-    const pilot = (await call("review_xpilots", { reviewId })).pilots[0].pilot;
+    const pilot = (await act("review.xpilots", { reviewId })).pilots[0].pilot;
     const designs = { [ana]: ["Randomised controlled trial", "Cluster randomised trial"], ben: ["Randomised controlled trial", "Randomised controlled trial"] };
     for (const who of [ana, "ben"])
       for (const [i, r] of pilot.records.entries()) {
-        await call("review_extract", { reviewId, recordId: r, formId: "f-characteristics", fieldId: "design", value: designs[who][i], actor: who });
-        await call("review_extract", { reviewId, recordId: r, formId: "f-characteristics", fieldId: "n_total", value: who === "ben" && i ? 210 : 200, actor: who });
+        await act("review.extraction.answer", { reviewId, recordId: r, formId: "f-characteristics", fieldId: "design", value: designs[who][i], actor: who });
+        await act("review.extraction.answer", { reviewId, recordId: r, formId: "f-characteristics", fieldId: "n_total", value: who === "ben" && i ? 210 : 200, actor: who });
       }
     await pilotSheet.getByRole("cell", { name: "Study design" }).waitFor();
     await shot(page, "07-pilot-report");
     await pilotSheet.getByRole("button", { name: "Forms piloted" }).click();
     await pilotSheet.locator(".kx-sb-statement-line", { hasText: "piloted on" }).waitFor();
-    const piloted = await call("review_xpilots", { reviewId });
+    const piloted = await act("review.xpilots", { reviewId });
     report.pilot = { piloted: piloted.piloted.length, percent: piloted.pilots[0].percent };
     assert.equal(piloted.piloted.length, 1);
     assert.match(piloted.facts.statement, /with 2 studies by 2 extractors/);
@@ -247,7 +249,7 @@ const GRAPH = [
     await shot(page, "08-contact");
     await contact.getByRole("button", { name: "Close" }).click();
     await page.getByRole("button", { name: "Contacts (1)" }).waitFor();
-    const facts = await call("review_contacts", { reviewId });
+    const facts = await act("review.contacts", { reviewId });
     assert.equal(facts.contacts.length, 1);
     await shot(page, "09-extraction-tools");
 

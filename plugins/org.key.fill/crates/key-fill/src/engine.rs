@@ -1342,6 +1342,8 @@ mod tests {
         let undo = store.fill().fill_run_undo(&run.id).unwrap();
         assert_eq!(undo["undone"], json!(1));
         assert!(store.source(&a).unwrap().unwrap().properties.get("Sample size").is_none());
+        // The review's cell (its provenance) went with the value.
+        assert!(store.property_provenance(&a).unwrap().get("Sample size").is_none());
         assert_eq!(store.fill().fill_run_summary(&run.id).unwrap().counts["proposed"], json!(1));
     }
 

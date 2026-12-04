@@ -48,7 +48,8 @@ export interface MainPluginContext {
   content(section: string, handler: MainContentHandler): () => void;
   /** Throws unless the sender is a workspace shell (Settings lives there). */
   requireShell(sender: number): void;
-  onWorkspaceChange(listener: (workspaceId: string, name: string) => void): () => void;
+  /** `seq` is the kernel's cursor when the change is a fact it journaled. */
+  onWorkspaceChange(listener: (workspaceId: string, name: string, seq?: number) => void): () => void;
   /** The event bus (K6): listen to facts and live events, announce the plugin's own. Listeners
    *  end with the plugin. */
   events: {
@@ -235,7 +236,7 @@ export class MainPlugins {
         onWorkspaceChange: (listener) => {
           // A scoped change on the bus: a fact or live event naming a workspace and a change name.
           const off = this.bus
-            ? this.bus.on((event) => listener(event.workspaceId!, event.change!), (event) => !!event.change && !!event.workspaceId)
+            ? this.bus.on((event) => listener(event.workspaceId!, event.change!, event.seq), (event) => !!event.change && !!event.workspaceId)
             : (this.changes.add(listener), () => { this.changes.delete(listener); });
           owned.push(off);
           return off;

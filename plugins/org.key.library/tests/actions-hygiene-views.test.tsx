@@ -7,6 +7,7 @@ vi.mock("../../../apps/key-office/apps/key/src/renderer/GlobalDrawer", () => ({ 
 import SelectionPanel, { useSelectionOverview, type SelectionOverview } from "../ui/SelectionPanel";
 import { DuplicatesView, SourceMergeSheet } from "../ui/DuplicatesView";
 import MetadataUpdateSheet from "../ui/MetadataUpdateSheet";
+import { CleanupSheet } from "../ui/CleanupSheet";
 import TagManager from "../ui/TagManager";
 import { RetractionNotice } from "../ui/source-notices";
 import { useHygiene } from "../ui/library-hygiene";
@@ -75,6 +76,7 @@ function host(extra: Record<string, unknown | ((args: Record<string, unknown>) =
       "metadata.retraction.list": "store_retractions", "metadata.retraction.dismiss": "store_retraction_dismiss", "metadata.retraction.check": "store_retraction_check",
       "library.tag.list": "store_tag_index", "library.tag.suggest": "store_tag_suggestions", "library.tag.apply": "store_tag_apply_many",
       "library.tag.plan": "store_tag_plan",
+      "library.cleanup.list": "store_cleanup_proposals", "library.cleanup.apply": "store_cleanup_apply",
       "library.relation.list": "store_related", "library.relation.link": "store_link_related", "library.source.list": "store_sources",
     };
     if (!routes[name]) throw Error(`Unexpected action ${name}`);
@@ -131,6 +133,31 @@ it("keeps duplicate confirmation cancellable and source merge choices explicit",
   await click("Merge");
   expect(fixture.calls.find(c => c.command === "store_merge_sources")?.args).toEqual({ request: { keep: "b", others: ["a"], fields: { title: sources[0].title } } });
   expect(done).toHaveBeenCalledWith({ affected: 1, entry });
+});
+
+it("offers field cleanup from the duplicates view and applies only the ticked fixes", async () => {
+  const proposals = [
+    { id: "a", title: "Rural water", reason: "The issue holds the volume", changes: [
+      { field: "volume", label: "Volume", old: null, new: "6" },
+      { field: "issue", label: "Issue", old: "Volume 6, 2014", new: "" },
+      { field: "year", label: "Year", old: null, new: 2014 },
+    ] },
+    { id: "b", title: "Cities", reason: "The DOI is written as a link", changes: [{ field: "doi", label: "DOI", old: "https://doi.org/10.1/c", new: "10.1/c" }] },
+  ];
+  const fixture = host({ store_cleanup_proposals: { proposals, count: 2 }, store_cleanup_apply: { affected: 2, entry: { ...entry, label: "Clean up 2 sources" } } });
+  const cleanup = vi.fn(), done = vi.fn();
+  await render(<DuplicatesView invoke={fixture.invoke} workspaceId={workspaceId} onChanged={() => {}} onToast={() => {}} onCleanup={cleanup} />);
+  await click("Clean up fields…"); expect(cleanup).toHaveBeenCalledOnce();
+  await render(<CleanupSheet workspaceId={workspaceId} onClose={() => {}} onDone={done} />);
+  expect(fixture.calls.find(c => c.command === "store_cleanup_proposals")?.args).toEqual({ ids: null });
+  expect(container.textContent).toContain("2 sources have fields in the wrong shape");
+  expect(container.textContent).toContain("Volume 6, 2014");
+  // Nothing is written before Apply; an unticked field stays out.
+  expect(fixture.calls.some(c => c.command === "store_cleanup_apply")).toBe(false);
+  await act(async () => container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')[2].click());
+  await click("Apply 3 changes");
+  expect(fixture.calls.find(c => c.command === "store_cleanup_apply")?.args).toEqual({ picks: [{ id: "a", fields: ["volume", "issue"] }, { id: "b", fields: ["doi"] }] });
+  expect(done).toHaveBeenCalledWith("Clean up 2 sources");
 });
 
 it("keeps hand-edited metadata unchecked, applies only chosen fields and adds a published version", async () => {

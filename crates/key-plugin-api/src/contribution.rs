@@ -42,6 +42,10 @@ pub struct Contributions {
     pub settings: Vec<SettingsPage>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub themes: Vec<Theme>,
+    /// Font packages: font files the plugin ships. The kernel verifies and stores them when
+    /// the package loads; themes name them by family and Settings › Appearance offers them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fonts: Vec<FontContribution>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub status_items: Vec<StatusItem>,
     /// Icons in the activity bar (Settings › Appearance › Layout), each opening a part of Key.
@@ -139,16 +143,22 @@ pub struct ActionContribution {
     /// Deletes or sends something that cannot be taken back; B2 maps it to `destructiveHint`.
     #[serde(default)]
     pub destructive: bool,
-    /// Only the person, in Key's own windows, may run it: the kernel refuses it for API, CLI,
-    /// agent and plugin callers and leaves it out of their catalogues (an agent never answers
-    /// its own approvals).
+    /// The person's own act (API tokens, keys, pairings, proxies, the shell's PATH): every
+    /// other caller (API, MCP, CLI, an agent, a plugin) may run it, but Key asks the person
+    /// first in its own sheet. It is listed and run like any other action (decided
+    /// 2026-12-04: every action is reachable; sealed or permission-changing ones ask).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub person_only: bool,
-    /// Narrower than `person_only`, which it implies: only from a workspace shell window (where
-    /// Key's Settings live), not from a view, a page window or main. For what must stay the
-    /// person's own act in Settings: minting API tokens, the API listener, the shell's PATH.
+    /// Implies `person_only`: in Key's own windows only the workspace shell (where Settings
+    /// live) runs it, not a view or a page window. Another caller's call asks the person and
+    /// runs in the frontmost workspace window (Key opens one when none is open).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub shell_only: bool,
+    /// Whether API, MCP, CLI and agent clients see and may call it (default true: every action
+    /// is exposed). A third-party plugin may opt one action out with `false`; first-party
+    /// plugins expose everything.
+    #[serde(default = "exposed", skip_serializing_if = "is_exposed")]
+    pub expose: bool,
     /// JSON Schema, `type: object`, closed.
     pub params: Value,
     pub result: Value,
@@ -166,6 +176,14 @@ pub struct ActionContribution {
     /// its plugin is off.
     #[serde(default, skip_serializing_if = "ActionScope::is_default")]
     pub scope: ActionScope,
+}
+
+fn exposed() -> bool {
+    true
+}
+
+fn is_exposed(v: &bool) -> bool {
+    *v
 }
 
 /// What an action is about (see [`ActionContribution::scope`]).
@@ -548,8 +566,9 @@ pub enum FontRole {
     Mono,
 }
 
-/// A font from the plugin package (`files`) or, when `files` is empty, a font installed on
-/// this computer. Never a remote URL. A missing system font falls back to Key's own.
+/// A font from the plugin package (`files`) or, when `files` is empty, a family named by its
+/// name: a font package's (`contributes.fonts` of a plugin that is on) or else one installed
+/// on this computer. Never a remote URL. A missing family falls back to Key's own font.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ThemeFont {
@@ -558,6 +577,24 @@ pub struct ThemeFont {
     pub family: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub files: Vec<FontFile>,
+}
+
+/// A font the plugin package ships (the `fonts` point). Installed with the package: the
+/// kernel checks every file (inside the package, a real font, under 16 MB) and keeps a copy
+/// in Key's own font store, so a theme of any plugin may name the family and the person may
+/// pick it for a type role. Never a remote URL.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct FontContribution {
+    /// The family name: letters, digits, spaces and hyphens, unique among the plugin's fonts.
+    pub family: String,
+    /// The roles Settings › Appearance offers it for; empty is every role.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub roles: Vec<FontRole>,
+    /// One file per face, 1 to 16.
+    pub files: Vec<FontFile>,
+    /// The font's licence as an SPDX id (`OFL-1.1`), shown beside it in Settings.
+    pub license: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

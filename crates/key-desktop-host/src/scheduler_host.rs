@@ -311,7 +311,13 @@ fn await_remote(ticket: u64, plugin: &str, give_up: &dyn Fn() -> bool) -> bool {
         state = remote().changed.wait_timeout(state, std::time::Duration::from_millis(100)).unwrap_or_else(|e| e.into_inner()).0;
     }
     state.pending.remove(&ticket);
-    state.granted.remove(&ticket);
+    let granted = state.granted.remove(&ticket);
+    let fell_back = state.attached && !granted;
+    drop(state);
+    if fell_back {
+        // The kernel did not answer in time: the work runs anyway, and the monitor says so.
+        report(serde_json::json!({"kind": "permitFallback", "plugin": plugin}));
+    }
     true
 }
 

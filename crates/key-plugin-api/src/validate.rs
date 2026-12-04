@@ -54,6 +54,28 @@ impl Check<'_> {
             self.fail(path, format!("not a package-relative path: {value}"));
         }
     }
+    /// A font family name: letters, digits, spaces and hyphens, at most 64 bytes.
+    fn font_family(&mut self, path: &str, family: &str) {
+        let ok = !family.trim().is_empty() && family.len() <= 64 && family.chars().all(|ch| ch.is_alphanumeric() || ch == ' ' || ch == '-');
+        if !ok {
+            self.fail(path, "a family name is letters, digits, spaces and hyphens");
+        }
+    }
+    /// A font file of the package: never a URL, a font type, a weight in steps of 100.
+    fn font_file(&mut self, path: String, file: &crate::FontFile) {
+        let lower = file.path.to_ascii_lowercase();
+        if lower.contains(':') {
+            self.fail(&path, "fonts come from the package or the system, never a URL");
+        } else {
+            self.package_path(path.clone(), &file.path);
+        }
+        if ![".woff2", ".otf", ".ttf"].iter().any(|ext| lower.ends_with(ext)) {
+            self.fail(&path, "use a .woff2, .otf or .ttf file");
+        }
+        if !(100..=900).contains(&file.weight) || file.weight % 100 != 0 {
+            self.fail(&path, "weight is 100..=900 in steps of 100");
+        }
+    }
     /// A shell command a first-party plugin owns (`owns.commands`, exact or `prefix.*`).
     fn own_command(&self, name: &str) -> bool {
         self.first_party()
@@ -269,6 +291,9 @@ impl Manifest {
             if a.destructive && !a.mutates {
                 c.fail(&path, "a destructive action mutates");
             }
+            if !a.expose && c.first_party() {
+                c.fail(&path, "first-party plugins expose every action to API, MCP and CLI clients");
+            }
             c.when(format!("{path}.when"), &a.when);
         }
         for (i, item) in cx.menus.iter().enumerate() {
@@ -409,42 +434,39 @@ impl Manifest {
                 if !roles.insert(font.role) {
                     c.fail(&fpath, "one font per role");
                 }
-                let family_ok = !font.family.trim().is_empty()
-                    && font.family.len() <= 64
-                    && font
-                        .family
-                        .chars()
-                        .all(|ch| ch.is_alphanumeric() || ch == ' ' || ch == '-');
-                if !family_ok {
-                    c.fail(
-                        &fpath,
-                        "a family name is letters, digits, spaces and hyphens",
-                    );
-                }
+                c.font_family(&fpath, &font.family);
                 for (j, file) in font.files.iter().enumerate() {
-                    let file_path = format!("{fpath}.files[{j}]");
-                    let lower = file.path.to_ascii_lowercase();
-                    if lower.contains(':') {
-                        c.fail(
-                            &file_path,
-                            "fonts come from the package or the system, never a URL",
-                        );
-                    } else {
-                        c.package_path(file_path.clone(), &file.path);
-                    }
-                    if ![".woff2", ".otf", ".ttf"]
-                        .iter()
-                        .any(|ext| lower.ends_with(ext))
-                    {
-                        c.fail(&file_path, "use a .woff2, .otf or .ttf file");
-                    }
-                    if !(100..=900).contains(&file.weight) || file.weight % 100 != 0 {
-                        c.fail(&file_path, "weight is 100..=900 in steps of 100");
-                    }
+                    c.font_file(format!("{fpath}.files[{j}]"), file);
                 }
             }
             for issue in crate::theme::mode_issues(theme, &cx.themes).into_iter().chain(crate::theme::layout_issues(theme, &cx.themes)) {
                 c.fail(format!("{path}.{}", issue.0), issue.1);
+            }
+        }
+        let mut families = BTreeSet::new();
+        for (i, font) in cx.fonts.iter().enumerate() {
+            let path = format!("contributes.fonts[{i}]");
+            c.font_family(&path, &font.family);
+            if !families.insert(font.family.to_lowercase()) {
+                c.fail(&path, format!("the font family {} is contributed twice", font.family));
+            }
+            if font.files.is_empty() || font.files.len() > 16 {
+                c.fail(&path, "a font package has 1 to 16 files, one per face");
+            }
+            let mut faces = BTreeSet::new();
+            for (j, file) in font.files.iter().enumerate() {
+                c.font_file(format!("{path}.files[{j}]"), file);
+                if !faces.insert((file.weight, file.italic)) {
+                    c.fail(format!("{path}.files[{j}]"), "one file per weight and style");
+                }
+            }
+            let mut roles = BTreeSet::new();
+            if !font.roles.iter().all(|r| roles.insert(*r)) {
+                c.fail(format!("{path}.roles"), "each role once");
+            }
+            let spdx = !font.license.is_empty() && font.license.len() <= 64 && font.license.chars().all(|ch| ch.is_ascii_alphanumeric() || "-.+ ()".contains(ch));
+            if !spdx {
+                c.fail(format!("{path}.license"), "the licence is an SPDX id such as OFL-1.1");
             }
         }
         if let Some(browser) = &cx.browser {

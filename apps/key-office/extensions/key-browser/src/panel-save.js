@@ -8,12 +8,12 @@
     preprint: [['containerTitle', 'Repository'], ['date', 'Date'], ['arxivId', 'arXiv'], ['doi', 'DOI']],
     conferencePaper: [['containerTitle', 'Proceedings'], ['date', 'Date'], ['pages', 'Pages'], ['publisher', 'Publisher'], ['place', 'Place'], ['doi', 'DOI']],
     book: [['publisher', 'Publisher'], ['place', 'Place'], ['date', 'Date'], ['edition', 'Edition'], ['isbn', 'ISBN'], ['series', 'Series']],
-    bookSection: [['containerTitle', 'Book'], ['pages', 'Pages'], ['publisher', 'Publisher'], ['date', 'Date'], ['isbn', 'ISBN']],
+    bookSection: [['containerTitle', 'Book'], 'editors', ['pages', 'Pages'], ['publisher', 'Publisher'], ['date', 'Date'], ['isbn', 'ISBN']],
     thesis: [['institution', 'Institution'], ['genre', 'Degree'], ['date', 'Date'], ['place', 'Place']],
     report: [['institution', 'Institution'], ['issue', 'Number'], ['date', 'Date'], ['place', 'Place'], ['url', 'URL']],
-    dataset: [['containerTitle', 'Repository'], ['date', 'Date'], ['doi', 'DOI'], ['url', 'URL']],
-    computerProgram: [['containerTitle', 'Repository'], ['date', 'Date'], ['url', 'URL']],
-    newspaperArticle: [['containerTitle', 'Publication'], ['date', 'Date'], ['url', 'URL']],
+    dataset: [['containerTitle', 'Repository'], ['version', 'Version'], ['date', 'Date'], ['doi', 'DOI'], ['url', 'URL']],
+    computerProgram: [['containerTitle', 'Repository'], ['version', 'Version'], ['date', 'Date'], ['url', 'URL']],
+    newspaperArticle: [['containerTitle', 'Publication'], ['section', 'Section'], ['date', 'Date'], ['url', 'URL']],
     blogPost: [['containerTitle', 'Blog'], ['date', 'Date'], ['url', 'URL']],
     encyclopediaArticle: [['containerTitle', 'Encyclopedia'], ['date', 'Date'], ['publisher', 'Publisher'], ['url', 'URL']],
     videoRecording: [['containerTitle', 'Platform'], ['date', 'Date'], 'duration', ['url', 'URL']],
@@ -22,7 +22,7 @@
     webpage: [['containerTitle', 'Website'], ['date', 'Date'], ['url', 'URL']],
   })[K.typeAliases?.[type] ?? type] ?? [['containerTitle', 'Container'], ['date', 'Date'], 'vip', ['publisher', 'Publisher'], ['doi', 'DOI'], ['url', 'URL']];
   /** Every editable Save field and its label, for "Add field". */
-  K.extraFields = [['containerTitle', 'Container'], ['date', 'Date'], ['volume', 'Volume'], ['issue', 'Issue'], ['pages', 'Pages'], ['publisher', 'Publisher'], ['place', 'Place'], ['edition', 'Edition'], ['series', 'Series'], ['institution', 'Institution'], ['genre', 'Genre'], ['doi', 'DOI'], ['isbn', 'ISBN'], ['issn', 'ISSN'], ['pmid', 'PubMed ID'], ['pmcid', 'PMC ID'], ['arxivId', 'arXiv ID'], ['language', 'Language'], ['url', 'URL']];
+  K.extraFields = [['containerTitle', 'Container'], ['date', 'Date'], ['volume', 'Volume'], ['issue', 'Issue'], ['pages', 'Pages'], ['publisher', 'Publisher'], ['place', 'Place'], ['edition', 'Edition'], ['series', 'Series'], ['institution', 'Institution'], ['genre', 'Genre'], ['doi', 'DOI'], ['isbn', 'ISBN'], ['issn', 'ISSN'], ['pmid', 'PubMed ID'], ['pmcid', 'PMC ID'], ['arxivId', 'arXiv ID'], ['language', 'Language'], ['section', 'Section'], ['version', 'Version'], ['url', 'URL']];
   /** ISO 8601 duration ("PT1H2M3S", "PT1120S") or seconds as "1:02:03" / "18:40". */
   K.duration = raw => {
     let seconds;
@@ -159,6 +159,11 @@
             input.addEventListener('input', () => setValue(key, input.value)); cell.append(input); triple.append(cell);
           }
           fieldsBox.append(triple);
+        } else if (entry === 'editors') {
+          // A chapter's editors (the book's): their own names, kept apart from the authors.
+          const editors = tokenField({ values: draft.editors ?? K.creatorNames(candidate, 'editor'), label: 'Editors', placeholder: 'Add editor', className: 'editors', collapseAfter: 6, onChange: list => { draft.editors = list; persist(); } });
+          editors.setAttribute('role', 'group'); editors.setAttribute('aria-label', 'Editors');
+          const r = el('div', 'field-row tokens'); r.append(el('span', 'field-label', 'Editors'), editors); fieldsBox.append(r);
         } else if (entry === 'duration') {
           const duration = K.duration(media.duration ?? candidate.durationSeconds);
           if (duration) { const r = el('div', 'field-row readonly'); r.append(el('span', 'field-label', 'Duration'), el('span', 'field-value', duration)); fieldsBox.append(r); }

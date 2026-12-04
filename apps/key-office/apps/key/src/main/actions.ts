@@ -4,7 +4,7 @@ import type { OfficeActions } from "../../../../../../plugins/org.key.office/mai
 import registerTable from "../../../../../../crates/key-actions/fixtures/register.json";
 import routes from "../../../../../../crates/key-kernel/fixtures/routes.json";
 import { KernelUnavailableError, kernel as processKernel, type KernelClient } from "./kernel/client";
-import { KERNEL_UNAVAILABLE, type Caller, type HookResult, type KernelCall, type KernelDecision, type KernelRoute, type SpecFacts } from "../shared/kernel";
+import { KERNEL_UNAVAILABLE, type Caller, type HookOutcome, type HookResult, type KernelCall, type KernelDecision, type KernelRoute, type SpecFacts } from "../shared/kernel";
 
 /** Deprecated names (plugins.md §7), from key-actions' register table: old → new, never listed. */
 export const ACTION_ALIASES: Readonly<Record<string, string>> = registerTable.aliases;
@@ -38,7 +38,14 @@ export interface ActionHosts {
   desktop<T>(command: string, args: Record<string, unknown>, workspaceId: string, options?: Pick<ActionTransportOptions, "gesture" | "priority">): Promise<T>;
   office: Pick<OfficeActions, "list" | "run">;
   ui?: { list(): ActionSpec[]; run(name: string, params: Record<string, unknown>, decision?: number): Promise<unknown> };
-  main?: { handles(name: string): boolean; list(workspaceId: string): Promise<ActionSpec[]>; run(name: string, params: Record<string, unknown>, options?: ActionTransportOptions): Promise<unknown>; packageActions?(): ReadonlySet<string> };
+  main?: {
+    handles(name: string): boolean; list(workspaceId: string): Promise<ActionSpec[]>; run(name: string, params: Record<string, unknown>, options?: ActionTransportOptions): Promise<unknown>; packageActions?(): ReadonlySet<string>;
+    /** A manifest's `shellOnly` action: Key's windows run it from the shell. */
+    shellOnly?(name: string): boolean;
+    /** Brings the frontmost workspace window forward, opening one when none is open: where
+     *  another caller's (approved) call of a `shellOnly` action runs. */
+    frontWindow?(): unknown;
+  };
   /** A plugin's own runtime (K5 workers, K8 WASM) for `<pluginId>.*` actions. */
   runtime?: { run(pluginId: string, name: string, params: Record<string, unknown>): Promise<unknown> };
   /** The kernel that decides every call; the process kernel by default. */
@@ -142,26 +149,38 @@ export class ActionCatalogueService {
   /** `action.run` before an approved call runs: the kernel names its interceptors in order and
    *  decides each answer (rewritten params are decided again). Out-of-process listeners act
    *  before the call only. */
-  private async intercept(decision: KernelDecision): Promise<{ params: unknown } | { answer: unknown }> {
-    const begun = await this.kernel().hooks.begin({ hook: "action.run", subject: decision.action, value: { action: decision.action, params: decision.params }, decision: decision.id });
+  private async intercept(decision: KernelDecision, hook = "action.run"): Promise<{ params: unknown } | { answer: unknown }> {
+    const done = await this.runHook(decision, hook, { action: decision.action, params: decision.params });
+    if (!done) return { params: decision.params };
+    if (done.outcome === "answered") return { answer: done.value };
+    if (done.outcome === "vetoed") return fail(decision.action, "vetoed", done.reason);
+    return { params: (done.value as { params?: unknown } | null)?.params ?? decision.params };
+  }
+  /** A hook over an approved call, through its out-of-process listeners; the kernel decides
+   *  each answer (and rewritten params again). Undefined when no listener ran. */
+  private async runHook(decision: KernelDecision, hook: string, initial: unknown): Promise<HookOutcome | undefined> {
+    const begun = await this.kernel().hooks.begin({ hook, subject: decision.action, value: initial, decision: decision.id });
     const run = begun.run;
-    let next: string | undefined = begun.listeners[0]?.plugin, value: unknown = { action: decision.action, params: decision.params };
-    if (run === undefined || !next) return { params: decision.params };
+    let next: string | undefined = begun.listeners[0]?.plugin, value: unknown = initial;
+    if (run === undefined || !next) return undefined;
     while (next) {
       const started = Date.now();
       let result: HookResult;
-      try { result = this.hosts.hooks ? await this.hosts.hooks.run(next, "action.run", value) : { kind: "error", message: "The plugin's runtime is not running" }; }
+      try { result = this.hosts.hooks ? await this.hosts.hooks.run(next, hook, value) : { kind: "error", message: "The plugin's runtime is not running" }; }
       catch (error) { result = { kind: "error", message: error instanceof Error ? error.message : String(error) }; }
       const stepped = await this.kernel().hooks.step(run, next, result, Date.now() - started);
       value = stepped.value;
-      if (stepped.done) {
-        if (stepped.done.outcome === "answered") return { answer: stepped.done.value };
-        if (stepped.done.outcome === "vetoed") return fail(decision.action, "vetoed", stepped.done.reason);
-        return { params: (stepped.done.value as { params?: unknown } | null)?.params ?? decision.params };
-      }
+      if (stepped.done) return stepped.done;
       next = stepped.next;
     }
-    return { params: decision.params };
+    return { outcome: "continue", value };
+  }
+  /** `search.rank` and the like: listeners reorder or trim what the call answered. */
+  private async rerank<T>(decision: KernelDecision, hook: string, result: T): Promise<T> {
+    const done = await this.runHook(decision, hook, { action: decision.action, params: decision.params, result });
+    if (!done || done.outcome === "vetoed") return result;
+    const value = done.outcome === "answered" ? done.value : (done.value as { result?: unknown } | null)?.result;
+    return value === undefined ? result : value as T;
   }
   /** Where `<pluginId>.*` actions run (K5's worker pool, K8's WASM host). */
   useRuntime(runtime: ActionHosts["runtime"]): void { this.hosts.runtime = runtime; }
@@ -193,7 +212,14 @@ export class ActionCatalogueService {
         if ("answer" in intercepted) { outcome = "ok"; return intercepted.answer as T; }
         decision = { ...decision, params: intercepted.params };
       }
-      const result = await this.route<T>(decision, transport, caller);
+      // The operation's own hooks (`item.create`, `export.write`, …), in the kernel's order.
+      for (const { hook } of decision.id ? (decision.hooks ?? []).filter((h) => h.stage === "before") : []) {
+        const intercepted = await this.intercept(decision, hook);
+        if ("answer" in intercepted) { outcome = "ok"; return intercepted.answer as T; }
+        decision = { ...decision, params: intercepted.params };
+      }
+      let result = await this.route<T>(decision, transport, caller);
+      for (const { hook } of decision.id ? (decision.hooks ?? []).filter((h) => h.stage === "result") : []) result = await this.rerank(decision, hook, result);
       outcome = "ok";
       return result;
     } catch (error) {
@@ -225,7 +251,12 @@ export class ActionCatalogueService {
         if (!this.hosts.ui) return fail(name, "unknown_action", "No such UI action");
         return await this.hosts.ui.run(name, params, decision.id || undefined) as T;
       }
-      if (decision.route === "main" && this.hosts.main?.handles(name)) return await this.hosts.main.run(name, params, options) as T;
+      if (decision.route === "main" && this.hosts.main?.handles(name)) {
+        // Every action is reachable (2026-12-04): a client's shell-only call, once the person
+        // allowed it, runs in the frontmost workspace window.
+        if (caller?.kind !== "ui" && this.hosts.main.shellOnly?.(name)) await this.hosts.main.frontWindow?.();
+        return await this.hosts.main.run(name, params, options) as T;
+      }
       if (decision.route === "plugin" && decision.owner) {
         if (!this.hosts.runtime) return fail(name, "target_unavailable", "The plugin's runtime is not running");
         return await this.hosts.runtime.run(decision.owner, name, params) as T;

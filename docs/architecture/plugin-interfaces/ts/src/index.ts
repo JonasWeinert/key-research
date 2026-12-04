@@ -195,6 +195,8 @@ export interface Contributions {
   citationStyles?: CitationStyle[];
   settings?: SettingsPage[];
   themes?: Theme[];
+  /** Font packages: files installed with the plugin, named by themes and offered in Settings. */
+  fonts?: FontContribution[];
   statusItems?: StatusItem[];
   /** Icons in the activity bar; the person reorders and hides them. */
   activityItems?: ActivityItem[];
@@ -211,11 +213,15 @@ export interface ActionContribution {
   description: string;
   mutates: boolean;
   destructive?: boolean;
-  /** Only the person, in Key's own windows, may run it; refused for API, CLI, agent and plugin callers. */
+  /** The person's own act (tokens, keys, pairings, proxies): any other caller (API, MCP, CLI, an
+   *  agent, a plugin) may run it, but Key asks the person first. */
   personOnly?: boolean;
-  /** Narrower, implying `personOnly`: only from a workspace shell window (Key's Settings), not a
-   *  view, a page window or main. */
+  /** Implies `personOnly`: in Key's windows only the workspace shell (Settings) runs it, not a view,
+   *  a page window or main; another caller's approved call runs in the frontmost workspace window. */
   shellOnly?: boolean;
+  /** Default true: every action is exposed to API, MCP and CLI clients. A third-party plugin may
+   *  opt one out with `false`; first-party plugins expose everything. */
+  expose?: boolean;
   params: JsonSchema;
   result: JsonSchema;
   when?: When | null;
@@ -447,8 +453,18 @@ export type FontRole = "ui" | "display" | "serif" | "mono";
 export interface ThemeFont {
   role: FontRole;
   family: string;
-  /** Empty: an installed system font of this family. */
+  /** Empty: a font package's family, else a font installed on this Mac. */
   files?: FontFile[];
+}
+
+/** A font the package ships (`contributes.fonts`): verified and stored when the plugin loads. */
+export interface FontContribution {
+  family: string;
+  /** Roles Settings offers it for; empty is every role. */
+  roles?: FontRole[];
+  files: FontFile[];
+  /** SPDX id, e.g. `OFL-1.1`. */
+  license: string;
 }
 
 export interface FontFile {

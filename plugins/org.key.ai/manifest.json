@@ -43,7 +43,6 @@
         "title": "AI provider status",
         "description": "Whether an AI provider is ready: which provider and model, whether it runs on this Mac, and why none is ready.",
         "mutates": false,
-        "personOnly": true,
         "target": "main",
         "params": {
           "type": "object",
@@ -66,8 +65,6 @@
         "title": "List AI providers",
         "description": "Key Settings › AI assistant: every provider, the chosen one, its address and model, and whether a key is saved (its last four characters only).",
         "mutates": false,
-        "personOnly": true,
-        "shellOnly": true,
         "target": "main",
         "params": {
           "type": "object",
@@ -90,8 +87,6 @@
         "title": "Choose the AI provider",
         "description": "Use this provider for AI tasks.",
         "mutates": true,
-        "personOnly": true,
-        "shellOnly": true,
         "target": "main",
         "params": {
           "type": "object",
@@ -209,8 +204,6 @@
         "title": "Choose the default model",
         "description": "The model a provider answers with.",
         "mutates": true,
-        "personOnly": true,
-        "shellOnly": true,
         "target": "main",
         "params": {
           "type": "object",
@@ -243,8 +236,6 @@
         "title": "Test a provider",
         "description": "Ask the provider for its models with the saved or a pasted key; nothing is saved.",
         "mutates": false,
-        "personOnly": true,
-        "shellOnly": true,
         "target": "main",
         "params": {
           "type": "object",
@@ -279,8 +270,6 @@
         "title": "List a provider's models",
         "description": "The suggested models and those the provider offers now.",
         "mutates": false,
-        "personOnly": true,
-        "shellOnly": true,
         "target": "main",
         "params": {
           "type": "object",
@@ -315,8 +304,6 @@
         "title": "Open a provider's key page",
         "description": "Open the provider's page where keys are made, in the browser.",
         "mutates": false,
-        "personOnly": true,
-        "shellOnly": true,
         "target": "main",
         "params": {
           "type": "object",
@@ -343,7 +330,6 @@
         "title": "Estimate an AI task's cost",
         "description": "What tokens cost with the chosen provider's model, in dollars (0 on this Mac, none when unknown).",
         "mutates": false,
-        "personOnly": true,
         "target": "main",
         "params": {
           "type": "object",
@@ -372,7 +358,6 @@
         "title": "Draft a formula",
         "description": "Ask the AI provider for a database formula that does what the description says, with its explanation.",
         "mutates": false,
-        "personOnly": true,
         "target": "main",
         "params": {
           "type": "object",
@@ -399,7 +384,6 @@
         "title": "Suggest tag merges",
         "description": "Ask the AI provider which tags are synonyms or spelling variants, with the name to merge each group into.",
         "mutates": false,
-        "personOnly": true,
         "target": "main",
         "params": {
           "type": "object",

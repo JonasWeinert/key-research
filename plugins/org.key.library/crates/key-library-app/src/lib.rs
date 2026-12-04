@@ -44,6 +44,7 @@ key_plugin::register! {
         // Batch edits, duplicates, merges, versions and formulas (hygiene.rs).
         "store_edit", "store_duplicates", "store_duplicates_summary", "store_duplicates_recount", "store_find_duplicates_for",
         "store_merge_preview", "store_merge_sources", "store_merge_exact", "store_mark_distinct", "store_link_versions", "store_versions",
+        "store_cleanup_proposals", "store_cleanup_apply",
         "store_formula_evaluate", "store_formula_catalog", "store_formula_status", "store_formula_analyze", "store_formula_preview",
         "store_formula_prompt", "store_formula_from_answer", "store_formula_print",
         // The workspace's user properties (properties.rs).
@@ -117,6 +118,8 @@ key_plugin::register! {
         "library.merge.preview" => "store_merge_preview",
         "library.version.link" => "store_link_versions",
         "library.version.list" => "store_versions",
+        "library.cleanup.list" => "store_cleanup_proposals",
+        "library.cleanup.apply" => "store_cleanup_apply",
         "database.formula.catalog" => "store_formula_catalog",
         "database.formula.status" => "store_formula_status",
         "database.formula.evaluate" => "store_formula_evaluate",

@@ -35,6 +35,46 @@ export interface SessionStart {
   /** For ACP: the agent command line, e.g. ["gemini", "--experimental-acp"]. */
   readonly command?: readonly string[];
   readonly mcp?: readonly McpEndpoint[];
+  /** Start from an earlier point of the provider's conversation (edit and resend). */
+  readonly rewind?: Rewind;
+  /** A private directory for the files' contents before the agent writes them. */
+  readonly snapshots?: string;
+}
+
+/** Where to rewind to: drop `beforeTurnId` and every later turn. `checkpoint` is the
+ *  provider's own marker for the end of the turn before it (null: rewind to the start). */
+export interface Rewind {
+  readonly beforeTurnId: string;
+  readonly checkpoint: string | null;
+}
+
+/** A model the provider offers, as its CLI lists it. */
+export interface ModelInfo {
+  readonly id: string;
+  readonly label: string;
+  readonly description: string | null;
+  readonly isDefault: boolean;
+}
+
+/** A slash command the provider runs itself; Key forwards `/name args` to it. */
+export interface CommandInfo {
+  readonly name: string;
+  readonly description: string | null;
+  readonly hint: string | null;
+}
+
+export interface ProviderCatalog {
+  readonly provider: ProviderId;
+  readonly models: readonly ModelInfo[];
+  readonly commands: readonly CommandInfo[];
+  /** Whether edit-and-resend can rewind this provider's conversation. */
+  readonly rewind: boolean;
+}
+
+/** What `providers.catalog` needs to ask a provider for its lists. */
+export interface CatalogRequest {
+  readonly cwd: string;
+  readonly command?: readonly string[];
 }
 
 export type ApprovalKind = "command" | "fileChange" | "tool";
@@ -67,6 +107,17 @@ export type RuntimeEvent =
     }
   | { type: "diff"; sessionId: string; itemId: string; path: string; patch: string }
   | {
+      type: "file.snapshot";
+      sessionId: string;
+      itemId: string;
+      path: string;
+      /** The saved contents' id in the snapshot directory. */
+      snapshot: string;
+      /** False when the file did not exist yet (reverting removes it). */
+      existed: boolean;
+    }
+  | { type: "session.catalog"; sessionId: string; models: readonly ModelInfo[] | null; commands: readonly CommandInfo[] }
+  | {
       type: "approval.requested";
       sessionId: string;
       requestId: string;
@@ -76,7 +127,17 @@ export type RuntimeEvent =
       cwd: string | null;
     }
   | { type: "approval.resolved"; sessionId: string; requestId: string; decision: ApprovalDecision }
-  | { type: "turn.completed"; sessionId: string; turnId: string; status: TurnStatus; error: string | null; /** Tokens the turn used, when the provider says. */ tokens?: number | null };
+  | {
+      type: "turn.completed";
+      sessionId: string;
+      turnId: string;
+      status: TurnStatus;
+      error: string | null;
+      /** The provider's marker for the conversation's end after this turn (Claude Code). */
+      checkpoint?: string | null;
+      /** Tokens the turn used, when the provider says. */
+      tokens?: number | null;
+    };
 
 export type EmitEvent = (event: RuntimeEvent) => void;
 
@@ -94,4 +155,6 @@ export interface ProviderDriver {
   readonly label: string;
   detect(): Promise<ProviderStatus>;
   start(options: SessionStart, emit: EmitEvent): Promise<ProviderSession>;
+  /** The provider's own model and command lists, asked of its CLI. */
+  catalog(request: CatalogRequest): Promise<ProviderCatalog>;
 }

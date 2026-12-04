@@ -186,7 +186,7 @@ fn prepare(work: &Work) -> Prepared {
         || ["arxiv", "biorxiv", "medrxiv", "ssrn", "preprint", "research square"].iter().any(|p| container.contains(p));
     let family = clean(&work.first_author).map(String::from).or_else(|| {
         work.creators.iter().find(|c| c.role == "author").or(work.creators.first()).and_then(|c| {
-            c.family.clone().filter(|f| !f.trim().is_empty()).or_else(|| c.literal.as_ref().and_then(|l| l.split_whitespace().last().map(String::from)))
+            c.family.clone().filter(|f| !f.trim().is_empty()).or_else(|| c.literal.as_deref().and_then(literal_family))
         })
     });
     let title = clean(&work.title).unwrap_or("");
@@ -205,6 +205,19 @@ fn prepare(work: &Work) -> Prepared {
         shape,
         preprint,
     }
+}
+
+/// The first author's family name in a name written as one piece: "Sato, Y.", "Y. Sato",
+/// "Sato & Takasaki", "Sato Y, Takasaki K" (an import that kept the byline whole).
+fn literal_family(literal: &str) -> Option<String> {
+    let first = [" & ", " and ", ";", " und "].iter().fold(literal, |text, sep| text.split(sep).next().unwrap_or(text)).trim();
+    // "Sato, Y." keeps what is before the comma; "Y. Sato" or "Sato Y" (Vancouver initials
+    // last): the last word that is not an initial.
+    let name = first.split_once(',').map_or(first, |(before, _)| before);
+    let words: Vec<&str> = name.split_whitespace().collect();
+    let initial = |w: &str| w.trim_end_matches('.').chars().count() <= 2 && w.chars().next().is_some_and(char::is_uppercase);
+    let family = words.iter().rev().find(|w| !initial(w)).or(words.last()).copied().unwrap_or("");
+    Some(family.to_string()).filter(|f| !f.is_empty())
 }
 
 fn same_family(a: &str, b: &str) -> bool {
@@ -692,7 +705,7 @@ fn completeness(source: &Source) -> i64 {
 /// Fields compared side by side when merging, in the inspector's order.
 const MERGE_FIELDS: &[&str] = &[
     "title", "shortTitle", "itemType", "date", "year", "containerTitle", "volume", "issue", "pages", "edition", "series", "publisher", "place", "institution", "doi", "isbn", "issn", "pmid", "pmcid",
-    "arxivId", "url", "abstract", "language", "citationKey", "extra",
+    "arxivId", "url", "abstract", "language", "citationKey", "extra", "section", "version",
 ];
 
 #[derive(Clone, Debug, Serialize)]
@@ -1219,6 +1232,23 @@ mod tests {
             input.tags = serde_json::from_value(tags).unwrap();
         }
         store.insert_source(input).unwrap().id
+    }
+
+    #[test]
+    fn a_byline_kept_whole_still_names_the_first_author() {
+        assert_eq!(literal_family("Sato, Y. & Takasaki, K.").as_deref(), Some("Sato"));
+        assert_eq!(literal_family("Y. Sato").as_deref(), Some("Sato"));
+        assert_eq!(literal_family("Sato Y, Takasaki K").as_deref(), Some("Sato"));
+        assert_eq!(literal_family("Sato and Takasaki").as_deref(), Some("Sato"));
+        assert_eq!(literal_family("World Health Organization").as_deref(), Some("Organization"));
+        let title = "Determinants of household water treatment in rural Japan";
+        let one = json!({"title": title, "year": 2019, "creators": [{"family": "Sato"}, {"family": "Takasaki"}]});
+        for other in [
+            json!({"title": title, "year": 2019, "creators": [{"literal": "Sato, Y. & Takasaki, K."}]}),
+            json!({"title": format!("{title}."), "year": 2019, "creators": [{"literal": "Y. Sato"}]}),
+        ] {
+            assert_eq!(kind(one.clone(), other), Some(MatchKind::Likely));
+        }
     }
 
     #[test]

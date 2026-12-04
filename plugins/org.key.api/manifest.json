@@ -59,8 +59,6 @@
         "title": "Local API status",
         "description": "Settings › Local API: whether the server listens, its port, the clients, their live use and the agent sessions.",
         "mutates": false,
-        "personOnly": true,
-        "shellOnly": true,
         "target": "main",
         "params": {
           "type": "object",

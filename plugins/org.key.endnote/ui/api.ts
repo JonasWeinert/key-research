@@ -35,7 +35,9 @@ export interface EndNoteReport {
   updated: number;
   unchanged: number;
   trashed: number;
+  restored?: number;
   collections: number;
+  collectionsDeleted?: number;
   notes: number;
   linkedFiles: number;
   missingFiles: number;
@@ -73,6 +75,8 @@ export function endnoteReportLine(report: EndNoteReport): string {
     report.added && `${n(report.added)} added`,
     report.updated && `${n(report.updated)} updated`,
     report.trashed && `${n(report.trashed)} moved to Trash`,
+    report.restored && `${n(report.restored)} restored`,
+    report.collectionsDeleted && `${plural(report.collectionsDeleted, "group")} removed`,
     report.linkedFiles && `${plural(report.linkedFiles, "file")} attached`,
     report.missingFiles && `${plural(report.missingFiles, "file")} not found`,
     report.conflictCount && `${plural(report.conflictCount, "conflict")}`,

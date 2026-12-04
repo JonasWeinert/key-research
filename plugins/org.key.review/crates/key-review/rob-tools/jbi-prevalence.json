@@ -1,0 +1,197 @@
+{
+  "id": "jbi-prevalence",
+  "name": "JBI: Prevalence studies",
+  "title": "JBI critical appraisal checklist for prevalence studies",
+  "version": "2020",
+  "design": "Studies reporting prevalence data",
+  "level": "study",
+  "url": "https://jbi.global/critical-appraisal-tools",
+  "citation": {
+    "token": "[@munn2015jbiprevalence]",
+    "reference": "Munn Z, Moola S, Lisy K, Riitano D, Tufanaru C. Methodological guidance for systematic reviews of observational epidemiological studies reporting prevalence and cumulative incidence data. Int J Evid Based Healthc. 2015;13(3):147–153. doi:10.1097/XEB.0000000000000054",
+    "csl": {
+      "id": "munn2015jbiprevalence",
+      "type": "article-journal",
+      "title": "Methodological guidance for systematic reviews of observational epidemiological studies reporting prevalence and cumulative incidence data",
+      "author": [
+        {
+          "family": "Munn",
+          "given": "Zachary"
+        },
+        {
+          "family": "Moola",
+          "given": "Sandeep"
+        },
+        {
+          "family": "Lisy",
+          "given": "Karolina"
+        },
+        {
+          "family": "Riitano",
+          "given": "Dagmara"
+        },
+        {
+          "family": "Tufanaru",
+          "given": "Catalin"
+        }
+      ],
+      "container-title": "International Journal of Evidence-Based Healthcare",
+      "volume": "13",
+      "issue": "3",
+      "page": "147-153",
+      "issued": {
+        "date-parts": [
+          [
+            2015
+          ]
+        ]
+      },
+      "DOI": "10.1097/XEB.0000000000000054"
+    }
+  },
+  "licence": {
+    "name": "JBI: free for research use, not for redistribution",
+    "url": "https://jbi.global/critical-appraisal-tools",
+    "source": "https://jbi.global/critical-appraisal-tools",
+    "checked": "2026-12-04",
+    "wording": "labels",
+    "attribution": "The official JBI checklist for prevalence studies is JBI’s (jbi.global); Key shows only its own short labels. Use JBI’s form for each question’s wording and guidance."
+  },
+  "answers": {
+    "YNUNA": [
+      {
+        "id": "Y",
+        "label": "Yes"
+      },
+      {
+        "id": "N",
+        "label": "No"
+      },
+      {
+        "id": "U",
+        "label": "Unclear"
+      },
+      {
+        "id": "NA",
+        "label": "Not applicable"
+      }
+    ],
+    "appraisal": [
+      {
+        "id": "include",
+        "label": "Include"
+      },
+      {
+        "id": "exclude",
+        "label": "Exclude"
+      },
+      {
+        "id": "seek",
+        "label": "Seek further info"
+      }
+    ]
+  },
+  "levels": [],
+  "domains": [
+    {
+      "id": "q",
+      "short": "",
+      "label": "Questions",
+      "algorithm": "none",
+      "applicability": false,
+      "items": [
+        {
+          "id": "1",
+          "label": "Sample frame suits the target population",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        },
+        {
+          "id": "2",
+          "label": "Participants sampled appropriately",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        },
+        {
+          "id": "3",
+          "label": "Sample size adequate",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        },
+        {
+          "id": "4",
+          "label": "Participants and setting described in detail",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        },
+        {
+          "id": "5",
+          "label": "Analysis covered the identified sample",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        },
+        {
+          "id": "6",
+          "label": "Valid methods to identify the condition",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        },
+        {
+          "id": "7",
+          "label": "Condition measured the same reliable way for all",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        },
+        {
+          "id": "8",
+          "label": "Appropriate statistical analysis",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        },
+        {
+          "id": "9",
+          "label": "Response rate adequate, or low response handled",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        }
+      ]
+    },
+    {
+      "id": "appraisal",
+      "short": "",
+      "label": "Overall appraisal",
+      "algorithm": "none",
+      "applicability": false,
+      "items": [
+        {
+          "id": "appraisal",
+          "label": "Include, exclude or seek further info",
+          "wording": null,
+          "answers": "appraisal",
+          "ask": null,
+          "critical": false
+        }
+      ]
+    }
+  ],
+  "overall": "none",
+  "scored": false
+}

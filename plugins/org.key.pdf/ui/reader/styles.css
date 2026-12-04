@@ -353,7 +353,7 @@
 .key-ui-spacer { flex: 1; }
 .key-declarative-view .selectable { user-select: text; }
 .key-declarative-view .muted { color: var(--key-text-secondary); }
-.key-declarative-view code { padding: 1px 4px; border-radius: 4px; background: rgb(var(--key-border) / 7%); font-family: ui-monospace, monospace; }
+.key-declarative-view code { padding: 1px 4px; border-radius: var(--kx-radius-xs); background: var(--kx-fill); font-family: var(--kx-font-mono); }
 
 .key-ui-metric {
   display: flex;
@@ -489,7 +489,7 @@
   border-radius: 999px;
   color: var(--muted);
   background: rgba(0, 0, 0, .04);
-  font: 10px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace;
+  font: var(--kx-font-size-mini)/1.2 var(--kx-font-mono);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -3096,7 +3096,7 @@
   padding: 1px 3px;
   border-radius: 4px;
   background: rgb(var(--key-border) / 7%);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--kx-font-mono);
   font-size: .92em;
 }
 .pdfjs-comment-error { margin: -5px 0 0; color: #b33d35; font-size: 12px; }

@@ -83,7 +83,7 @@ const colors = HighlightStyle.define([
 ]);
 const theme = EditorView.theme({
   "&": { height: "100%", color: "var(--kx-text)", backgroundColor: "var(--kx-bg)" },
-  ".cm-scroller": { overflow: "auto", fontFamily: 'ui-monospace, "SFMono-Regular", Menlo, monospace', fontSize: "13px", lineHeight: "1.65" },
+  ".cm-scroller": { overflow: "auto", fontFamily: "var(--kx-font-mono)", fontSize: "13px", lineHeight: "1.65" },
   ".cm-content": { padding: "16px 0", caretColor: "var(--kx-accent)" },
   ".cm-gutters": { backgroundColor: "var(--kx-bg)", color: "var(--kx-text-3)", border: "none" },
   ".cm-activeLine, .cm-activeLineGutter": { backgroundColor: "var(--kx-accent-soft)" },

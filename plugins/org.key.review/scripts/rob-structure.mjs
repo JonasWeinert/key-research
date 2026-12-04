@@ -23,12 +23,36 @@ const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
 if (pkg.licence.wording !== 'verbatim') throw Error(`${tool}'s licence does not allow shipping its wording`);
 const decode = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, '&');
 const xml = execFileSync('unzip', ['-p', file, 'word/document.xml'], { maxBuffer: 64 << 20 }).toString('utf8');
-const lines = xml.split(/<\/w:p>/).map((p) => decode(p.replace(/<w:tab\/>/g, ' ').replace(/<[^>]+>/g, '')).replace(/\s+/g, ' ').trim()).filter(Boolean);
+const clean = (p) => decode(p.replace(/<w:tab\/>/g, ' ').replace(/<[^>]+>/g, '')).replace(/\s+/g, ' ').trim();
+// The template's coloured response options (ROBINS-I 2016: "Responses underlined in green are
+// potential markers for low risk of bias, and responses in red are potential markers for a risk
+// of bias"): per paragraph, the answer codes in green (low) and red (risk) runs.
+const COLOURS = { '00B050': 'low', FF0000: 'risk' };
+const colours = (p) => {
+  const marks = {};
+  for (const run of p.match(/<w:r[ >][\s\S]*?<\/w:r>/g) ?? []) {
+    const kind = COLOURS[run.match(/<w:color w:val="([0-9A-Fa-f]{6})"/)?.[1]?.toUpperCase()];
+    if (!kind) continue;
+    for (const code of clean(run).split('/').map((c) => c.trim()).filter((c) => /^[A-Z]{1,2}$/.test(c))) (marks[kind] ??= []).push(code);
+  }
+  return marks;
+};
+const paras = xml.split(/<\/w:p>/).map((p) => ({ text: clean(p), marks: colours(p) })).filter((p) => p.text);
+const lines = paras.map((p) => p.text);
 const items = new Map(); // domain number → [{id, number, wording}]
 const wording = {};
 let variant = '';
 let domainOfVariant = 0;
-for (const line of lines) {
+// Questions wait for their response options' line (a table row may list two questions first).
+const waiting = [];
+const markers = {};
+for (const [index, line] of lines.entries()) {
+  if (/^(NA \/ )?Y \/ PY\b/.test(line)) {
+    const id = waiting.shift();
+    const marks = paras[index].marks;
+    if (id && (marks.low || marks.risk)) markers[id] = marks;
+    continue;
+  }
   const v = line.match(/^Domain (\d+),? [Vv]ariant \(?([A-Ca-c])\)?/);
   if (v) { domainOfVariant = Number(v[1]); variant = v[2].toLowerCase(); continue; }
   if (/^Domain \d+:/.test(line)) { variant = ''; continue; }
@@ -39,6 +63,7 @@ for (const line of lines) {
   const id = `${domain}${v2}.${m[2]}`;
   if (wording[id]) continue; // the template repeats a domain's questions in its summary tables
   wording[id] = m[3];
+  waiting.push(id);
   if (!items.has(domain)) items.set(domain, []);
   items.get(domain).push({ id, number: `${domain}.${m[2]}`, variant: v2, wording: m[3] });
 }
@@ -67,7 +92,7 @@ pkg.domains = pkg.domains.map((d, i) => {
     const ask = condition(it.wording, i + 1, it.variant);
     const ok = ask && JSON.stringify(ask).match(/"item":"([^"]+)"/g).every((r) => ids.has(r.slice(8, -1)));
     ids.add(it.id);
-    return { id: it.id, label: `Signalling question ${it.number}${it.variant ? ` (variant ${it.variant})` : ''}`, answers: set, ...(ok ? { ask } : {}) };
+    return { id: it.id, label: `Signalling question ${it.number}${it.variant ? ` (variant ${it.variant})` : ''}`, answers: set, ...(ok ? { ask } : {}), ...(markers[it.id] ? { markers: markers[it.id] } : {}) };
   }) };
 });
 delete pkg.itemsPending;

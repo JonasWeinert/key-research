@@ -18,6 +18,27 @@ const FIRST = 15_000;
 const IDLE = 5 * 60_000;
 
 type Workspace = { id: string; root: string };
+
+/** A conflict as key-zotero's report lists it. */
+export interface ZoteroConflict { title: string; what: string; detail: string; key?: string; name?: string }
+/** A conflict for kernel.sync.conflicts: a value changed on both sides can be settled either
+ *  way (`zotero`, `key`); the others can only be dismissed. */
+export function conflictForKernel(c: ZoteroConflict) {
+  const settle = !!(c.key && c.name);
+  return {
+    id: settle ? `${c.key}/${c.name}` : `${c.title}/${c.what}/${c.detail}`.slice(0, 300),
+    title: c.title,
+    what: c.what,
+    detail: c.detail,
+    choices: settle ? ["zotero", "key"] : [],
+    data: settle ? { key: c.key, name: c.name } : {},
+  };
+}
+/** kernel.sync.conflicts for Zotero: what a run found, and the person's choices to apply. */
+export interface ZoteroConflictSeam {
+  report(workspaceId: string, conflicts: ReturnType<typeof conflictForKernel>[]): Promise<unknown>;
+  take(workspaceId: string): Promise<{ id: string; choice: string; data: Record<string, unknown> }[]>;
+}
 export interface ZoteroSyncDeps {
   /** Runs one of the plugin's actions in a workspace, as the plugin (the kernel decides). */
   run: (action: string, params: Record<string, unknown>, background: boolean) => Promise<unknown>;
@@ -31,6 +52,8 @@ export interface ZoteroSyncDeps {
   ipc: Pick<IpcMain, "handle" | "removeHandler">;
   /** Asks the scheduler to run the `sync` job now. */
   runJobNow: () => Promise<unknown>;
+  /** kernel.sync.conflicts (absent while the kernel is not there). */
+  conflicts?: ZoteroConflictSeam;
 }
 
 /** The bundled Key Sync plugin (.xpi), built on demand in development. */
@@ -82,10 +105,16 @@ export function startZoteroPluginSync(deps: ZoteroSyncDeps) {
       deps.syncing?.(true);
       try {
         for (const workspace of workspaces) {
-          const result = (await deps.run("library.zotero.pluginSync", { workspaceId: workspace.id, force, schedule: true }, !force).catch((e) => {
+          // Conflicts the person settled since: applied by this run.
+          const settled = (await deps.conflicts?.take(workspace.id).catch(() => [])) ?? [];
+          const choices = settled.flatMap((s) => (typeof s.data?.key === "string" && typeof s.data?.name === "string" ? [{ key: s.data.key, name: s.data.name, choice: s.choice }] : []));
+          if (choices.length) await deps.run("library.zotero.resolveConflicts", { workspaceId: workspace.id, choices }, false).catch((e) => console.warn("Zotero conflicts:", e));
+          const result = (await deps.run("library.zotero.pluginSync", { workspaceId: workspace.id, force: force || choices.length > 0, schedule: true }, !force).catch((e) => {
             console.warn(`Zotero sync (${workspace.root}):`, e);
             return { nextMs: FIRST };
-          })) as { ran?: boolean; nextMs?: number } | null;
+          })) as { ran?: boolean; nextMs?: number; report?: { conflicts?: ZoteroConflict[] } } | null;
+          const found = result?.report?.conflicts ?? [];
+          if (found.length) await deps.conflicts?.report(workspace.id, found.map(conflictForKernel)).catch(() => undefined);
           if (result?.ran) {
             synced++;
             deps.changed();

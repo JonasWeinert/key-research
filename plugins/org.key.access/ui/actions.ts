@@ -31,6 +31,13 @@ export interface ProxySnapshot {
   network?: { id: string; suffix?: string } | null;
 }
 type Empty = Record<string, never>;
+/** The browser extension's floating button settings (org.key.browser-bridge/main/pill-settings.ts). */
+export interface PillSettings {
+  enabled: boolean;
+  categories: Record<"academic" | "preprint" | "book" | "video" | "news" | "editors", boolean>;
+  allow: string[];
+  block: string[];
+}
 
 export interface AccessActionContract {
   "access.status.get": [Empty, AccessStatus];
@@ -48,6 +55,8 @@ export interface AccessActionContract {
   "browserBridge.pair": [{ browser: string }, Record<string, unknown>];
   "browserBridge.unpair": [{ browser: string }, unknown];
   "browserBridge.show": [{ jobId: string }, { shown: boolean }];
+  "browserBridge.pill.get": [Empty, { settings: PillSettings; changedAt: number }];
+  "browserBridge.pill.set": [{ settings: PillSettings }, { settings: PillSettings; changedAt: number }];
 }
 
 type AppScoped = `browserBridge.${string}`;

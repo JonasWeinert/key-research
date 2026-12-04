@@ -1,5 +1,7 @@
 // Vim in a note: the note's textblocks (a code block's lines each) are the core's lines, and a
-// command's ops are one ProseMirror transaction, a history event of its own. Marks stay with
+// command's ops are one ProseMirror transaction, a history event of its own; a change that
+// enters insert mode (`cw`, `o`, `S`) and what is typed until Escape are one event, as in Vim.
+// `j`/`k` go by drawn line (display-lines.ts). Marks stay with
 // the text: deletions remove only the range, typed and pasted text takes the marks around it,
 // and a paste of yanked note text is that text's slice. Insert mode is the editor's own, input
 // methods included. In normal mode a block cursor sits on the character (a decoration).
@@ -8,7 +10,8 @@ import { closeHistory } from "@tiptap/pm/history";
 import { Fragment, Slice, type Node as PMNode, type Schema } from "@tiptap/pm/model";
 import { Plugin, PluginKey, TextSelection, type Transaction } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
-import type { Pos, Register, VimBuffer, VimEffect, VimMode, VimOp } from "./core";
+import type { Pos, Register, VimBuffer, VimCommand, VimEffect, VimMode, VimOp } from "./core";
+import { displayLineTarget } from "./display-lines";
 import { registerVimSurface, vimEnabled } from "./controller";
 import { VimSession, type VimTarget } from "./session";
 
@@ -145,10 +148,21 @@ function apply(tr: Transaction, op: VimOp) {
 }
 
 export const noteVimKey = new PluginKey<{ mode: VimMode | null }>("keyVim");
-/** Draws the normal-mode block cursor; nothing while Vim is off. */
-export function noteVimPlugin() {
+/** The insert after a change: its typing joins the change's history event (prosemirror-history
+ *  never starts a new event between transactions of one "composition"). A caret moved by other
+ *  means (arrows, a click) ends it, as it ends Vim's undo step. */
+export interface ChangeInsert { id: string | null }
+let changeInserts = 0;
+/** Draws the normal-mode block cursor (nothing while Vim is off) and joins a change's insert. */
+export function noteVimPlugin(join: ChangeInsert = { id: null }) {
   return new Plugin<{ mode: VimMode | null }>({
     key: noteVimKey,
+    filterTransaction: tr => {
+      if (!join.id || tr.getMeta(noteVimKey) || tr.getMeta("addToHistory") === false) return true;
+      if (tr.docChanged) tr.setMeta("composition", join.id);
+      else if (tr.selectionSet) join.id = null;
+      return true;
+    },
     state: {
       init: () => ({ mode: null }),
       apply: (tr, value) => { const m = tr.getMeta(noteVimKey); return m ? { mode: m.mode } : value; },
@@ -172,15 +186,31 @@ export function noteVimPlugin() {
 
 /** Vim for one note editor; returns how to take it away. */
 export function attachNoteVim(editor: Editor): () => void {
-  const plugin = noteVimPlugin();
+  const join: ChangeInsert = { id: null };
+  const plugin = noteVimPlugin(join);
   editor.registerPlugin(plugin);
+  /** The column `j`/`k` keep across drawn lines of different lengths (Vim's curswant). */
+  let goal: number | undefined;
   const target: VimTarget = {
-    run(job) {
+    run(job, command: VimCommand) {
       if (editor.isDestroyed) return;
       const state = editor.state;
       const lines = noteLines(state.doc);
       if (!lines.length) return;
-      const buffer: VimBuffer = { lines: lines.map(l => l.text), anchor: fromDocPos(lines, state.selection.anchor), head: fromDocPos(lines, state.selection.head) };
+      const vertical = command.type === "move" && (command.motion.kind === "up" || command.motion.kind === "down");
+      if (!vertical) goal = undefined;
+      const view = editor.view;
+      const coords = (line: number, ch: number) => {
+        try { const r = view.coordsAtPos(toDocPos(lines, { line, ch })); return { top: r.top, bottom: r.bottom, left: r.left }; } catch { return null; }
+      };
+      const buffer: VimBuffer = {
+        lines: lines.map(l => l.text), anchor: fromDocPos(lines, state.selection.anchor), head: fromDocPos(lines, state.selection.head),
+        displayLine: (from, down, count) => {
+          const t = displayLineTarget(lines.map(l => l.text.length), coords, from, down, count, goal);
+          if (t) goal = t.goal;
+          return t?.to;
+        },
+      };
       const effect: VimEffect | null = job(buffer);
       if (!effect) return;
       run(effect);
@@ -198,14 +228,18 @@ export function attachNoteVim(editor: Editor): () => void {
       const lines = noteLines(tr.doc);
       if (lines.length) tr.setSelection(TextSelection.create(tr.doc, toDocPos(lines, effect.select.anchor), toDocPos(lines, effect.select.head)));
     }
-    if (!tr.docChanged && !tr.selectionSet) return;
-    // Its own undo step, never joined with typing before or after it.
+    if (!tr.docChanged && !tr.selectionSet) { join.id = null; return; }
+    // Its own undo step, never joined with typing before it; a change that enters insert mode
+    // takes what is typed next into the same step.
     closeHistory(tr);
+    join.id = tr.docChanged && effect.mode === "insert" ? `key-vim-${++changeInserts}` : null;
+    if (join.id) tr.setMeta("composition", join.id);
     tr.setMeta(noteVimKey, { mode: session.mode });
     editor.view.dispatch(tr.scrollIntoView());
   };
   const session = new VimSession(target);
   const showMode = () => {
+    if (session.mode !== "insert") join.id = null;
     if (editor.isDestroyed) return;
     const mode = vimEnabled() && editor.isEditable ? session.mode : null;
     if (noteVimKey.getState(editor.state)?.mode === mode) return;

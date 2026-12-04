@@ -163,7 +163,7 @@
   color: var(--kx-accent-ink);
 }
 .kx-rv-btn[data-small] {
-  height: 22px;
+  height: var(--kx-control-h-sm);
   padding: 0 8px;
   font-size: var(--kx-font-size-small);
 }
@@ -236,7 +236,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 22px;
+  height: var(--kx-control-h-sm);
   padding: 0 12px;
   border: 0;
   border-radius: var(--kx-radius-sm);
@@ -488,7 +488,7 @@
   padding: 8px;
   border-radius: var(--kx-radius-sm);
   background: var(--kx-bg-sunken);
-  font: var(--kx-font-size-caption)/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
+  font: var(--kx-font-size-caption)/1.45 var(--kx-font-mono);
   white-space: pre-wrap;
 }
 .kx-rv-table details summary {
@@ -753,7 +753,7 @@ kbd,
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 28px;
+  height: var(--kx-control-h);
   padding: 0 12px;
   border: 0;
   border-radius: var(--kx-radius-sm);
@@ -2133,7 +2133,7 @@ td.kx-rv-roles {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 22px;
+  height: var(--kx-control-h-sm);
   padding: 0 8px;
   border: 0;
   border-radius: var(--kx-radius-lg);

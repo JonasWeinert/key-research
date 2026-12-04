@@ -2181,11 +2181,13 @@ name = "key-zotero"
 version = "0.1.0"
 dependencies = [
  "key-plugin",
+ "key-safe-http",
  "key-store",
  "rusqlite",
  "serde",
  "serde_json",
  "tempfile",
+ "url",
 ]
 
 [[package]]

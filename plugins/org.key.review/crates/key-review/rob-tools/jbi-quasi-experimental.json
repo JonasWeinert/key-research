@@ -1,0 +1,275 @@
+{
+  "id": "jbi-quasi-experimental",
+  "name": "JBI: Quasi-experimental studies",
+  "title": "JBI critical appraisal checklist for quasi-experimental studies",
+  "version": "2023 (revised)",
+  "design": "Quasi-experimental (non-randomised experimental) studies",
+  "level": "result",
+  "url": "https://jbi.global/critical-appraisal-tools",
+  "citation": {
+    "token": "[@barker2024jbiqe]",
+    "reference": "Barker TH, Habibi N, Aromataris E, Stone JC, Leonardi-Bee J, Sears K, et al. The revised JBI critical appraisal tool for the assessment of risk of bias for quasi-experimental studies. JBI Evid Synth. 2024;22(3):378–388. doi:10.11124/JBIES-23-00268",
+    "csl": {
+      "id": "barker2024jbiqe",
+      "type": "article-journal",
+      "title": "The revised JBI critical appraisal tool for the assessment of risk of bias for quasi-experimental studies",
+      "author": [
+        {
+          "family": "Barker",
+          "given": "Timothy Hugh"
+        },
+        {
+          "family": "Habibi",
+          "given": "Nahal"
+        },
+        {
+          "family": "Aromataris",
+          "given": "Edoardo"
+        },
+        {
+          "family": "Stone",
+          "given": "Jennifer C."
+        },
+        {
+          "family": "Leonardi-Bee",
+          "given": "Jo"
+        },
+        {
+          "family": "Sears",
+          "given": "Kim"
+        },
+        {
+          "family": "Hasanoff",
+          "given": "Sabira"
+        },
+        {
+          "family": "Klugar",
+          "given": "Miloslav"
+        },
+        {
+          "family": "Tufanaru",
+          "given": "Catalin"
+        },
+        {
+          "family": "Moola",
+          "given": "Sandeep"
+        },
+        {
+          "family": "Munn",
+          "given": "Zachary"
+        }
+      ],
+      "container-title": "JBI Evidence Synthesis",
+      "volume": "22",
+      "issue": "3",
+      "page": "378-388",
+      "issued": {
+        "date-parts": [
+          [
+            2024
+          ]
+        ]
+      },
+      "DOI": "10.11124/JBIES-23-00268"
+    }
+  },
+  "licence": {
+    "name": "JBI: free for research use, not for redistribution",
+    "url": "https://jbi.global/critical-appraisal-tools",
+    "source": "https://jbi.global/critical-appraisal-tools",
+    "checked": "2026-12-04",
+    "wording": "labels",
+    "attribution": "The official JBI checklist for quasi-experimental studies is JBI’s (jbi.global); Key shows only its own short labels. Use JBI’s form for each question’s wording and guidance."
+  },
+  "answers": {
+    "YNUNA": [
+      {
+        "id": "Y",
+        "label": "Yes"
+      },
+      {
+        "id": "N",
+        "label": "No"
+      },
+      {
+        "id": "U",
+        "label": "Unclear"
+      },
+      {
+        "id": "NA",
+        "label": "Not applicable"
+      }
+    ],
+    "appraisal": [
+      {
+        "id": "include",
+        "label": "Include"
+      },
+      {
+        "id": "exclude",
+        "label": "Exclude"
+      },
+      {
+        "id": "seek",
+        "label": "Seek further info"
+      }
+    ]
+  },
+  "levels": [],
+  "domains": [
+    {
+      "id": "d1",
+      "short": "D1",
+      "label": "Temporal precedence",
+      "algorithm": "none",
+      "applicability": false,
+      "items": [
+        {
+          "id": "1",
+          "label": "Clear which is cause and which is effect",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        }
+      ]
+    },
+    {
+      "id": "d2",
+      "short": "D2",
+      "label": "Selection and allocation",
+      "algorithm": "none",
+      "applicability": false,
+      "items": [
+        {
+          "id": "2",
+          "label": "Participants in comparisons similar",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        }
+      ]
+    },
+    {
+      "id": "d3",
+      "short": "D3",
+      "label": "Confounding factors",
+      "algorithm": "none",
+      "applicability": false,
+      "items": [
+        {
+          "id": "3",
+          "label": "Groups given similar care apart from the intervention",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        }
+      ]
+    },
+    {
+      "id": "d4",
+      "short": "D4",
+      "label": "Administering the intervention",
+      "algorithm": "none",
+      "applicability": false,
+      "items": [
+        {
+          "id": "4",
+          "label": "A control group was used",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        }
+      ]
+    },
+    {
+      "id": "d5",
+      "short": "D5",
+      "label": "Measuring the outcome",
+      "algorithm": "none",
+      "applicability": false,
+      "items": [
+        {
+          "id": "5",
+          "label": "Outcome measured several times before and after",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        },
+        {
+          "id": "6",
+          "label": "Outcomes measured the same way in each group",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        },
+        {
+          "id": "7",
+          "label": "Outcomes measured reliably",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        }
+      ]
+    },
+    {
+      "id": "d6",
+      "short": "D6",
+      "label": "Keeping participants",
+      "algorithm": "none",
+      "applicability": false,
+      "items": [
+        {
+          "id": "8",
+          "label": "Follow-up complete, or losses described and analysed",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        }
+      ]
+    },
+    {
+      "id": "d7",
+      "short": "D7",
+      "label": "Statistical conclusions",
+      "algorithm": "none",
+      "applicability": false,
+      "items": [
+        {
+          "id": "9",
+          "label": "Appropriate statistical analysis",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        }
+      ]
+    },
+    {
+      "id": "appraisal",
+      "short": "",
+      "label": "Overall appraisal",
+      "algorithm": "none",
+      "applicability": false,
+      "items": [
+        {
+          "id": "appraisal",
+          "label": "Include, exclude or seek further info",
+          "wording": null,
+          "answers": "appraisal",
+          "ask": null,
+          "critical": false
+        }
+      ]
+    }
+  ],
+  "overall": "none",
+  "scored": false
+}

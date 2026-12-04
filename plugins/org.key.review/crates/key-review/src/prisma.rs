@@ -33,8 +33,27 @@ pub struct Prisma {
     pub excluded_reasons: Vec<(String, usize)>,
     pub excluded_fulltext: usize,
     pub included: usize,
-    /// Records still being screened (the diagram is final when this is 0).
+    /// Records still being screened (the diagram is final when this is 0), both columns.
     pub pending: usize,
+    /// The template's separate column for records identified via other methods: their
+    /// reports sought, retrieved, assessed and excluded. Their included studies also count in
+    /// `included` (the two columns meet at "Studies included in review").
+    #[serde(default)]
+    pub other_flow: OtherFlow,
+}
+
+/// PRISMA 2020's "Identification of studies via other methods" column.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct OtherFlow {
+    /// Excluded on title and abstract (the template has no box for them: they are not sought).
+    pub screened_out: usize,
+    pub sought: usize,
+    pub not_retrieved: usize,
+    pub assessed: usize,
+    pub excluded_reasons: Vec<(String, usize)>,
+    pub excluded_fulltext: usize,
+    pub included: usize,
 }
 
 /// Counts the review's records into PRISMA 2020's boxes.
@@ -53,18 +72,52 @@ pub fn counts(dbs: &dyn Databases, spec: &ReviewSpec) -> Result<Prisma, String> 
     let mut per_search: BTreeMap<String, usize> = BTreeMap::new();
     let mut p = Prisma::default();
     let mut reasons: BTreeMap<String, usize> = BTreeMap::new();
+    let mut other_reasons: BTreeMap<String, usize> = BTreeMap::new();
+    // Records first found by an other-method search go down the template's other column.
+    let other_searches: std::collections::BTreeSet<&str> = spec.searches.iter().filter(|s| other_kind(&s.kind)).map(|s| s.id.as_str()).collect();
     for row in dbs.rows(&spec.databases.records)? {
         let stage = dbs::text(&row.cells, "stage");
         let first = row.cells.get("found").and_then(Json::as_array).and_then(|f| f.first()).and_then(Json::as_str).unwrap_or("").to_string();
+        let via_other = other_searches.contains(first.as_str());
         // A record counts once, for the search that first found it; duplicates are their own rows.
         *per_search.entry(first).or_default() += 1;
         if stage == "duplicate" {
             p.duplicates += 1;
             continue;
         }
-        p.screened += 1;
         let tiab = dbs::text(&row.cells, "tiabFinal");
         let ft = dbs::text(&row.cells, "ftFinal");
+        let label = || {
+            let reason = dbs::text(&row.cells, "reason");
+            reason_labels.get(&reason).cloned().unwrap_or_else(|| if reason.is_empty() { "Reason not recorded".into() } else { reason })
+        };
+        if via_other {
+            match tiab.as_str() {
+                "out" => p.other_flow.screened_out += 1,
+                "" => p.pending += 1,
+                _ => {
+                    p.other_flow.sought += 1;
+                    if ft.is_empty() && dbs::text(&row.cells, "fulltext") == "notRetrieved" {
+                        p.other_flow.not_retrieved += 1;
+                        continue;
+                    }
+                    p.other_flow.assessed += 1;
+                    match ft.as_str() {
+                        "out" => {
+                            p.other_flow.excluded_fulltext += 1;
+                            *other_reasons.entry(label()).or_default() += 1;
+                        }
+                        "in" => {
+                            p.other_flow.included += 1;
+                            p.included += 1;
+                        }
+                        _ => p.pending += 1,
+                    }
+                }
+            }
+            continue;
+        }
+        p.screened += 1;
         if tiab == "out" {
             p.excluded_screening += 1;
             continue;
@@ -83,9 +136,7 @@ pub fn counts(dbs: &dyn Databases, spec: &ReviewSpec) -> Result<Prisma, String> 
         match ft.as_str() {
             "out" => {
                 p.excluded_fulltext += 1;
-                let reason = dbs::text(&row.cells, "reason");
-                let label = reason_labels.get(&reason).cloned().unwrap_or_else(|| if reason.is_empty() { "Reason not recorded".into() } else { reason });
-                *reasons.entry(label).or_default() += 1;
+                *reasons.entry(label()).or_default() += 1;
             }
             "in" => p.included += 1,
             _ => p.pending += 1,
@@ -107,8 +158,12 @@ pub fn counts(dbs: &dyn Databases, spec: &ReviewSpec) -> Result<Prisma, String> 
         p.identified += unknown;
         p.databases.push(SourceCount { id: String::new(), label: "Other records".into(), kind: "other".into(), count: unknown });
     }
-    let mut reasons: Vec<(String, usize)> = reasons.into_iter().collect();
-    reasons.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
-    p.excluded_reasons = reasons;
+    let sorted = |reasons: BTreeMap<String, usize>| {
+        let mut reasons: Vec<(String, usize)> = reasons.into_iter().collect();
+        reasons.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+        reasons
+    };
+    p.excluded_reasons = sorted(reasons);
+    p.other_flow.excluded_reasons = sorted(other_reasons);
     Ok(p)
 }

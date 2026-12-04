@@ -9,6 +9,7 @@ import { app } from "electron";
 import type { MainPlugin } from "../../../apps/key-office/apps/key/src/main/app-plugins";
 import { unwrapActionReply } from "../../../apps/key-office/apps/key/src/shared/actions";
 import { existsSync } from "node:fs";
+import { hasKernel, kernel } from "../../../apps/key-office/apps/key/src/main/kernel/client";
 import { join } from "node:path";
 
 const ID = "org.key.endnote";
@@ -22,6 +23,8 @@ export interface EndnoteSyncDeps {
   changed: () => void;
   /** Asks the scheduler to run the `sync` job now. */
   runJobNow: () => Promise<unknown>;
+  /** kernel.sync.conflicts: what a run kept in Key over EndNote, listed with the other syncs'. */
+  reportConflicts?: (workspaceId: string, conflicts: { title: string; what: string; detail: string }[]) => Promise<unknown>;
 }
 
 export function startEndnoteSync(deps: EndnoteSyncDeps) {
@@ -38,7 +41,9 @@ export function startEndnoteSync(deps: EndnoteSyncDeps) {
         const result = (await deps.run("library.endnote.sync", { workspaceId: workspace.id, force }, !force).catch((e) => {
           console.warn(`EndNote sync (${workspace.root}):`, e);
           return null;
-        })) as { ran?: boolean } | null;
+        })) as { ran?: boolean; report?: { conflicts?: { title: string; what: string; detail: string }[] } } | null;
+        const conflicts = result?.report?.conflicts ?? [];
+        if (conflicts.length) await deps.reportConflicts?.(workspace.id, conflicts).catch(() => undefined);
         if (result?.ran) {
           synced++;
           deps.changed();
@@ -90,6 +95,11 @@ const plugin: MainPlugin = {
       workspaces: () => context.workspaceFolders(),
       changed: () => context.events.emit("library-changed"),
       runJobNow: () => reply("scheduler.job.run", { job: "sync" }, true),
+      // EndNote is read only: its conflicts can only be dismissed once seen.
+      reportConflicts: async (workspaceId, conflicts) =>
+        hasKernel()
+          ? kernel().syncConflicts.report(ID, workspaceId, conflicts.map((c) => ({ id: `${c.title}/${c.what}/${c.detail}`.slice(0, 300), title: c.title, what: c.what, detail: c.detail, choices: [] })))
+          : undefined,
     });
     const off = context.actions({ "library.endnote.syncAll": () => sync.job() });
     return {

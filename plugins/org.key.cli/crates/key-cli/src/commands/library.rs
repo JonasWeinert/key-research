@@ -473,6 +473,9 @@ pub fn candidate_from_lookup(input: &Input, found: &Value) -> Value {
         ("containerShort", "journalShort"),
         ("abstract", "abstractText"),
         ("url", "landingUrl"),
+        // A book's lookup (Open Library) adds its own fields.
+        ("publisher", "publisher"),
+        ("place", "place"),
     ];
     for (to, from) in fields {
         if !found[from].is_null() {
@@ -493,7 +496,11 @@ pub fn candidate_from_lookup(input: &Input, found: &Value) -> Value {
                 candidate["itemType"] = json!("article");
             }
         }
-        Input::Isbn(isbn) => candidate["isbn"] = json!(isbn),
+        // The lookup's ISBN-13 when it has one, else the ISBN as given.
+        Input::Isbn(isbn) if found["isbn"].as_str().is_none_or(str::is_empty) => {
+            candidate["isbn"] = json!(isbn)
+        }
+        Input::Isbn(_) => candidate["isbn"] = found["isbn"].clone(),
         _ => {}
     }
     candidate
@@ -523,31 +530,32 @@ fn lookup_resource(input: &Input) -> String {
     }
 }
 
-/// The id of a new source in a result that may be a Source, an ingest result or a list.
-fn result_source_ids(result: &Value) -> Vec<String> {
-    let one = |v: &Value| -> Option<String> {
-        v["sourceId"]
-            .as_str()
-            .or(v["source"]["id"].as_str())
-            .or(v["id"].as_str())
-            .map(str::to_string)
-    };
-    match result {
-        Value::Array(items) => items.iter().filter_map(one).collect(),
-        other => one(other).into_iter().collect(),
-    }
+/// What `library.import.files` answers for one file: `[{ id, hash, title, existing? }]`
+/// (`existing` when the library had the file already). The record `key add` reports, and the
+/// ids to tag.
+fn file_record(raw: &str, result: &Value) -> (Value, Vec<String>) {
+    let first = result.as_array().and_then(|items| items.first()).cloned().unwrap_or(Value::Null);
+    let ids: Vec<String> = result
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|item| item["id"].as_str().map(str::to_string))
+        .collect();
+    let record = json!({
+        "input": raw, "id": ids.first(), "title": first["title"].as_str(),
+        "state": "library", "existed": first["existing"].as_bool().unwrap_or(false),
+    });
+    (record, ids)
 }
 
-fn result_title(result: &Value) -> Option<String> {
-    let first = match result {
-        Value::Array(items) => items.first().cloned().unwrap_or(Value::Null),
-        other => other.clone(),
-    };
-    first["source"]["title"]
-        .as_str()
-        .or(first["title"].as_str())
-        .or(first["name"].as_str())
-        .map(str::to_string)
+/// What `library.source.importUrl` answers: the new source itself (`{ id, title, kind, … }`).
+fn url_record(raw: &str, result: &Value) -> (Value, Vec<String>) {
+    let id = result["id"].as_str().map(str::to_string);
+    let record = json!({
+        "input": raw, "id": id, "title": result["title"].as_str(),
+        "state": "library", "existed": false,
+    });
+    (record, id.into_iter().collect())
 }
 
 pub fn add(ctx: &mut Ctx, args: Add) -> Result<()> {
@@ -648,20 +656,18 @@ fn add_one(
 ) -> Result<(Value, Vec<String>)> {
     let input = classify(raw)?;
     let collection_id = collection.map(|c| json!(c.id)).unwrap_or(Value::Null);
-    let (result, state) = match &input {
+    match &input {
         Input::File(path) => {
             if inbox {
                 return Err(CliError::usage(
                     "Files go to the library; leave out --inbox",
                 ));
             }
-            (
-                ctx.call(
-                    "library.import.files",
-                    json!({"paths": [path], "collectionId": collection_id}),
-                )?,
-                "library",
-            )
+            let result = ctx.call(
+                "library.import.files",
+                json!({"paths": [path], "collectionId": collection_id}),
+            )?;
+            Ok(file_record(raw, &result))
         }
         Input::Url(url) => {
             if inbox {
@@ -669,13 +675,11 @@ fn add_one(
                     "Web pages go to the library; leave out --inbox",
                 ));
             }
-            (
-                ctx.call(
-                    "library.source.importUrl",
-                    json!({"url": url, "collectionId": collection_id}),
-                )?,
-                "library",
-            )
+            let result = ctx.call(
+                "library.source.importUrl",
+                json!({"url": url, "collectionId": collection_id}),
+            )?;
+            Ok(url_record(raw, &result))
         }
         _ => {
             let candidate = if no_lookup {
@@ -713,7 +717,7 @@ fn add_one(
                 }),
             )?;
             let state = result["state"].as_str().unwrap_or("library").to_string();
-            return Ok((
+            Ok((
                 json!({
                     "input": raw, "id": result["sourceId"].as_str().or(result["itemId"].as_str()),
                     "title": result["source"]["title"].as_str().or(candidate["title"].as_str()),
@@ -723,12 +727,9 @@ fn add_one(
                     .as_str()
                     .map(|s| vec![s.to_string()])
                     .unwrap_or_default(),
-            ));
+            ))
         }
-    };
-    let ids = result_source_ids(&result);
-    let record = json!({"input": raw, "id": ids.first(), "title": result_title(&result), "state": state, "existed": false});
-    Ok((record, ids))
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1032,12 +1033,18 @@ pub fn bib(ctx: &mut Ctx, command: BibCommand) -> Result<()> {
     if !ids.is_empty() {
         scope.insert("ids".into(), json!(ids));
     }
-    let result = match ctx.call(
-        "library.bibliography.export",
-        json!({"format": args.format, "scope": scope}),
-    ) {
+    let params = json!({"format": args.format, "scope": scope});
+    // `exportText` writes nothing, so read-only clients may run it, in every format. The CLI
+    // writes the file itself. A Key from before it had that action answers `unknown_action`.
+    let result = match ctx
+        .call("library.bibliography.exportText", params.clone())
+        .or_else(|error| match error.code.as_str() {
+            "unknown_action" => ctx.call("library.bibliography.export", params.clone()),
+            _ => Err(error),
+        }) {
         Ok(result) => result,
-        // Read-only clients can't run export (it can write files); copy reads the same entries.
+        // An older Key, and a read-only client: export can write files, so it is refused;
+        // copy reads the same entries in its quick-copy formats.
         Err(error)
             if error.code == "scope_denied"
                 && ["bibtex", "biblatex", "ris", "csl-json"].contains(&args.format.as_str()) =>
@@ -1453,6 +1460,40 @@ mod tests {
             candidate,
             json!({"kind": "reference", "itemType": "article", "title": "Attention Is All You Need", "year": 2017, "abstract": "…", "authors": ["Ashish Vaswani"], "arxivId": "1706.03762", "doi": "10.48550/arXiv.1706.03762"})
         );
+    }
+
+    #[test]
+    fn builds_a_book_from_its_isbn_lookup() {
+        // What library.scholarly.lookup answers for an ISBN (Open Library).
+        let found = json!({"source": "openlibrary", "title": "Introduction to Algorithms: Third edition", "authors": ["Thomas H. Cormen"], "year": 2009, "landingUrl": "https://openlibrary.org/books/OL1M/x", "isbn": "9780262033848", "publisher": "MIT Press", "place": "Cambridge, Mass", "itemType": "book"});
+        let input = classify("ISBN 0-262-03384-4").unwrap();
+        assert_eq!(lookup_resource(&input), "ISBN 0262033844");
+        assert_eq!(
+            candidate_from_lookup(&input, &found),
+            json!({"kind": "reference", "itemType": "book", "title": "Introduction to Algorithms: Third edition", "year": 2009, "url": "https://openlibrary.org/books/OL1M/x", "publisher": "MIT Press", "place": "Cambridge, Mass", "authors": ["Thomas H. Cormen"], "isbn": "9780262033848"})
+        );
+    }
+
+    #[test]
+    fn reports_the_ids_files_and_web_pages_were_added_as() {
+        // library.import.files: one entry per file (key-desktop-host's import_file).
+        let files = json!([{"hash": "ab12", "id": "s7", "title": "Paper"}]);
+        assert_eq!(
+            file_record("paper.pdf", &files),
+            (json!({"input": "paper.pdf", "id": "s7", "title": "Paper", "state": "library", "existed": false}), vec!["s7".to_string()])
+        );
+        let again = json!([{"hash": "ab12", "id": "s7", "title": "Paper", "existing": true}]);
+        assert_eq!(file_record("paper.pdf", &again).0["existed"], json!(true));
+        // A media file answers without its hash.
+        let media = json!([{"id": "m1", "hash": null, "title": "Talk"}]);
+        assert_eq!(file_record("talk.mp4", &media).1, vec!["m1".to_string()]);
+        // library.source.importUrl: the source itself, its fields at the top level.
+        let page = json!({"id": "s8", "kind": "web", "title": "A page", "url": "https://example.org/a", "tags": [], "collections": []});
+        assert_eq!(
+            url_record("https://example.org/a", &page),
+            (json!({"input": "https://example.org/a", "id": "s8", "title": "A page", "state": "library", "existed": false}), vec!["s8".to_string()])
+        );
+        assert_eq!(url_record("https://example.org/a", &Value::Null).1, Vec::<String>::new());
     }
 
     #[test]

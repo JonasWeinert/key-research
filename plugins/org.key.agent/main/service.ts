@@ -4,7 +4,7 @@
 import { randomUUID } from "node:crypto";
 import type { AgentContext, AgentSession, AgentTranscriptEntry } from "./protocol";
 import type { AgentCore } from "./tools";
-import type { AgentAccess, AgentProviderId, AgentProviderStatus, AgentRuntime, AgentRuntimeEvent } from "./runtime";
+import type { AgentAccess, AgentCatalog, AgentProviderId, AgentProviderStatus, AgentRuntime, AgentRuntimeEvent } from "./runtime";
 
 /** What a thread is doing now: its turn runs, it waits on the user, or it is quiet. */
 export type AgentThreadStatus = "running" | "waiting" | "idle" | "failed";
@@ -37,7 +37,32 @@ export type AgentServiceEvent =
   | { type: "approval.rule"; sessionId: string; rule: string; label: string };
 export type AgentBroadcast = (event: { threadId: string; event: AgentRuntimeEvent | AgentServiceEvent }) => void;
 
-const RECORDED = new Set(["session.ready", "message.completed", "tool.started", "tool.completed", "diff", "approval.requested", "approval.resolved", "turn.completed", "session.exited", "key.call", "approval.rule"]);
+const RECORDED = new Set(["session.ready", "turn.started", "message.completed", "tool.started", "tool.completed", "diff", "file.snapshot", "session.catalog", "approval.requested", "approval.resolved", "turn.completed", "session.exited", "key.call", "approval.rule"]);
+
+/** The entries a thread shows: each `rewind` entry drops what came from its user message on. */
+export function visibleEntries(entries: AgentTranscriptEntry[]): AgentTranscriptEntry[] {
+  const visible: AgentTranscriptEntry[] = [];
+  for (const entry of entries) {
+    if (entry.type !== "rewind") { visible.push(entry); continue; }
+    let users = 0;
+    const cut = visible.findIndex((e) => e.type === "user" && users++ === Number(entry.index));
+    if (cut >= 0) visible.splice(cut);
+  }
+  return visible;
+}
+
+/** Where edit-and-resend of the `index`-th message rewinds the provider to: the turn that
+ *  message started, and the provider's marker for the end of the turn before it. */
+export function rewindPoint(entries: AgentTranscriptEntry[], index: number) {
+  const visible = visibleEntries(entries);
+  let users = 0;
+  const at = visible.findIndex((e) => e.type === "user" && users++ === index);
+  if (at < 0) throw new Error("That message is not in this thread");
+  const started = visible.slice(at).find((e) => e.type === "turn.started");
+  const before = visible.slice(0, at).findLast((e) => e.type === "turn.completed");
+  const checkpoint = typeof before?.checkpoint === "string" ? before.checkpoint : null;
+  return { beforeTurnId: typeof started?.turnId === "string" ? started.turnId : null, checkpoint };
+}
 
 /** The rule "allow for this thread" records: edits, one program, or one tool. Destructive
  *  actions never get one. */
@@ -64,6 +89,10 @@ export class AgentService {
   /** A note the user wrote when declining, sent to the agent once its turn ends. */
   private readonly notes = new Map<string, string[]>();
   private readonly turns = new Set<string>();
+  /** A rewind the next start of a thread's agent applies (edit and resend). */
+  private readonly rewinds = new Map<string, { beforeTurnId: string; checkpoint: string | null }>();
+  /** The providers' own model and command lists, asked of their CLIs, for a few minutes. */
+  private readonly catalogs = new Map<string, { at: number; catalog: Promise<AgentCatalog> }>();
   private readonly failed = new Set<string>();
   /** Opens Key's tools for a session; set by org.key.agent once org.key.api is there. */
   openTools?: AgentToolsOpener;
@@ -78,6 +107,17 @@ export class AgentService {
 
   providers(): Promise<AgentProviderStatus[]> {
     return this.runtime.invoke("providers.detect", {});
+  }
+
+  /** The models and slash commands the provider's own tool offers (a short-lived cache). */
+  catalog(provider: AgentProviderId, cwd: string, command?: string[]): Promise<AgentCatalog> {
+    const key = JSON.stringify([provider, command ?? null]);
+    const cached = this.catalogs.get(key);
+    if (cached && this.now() - cached.at < 10 * 60_000) return cached.catalog;
+    const catalog = this.runtime.invoke("providers.catalog", { provider, cwd, ...(command ? { command } : {}) });
+    this.catalogs.set(key, { at: this.now(), catalog });
+    catalog.catch(() => this.catalogs.delete(key));
+    return catalog;
   }
 
   async threads(): Promise<AgentThreadSummary[]> {
@@ -141,6 +181,7 @@ export class AgentService {
     this.failed.delete(id);
     this.rules.delete(id);
     this.notes.delete(id);
+    this.rewinds.delete(id);
     await this.core.invoke("sessions.delete", { sessionId: id });
     this.changed(id);
     return { deleted: true };
@@ -221,12 +262,12 @@ export class AgentService {
   }
 
   /** `note`: the service sends it (a declined call's note), so the windows are told of it. */
-  async send(id: string, text: string, options: { note?: boolean } = {}): Promise<{ turnId: string }> {
+  async send(id: string, text: string, options: { note?: boolean; edited?: boolean } = {}): Promise<{ turnId: string }> {
     const message = text.trim();
     if (!message) throw new Error("Write a message first");
     await this.ensureStarted(id);
     await this.append(id, [{ type: "user", text: message, ...(options.note ? { note: true } : {}) }]);
-    if (options.note) this.broadcast({ threadId: id, event: { type: "user", sessionId: id, text: message, note: true } as unknown as AgentRuntimeEvent });
+    if (options.note || options.edited) this.broadcast({ threadId: id, event: { type: "user", sessionId: id, text: message, ...(options.note ? { note: true } : { edited: true }) } as unknown as AgentRuntimeEvent });
     this.turns.add(id);
     this.failed.delete(id);
     this.changed(id);
@@ -237,6 +278,45 @@ export class AgentService {
       this.changed(id);
       throw error;
     }
+  }
+
+  /** Edit and resend: the thread, and the provider's own conversation, go back to before the
+   *  `index`-th message; the edited text is sent in its place. */
+  async edit(id: string, index: number, text: string): Promise<{ turnId: string }> {
+    const message = text.trim();
+    if (!message) throw new Error("Write a message first");
+    if (this.turns.has(id)) throw new Error("Wait for the agent to finish, or stop it, before editing");
+    const { entries } = await this.thread(id);
+    const setup = entries.find((entry) => entry.type === "thread");
+    if (setup?.provider === "acp") throw new Error("This agent can't rewind its conversation");
+    const point = rewindPoint(entries, index);
+    const ready = entries.findLast((entry) => entry.type === "session.ready");
+    if (this.live.has(id)) await this.stop(id).catch(() => undefined);
+    // Only a conversation the provider has seen needs rewinding.
+    if (point.beforeTurnId && typeof ready?.nativeId === "string") this.rewinds.set(id, { beforeTurnId: point.beforeTurnId, checkpoint: point.checkpoint });
+    await this.append(id, [{ type: "rewind", index }]);
+    this.broadcast({ threadId: id, event: { type: "rewind", sessionId: id, index } as unknown as AgentRuntimeEvent });
+    try {
+      return await this.send(id, message, { edited: true });
+    } finally {
+      this.rewinds.delete(id);
+    }
+  }
+
+  /** Puts one file back as it was before the agent's change. */
+  async revertFile(id: string, snapshot: string) {
+    const result = await this.core.invoke("files.revert", { sessionId: id, snapshot });
+    await this.append(id, [{ type: "file.reverted", snapshot, path: result.path }]);
+    this.broadcast({ threadId: id, event: { type: "file.reverted", sessionId: id, snapshot, path: result.path } as unknown as AgentRuntimeEvent });
+    return result;
+  }
+
+  /** Withdraws an "allow for this thread" rule: the agent asks again. */
+  async revokeRule(id: string, rule: string) {
+    this.rules.get(id)?.delete(rule);
+    await this.append(id, [{ type: "approval.rule.revoked", rule }]);
+    this.broadcast({ threadId: id, event: { type: "approval.rule.revoked", sessionId: id, rule } as unknown as AgentRuntimeEvent });
+    return { revoked: true };
   }
 
   interrupt(id: string) {
@@ -349,8 +429,16 @@ export class AgentService {
       if (!first) throw new Error("This thread has no agent");
       // Later model and permission choices override the thread's first ones.
       const setup = entries.filter((entry) => entry.type === "settings").reduce<AgentTranscriptEntry>((all, entry) => ({ ...all, ...entry, type: "thread" }), first);
-      this.rules.set(id, new Set(entries.filter((entry) => entry.type === "approval.rule").map((entry) => String(entry.rule))));
+      const rules = new Set<string>();
+      for (const entry of entries) {
+        if (entry.type === "approval.rule") rules.add(String(entry.rule));
+        if (entry.type === "approval.rule.revoked") rules.delete(String(entry.rule));
+      }
+      this.rules.set(id, rules);
       const ready = entries.findLast((entry) => entry.type === "session.ready");
+      const rewind = this.rewinds.get(id);
+      // The files' contents before the agent writes them go beside the thread, for a revert.
+      const snapshots = await this.core.invoke("snapshots.directory", { sessionId: id }).then((r) => r.directory, () => null);
       // Key's tools: the session's own API caller, served to the agent over MCP.
       const tools = this.openTools ? await this.openTools(id, session.grant.workspaceId, session.title, typeof setup.cwd === "string" ? setup.cwd : null).catch(() => null) : null;
       if (tools) this.tools.set(id, tools);
@@ -363,6 +451,8 @@ export class AgentService {
         ...(typeof setup.model === "string" ? { model: setup.model } : {}),
         ...(Array.isArray(setup.command) ? { command: setup.command as string[] } : {}),
         ...(typeof ready?.nativeId === "string" ? { resume: ready.nativeId } : {}),
+        ...(rewind && typeof ready?.nativeId === "string" ? { rewind } : {}),
+        ...(snapshots ? { snapshots } : {}),
         ...(tools ? { mcp: [{ name: "key", ...tools.mcp }] } : {}),
       }).catch(async (error) => { await this.closeTools(id); throw error; });
       this.live.add(id);

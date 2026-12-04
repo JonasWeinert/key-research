@@ -237,7 +237,7 @@
   gap: 8px;
 }
 .kx-reading-button {
-  height: 28px;
+  height: var(--kx-control-h);
   padding: 0 12px;
   border: 0;
   border-radius: var(--kx-radius-sm);
@@ -414,7 +414,7 @@
 :root {
   --kx-reading-flash: rgb(255 185 60 / 0.3);
   --kx-reading-passage: rgb(255 185 60 / 0.48);
-  --kx-reading-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --kx-reading-mono: var(--kx-font-mono);
 }
 ::highlight(kx-reading-passage) {
   background-color: var(--kx-reading-passage);

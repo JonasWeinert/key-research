@@ -57,6 +57,7 @@ fn metadata_actions() -> Vec<(&'static str, Value)> {
         ("library.scholarly.lookup", json!({"workspaceId": "w1", "resource": "10.1/x"})),
         ("metadata.lookups.run", json!({"workspaceId": "w1"})),
         ("metadata.retraction.recheck", json!({"workspaceId": "w1"})),
+        ("metadata.icons.sweep", json!({"workspaceId": "w1"})),
     ]
 }
 
@@ -67,7 +68,7 @@ fn the_kernel_refuses_metadata_actions_while_it_is_off() {
     assert_eq!(decide(&mut k, "metadata.retraction.list", w.clone()), (Some(Route::Desktop), Some("org.key.metadata".into()), "allow".into()));
     // The lookups and the retraction recheck are the kernel scheduler's jobs: shown in the
     // activity monitor, paused there, run now when the plugin asks.
-    assert_eq!(jobs(&k), ["lookups", "retractions"]);
+    assert_eq!(jobs(&k), ["icons", "lookups", "retractions"]);
     assert_eq!(k.run_job_now("org.key.metadata", "lookups"), Ok(true));
 
     k.disable("org.key.metadata").unwrap();
@@ -88,7 +89,7 @@ fn the_kernel_refuses_metadata_actions_while_it_is_off() {
     for (action, params) in metadata_actions() {
         assert_ne!(decide(&mut k, action, params).2, "plugin_disabled", "{action}");
     }
-    assert_eq!(jobs(&k), ["lookups", "retractions"]);
+    assert_eq!(jobs(&k), ["icons", "lookups", "retractions"]);
 }
 
 #[test]

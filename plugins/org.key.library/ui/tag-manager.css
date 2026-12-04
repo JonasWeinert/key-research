@@ -17,7 +17,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  height: 56px;
+  height: var(--kx-row-h-library);
   padding: 0 52px 0 20px;
   border-bottom: 1px solid var(--kx-line);
 }
@@ -139,14 +139,14 @@
   position: absolute;
   left: 0;
   right: 0;
-  height: 28px;
+  height: var(--kx-row-h);
 }
 .kx-tm-row {
   position: relative;
   display: flex;
   align-items: center;
   gap: 6px;
-  height: 26px;
+  height: calc(var(--kx-row-h) - 2px);
   margin: 0;
   padding-right: 12px;
   border-radius: 0;

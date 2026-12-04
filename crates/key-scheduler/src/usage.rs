@@ -90,6 +90,17 @@ pub enum Overrun {
 }
 
 impl Scheduler {
+    /// A host waited its patience for a permit for `plugin` and ran the work anyway (a kernel
+    /// that does not answer must not stall a host's loops). The monitor shows it.
+    pub fn record_permit_fallback(&mut self, plugin: &str, now: Ms) -> Result<(), Error> {
+        let account = self.account_mut(plugin)?;
+        account.permit_fallbacks.push_back(now);
+        while account.permit_fallbacks.front().is_some_and(|at| now.saturating_sub(*at) > 3_600_000) || account.permit_fallbacks.len() > 64 {
+            account.permit_fallbacks.pop_front();
+        }
+        Ok(())
+    }
+
     /// Books usage to a plugin (a finished task, network bytes from `net`, tokens from an AI call).
     pub fn record(&mut self, plugin: &str, usage: Usage, now: Ms) -> Result<(), Error> {
         let account = self.account_mut(plugin)?;

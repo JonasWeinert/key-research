@@ -17,3 +17,10 @@ test('drafts retain explicit metadata edits, authors, notes, tags and PDF choice
  assert.throws(()=>K.saveDraft({note:'x'.repeat(10001)}),/Invalid/);
  assert.deepEqual(K.creatorNames({creators:[{creator:{family:'Doe',given:'Jane'}}]}),['Jane Doe']);
 });
+test('drafts carry a section, a version and editors kept apart from the authors',()=>{
+ const draft=K.saveDraft({patch:{section:'Opinion',version:'2.1'},editors:['Ann Smith','Ann Smith']});
+ assert.deepEqual(draft.patch,{section:'Opinion',version:'2.1'});assert.deepEqual(draft.editors,['Ann Smith']);assert.equal('authors'in draft,false);
+ assert.throws(()=>K.saveDraft({editors:Array(201).fill('x')}),/Invalid/);
+ const candidate={creators:[{family:'Doe',given:'Jane'},{family:'Smith',given:'Ann',role:'editor'}]};
+ assert.deepEqual(K.creatorNames(candidate),['Jane Doe']);assert.deepEqual(K.creatorNames(candidate,'editor'),['Ann Smith']);
+});

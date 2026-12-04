@@ -14,7 +14,7 @@
   --key-ui-control: 40px;
   --key-ui-field: 44px;
   --key-ui-font: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
-  --key-ui-mono: "Geist Mono Variable", ui-monospace, monospace;
+  --key-ui-mono: var(--kx-font-mono);
   --key-ui-bg: oklch(99% 0 0);
   --key-ui-surface: oklch(97% 0 0);
   --key-ui-text: oklch(15% 0 0);
@@ -674,7 +674,7 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 28px;
+  height: var(--kx-row-h);
   padding: 0 10px;
   border: 0;
   border-radius: var(--kx-radius-sm, 6px);
@@ -697,7 +697,7 @@
   display: none;
 }
 .kui-otabs[data-size="small"] .kui-otabs-more {
-  height: 24px;
+  height: var(--kx-row-h-compact);
   padding: 0 8px;
   font-size: var(--kx-font-size-caption, 11px);
 }

@@ -4,6 +4,6 @@
 .key-citation-link h2 { font-size:var(--kx-font-size-title3); margin:0 0 8px; }
 .key-citation-link h3 { font-size:var(--kx-font-size-title3); margin:0 0 8px; overflow-wrap:anywhere; }
 .key-citation-link p { font-size:var(--kx-font-size-body); color:var(--kx-text-2); line-height:1.5; margin:0 0 8px; }
-.key-citation-link .key-citation-identifier { font-family:ui-monospace,monospace; overflow-wrap:anywhere; }
+.key-citation-link .key-citation-identifier { font-family:var(--kx-font-mono); overflow-wrap:anywhere; }
 .key-citation-link footer { display:flex; justify-content:flex-end; gap:8px; padding:16px 24px; border-top:1px solid var(--kx-line); }
 .key-citation-link [role="alert"] { color:var(--kx-red); }

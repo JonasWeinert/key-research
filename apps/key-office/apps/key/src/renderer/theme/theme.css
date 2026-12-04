@@ -178,3 +178,59 @@
 :root[data-kx-slots~="palette.background"] .kx-palette {
   background: var(--kx-slot-palette-background, var(--kx-bg-raised));
 }
+
+/* ── Toolbars: the kit's toolbar and overflow toolbar, and the shell's own ── */
+:root[data-kx-slots~="toolbar.background"] :is(.kui-toolbar, .kui-ovf, .kx-workspace-toolbar, .kx-activity-toolbar) {
+  background: var(--kx-slot-toolbar-background, transparent);
+}
+:root[data-kx-slots~="toolbar.foreground"] :is(.kui-toolbar, .kui-ovf, .kx-workspace-toolbar, .kx-activity-toolbar) {
+  color: var(--kx-slot-toolbar-foreground, var(--kx-text));
+}
+:root[data-kx-slots~="toolbar.border"] :is(.kui-toolbar, .kx-workspace-toolbar, .kx-activity-toolbar) {
+  box-shadow: inset 0 -1px 0 var(--kx-slot-toolbar-border, var(--kx-line));
+}
+
+/* ── Popovers: panels anchored to a control (menus have their own slot) ── */
+:root[data-kx-slots~="popover.background"] :is(.kx-columns-popover, .kx-tag-popover, .kx-explain-popover, .kx-page-popover, .kx-entity-popover, .kx-status-popover, .kx-sort-popover) {
+  background: var(--kx-slot-popover-background, var(--kx-bg-raised));
+}
+:root[data-kx-slots~="popover.foreground"] :is(.kx-columns-popover, .kx-tag-popover, .kx-explain-popover, .kx-page-popover, .kx-entity-popover, .kx-status-popover, .kx-sort-popover) {
+  color: var(--kx-slot-popover-foreground, var(--kx-text));
+}
+:root[data-kx-slots~="popover.border"] :is(.kx-columns-popover, .kx-tag-popover, .kx-explain-popover, .kx-page-popover, .kx-entity-popover, .kx-status-popover, .kx-sort-popover) {
+  border-color: var(--kx-slot-popover-border, var(--kx-line));
+}
+:root[data-kx-slots~="popover.radius"] :is(.kx-columns-popover, .kx-tag-popover, .kx-explain-popover, .kx-page-popover, .kx-entity-popover, .kx-status-popover, .kx-sort-popover) {
+  border-radius: var(--kx-slot-popover-radius, var(--kx-radius-md));
+}
+:root[data-kx-slots~="popover.shadow"] :is(.kx-columns-popover, .kx-tag-popover, .kx-explain-popover, .kx-page-popover, .kx-entity-popover, .kx-status-popover, .kx-sort-popover) {
+  box-shadow: var(--kx-slot-popover-shadow, var(--kx-shadow-pop));
+}
+
+/* ── Badges: the kit's neutral badge (toned badges keep their tone, kind badges their kind) ── */
+:root[data-kx-slots~="badge.background"] .kui-badge:not([data-tone]) {
+  background: var(--kx-slot-badge-background, var(--kx-fill));
+}
+:root[data-kx-slots~="badge.foreground"] .kui-badge:not([data-tone]) {
+  color: var(--kx-slot-badge-foreground, var(--kx-text-2));
+}
+:root[data-kx-slots~="badge.border"] .kui-badge:not([data-tone]) {
+  border-color: var(--kx-slot-badge-border, var(--kx-line));
+}
+:root[data-kx-slots~="badge.radius"] .kui-badge {
+  border-radius: var(--kx-slot-badge-radius, var(--kx-radius-xs));
+}
+
+/* ── The PDF reader: the area around the pages (never the pages) and its toolbar ── */
+:root[data-kx-slots~="reader.canvas.background"] :is(.pdfjs-scroll, .viewer-host) {
+  background: var(--kx-slot-reader-canvas-background, var(--kx-bg-sunken));
+}
+:root[data-kx-slots~="reader.toolbar.background"] .key-pdf-toolbar {
+  background: var(--kx-slot-reader-toolbar-background, var(--kx-bg));
+}
+:root[data-kx-slots~="reader.toolbar.foreground"] .key-pdf-toolbar {
+  color: var(--kx-slot-reader-toolbar-foreground, var(--kx-text));
+}
+:root[data-kx-slots~="reader.toolbar.border"] .key-pdf-toolbar {
+  box-shadow: inset 0 -1px 0 var(--kx-slot-reader-toolbar-border, var(--kx-line));
+}

@@ -4,7 +4,7 @@ import { memo, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from
 import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { AgentIcon } from "./AgentIcon";
 import { CopyButton } from "./markdown";
-import { commandRuns, duration, type Conversation, type Diff, type ToolItem } from "./model";
+import { commandRuns, duration, type Conversation, type Diff, type Snapshot, type ToolItem } from "./model";
 
 type Line = { kind: "add" | "del" | "ctx" | "hunk"; text: string; old: number | null; new: number | null; words?: ReactNode };
 
@@ -89,7 +89,23 @@ export const DiffBody = memo(function DiffBody({ diff, limit }: { diff: Diff; li
   );
 });
 
-function DiffFile({ diff }: { diff: Diff }) {
+/** Revert, for a change whose file Key kept a copy of. The first press asks; the second puts
+ *  the file back as it was before this change (a file the agent created is removed). */
+function RevertButton({ snapshot, onRevert }: { snapshot: Snapshot; onRevert: (snapshot: string) => void }) {
+  const [asking, setAsking] = useState(false);
+  if (snapshot.reverted) return <span className="kx-agent-diff-dir">Reverted</span>;
+  const what = snapshot.existed ? "Put this file back as it was before this change" : "Remove this file the agent created";
+  return asking ? (
+    <button type="button" className="kx-agent-button is-small" title={what} autoFocus onBlur={() => setAsking(false)}
+      onClick={() => { setAsking(false); onRevert(snapshot.snapshot); }}>{snapshot.existed ? "Revert file?" : "Remove file?"}</button>
+  ) : (
+    <button type="button" className="kx-agent-icon is-small" aria-label="Revert file" title={what} onClick={() => setAsking(true)}>
+      <Icon name="retry" size={14} />
+    </button>
+  );
+}
+
+function DiffFile({ diff, snapshot, onRevert }: { diff: Diff; snapshot?: Snapshot | null; onRevert?: (snapshot: string) => void }) {
   const [open, setOpen] = useState(true);
   const { added, removed } = useMemo(() => parsePatch(diff.patch), [diff.patch]);
   const name = diff.path.split("/").pop() ?? diff.path;
@@ -105,13 +121,14 @@ function DiffFile({ diff }: { diff: Diff }) {
         </button>
         <span className="kx-agent-diff-stat"><span className="is-add">+{added}</span><span className="is-del">−{removed}</span></span>
         <CopyButton text={diff.patch} label="Copy patch" />
+        {snapshot && onRevert && <RevertButton snapshot={snapshot} onRevert={onRevert} />}
       </header>
       {open && <DiffBody diff={diff} />}
     </section>
   );
 }
 
-export function DiffView({ diffs }: { diffs: Diff[] }) {
+export function DiffView({ diffs, snapshotOf, onRevert }: { diffs: Diff[]; snapshotOf?: (diff: Diff) => Snapshot | null; onRevert?: (snapshot: string) => void }) {
   if (!diffs.length) return <Empty icon="doc" title="No changes yet" text="Files the agent edits in this thread appear here as diffs." />;
   const total = diffs.reduce((sum, d) => { const p = parsePatch(d.patch); return { added: sum.added + p.added, removed: sum.removed + p.removed }; }, { added: 0, removed: 0 });
   return (
@@ -120,7 +137,7 @@ export function DiffView({ diffs }: { diffs: Diff[] }) {
         <span>{diffs.length === 1 ? "1 file changed" : `${diffs.length} files changed`}</span>
         <span className="kx-agent-diff-stat"><span className="is-add">+{total.added}</span><span className="is-del">−{total.removed}</span></span>
       </div>
-      {diffs.map((diff) => <DiffFile key={`${diff.itemId}:${diff.path}`} diff={diff} />)}
+      {diffs.map((diff) => <DiffFile key={`${diff.itemId}:${diff.path}`} diff={diff} snapshot={snapshotOf?.(diff)} onRevert={onRevert} />)}
     </div>
   );
 }

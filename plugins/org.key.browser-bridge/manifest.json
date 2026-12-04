@@ -32,7 +32,6 @@
         "title": "Browser bridge status",
         "description": "Whether Key listens for the extension, the paired browsers (connected, their extension's version, whether they download PDFs themselves) and the browsers on this Mac that could be paired.",
         "mutates": false,
-        "personOnly": true,
         "target": "main",
         "scope": "app",
         "params": {
@@ -73,7 +72,6 @@
         "title": "Show waiting tab",
         "description": "Bring the tab a PDF fetch waits in (a sign-in, a check) and its browser to the front.",
         "mutates": false,
-        "personOnly": true,
         "target": "main",
         "scope": "app",
         "params": {
@@ -110,6 +108,47 @@
           },
           "required": [
             "browser"
+          ]
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "browserBridge.pill.get",
+        "title": "Floating button settings",
+        "description": "The browser extension's floating button settings as Key mirrors them: on or off, the kinds of page it shows on, and the sites it always or never shows on.",
+        "mutates": false,
+        "personOnly": true,
+        "target": "main",
+        "scope": "app",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {}
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "browserBridge.pill.set",
+        "title": "Change floating button settings",
+        "description": "Change the browser extension's floating button settings (enabled, categories, allow and block site lists); every connected browser takes them.",
+        "mutates": true,
+        "personOnly": true,
+        "target": "main",
+        "scope": "app",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "settings": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "settings"
           ]
         },
         "result": {

@@ -716,7 +716,7 @@
   border-radius: 6px;
   background: var(--kx-bg-sunken);
   color: var(--kx-text);
-  font: 11.5px/1.45 ui-monospace, "SF Mono", Menlo, monospace;
+  font: var(--kx-font-size-caption)/1.45 var(--kx-font-mono);
   white-space: pre-wrap;
   word-break: break-word;
   user-select: text;
@@ -738,7 +738,7 @@
   border-radius: 6px;
   background: var(--kx-bg);
   color: var(--kx-text);
-  font: 11.5px/1.45 ui-monospace, "SF Mono", Menlo, monospace;
+  font: var(--kx-font-size-caption)/1.45 var(--kx-font-mono);
   resize: vertical;
   outline: none;
 }
@@ -1107,7 +1107,7 @@ li[data-state="failed"] .kx-db-progress-text {
 .kx-db-row-check {
   display: grid;
   place-items: center;
-  height: 34px;
+  height: var(--kx-row-h-table);
 }
 .kx-source-item[data-selected] > .kx-work-head {
   background: var(--kx-fill);
@@ -1264,7 +1264,7 @@ li[data-state="failed"] .kx-db-progress-text {
 }
 .kx-db-report-table code {
   color: var(--kx-text);
-  font: 11px/1.4 ui-monospace, "SF Mono", Menlo, monospace;
+  font: var(--kx-font-size-caption)/1.4 var(--kx-font-mono);
   word-break: break-word;
 }
 .kx-db-report > .key-property-body > .kx-db-muted {

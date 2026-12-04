@@ -19,7 +19,7 @@ async function main() {
   try {
     const runs = [];
     for (const theme of ['key', 'paper', 'high-contrast']) for (const scheme of ['light', 'dark']) for (const view of ['shell', 'settings']) runs.push({ theme, scheme, view, density: 'regular' });
-    for (const density of ['compact', 'comfortable']) runs.push({ theme: 'paper', scheme: 'light', view: 'shell', density });
+    for (const density of ['compact', 'comfortable']) for (const scheme of ['light', 'dark']) runs.push({ theme: 'paper', scheme, view: 'shell', density });
     for (const { theme, scheme, view, density } of runs) {
       const context = await browser.newContext({ viewport: { width: 1280, height: 760 }, deviceScaleFactor: 2, reducedMotion: 'reduce', colorScheme: scheme, locale: 'en-GB', timezoneId: 'UTC', serviceWorkers: 'block' });
       try {

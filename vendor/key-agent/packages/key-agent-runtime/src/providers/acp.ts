@@ -6,10 +6,15 @@ import * as AcpClient from "../../../effect-acp/src/client.ts";
 import { findExecutable, INSTALL } from "../discovery.ts";
 import { errorText, makeScope } from "../effect.ts";
 import { failureMessage, processStdio, startProcess } from "../process.ts";
+import { Snapshots } from "../snapshots.ts";
 import type {
   ApprovalDecision,
   ApprovalKind,
+  CatalogRequest,
+  CommandInfo,
   EmitEvent,
+  ModelInfo,
+  ProviderCatalog,
   ProviderDriver,
   ProviderSession,
   ProviderStatus,
@@ -39,6 +44,34 @@ function diffPatch(path: string, oldText: string | null | undefined, newText: st
   ].join("\n")}\n`;
 }
 
+/** The agent's model selector (a config option in the "model" category), as a model list. */
+export function acpModels(configOptions: unknown): { configId: string; models: ModelInfo[] } | null {
+  if (!Array.isArray(configOptions)) return null;
+  const option = configOptions.find((entry: Payload) => entry?.category === "model" && entry?.type === "select");
+  if (!option) return null;
+  const flat: Payload[] = (option.options ?? []).flatMap((entry: Payload) => (Array.isArray(entry?.options) ? entry.options : [entry]));
+  return {
+    configId: String(option.configId),
+    models: flat
+      .filter((entry) => typeof entry?.value === "string")
+      .map((entry) => ({
+        id: entry.value,
+        label: typeof entry.name === "string" && entry.name ? entry.name : entry.value,
+        description: typeof entry.description === "string" && entry.description ? entry.description : null,
+        isDefault: entry.value === option.currentValue,
+      })),
+  };
+}
+
+export const acpCommands = (commands: unknown): CommandInfo[] =>
+  (Array.isArray(commands) ? commands : [])
+    .filter((command: Payload) => typeof command?.name === "string" && command.name)
+    .map((command: Payload) => ({
+      name: String(command.name).replace(/^\//, ""),
+      description: typeof command.description === "string" && command.description ? command.description : null,
+      hint: typeof command.input?.hint === "string" && command.input.hint ? command.input.hint : null,
+    }));
+
 export function acpMcpServers(start: SessionStart) {
   return (start.mcp ?? []).map((endpoint) => ({
     type: "http",
@@ -55,14 +88,64 @@ export function acpDriver(): ProviderDriver {
     async detect(): Promise<ProviderStatus> {
       return { id: "acp", label: "ACP agent", available: true, path: null, version: null, install: INSTALL.acp, problem: null };
     },
+    async catalog(request: CatalogRequest): Promise<ProviderCatalog> {
+      const [command, ...args] = request.command ?? [];
+      if (!command) return { provider: "acp", models: [], commands: [], rewind: false };
+      const executable = command.includes("/") ? command : findExecutable(command);
+      if (!executable) throw new Error(`${command} is not installed`);
+      const agent = startProcess(executable, args, request.cwd);
+      const scope = makeScope();
+      try {
+        const acp = await scope.run(AcpClient.make(processStdio(agent) as never));
+        const run = <A>(effect: Effect.Effect<A, unknown, any>) =>
+          Promise.race([
+            scope.run(effect as Effect.Effect<A, unknown>),
+            agent.exited.then((exit): never => {
+              throw new Error(failureMessage(agent, exit) ?? "The agent stopped before it listed its models");
+            }),
+          ]);
+        let commands: CommandInfo[] = [];
+        let listed: () => void = () => {};
+        const arrived = new Promise<void>((resolve) => (listed = resolve));
+        await run(
+          acp.handleSessionUpdate((notification: Payload) =>
+            Effect.sync(() => {
+              if (notification.update?.sessionUpdate !== "available_commands_update") return;
+              commands = acpCommands(notification.update.availableCommands);
+              listed();
+            }),
+          ),
+        );
+        await run(acp.agent.initialize({ protocolVersion: 2, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false }, clientInfo: { name: "key-agent", title: "Key", version: RUNTIME_VERSION } } as never));
+        const created = await run<Payload>(acp.agent.createSession({ cwd: request.cwd, mcpServers: [] } as never));
+        // Agents announce their commands just after the session opens, if at all.
+        await Promise.race([arrived, new Promise((resolve) => setTimeout(resolve, 1500))]);
+        return { provider: "acp", models: acpModels(created.configOptions)?.models ?? [], commands, rewind: false };
+      } catch (error) {
+        throw new Error(failureMessage(agent, null) ?? errorText(error));
+      } finally {
+        await agent.stop();
+        await scope.close();
+      }
+    },
     async start(start: SessionStart, emit: EmitEvent): Promise<ProviderSession> {
       const [command, ...args] = start.command ?? [];
       if (!command) throw new Error("Choose the command that starts the ACP agent");
+      // ACP has no way to end a conversation at an earlier turn.
+      if (start.rewind) throw new Error("This agent can't rewind its conversation");
       const executable = command.includes("/") ? command : findExecutable(command);
       if (!executable) throw new Error(`${command} is not installed`);
       const agent = startProcess(executable, args, start.cwd);
       const scope = makeScope();
       const { sessionId } = start;
+      const snapshots = new Snapshots(start.snapshots, sessionId, start.cwd, emit);
+      let models: ModelInfo[] | null = null;
+      const keepDiffs = (toolCallId: string, content: unknown) => {
+        for (const part of Array.isArray(content) ? content : []) {
+          // The agent reports each file's text before its change: that is the copy to keep.
+          if (part?.type === "diff" && typeof part.path === "string") snapshots.take(toolCallId, part.path, part.oldText ?? null);
+        }
+      };
       const approvals = new Map<string, (decision: ApprovalDecision) => void>();
       let nativeId = "";
       let turn: { id: string; cancelled: boolean } | null = null;
@@ -79,8 +162,13 @@ export function acpDriver(): ProviderDriver {
       await run(
         acp.handleSessionUpdate((notification: Payload) =>
           Effect.sync(() => {
-            if (notification.sessionId !== nativeId || !turn) return;
+            if (notification.sessionId !== nativeId) return;
             const update = notification.update ?? {};
+            if (update.sessionUpdate === "available_commands_update") {
+              emit({ type: "session.catalog", sessionId, models, commands: acpCommands(update.availableCommands) });
+              return;
+            }
+            if (!turn) return;
             const turnId = turn.id;
             switch (update.sessionUpdate) {
               case "agent_message_chunk":
@@ -97,6 +185,7 @@ export function acpDriver(): ProviderDriver {
                 return;
               }
               case "tool_call": {
+                keepDiffs(update.toolCallId, update.content);
                 emit({ type: "tool.started", sessionId, turnId, itemId: update.toolCallId, kind: kindOf(update.kind), title: update.title ?? "Tool", detail: contentText(update.content) });
                 for (const part of update.content ?? []) {
                   if (part?.type === "diff") emit({ type: "diff", sessionId, itemId: update.toolCallId, path: part.path, patch: diffPatch(part.path, part.oldText, part.newText) });
@@ -104,6 +193,7 @@ export function acpDriver(): ProviderDriver {
                 return;
               }
               case "tool_call_update": {
+                keepDiffs(update.toolCallId, update.content);
                 for (const part of update.content ?? []) {
                   if (part?.type === "diff") emit({ type: "diff", sessionId, itemId: update.toolCallId, path: part.path, patch: diffPatch(part.path, part.oldText, part.newText) });
                 }
@@ -162,8 +252,15 @@ export function acpDriver(): ProviderDriver {
         } else {
           const created = await run<Payload>(acp.agent.createSession({ cwd: start.cwd, mcpServers } as never));
           nativeId = created.sessionId;
+          const selector = acpModels(created.configOptions);
+          models = selector?.models ?? null;
+          // The model the user chose in Key, when the agent offers a model selector.
+          if (selector && start.model && start.model !== selector.models.find((m) => m.isDefault)?.id && selector.models.some((m) => m.id === start.model)) {
+            await run(acp.agent.setSessionConfigOption({ sessionId: nativeId, configId: selector.configId, value: start.model } as never));
+          }
         }
         emit({ type: "session.ready", sessionId, provider: "acp", nativeId, model: start.model ?? null });
+        if (models) emit({ type: "session.catalog", sessionId, models, commands: [] });
       } catch (error) {
         ended = true;
         await agent.stop();

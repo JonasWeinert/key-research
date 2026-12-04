@@ -56,6 +56,7 @@ import { DEFAULT_SORTS, SOURCE_GROUPS, SOURCE_SORTS, SourceCard, groupLabel, leg
 import SelectionPanel from "./SelectionPanel";
 import { DuplicatesView, SourceMergeSheet } from "./DuplicatesView";
 import MetadataUpdateSheet from "./MetadataUpdateSheet";
+import { CleanupSheet } from "./CleanupSheet";
 import { retractionOf, stepJournal, useHygiene } from "./library-hygiene";
 import "../../../apps/key-office/apps/key/src/renderer/reference-library.css";
 import { citationsCopy, citationsExport, useCitationsExport } from "../../../apps/key-office/apps/key/src/renderer/contributions/citations";
@@ -74,7 +75,6 @@ import { flushSync } from "react-dom";
 
 const PAGE = 300;
 const groupKey = (source: Source) => JSON.stringify(source.groupValue ?? null);
-const ROW = 58;
 const SCOPES: [string, string][] = [
   ["all", "All"],
   ["starred", "Starred"],
@@ -186,6 +186,23 @@ export default function ReferenceLibrary({
   // Library hygiene: "Update metadata…" and the merge review for a selection.
   const [metadataIds, setMetadataIds] = useState<string[]>();
   const [mergeIds, setMergeIds] = useState<string[]>();
+  /** "Clean up fields…": for these sources, or the whole library. */
+  const [cleanup, setCleanup] = useState<string[] | "all">();
+  useEffect(
+    () =>
+      registerSelectionAction("org.key.library", {
+        id: "library.cleanup",
+        label: "Clean up fields…",
+        icon: "checklist",
+        group: "metadata",
+        kinds: ["library"],
+        title: "Fix volumes, issues, pages, DOIs and titles in the wrong shape",
+        run: ({ workspaceId: ws, sourceIds }) => {
+          if (ws === workspaceId && sourceIds.length) setCleanup(sourceIds);
+        },
+      }),
+    [workspaceId],
+  );
   const hygiene = useHygiene(invoke, workspaceId, active, refreshKey);
   // Layout, columns and sorting are remembered per workspace library.
   const [viewState, setViewState] = useDatabaseViewState(`library:${workspaceId}`, {
@@ -947,7 +964,7 @@ export default function ReferenceLibrary({
           <SearchResults search={search} focusId={focusId} selected={selected} handlers={resultHandlers}
           />
         ) : scope === "duplicates" ? (
-          <DuplicatesView invoke={invoke} workspaceId={workspaceId} onChanged={() => void load(0)} onToast={(text) => setToast({ text })} />
+          <DuplicatesView invoke={invoke} workspaceId={workspaceId} onChanged={() => void load(0)} onToast={(text) => setToast({ text })} onCleanup={() => setCleanup("all")} />
         ) : (
           <DatabaseView
             rowAttrs={(source: Source) => itemAttrs({ kind: "source", id: source.id, title: source.title || "Untitled" })}
@@ -1136,6 +1153,18 @@ export default function ReferenceLibrary({
           onClose={() => setMetadataIds(undefined)}
           onDone={(text) => {
             setMetadataIds(undefined);
+            setToast({ text });
+            void load(0);
+          }}
+        />
+      )}
+      {cleanup && (
+        <CleanupSheet
+          workspaceId={workspaceId}
+          ids={cleanup === "all" ? undefined : cleanup}
+          onClose={() => setCleanup(undefined)}
+          onDone={(text) => {
+            setCleanup(undefined);
             setToast({ text });
             void load(0);
           }}

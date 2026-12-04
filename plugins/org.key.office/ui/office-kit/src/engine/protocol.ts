@@ -44,6 +44,8 @@ export interface Caret {
   y2?: number;
   /** The colour of text typed there (`#RRGGBB`, document colour), so the caret shows on dark slides. */
   color?: string;
+  /** Width of the character after the caret on its line, points (Vim's block caret covers it). */
+  next?: number;
 }
 
 export interface SelectionGeometry {

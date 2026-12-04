@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Editor } from "@tiptap/core";
 import { TextSelection } from "@tiptap/pm/state";
 import { buildSchemaExtensions } from "../../../../../../../plugins/org.key.notes/ui/note-editor/schema";
@@ -129,6 +129,38 @@ describe("notes Vim adapter", () => {
     press("<Esc>");
     expect(vimStatus()?.mode).toBe("normal");
     expect(editor.state.selection.empty).toBe(true);
+  });
+
+  it("undoes a change and what was typed after it as one step, as Vim does", () => {
+    // Seconds apart, so prosemirror-history's time grouping can't be what joins them.
+    let now = 1_000_000;
+    const clock = vi.spyOn(Date, "now").mockImplementation(() => (now += 5000));
+    try {
+      make("<p>one two</p><p>three</p>");
+      caretAt("one");
+      press("cw");
+      type("ONE");
+      press("<CR>");
+      type("x");
+      press("<Esc>");
+      expect(texts()).toEqual(["ONE", "x two", "three"]);
+      press("u");
+      expect(texts()).toEqual(["one two", "three"]);
+      press("<C-r>");
+      expect(texts()).toEqual(["ONE", "x two", "three"]);
+      // A caret moved in insert mode ends the step: what is typed after it is its own.
+      caretAt("three");
+      press("cw");
+      type("a");
+      editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 1)));
+      type("b");
+      press("<Esc>");
+      expect(texts()[0]).toBe("bONE");
+      press("u");
+      expect(texts()).toEqual(["ONE", "x two", "a"]);
+      press("u");
+      expect(texts()).toEqual(["ONE", "x two", "three"]);
+    } finally { clock.mockRestore(); }
   });
 
   it("leaves insert mode alone (typing, Enter) and repeats the change with .", () => {

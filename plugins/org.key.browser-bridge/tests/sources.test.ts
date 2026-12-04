@@ -41,7 +41,8 @@ describe("browser source plumbing", () => {
     expect(invoke).toHaveBeenCalledWith("store_import_files", { paths: ["/tmp/Article.pdf"] }, "w");
   });
   it("uses the DOCX search operation, Rust formatting, keys and A3 links", async () => {
-    const invoke = vi.fn(async () => { throw Error("No host command expected"); });
+    // The query is read by the store's parser; plain text has no typed filters.
+    const invoke = vi.fn(async (command: string) => { if (command === "store_parse_query") return []; throw Error("No host command expected"); });
     const action = vi.fn(async (name: string, args: Record<string, unknown>) => name === "library.cite.render" ? { citations: [{ text: "(Doe, 2024)" }], missing: [] } : name === "library.cite.links" ? ["https://cite.test/r/doi%3A10.1%2Fx?k=s&w=w"] : name === "library.citationKey.get" ? { key: "doe2024" } : name === "library.bibliography.copy" ? "@article{doe2024}"
       : name === "library.find" ? { titles: [{ id: "s" }], text: [{ id: "s", snippet: "again" }, { id: "t", snippet: "…the <b>Doe</b> effect…" }], meaning: [{ id: "u" }] } : { items: (args.ids as string[] ?? ["n"]).map(id => ({ id, title: id })) });
     const api = browserExtensionApi({ invoke: invoke as any, action: action as any, workspace, changed() {} });
@@ -54,7 +55,51 @@ describe("browser source plumbing", () => {
     expect(action).toHaveBeenCalledWith("library.cite.links", { workspaceId: "w", citations: [{ items: [{ id: "s" }] }] });
     expect(action).toHaveBeenCalledWith("library.bibliography.copy", { workspaceId: "w", ids: ["s"], format: "bibtex" });
     expect(action).toHaveBeenCalledWith("library.citationKey.get", { workspaceId: "w", id: "s" });
-    expect(invoke).not.toHaveBeenCalled();
+    expect(invoke.mock.calls.map(c => c[0])).toEqual(["store_parse_query"]);
+  });
+  it("applies filters typed as in the library's search field and searches the rest as text", async () => {
+    const tag = { field: "tag", op: "is", value: "thesis", label: "thesis", scope: "Tag" };
+    const years = { field: "year", op: "between", value: "2015..2020", label: "2015–2020", valueType: "number", negate: true };
+    const parse = vi.fn(async (_c: string, args: Record<string, unknown>) => String(args.text).startsWith("tag:")
+      ? [{ id: "fields", filters: [tag, years], rest: String(args.text).includes("malaria") ? "malaria" : "", explain: "Only sources: Tag thesis, 2015–2020" }]
+      // A year alone is only offered by the search field, never applied.
+      : [{ id: "years", filters: [{ field: "year", op: "is", value: "2020", label: "2020" }], rest: "" }]);
+    const action = vi.fn(async (name: string, args: Record<string, unknown>) => name === "library.find" ? { titles: [{ id: "s" }], text: [], meaning: [] } : { items: ((args.ids as string[]) ?? ["recent"]).map(id => ({ id })) });
+    const api = browserExtensionApi({ invoke: parse as any, action: action as any, workspace, changed() {} });
+    const stored = [{ field: "tag", op: "is", value: "thesis" }, { field: "year", op: "between", value: "2015..2020", valueType: "number", negate: true }];
+    expect(await api.search("tag:thesis -year:2015..2020 malaria", "w")).toMatchObject({ items: [{ id: "s" }], filters: "Only sources: Tag thesis, 2015–2020" });
+    expect(action).toHaveBeenCalledWith("library.find", { workspaceId: "w", text: "malaria", kinds: ["source"], limit: 30, filters: stored });
+    // Filters only: the newest matching sources.
+    expect(await api.search("tag:thesis", "w")).toMatchObject({ items: [{ id: "recent" }], filters: expect.any(String) });
+    expect(action).toHaveBeenLastCalledWith("library.source.list", { workspaceId: "w", limit: 30, offset: 0, sort: "added", descending: true, filters: stored });
+    // An offered reading (a year) stays text.
+    const plain = await api.search("2020", "w") as Record<string, unknown>;
+    expect(plain.filters).toBeUndefined();
+    expect(action).toHaveBeenLastCalledWith("library.source.list", { workspaceId: "w", ids: ["s"], limit: 1, offset: 0, scope: "all" });
+    expect(action).toHaveBeenCalledWith("library.find", { workspaceId: "w", text: "2020", kinds: ["source"], limit: 30 });
+    // Short queries are not parsed.
+    parse.mockClear(); await api.search("ab", "w"); expect(parse).not.toHaveBeenCalled();
+  });
+  it("imports only the wanted keys of a document's .bib as one undoable import and says which were not in it", async () => {
+    const action = vi.fn(async () => ({ id: "imp", total: 1, added: 1, merged: 0, skipped: 0, createdIds: ["s1"] }));
+    const changed = vi.fn();
+    const api = browserExtensionApi({ invoke: unused, action: action as any, workspace, changed });
+    expect(await api.importBibliography!({ text: "@misc{a}\n@misc{b}", keys: ["a", "zz"], fileName: "refs.bib", workspaceId: "w" }))
+      .toMatchObject({ added: 1, ids: ["s1"], importId: "imp", notInFile: 1 });
+    expect(action).toHaveBeenCalledWith("library.bibliography.import", { workspaceId: "w", text: "@misc{a}\n@misc{b}", fileName: "refs.bib", options: { keys: ["a", "zz"], duplicates: "merge" } });
+    expect(changed).toHaveBeenCalled();
+  });
+  it("adds a work by its DOI through the library's add-by-identifier and tags it", async () => {
+    const invoke = vi.fn(async () => [{ status: "added", sourceId: "s9", title: "The work" }]);
+    const action = vi.fn(async () => null);
+    const api = browserExtensionApi({ invoke: invoke as any, action: action as any, workspace, changed() {} });
+    expect(await api.addDoi!({ doi: "10.1016/x", url: "https://p.test/doi/10.1016/x", workspaceId: "w", collectionId: "c", tags: ["to read"] })).toMatchObject({ id: "s9", title: "The work", doi: "10.1016/x" });
+    expect(invoke).toHaveBeenCalledWith("web_add_identifiers", { text: "10.1016/x", collectionId: "c", findPdf: false }, "w");
+    expect(action).toHaveBeenCalledWith("library.source.tag", { workspaceId: "w", ids: ["s9"], add: ["to read"] });
+    invoke.mockImplementationOnce(async () => [{ status: "exists", sourceId: "s1", title: "Had it" }]);
+    expect(await api.addDoi!({ doi: "10.1016/x", url: "https://p.test/" })).toMatchObject({ id: "s1", existed: true });
+    invoke.mockImplementationOnce(async () => [{ status: "notFound", message: "No work has this DOI" }]);
+    await expect(api.addDoi!({ doi: "10.1016/nothing", url: "https://p.test/" })).rejects.toThrow("No work has this DOI");
   });
 });
 

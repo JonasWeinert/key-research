@@ -173,15 +173,17 @@ pub fn summary_of_findings(rows: &[SofRow], caption: &str) -> Table {
 }
 
 pub fn coverage(p: &crate::prisma::Prisma) -> Table {
-    let retrieved = p.sought.saturating_sub(p.not_retrieved);
-    let pct = |n: usize| if p.sought > 0 { format!("{:.0}%", 100.0 * n as f64 / p.sought as f64) } else { "–".into() };
+    // Both PRISMA columns: reports from databases and from other methods.
+    let (sought, not_retrieved) = (p.sought + p.other_flow.sought, p.not_retrieved + p.other_flow.not_retrieved);
+    let retrieved = sought.saturating_sub(not_retrieved);
+    let pct = |n: usize| if sought > 0 { format!("{:.0}%", 100.0 * n as f64 / sought as f64) } else { "–".into() };
     Table {
         caption: "Full-text retrieval".into(),
         headers: vec!["".into(), "Reports".into(), "Share".into()],
         rows: vec![
-            vec!["Sought for retrieval".into(), p.sought.to_string(), pct(p.sought)],
+            vec!["Sought for retrieval".into(), sought.to_string(), pct(sought)],
             vec!["Retrieved".into(), retrieved.to_string(), pct(retrieved)],
-            vec!["Not retrieved".into(), p.not_retrieved.to_string(), pct(p.not_retrieved)],
+            vec!["Not retrieved".into(), not_retrieved.to_string(), pct(not_retrieved)],
         ],
         notes: Vec::new(),
     }

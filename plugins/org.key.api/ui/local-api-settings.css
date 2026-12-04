@@ -33,7 +33,7 @@
 }
 textarea.kx-local-api-field {
   resize: vertical;
-  font-family: var(--kx-font-mono, ui-monospace, monospace);
+  font-family: var(--kx-font-mono);
 }
 textarea.kx-local-api-paths {
   font-family: var(--kx-font);
@@ -69,7 +69,7 @@ textarea.kx-local-api-paths {
   flex: 1;
   min-width: 0;
   resize: none;
-  font-family: var(--kx-font-mono, ui-monospace, monospace);
+  font-family: var(--kx-font-mono);
   white-space: nowrap;
 }
 .kx-local-api-actions {
@@ -121,7 +121,7 @@ textarea.kx-local-api-paths {
 .kx-local-api-activity code {
   overflow: hidden;
   color: var(--kx-text);
-  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-family: var(--kx-font-mono);
   font-size: var(--kx-font-size-caption);
   text-overflow: ellipsis;
   white-space: nowrap;

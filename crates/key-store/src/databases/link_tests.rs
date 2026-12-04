@@ -124,6 +124,93 @@ fn turning_on_two_way_mirrors_existing_values_within_one_database() {
     assert_eq!(refs_of(a.cells.get(&cited_by)), vec![ItemRef::new("record", "db", Some("row:b"))]);
 }
 
+#[test]
+fn undo_and_redo_of_cell_links_restore_the_links_and_their_backlinks() {
+    let (_dir, store) = store();
+    table(&store, "db");
+    let source = store.insert_source(serde_json::from_value(json!({"kind":"reference","title":"Linked work"})).unwrap()).unwrap();
+    apply(&store, "db", json!([{"type":"addRow","rowId":"r","rank":"A","cells":{"title":"Row","notes":"see"}}]));
+    let applied = apply(&store, "db", json!([{"type":"setCellLinks","rowId":"r","columnId":"notes","refs":[{"kind":"source","id":source.id}]}]));
+    assert!(applied.entry.is_some(), "a link edit is one undo step");
+    let links = |store: &Store| cell_links(&store.database_row("db", "r").unwrap().unwrap().cells, "notes").len();
+    assert_eq!((links(&store), backlinks(&store, "source", &source.id)), (1, vec!["row:r".to_string()]));
+    let before = rev(&store, "db");
+    store.undo().unwrap();
+    assert_eq!(links(&store), 0, "undo takes the link out");
+    assert!(backlinks(&store, "source", &source.id).is_empty(), "and its backlink");
+    assert!(rev(&store, "db") > before, "open tables see the change");
+    assert_eq!(store.database_row("db", "r").unwrap().unwrap().cells["notes"], "see", "the value stays");
+    store.redo().unwrap();
+    assert_eq!((links(&store), backlinks(&store, "source", &source.id)), (1, vec!["row:r".to_string()]));
+    // Clearing, then undoing the clear, brings the links back.
+    apply(&store, "db", json!([{"type":"setCellLinks","rowId":"r","columnId":"notes","refs":[]}]));
+    assert_eq!(links(&store), 0);
+    store.undo().unwrap();
+    assert_eq!((links(&store), backlinks(&store, "source", &source.id)), (1, vec!["row:r".to_string()]));
+}
+
+#[test]
+fn undo_of_a_two_way_relation_edit_also_undoes_its_mirror() {
+    let (_dir, store) = store();
+    table(&store, "papers");
+    table(&store, "people");
+    apply(&store, "people", json!([{"type":"addRow","rowId":"ada","rank":"A","cells":{"title":"Ada"}},{"type":"addRow","rowId":"bo","rank":"B","cells":{"title":"Bo"}}]));
+    apply(&store, "papers", json!([{"type":"addColumn","column":{"id":"authors","name":"Authors","type":"relation","config":{"targetDatabase":"people","kinds":["record"],"twoWay":true,"reverseName":"Papers"}}}]));
+    let partner = store.database("papers").unwrap().unwrap().schema.columns.iter().find(|c| c.id == "authors").unwrap().config["twoWay"].as_str().unwrap().to_string();
+    apply(&store, "papers", json!([{"type":"addRow","rowId":"p1","rank":"A","cells":{"title":"Paper"}}]));
+    let ada = json!({"kind":"record","id":"people","anchor":"row:ada"});
+    let bo = json!({"kind":"record","id":"people","anchor":"row:bo"});
+    let p1 = ItemRef::new("record", "papers", Some("row:p1"));
+    let back = |row: &str| refs_of(store.database_row("people", row).unwrap().unwrap().cells.get(&partner));
+    let authors = || refs_of(store.database_row("papers", "p1").unwrap().unwrap().cells.get("authors")).len();
+    let applied = apply(&store, "papers", json!([{"type":"setCell","rowId":"p1","columnId":"authors","value":[ada]}]));
+    assert!(applied.entry.is_some());
+    assert_eq!((authors(), back("ada")), (1, vec![p1.clone()]));
+    apply(&store, "papers", json!([{"type":"setCell","rowId":"p1","columnId":"authors","value":[bo]}]));
+    assert_eq!((back("ada"), back("bo")), (vec![], vec![p1.clone()]));
+    let people_before = rev(&store, "people");
+    store.undo().unwrap();
+    assert_eq!((back("ada"), back("bo")), (vec![p1.clone()], vec![]), "the mirror goes back with the cell");
+    assert!(rev(&store, "people") > people_before, "the partner database sees the change");
+    assert_eq!(store.item_links("record", "people").unwrap().backlinks.iter().filter(|l| l.to.anchor.as_deref() == Some("row:bo")).count(), 0);
+    store.undo().unwrap();
+    assert_eq!((authors(), back("ada"), back("bo")), (0, vec![], vec![]));
+    store.redo().unwrap();
+    store.redo().unwrap();
+    assert_eq!((back("ada"), back("bo")), (vec![], vec![p1.clone()]));
+    // Undoing an edit made on the partner side restores both sides as well.
+    apply(&store, "people", json!([{"type":"setCell","rowId":"ada","columnId":partner,"value":[{"kind":"record","id":"papers","anchor":"row:p1"}]}]));
+    assert_eq!(authors(), 2);
+    store.undo().unwrap();
+    assert_eq!((authors(), back("ada")), (1, vec![]));
+}
+
+#[test]
+fn add_cell_refs_appends_to_a_relation_once_as_one_undo_step_with_mirrors() {
+    let (_dir, store) = store();
+    table(&store, "papers");
+    table(&store, "people");
+    apply(&store, "people", json!([{"type":"addRow","rowId":"ada","rank":"A","cells":{"title":"Ada"}},{"type":"addRow","rowId":"bo","rank":"B","cells":{"title":"Bo"}},{"type":"addRow","rowId":"cy","rank":"C","cells":{"title":"Cy"}}]));
+    apply(&store, "papers", json!([{"type":"addColumn","column":{"id":"authors","name":"Authors","type":"relation","config":{"targetDatabase":"people","kinds":["record"],"twoWay":true}}}]));
+    let partner = store.database("papers").unwrap().unwrap().schema.columns.iter().find(|c| c.id == "authors").unwrap().config["twoWay"].as_str().unwrap().to_string();
+    let person = |id: &str| json!({"kind":"record","id":"people","anchor":format!("row:{id}")});
+    apply(&store, "papers", json!([{"type":"addRow","rowId":"p1","rank":"A","cells":{"title":"Paper","authors":[person("bo")]}}]));
+    let applied = apply(&store, "papers", json!([{"type":"addCellRefs","rowId":"p1","columnId":"authors","refs":[person("ada"),person("bo"),person("cy"),person("ada")]}]));
+    assert!(applied.entry.is_some());
+    let authors = || refs_of(store.database_row("papers", "p1").unwrap().unwrap().cells.get("authors")).into_iter().map(|r| r.anchor.unwrap()).collect::<Vec<_>>();
+    assert_eq!(authors(), vec!["row:bo", "row:ada", "row:cy"], "kept first, then new ones, each once");
+    let back = |row: &str| refs_of(store.database_row("people", row).unwrap().unwrap().cells.get(&partner)).len();
+    assert_eq!((back("ada"), back("bo"), back("cy")), (1, 1, 1));
+    store.undo().unwrap();
+    assert_eq!(authors(), vec!["row:bo"]);
+    assert_eq!((back("ada"), back("bo"), back("cy")), (0, 1, 0), "one undo takes all the added links and their mirrors out");
+    // Only relations take refs; refs outside the column's target are refused.
+    let ops: Vec<DatabaseOp> = serde_json::from_value(json!([{"type":"addCellRefs","rowId":"p1","columnId":"notes","refs":[person("ada")]}])).unwrap();
+    assert!(store.apply_database_ops("papers", rev(&store, "papers"), &ops).is_err());
+    let ops: Vec<DatabaseOp> = serde_json::from_value(json!([{"type":"addCellRefs","rowId":"p1","columnId":"authors","refs":[{"kind":"source","id":"s"}]}])).unwrap();
+    assert!(store.apply_database_ops("papers", rev(&store, "papers"), &ops).is_err());
+}
+
 fn refs_of(value: Option<&Json>) -> Vec<ItemRef> {
     value.and_then(Json::as_array).map(|refs| refs.iter().filter_map(|v| serde_json::from_value(v.clone()).ok()).collect()).unwrap_or_default()
 }

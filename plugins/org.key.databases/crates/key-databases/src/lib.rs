@@ -37,6 +37,7 @@ key_plugin::register! {
         "database.cellRefs" => "store_database_cell_refs",
         "database.resolve" => "store_database_resolve",
         "database.suggestions" => "store_database_suggestions",
+        "database.cell.linkMatching" => "store_database_link_matching",
         "database.rankBetween" => "store_database_rank_between",
         "database.operators" => "store_database_operators",
         "database.formula.check" => "store_database_formula_check",
@@ -222,6 +223,14 @@ impl Databases {
                 let id: String = arg(args, "databaseId")?;
                 let search: String = arg(args, "search")?;
                 out(databases.suggestions(store, library, &id, &search)?)
+            }
+            "store_database_link_matching" => {
+                let id: String = arg(args, "databaseId")?;
+                let row: String = arg(args, "rowId")?;
+                let column: String = arg(args, "columnId")?;
+                let search: String = arg(args, "search")?;
+                let apply: Option<bool> = arg(args, "apply")?;
+                out(databases.link_matching(store, library, &id, &row, &column, &search, apply.unwrap_or(false))?)
             }
             "store_database_operators" => {
                 let types: Vec<String> = arg(args, "types")?;

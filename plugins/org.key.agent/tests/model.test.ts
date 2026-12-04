@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { apply, applyAll, duration, EMPTY, fold, pendingApprovals, recencyGroups, toolKey, type ToolItem } from "../ui/model";
+import { apply, applyAll, duration, EMPTY, fold, pendingApprovals, recencyGroups, snapshotFor, toolKey, userIndex, type ToolItem } from "../ui/model";
+import { modelChoices } from "../ui/models";
 
 describe("agent conversation model", () => {
   it("folds a stored transcript into turns, messages, tools, diffs and the provider handle", () => {
@@ -17,7 +18,7 @@ describe("agent conversation model", () => {
     expect(state).toMatchObject({ provider: "codex", access: "auto", model: "gpt-x", nativeId: "n1", turn: 2, running: false });
     expect(state.items.map((i) => [i.kind, i.turn])).toEqual([["user", 1], ["tool", 1], ["assistant", 1], ["user", 2]]);
     expect(state.items[1]).toMatchObject({ status: "completed", output: "ok", at: 4, endedAt: 1504 });
-    expect(state.diffs).toEqual([{ itemId: "e1", path: "a.md", patch: "+x", at: 5 }]);
+    expect(state.diffs).toEqual([{ itemId: "e1", path: "a.md", patch: "+x", at: 5, turn: 1 }]);
   });
 
   it("streams deltas into one item without touching the others, then lets the completed text replace them", () => {
@@ -70,6 +71,35 @@ describe("agent conversation model", () => {
     const state = fold([{ type: "thread", provider: "claude", access: "ask", model: null }, { type: "settings", model: "opus" }, { type: "settings", access: "full" }, { type: "approval.rule", rule: "fileChange", label: "File edits" }]);
     expect(state).toMatchObject({ model: "opus", access: "full" });
     expect(state.items[0]).toMatchObject({ kind: "rule", label: "File edits" });
+  });
+
+  it("drops what an edit rewound, keeps file copies for a revert, and follows rules and the agent's lists", () => {
+    const state = fold([
+      { type: "thread", provider: "claude", access: "ask", model: null },
+      { type: "session.catalog", models: [{ id: "sonnet", label: "Sonnet", description: null, isDefault: false }], commands: [{ name: "compact", description: "Compact", hint: null }] },
+      { type: "user", text: "One" },
+      { type: "message.completed", itemId: "m1", text: "A1" },
+      { type: "turn.completed", status: "completed" },
+      { type: "user", text: "Two" },
+      { type: "tool.started", itemId: "w", kind: "fileChange", title: "Write /w/a.md", detail: null },
+      { type: "diff", itemId: "w", path: "/w/a.md", patch: "+x" },
+      { type: "file.snapshot", itemId: "w", path: "/w/a.md", snapshot: "s-1", existed: true },
+      { type: "approval.rule", rule: "fileChange", label: "File edits" },
+      { type: "turn.completed", status: "completed" },
+    ]);
+    expect(snapshotFor(state, state.diffs[0])).toEqual({ snapshot: "s-1", existed: true, reverted: false });
+    expect(snapshotFor(apply(state, { type: "file.reverted", snapshot: "s-1" }), state.diffs[0])?.reverted).toBe(true);
+    expect(state.rules).toEqual([{ rule: "fileChange", label: "File edits" }]);
+    expect(apply(state, { type: "approval.rule.revoked", rule: "fileChange" }).rules).toEqual([]);
+    expect(state.lists).toMatchObject({ models: [{ id: "sonnet" }], commands: [{ name: "compact" }] });
+    const second = state.items.find((i) => i.kind === "user" && i.text === "Two")!;
+    expect(userIndex(state, second.id)).toBe(1);
+    const rewound = applyAll(state, [{ type: "rewind", index: 1 }, { type: "user", text: "Two, edited" }]);
+    expect(rewound.items.filter((i) => i.kind === "user").map((i) => (i as { text: string }).text)).toEqual(["One", "Two, edited"]);
+    expect(rewound.diffs).toEqual([]);
+    expect(rewound.items.some((i) => i.kind === "tool")).toBe(false);
+    expect(modelChoices("claude", [], state.lists).map((c) => c.label)).toEqual(["Default", "Sonnet"]);
+    expect(modelChoices("claude").map((c) => c.label)).toEqual(["Default", "Opus", "Sonnet", "Haiku"]);
   });
 
   it("formats durations and groups threads by recency", () => {

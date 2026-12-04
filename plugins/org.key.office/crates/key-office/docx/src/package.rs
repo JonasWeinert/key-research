@@ -6,7 +6,11 @@
 //! citations that have lost their data. Here the data moves into the field code
 //! (` ADDIN EN.CITE <EndNote>…</EndNote>`, the form EndNote writes for short citations) and the
 //! nested field goes, so the citation keeps its data through a save and the host can list its
-//! works. Nothing else in the package changes; other entries are copied as they are.
+//! works. Nothing else in the package changes; other entries are copied as they are. Each field
+//! inlined so is recorded ([`ENDNOTE_DATA`], kept with the document, never a part), and
+//! [`restore_endnote_data`] puts the original form back into every saved package for each field
+//! whose code is still the one inlined: an untouched citation saves with its field code and
+//! `w:fldData` as the file had them; an edited one stays in the inline form, which EndNote reads.
 //!
 //! Content control tags longer than craft-docx keeps (`MAX_CONTROL_TEXT`, 1024 characters) lose
 //! their end as the engine reads them: Mendeley Cite keeps a citation's works in its tag (base64
@@ -44,7 +48,25 @@ pub struct Prepared {
     pub bytes: Option<Vec<u8>>,
     /// The long tags by placeholder (for [`LONG_TAGS`]), when there were any.
     pub long_tags: Option<String>,
+    /// EndNote fields whose data was inlined (for [`ENDNOTE_DATA`]), when there were any.
+    pub endnote: Option<String>,
+    /// Citation field codes whose spacing the engine changes (for [`FIELD_CODES`]).
+    pub field_codes: Option<String>,
 }
+
+/// The passthrough entry holding the citation field codes (`ADDIN …`, `CITATION …`,
+/// `BIBLIOGRAPHY …`) of a file that the engine would write with other spacing: it writes every
+/// code as ` <code trimmed> `, and managers write some without the spaces (Papers, Citavi) or with
+/// more. One JSON object a line, `{t, raw}`: the code trimmed, and its `w:instrText` text as
+/// the file had it (XML-escaped, its runs joined). [`restore_field_codes`] puts them back in a
+/// saved package. Not a part: no save writes it.
+pub const FIELD_CODES: &str = "key:fieldCodes";
+
+/// The passthrough entry holding the EndNote fields whose `w:fldData` was inlined as the file
+/// opened: one JSON object a line, `{x, code, data, nested?: {code, data}}` (`x` the inlined
+/// EndNote XML, `code` the field's own code as the file had it, `data` its begin marker's
+/// `w:fldData`; `nested` the `ADDIN EN.CITE.DATA` field it held). Not a part: no save writes it.
+pub const ENDNOTE_DATA: &str = "key:endnoteData";
 
 /// The passthrough entry holding a document's long content control tags: one line per tag,
 /// `<placeholder>\t<the tag as the file wrote it, XML-escaped>`. Not a part: no save writes it.
@@ -62,6 +84,8 @@ fn prepare_package(bytes: &[u8]) -> Option<Prepared> {
     let mut z = zip::ZipArchive::new(Cursor::new(bytes)).ok()?;
     let mut changed: Vec<(usize, String)> = Vec::new();
     let mut tags = String::new();
+    let mut endnote: Vec<serde_json::Value> = Vec::new();
+    let mut codes: Vec<serde_json::Value> = Vec::new();
     let mut n = 0usize;
     for i in 0..z.len() {
         let Ok(mut f) = z.by_index(i) else { continue };
@@ -72,9 +96,12 @@ fn prepare_package(bytes: &[u8]) -> Option<Prepared> {
         if f.read_to_string(&mut xml).is_err() {
             continue;
         }
+        if xml.contains("instrText") {
+            record_field_codes(&xml, &mut codes);
+        }
         let mut out = None;
         if xml.contains("fldData") && xml.contains("EN.CITE") {
-            out = inline_endnote_data(&xml);
+            out = inline_endnote(&xml, &mut endnote);
         }
         if let Some(short) = shorten_tags(out.as_deref().unwrap_or(&xml), &mut tags, &mut n) {
             out = Some(short);
@@ -84,8 +111,10 @@ fn prepare_package(bytes: &[u8]) -> Option<Prepared> {
         }
     }
     let long_tags = (!tags.is_empty()).then_some(tags);
+    let endnote = (!endnote.is_empty()).then(|| endnote.iter().map(|v| format!("{v}\n")).collect::<String>());
+    let field_codes = (!codes.is_empty()).then(|| codes.iter().map(|v| format!("{v}\n")).collect::<String>());
     if changed.is_empty() {
-        return Some(Prepared { bytes: None, long_tags });
+        return Some(Prepared { bytes: None, long_tags, endnote, field_codes });
     }
     let mut w = zip::ZipWriter::new(Cursor::new(Vec::with_capacity(bytes.len())));
     for i in 0..z.len() {
@@ -99,7 +128,7 @@ fn prepare_package(bytes: &[u8]) -> Option<Prepared> {
             w.raw_copy_file(f).ok()?;
         }
     }
-    Some(Prepared { bytes: Some(w.finish().ok()?.into_inner()), long_tags })
+    Some(Prepared { bytes: Some(w.finish().ok()?.into_inner()), long_tags, endnote, field_codes })
 }
 
 // ── Long content control tags ────────────────────────────────────────────────
@@ -534,6 +563,11 @@ fn decode(data: &str) -> Option<String> {
 
 /// One story part's XML with EndNote's field data inlined; `None` when nothing changed.
 pub fn inline_endnote_data(xml: &str) -> Option<String> {
+    inline_endnote(xml, &mut Vec::new())
+}
+
+/// The same, each inlined field recorded in `kept` (see [`ENDNOTE_DATA`]).
+fn inline_endnote(xml: &str, kept: &mut Vec<serde_json::Value>) -> Option<String> {
     // Runs (byte spans) and the field events in them, in order.
     let mut runs: std::collections::HashMap<usize, usize> = std::collections::HashMap::new();
     let mut open_runs: Vec<usize> = Vec::new();
@@ -642,6 +676,7 @@ pub fn inline_endnote_data(xml: &str) -> Option<String> {
                     && !xml[a.0..z.1].contains("</w:p>")
                 {
                     edits.push((a.0, z.1, format!("<w:r><w:instrText xml:space=\"preserve\">{} </w:instrText></w:r>", escape(&x))));
+                    kept.push(serde_json::json!({"x": x, "code": parent.code, "data": parent.data, "nested": {"code": f.code, "data": f.data}}));
                     parent.inlined = true;
                     parent.code.push_str(&x);
                 } else if code == "ADDIN EN.CITE"
@@ -650,6 +685,7 @@ pub fn inline_endnote_data(xml: &str) -> Option<String> {
                     && let Some(at) = run_span(f.sep.unwrap_or(run))
                 {
                     edits.push((at.0, at.0, format!("<w:r><w:instrText xml:space=\"preserve\">{} </w:instrText></w:r>", escape(&x))));
+                    kept.push(serde_json::json!({"x": x, "code": f.code, "data": f.data}));
                 }
             }
         }
@@ -670,6 +706,209 @@ pub fn inline_endnote_data(xml: &str) -> Option<String> {
     }
     out.push_str(&xml[at..]);
     Some(out)
+}
+
+/// One story part's XML with each EndNote field whose code is still one [`inline_endnote`]
+/// wrote put back as the file had it: its code, its begin marker's `w:fldData` and its nested
+/// `ADDIN EN.CITE.DATA` field. `None` when nothing changed.
+fn restore_endnote_part(xml: &str, kept: &[(String, serde_json::Value)]) -> Option<String> {
+    const OPEN: &str = "<w:instrText";
+    const CLOSE: &str = "</w:instrText>";
+    const BEGIN: &str = "<w:fldChar w:fldCharType=\"begin\"/>";
+    let mut edits: Vec<(usize, usize, String)> = Vec::new();
+    let mut from = 0;
+    while let Some(at) = xml[from..].find(OPEN).map(|i| from + i) {
+        let Some(body) = xml[at..].find('>').map(|i| at + i + 1) else { break };
+        let Some(end) = xml[body..].find(CLOSE).map(|i| body + i) else { break };
+        from = end + CLOSE.len();
+        if xml[at..body].ends_with("/>") {
+            continue;
+        }
+        let code = unescape(&xml[body..end]);
+        let Some(x) = code.trim().strip_prefix("ADDIN EN.CITE").map(str::trim) else { continue };
+        let Some((_, k)) = kept.iter().find(|(kx, _)| kx == x) else { continue };
+        let s = |v: &serde_json::Value| v.as_str().unwrap_or("").to_string();
+        // The field's begin marker: the last field character before the code, a begin.
+        let Some(b) = xml[..at].rfind("<w:fldChar ") else { continue };
+        if !xml[b..].starts_with(BEGIN) || b + BEGIN.len() > at {
+            continue;
+        }
+        let data = s(&k["data"]);
+        if !data.trim().is_empty() {
+            edits.push((b, b + BEGIN.len(), format!("<w:fldChar w:fldCharType=\"begin\"><w:fldData xml:space=\"preserve\">{data}</w:fldData></w:fldChar>")));
+        }
+        edits.push((body, end, escape(&s(&k["code"]))));
+        if let Some(nested) = k.get("nested").filter(|n| n.is_object()) {
+            let Some(run_end) = xml[end..].find("</w:r>").map(|i| end + i + "</w:r>".len()) else { continue };
+            // The code's own run formatting, for the runs added after it.
+            let run_start = xml[..at].rfind("<w:r>").into_iter().chain(xml[..at].rfind("<w:r ")).max().unwrap_or(at);
+            let rpr = xml[run_start..at].find("<w:rPr>").and_then(|i| {
+                let i = run_start + i;
+                xml[i..at].find("</w:rPr>").map(|e| &xml[i..i + e + "</w:rPr>".len()])
+            });
+            let rpr = rpr.unwrap_or("");
+            edits.push((
+                run_end,
+                run_end,
+                format!(
+                    "<w:r>{rpr}<w:fldChar w:fldCharType=\"begin\"><w:fldData xml:space=\"preserve\">{}</w:fldData></w:fldChar></w:r><w:r>{rpr}<w:instrText xml:space=\"preserve\">{}</w:instrText></w:r><w:r>{rpr}<w:fldChar w:fldCharType=\"end\"/></w:r>",
+                    s(&nested["data"]),
+                    escape(&s(&nested["code"]))
+                ),
+            ));
+        }
+    }
+    if edits.is_empty() {
+        return None;
+    }
+    edits.sort_by_key(|e| (e.0, e.1));
+    let mut out = String::with_capacity(xml.len() + edits.iter().map(|e| e.2.len()).sum::<usize>());
+    let mut at = 0;
+    for (a, z, rep) in edits {
+        if a < at {
+            continue;
+        }
+        out.push_str(&xml[at..a]);
+        out.push_str(&rep);
+        at = z;
+    }
+    out.push_str(&xml[at..]);
+    Some(out)
+}
+
+// ── Citation field codes as the file spaced them ────────────────────────────
+
+/// Whether a trimmed field code is a citation's or a bibliography's.
+fn is_citation_code(t: &str) -> bool {
+    let up = t.get(..t.len().min(12)).unwrap_or("").to_ascii_uppercase();
+    up.starts_with("ADDIN") || up.starts_with("CITATION") || up.starts_with("BIBLIOGRAPHY")
+}
+
+/// Each citation field code of a story part whose text isn't ` <code trimmed> ` (what the engine
+/// writes), appended to `out` (see [`FIELD_CODES`]).
+fn record_field_codes(xml: &str, out: &mut Vec<serde_json::Value>) {
+    const OPEN: &str = "<w:instrText";
+    const CLOSE: &str = "</w:instrText>";
+    // Open fields, innermost last: their raw code so far.
+    let mut stack: Vec<String> = Vec::new();
+    let mut at = 0;
+    while let Some(i) = xml[at..].find('<').map(|i| at + i) {
+        let Some(e) = xml[i..].find('>').map(|e| i + e) else { break };
+        let tag = &xml[i..=e];
+        at = e + 1;
+        if tag.starts_with("<w:fldChar ") {
+            match attr(tag, "w:fldCharType") {
+                Some("begin") => stack.push(String::new()),
+                Some("end") => {
+                    let Some(raw) = stack.pop() else { continue };
+                    let t = unescape(&raw);
+                    let t = t.trim();
+                    if is_citation_code(t) && raw != format!(" {} ", escape_quoted(t)) {
+                        out.push(serde_json::json!({"t": t, "raw": raw}));
+                    }
+                }
+                _ => {}
+            }
+        } else if tag.starts_with(OPEN) && (tag.as_bytes().get(OPEN.len()) == Some(&b'>') || tag.as_bytes().get(OPEN.len()) == Some(&b' ')) && !tag.ends_with("/>") {
+            let Some(end) = xml[at..].find(CLOSE).map(|c| at + c) else { break };
+            if let Some(code) = stack.last_mut() {
+                code.push_str(&xml[at..end]);
+            }
+            at = end + CLOSE.len();
+        }
+    }
+}
+
+/// Text escaped as the engine writes it (quotes too).
+fn escape_quoted(s: &str) -> String {
+    escape(s).replace('"', "&quot;")
+}
+
+/// A saved package with each citation field code recorded in [`FIELD_CODES`] spaced as the file
+/// had it again, where the code is still the same. `None` when nothing changes.
+pub fn restore_field_codes(saved: &[u8], recorded: &[u8]) -> Option<Vec<u8>> {
+    const OPEN: &str = "<w:instrText";
+    const CLOSE: &str = "</w:instrText>";
+    let mut kept: Vec<(String, String)> = Vec::new();
+    for v in std::str::from_utf8(recorded).ok()?.lines().filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok()) {
+        if let (Some(t), Some(raw)) = (v["t"].as_str(), v["raw"].as_str())
+            && !kept.iter().any(|(k, _)| k == t)
+        {
+            kept.push((t.to_string(), raw.to_string()));
+        }
+    }
+    if kept.is_empty() {
+        return None;
+    }
+    let mut z = zip::ZipArchive::new(Cursor::new(saved)).ok()?;
+    let mut changed: Vec<(String, Vec<u8>)> = Vec::new();
+    for i in 0..z.len() {
+        let name = z.by_index_raw(i).ok()?.name().to_string();
+        if !is_story(&name) {
+            continue;
+        }
+        let Some(b) = entry(&mut z, &name) else { continue };
+        let xml = String::from_utf8_lossy(&b);
+        let mut out = String::with_capacity(xml.len());
+        let mut at = 0;
+        let mut any = false;
+        while let Some(i) = xml[at..].find(OPEN).map(|i| at + i) {
+            let Some(body) = xml[i..].find('>').map(|e| i + e + 1) else { break };
+            if xml[i..body].ends_with("/>") {
+                out.push_str(&xml[at..body]);
+                at = body;
+                continue;
+            }
+            let Some(end) = xml[body..].find(CLOSE).map(|e| body + e) else { break };
+            out.push_str(&xml[at..body]);
+            let text = unescape(&xml[body..end]);
+            let t = text.trim();
+            match kept.iter().find(|(k, _)| k == t) {
+                Some((_, raw)) if text.starts_with(' ') && text.ends_with(' ') => {
+                    out.push_str(raw);
+                    any = true;
+                }
+                _ => out.push_str(&xml[body..end]),
+            }
+            at = end;
+        }
+        out.push_str(&xml[at..]);
+        if any && out != xml {
+            changed.push((name, out.into_bytes()));
+        }
+    }
+    rewrite_entries(&mut z, saved.len(), &changed)
+}
+
+/// A saved package with EndNote's fields that are as the file had them (see [`ENDNOTE_DATA`])
+/// back in their original form. `None` when nothing changes.
+pub fn restore_endnote_data(saved: &[u8], recorded: &[u8]) -> Option<Vec<u8>> {
+    let kept: Vec<(String, serde_json::Value)> = std::str::from_utf8(recorded)
+        .ok()?
+        .lines()
+        .filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
+        .filter_map(|v| Some((v["x"].as_str()?.trim().to_string(), v)))
+        .collect();
+    if kept.is_empty() {
+        return None;
+    }
+    let mut z = zip::ZipArchive::new(Cursor::new(saved)).ok()?;
+    let mut changed: Vec<(String, Vec<u8>)> = Vec::new();
+    for i in 0..z.len() {
+        let name = z.by_index_raw(i).ok()?.name().to_string();
+        if !is_story(&name) {
+            continue;
+        }
+        let Some(b) = entry(&mut z, &name) else { continue };
+        let xml = String::from_utf8_lossy(&b);
+        if !xml.contains("EN.CITE") {
+            continue;
+        }
+        if let Some(out) = restore_endnote_part(&xml, &kept) {
+            changed.push((name, out.into_bytes()));
+        }
+    }
+    rewrite_entries(&mut z, saved.len(), &changed)
 }
 
 #[cfg(test)]

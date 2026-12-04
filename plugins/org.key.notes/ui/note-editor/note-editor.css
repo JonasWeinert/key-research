@@ -5,7 +5,7 @@
   --ne-size: 15px;
   --ne-line: 1.6;
   --ne-gutter: 52px;
-  --ne-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --ne-mono: var(--kx-font-mono);
   --ne-radius: 8px;
   position: relative;
   color: var(--kx-text);
@@ -1149,7 +1149,7 @@
 .ne-popover,
 .ne-bubble {
   --ne-radius: 8px;
-  --ne-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --ne-mono: var(--kx-font-mono);
 }
 
 /* An item embedded in a note: a live view of another note, highlight, canvas or source. */

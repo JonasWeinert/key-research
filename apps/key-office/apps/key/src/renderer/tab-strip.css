@@ -62,7 +62,7 @@ html[data-full-screen] .key-shell .kx-tabs[data-first] .kx-tabs-inset {
   gap: 8px;
   flex: 0 1 210px;
   min-width: 96px;
-  height: 28px;
+  height: var(--kx-row-h);
   padding: 0 4px 0 12px;
   border-radius: var(--kx-radius-sm);
   color: var(--kx-text-2);

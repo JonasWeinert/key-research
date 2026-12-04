@@ -92,10 +92,13 @@ Screenshots reviewed (light and dark): `/private/tmp/claude-501/-Users-jonas--cl
 
 ### Notes and open points
 
-- Bulk add fills rows. Choosing "all matching" for a single relation *cell* is not built:
-  a cell's picker adds the picked items only.
-- `setCellLinks` and two-way mirrors run inside apply's existing journaled transaction;
-  undo of them was not separately tested.
+- Bulk add fills rows. A single relation cell gets "Add all that match “…”" in its picker
+  (`database.cell.linkMatching`, matches decided by the host, at most 200; `addCellRefs`).
+- Cell edits were not journaled at all, so ⌘Z after a cell or link edit undid an older step.
+  They are now (`watch_cell_edits`): undo of `setCellLinks`, relation edits and their two-way
+  mirrors is tested in `databases::link_tests`.
+- The picker's kind row is an `OverflowTabs` row: at 1280px the kinds past "Canvases" go into
+  "6 more" instead of being cut (checked by `database-ux-specimen.cjs --only picker`).
 - The migration is `021_database_auto_add.sql`; another branch may also add a migration 021.
 - The app-wide UI standards (`wave/ui-standards`) were being written in parallel; this
   branch uses existing tokens and px values on the 4/8 scale where the new `--kx-space-*`

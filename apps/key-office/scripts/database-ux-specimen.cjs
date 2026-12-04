@@ -169,6 +169,21 @@ async function main() {
         await page.locator(".key-link-picker-row").first().waitFor();
         await page.waitForTimeout(150);
         for (const p of await page.evaluate(geometry, [".key-link-picker-row", ".key-link-picker-row > *", ".key-link-picker-tray > *"])) failures.push(`picker ${theme}: ${p}`);
+        // The kinds row: every tab drawn lies wholly inside the picker (none cut at its edge),
+        // and the ones that do not fit are in its "N more" pop-up.
+        const kinds = await page.evaluate(() => {
+          const row = document.querySelector(".key-link-picker-kinds");
+          if (!row) return { tabs: 0, cut: [], hidden: 0, more: false };
+          const edge = document.querySelector(".key-link-picker").getBoundingClientRect();
+          const tabs = [...row.querySelectorAll("[role=tab]")];
+          const shown = tabs.filter((tab) => getComputedStyle(tab).display !== "none");
+          const cut = shown.filter((tab) => { const r = tab.getBoundingClientRect(); return r.left < edge.left - 0.5 || r.right > edge.right + 0.5; }).map((tab) => tab.textContent);
+          const more = row.querySelector(".kui-otabs-more");
+          return { tabs: tabs.length, cut, hidden: tabs.length - shown.length, more: !!more && getComputedStyle(more).display !== "none" && more.getBoundingClientRect().right <= edge.right + 0.5 };
+        });
+        if (kinds.cut.length) failures.push(`picker ${theme}: kinds cut at the edge: ${kinds.cut.join(", ")}`);
+        if (kinds.hidden && !kinds.more) failures.push(`picker ${theme}: ${kinds.hidden} kinds hidden without a "more" pop-up`);
+        console.log(`picker ${theme}: ${kinds.tabs} kinds, ${kinds.hidden} in "more"`);
         const box = await page.locator(".key-link-picker").boundingBox();
         if (!box || box.x < 0 || box.y < 0 || box.x + box.width > 1280 || box.y + box.height > HEIGHT) failures.push(`picker ${theme}: leaves the window (${JSON.stringify(box)})`);
         await shoot("picker-1280");

@@ -22,7 +22,7 @@
   flex: none;
   align-items: center;
   gap: 4px;
-  height: 24px;
+  height: var(--kx-row-h-compact);
   padding: 0 8px;
   border: 1px solid var(--kx-line);
   border-radius: var(--kx-radius-sm);

@@ -7,7 +7,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -17,6 +17,7 @@ import { UiActions, type UiWindowHost } from "../../../apps/key-office/apps/key/
 import type { ActionCatalogue } from "../../../apps/key-office/apps/key/src/shared/actions";
 import type { UiWindow } from "../../../apps/key-office/apps/key/src/shared/actions-ui";
 import { LocalApiRuntime } from "../../org.key.api/main/runtime";
+import { packageDesktopSpecs } from "../../org.key.api/main/testing";
 
 const port = Number(process.env.KEY_CLI_TEST_PORT ?? 47627);
 const repo = fileURLToPath(new URL("../../../", import.meta.url));
@@ -38,15 +39,28 @@ describe.skipIf(process.env.KEY_API_SOCKET_TESTS !== "1")("key command line over
     child.stdout.on("data", (chunk) => { out += chunk; });
     child.stderr.on("data", (chunk) => { err += chunk; });
     child.on("close", (code) => done({ code, out, err, json: () => JSON.parse(out) }));
+    // A command that exits before reading its input closes the pipe: not an error here.
+    child.stdin.on("error", () => {});
     child.stdin.end(input ?? "");
   });
   const key = exec;
   const last = (action: string) => [...calls].reverse().find((call) => call.action === action);
+  /** What `key <args>` shows on a terminal: run in a pty (Python's pty module), headless. */
+  const onTerminal = (args: string[], extra: NodeJS.ProcessEnv = {}) => new Promise<string>((done) => {
+    const child = spawn("/usr/bin/python3", ["-c", "import os,pty,sys\npid,fd=pty.fork()\nif pid==0: os.execv(sys.argv[1],sys.argv[1:])\nout=b''\nwhile True:\n  try: d=os.read(fd,4096)\n  except OSError: break\n  if not d: break\n  out+=d\nsys.stdout.buffer.write(out)", binary, ...args], { env: { ...env(), COLUMNS: "90", ...extra } });
+    let text = "";
+    child.stdout.on("data", (chunk) => { text += chunk; });
+    child.on("close", () => done(text));
+    child.stdin.on("error", () => {});
+    child.stdin.end();
+  });
 
   beforeAll(async () => {
     if (!existsSync(binary)) throw Error(`Build the CLI first: ${binary} is missing`);
     dir = await mkdtemp(join(tmpdir(), "key-cli-socket-"));
     const catalogue: ActionCatalogue = JSON.parse(readFileSync(join(repo, "crates/key-actions/fixtures/desktop.json"), "utf8"));
+    // As the host lists them: the plugin packages' actions from their manifests (key-plugin `specs`).
+    catalogue.actions.push(...packageDesktopSpecs());
     const results: Record<string, (p: Record<string, unknown>) => unknown> = {
       "library.source.search": () => ({ hits: library.map((s, i) => ({ sourceId: s.id, title: s.title, score: 1 - i / 10, source: s, passages: [{ snippet: "during [[sleep]] the brain", page: 3 }] })), notes: [], files: [], semantic: false }),
       "library.source.get": (p) => library.find((s) => s.id === p.id) ?? null,
@@ -59,6 +73,9 @@ describe.skipIf(process.env.KEY_API_SOCKET_TESTS !== "1")("key command line over
       "library.cite.render": () => ({ citations: [{ text: "(Walker & Stickgold, 2017)" }], bibliography: { text: "Walker, M., & Stickgold, R. (2017). Sleep and memory consolidation. Nature.", html: "<div>…</div>", entries: [] }, missing: [], style: { id: "apa" } }),
       "library.bibliography.copy": () => "@article{walker2017,\n  title = {Sleep and memory consolidation}\n}\n",
       "library.bibliography.export": () => ({ count: 2, text: "@article{walker2017}\n@article{walker2019}\n" }),
+      "library.bibliography.exportText": (p) => p.format === "endnote-xml" ? { count: 2, text: "<xml><records/></xml>\n" } : { count: 2, text: "@article{walker2017}\n@article{walker2019}\n" },
+      "library.import.files": (p) => (p.paths as string[]).map((path) => ({ hash: "ab12", id: "s5", title: path.split("/").pop()!.replace(".pdf", ""), existing: true })),
+      "library.source.importUrl": (p) => ({ id: "s6", kind: "web", title: "A web page", url: p.url, tags: [], collections: [] }),
       "library.tag.list": () => ({ tags: [{ name: "sleep", count: 2 }], items: [], sourceCount: 2, tree: {} }),
       "note.list": () => [{ id: "n1", title: "Reading notes", body: "# Notes\n", sourceId: null, createdAt: 0, updatedAt: 0 }],
       "library.canvas.get": () => null,
@@ -175,6 +192,21 @@ describe.skipIf(process.env.KEY_API_SOCKET_TESTS !== "1")("key command line over
     const exported = await key(["bib", "export", "--collection", "Thesis", "--format", "bibtex", "-o", file, "--json"]);
     expect(exported.json()).toEqual({ format: "bibtex", count: 2, path: file, collection: "Thesis" });
     expect(await readFile(file, "utf8")).toBe("@article{walker2017}\n@article{walker2019}\n");
+    // Through the text-only export, which writes nothing in Key: the CLI writes the file.
+    expect(last("library.bibliography.exportText")?.params).toEqual({ workspaceId: "w1", format: "bibtex", scope: { collectionId: "c1" } });
+    expect(last("library.bibliography.export")).toBeUndefined();
+    const xml = await key(["bib", "export", "--ids", "s1,s2", "--format", "endnote-xml"]);
+    expect(xml.out).toBe("<xml><records/></xml>\n");
+  });
+
+  it("adds a file and a web page and reports the ids Key gave them", async () => {
+    const pdf = join(dir, "Walker 2017.pdf");
+    await writeFile(pdf, "%PDF-1.7");
+    const file = await key(["add", pdf, "--json"]);
+    expect(file.json()).toEqual({ added: [{ input: pdf, id: "s5", title: "Walker 2017", state: "library", existed: true }], failed: [] });
+    const page = await key(["add", "https://example.org/page", "--tags", "web", "--json"]);
+    expect(page.json()).toEqual({ added: [{ input: "https://example.org/page", id: "s6", title: "A web page", state: "library", existed: false }], failed: [] });
+    expect(last("library.source.tag")?.params).toMatchObject({ ids: ["s6"], add: ["web"] });
   });
 
   it("manages collections, tags, notes and databases", async () => {
@@ -215,6 +247,9 @@ describe.skipIf(process.env.KEY_API_SOCKET_TESTS !== "1")("key command line over
     const piped = await key(["run", "library.source.get", "--id", "missing"]);
     expect(piped.code).toBe(0); expect(piped.out).toBe("");
     expect((await key(["run", "library.source.get", "--id", "missing", "--json"])).out.trim()).toBe("null");
+    // On a real terminal (a pty): a done line, never "null".
+    const shown = await onTerminal(["run", "library.source.get", "--id", "missing"]);
+    expect(shown.replaceAll("\r", "").trim()).toBe("✓ Get source: done");
   });
 
   it("follows Key's confirmation for destructive actions", async () => {
@@ -254,20 +289,15 @@ describe.skipIf(process.env.KEY_API_SOCKET_TESTS !== "1")("key command line over
     expect(replies.find((r) => r.id === 1).result.serverInfo).toBeDefined();
     const tools: { name: string }[] = replies.find((r) => r.id === 2).result.tools;
     expect(tools.some((t) => t.name === "library_source_search")).toBe(true);
+    expect(tools.some((t) => t.name === "library_bibliography_exportText")).toBe(true);
     for (const tool of tools) expect(tool.name).toMatch(/^[a-zA-Z0-9_-]{1,64}$/);
     expect(replies.find((r) => r.id === 3).result.structuredContent.result[0]).toMatchObject({ id: "c1", name: "Thesis" });
   });
 
-  // KEY_CLI_SHOW=1 prints what people see on a terminal (through script(1)), for review.
+  // KEY_CLI_SHOW=1 prints what people see on a terminal (through a pty), for review.
   it.skipIf(!process.env.KEY_CLI_SHOW)("shows terminal output", async () => {
     for (const args of [["status"], ["search", "sleep"], ["search", "sleep", "--passages"], ["actions", "library.collection"], ["describe", "library.collection.create"], ["collections"], ["tags"], ["db", "query", "Reading log"], ["add", "10.1000/fixture", "10.1000/unknown", "--tags", "sleep"], ["run", "library.nope"]]) {
-      const shown = await new Promise<string>((done) => {
-        const child = spawn("/usr/bin/python3", ["-c", "import os,pty,sys\npid,fd=pty.fork()\nif pid==0: os.execv(sys.argv[1],sys.argv[1:])\nout=b''\nwhile True:\n  try: d=os.read(fd,4096)\n  except OSError: break\n  if not d: break\n  out+=d\nsys.stdout.buffer.write(out)", binary, ...args], { env: { ...env(), NO_COLOR: undefined, COLUMNS: "90", TERM: "xterm-256color" } });
-        let text = "";
-        child.stdout.on("data", (chunk) => { text += chunk; });
-        child.on("close", () => done(text));
-        child.stdin.end();
-      });
+      const shown = await onTerminal(args, { NO_COLOR: undefined, TERM: "xterm-256color" });
       process.stdout.write(`\n$ key ${args.join(" ")}\n${shown}`);
     }
   });

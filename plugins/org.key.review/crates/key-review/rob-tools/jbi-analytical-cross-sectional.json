@@ -1,0 +1,211 @@
+{
+  "id": "jbi-analytical-cross-sectional",
+  "name": "JBI: Analytical cross-sectional studies",
+  "title": "JBI critical appraisal checklist for analytical cross-sectional studies",
+  "version": "2020",
+  "design": "Analytical cross-sectional studies",
+  "level": "study",
+  "url": "https://jbi.global/critical-appraisal-tools",
+  "citation": {
+    "token": "[@moola2020jbietiology]",
+    "reference": "Moola S, Munn Z, Tufanaru C, Aromataris E, Sears K, Sfetcu R, et al. Chapter 7: Systematic reviews of etiology and risk. In: Aromataris E, Munn Z, editors. JBI Manual for Evidence Synthesis. JBI; 2020. doi:10.46658/JBIMES-20-08",
+    "csl": {
+      "id": "moola2020jbietiology",
+      "type": "chapter",
+      "title": "Chapter 7: Systematic reviews of etiology and risk",
+      "author": [
+        {
+          "family": "Moola",
+          "given": "Sandeep"
+        },
+        {
+          "family": "Munn",
+          "given": "Zachary"
+        },
+        {
+          "family": "Tufanaru",
+          "given": "Catalin"
+        },
+        {
+          "family": "Aromataris",
+          "given": "Edoardo"
+        },
+        {
+          "family": "Sears",
+          "given": "Kim"
+        },
+        {
+          "family": "Sfetcu",
+          "given": "Raluca"
+        },
+        {
+          "family": "Currie",
+          "given": "Marian"
+        },
+        {
+          "family": "Qureshi",
+          "given": "Rubab"
+        },
+        {
+          "family": "Mattis",
+          "given": "Patrick"
+        },
+        {
+          "family": "Lisy",
+          "given": "Karolina"
+        },
+        {
+          "family": "Mu",
+          "given": "Pei-Fan"
+        }
+      ],
+      "container-title": "JBI Manual for Evidence Synthesis",
+      "publisher": "JBI",
+      "issued": {
+        "date-parts": [
+          [
+            2020
+          ]
+        ]
+      },
+      "DOI": "10.46658/JBIMES-20-08"
+    }
+  },
+  "licence": {
+    "name": "JBI: free for research use, not for redistribution",
+    "url": "https://jbi.global/critical-appraisal-tools",
+    "source": "https://jbi.global/critical-appraisal-tools",
+    "checked": "2026-12-04",
+    "wording": "labels",
+    "attribution": "The official JBI checklist for analytical cross-sectional studies is JBI’s (jbi.global); Key shows only its own short labels. Use JBI’s form for each question’s wording and guidance."
+  },
+  "answers": {
+    "YNUNA": [
+      {
+        "id": "Y",
+        "label": "Yes"
+      },
+      {
+        "id": "N",
+        "label": "No"
+      },
+      {
+        "id": "U",
+        "label": "Unclear"
+      },
+      {
+        "id": "NA",
+        "label": "Not applicable"
+      }
+    ],
+    "appraisal": [
+      {
+        "id": "include",
+        "label": "Include"
+      },
+      {
+        "id": "exclude",
+        "label": "Exclude"
+      },
+      {
+        "id": "seek",
+        "label": "Seek further info"
+      }
+    ]
+  },
+  "levels": [],
+  "domains": [
+    {
+      "id": "q",
+      "short": "",
+      "label": "Questions",
+      "algorithm": "none",
+      "applicability": false,
+      "items": [
+        {
+          "id": "1",
+          "label": "Inclusion criteria clearly defined",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        },
+        {
+          "id": "2",
+          "label": "Participants and setting described in detail",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        },
+        {
+          "id": "3",
+          "label": "Exposure measured validly and reliably",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        },
+        {
+          "id": "4",
+          "label": "Objective, standard criteria for the condition",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        },
+        {
+          "id": "5",
+          "label": "Confounding factors identified",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        },
+        {
+          "id": "6",
+          "label": "Strategies to deal with confounding stated",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        },
+        {
+          "id": "7",
+          "label": "Outcomes measured validly and reliably",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        },
+        {
+          "id": "8",
+          "label": "Appropriate statistical analysis",
+          "wording": null,
+          "answers": "YNUNA",
+          "ask": null,
+          "critical": false
+        }
+      ]
+    },
+    {
+      "id": "appraisal",
+      "short": "",
+      "label": "Overall appraisal",
+      "algorithm": "none",
+      "applicability": false,
+      "items": [
+        {
+          "id": "appraisal",
+          "label": "Include, exclude or seek further info",
+          "wording": null,
+          "answers": "appraisal",
+          "ask": null,
+          "critical": false
+        }
+      ]
+    }
+  ],
+  "overall": "none",
+  "scored": false
+}

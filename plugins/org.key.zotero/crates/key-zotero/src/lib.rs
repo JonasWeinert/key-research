@@ -8,6 +8,7 @@ pub mod plugin;
 mod snapshot;
 mod state;
 mod sync;
+pub mod webapi;
 mod write;
 
 use key_store::{SourceInput, Store};
@@ -20,7 +21,7 @@ use std::{
 
 pub use package::Zotero;
 pub use snapshot::Stamp;
-pub use sync::Mode;
+pub use sync::{Mode, Resolutions, resolve};
 
 pub type Result<T> = std::result::Result<T, String>;
 pub const ORIGIN: &str = "zotero";
@@ -42,6 +43,11 @@ key_plugin::register! {
         "library.zotero.configure" => "store_zotero_plugin_configure",
         "library.zotero.pluginSync" => "store_zotero_plugin_sync",
         "library.zotero.pluginStatus" => "store_zotero_plugin_status",
+        "library.zotero.webApi.probe" => "store_zotero_web_probe",
+        "library.zotero.webApi.configure" => "store_zotero_web_configure",
+        "library.zotero.webApi.status" => "store_zotero_web_status",
+        "library.zotero.route" => "store_zotero_route",
+        "library.zotero.resolveConflicts" => "store_zotero_resolve",
     },
 }
 
@@ -118,6 +124,12 @@ pub struct Conflict {
     /// The field, or "note" / "collection".
     pub what: String,
     pub detail: String,
+    /// For a value changed on both sides: the Zotero item key and the sync's name for the
+    /// value ("f:title", "creators"), so the person can settle it (`sync::resolve`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -624,6 +636,9 @@ mod sync_tests;
 
 #[cfg(test)]
 mod plugin_tests;
+
+#[cfg(test)]
+mod webapi_tests;
 
 #[cfg(test)]
 mod tests {

@@ -153,3 +153,18 @@ fn the_test_cadence_is_taken_only_in_test_mode() {
     // A kernel started without it keeps the manifests' cadence.
     assert_eq!(host().kernel.scheduler.test_cadence(), None);
 }
+
+#[test]
+fn a_permit_a_host_ran_without_is_shown_in_the_monitor() {
+    let mut h = host();
+    let out = serve(&mut h, &[
+        ("scheduler.report", json!({"reports": [{"kind": "permitFallback", "plugin": "org.key.metadata"}]})),
+        ("scheduler.action", json!({"name": "scheduler.activity.list", "params": {}})),
+    ]);
+    let reply = |id: u64| out.iter().find(|f| f["id"] == id).cloned().unwrap();
+    assert_eq!(reply(1)["result"]["booked"], 1);
+    let metadata = row(&reply(2)["result"], "org.key.metadata").clone();
+    assert_eq!(metadata["permitFallbacks"], 1);
+    assert!(metadata["lastPermitFallback"].as_u64().is_some());
+    assert!(metadata["overBudget"].as_str().unwrap().contains("did not answer within 2 minutes"), "{metadata}");
+}

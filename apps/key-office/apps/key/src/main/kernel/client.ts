@@ -44,6 +44,10 @@ export interface PluginDataDeclaration { plugin: string; data: Record<string, un
 /** A job the ledger woke: `scope` app runs once, workspace (the default) in each running workspace. */
 export interface DueJob { plugin: string; job: string; action: string; class: string; scope?: "workspace" | "app" }
 
+/** A conflict a syncing plugin's run kept open (kernel.sync.conflicts). */
+export interface SyncConflictReport { id: string; title: string; what: string; detail: string; choices: string[]; data?: Record<string, unknown> }
+export interface SyncConflictListed extends SyncConflictReport { owner: string; workspaceId: string }
+
 export class KernelUnavailableError extends Error {
   readonly code = KERNEL_UNAVAILABLE;
   constructor(cause?: string) { super(`Key's kernel is not running${cause ? ` (${cause})` : ""}; nothing runs until it restarts`); this.name = "KernelUnavailableError"; }
@@ -248,6 +252,14 @@ export class KernelClient {
     clear: () => this.invoke<void>("secrets.clear"),
     unlock: () => this.invoke<SecretsStatus>("secrets.unlock"),
     import: async (secrets: Record<string, { value: string; updatedAt?: number }>) => (await this.invoke<{ imported: number }>("secrets.import", { secrets })).imported,
+  };
+  /** kernel.sync.conflicts (crates/key-kernel/src/conflicts.rs): the syncing plugins report what
+   *  their runs kept open, the person settles a conflict, the owner takes the choices. */
+  readonly syncConflicts = {
+    report: (owner: string, workspaceId: string, conflicts: SyncConflictReport[], replace = false) => this.invoke<{ open: number }>("sync.conflicts.report", { owner, workspaceId, conflicts, replace }),
+    list: async (workspaceId?: string) => (await this.invoke<{ conflicts: SyncConflictListed[] }>("sync.conflicts.list", workspaceId ? { workspaceId } : {})).conflicts,
+    resolve: (owner: string, workspaceId: string, id: string, choice: string) => this.invoke<void>("sync.conflicts.resolve", { owner, workspaceId, id, choice }),
+    take: async (owner: string, workspaceId: string) => (await this.invoke<{ settled: { id: string; choice: string; data: Record<string, unknown>; at: number }[] }>("sync.conflicts.take", { owner, workspaceId })).settled,
   };
   /** The one scheduler ledger (crates/key-kernel/src/ledger.rs). */
   readonly scheduler = {

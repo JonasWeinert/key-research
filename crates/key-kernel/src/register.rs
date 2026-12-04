@@ -37,6 +37,7 @@ pub const SEALED_ACTIONS: &[(&str, &str)] = &[
     ("history.", "kernel.history"),
     ("scheduler.", "kernel.scheduler"),
     ("secrets.", "kernel.secrets"),
+    ("sync.conflicts.", "kernel.sync.conflicts"),
     ("kernel.", "kernel.plugins"),
     ("audit.", "kernel.audit"),
     ("os.dialog.", "os.dialogs"),
@@ -56,12 +57,18 @@ pub struct Facts {
     pub mutates: bool,
     #[serde(default)]
     pub destructive: bool,
-    /// Only the person may run it (a manifest's `personOnly`); never reported by main.
+    /// The person's own act (a manifest's `personOnly`): any other caller's call asks the
+    /// person in Key's sheet first. Never reported by main.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub person_only: bool,
-    /// Only from a workspace shell window (a manifest's `shellOnly`, which implies `personOnly`).
+    /// In Key's windows, only from a workspace shell (a manifest's `shellOnly`, which implies
+    /// `personOnly`); other callers ask the person and main runs it in the frontmost window.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub shell_only: bool,
+    /// A third-party plugin opted the action out of API, MCP, CLI and agent clients
+    /// (`expose: false`): they neither see nor run it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hidden: bool,
     /// About the whole app, not one workspace (a manifest's `scope: "app"`): it takes no
     /// `workspaceId` and policy skips the workspace checks for it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -120,8 +127,8 @@ impl Register {
     /// from the manifest and they run in the workspace's desktop host.
     /// Actions its main part runs (`target: main`) route to main.
     pub(crate) fn declare_native(&mut self, actions: &[key_plugin_api::ActionContribution]) {
+        self.declare_facts(actions);
         for action in actions {
-            self.facts.insert(action.name.clone(), Facts { mutates: action.mutates, destructive: action.destructive, person_only: action.person_only || action.shell_only, shell_only: action.shell_only, app_scope: action.scope == key_plugin_api::ActionScope::App });
             if action.target == Some(key_plugin_api::ActionTarget::Main) {
                 if !self.main_names.contains(&action.name) {
                     self.main_names.push(action.name.clone());
@@ -129,6 +136,13 @@ impl Register {
             } else {
                 self.native.insert(action.name.clone());
             }
+        }
+    }
+
+    /// A plugin's actions' facts as its manifest states them (who may run and see them).
+    pub(crate) fn declare_facts(&mut self, actions: &[key_plugin_api::ActionContribution]) {
+        for action in actions {
+            self.facts.insert(action.name.clone(), Facts { mutates: action.mutates, destructive: action.destructive, person_only: action.person_only || action.shell_only, shell_only: action.shell_only, hidden: !action.expose, app_scope: action.scope == key_plugin_api::ActionScope::App });
         }
     }
 

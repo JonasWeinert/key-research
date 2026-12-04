@@ -132,13 +132,27 @@ pub fn text(section: &str, x: &Inputs) -> Result<String, String> {
         "results.selection" => match x.prisma {
             None => "[Study selection results]".into(),
             Some(p) => {
-                let reasons: Vec<String> = p.excluded_reasons.iter().map(|(r, n)| format!("{} ({n})", r.to_lowercase())).collect();
+                let reasons_of = |reasons: &[(String, usize)]| -> String {
+                    let r: Vec<String> = reasons.iter().map(|(r, n)| format!("{} ({n})", r.to_lowercase())).collect();
+                    if r.is_empty() { String::new() } else { format!(" ({})", list(&r)) }
+                };
+                let o = &p.other_flow;
+                // Records from other methods are reported as the template's own column.
+                let other = if p.identified_other > 0 && (o.sought + o.screened_out) > 0 {
+                    format!(
+                        " Other methods identified {} records: {} reports were sought, {} could not be retrieved, {} were assessed and {} excluded{}.",
+                        p.identified_other, o.sought, o.not_retrieved, o.assessed, o.excluded_fulltext, reasons_of(&o.excluded_reasons)
+                    )
+                } else {
+                    String::new()
+                };
                 format!(
-                    "The searches identified {} records{}. After removing {} duplicates, we screened {} titles and abstracts and excluded {}. Of {} reports sought for retrieval, {} could not be retrieved; we assessed {} full texts and excluded {}{}. {} {} included (Figure [PRISMA]).",
+                    "The searches identified {} records{}. After removing {} duplicates, we screened {} titles and abstracts and excluded {}. Of {} reports sought for retrieval, {} could not be retrieved; we assessed {} full texts and excluded {}{}.{} {} {} included (Figure [PRISMA]).",
                     p.identified + p.identified_other,
                     if p.identified_other > 0 { format!(" ({} from other methods)", p.identified_other) } else { String::new() },
                     p.duplicates, p.screened, p.excluded_screening, p.sought, p.not_retrieved, p.assessed, p.excluded_fulltext,
-                    if reasons.is_empty() { String::new() } else { format!(" ({})", list(&reasons)) },
+                    reasons_of(&p.excluded_reasons),
+                    other,
                     capitalise(&words(p.included)), if p.included == 1 { "study was" } else { "studies were" }
                 )
             }
@@ -237,6 +251,12 @@ mod tests {
         assert!(text("methods.selection", &x).unwrap().contains("two reviewers independently and blinded"));
         let s = text("results.selection", &x).unwrap();
         assert!(s.contains("identified 1100 records") && s.contains("wrong study design (40)") && s.contains("42 studies were included"));
+        assert!(!s.contains("Other methods"));
+        let other = crate::outputs::prisma::tests::sample_other();
+        let s = text("results.selection", &Inputs { prisma: Some(&other), ..Default::default() }).unwrap();
+        assert!(s.contains("Other methods identified 25 records: 20 reports were sought, 2 could not be retrieved, 18 were assessed and 15 excluded (wrong population (15))."), "{s}");
+        assert!(s.contains("45 studies were included"));
+        assert!(crate::outputs::tables::coverage(&other).rows[0][1] == "130");
         let syn = snippet("methods.synthesis", &x).unwrap();
         assert!(syn.text.contains("restricted maximum-likelihood"));
         assert!(snippet("results.synthesis", &x).unwrap().text.contains("RR 0.49, 95% CI 0.34 to 0.70"));

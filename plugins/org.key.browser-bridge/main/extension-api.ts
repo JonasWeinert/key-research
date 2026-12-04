@@ -41,6 +41,30 @@ export interface ExtensionApi {
   contributions?(url: string): Promise<unknown>;
   /** A contribution's grant check or run. */
   contribute?(input: ContributeInput): Promise<unknown>;
+  /** The entries of a document's own .bib text with the given citation keys, into the library. */
+  importBibliography?(input: BibImportInput): Promise<unknown>;
+  /** A work by its DOI (a bot-check page whose address names it), looked up and added. */
+  addDoi?(input: DoiInput): Promise<unknown>;
+}
+export interface BibImportInput { text: string; keys: string[]; fileName?: string; workspaceId?: string }
+export interface DoiInput { doi: string; url: string; workspaceId?: string; collectionId?: string; tags?: string[] }
+/** A document's .bib text (at most 8 MB) and the 1–500 cite keys wanted from it. */
+export function bibImportInput(raw: unknown): BibImportInput {
+  const v = raw as Record<string, unknown> | null;
+  const bib = text(v?.text, 8 * 1024 * 1024, "bibliography");
+  if (!bib.trim()) throw Error("The .bib file is empty");
+  if (!Array.isArray(v?.keys) || !v.keys.length || v.keys.length > 500) throw Error("Choose 1 to 500 citation keys");
+  const keys = [...new Set(v.keys.map(k => { const key = text(k, 200, "citation key").trim(); if (!key || /[\s{},]/.test(key)) throw Error("Invalid citation key"); return key; }))];
+  return { text: bib, keys, ...(v?.fileName === undefined ? {} : { fileName: text(v.fileName, 512, "file name") }), ...(v?.workspaceId === undefined ? {} : { workspaceId: text(v.workspaceId, 200, "workspace") }) };
+}
+/** A DOI as the extension read it from a page address: `10.<registrant>/<suffix>`. */
+export function doiInput(raw: unknown): DoiInput {
+  const v = raw as Record<string, unknown> | null;
+  const doi = text(v?.doi, 300, "DOI").trim();
+  if (!/^10\.\d{4,9}\/\S+$/.test(doi)) throw Error("Invalid DOI");
+  const tags = v?.tags === undefined ? undefined : Array.isArray(v.tags) && v.tags.length <= 50 ? v.tags.map(t => text(t, 200, "tag")).filter(t => t.trim()) : fail("Invalid tags");
+  return { doi, url: web(v?.url), ...(v?.workspaceId === undefined ? {} : { workspaceId: text(v.workspaceId, 200, "workspace") }),
+    ...(v?.collectionId === undefined || v.collectionId === "" ? {} : { collectionId: text(v.collectionId, 200, "collection") }), ...(tags?.length ? { tags } : {}) };
 }
 /** The add-on's request about a plugin contribution; everything else it might send is dropped. */
 export function contributeInput(raw: unknown): ContributeInput {

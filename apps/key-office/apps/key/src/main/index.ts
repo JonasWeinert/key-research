@@ -21,7 +21,7 @@ import { AppSettingsStore } from "./app-settings";
 import { hostKeyRequests } from "./services/setup";
 import { Registry } from "./workspaces";
 import { ActionCatalogueService, DESTRUCTIVE_ACTIONS } from "./actions";
-import { PACKAGE_MAIN_ACTIONS, PACKAGE_SLOW_COMMANDS, MainPlugins } from "./app-plugins";
+import { PACKAGE_MAIN_ACTIONS, PACKAGE_MAIN_SPECS, PACKAGE_SLOW_COMMANDS, MainPlugins } from "./app-plugins";
 import { setPackageSlowCommands } from "./rust-bridge";
 import { WorkspaceActions } from "./actions-workspace";
 import { commandNotifications } from "./actions-events";
@@ -257,6 +257,8 @@ else
           list: async (workspaceId) => [...await workspaceActions.list(workspaceId), ...appPlugins.actionSpecs()],
           run: (name, params, options) => appPlugins.handlesAction(name) ? appPlugins.runAction(name, params, options) : workspaceActions.run(name, params, options),
           packageActions: () => PACKAGE_MAIN_ACTIONS,
+          shellOnly: (name) => !!PACKAGE_MAIN_SPECS.find((s) => s.name === name && (s as { shellOnly?: boolean }).shellOnly),
+          frontWindow: () => shell.frontWindow(),
         },
         // The shell's ui.* actions (main/actions-ui.ts).
         ui: shell.ui,

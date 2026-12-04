@@ -127,6 +127,18 @@ fn every_action_id_maps_to_a_valid_reversible_mcp_tool_name() {
     }
 }
 
+#[test]
+fn a_client_names_the_plugin_whose_data_it_reaches_and_a_plugin_only_its_own() {
+    use key_actions::plugin_data::{CALLER_ARG, PluginCaller};
+    let params = |plugin: Option<&str>| serde_json::json!({"workspaceId": "w1", "item": {"kind": "source", "id": "s"}, "field": "f", "plugin": plugin});
+    let named = key_actions::prepare_as("plugin.data.field.get", params(Some("org.example.a")), None).unwrap();
+    assert_eq!(named.args[CALLER_ARG], "org.example.a");
+    let own = PluginCaller::new("org.example.a").unwrap();
+    assert!(key_actions::prepare_as("plugin.data.field.get", params(None), Some(&own)).is_ok());
+    assert!(key_actions::prepare_as("plugin.data.field.get", params(Some("org.example.b")), Some(&own)).is_err());
+    assert!(key_actions::prepare_as("plugin.data.field.get", params(None), None).is_err());
+}
+
 /// The typed actions plugin packages declare in their manifests (plugins/org.key.*/manifest.json),
 /// by name: they are listed by the hosts that link the packages, not by key-actions.
 fn package_actions() -> std::collections::BTreeMap<String, serde_json::Value> {

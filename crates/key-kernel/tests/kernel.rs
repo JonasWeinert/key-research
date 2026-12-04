@@ -424,8 +424,19 @@ fn plugin_data_runs_as_its_plugin_and_crossing_plugins_needs_the_permission() {
         let d = k.decide(plugin("org.example.reader", action, field.clone()));
         assert_eq!((d.verdict, d.route), (Verdict::Allow, Some(Route::Desktop)), "{action}");
     }
-    // Only plugins use the own-data actions; the person's windows reach the host, which refuses.
-    assert_eq!(code(&k.decide(api(Grant::person(), "plugin.data.field.set", field.clone())).verdict), "scope_denied");
+    // Clients reach plugin data too, naming the plugin; the grant covers plugins by namespace.
+    let named = |plugin: &str| {
+        let mut p = field.clone();
+        p["plugin"] = json!(plugin);
+        p
+    };
+    assert_eq!(k.decide(api(Grant::person(), "plugin.data.field.set", named("org.example.reader"))).verdict, Verdict::Allow);
+    let alpha_only = Grant { action_names: Some(vec!["plugin.data.*".into(), "org.example.alpha.*".into()]), ..Grant::person() };
+    assert_eq!(k.decide(api(alpha_only.clone(), "plugin.data.field.set", named("org.example.alpha"))).verdict, Verdict::Allow);
+    assert_eq!(code(&k.decide(api(alpha_only, "plugin.data.field.set", named("org.example.reader"))).verdict), "scope_denied");
+    // A plugin naming another plugin's data needs pluginData: reader may read alpha's, not write it.
+    assert_eq!(k.decide(plugin("org.example.reader", "plugin.data.field.get", named("org.example.alpha"))).verdict, Verdict::Allow);
+    assert_eq!(code(&k.decide(plugin("org.example.reader", "plugin.data.field.set", named("org.example.alpha"))).verdict), "scope_denied");
     assert_eq!(k.decide(call(Caller::Main, "plugin.data.list", json!({"workspaceId": "w1"}))).verdict, Verdict::Allow);
     // Reading another plugin's data needs pluginData; writing needs write.
     let values = json!({"workspaceId": "w1", "ids": ["s"], "keys": ["org.example.alpha#state"]});
@@ -520,4 +531,31 @@ fn the_kernel_declares_plugin_data_and_schedules_its_idle_jobs() {
     // The kernel never goes idle in the registry, whatever the ledger says.
     let _ = k.tick();
     assert_ne!(k.registry.state("org.key.kernel"), Some(PluginState::Idle));
+}
+
+#[test]
+fn every_action_is_exposed_unless_a_third_party_plugin_opts_out_and_sealed_changes_ask() {
+    let hidden = user("org.example.quiet", json!({
+        "contributes": {"actions": [
+            {"name": "org.example.quiet.inside", "title": "Inside", "description": "Only for Key's windows.", "mutates": false, "expose": false, "params": {"type": "object", "properties": {}}, "result": {}},
+            {"name": "org.example.quiet.open", "title": "Open", "description": "For everyone.", "mutates": false, "params": {"type": "object", "properties": {}}, "result": {}}
+        ]}
+    }));
+    let mut k = kernel(vec![hidden]);
+    k.enable("org.example.quiet").unwrap();
+    let specs: Vec<key_kernel::SpecFacts> = ["org.example.quiet.inside", "org.example.quiet.open"].iter().map(|n| serde_json::from_value(json!({"name": n})).unwrap()).collect();
+    let listed = |k: &mut Kernel, caller: Caller| k.visible(&caller, Some(Grant::person()), &specs).unwrap().into_iter().map(|(n, _)| n).collect::<Vec<_>>();
+    assert_eq!(listed(&mut k, Caller::Api { client_id: "c1".into() }), ["org.example.quiet.open"]);
+    assert_eq!(listed(&mut k, Caller::Ui { window_id: 1 }), ["org.example.quiet.inside", "org.example.quiet.open"]);
+    assert_eq!(code(&k.decide(api(Grant::person(), "org.example.quiet.inside", json!({}))).verdict), "scope_denied");
+    // A first-party manifest may not opt out.
+    let mut first = user("org.example.other", json!({}));
+    first.id = "org.key.quiet".into();
+    first.publisher.id = "org.key".into();
+    first.contributes.actions = vec![serde_json::from_value(json!({"name": "quiet.inside", "title": "I", "description": "D", "mutates": false, "expose": false, "params": {"type": "object"}, "result": {}})).unwrap()];
+    assert!(first.validate().unwrap_err().iter().any(|i| i.message.contains("expose every action")));
+    // Changes through a sealed seam reach clients and ask the person in Key's sheet; reads run.
+    let undo = k.decide(api(Grant::person(), "history.undo", json!({"workspaceId": "w1"})));
+    assert_eq!(undo.verdict, Verdict::Confirm { by: Asker::Key, reason: "sealed".into() });
+    assert_eq!(k.decide(api(Grant::person(), "history.list", json!({"workspaceId": "w1"}))).verdict, Verdict::Allow);
 }

@@ -77,7 +77,8 @@ export function applyTheme(theme: ActiveTheme, options: ApplyOptions = {}): bool
   if (fonts) {
     for (const face of loaded) fonts.set.delete(face);
     loaded = [];
-    if (theme.id && css) {
+    // A plugin theme's files, and font packages the person picked (Key's own theme too).
+    if (css) {
       for (const f of theme.fonts ?? []) {
         // Only files main serves from inside the theme's package; nothing else is fetched.
         if (!f.url.startsWith(FONT_PREFIX) || !/^[0-9a-f]{32}\.(woff2|otf|ttf)$/.test(f.url.slice(FONT_PREFIX.length))) continue;

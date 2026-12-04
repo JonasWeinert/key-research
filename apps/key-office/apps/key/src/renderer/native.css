@@ -725,7 +725,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   place-items: center;
   flex: none;
   width: 30px;
-  height: 28px;
+  height: var(--kx-row-h);
   padding: 0;
   border: 0;
   border-radius: var(--kx-radius-sm);
@@ -1156,7 +1156,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   font-size: var(--kx-font-size-title3);
 }
 .key-shell .key-workspace-colors .kui-button {
-  height: 22px;
+  height: var(--kx-control-h-sm);
   min-height: 22px;
   border-radius: var(--kx-radius-pill);
 }
@@ -1335,7 +1335,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   display: inline-flex;
   align-items: center;
   flex: none;
-  height: 28px;
+  height: var(--kx-control-h);
   border-radius: var(--kx-radius-sm);
   background: var(--kx-bg);
   box-shadow: var(--kx-shadow-sm);
@@ -1948,7 +1948,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 28px;
+  height: var(--kx-control-h);
   padding: 0 12px;
   border: 0;
   border-radius: var(--kx-radius-sm);
@@ -2118,7 +2118,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
    builder's Value). */
 .key-shell .kx-search > .kui-input {
   width: 100%;
-  height: 28px;
+  height: var(--kx-control-h);
   min-height: 28px;
   padding: 0 36px 0 28px;
   border-color: var(--kx-field-border);
@@ -2150,7 +2150,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
 }
 .key-shell .key-library .key-primary.kui-button {
   gap: 4px;
-  height: 28px;
+  height: var(--kx-control-h);
   min-height: 28px;
   padding: 0 12px 0 8px;
   font-size: var(--kx-font-size-small);
@@ -2327,7 +2327,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   display: grid;
   place-items: center;
   width: 28px;
-  height: 22px;
+  height: var(--kx-control-h-sm);
   padding: 0;
   border: 0;
   border-radius: var(--kx-radius-sm);
@@ -2758,7 +2758,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   font-weight: 500;
 }
 .key-library .key-library-detail :is(input:not([type="checkbox"]), select) {
-  height: 28px;
+  height: var(--kx-control-h);
   min-height: 28px;
   padding: 0 8px;
   font-size: var(--kx-font-size-small);
@@ -2777,7 +2777,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   background: var(--kx-bg);
 }
 .key-library .key-tag-editor input:not([type="hidden"]) {
-  height: 22px;
+  height: var(--kx-control-h-sm);
   min-height: 22px;
   border: 0;
   box-shadow: none;
@@ -3205,7 +3205,7 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
 .key-property-option-entry > input {
   flex: 1;
   min-width: 0;
-  height: 34px;
+  height: var(--kx-row-h-table);
   padding: 0;
   border: 0;
   background: transparent;
@@ -3231,7 +3231,7 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
   border: 0;
   border-radius: 0;
   background: transparent;
-  font: var(--kx-font-size-small)/1.55 ui-monospace, "SF Mono", Menlo, monospace;
+  font: var(--kx-font-size-small)/1.55 var(--kx-font-mono);
   resize: vertical;
 }
 .kx-formula .kui-textarea:focus {
@@ -3258,7 +3258,7 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
   border-radius: var(--kx-radius-sm);
   background: var(--kx-accent-soft);
   color: var(--kx-accent);
-  font: 500 var(--kx-font-size-caption) ui-monospace, "SF Mono", Menlo, monospace;
+  font: 500 var(--kx-font-size-caption) var(--kx-font-mono);
 }
 .key-global-sheet .key-property-preview {
   display: flex;
@@ -3951,7 +3951,7 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
 .kx-tree-input {
   flex: 1;
   min-width: 0;
-  height: 22px;
+  height: var(--kx-control-h-sm);
   padding: 0 6px;
   border: 1px solid var(--kx-accent);
   border-radius: var(--kx-radius-sm);
@@ -4211,7 +4211,7 @@ button.kx-note-source:hover {
 
 /* Search reads as a search field, not a row. */
 .key-sidebar .kx-nav-item.kx-search-row {
-  height: 28px;
+  height: var(--kx-control-h);
   margin: 2px 0 4px;
   padding: 0 8px;
   gap: 6px;
@@ -4412,6 +4412,7 @@ button.kx-note-source:hover {
     .kx-settings-form input,
     .kx-search-input:not(.kx-search-field .kx-search-input),
     .kx-db-name,
+    .kx-rv-db-name,
     .kx-db-year,
     .kx-db-term-input input,
     .kx-local-api-port,
@@ -4441,6 +4442,7 @@ button.kx-note-source:hover {
     .kx-settings-form input,
     .kx-search-input:not(.kx-search-field .kx-search-input),
     .kx-db-name,
+    .kx-rv-db-name,
     .kx-db-year,
     .kx-db-term-input input,
     .kx-local-api-port,
@@ -4459,6 +4461,7 @@ button.kx-note-source:hover {
     .kx-settings-form input,
     .kx-search-input:not(.kx-search-field .kx-search-input),
     .kx-db-name,
+    .kx-rv-db-name,
     .kx-db-year,
     .kx-db-term-input input,
     .kx-local-api-port,
@@ -4483,6 +4486,7 @@ button.kx-note-source:hover {
     .kx-settings-form input,
     .kx-search-input,
     .kx-db-name,
+    .kx-rv-db-name,
     .kx-db-year,
     .kx-db-term-input input,
     .kx-local-api-port,

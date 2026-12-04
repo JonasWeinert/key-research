@@ -14,6 +14,11 @@ was downloaded). To update: download the new form from casp-uk.net into
 `casp-sources.json` and run the script (`--check` verifies the shipped packages against the
 forms). Key applies no patches to any vendored wording.
 
+JBI's critical appraisal checklists may be used for research but not redistributed, so their
+packages (`rob-tools/jbi-*.json`, built by `plugins/org.key.review/scripts/jbi-packages.mjs`)
+carry no wording: only Key's own short labels, with a link to JBI's forms
+(https://jbi.global/critical-appraisal-tools) for the questions and guidance.
+
 | Tool | Licence | Official document | Version | Retrieved | SHA-256 of the document |
 |---|---|---|---|---|---|
 | RoB 2 | CC BY-NC-ND 4.0 | rob2-template-2019-08-22.docx (https://www.riskofbias.info/welcome/rob-2-0-tool/current-version-of-rob-2) | 2019-08-22 | 2026-12-01 | `b79474c4fed5cfd666110ebf118f8db9c36747f97362c2d4e93ecb540b294bf6` |

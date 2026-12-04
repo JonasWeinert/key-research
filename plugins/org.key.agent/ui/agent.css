@@ -1,7 +1,7 @@
 /* The agent sidebar and window. Colours are theme tokens; sizes are on the 4px scale
    (docs/design/ui-standards.md). Agent answers are reading text: a measure of 720px. */
 .kx-agent {
-  --kx-agent-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --kx-agent-mono: var(--kx-font-mono);
   --kx-agent-measure: 720px;
   --kx-agent-gutter: var(--kx-space-4);
   font-family: var(--kx-font);

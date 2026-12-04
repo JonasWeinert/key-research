@@ -64,3 +64,60 @@ fn a_citation_on_a_slide_round_trips_through_pptx() {
     let data = back.tags.iter().find(|(k, _)| k == "KEY_CITATION_DATA").map(|(_, v)| v.clone()).expect("deck tags kept");
     assert_eq!(serde_json::from_str::<serde_json::Value>(&data).expect("json"), serde_json::from_str::<serde_json::Value>(&works).expect("json"));
 }
+
+/// Citation managers have no citation form in PowerPoint files: Zotero, Mendeley, Citavi and
+/// Paperpile paste formatted text, EndNote's PowerPoint tool (Windows) inserts static text, Papers'
+/// Magic Citations type text. So a deck's other-manager citations are its text, kept as is, and
+/// the "plain" export makes Key's citations the same: text without Key's link or tags.
+#[test]
+fn a_plain_export_keeps_citation_text_and_drops_keys_links_and_tags() {
+    let mut s = Session::with_new();
+    s.execute("shape.insert", &json!({"preset": "rect", "rect": [40, 40, 400, 80]})).expect("shape");
+    s.execute("insert.hyperlink", &json!({"url": HREF})).expect("link");
+    s.execute("shape.insert", &json!({"preset": "rect", "rect": [40, 200, 400, 80]})).expect("shape");
+    s.execute("insert.hyperlink", &json!({"url": "https://example.org/paper"})).expect("web link");
+    s.edit(|p, _| {
+        let slide = Arc::make_mut(&mut p.slides[0]);
+        let n = slide.shapes.len();
+        let web = slide.shapes[n - 1].click.take().ok_or_else(|| deckcraft_engine::EngineError::Other("no link".into()))?;
+        let key = slide.shapes[n - 2].click.take().ok_or_else(|| deckcraft_engine::EngineError::Other("no link".into()))?;
+        let mut body = TextBody::from_text("Effects were large ");
+        let mut cite = Run::new("(Smith 2020)");
+        cite.props.link = Some(key);
+        body.paragraphs[0].runs.push(cite);
+        slide.shapes[n - 2].text = Some(body);
+        slide.shapes[n - 2].tags.push(("KEY_CITATIONS".into(), "8f2c1a".into()));
+        // A citation as EndNote or Zotero puts it on a slide: text, here beside a web link.
+        let mut other = TextBody::from_text("As shown before (Jones et al., 2019) ");
+        let mut site = Run::new("the paper");
+        site.props.link = Some(web);
+        other.paragraphs[0].runs.push(site);
+        slide.shapes[n - 1].text = Some(other);
+        slide.shapes[n - 1].tags.push(("OTHER_TAG".into(), "kept".into()));
+        p.tags.push(("KEY_CITATION_DATA".into(), "{}".into()));
+        Ok(())
+    })
+    .expect("edit");
+    let doc = s.doc().expect("doc").doc.clone();
+    let flat = key_office_pptx::cite::flattened(&doc);
+    let bytes = save_bytes(&flat, "pptx").expect("save");
+    let back = open_presentation("plain.pptx", &bytes).expect("reopen");
+    let shapes = &back.slides[0].shapes;
+    let runs: Vec<&Run> = shapes.iter().filter_map(|sh| sh.text.as_ref()).flat_map(|t| t.paragraphs.iter().flat_map(|p| p.runs.iter())).collect();
+    let text: String = runs.iter().map(|r| r.content()).collect();
+    assert!(text.contains("Effects were large (Smith 2020)"), "{text}");
+    assert!(text.contains("As shown before (Jones et al., 2019) the paper"), "{text}");
+    let urls: Vec<String> = runs
+        .iter()
+        .filter_map(|r| match &r.props.link.as_ref()?.action {
+            Action::Url { url } => Some(url.clone()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(urls, vec!["https://example.org/paper".to_string()], "Key's link went, the web link stayed");
+    assert!(!back.tags.iter().any(|(k, _)| k == "KEY_CITATION_DATA"), "no citation data");
+    assert!(!shapes.iter().any(|sh| sh.tags.iter().any(|(k, _)| k == "KEY_CITATIONS")), "no citation tags");
+    assert!(shapes.iter().any(|sh| sh.tags.iter().any(|(k, v)| k == "OTHER_TAG" && v == "kept")), "other tags kept");
+    // The deck itself keeps its citation data.
+    assert!(doc.tags.iter().any(|(k, _)| k == "KEY_CITATION_DATA"));
+}

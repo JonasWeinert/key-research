@@ -7,11 +7,14 @@
 pub mod audit;
 pub mod bus;
 pub mod caller;
+pub mod conflicts;
 pub mod facts;
+pub mod fonts;
 pub mod hooks;
 pub mod host;
 pub mod ledger;
 pub mod native;
+pub mod operation_hooks;
 pub mod os;
 pub mod permissions;
 pub mod plugin_settings;
@@ -154,8 +157,14 @@ pub struct Kernel {
     pub hooks: Hooks,
     /// Plugins' settings values (K2's per-plugin store in the kernel).
     pub settings: plugin_settings::SettingsStore,
+    /// `kernel.sync.conflicts`: the syncing plugins' open conflicts and the person's choices.
+    pub conflicts: conflicts::Conflicts,
     /// Lifecycle changes become facts once start-up is over.
     started: bool,
+    /// Font packages installed with their plugins (fonts.rs), verified and stored.
+    pub fonts: Vec<fonts::InstalledFont>,
+    /// The families installed on this Mac, read once.
+    system_fonts: std::sync::OnceLock<Vec<String>>,
 }
 
 pub(crate) fn now_ms() -> u64 {
@@ -213,6 +222,7 @@ impl Kernel {
             .unwrap_or_default();
         let workspace_grants = workspaces::WorkspaceGrants::open(choices_path.as_ref().and_then(|p| p.parent()).map(|d| d.join("workspace-grants.json")));
         let settings = choices_path.as_ref().and_then(|p| p.parent()).map_or_else(plugin_settings::SettingsStore::memory, |d| plugin_settings::SettingsStore::open(d.join("plugin-settings.json")));
+        let conflicts = choices_path.as_ref().and_then(|p| p.parent()).map_or_else(conflicts::Conflicts::memory, |d| conflicts::Conflicts::open(d.join("sync-conflicts.json")));
         let mut kernel = Kernel {
             registry,
             register: Register::new(),
@@ -232,8 +242,12 @@ impl Kernel {
             bus,
             hooks: Hooks::new(),
             settings,
+            conflicts,
             started: false,
+            fonts: Vec::new(),
+            system_fonts: std::sync::OnceLock::new(),
         };
+        kernel.install_fonts();
         for id in kernel.registry.order().to_vec() {
             let m = kernel.registry.manifest(&id).cloned().expect("declared");
             kernel.register.declare(&id, &declared_actions(&m));
@@ -244,6 +258,9 @@ impl Kernel {
                 // actions in its main part.
                 let main: Vec<_> = m.contributes.actions.iter().filter(|a| a.target == Some(key_plugin_api::ActionTarget::Main)).cloned().collect();
                 kernel.register.declare_native(&main);
+            } else {
+                // A third-party plugin's actions run in its runtime; its manifest states their facts.
+                kernel.register.declare_facts(&m.contributes.actions);
             }
             if kernel.wanted(&id) && kernel.registry.requires(&id).iter().all(|d| kernel.registry.is_on(d)) {
                 let _ = kernel.turn_on(&id);
@@ -535,6 +552,16 @@ impl Kernel {
         self.hooks.order_of("action.run", &self.action_context(action)).into_iter().filter(|id| self.registry.is_on(id)).collect()
     }
 
+    /// The operation hooks (`item.create`, `export.write`, …) an action runs that a plugin that
+    /// is on listens to; none for sealed seams' actions.
+    pub fn operation_hooks(&self, action: &str) -> Vec<operation_hooks::OperationHook> {
+        if register::sealed_seam(action).is_some() {
+            return Vec::new();
+        }
+        let cx = self.action_context(action);
+        operation_hooks::hooks_of(action).into_iter().filter(|h| self.hooks.order_of(&h.hook, &cx).iter().any(|id| self.registry.is_on(id))).collect()
+    }
+
     /// The context keys `action.run` listeners' when-conditions see.
     fn action_context(&self, action: &str) -> BTreeMap<String, Value> {
         let mut cx = BTreeMap::new();
@@ -736,8 +763,10 @@ impl Kernel {
             decided.params = params.clone();
             self.pending.insert(id, Pending { caller, action: action.clone(), workspace: call.workspace_id.clone(), via: call.via.clone(), call: decided });
         }
-        let interceptors = if matches!(verdict, Verdict::Allow) { self.interceptors(&action) } else { Vec::new() };
-        Decision { id, action, params, owner, route, known: facts.is_some(), mutates: facts.is_some_and(|f| f.mutates), verdict, interceptors }
+        let allowed = matches!(verdict, Verdict::Allow);
+        let interceptors = if allowed { self.interceptors(&action) } else { Vec::new() };
+        let hooks = if allowed { self.operation_hooks(&action) } else { Vec::new() };
+        Decision { id, action, params, owner, route, known: facts.is_some(), mutates: facts.is_some_and(|f| f.mutates), verdict, interceptors, hooks }
     }
 
     fn verdict(&mut self, call: &Call, action: &str, params: &Value, owner: Option<&str>, facts: Option<&register::Facts>, route: Option<Route>) -> Verdict {
@@ -750,15 +779,17 @@ impl Kernel {
             let name = self.registry.manifest(owner).map_or(owner.to_string(), |m| m.name.clone());
             return refuse(403, "plugin_disabled", format!("{name} is turned off. Turn it on in Settings › Plugins to use {action}."));
         }
-        // Shell-only actions (`shellOnly`): the person, in a workspace shell, and nobody else.
-        if facts.is_some_and(|f| f.shell_only) && !(matches!(call.caller, Caller::Ui { .. }) && call.facts.origin == Some(policy::Origin::Shell)) {
+        // Shell-only actions (`shellOnly`): in Key's own windows, only the workspace shell runs
+        // them (not a view, a page window or main). Other callers ask the person (below).
+        if facts.is_some_and(|f| f.shell_only) && call.caller.is_person() && !(matches!(call.caller, Caller::Ui { .. }) && call.facts.origin == Some(policy::Origin::Shell)) {
             return refuse(403, "scope_denied", format!("Only you can run {action}, in Key's Settings"));
         }
         if call.caller.is_person() {
             return Verdict::Allow;
         }
-        if facts.is_some_and(|f| f.person_only) {
-            return refuse(403, "scope_denied", format!("Only you can run {action}, in Key"));
+        // Every action is exposed to clients unless a third-party plugin opted it out.
+        if call.caller.is_external() && facts.is_some_and(|f| f.hidden) {
+            return refuse(403, "scope_denied", format!("{action} is not offered to API, MCP or CLI clients"));
         }
         if let Some(v) = self.caller_plugin_refusal(&call.caller) {
             return v;
@@ -778,6 +809,11 @@ impl Kernel {
             _ => None,
         };
         if let Some(verdict) = policy::plugin_data_verdict(call, action, params, manifest) {
+            return verdict;
+        }
+        if !matches!(call.caller, Caller::Plugin { .. })
+            && let Some(verdict) = policy::plugin_namespace_refusal(&grant, action, params)
+        {
             return verdict;
         }
         // Q13: a third-party plugin asks once in each workspace before it reaches Key's data
@@ -906,8 +942,9 @@ impl Kernel {
             .filter_map(|s| {
                 let facts = self.register.facts(&s.name, Some(s)).unwrap_or_default();
                 let on = self.register.owner(&s.name).is_none_or(|o| self.registry.is_on(o));
-                let person = !facts.person_only || caller.is_person();
-                (on && person && policy::grant_refusal(&grant, &s.name, &facts).is_none() && self.plugin_action_refusal(caller, &s.name).is_none()).then(|| (s.name.clone(), facts.mutates))
+                // Every action is listed unless a third-party plugin opted it out for clients.
+                let exposed = !facts.hidden || !caller.is_external();
+                (on && exposed && policy::grant_refusal(&grant, &s.name, &facts).is_none() && self.plugin_action_refusal(caller, &s.name).is_none()).then(|| (s.name.clone(), facts.mutates))
             })
             .collect())
     }
@@ -1036,6 +1073,11 @@ impl Kernel {
                 let fact = self.is_fact(&n.name).then(|| {
                     let mut draft = Draft::new(&n.name, n.workspace_id.as_deref(), n.payload.clone());
                     draft.context = bus::context_of(&n.payload);
+                    // The change name the local API's stream sent live, so a client resuming
+                    // from a kernel cursor after a restart hears the same change.
+                    if let Some(change) = &n.change {
+                        draft.context.insert("change".into(), serde_json::Value::String(change.clone()));
+                    }
                     self.publish(draft, source)
                 });
                 (fact, n)
@@ -1099,6 +1141,8 @@ impl Kernel {
             if decision.is_none_or(|d| !self.pending.contains_key(&d)) {
                 return Err("action.run runs for an approved decision".into());
             }
+            context.extend(self.action_context(subject));
+        } else if decision.is_some() {
             context.extend(self.action_context(subject));
         }
         // An approved call's run is audited under that call's caller.

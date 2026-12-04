@@ -11,7 +11,10 @@
 //   controls  an enabled control (button, select, [role=button]) is never --kx-text-3, the
 //             disabled and decorative colour: quiet actions use --kx-text-2;
 //   panes     pane content is sized by its pane, never the window: no vw units (use cqi or
-//             the pane tiers, [data-pane-tier]); window-level shell rules say `ui-standards: allow`.
+//             the pane tiers, [data-pane-tier]); window-level shell rules say `ui-standards: allow`;
+//   mono      monospace text uses --kx-font-mono (the theme's mono role), never its own stack.
+//             Checked in every file of apps/ and plugins/ (CSS, TS, JS, HTML), not only the
+//             diff: only the token's own definition names a monospace stack.
 // Only the diff is checked, so old lines never fail. A line or rule containing
 // `ui-standards: allow` (with a reason) is skipped. A stylesheet of document content (canvas
 // cards, the reading mode's reflowed text), whose type the standards exempt, says so once in
@@ -151,6 +154,23 @@ export function faintControlProblems(source, changed = null) {
   return problems;
 }
 
+// A monospace stack: the generic family or Apple's mono faces. `monospaced` (a text style name)
+// is not one.
+const MONO_STACK = /\bui-monospace\b|(?<![-\w])monospace\b(?!d)|\bSF ?Mono\b|\bSFMono\b/;
+const MONO_DEFINITION = /--kx-font-mono\s*:/;
+export const MONO_SCOPE = /^(apps|plugins)\/.+\.(css|ts|tsx|js|mjs|cjs|jsx|html)$/;
+const MONO_EXEMPT = /(^|\/)(node_modules|dist|out|vendor|tools)\/|\.test\.[a-z]+$|\.min\./;
+
+/** Lines that name a monospace stack instead of var(--kx-font-mono): [{ line, text }]. */
+export function monoProblems(source) {
+  const problems = [];
+  source.split("\n").forEach((text, index) => {
+    if (!MONO_STACK.test(text) || MONO_DEFINITION.test(text) || ALLOW.test(text)) return;
+    problems.push({ line: index + 1, text: text.trim().slice(0, 120) });
+  });
+  return problems;
+}
+
 function git(...args) {
   const result = spawnSync("git", args, { encoding: "utf8" });
   if (result.status !== 0) {
@@ -194,6 +214,11 @@ function main() {
     });
     for (const { line, message } of roundedRowProblems(source, lines)) problems.push(`${file}:${line}: ${message}`);
     for (const { line, message } of faintControlProblems(source, lines)) problems.push(`${file}:${line}: ${message}`);
+  }
+  for (const file of git("-C", root, "ls-files", "apps", "plugins").split("\n").filter((f) => MONO_SCOPE.test(f) && !MONO_EXEMPT.test(f))) {
+    let source;
+    try { source = readFileSync(resolve(root, file), "utf8"); } catch { continue; }
+    for (const { line, text } of monoProblems(source)) problems.push(`${file}:${line}: monospace stack (use var(--kx-font-mono), the theme's mono role): ${text}`);
   }
   if (problems.length) {
     console.error(`UI standards (docs/design/ui-standards.md) broken in renderer CSS:\n${problems.map((p) => `  ${p}`).join("\n")}`);

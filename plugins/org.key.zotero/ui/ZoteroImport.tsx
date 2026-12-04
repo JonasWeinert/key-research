@@ -29,6 +29,7 @@ import { ago, blocker, choiceOf, filterItems, optionsOf, syncLine, type Choice, 
 import "./zotero-import.css";
 import { Explain, Hint } from "../../../apps/key-office/apps/key/src/renderer/explain";
 import { shellUi } from "../../../apps/key-office/apps/key/src/renderer/actions-shell";
+import { chosenLibrary, RouteChoice, WebApiPanel, webStatus, type Route, type WebProbe } from "./zotero-web-api";
 
 
 type Collection = ZoteroPreview["collections"][number];
@@ -90,6 +91,23 @@ export function ZoteroImport({ invoke, workspaceId, target, onClose, onDone, onB
   const [probe, setProbe] = useState<ZoteroProbe>();
   const [token, setToken] = useState("");
   const [library, setLibrary] = useState<number>();
+  /** Keep in sync through the Key Sync plugin or the Zotero Web API (one at a time). */
+  const [route, setRoute] = useState<Route>("plugin");
+  const [web, setWeb] = useState<WebProbe>();
+  const [webLibrary, setWebLibrary] = useState<string>();
+  useEffect(() => {
+    let live = true;
+    // A workspace already on the Web API opens on it.
+    void (async () => {
+      const all = (await bridge().workspaces?.().catch(() => [])) ?? [];
+      const own = target ? all.find((w) => w.id === target) : all.find((w) => /\/Zotero$/.test(w.root));
+      const status = own ? await webStatus(own.id) : undefined;
+      if (live && status?.configured) setRoute("webApi");
+    })();
+    return () => {
+      live = false;
+    };
+  }, [target]);
   /** Zotero's library proxies go to Key's browser too (not part of the host's options). */
   const [proxies, setProxies] = useState(true);
   const request = useMemo(() => optionsOf(choice), [choice]);
@@ -213,7 +231,7 @@ export function ZoteroImport({ invoke, workspaceId, target, onClose, onDone, onB
   };
   const connected = probe?.connection === "ok";
   useEffect(() => {
-    if (mode !== "sync" || step !== "scope" || connected) return;
+    if (mode !== "sync" || step !== "scope" || connected || route === "webApi") return;
     let stopped = false;
     const check = () => void probeNow(token || undefined).then(() => !stopped && undefined);
     check();
@@ -223,7 +241,7 @@ export function ZoteroImport({ invoke, workspaceId, target, onClose, onDone, onB
       clearInterval(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, step, connected, invoke, workspaceId]);
+  }, [mode, step, connected, route, invoke, workspaceId]);
 
   const running = progress !== undefined && !result;
   useEffect(() => onBusy?.(running), [running, onBusy]);
@@ -254,7 +272,17 @@ export function ZoteroImport({ invoke, workspaceId, target, onClose, onDone, onB
         onDone(done.workspace, done.report, mode);
         return;
       }
-      await libraryAction("library.zotero.configure", {
+      if (route === "webApi") {
+        const chosen = chosenLibrary(web, webLibrary);
+        await libraryAction("library.zotero.webApi.configure", {
+          workspaceId: workspace.id,
+          options: request,
+          paused: false,
+          ...(chosen ? { library: chosen } : {}),
+          ...(web?.userID ? { userID: web.userID } : {}),
+          ...(web?.username ? { username: web.username } : {}),
+        });
+      } else await libraryAction("library.zotero.configure", {
         workspaceId: workspace.id,
         options: request,
         paused: false,
@@ -277,7 +305,7 @@ export function ZoteroImport({ invoke, workspaceId, target, onClose, onDone, onB
     }
   };
 
-  const blocked = blocker(mode, choice, probe?.connection);
+  const blocked = blocker(mode, choice, route === "webApi" ? web?.connection : probe?.connection, route);
   const verb = mode === "import" ? "import" : "sync";
   const syncing = !!existing?.sync?.configured;
   const title = step === "overview" || step === "checking"
@@ -348,7 +376,11 @@ export function ZoteroImport({ invoke, workspaceId, target, onClose, onDone, onB
           </div>
         ) : (
           <div className="kx-zotero-scope">
-            {mode === "sync" && (
+            {mode === "sync" && <RouteChoice route={route} onChange={setRoute} />}
+            {mode === "sync" && route === "webApi" && (
+              <WebApiPanel invoke={invoke} workspaceId={(target ?? workspaceId)!} probe={web} onProbe={setWeb} library={webLibrary} onLibrary={setWebLibrary} />
+            )}
+            {mode === "sync" && route === "plugin" && (
               <PluginPanel
                 probe={probe}
                 token={token}
@@ -363,7 +395,7 @@ export function ZoteroImport({ invoke, workspaceId, target, onClose, onDone, onB
                   What to {verb}
                   {mode === "sync" && <Explain help="zotero.plugin" />}
                 </h3>
-                {mode === "sync" && connected && probe!.libraries.length > 1 && (
+                {mode === "sync" && route === "plugin" && connected && probe!.libraries.length > 1 && (
                   <select className="kx-zotero-library" aria-label="Zotero library" value={library ?? probe?.defaultLibraryID ?? ""} onChange={(e) => setLibrary(Number(e.target.value))}>
                     {probe!.libraries.map((l) => (
                       <option key={l.libraryID} value={l.libraryID}>

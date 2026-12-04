@@ -379,6 +379,35 @@ fn reader(consumer: &str) -> Result<&str, String> {
 }
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
+struct ReportConflicts {
+    owner: String,
+    workspace_id: String,
+    #[serde(default)]
+    conflicts: Vec<crate::conflicts::SyncConflict>,
+    #[serde(default)]
+    replace: bool,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ListConflicts {
+    #[serde(default)]
+    workspace_id: Option<String>,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ResolveConflict {
+    owner: String,
+    workspace_id: String,
+    id: String,
+    choice: String,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct TakeConflicts {
+    owner: String,
+    workspace_id: String,
+}
+#[derive(Deserialize)]
 struct Name {
     name: String,
 }
@@ -822,6 +851,27 @@ impl Host {
             "audit.read" => {
                 let r: AuditRead = args(a)?;
                 json!({"entries": k.audit.recent(r.after, r.limit.min(2048)), "last": k.audit.last_seq()})
+            }
+            // kernel.sync.conflicts: main reports and takes for the syncing plugins; the
+            // person lists and settles through main's UI.
+            "sync.conflicts.report" => {
+                let r: ReportConflicts = args(a)?;
+                json!({"open": k.conflicts.report(&r.owner, &r.workspace_id, r.conflicts, r.replace)?})
+            }
+            "sync.conflicts.list" => {
+                let r: ListConflicts = args(a)?;
+                json!({"conflicts": k.conflicts.list(r.workspace_id.as_deref())})
+            }
+            "sync.conflicts.resolve" => {
+                let r: ResolveConflict = args(a)?;
+                let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0);
+                k.conflicts.resolve(&r.owner, &r.workspace_id, &r.id, &r.choice, now)?;
+                k.audit.append("syncConflict", "main", &r.owner, Some(&r.workspace_id), "resolved", Some(format!("{} → {}", r.id, r.choice)));
+                json!({})
+            }
+            "sync.conflicts.take" => {
+                let r: TakeConflicts = args(a)?;
+                json!({"settled": k.conflicts.take(&r.owner, &r.workspace_id)?})
             }
             "secrets.status" => serde_json::to_value(self.secrets()?.status()).map_err(|e| e.to_string())?,
             "secrets.list" => json!({"secrets": self.secrets()?.list()}),

@@ -12,7 +12,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
         def(
             "library.scholarly.lookup",
             "Look up a work's metadata",
-            "Look up the scholarly metadata of an explicit resource (a DOI, a DOI link or a title) through the workspace's lookup cache; a stale answer shows at once and refreshes in the background.",
+            "Look up the scholarly metadata of an explicit resource (a DOI, a DOI link, an ISBN or a title) through the workspace's lookup cache; a stale answer shows at once and refreshes in the background. An ISBN is looked up in Open Library and its answer adds isbn, publisher, place and itemType.",
             false,
             json!({"resource":s}),
             &["resource"],

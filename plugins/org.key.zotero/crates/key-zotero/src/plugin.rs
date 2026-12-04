@@ -308,6 +308,12 @@ pub fn configure(store: &Store, args: Configure) -> Result<Status> {
         return status(store);
     }
     let mut config = config(&state).unwrap_or_else(|| Config { created_at: key_store::now_ms(), ..Default::default() });
+    if !config.enabled && crate::webapi::configured(store) {
+        // One route at a time: the Web API's sync stands aside; the plugin fetches afresh.
+        crate::webapi::stand_aside(&mut state)?;
+        state.save_plugin_items(&[], &[], true)?;
+        state.clear_meta("pluginStatus")?;
+    }
     config.enabled = true;
     if let Some(mut options) = args.options {
         options.data_dir = None;
@@ -344,6 +350,17 @@ pub fn configure(store: &Store, args: Configure) -> Result<Status> {
     }
     state.set_meta("pluginConfig", &serde_json::to_string(&config).map_err(|e| e.to_string())?)?;
     status(store)
+}
+
+/// The plugin's sync stands aside for the Web API: its settings and pairing are kept (turned
+/// off) and its journal position is forgotten, so choosing it again fetches afresh.
+pub(crate) fn stand_aside(state: &mut State) -> Result<()> {
+    if let Some(mut config) = config(state).filter(|c| c.enabled) {
+        config.enabled = false;
+        state.set_meta("pluginConfig", &serde_json::to_string(&config).map_err(|e| e.to_string())?)?;
+        state.clear_meta("pluginStatus")?;
+    }
+    Ok(())
 }
 
 /// Zotero's local server port: KEY_ZOTERO_PORT, then Zotero's pref, then 23119.
@@ -954,7 +971,7 @@ impl Pusher for PluginPusher<'_> {
 }
 
 /// Changes whenever a source that came from Zotero is edited or refiled in Key.
-fn key_stamp(store: &Store) -> Result<String> {
+pub(crate) fn key_stamp(store: &Store) -> Result<String> {
     let mut sources: Vec<(String, i64)> = store.origin_index(crate::ORIGIN)?.into_values().collect();
     sources.sort();
     let mut filed: Vec<(String, Vec<String>)> = store.origin_collections(crate::ORIGIN)?.into_iter().collect();

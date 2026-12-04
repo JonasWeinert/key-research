@@ -3,8 +3,9 @@
 //! refuses them while the plugin is off and allows them again when it is on; the library, databases'
 //! formulas, fill's rule recipes and the on-device models (the kernel's model store, `models.*`,
 //! which search and PDF analysis use) keep working.
-//! They are the person's own (`personOnly`), and the provider settings, which handle keys, run only
-//! from a workspace shell (`shellOnly`, Key Settings): no view, API client, agent or plugin runs them.
+//! Every action is exposed to clients (2026-12-04). Setting or removing a key, and where keys are
+//! sent, are the person's own (`personOnly`, `shellOnly`): clients ask the person first, and in
+//! Key's windows only the workspace shell (Key Settings) runs them.
 use key_kernel::policy::{Call, Verdict};
 use key_kernel::{Audit, Caller, Grant, Kernel, PluginState, Registry, Route};
 use serde_json::{Value, json};
@@ -89,19 +90,21 @@ fn ai_is_refused_while_it_is_off_and_restored_when_on() {
 }
 
 #[test]
-fn only_the_person_runs_ai_and_only_key_settings_handles_keys() {
+fn clients_reach_ai_and_key_changes_ask_the_person() {
     let mut k = kernel();
     k.open_agent("s1", "w1", None);
-    for caller in [Caller::Api { client_id: "c1".into() }, Caller::Agent { session_id: "s1".into() }, Caller::Plugin { plugin_id: "org.key.fill".into() }] {
+    // Every action is exposed (2026-12-04); the keys and where they are sent ask the person.
+    let asks = ["ai.setKey", "ai.removeKey", "ai.setBaseUrl"];
+    for caller in [Caller::Api { client_id: "c1".into() }, Caller::Agent { session_id: "s1".into() }] {
         for (action, p) in SETTINGS.iter().chain(TASKS) {
-            assert_eq!(decide_as(&mut k, caller.clone(), "shell", action, params(p)).2, "scope_denied", "{caller:?} {action}");
+            let want = if asks.contains(action) { "confirm" } else { "allow" };
+            assert_eq!(decide_as(&mut k, caller.clone(), "shell", action, params(p)).2, want, "{caller:?} {action}");
         }
     }
-    // A view (a database's formula builder, fill's sheet) asks for tasks, never for keys.
-    for (action, p) in TASKS {
-        assert_eq!(decide_as(&mut k, Caller::Ui { window_id: 1 }, "view", action, params(p)).2, "allow", "{action} from a view");
-    }
-    for (action, p) in SETTINGS {
-        assert_eq!(decide_as(&mut k, Caller::Ui { window_id: 1 }, "view", action, params(p)).2, "scope_denied", "{action} from a view");
+    // In Key's windows a view (a formula builder, fill's sheet) runs tasks and settings, but
+    // never handles keys: only the workspace shell does.
+    for (action, p) in SETTINGS.iter().chain(TASKS) {
+        let want = if asks.contains(action) { "scope_denied" } else { "allow" };
+        assert_eq!(decide_as(&mut k, Caller::Ui { window_id: 1 }, "view", action, params(p)).2, want, "{action} from a view");
     }
 }

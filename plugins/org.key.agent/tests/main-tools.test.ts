@@ -1,13 +1,14 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { AgentHost } from "../main/host";
 import type { AgentContext, AgentDiscovery } from "../main/protocol";
 import { AgentToolGate, type AgentActionReply, type AgentCatalogueSource } from "../main/tools";
+import { agentHostBinary, agentHostMissing } from "./agent-host-binary";
 
 const repo = resolve(import.meta.dirname, "../../..");
-const binary = join(process.env.CARGO_TARGET_DIR ?? join(repo, "target"), "debug/key-agent-host");
+const binary = agentHostBinary;
 const discovery: AgentDiscovery = JSON.parse(readFileSync(join(repo, "plugins/org.key.agent/crates/key-agent-core/tests/fixtures/discovery.json"), "utf8"));
 const cleanup: (() => Promise<unknown> | void)[] = [];
 afterEach(async () => { for (const step of cleanup.splice(0).reverse()) await step(); });
@@ -52,7 +53,7 @@ async function setup(decide: "allowOnce" | "deny" = "allowOnce") {
 }
 
 describe("AgentToolGate (B2 list/run shape over key-agent-core)", () => {
-  it.skipIf(!existsSync(binary))("offers only the tools the current view makes relevant, and follows view changes", async () => {
+  it.skipIf(agentHostMissing !== null)("offers only the tools the current view makes relevant, and follows view changes", async () => {
     const { core, gate } = await setup();
     expect((await gate.list("agent-s", "w")).actions.map((a) => a.name)).toEqual(["document.outline", "text.insert"]);
     await core.invoke("context.set", { sessionId: "s", expectedRevision: 1, context: { ...documentContext, view: "library", documentKind: null } });
@@ -61,7 +62,7 @@ describe("AgentToolGate (B2 list/run shape over key-agent-core)", () => {
     await expect(gate.list("someone-else", "w")).rejects.toThrow("not an agent session");
   });
 
-  it.skipIf(!existsSync(binary))("refuses hidden and ungranted tools without running them", async () => {
+  it.skipIf(agentHostMissing !== null)("refuses hidden and ungranted tools without running them", async () => {
     const { gate, ran } = await setup();
     for (const name of ["library.list", "workspace.info", "unclassified.run", "missing.tool"]) {
       const reply = await gate.run("agent-s", "w", name, {});
@@ -71,7 +72,7 @@ describe("AgentToolGate (B2 list/run shape over key-agent-core)", () => {
     expect(ran).toEqual([]);
   });
 
-  it.skipIf(!existsSync(binary))("runs read-only tools directly and mutations only after a one-time approval", async () => {
+  it.skipIf(agentHostMissing !== null)("runs read-only tools directly and mutations only after a one-time approval", async () => {
     const { gate, ran, prompts } = await setup();
     expect(await gate.run("agent-s", "w", "document.outline", { doc: 1 })).toEqual({ ok: true, result: { done: "document.outline" } });
     expect(prompts).toEqual([]);
@@ -80,13 +81,13 @@ describe("AgentToolGate (B2 list/run shape over key-agent-core)", () => {
     expect(ran.map((r) => r.name)).toEqual(["document.outline", "text.insert"]);
   });
 
-  it.skipIf(!existsSync(binary))("does not run a mutation the user declined", async () => {
+  it.skipIf(agentHostMissing !== null)("does not run a mutation the user declined", async () => {
     const { gate, ran } = await setup("deny");
     expect(await gate.run("agent-s", "w", "text.insert", { doc: 1, text: "Hello" })).toMatchObject({ ok: false, error: { message: "The user declined this action" } });
     expect(ran).toEqual([]);
   });
 
-  it.skipIf(!existsSync(binary))("drops an approval when the view changes while it waits", async () => {
+  it.skipIf(agentHostMissing !== null)("drops an approval when the view changes while it waits", async () => {
     const { core, gate, ran, setPrompt } = await setup();
     setPrompt(async () => {
       await core.invoke("context.set", { sessionId: "s", expectedRevision: 1, context: { ...documentContext, activeResourceId: "doc-2" } });

@@ -11,6 +11,10 @@ export type AgentProviderStatus = {
   id: AgentProviderId; label: string; available: boolean; path: string | null; version: string | null;
   install: { summary: string; command: string | null; url: string } | null; problem: string | null;
 };
+/** A model as the provider's CLI lists it, and a slash command the provider runs itself. */
+export type AgentModelInfo = { id: string; label: string; description: string | null; isDefault: boolean };
+export type AgentCommandInfo = { name: string; description: string | null; hint: string | null };
+export type AgentCatalog = { provider: AgentProviderId; models: AgentModelInfo[]; commands: AgentCommandInfo[]; rewind: boolean };
 export type AgentRuntimeEvent =
   | { type: "session.ready"; sessionId: string; provider: AgentProviderId; nativeId: string; model: string | null }
   | { type: "session.exited"; sessionId: string; error: string | null }
@@ -21,16 +25,20 @@ export type AgentRuntimeEvent =
   | { type: "tool.output"; sessionId: string; itemId: string; text: string }
   | { type: "tool.completed"; sessionId: string; itemId: string; status: "completed" | "failed" | "declined"; output: string | null }
   | { type: "diff"; sessionId: string; itemId: string; path: string; patch: string }
+  | { type: "file.snapshot"; sessionId: string; itemId: string; path: string; snapshot: string; existed: boolean }
+  | { type: "session.catalog"; sessionId: string; models: AgentModelInfo[] | null; commands: AgentCommandInfo[] }
   | { type: "approval.requested"; sessionId: string; requestId: string; kind: "command" | "fileChange" | "tool"; title: string; detail: string | null; cwd: string | null }
   | { type: "approval.resolved"; sessionId: string; requestId: string; decision: "allow" | "deny" }
-  | { type: "turn.completed"; sessionId: string; turnId: string; status: "completed" | "interrupted" | "failed"; error: string | null; /** Tokens the turn used, when the provider says. */ tokens?: number | null };
+  | { type: "turn.completed"; sessionId: string; turnId: string; status: "completed" | "interrupted" | "failed"; error: string | null; checkpoint?: string | null; /** Tokens the turn used, when the provider says. */ tokens?: number | null };
 
 export interface AgentRuntimeArgs {
   "runtime.capabilities": Record<string, never>;
   "providers.detect": Record<string, never>;
+  "providers.catalog": { provider: AgentProviderId; cwd: string; command?: string[] };
   "session.start": {
     sessionId: string; provider: AgentProviderId; cwd: string; title: string; access: AgentAccess;
     model?: string; resume?: string; command?: string[]; mcp?: { name: string; url: string; headers?: Record<string, string> }[];
+    rewind?: { beforeTurnId: string; checkpoint: string | null }; snapshots?: string;
   };
   "turn.send": { sessionId: string; text: string };
   "turn.interrupt": { sessionId: string };
@@ -40,6 +48,7 @@ export interface AgentRuntimeArgs {
 export interface AgentRuntimeResults {
   "runtime.capabilities": { protocolVersion: number; version: string; providers: AgentProviderStatus[]; sessions: string[] };
   "providers.detect": AgentProviderStatus[];
+  "providers.catalog": AgentCatalog;
   "session.start": { sessionId: string; provider: AgentProviderId; nativeId: string };
   "turn.send": { turnId: string };
   "turn.interrupt": { interrupted: boolean };

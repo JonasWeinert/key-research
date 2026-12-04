@@ -4,6 +4,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Icon, type IconName } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { snippetParts } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import { SiteIcon, type IconRef } from "../../../apps/key-office/apps/key/src/renderer/source-icon";
 import { Highlight } from "./search-highlight";
 import { GROUP_LABEL, GROUPS, type Found, type Found3, type SearchGroup } from "./unified-search";
 import "../../../apps/key-office/apps/key/src/renderer/search-sections.css";
@@ -75,6 +76,18 @@ export function foundIcon(found: Pick<Found, "kind" | "anchor" | "sourceKind" | 
   return SOURCE_ICON[found.sourceKind ?? ""] ?? "doc";
 }
 
+/** The site icon a result shows in place of its kind's icon: a source's (or, for a database
+ *  row bound to a source, that source's), never a highlight's. */
+export function foundSiteIcon(found: Pick<Found, "anchor" | "siteIcon">): IconRef | undefined {
+  return found.anchor?.startsWith("highlight:") ? undefined : found.siteIcon;
+}
+
+/** A result's icon: its site's when it has one, its kind's otherwise. */
+export function FoundIcon({ found, size = 15, className }: { found: Pick<Found, "kind" | "anchor" | "sourceKind" | "group" | "siteIcon" | "color">; size?: number; className?: string }) {
+  const kind = <Icon name={foundIcon(found)} size={size} className={className} data-color={found.color} />;
+  return <SiteIcon icon={foundSiteIcon(found)} size={size} className={className} fallback={kind} />;
+}
+
 /** The entries that can be chosen, in order, with collapsed sections left out. */
 export function visibleFound(found: Found3, collapsed: SearchGroup[]): Found[] {
   return GROUPS.filter((g) => !collapsed.includes(g)).flatMap((g) => found[g]);
@@ -128,7 +141,7 @@ export function FoundList({
                     onMouseMove={() => index !== active && onActive(index)}
                     onClick={(e) => onPick(entry, e)}
                   >
-                    <Icon name={foundIcon(entry)} size={15} className="kx-found-icon" data-color={entry.color} />
+                    <FoundIcon found={entry} size={15} className="kx-found-icon" />
                     <span className="kx-found-text">
                       <span className="kx-found-title">
                         <Highlight text={entry.title} pattern={pattern} />

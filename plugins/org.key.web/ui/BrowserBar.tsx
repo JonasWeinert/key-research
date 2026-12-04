@@ -1,4 +1,5 @@
 import type { FindPdfBannerState } from "../../org.key.pdf/ui/api";
+import { withKeys } from "../../../apps/key-office/apps/key/src/renderer/contributions/shortcuts";
 import type { CSSProperties } from "react";
 import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { WebSaveButton } from "./WebSaveButton";
@@ -242,13 +243,13 @@ export function BrowserBar({ state, style, onStep, onPage, viewId }: { state: We
   const article = state.article;
   return (
     <nav className="key-web-bar" aria-label="Browser" style={{ ...style, height: WEB_BAR_HEIGHT }} data-loading={state.loading || undefined}>
-      <button type="button" disabled={!state.canGoBack} aria-label="Back" title="Back (⌘[)" onClick={() => onStep(-1)}>
+      <button type="button" disabled={!state.canGoBack} aria-label="Back" title={withKeys("Back", "Mod+[")} onClick={() => onStep(-1)}>
         <Icon name="chevronRight" size={13} style={{ transform: "scaleX(-1)" }} />
       </button>
-      <button type="button" disabled={!state.canGoForward} aria-label="Forward" title="Forward (⌘])" onClick={() => onStep(1)}>
+      <button type="button" disabled={!state.canGoForward} aria-label="Forward" title={withKeys("Forward", "Mod+]")} onClick={() => onStep(1)}>
         <Icon name="chevronRight" size={13} />
       </button>
-      <button type="button" aria-label="Reload" title="Reload (⌘R)" onClick={() => onPage?.("reload")}>
+      <button type="button" aria-label="Reload" title={withKeys("Reload", "Mod+r")} onClick={() => onPage?.("reload")}>
         <Icon name="retry" size={12} />
       </button>
       <span className="key-web-site" title={state.url}>

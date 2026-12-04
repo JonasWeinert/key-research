@@ -8,7 +8,7 @@ import { extname } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { IpcMain, WebContents } from "electron";
 import type { KernelClient } from "./kernel/client";
-import type { ActiveTheme, Density, ThemeList, ThemeChoice } from "../shared/themes";
+import { FONT_ROLES, type ActiveTheme, type Density, type FontRole, type ThemeList, type ThemeChoice } from "../shared/themes";
 import { checkLayoutChoice } from "../shared/shell-layout";
 
 export const THEME_CHANNELS = ["key:theme-active", "key:theme-list", "key:theme-choose"] as const;
@@ -145,6 +145,17 @@ export function themeChoice(input: unknown): ThemeChoice {
     out.badges = value.badges as ThemeChoice["badges"];
   }
   if ("layout" in value) out.layout = checkLayoutChoice(value.layout);
+  if ("fonts" in value) {
+    const fonts = value.fonts;
+    if (!fonts || typeof fonts !== "object") throw Error("Fonts are chosen per role");
+    out.fonts = {};
+    for (const [role, family] of Object.entries(fonts)) {
+      if (!FONT_ROLES.includes(role as FontRole)) throw Error(`No font role ${role}`);
+      // A family name only: letters, digits, spaces and hyphens (the kernel checks it exists).
+      if (family !== null && (typeof family !== "string" || !/^[\p{L}\p{N} -]{1,64}$/u.test(family))) throw Error("Not a font family");
+      out.fonts[role as FontRole] = family as string | null;
+    }
+  }
   return out;
 }
 

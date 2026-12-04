@@ -103,7 +103,7 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  font: 11px ui-monospace, "SF Mono", Menlo, monospace;
+  font: var(--kx-font-size-caption) var(--kx-font-mono);
   color: var(--kx-text-2);
 }
 .kdx-harness-notice {

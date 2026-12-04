@@ -83,7 +83,6 @@
         "title": "List coding agents",
         "description": "The coding agents Key found on this Mac (Codex, Claude Code, ACP), with version, path or the problem and a setup guide.",
         "mutates": false,
-        "personOnly": true,
         "target": "main",
         "scope": "app",
         "params": {
@@ -100,7 +99,6 @@
         "title": "List agent threads",
         "description": "Every agent thread with its title, provider, status and recency.",
         "mutates": false,
-        "personOnly": true,
         "target": "main",
         "scope": "app",
         "params": {
@@ -117,7 +115,6 @@
         "title": "Open agent thread",
         "description": "One thread's session, stored conversation and whether a turn is running.",
         "mutates": false,
-        "personOnly": true,
         "target": "main",
         "scope": "app",
         "params": {
@@ -141,7 +138,6 @@
         "title": "Start agent thread",
         "description": "Start a thread with a coding agent in a folder, with the window's view as context and Key's tools for that workspace.",
         "mutates": true,
-        "personOnly": true,
         "target": "main",
         "scope": "app",
         "params": {
@@ -228,7 +224,6 @@
         "title": "Send to agent",
         "description": "Send a message to a thread; the answer streams as agent events.",
         "mutates": true,
-        "personOnly": true,
         "target": "main",
         "scope": "app",
         "params": {
@@ -256,7 +251,6 @@
         "title": "Stop agent turn",
         "description": "Stop the turn a thread is running.",
         "mutates": true,
-        "personOnly": true,
         "target": "main",
         "scope": "app",
         "params": {
@@ -326,7 +320,6 @@
         "title": "Rename agent thread",
         "description": "Give a thread a new title.",
         "mutates": true,
-        "personOnly": true,
         "target": "main",
         "scope": "app",
         "params": {
@@ -354,7 +347,6 @@
         "title": "Archive agent thread",
         "description": "Archive a thread or bring it back.",
         "mutates": true,
-        "personOnly": true,
         "target": "main",
         "scope": "app",
         "params": {
@@ -383,7 +375,6 @@
         "description": "Delete a thread and its stored conversation.",
         "mutates": true,
         "destructive": true,
-        "personOnly": true,
         "target": "main",
         "scope": "app",
         "params": {
@@ -441,11 +432,133 @@
         }
       },
       {
+        "name": "agent.catalog",
+        "title": "List agent models and commands",
+        "description": "The models and slash commands the agent's own tool offers, asked of it.",
+        "personOnly": true,
+        "target": "main",
+        "scope": "app",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "provider": {
+              "type": "string",
+              "enum": [
+                "codex",
+                "claude",
+                "acp"
+              ]
+            },
+            "command": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "provider"
+          ]
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "agent.edit",
+        "title": "Edit and resend",
+        "description": "Rewind the thread to before one of its messages and send the edited text in its place.",
+        "mutates": true,
+        "personOnly": true,
+        "target": "main",
+        "scope": "app",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "index": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "index",
+            "message"
+          ]
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "agent.revertFile",
+        "title": "Revert agent file",
+        "description": "Put back one file as it was before the agent changed it.",
+        "mutates": true,
+        "personOnly": true,
+        "target": "main",
+        "scope": "app",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "snapshot": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "snapshot"
+          ]
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "agent.revokeRule",
+        "title": "Stop allowing in thread",
+        "description": "Withdraw an “allow for this thread” rule: the agent asks again.",
+        "mutates": true,
+        "personOnly": true,
+        "target": "main",
+        "scope": "app",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "rule": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "rule"
+          ]
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
         "name": "agent.context",
         "title": "Tell agent the view",
         "description": "The window's view or selection changed: the thread's context takes it at this revision.",
         "mutates": true,
-        "personOnly": true,
         "target": "main",
         "scope": "app",
         "params": {
@@ -507,7 +620,6 @@
         "title": "Open agent link",
         "description": "Open a link from a thread: key:// links as Key tabs, web and mail links in the browser.",
         "mutates": false,
-        "personOnly": true,
         "target": "main",
         "scope": "app",
         "params": {
@@ -531,7 +643,6 @@
         "title": "Open agent setup guide",
         "description": "Open a coding agent's setup guide in the browser.",
         "mutates": false,
-        "personOnly": true,
         "target": "main",
         "scope": "app",
         "params": {
@@ -555,7 +666,6 @@
         "title": "Open agent window",
         "description": "Open the agent window on a workspace, at a thread.",
         "mutates": false,
-        "personOnly": true,
         "target": "main",
         "scope": "app",
         "params": {

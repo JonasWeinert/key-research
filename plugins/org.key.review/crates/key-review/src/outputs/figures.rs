@@ -254,13 +254,15 @@ pub fn rob_summary(tool: &Tool, assessments: &[Assessment]) -> Svg {
 
 /// Full-text retrieval coverage: sought, retrieved, not retrieved.
 pub fn coverage(p: &Prisma) -> Svg {
-    let retrieved = p.sought.saturating_sub(p.not_retrieved);
-    let rows = [("Sought for retrieval", p.sought, INK), ("Retrieved", retrieved, "#2e9e44"), ("Not retrieved", p.not_retrieved, "#c62828")];
+    // Both PRISMA columns: reports from databases and from other methods.
+    let (sought, not_retrieved) = (p.sought + p.other_flow.sought, p.not_retrieved + p.other_flow.not_retrieved);
+    let retrieved = sought.saturating_sub(not_retrieved);
+    let rows = [("Sought for retrieval", sought, INK), ("Retrieved", retrieved, "#2e9e44"), ("Not retrieved", not_retrieved, "#c62828")];
     let (width, height) = (460.0, 140.0);
     let mut svg = Svg::new(width, height, "Full-text retrieval coverage");
-    let pct = if p.sought > 0 { 100.0 * retrieved as f64 / p.sought as f64 } else { 0.0 };
-    svg.text(16.0, 20.0, &format!("Full texts retrieved: {retrieved} of {} ({pct:.0}%)", p.sought), 13.0, Anchor::Start, INK, true);
-    let max = p.sought.max(1) as f64;
+    let pct = if sought > 0 { 100.0 * retrieved as f64 / sought as f64 } else { 0.0 };
+    svg.text(16.0, 20.0, &format!("Full texts retrieved: {retrieved} of {sought} ({pct:.0}%)"), 13.0, Anchor::Start, INK, true);
+    let max = sought.max(1) as f64;
     for (i, (label, count, colour)) in rows.iter().enumerate() {
         let y = 40.0 + i as f64 * 30.0;
         svg.text(150.0, y + 15.0, label, 11.0, Anchor::End, INK, false);
