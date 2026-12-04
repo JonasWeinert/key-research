@@ -117,7 +117,8 @@ describe("applying a theme", () => {
     for (const t of [paper, contrast]) expect(t.css).not.toMatch(/--kx-(reading|web-hl|show|hl)-/);
     const css = readFileSync(resolve(__dirname, "theme.css"), "utf8");
     const selectors = css.replace(/\/\*[\s\S]*?\*\//g, "").split("{").map((s) => s.split("}").pop()!.trim()).filter(Boolean);
-    for (const s of selectors) expect(s).not.toMatch(/ProseMirror|canvas|\.kx-highlight|pdf-page|textLayer|annotation|kx-note-page-inner|data-color/);
+    // A slot's own name ("reader.canvas.background", the area around the pages) is not what it styles.
+    for (const s of selectors.map((s) => s.replace(/\[data-kx-slots~="[^"]*"\]/g, ""))) expect(s).not.toMatch(/ProseMirror|canvas|\.kx-highlight|pdf-page|textLayer|annotation|kx-note-page-inner|data-color/);
   });
 });
 

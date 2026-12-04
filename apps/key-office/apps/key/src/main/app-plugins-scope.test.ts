@@ -10,7 +10,7 @@ describe("app-scoped main actions", () => {
   it("marks the app-wide syncs, the agent and the browser bridge", () => {
     for (const name of ["library.zotero.pluginSyncAll", "library.zotero.databaseSyncAll", "library.endnote.syncAll", "library.bibFile.syncAll"]) expect(scope(name), name).toBe("app");
     const agent = PACKAGE_MAIN_SPECS.filter((s) => s.name.startsWith("agent.")), bridge = PACKAGE_MAIN_SPECS.filter((s) => s.name.startsWith("browserBridge."));
-    expect(agent).toHaveLength(15); expect(bridge).toHaveLength(4);
+    expect(agent).toHaveLength(19); expect(bridge).toHaveLength(6);
     for (const spec of [...agent, ...bridge]) expect(spec.scope, spec.name).toBe("app");
     // Only the agent window's opening names a workspace: the one the window shows.
     expect([...agent, ...bridge].filter((s) => takesWorkspace(s.name)).map((s) => s.name)).toEqual(["agent.openWindow"]);
