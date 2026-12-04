@@ -14,7 +14,7 @@ export default function TerminalPane({ workspaceId, session, folderId, dir, owns
   const controller = useMemo(() => new TerminalController(workspaceId, { session, folderId, dir, ownsSession }), [workspaceId, session, folderId, dir, ownsSession]);
   useEffect(() => {
     if (!mount.current) return;
-    const element = mount.current, terminal = new Terminal({ theme: terminalTheme(element), fontFamily: 'ui-monospace, "SFMono-Regular", Menlo, monospace', fontSize: 13, scrollback: 5000, allowProposedApi: false }), fit = new FitAddon();
+    const element = mount.current, terminal = new Terminal({ theme: terminalTheme(element), fontFamily: getComputedStyle(element).getPropertyValue("--kx-font-mono").trim() || undefined, fontSize: 13, scrollback: 5000, allowProposedApi: false }), fit = new FitAddon();
     const fail = (error: unknown) => setError(String(error).replace(/^Error: /, ""));
     terminal.loadAddon(fit); terminal.loadAddon(new WebLinksAddon((event, url) => { event.preventDefault(); if (/^https?:\/\//i.test(url)) window.open(url, "_blank", "noopener"); })); terminal.open(element);
     setExit(null); setError(""); setDropped(0);

@@ -188,7 +188,7 @@
   background: var(--kx-bg-raised);
   box-shadow: var(--kx-shadow-sm), inset 0 0 0 0.5px var(--kx-line);
   color: var(--kx-text);
-  font: 12.5px/1.5 ui-monospace, "SF Mono", Menlo, monospace;
+  font: var(--kx-font-size-small)/1.5 var(--kx-font-mono);
   resize: vertical;
   outline: none;
 }
@@ -220,7 +220,7 @@
   padding: 1px 6px;
   border-radius: 4px;
   background: var(--kx-bg-sunken);
-  font: 11.5px ui-monospace, "SF Mono", Menlo, monospace;
+  font: var(--kx-font-size-caption) var(--kx-font-mono);
   white-space: pre;
 }
 .kx-db-text-snippet mark {
@@ -332,7 +332,7 @@
   border-radius: 8px;
   background: var(--kx-bg-sunken);
   color: var(--kx-text);
-  font: 11.5px/1.5 ui-monospace, "SF Mono", Menlo, monospace;
+  font: var(--kx-font-size-caption)/1.5 var(--kx-font-mono);
   white-space: pre-wrap;
   word-break: break-word;
   user-select: text;

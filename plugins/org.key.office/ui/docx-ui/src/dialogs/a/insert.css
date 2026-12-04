@@ -1,7 +1,7 @@
 /* Insert dialogs (Field, Columns, Drop Cap, Icons, Bookmark; Symbol, Link, Chart and SmartArt are the office kit's).
    Tokens only; drawn samples of document content take their colours from props. */
 .kdx-code {
-  font-family: var(--kx-font-mono, ui-monospace, monospace);
+  font-family: var(--kx-font-mono);
   font-size: 12px;
   color: var(--kx-text);
   word-break: break-all;

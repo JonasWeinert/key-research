@@ -88,7 +88,7 @@
   border-radius: var(--kx-radius-xs);
   background: var(--kx-fill);
   color: var(--kx-text);
-  font: var(--kx-font-size-caption)/16px ui-monospace, monospace;
+  font: var(--kx-font-size-caption)/16px var(--kx-font-mono);
 }
 .kx-filter-builder-foot {
   display: flex;
@@ -134,7 +134,7 @@
   font-size: var(--kx-font-size-small);
 }
 .kx-filter-syntax-rules dt {
-  font: var(--kx-font-size-caption)/18px ui-monospace, monospace;
+  font: var(--kx-font-size-caption)/18px var(--kx-font-mono);
   color: var(--kx-text);
 }
 .kx-filter-syntax-rules dd {
@@ -152,7 +152,7 @@
   border-radius: var(--kx-radius-sm);
   background: var(--kx-fill);
   color: var(--kx-text);
-  font: var(--kx-font-size-caption)/18px ui-monospace, monospace;
+  font: var(--kx-font-size-caption)/18px var(--kx-font-mono);
 }
 .kx-filter-syntax-examples button:hover {
   background: var(--kx-accent-soft);

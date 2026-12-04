@@ -97,7 +97,7 @@
   border-radius: var(--kx-radius-md);
   background: var(--kx-bg-sunken);
   color: var(--kx-text);
-  font: var(--kx-font-size-small)/1.55 ui-monospace, "SF Mono", Menlo, monospace;
+  font: var(--kx-font-size-small)/1.55 var(--kx-font-mono);
   white-space: pre-wrap;
   word-break: break-word;
 }

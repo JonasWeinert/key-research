@@ -488,7 +488,7 @@
   padding: 8px;
   border-radius: var(--kx-radius-sm);
   background: var(--kx-bg-sunken);
-  font: var(--kx-font-size-caption)/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
+  font: var(--kx-font-size-caption)/1.45 var(--kx-font-mono);
   white-space: pre-wrap;
 }
 .kx-rv-table details summary {

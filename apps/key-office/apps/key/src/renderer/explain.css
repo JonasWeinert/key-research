@@ -139,7 +139,7 @@
   border-radius: var(--kx-radius-sm);
   background: var(--kx-fill);
   color: var(--kx-text);
-  font: var(--kx-font-size-caption)/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  font: var(--kx-font-size-caption)/1.5 var(--kx-font-mono);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }

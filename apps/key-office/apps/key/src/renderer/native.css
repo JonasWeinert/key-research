@@ -3231,7 +3231,7 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
   border: 0;
   border-radius: 0;
   background: transparent;
-  font: var(--kx-font-size-small)/1.55 ui-monospace, "SF Mono", Menlo, monospace;
+  font: var(--kx-font-size-small)/1.55 var(--kx-font-mono);
   resize: vertical;
 }
 .kx-formula .kui-textarea:focus {
@@ -3258,7 +3258,7 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
   border-radius: var(--kx-radius-sm);
   background: var(--kx-accent-soft);
   color: var(--kx-accent);
-  font: 500 var(--kx-font-size-caption) ui-monospace, "SF Mono", Menlo, monospace;
+  font: 500 var(--kx-font-size-caption) var(--kx-font-mono);
 }
 .key-global-sheet .key-property-preview {
   display: flex;

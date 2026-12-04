@@ -11,7 +11,7 @@ button, input, select { font: inherit; color: inherit; letter-spacing: inherit; 
 h1, h2, p, ol { margin: 0; padding: 0; }
 [hidden] { display: none !important; }
 :focus-visible { outline: 2px solid var(--kx-accent); outline-offset: 2px; }
-code { font: 12px/1.4 var(--kx-font-mono, ui-monospace, monospace); padding: 0 4px; border-radius: var(--kx-radius-xs); background: var(--kx-fill); overflow-wrap: anywhere; user-select: all; }
+code { font: 12px/1.4 var(--kx-font-mono); padding: 0 4px; border-radius: var(--kx-radius-xs); background: var(--kx-fill); overflow-wrap: anywhere; user-select: all; }
 
 /* The header stays at the top while the page scrolls. */
 .page-header { position: sticky; top: 0; z-index: 2; background: color-mix(in srgb, var(--kx-bg-sunken), transparent 8%); backdrop-filter: saturate(1.4) blur(16px); border-bottom: 1px solid var(--kx-line); }

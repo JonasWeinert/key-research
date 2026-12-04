@@ -597,6 +597,7 @@ function connectPage({ token, browser, kind, code }: { token: string; browser: s
 <li>Choose <b>Load unpacked</b> and pick the folder Finder is showing.</li>`;
   return `<!doctype html><html lang="en"${token ? ` data-key-token="${escapeHtml(token)}"` : ""}><head><meta charset="utf-8"><title>Connect ${name} to Key</title>
 <meta name="viewport" content="width=device-width, initial-scale=1"><style>
+:root{--kx-font-mono:ui-monospace,SFMono-Regular,Menlo,monospace}
 html{color-scheme:light dark}
 body{margin:0;min-height:100vh;display:grid;place-items:center;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;background:Canvas;color:CanvasText}
 main{width:min(34rem,100vw - 3rem);padding:2.5rem 0}
@@ -609,7 +610,7 @@ section[data-done] .n{background:#1f8f4e;color:#fff}
 section[data-done] .n::before{content:"✓"}section[data-done] .n span{display:none}
 section[data-off]{opacity:.5}
 ol{margin:.7rem 0 .2rem;padding-left:1.3rem}li{margin:.3rem 0}
-code{font:.86em ui-monospace,SFMono-Regular,Menlo,monospace;padding:.1em .35em;border-radius:5px;background:color-mix(in srgb,CanvasText 8%,transparent);user-select:all}
+code{font:.86em var(--kx-font-mono);padding:.1em .35em;border-radius:5px;background:color-mix(in srgb,CanvasText 8%,transparent);user-select:all}
 button{font:inherit;margin-top:.7rem;padding:.4rem .9rem;border-radius:8px;border:1px solid color-mix(in srgb,CanvasText 22%,transparent);background:Canvas;color:CanvasText;cursor:pointer}
 button:hover{background:color-mix(in srgb,CanvasText 6%,Canvas)}
 p{margin:.55rem 0 0}.quiet{opacity:.7;font-size:.9rem}

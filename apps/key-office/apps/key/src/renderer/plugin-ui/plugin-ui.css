@@ -84,7 +84,7 @@
   letter-spacing: -0.01em;
 }
 .kx-kit-text[data-style="monospaced"] {
-  font-family: var(--kx-font-mono, ui-monospace, monospace);
+  font-family: var(--kx-font-mono);
   font-variant-numeric: tabular-nums;
 }
 .kx-kit-text[data-tone="secondary"],
@@ -118,7 +118,7 @@
 }
 .kx-kit-markdown code,
 .kx-kit-code {
-  font-family: var(--kx-font-mono, ui-monospace, monospace);
+  font-family: var(--kx-font-mono);
   font-size: var(--kx-font-size-small);
 }
 .kx-kit-markdown code {

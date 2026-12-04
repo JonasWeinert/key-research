@@ -143,5 +143,5 @@
   font-size: var(--kx-font-size-caption);
 }
 .kx-plugins-id {
-  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-family: var(--kx-font-mono);
 }

@@ -231,7 +231,7 @@
   background: var(--kx-bg-sunken);
   box-shadow: inset 0 0 0 1px var(--kx-line);
   color: var(--kx-text);
-  font: var(--kx-font-size-small) ui-monospace, Menlo, monospace;
+  font: var(--kx-font-size-small) var(--kx-font-mono);
   outline: none;
 }
 .kx-zotero-token input:focus {

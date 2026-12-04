@@ -172,7 +172,7 @@
   border-radius: 6px;
   background: var(--kx-bg-raised);
   color: var(--kx-text);
-  font: 11.5px ui-monospace, "SF Mono", monospace;
+  font: var(--kx-font-size-caption) var(--kx-font-mono);
 }
 .kx-fill-link {
   padding: 0;
@@ -240,7 +240,7 @@
   font-weight: 500;
 }
 .kx-fill-code {
-  font-family: ui-monospace, "SF Mono", monospace !important;
+  font-family: var(--kx-font-mono) !important;
 }
 .kx-fill-shapes {
   display: grid;

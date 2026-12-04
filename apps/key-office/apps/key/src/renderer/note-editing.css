@@ -17,7 +17,7 @@
   border: 1px solid var(--kx-line);
   border-radius: var(--kx-radius-md);
   background: var(--kx-field-bg);
-  font: 13px/1.55 ui-monospace, "SF Mono", Menlo, monospace;
+  font: var(--kx-font-size-body)/1.55 var(--kx-font-mono);
   resize: vertical;
 }
 .kx-note-plain-hint {

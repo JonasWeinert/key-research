@@ -1,7 +1,7 @@
 // node --test tools/check-ui-standards.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { faintControlProblems, lineProblems, onSpacingScale, roundedRowProblems } from "./check-ui-standards.mjs";
+import { faintControlProblems, lineProblems, monoProblems, onSpacingScale, roundedRowProblems } from "./check-ui-standards.mjs";
 
 test("spacing sits on the 4px grid with 2px and 6px half-steps", () => {
   for (const n of [0, 0.5, 1, 2, 4, 6, 8, 12, 16, 28, -8]) assert.ok(onSpacingScale(n), String(n));
@@ -71,4 +71,15 @@ test("an enabled control is never --kx-text-3; disabled states, placeholders and
   assert.deepEqual(faintControlProblems(".kx-field input::placeholder {\n  color: var(--kx-text-3);\n}"), []);
   assert.deepEqual(faintControlProblems(".kx-page-actions button {\n  color: var(--kx-text-2);\n}"), []);
   assert.deepEqual(faintControlProblems(".kx-row-meta {\n  color: var(--kx-text-3);\n}"), []);
+});
+
+test("monospace text uses --kx-font-mono; only the token's definition names a stack", () => {
+  assert.equal(monoProblems("  font: 12px/1.5 ui-monospace, \"SF Mono\", Menlo, monospace;").length, 1);
+  assert.equal(monoProblems("const t = new Terminal({ fontFamily: 'SFMono-Regular, Menlo' });").length, 1);
+  assert.equal(monoProblems("  font-family: monospace;").length, 1);
+  assert.deepEqual(monoProblems("  --kx-font-mono: ui-monospace, \"SF Mono\", Menlo, monospace;"), []);
+  assert.deepEqual(monoProblems(":root{--kx-font-mono:ui-monospace,monospace}"), []);
+  assert.deepEqual(monoProblems("  font: var(--kx-font-size-small) var(--kx-font-mono);"), []);
+  assert.deepEqual(monoProblems(".kx-kit-text[data-style=\"monospaced\"] {"), []);
+  assert.deepEqual(monoProblems("  font-family: monospace; /* ui-standards: allow a fixture */"), []);
 });

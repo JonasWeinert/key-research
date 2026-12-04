@@ -18,7 +18,7 @@
 .kx-keyboard-conflicts p { margin: 4px 0; }
 .kx-keyboard-settings details { margin-top: 20px; }
 .kx-keyboard-settings summary { cursor: pointer; }
-.kx-keyboard-settings textarea { display: block; width: 100%; min-height: 150px; resize: vertical; box-sizing: border-box; font-family: monospace; margin: 8px 0; }
+.kx-keyboard-settings textarea { display: block; width: 100%; min-height: 150px; resize: vertical; box-sizing: border-box; font-family: var(--kx-font-mono); margin: 8px 0; }
 
 .kx-shortcut-hints { position: fixed; inset: 0; z-index: 2147483647; pointer-events: none; }
 .kx-shortcut-hints kbd { position: absolute; padding: 2px 4px; border: 1px solid var(--kx-line-strong); border-radius: var(--kx-radius-xs); background: var(--kx-bg-raised); color: var(--kx-text); box-shadow: var(--kx-shadow-sm); font: var(--kx-font-size-caption) var(--kx-font); white-space: nowrap; }
