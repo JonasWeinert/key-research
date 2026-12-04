@@ -1,322 +1,1394 @@
 {
-  "apply": {
-    "deletedRowIds": [],
-    "entry": null,
-    "revision": 12,
+  "open": {
+    "schema": {
+      "columns": [
+        {
+          "id": "title",
+          "name": "Title",
+          "type": "title",
+          "config": {}
+        },
+        {
+          "id": "status",
+          "name": "Status",
+          "type": "select",
+          "config": {
+            "options": [
+              {
+                "id": "ready",
+                "name": "Ready",
+                "color": "green"
+              },
+              {
+                "id": "review",
+                "name": "Review",
+                "color": "blue"
+              }
+            ]
+          }
+        },
+        {
+          "id": "done",
+          "name": "Done",
+          "type": "checkbox",
+          "config": {}
+        },
+        {
+          "id": "date",
+          "name": "Date",
+          "type": "date",
+          "config": {}
+        },
+        {
+          "id": "relation",
+          "name": "Relation",
+          "type": "relation",
+          "config": {}
+        },
+        {
+          "id": "lookup",
+          "name": "Lookup",
+          "type": "lookup",
+          "config": {
+            "field": "title"
+          }
+        },
+        {
+          "id": "formula",
+          "name": "Formula",
+          "type": "formula",
+          "config": {
+            "formula": "{Title}"
+          },
+          "resultType": "text"
+        },
+        {
+          "id": "bad",
+          "name": "Bad",
+          "type": "formula",
+          "config": {
+            "formula": "1 / 0"
+          },
+          "resultType": "number"
+        },
+        {
+          "id": "ambiguous",
+          "name": "Ambiguous",
+          "type": "formula",
+          "config": {
+            "formula": "list(1, 2)"
+          }
+        },
+        {
+          "id": "progress",
+          "name": "Progress",
+          "type": "rollup",
+          "config": {
+            "relation": "$subitems",
+            "field": "done",
+            "fn": "percentChecked"
+          }
+        }
+      ],
+      "titleColumn": "title",
+      "doneColumn": "done",
+      "views": [
+        {
+          "id": "all",
+          "name": "All",
+          "layout": "table",
+          "filter": null,
+          "sorts": [],
+          "group": null,
+          "columns": [
+            {
+              "id": "title",
+              "width": 240,
+              "hidden": false,
+              "pinned": false
+            }
+          ]
+        }
+      ]
+    },
+    "revision": 11,
+    "rowCount": 2
+  },
+  "table": {
+    "revision": 11,
     "rows": [
       {
-        "body": "",
-        "cells": {
-          "date": {
-            "end": "2026-12-04",
-            "start": "2026-12-02"
-          },
-          "done": true,
-          "status": "review",
-          "title": "Updated"
+        "id": "parent",
+        "parentId": null,
+        "childCount": 1,
+        "childDone": 1,
+        "depth": 0,
+        "context": false,
+        "rank": "A",
+        "subject": {
+          "kind": "record",
+          "id": "fixture-subject"
         },
+        "cells": {
+          "status": "ready",
+          "date": "2026-12-01",
+          "relation": {
+            "refs": [
+              {
+                "kind": "record",
+                "id": "missing"
+              }
+            ],
+            "more": 0
+          },
+          "formula": "Subject",
+          "bad": {
+            "error": "“Bad” has a problem: Division by zero"
+          },
+          "ambiguous": {
+            "error": "Formula must return a scalar value"
+          },
+          "progress": {
+            "done": 1,
+            "total": 1
+          },
+          "lookup": "Subject",
+          "$parent": {
+            "refs": [],
+            "more": 0
+          },
+          "$subitems": {
+            "more": 0,
+            "refs": [
+              {
+                "kind": "record",
+                "id": "fixture-db",
+                "anchor": "row:child"
+              }
+            ]
+          }
+        },
+        "revision": 1,
         "createdAt": 0,
-        "databaseId": "fixture-db",
+        "updatedAt": 0
+      },
+      {
         "id": "child",
         "parentId": "parent",
+        "childCount": 0,
+        "childDone": 0,
+        "depth": 0,
+        "context": false,
         "rank": "B",
-        "revision": 2,
         "subject": null,
-        "updatedAt": 0
-      }
-    ]
-  },
-  "board": {
-    "groups": [
-      {
-        "count": 1,
-        "key": "ready",
-        "offset": 0,
-        "value": {
-          "color": "green",
-          "id": "ready",
-          "name": "Ready"
-        }
-      },
-      {
-        "count": 1,
-        "key": "review",
-        "offset": 1,
-        "value": {
-          "color": "blue",
-          "id": "review",
-          "name": "Review"
-        }
-      }
-    ],
-    "resolvedRefs": [
-      {
-        "anchor": "row:child",
-        "anchorLabel": "Child",
-        "detail": "database",
-        "exists": true,
-        "id": "fixture-db",
-        "kind": "record",
-        "title": "Fixture"
-      },
-      {
-        "detail": "page",
-        "exists": true,
-        "id": "fixture-subject",
-        "kind": "record",
-        "title": "Subject"
-      },
-      {
-        "exists": false,
-        "id": "missing",
-        "kind": "record",
-        "title": "Missing item"
-      }
-    ],
-    "revision": 11,
-    "rows": [
-      {
         "cells": {
-          "$parent": {
-            "more": 0,
-            "refs": []
-          },
-          "$subitems": {
-            "more": 0,
-            "refs": [
-              {
-                "anchor": "row:child",
-                "id": "fixture-db",
-                "kind": "record"
-              }
-            ]
-          },
-          "ambiguous": {
-            "error": "Formula must return a scalar value"
-          },
-          "bad": {
-            "error": "“Bad” has a problem: Division by zero"
-          },
-          "date": "2026-12-01",
-          "formula": "Subject",
-          "lookup": "Subject",
-          "progress": {
-            "done": 1,
-            "total": 1
-          },
-          "relation": {
-            "more": 0,
-            "refs": [
-              {
-                "id": "missing",
-                "kind": "record"
-              }
-            ]
-          },
-          "status": "ready"
-        },
-        "childCount": 1,
-        "childDone": 1,
-        "context": false,
-        "createdAt": 0,
-        "depth": 0,
-        "id": "parent",
-        "parentId": null,
-        "rank": "A",
-        "revision": 1,
-        "subject": {
-          "id": "fixture-subject",
-          "kind": "record"
-        },
-        "updatedAt": 0
-      }
-    ],
-    "total": 1
-  },
-  "calendar": {
-    "groups": [],
-    "resolvedRefs": [
-      {
-        "anchor": "row:child",
-        "anchorLabel": "Child",
-        "detail": "database",
-        "exists": true,
-        "id": "fixture-db",
-        "kind": "record",
-        "title": "Fixture"
-      },
-      {
-        "anchor": "row:parent",
-        "anchorLabel": "Subject",
-        "detail": "database",
-        "exists": true,
-        "id": "fixture-db",
-        "kind": "record",
-        "title": "Fixture"
-      },
-      {
-        "detail": "page",
-        "exists": true,
-        "id": "fixture-subject",
-        "kind": "record",
-        "title": "Subject"
-      },
-      {
-        "exists": false,
-        "id": "missing",
-        "kind": "record",
-        "title": "Missing item"
-      }
-    ],
-    "revision": 11,
-    "rows": [
-      {
-        "cells": {
-          "$parent": {
-            "more": 0,
-            "refs": []
-          },
-          "$subitems": {
-            "more": 0,
-            "refs": [
-              {
-                "anchor": "row:child",
-                "id": "fixture-db",
-                "kind": "record"
-              }
-            ]
-          },
-          "ambiguous": {
-            "error": "Formula must return a scalar value"
-          },
-          "bad": {
-            "error": "“Bad” has a problem: Division by zero"
-          },
-          "date": "2026-12-01",
-          "formula": "Subject",
-          "lookup": "Subject",
-          "progress": {
-            "done": 1,
-            "total": 1
-          },
-          "relation": {
-            "more": 0,
-            "refs": [
-              {
-                "id": "missing",
-                "kind": "record"
-              }
-            ]
-          },
-          "status": "ready"
-        },
-        "childCount": 1,
-        "childDone": 1,
-        "context": false,
-        "createdAt": 0,
-        "depth": 0,
-        "id": "parent",
-        "parentId": null,
-        "rank": "A",
-        "revision": 1,
-        "subject": {
-          "id": "fixture-subject",
-          "kind": "record"
-        },
-        "updatedAt": 0
-      },
-      {
-        "cells": {
-          "$parent": {
-            "more": 0,
-            "refs": [
-              {
-                "anchor": "row:parent",
-                "id": "fixture-db",
-                "kind": "record"
-              }
-            ]
-          },
-          "$subitems": {
-            "more": 0,
-            "refs": []
-          },
-          "ambiguous": {
-            "error": "Formula must return a scalar value"
-          },
-          "bad": {
-            "error": "“Bad” has a problem: Division by zero"
-          },
-          "date": {
-            "end": "2026-12-04",
-            "start": "2026-12-02"
-          },
+          "title": "Child",
+          "status": "review",
           "done": true,
+          "date": {
+            "start": "2026-12-02",
+            "end": "2026-12-04"
+          },
           "formula": "Child",
+          "bad": {
+            "error": "“Bad” has a problem: Division by zero"
+          },
+          "ambiguous": {
+            "error": "Formula must return a scalar value"
+          },
           "progress": {
             "done": 0,
             "total": 0
           },
-          "status": "review",
-          "title": "Child"
+          "$parent": {
+            "refs": [
+              {
+                "kind": "record",
+                "id": "fixture-db",
+                "anchor": "row:parent"
+              }
+            ],
+            "more": 0
+          },
+          "$subitems": {
+            "more": 0,
+            "refs": []
+          }
         },
-        "childCount": 0,
-        "childDone": 0,
-        "context": false,
-        "createdAt": 0,
-        "depth": 0,
-        "id": "child",
-        "parentId": "parent",
-        "rank": "B",
         "revision": 1,
-        "subject": null,
+        "createdAt": 0,
         "updatedAt": 0
       }
     ],
-    "total": 2
-  },
-  "cellRefs": {
-    "refs": [
+    "groups": [
       {
-        "id": "ref-8",
-        "kind": "record"
+        "key": "ready",
+        "value": {
+          "id": "ready",
+          "name": "Ready",
+          "color": "green"
+        },
+        "count": 1,
+        "offset": 0
       },
       {
-        "id": "ref-9",
-        "kind": "record"
-      },
-      {
-        "id": "ref-10",
-        "kind": "record"
+        "key": "review",
+        "value": {
+          "id": "review",
+          "name": "Review",
+          "color": "blue"
+        },
+        "count": 1,
+        "offset": 1
       }
     ],
+    "total": 2,
     "resolvedRefs": [
       {
-        "exists": false,
-        "id": "ref-10",
         "kind": "record",
-        "title": "Missing item"
+        "id": "fixture-db",
+        "anchor": "row:child",
+        "title": "Fixture",
+        "detail": "database",
+        "anchorLabel": "Child",
+        "exists": true
       },
       {
-        "exists": false,
-        "id": "ref-8",
         "kind": "record",
-        "title": "Missing item"
+        "id": "fixture-db",
+        "anchor": "row:parent",
+        "title": "Fixture",
+        "detail": "database",
+        "anchorLabel": "Subject",
+        "exists": true
       },
       {
-        "exists": false,
-        "id": "ref-9",
         "kind": "record",
-        "title": "Missing item"
+        "id": "fixture-subject",
+        "title": "Subject",
+        "detail": "page",
+        "exists": true
+      },
+      {
+        "kind": "record",
+        "id": "missing",
+        "title": "Missing item",
+        "exists": false
+      }
+    ]
+  },
+  "list": {
+    "revision": 11,
+    "rows": [
+      {
+        "id": "parent",
+        "parentId": null,
+        "childCount": 1,
+        "childDone": 1,
+        "depth": 0,
+        "context": false,
+        "rank": "A",
+        "subject": {
+          "kind": "record",
+          "id": "fixture-subject"
+        },
+        "cells": {
+          "status": "ready",
+          "date": "2026-12-01",
+          "relation": {
+            "refs": [
+              {
+                "kind": "record",
+                "id": "missing"
+              }
+            ],
+            "more": 0
+          },
+          "formula": "Subject",
+          "bad": {
+            "error": "“Bad” has a problem: Division by zero"
+          },
+          "ambiguous": {
+            "error": "Formula must return a scalar value"
+          },
+          "progress": {
+            "done": 1,
+            "total": 1
+          },
+          "lookup": "Subject",
+          "$parent": {
+            "refs": [],
+            "more": 0
+          },
+          "$subitems": {
+            "more": 0,
+            "refs": [
+              {
+                "kind": "record",
+                "id": "fixture-db",
+                "anchor": "row:child"
+              }
+            ]
+          }
+        },
+        "revision": 1,
+        "createdAt": 0,
+        "updatedAt": 0
+      },
+      {
+        "id": "child",
+        "parentId": "parent",
+        "childCount": 0,
+        "childDone": 0,
+        "depth": 1,
+        "context": false,
+        "rank": "B",
+        "subject": null,
+        "cells": {
+          "title": "Child",
+          "status": "review",
+          "done": true,
+          "date": {
+            "start": "2026-12-02",
+            "end": "2026-12-04"
+          },
+          "formula": "Child",
+          "bad": {
+            "error": "“Bad” has a problem: Division by zero"
+          },
+          "ambiguous": {
+            "error": "Formula must return a scalar value"
+          },
+          "progress": {
+            "done": 0,
+            "total": 0
+          },
+          "$parent": {
+            "refs": [
+              {
+                "kind": "record",
+                "id": "fixture-db",
+                "anchor": "row:parent"
+              }
+            ],
+            "more": 0
+          },
+          "$subitems": {
+            "more": 0,
+            "refs": []
+          }
+        },
+        "revision": 1,
+        "createdAt": 0,
+        "updatedAt": 0
       }
     ],
-    "total": 12
+    "groups": [],
+    "total": 2,
+    "resolvedRefs": [
+      {
+        "kind": "record",
+        "id": "fixture-db",
+        "anchor": "row:child",
+        "title": "Fixture",
+        "detail": "database",
+        "anchorLabel": "Child",
+        "exists": true
+      },
+      {
+        "kind": "record",
+        "id": "fixture-db",
+        "anchor": "row:parent",
+        "title": "Fixture",
+        "detail": "database",
+        "anchorLabel": "Subject",
+        "exists": true
+      },
+      {
+        "kind": "record",
+        "id": "fixture-subject",
+        "title": "Subject",
+        "detail": "page",
+        "exists": true
+      },
+      {
+        "kind": "record",
+        "id": "missing",
+        "title": "Missing item",
+        "exists": false
+      }
+    ]
+  },
+  "gallery": {
+    "revision": 11,
+    "rows": [
+      {
+        "id": "parent",
+        "parentId": null,
+        "childCount": 1,
+        "childDone": 1,
+        "depth": 0,
+        "context": false,
+        "rank": "A",
+        "subject": {
+          "kind": "record",
+          "id": "fixture-subject"
+        },
+        "cells": {
+          "status": "ready",
+          "date": "2026-12-01",
+          "relation": {
+            "refs": [
+              {
+                "kind": "record",
+                "id": "missing"
+              }
+            ],
+            "more": 0
+          },
+          "formula": "Subject",
+          "bad": {
+            "error": "“Bad” has a problem: Division by zero"
+          },
+          "ambiguous": {
+            "error": "Formula must return a scalar value"
+          },
+          "progress": {
+            "done": 1,
+            "total": 1
+          },
+          "lookup": "Subject",
+          "$parent": {
+            "refs": [],
+            "more": 0
+          },
+          "$subitems": {
+            "more": 0,
+            "refs": [
+              {
+                "kind": "record",
+                "id": "fixture-db",
+                "anchor": "row:child"
+              }
+            ]
+          }
+        },
+        "revision": 1,
+        "createdAt": 0,
+        "updatedAt": 0
+      },
+      {
+        "id": "child",
+        "parentId": "parent",
+        "childCount": 0,
+        "childDone": 0,
+        "depth": 0,
+        "context": false,
+        "rank": "B",
+        "subject": null,
+        "cells": {
+          "title": "Child",
+          "status": "review",
+          "done": true,
+          "date": {
+            "start": "2026-12-02",
+            "end": "2026-12-04"
+          },
+          "formula": "Child",
+          "bad": {
+            "error": "“Bad” has a problem: Division by zero"
+          },
+          "ambiguous": {
+            "error": "Formula must return a scalar value"
+          },
+          "progress": {
+            "done": 0,
+            "total": 0
+          },
+          "$parent": {
+            "refs": [
+              {
+                "kind": "record",
+                "id": "fixture-db",
+                "anchor": "row:parent"
+              }
+            ],
+            "more": 0
+          },
+          "$subitems": {
+            "more": 0,
+            "refs": []
+          }
+        },
+        "revision": 1,
+        "createdAt": 0,
+        "updatedAt": 0
+      }
+    ],
+    "groups": [],
+    "total": 2,
+    "resolvedRefs": [
+      {
+        "kind": "record",
+        "id": "fixture-db",
+        "anchor": "row:child",
+        "title": "Fixture",
+        "detail": "database",
+        "anchorLabel": "Child",
+        "exists": true
+      },
+      {
+        "kind": "record",
+        "id": "fixture-db",
+        "anchor": "row:parent",
+        "title": "Fixture",
+        "detail": "database",
+        "anchorLabel": "Subject",
+        "exists": true
+      },
+      {
+        "kind": "record",
+        "id": "fixture-subject",
+        "title": "Subject",
+        "detail": "page",
+        "exists": true
+      },
+      {
+        "kind": "record",
+        "id": "missing",
+        "title": "Missing item",
+        "exists": false
+      }
+    ]
+  },
+  "board": {
+    "revision": 11,
+    "rows": [
+      {
+        "id": "parent",
+        "parentId": null,
+        "childCount": 1,
+        "childDone": 1,
+        "depth": 0,
+        "context": false,
+        "rank": "A",
+        "subject": {
+          "kind": "record",
+          "id": "fixture-subject"
+        },
+        "cells": {
+          "status": "ready",
+          "date": "2026-12-01",
+          "relation": {
+            "refs": [
+              {
+                "kind": "record",
+                "id": "missing"
+              }
+            ],
+            "more": 0
+          },
+          "formula": "Subject",
+          "bad": {
+            "error": "“Bad” has a problem: Division by zero"
+          },
+          "ambiguous": {
+            "error": "Formula must return a scalar value"
+          },
+          "progress": {
+            "done": 1,
+            "total": 1
+          },
+          "lookup": "Subject",
+          "$parent": {
+            "refs": [],
+            "more": 0
+          },
+          "$subitems": {
+            "more": 0,
+            "refs": [
+              {
+                "kind": "record",
+                "id": "fixture-db",
+                "anchor": "row:child"
+              }
+            ]
+          }
+        },
+        "revision": 1,
+        "createdAt": 0,
+        "updatedAt": 0
+      }
+    ],
+    "groups": [
+      {
+        "key": "ready",
+        "value": {
+          "id": "ready",
+          "name": "Ready",
+          "color": "green"
+        },
+        "count": 1,
+        "offset": 0
+      },
+      {
+        "key": "review",
+        "value": {
+          "id": "review",
+          "name": "Review",
+          "color": "blue"
+        },
+        "count": 1,
+        "offset": 1
+      }
+    ],
+    "total": 1,
+    "resolvedRefs": [
+      {
+        "kind": "record",
+        "id": "fixture-db",
+        "anchor": "row:child",
+        "title": "Fixture",
+        "detail": "database",
+        "anchorLabel": "Child",
+        "exists": true
+      },
+      {
+        "kind": "record",
+        "id": "fixture-subject",
+        "title": "Subject",
+        "detail": "page",
+        "exists": true
+      },
+      {
+        "kind": "record",
+        "id": "missing",
+        "title": "Missing item",
+        "exists": false
+      }
+    ]
+  },
+  "calendar": {
+    "revision": 11,
+    "rows": [
+      {
+        "id": "parent",
+        "parentId": null,
+        "childCount": 1,
+        "childDone": 1,
+        "depth": 0,
+        "context": false,
+        "rank": "A",
+        "subject": {
+          "kind": "record",
+          "id": "fixture-subject"
+        },
+        "cells": {
+          "status": "ready",
+          "date": "2026-12-01",
+          "relation": {
+            "refs": [
+              {
+                "kind": "record",
+                "id": "missing"
+              }
+            ],
+            "more": 0
+          },
+          "formula": "Subject",
+          "bad": {
+            "error": "“Bad” has a problem: Division by zero"
+          },
+          "ambiguous": {
+            "error": "Formula must return a scalar value"
+          },
+          "progress": {
+            "done": 1,
+            "total": 1
+          },
+          "lookup": "Subject",
+          "$parent": {
+            "refs": [],
+            "more": 0
+          },
+          "$subitems": {
+            "more": 0,
+            "refs": [
+              {
+                "kind": "record",
+                "id": "fixture-db",
+                "anchor": "row:child"
+              }
+            ]
+          }
+        },
+        "revision": 1,
+        "createdAt": 0,
+        "updatedAt": 0
+      },
+      {
+        "id": "child",
+        "parentId": "parent",
+        "childCount": 0,
+        "childDone": 0,
+        "depth": 0,
+        "context": false,
+        "rank": "B",
+        "subject": null,
+        "cells": {
+          "title": "Child",
+          "status": "review",
+          "done": true,
+          "date": {
+            "start": "2026-12-02",
+            "end": "2026-12-04"
+          },
+          "formula": "Child",
+          "bad": {
+            "error": "“Bad” has a problem: Division by zero"
+          },
+          "ambiguous": {
+            "error": "Formula must return a scalar value"
+          },
+          "progress": {
+            "done": 0,
+            "total": 0
+          },
+          "$parent": {
+            "refs": [
+              {
+                "kind": "record",
+                "id": "fixture-db",
+                "anchor": "row:parent"
+              }
+            ],
+            "more": 0
+          },
+          "$subitems": {
+            "more": 0,
+            "refs": []
+          }
+        },
+        "revision": 1,
+        "createdAt": 0,
+        "updatedAt": 0
+      }
+    ],
+    "groups": [],
+    "total": 2,
+    "resolvedRefs": [
+      {
+        "kind": "record",
+        "id": "fixture-db",
+        "anchor": "row:child",
+        "title": "Fixture",
+        "detail": "database",
+        "anchorLabel": "Child",
+        "exists": true
+      },
+      {
+        "kind": "record",
+        "id": "fixture-db",
+        "anchor": "row:parent",
+        "title": "Fixture",
+        "detail": "database",
+        "anchorLabel": "Subject",
+        "exists": true
+      },
+      {
+        "kind": "record",
+        "id": "fixture-subject",
+        "title": "Subject",
+        "detail": "page",
+        "exists": true
+      },
+      {
+        "kind": "record",
+        "id": "missing",
+        "title": "Missing item",
+        "exists": false
+      }
+    ]
+  },
+  "timeline": {
+    "revision": 11,
+    "rows": [
+      {
+        "id": "parent",
+        "parentId": null,
+        "childCount": 1,
+        "childDone": 1,
+        "depth": 0,
+        "context": false,
+        "rank": "A",
+        "subject": {
+          "kind": "record",
+          "id": "fixture-subject"
+        },
+        "cells": {
+          "status": "ready",
+          "date": "2026-12-01",
+          "relation": {
+            "refs": [
+              {
+                "kind": "record",
+                "id": "missing"
+              }
+            ],
+            "more": 0
+          },
+          "formula": "Subject",
+          "bad": {
+            "error": "“Bad” has a problem: Division by zero"
+          },
+          "ambiguous": {
+            "error": "Formula must return a scalar value"
+          },
+          "progress": {
+            "done": 1,
+            "total": 1
+          },
+          "lookup": "Subject",
+          "$parent": {
+            "refs": [],
+            "more": 0
+          },
+          "$subitems": {
+            "more": 0,
+            "refs": [
+              {
+                "kind": "record",
+                "id": "fixture-db",
+                "anchor": "row:child"
+              }
+            ]
+          }
+        },
+        "revision": 1,
+        "createdAt": 0,
+        "updatedAt": 0
+      },
+      {
+        "id": "child",
+        "parentId": "parent",
+        "childCount": 0,
+        "childDone": 0,
+        "depth": 1,
+        "context": false,
+        "rank": "B",
+        "subject": null,
+        "cells": {
+          "title": "Child",
+          "status": "review",
+          "done": true,
+          "date": {
+            "start": "2026-12-02",
+            "end": "2026-12-04"
+          },
+          "formula": "Child",
+          "bad": {
+            "error": "“Bad” has a problem: Division by zero"
+          },
+          "ambiguous": {
+            "error": "Formula must return a scalar value"
+          },
+          "progress": {
+            "done": 0,
+            "total": 0
+          },
+          "$parent": {
+            "refs": [
+              {
+                "kind": "record",
+                "id": "fixture-db",
+                "anchor": "row:parent"
+              }
+            ],
+            "more": 0
+          },
+          "$subitems": {
+            "more": 0,
+            "refs": []
+          }
+        },
+        "revision": 1,
+        "createdAt": 0,
+        "updatedAt": 0
+      }
+    ],
+    "groups": [],
+    "total": 2,
+    "resolvedRefs": [
+      {
+        "kind": "record",
+        "id": "fixture-db",
+        "anchor": "row:child",
+        "title": "Fixture",
+        "detail": "database",
+        "anchorLabel": "Child",
+        "exists": true
+      },
+      {
+        "kind": "record",
+        "id": "fixture-db",
+        "anchor": "row:parent",
+        "title": "Fixture",
+        "detail": "database",
+        "anchorLabel": "Subject",
+        "exists": true
+      },
+      {
+        "kind": "record",
+        "id": "fixture-subject",
+        "title": "Subject",
+        "detail": "page",
+        "exists": true
+      },
+      {
+        "kind": "record",
+        "id": "missing",
+        "title": "Missing item",
+        "exists": false
+      }
+    ]
+  },
+  "fields": {
+    "fields": [
+      {
+        "id": "title",
+        "name": "Title",
+        "type": "title",
+        "of": "database"
+      },
+      {
+        "id": "status",
+        "name": "Status",
+        "type": "select",
+        "of": "database"
+      },
+      {
+        "id": "done",
+        "name": "Done",
+        "type": "checkbox",
+        "of": "database"
+      },
+      {
+        "id": "date",
+        "name": "Date",
+        "type": "date",
+        "of": "database"
+      },
+      {
+        "id": "relation",
+        "name": "Relation",
+        "type": "relation",
+        "of": "database"
+      },
+      {
+        "id": "lookup",
+        "name": "Lookup",
+        "type": "lookup",
+        "of": "database"
+      },
+      {
+        "id": "formula",
+        "name": "Formula",
+        "type": "formula",
+        "of": "database"
+      },
+      {
+        "id": "bad",
+        "name": "Bad",
+        "type": "formula",
+        "of": "database"
+      },
+      {
+        "id": "ambiguous",
+        "name": "Ambiguous",
+        "type": "formula",
+        "of": "database"
+      },
+      {
+        "id": "progress",
+        "name": "Progress",
+        "type": "rollup",
+        "of": "database"
+      }
+    ]
+  },
+  "sourceFields": {
+    "fields": [
+      {
+        "id": "kind",
+        "name": "Kind",
+        "type": "text",
+        "of": "source"
+      },
+      {
+        "id": "creators",
+        "name": "Authors",
+        "type": "list",
+        "of": "source"
+      },
+      {
+        "id": "itemType",
+        "name": "Item Type",
+        "type": "text",
+        "of": "source"
+      },
+      {
+        "id": "title",
+        "name": "Title",
+        "type": "text",
+        "of": "source"
+      },
+      {
+        "id": "shortTitle",
+        "name": "Short Title",
+        "type": "text",
+        "of": "source"
+      },
+      {
+        "id": "date",
+        "name": "Date",
+        "type": "date",
+        "of": "source"
+      },
+      {
+        "id": "containerTitle",
+        "name": "Venue",
+        "type": "text",
+        "of": "source"
+      },
+      {
+        "id": "containerShort",
+        "name": "Container Short",
+        "type": "text",
+        "of": "source"
+      },
+      {
+        "id": "volume",
+        "name": "Volume",
+        "type": "text",
+        "of": "source"
+      },
+      {
+        "id": "issue",
+        "name": "Issue",
+        "type": "text",
+        "of": "source"
+      },
+      {
+        "id": "pages",
+        "name": "Pages",
+        "type": "text",
+        "of": "source"
+      },
+      {
+        "id": "edition",
+        "name": "Edition",
+        "type": "text",
+        "of": "source"
+      },
+      {
+        "id": "series",
+        "name": "Series",
+        "type": "text",
+        "of": "source"
+      },
+      {
+        "id": "publisher",
+        "name": "Publisher",
+        "type": "text",
+        "of": "source"
+      },
+      {
+        "id": "place",
+        "name": "Place",
+        "type": "text",
+        "of": "source"
+      },
+      {
+        "id": "institution",
+        "name": "Institution",
+        "type": "text",
+        "of": "source"
+      },
+      {
+        "id": "genre",
+        "name": "Genre",
+        "type": "text",
+        "of": "source"
+      },
+      {
+        "id": "doi",
+        "name": "DOI",
+        "type": "text",
+        "of": "source"
+      },
+      {
+        "id": "isbn",
+        "name": "Isbn",
+        "type": "text",
+        "of": "source"
+      },
+      {
+        "id": "issn",
+        "name": "Issn",
+        "type": "text",
+        "of": "source"
+      },
+      {
+        "id": "pmid",
+        "name": "Pmid",
+        "type": "text",
+        "of": "source"
+      },
+      {
+        "id": "pmcid",
+        "name": "Pmcid",
+        "type": "text",
+        "of": "source"
+      },
+      {
+        "id": "arxivId",
+        "name": "Arxiv Id",
+        "type": "text",
+        "of": "source"
+      },
+      {
+        "id": "url",
+        "name": "URL",
+        "type": "text",
+        "of": "source"
+      },
+      {
+        "id": "accessed",
+        "name": "Accessed",
+        "type": "date",
+        "of": "source"
+      },
+      {
+        "id": "abstract",
+        "name": "Abstract",
+        "type": "text",
+        "of": "source"
+      },
+      {
+        "id": "language",
+        "name": "Language",
+        "type": "text",
+        "of": "source"
+      },
+      {
+        "id": "rights",
+        "name": "Rights",
+        "type": "text",
+        "of": "source"
+      },
+      {
+        "id": "citationKey",
+        "name": "Citation Key",
+        "type": "text",
+        "of": "source"
+      },
+      {
+        "id": "extra",
+        "name": "Extra",
+        "type": "text",
+        "of": "source"
+      },
+      {
+        "id": "readState",
+        "name": "Read State",
+        "type": "text",
+        "of": "source"
+      },
+      {
+        "id": "filePath",
+        "name": "File Path",
+        "type": "text",
+        "of": "source"
+      },
+      {
+        "id": "fileHash",
+        "name": "File Hash",
+        "type": "text",
+        "of": "source"
+      },
+      {
+        "id": "mime",
+        "name": "Mime",
+        "type": "text",
+        "of": "source"
+      },
+      {
+        "id": "openalexId",
+        "name": "Openalex Id",
+        "type": "text",
+        "of": "source"
+      },
+      {
+        "id": "workType",
+        "name": "Work Type",
+        "type": "text",
+        "of": "source"
+      },
+      {
+        "id": "oaStatus",
+        "name": "Oa Status",
+        "type": "text",
+        "of": "source"
+      },
+      {
+        "id": "oaUrl",
+        "name": "Oa Url",
+        "type": "text",
+        "of": "source"
+      },
+      {
+        "id": "enrichStatus",
+        "name": "Enrich Status",
+        "type": "text",
+        "of": "source"
+      },
+      {
+        "id": "enrichError",
+        "name": "Enrich Error",
+        "type": "text",
+        "of": "source"
+      },
+      {
+        "id": "venueId",
+        "name": "Venue Id",
+        "type": "text",
+        "of": "source"
+      },
+      {
+        "id": "publisherId",
+        "name": "Publisher Id",
+        "type": "text",
+        "of": "source"
+      },
+      {
+        "id": "retractionKind",
+        "name": "Retraction Kind",
+        "type": "text",
+        "of": "source"
+      },
+      {
+        "id": "retractionNotice",
+        "name": "Retraction Notice",
+        "type": "text",
+        "of": "source"
+      },
+      {
+        "id": "retractionDate",
+        "name": "Retraction Date",
+        "type": "date",
+        "of": "source"
+      },
+      {
+        "id": "editedFields",
+        "name": "Edited Fields",
+        "type": "text",
+        "of": "source"
+      },
+      {
+        "id": "section",
+        "name": "Section",
+        "type": "text",
+        "of": "source"
+      },
+      {
+        "id": "version",
+        "name": "Version",
+        "type": "text",
+        "of": "source"
+      },
+      {
+        "id": "year",
+        "name": "Year",
+        "type": "number",
+        "of": "source"
+      },
+      {
+        "id": "durationSeconds",
+        "name": "Duration Seconds",
+        "type": "number",
+        "of": "source"
+      },
+      {
+        "id": "fileSize",
+        "name": "File Size",
+        "type": "number",
+        "of": "source"
+      },
+      {
+        "id": "pageCount",
+        "name": "Page Count",
+        "type": "number",
+        "of": "source"
+      },
+      {
+        "id": "retracted",
+        "name": "Retracted",
+        "type": "number",
+        "of": "source"
+      },
+      {
+        "id": "citedByCount",
+        "name": "Cited By Count",
+        "type": "number",
+        "of": "source"
+      },
+      {
+        "id": "fwci",
+        "name": "Fwci",
+        "type": "number",
+        "of": "source"
+      },
+      {
+        "id": "metricsAt",
+        "name": "Metrics At",
+        "type": "number",
+        "of": "source"
+      },
+      {
+        "id": "enrichedAt",
+        "name": "Enriched At",
+        "type": "number",
+        "of": "source"
+      },
+      {
+        "id": "retractionCheckedAt",
+        "name": "Retraction Checked At",
+        "type": "number",
+        "of": "source"
+      },
+      {
+        "id": "retractionFlaggedAt",
+        "name": "Retraction Flagged At",
+        "type": "number",
+        "of": "source"
+      },
+      {
+        "id": "retractionDismissed",
+        "name": "Retraction Dismissed",
+        "type": "number",
+        "of": "source"
+      },
+      {
+        "id": "$property:Score",
+        "name": "Score",
+        "type": "number",
+        "of": "source"
+      }
+    ]
   },
   "check": {
-    "blocks": {
-      "name": "Title",
-      "t": "field"
-    },
+    "ok": true,
+    "resultType": "text",
     "fields": [
       {
         "id": "title",
@@ -574,301 +1646,16 @@
         "type": "number"
       }
     ],
-    "ok": true,
-    "resultType": "text"
-  },
-  "fields": {
-    "fields": [
-      {
-        "id": "title",
-        "name": "Title",
-        "of": "database",
-        "type": "title"
-      },
-      {
-        "id": "status",
-        "name": "Status",
-        "of": "database",
-        "type": "select"
-      },
-      {
-        "id": "done",
-        "name": "Done",
-        "of": "database",
-        "type": "checkbox"
-      },
-      {
-        "id": "date",
-        "name": "Date",
-        "of": "database",
-        "type": "date"
-      },
-      {
-        "id": "relation",
-        "name": "Relation",
-        "of": "database",
-        "type": "relation"
-      },
-      {
-        "id": "lookup",
-        "name": "Lookup",
-        "of": "database",
-        "type": "lookup"
-      },
-      {
-        "id": "formula",
-        "name": "Formula",
-        "of": "database",
-        "type": "formula"
-      },
-      {
-        "id": "bad",
-        "name": "Bad",
-        "of": "database",
-        "type": "formula"
-      },
-      {
-        "id": "ambiguous",
-        "name": "Ambiguous",
-        "of": "database",
-        "type": "formula"
-      },
-      {
-        "id": "progress",
-        "name": "Progress",
-        "of": "database",
-        "type": "rollup"
-      }
-    ]
-  },
-  "gallery": {
-    "groups": [],
-    "resolvedRefs": [
-      {
-        "anchor": "row:child",
-        "anchorLabel": "Child",
-        "detail": "database",
-        "exists": true,
-        "id": "fixture-db",
-        "kind": "record",
-        "title": "Fixture"
-      },
-      {
-        "anchor": "row:parent",
-        "anchorLabel": "Subject",
-        "detail": "database",
-        "exists": true,
-        "id": "fixture-db",
-        "kind": "record",
-        "title": "Fixture"
-      },
-      {
-        "detail": "page",
-        "exists": true,
-        "id": "fixture-subject",
-        "kind": "record",
-        "title": "Subject"
-      },
-      {
-        "exists": false,
-        "id": "missing",
-        "kind": "record",
-        "title": "Missing item"
-      }
-    ],
-    "revision": 11,
-    "rows": [
-      {
-        "cells": {
-          "$parent": {
-            "more": 0,
-            "refs": []
-          },
-          "$subitems": {
-            "more": 0,
-            "refs": [
-              {
-                "anchor": "row:child",
-                "id": "fixture-db",
-                "kind": "record"
-              }
-            ]
-          },
-          "ambiguous": {
-            "error": "Formula must return a scalar value"
-          },
-          "bad": {
-            "error": "“Bad” has a problem: Division by zero"
-          },
-          "date": "2026-12-01",
-          "formula": "Subject",
-          "lookup": "Subject",
-          "progress": {
-            "done": 1,
-            "total": 1
-          },
-          "relation": {
-            "more": 0,
-            "refs": [
-              {
-                "id": "missing",
-                "kind": "record"
-              }
-            ]
-          },
-          "status": "ready"
-        },
-        "childCount": 1,
-        "childDone": 1,
-        "context": false,
-        "createdAt": 0,
-        "depth": 0,
-        "id": "parent",
-        "parentId": null,
-        "rank": "A",
-        "revision": 1,
-        "subject": {
-          "id": "fixture-subject",
-          "kind": "record"
-        },
-        "updatedAt": 0
-      },
-      {
-        "cells": {
-          "$parent": {
-            "more": 0,
-            "refs": [
-              {
-                "anchor": "row:parent",
-                "id": "fixture-db",
-                "kind": "record"
-              }
-            ]
-          },
-          "$subitems": {
-            "more": 0,
-            "refs": []
-          },
-          "ambiguous": {
-            "error": "Formula must return a scalar value"
-          },
-          "bad": {
-            "error": "“Bad” has a problem: Division by zero"
-          },
-          "date": {
-            "end": "2026-12-04",
-            "start": "2026-12-02"
-          },
-          "done": true,
-          "formula": "Child",
-          "progress": {
-            "done": 0,
-            "total": 0
-          },
-          "status": "review",
-          "title": "Child"
-        },
-        "childCount": 0,
-        "childDone": 0,
-        "context": false,
-        "createdAt": 0,
-        "depth": 0,
-        "id": "child",
-        "parentId": "parent",
-        "rank": "B",
-        "revision": 1,
-        "subject": null,
-        "updatedAt": 0
-      }
-    ],
-    "total": 2
-  },
-  "hidden": {
-    "groups": [],
-    "resolvedRefs": [
-      {
-        "detail": "page",
-        "exists": true,
-        "id": "fixture-subject",
-        "kind": "record",
-        "title": "Subject"
-      }
-    ],
-    "revision": 13,
-    "rows": [
-      {
-        "cells": {
-          "ambiguous": {
-            "error": "Formula must return a scalar value"
-          },
-          "bad": {
-            "error": "“Bad” has a problem: Division by zero"
-          },
-          "date": "2026-12-01",
-          "formula": "Subject",
-          "lookup": "Subject",
-          "progress": {
-            "done": 1,
-            "total": 1
-          },
-          "status": "ready"
-        },
-        "childCount": 1,
-        "childDone": 1,
-        "context": false,
-        "createdAt": 0,
-        "depth": 0,
-        "id": "parent",
-        "parentId": null,
-        "rank": "A",
-        "revision": 2,
-        "subject": {
-          "id": "fixture-subject",
-          "kind": "record"
-        },
-        "updatedAt": 0
-      },
-      {
-        "cells": {
-          "ambiguous": {
-            "error": "Formula must return a scalar value"
-          },
-          "bad": {
-            "error": "“Bad” has a problem: Division by zero"
-          },
-          "date": {
-            "end": "2026-12-04",
-            "start": "2026-12-02"
-          },
-          "done": true,
-          "formula": "Updated",
-          "progress": {
-            "done": 0,
-            "total": 0
-          },
-          "status": "review",
-          "title": "Updated"
-        },
-        "childCount": 0,
-        "childDone": 0,
-        "context": false,
-        "createdAt": 0,
-        "depth": 0,
-        "id": "child",
-        "parentId": "parent",
-        "rank": "B",
-        "revision": 2,
-        "subject": null,
-        "updatedAt": 0
-      }
-    ],
-    "total": 2
+    "blocks": {
+      "t": "field",
+      "name": "Title"
+    }
   },
   "invalidCheck": {
-    "blocks": null,
+    "ok": false,
     "error": {
-      "from": 3,
       "message": "Something is missing at the end",
+      "from": 3,
       "to": 3
     },
     "fields": [
@@ -1128,1138 +1915,371 @@
         "type": "number"
       }
     ],
-    "ok": false
+    "blocks": null
   },
-  "list": {
-    "groups": [],
-    "resolvedRefs": [
-      {
-        "anchor": "row:child",
-        "anchorLabel": "Child",
-        "detail": "database",
-        "exists": true,
-        "id": "fixture-db",
-        "kind": "record",
-        "title": "Fixture"
-      },
-      {
-        "anchor": "row:parent",
-        "anchorLabel": "Subject",
-        "detail": "database",
-        "exists": true,
-        "id": "fixture-db",
-        "kind": "record",
-        "title": "Fixture"
-      },
-      {
-        "detail": "page",
-        "exists": true,
-        "id": "fixture-subject",
-        "kind": "record",
-        "title": "Subject"
-      },
-      {
-        "exists": false,
-        "id": "missing",
-        "kind": "record",
-        "title": "Missing item"
-      }
-    ],
-    "revision": 11,
+  "apply": {
+    "revision": 12,
     "rows": [
       {
-        "cells": {
-          "$parent": {
-            "more": 0,
-            "refs": []
-          },
-          "$subitems": {
-            "more": 0,
-            "refs": [
-              {
-                "anchor": "row:child",
-                "id": "fixture-db",
-                "kind": "record"
-              }
-            ]
-          },
-          "ambiguous": {
-            "error": "Formula must return a scalar value"
-          },
-          "bad": {
-            "error": "“Bad” has a problem: Division by zero"
-          },
-          "date": "2026-12-01",
-          "formula": "Subject",
-          "lookup": "Subject",
-          "progress": {
-            "done": 1,
-            "total": 1
-          },
-          "relation": {
-            "more": 0,
-            "refs": [
-              {
-                "id": "missing",
-                "kind": "record"
-              }
-            ]
-          },
-          "status": "ready"
-        },
-        "childCount": 1,
-        "childDone": 1,
-        "context": false,
-        "createdAt": 0,
-        "depth": 0,
-        "id": "parent",
-        "parentId": null,
-        "rank": "A",
-        "revision": 1,
-        "subject": {
-          "id": "fixture-subject",
-          "kind": "record"
-        },
-        "updatedAt": 0
-      },
-      {
-        "cells": {
-          "$parent": {
-            "more": 0,
-            "refs": [
-              {
-                "anchor": "row:parent",
-                "id": "fixture-db",
-                "kind": "record"
-              }
-            ]
-          },
-          "$subitems": {
-            "more": 0,
-            "refs": []
-          },
-          "ambiguous": {
-            "error": "Formula must return a scalar value"
-          },
-          "bad": {
-            "error": "“Bad” has a problem: Division by zero"
-          },
-          "date": {
-            "end": "2026-12-04",
-            "start": "2026-12-02"
-          },
-          "done": true,
-          "formula": "Child",
-          "progress": {
-            "done": 0,
-            "total": 0
-          },
-          "status": "review",
-          "title": "Child"
-        },
-        "childCount": 0,
-        "childDone": 0,
-        "context": false,
-        "createdAt": 0,
-        "depth": 1,
         "id": "child",
-        "parentId": "parent",
+        "databaseId": "fixture-db",
         "rank": "B",
-        "revision": 1,
         "subject": null,
-        "updatedAt": 0
+        "cells": {
+          "title": "Updated",
+          "status": "review",
+          "done": true,
+          "date": {
+            "start": "2026-12-02",
+            "end": "2026-12-04"
+          }
+        },
+        "body": "",
+        "revision": 2,
+        "createdAt": 0,
+        "updatedAt": 0,
+        "parentId": "parent"
       }
     ],
-    "total": 2
-  },
-  "open": {
-    "revision": 11,
-    "rowCount": 2,
-    "schema": {
-      "columns": [
-        {
-          "config": {},
-          "id": "title",
-          "name": "Title",
-          "type": "title"
-        },
-        {
-          "config": {
-            "options": [
-              {
-                "color": "green",
-                "id": "ready",
-                "name": "Ready"
-              },
-              {
-                "color": "blue",
-                "id": "review",
-                "name": "Review"
-              }
-            ]
-          },
-          "id": "status",
-          "name": "Status",
-          "type": "select"
-        },
-        {
-          "config": {},
-          "id": "done",
-          "name": "Done",
-          "type": "checkbox"
-        },
-        {
-          "config": {},
-          "id": "date",
-          "name": "Date",
-          "type": "date"
-        },
-        {
-          "config": {},
-          "id": "relation",
-          "name": "Relation",
-          "type": "relation"
-        },
-        {
-          "config": {
-            "field": "title"
-          },
-          "id": "lookup",
-          "name": "Lookup",
-          "type": "lookup"
-        },
-        {
-          "config": {
-            "formula": "{Title}"
-          },
-          "id": "formula",
-          "name": "Formula",
-          "resultType": "text",
-          "type": "formula"
-        },
-        {
-          "config": {
-            "formula": "1 / 0"
-          },
-          "id": "bad",
-          "name": "Bad",
-          "resultType": "number",
-          "type": "formula"
-        },
-        {
-          "config": {
-            "formula": "list(1, 2)"
-          },
-          "id": "ambiguous",
-          "name": "Ambiguous",
-          "type": "formula"
-        },
-        {
-          "config": {
-            "field": "done",
-            "fn": "percentChecked",
-            "relation": "$subitems"
-          },
-          "id": "progress",
-          "name": "Progress",
-          "type": "rollup"
-        }
-      ],
-      "doneColumn": "done",
-      "titleColumn": "title",
-      "views": [
-        {
-          "columns": [
-            {
-              "hidden": false,
-              "id": "title",
-              "pinned": false,
-              "width": 240
-            }
-          ],
-          "filter": null,
-          "group": null,
-          "id": "all",
-          "layout": "table",
-          "name": "All",
-          "sorts": []
-        }
-      ]
+    "deletedRowIds": [],
+    "entry": {
+      "seq": 1,
+      "kind": "database-row",
+      "label": "Edit database",
+      "count": 1,
+      "createdAt": 0,
+      "ids": [],
+      "undone": false
     }
   },
   "paging": {
-    "groups": [],
-    "resolvedRefs": [
-      {
-        "anchor": "row:child",
-        "anchorLabel": "Updated",
-        "detail": "database",
-        "exists": true,
-        "id": "fixture-db",
-        "kind": "record",
-        "title": "Fixture"
-      },
-      {
-        "anchor": "row:parent",
-        "anchorLabel": "Subject",
-        "detail": "database",
-        "exists": true,
-        "id": "fixture-db",
-        "kind": "record",
-        "title": "Fixture"
-      },
-      {
-        "detail": "page",
-        "exists": true,
-        "id": "fixture-subject",
-        "kind": "record",
-        "title": "Subject"
-      },
-      {
-        "exists": false,
-        "id": "ref-0",
-        "kind": "record",
-        "title": "Missing item"
-      },
-      {
-        "exists": false,
-        "id": "ref-1",
-        "kind": "record",
-        "title": "Missing item"
-      },
-      {
-        "exists": false,
-        "id": "ref-2",
-        "kind": "record",
-        "title": "Missing item"
-      },
-      {
-        "exists": false,
-        "id": "ref-3",
-        "kind": "record",
-        "title": "Missing item"
-      },
-      {
-        "exists": false,
-        "id": "ref-4",
-        "kind": "record",
-        "title": "Missing item"
-      },
-      {
-        "exists": false,
-        "id": "ref-5",
-        "kind": "record",
-        "title": "Missing item"
-      },
-      {
-        "exists": false,
-        "id": "ref-6",
-        "kind": "record",
-        "title": "Missing item"
-      },
-      {
-        "exists": false,
-        "id": "ref-7",
-        "kind": "record",
-        "title": "Missing item"
-      }
-    ],
     "revision": 13,
     "rows": [
       {
+        "id": "parent",
+        "parentId": null,
+        "childCount": 1,
+        "childDone": 1,
+        "depth": 0,
+        "context": false,
+        "rank": "A",
+        "subject": {
+          "kind": "record",
+          "id": "fixture-subject"
+        },
         "cells": {
-          "$parent": {
-            "more": 0,
-            "refs": []
-          },
-          "$subitems": {
-            "more": 0,
+          "status": "ready",
+          "date": "2026-12-01",
+          "relation": {
             "refs": [
               {
-                "anchor": "row:child",
-                "id": "fixture-db",
-                "kind": "record"
+                "kind": "record",
+                "id": "ref-0"
+              },
+              {
+                "kind": "record",
+                "id": "ref-1"
+              },
+              {
+                "kind": "record",
+                "id": "ref-2"
+              },
+              {
+                "kind": "record",
+                "id": "ref-3"
+              },
+              {
+                "kind": "record",
+                "id": "ref-4"
+              },
+              {
+                "kind": "record",
+                "id": "ref-5"
+              },
+              {
+                "kind": "record",
+                "id": "ref-6"
+              },
+              {
+                "kind": "record",
+                "id": "ref-7"
               }
-            ]
+            ],
+            "more": 4
+          },
+          "formula": "Subject",
+          "bad": {
+            "error": "“Bad” has a problem: Division by zero"
           },
           "ambiguous": {
             "error": "Formula must return a scalar value"
           },
-          "bad": {
-            "error": "“Bad” has a problem: Division by zero"
-          },
-          "date": "2026-12-01",
-          "formula": "Subject",
-          "lookup": "Subject",
           "progress": {
             "done": 1,
             "total": 1
           },
-          "relation": {
-            "more": 4,
-            "refs": [
-              {
-                "id": "ref-0",
-                "kind": "record"
-              },
-              {
-                "id": "ref-1",
-                "kind": "record"
-              },
-              {
-                "id": "ref-2",
-                "kind": "record"
-              },
-              {
-                "id": "ref-3",
-                "kind": "record"
-              },
-              {
-                "id": "ref-4",
-                "kind": "record"
-              },
-              {
-                "id": "ref-5",
-                "kind": "record"
-              },
-              {
-                "id": "ref-6",
-                "kind": "record"
-              },
-              {
-                "id": "ref-7",
-                "kind": "record"
-              }
-            ]
-          },
-          "status": "ready"
-        },
-        "childCount": 1,
-        "childDone": 1,
-        "context": false,
-        "createdAt": 0,
-        "depth": 0,
-        "id": "parent",
-        "parentId": null,
-        "rank": "A",
-        "revision": 2,
-        "subject": {
-          "id": "fixture-subject",
-          "kind": "record"
-        },
-        "updatedAt": 0
-      },
-      {
-        "cells": {
+          "lookup": "Subject",
           "$parent": {
-            "more": 0,
-            "refs": [
-              {
-                "anchor": "row:parent",
-                "id": "fixture-db",
-                "kind": "record"
-              }
-            ]
+            "refs": [],
+            "more": 0
           },
           "$subitems": {
             "more": 0,
-            "refs": []
+            "refs": [
+              {
+                "kind": "record",
+                "id": "fixture-db",
+                "anchor": "row:child"
+              }
+            ]
+          }
+        },
+        "revision": 2,
+        "createdAt": 0,
+        "updatedAt": 0
+      },
+      {
+        "id": "child",
+        "parentId": "parent",
+        "childCount": 0,
+        "childDone": 0,
+        "depth": 0,
+        "context": false,
+        "rank": "B",
+        "subject": null,
+        "cells": {
+          "title": "Updated",
+          "status": "review",
+          "done": true,
+          "date": {
+            "start": "2026-12-02",
+            "end": "2026-12-04"
+          },
+          "formula": "Updated",
+          "bad": {
+            "error": "“Bad” has a problem: Division by zero"
           },
           "ambiguous": {
             "error": "Formula must return a scalar value"
           },
-          "bad": {
-            "error": "“Bad” has a problem: Division by zero"
-          },
-          "date": {
-            "end": "2026-12-04",
-            "start": "2026-12-02"
-          },
-          "done": true,
-          "formula": "Updated",
           "progress": {
             "done": 0,
             "total": 0
           },
-          "status": "review",
-          "title": "Updated"
+          "$parent": {
+            "refs": [
+              {
+                "kind": "record",
+                "id": "fixture-db",
+                "anchor": "row:parent"
+              }
+            ],
+            "more": 0
+          },
+          "$subitems": {
+            "more": 0,
+            "refs": []
+          }
         },
-        "childCount": 0,
-        "childDone": 0,
-        "context": false,
-        "createdAt": 0,
-        "depth": 0,
-        "id": "child",
-        "parentId": "parent",
-        "rank": "B",
         "revision": 2,
-        "subject": null,
+        "createdAt": 0,
         "updatedAt": 0
       }
     ],
-    "total": 2
-  },
-  "sourceFields": {
-    "fields": [
+    "groups": [],
+    "total": 2,
+    "resolvedRefs": [
       {
-        "id": "kind",
-        "name": "Kind",
-        "of": "source",
-        "type": "text"
+        "kind": "record",
+        "id": "fixture-db",
+        "anchor": "row:child",
+        "title": "Fixture",
+        "detail": "database",
+        "anchorLabel": "Updated",
+        "exists": true
       },
       {
-        "id": "creators",
-        "name": "Authors",
-        "of": "source",
-        "type": "list"
+        "kind": "record",
+        "id": "fixture-db",
+        "anchor": "row:parent",
+        "title": "Fixture",
+        "detail": "database",
+        "anchorLabel": "Subject",
+        "exists": true
       },
       {
-        "id": "itemType",
-        "name": "Item Type",
-        "of": "source",
-        "type": "text"
+        "kind": "record",
+        "id": "fixture-subject",
+        "title": "Subject",
+        "detail": "page",
+        "exists": true
       },
       {
-        "id": "title",
-        "name": "Title",
-        "of": "source",
-        "type": "text"
+        "kind": "record",
+        "id": "ref-0",
+        "title": "Missing item",
+        "exists": false
       },
       {
-        "id": "shortTitle",
-        "name": "Short Title",
-        "of": "source",
-        "type": "text"
+        "kind": "record",
+        "id": "ref-1",
+        "title": "Missing item",
+        "exists": false
       },
       {
-        "id": "date",
-        "name": "Date",
-        "of": "source",
-        "type": "date"
+        "kind": "record",
+        "id": "ref-2",
+        "title": "Missing item",
+        "exists": false
       },
       {
-        "id": "containerTitle",
-        "name": "Venue",
-        "of": "source",
-        "type": "text"
+        "kind": "record",
+        "id": "ref-3",
+        "title": "Missing item",
+        "exists": false
       },
       {
-        "id": "containerShort",
-        "name": "Container Short",
-        "of": "source",
-        "type": "text"
+        "kind": "record",
+        "id": "ref-4",
+        "title": "Missing item",
+        "exists": false
       },
       {
-        "id": "volume",
-        "name": "Volume",
-        "of": "source",
-        "type": "text"
+        "kind": "record",
+        "id": "ref-5",
+        "title": "Missing item",
+        "exists": false
       },
       {
-        "id": "issue",
-        "name": "Issue",
-        "of": "source",
-        "type": "text"
+        "kind": "record",
+        "id": "ref-6",
+        "title": "Missing item",
+        "exists": false
       },
       {
-        "id": "pages",
-        "name": "Pages",
-        "of": "source",
-        "type": "text"
-      },
-      {
-        "id": "edition",
-        "name": "Edition",
-        "of": "source",
-        "type": "text"
-      },
-      {
-        "id": "series",
-        "name": "Series",
-        "of": "source",
-        "type": "text"
-      },
-      {
-        "id": "publisher",
-        "name": "Publisher",
-        "of": "source",
-        "type": "text"
-      },
-      {
-        "id": "place",
-        "name": "Place",
-        "of": "source",
-        "type": "text"
-      },
-      {
-        "id": "institution",
-        "name": "Institution",
-        "of": "source",
-        "type": "text"
-      },
-      {
-        "id": "genre",
-        "name": "Genre",
-        "of": "source",
-        "type": "text"
-      },
-      {
-        "id": "doi",
-        "name": "DOI",
-        "of": "source",
-        "type": "text"
-      },
-      {
-        "id": "isbn",
-        "name": "Isbn",
-        "of": "source",
-        "type": "text"
-      },
-      {
-        "id": "issn",
-        "name": "Issn",
-        "of": "source",
-        "type": "text"
-      },
-      {
-        "id": "pmid",
-        "name": "Pmid",
-        "of": "source",
-        "type": "text"
-      },
-      {
-        "id": "pmcid",
-        "name": "Pmcid",
-        "of": "source",
-        "type": "text"
-      },
-      {
-        "id": "arxivId",
-        "name": "Arxiv Id",
-        "of": "source",
-        "type": "text"
-      },
-      {
-        "id": "url",
-        "name": "URL",
-        "of": "source",
-        "type": "text"
-      },
-      {
-        "id": "accessed",
-        "name": "Accessed",
-        "of": "source",
-        "type": "date"
-      },
-      {
-        "id": "abstract",
-        "name": "Abstract",
-        "of": "source",
-        "type": "text"
-      },
-      {
-        "id": "language",
-        "name": "Language",
-        "of": "source",
-        "type": "text"
-      },
-      {
-        "id": "rights",
-        "name": "Rights",
-        "of": "source",
-        "type": "text"
-      },
-      {
-        "id": "citationKey",
-        "name": "Citation Key",
-        "of": "source",
-        "type": "text"
-      },
-      {
-        "id": "extra",
-        "name": "Extra",
-        "of": "source",
-        "type": "text"
-      },
-      {
-        "id": "readState",
-        "name": "Read State",
-        "of": "source",
-        "type": "text"
-      },
-      {
-        "id": "filePath",
-        "name": "File Path",
-        "of": "source",
-        "type": "text"
-      },
-      {
-        "id": "fileHash",
-        "name": "File Hash",
-        "of": "source",
-        "type": "text"
-      },
-      {
-        "id": "mime",
-        "name": "Mime",
-        "of": "source",
-        "type": "text"
-      },
-      {
-        "id": "openalexId",
-        "name": "Openalex Id",
-        "of": "source",
-        "type": "text"
-      },
-      {
-        "id": "workType",
-        "name": "Work Type",
-        "of": "source",
-        "type": "text"
-      },
-      {
-        "id": "oaStatus",
-        "name": "Oa Status",
-        "of": "source",
-        "type": "text"
-      },
-      {
-        "id": "oaUrl",
-        "name": "Oa Url",
-        "of": "source",
-        "type": "text"
-      },
-      {
-        "id": "enrichStatus",
-        "name": "Enrich Status",
-        "of": "source",
-        "type": "text"
-      },
-      {
-        "id": "enrichError",
-        "name": "Enrich Error",
-        "of": "source",
-        "type": "text"
-      },
-      {
-        "id": "venueId",
-        "name": "Venue Id",
-        "of": "source",
-        "type": "text"
-      },
-      {
-        "id": "publisherId",
-        "name": "Publisher Id",
-        "of": "source",
-        "type": "text"
-      },
-      {
-        "id": "retractionKind",
-        "name": "Retraction Kind",
-        "of": "source",
-        "type": "text"
-      },
-      {
-        "id": "retractionNotice",
-        "name": "Retraction Notice",
-        "of": "source",
-        "type": "text"
-      },
-      {
-        "id": "retractionDate",
-        "name": "Retraction Date",
-        "of": "source",
-        "type": "date"
-      },
-      {
-        "id": "editedFields",
-        "name": "Edited Fields",
-        "of": "source",
-        "type": "text"
-      },
-      {
-        "id": "year",
-        "name": "Year",
-        "of": "source",
-        "type": "number"
-      },
-      {
-        "id": "durationSeconds",
-        "name": "Duration Seconds",
-        "of": "source",
-        "type": "number"
-      },
-      {
-        "id": "fileSize",
-        "name": "File Size",
-        "of": "source",
-        "type": "number"
-      },
-      {
-        "id": "pageCount",
-        "name": "Page Count",
-        "of": "source",
-        "type": "number"
-      },
-      {
-        "id": "retracted",
-        "name": "Retracted",
-        "of": "source",
-        "type": "number"
-      },
-      {
-        "id": "citedByCount",
-        "name": "Cited By Count",
-        "of": "source",
-        "type": "number"
-      },
-      {
-        "id": "fwci",
-        "name": "Fwci",
-        "of": "source",
-        "type": "number"
-      },
-      {
-        "id": "metricsAt",
-        "name": "Metrics At",
-        "of": "source",
-        "type": "number"
-      },
-      {
-        "id": "enrichedAt",
-        "name": "Enriched At",
-        "of": "source",
-        "type": "number"
-      },
-      {
-        "id": "retractionCheckedAt",
-        "name": "Retraction Checked At",
-        "of": "source",
-        "type": "number"
-      },
-      {
-        "id": "retractionFlaggedAt",
-        "name": "Retraction Flagged At",
-        "of": "source",
-        "type": "number"
-      },
-      {
-        "id": "retractionDismissed",
-        "name": "Retraction Dismissed",
-        "of": "source",
-        "type": "number"
-      },
-      {
-        "id": "$property:Score",
-        "name": "Score",
-        "of": "source",
-        "type": "number"
+        "kind": "record",
+        "id": "ref-7",
+        "title": "Missing item",
+        "exists": false
       }
     ]
   },
-  "table": {
-    "groups": [
-      {
-        "count": 1,
-        "key": "ready",
-        "offset": 0,
-        "value": {
-          "color": "green",
-          "id": "ready",
-          "name": "Ready"
-        }
-      },
-      {
-        "count": 1,
-        "key": "review",
-        "offset": 1,
-        "value": {
-          "color": "blue",
-          "id": "review",
-          "name": "Review"
-        }
-      }
-    ],
-    "resolvedRefs": [
-      {
-        "anchor": "row:child",
-        "anchorLabel": "Child",
-        "detail": "database",
-        "exists": true,
-        "id": "fixture-db",
-        "kind": "record",
-        "title": "Fixture"
-      },
-      {
-        "anchor": "row:parent",
-        "anchorLabel": "Subject",
-        "detail": "database",
-        "exists": true,
-        "id": "fixture-db",
-        "kind": "record",
-        "title": "Fixture"
-      },
-      {
-        "detail": "page",
-        "exists": true,
-        "id": "fixture-subject",
-        "kind": "record",
-        "title": "Subject"
-      },
-      {
-        "exists": false,
-        "id": "missing",
-        "kind": "record",
-        "title": "Missing item"
-      }
-    ],
-    "revision": 11,
+  "hidden": {
+    "revision": 13,
     "rows": [
       {
+        "id": "parent",
+        "parentId": null,
+        "childCount": 1,
+        "childDone": 1,
+        "depth": 0,
+        "context": false,
+        "rank": "A",
+        "subject": {
+          "kind": "record",
+          "id": "fixture-subject"
+        },
         "cells": {
-          "$parent": {
-            "more": 0,
-            "refs": []
-          },
-          "$subitems": {
-            "more": 0,
-            "refs": [
-              {
-                "anchor": "row:child",
-                "id": "fixture-db",
-                "kind": "record"
-              }
-            ]
+          "status": "ready",
+          "date": "2026-12-01",
+          "formula": "Subject",
+          "bad": {
+            "error": "“Bad” has a problem: Division by zero"
           },
           "ambiguous": {
             "error": "Formula must return a scalar value"
           },
-          "bad": {
-            "error": "“Bad” has a problem: Division by zero"
-          },
-          "date": "2026-12-01",
-          "formula": "Subject",
-          "lookup": "Subject",
           "progress": {
             "done": 1,
             "total": 1
           },
-          "relation": {
-            "more": 0,
-            "refs": [
-              {
-                "id": "missing",
-                "kind": "record"
-              }
-            ]
-          },
-          "status": "ready"
+          "lookup": "Subject"
         },
-        "childCount": 1,
-        "childDone": 1,
-        "context": false,
+        "revision": 2,
         "createdAt": 0,
-        "depth": 0,
-        "id": "parent",
-        "parentId": null,
-        "rank": "A",
-        "revision": 1,
-        "subject": {
-          "id": "fixture-subject",
-          "kind": "record"
-        },
         "updatedAt": 0
       },
       {
+        "id": "child",
+        "parentId": "parent",
+        "childCount": 0,
+        "childDone": 0,
+        "depth": 0,
+        "context": false,
+        "rank": "B",
+        "subject": null,
         "cells": {
-          "$parent": {
-            "more": 0,
-            "refs": [
-              {
-                "anchor": "row:parent",
-                "id": "fixture-db",
-                "kind": "record"
-              }
-            ]
+          "title": "Updated",
+          "status": "review",
+          "done": true,
+          "date": {
+            "start": "2026-12-02",
+            "end": "2026-12-04"
           },
-          "$subitems": {
-            "more": 0,
-            "refs": []
+          "formula": "Updated",
+          "bad": {
+            "error": "“Bad” has a problem: Division by zero"
           },
           "ambiguous": {
             "error": "Formula must return a scalar value"
           },
-          "bad": {
-            "error": "“Bad” has a problem: Division by zero"
-          },
-          "date": {
-            "end": "2026-12-04",
-            "start": "2026-12-02"
-          },
-          "done": true,
-          "formula": "Child",
           "progress": {
             "done": 0,
             "total": 0
-          },
-          "status": "review",
-          "title": "Child"
+          }
         },
-        "childCount": 0,
-        "childDone": 0,
-        "context": false,
+        "revision": 2,
         "createdAt": 0,
-        "depth": 0,
-        "id": "child",
-        "parentId": "parent",
-        "rank": "B",
-        "revision": 1,
-        "subject": null,
         "updatedAt": 0
       }
     ],
-    "total": 2
-  },
-  "timeline": {
     "groups": [],
+    "total": 2,
     "resolvedRefs": [
       {
-        "anchor": "row:child",
-        "anchorLabel": "Child",
-        "detail": "database",
-        "exists": true,
-        "id": "fixture-db",
         "kind": "record",
-        "title": "Fixture"
-      },
-      {
-        "anchor": "row:parent",
-        "anchorLabel": "Subject",
-        "detail": "database",
-        "exists": true,
-        "id": "fixture-db",
-        "kind": "record",
-        "title": "Fixture"
-      },
-      {
-        "detail": "page",
-        "exists": true,
         "id": "fixture-subject",
+        "title": "Subject",
+        "detail": "page",
+        "exists": true
+      }
+    ]
+  },
+  "cellRefs": {
+    "refs": [
+      {
         "kind": "record",
-        "title": "Subject"
+        "id": "ref-8"
       },
       {
-        "exists": false,
-        "id": "missing",
         "kind": "record",
-        "title": "Missing item"
-      }
-    ],
-    "revision": 11,
-    "rows": [
-      {
-        "cells": {
-          "$parent": {
-            "more": 0,
-            "refs": []
-          },
-          "$subitems": {
-            "more": 0,
-            "refs": [
-              {
-                "anchor": "row:child",
-                "id": "fixture-db",
-                "kind": "record"
-              }
-            ]
-          },
-          "ambiguous": {
-            "error": "Formula must return a scalar value"
-          },
-          "bad": {
-            "error": "“Bad” has a problem: Division by zero"
-          },
-          "date": "2026-12-01",
-          "formula": "Subject",
-          "lookup": "Subject",
-          "progress": {
-            "done": 1,
-            "total": 1
-          },
-          "relation": {
-            "more": 0,
-            "refs": [
-              {
-                "id": "missing",
-                "kind": "record"
-              }
-            ]
-          },
-          "status": "ready"
-        },
-        "childCount": 1,
-        "childDone": 1,
-        "context": false,
-        "createdAt": 0,
-        "depth": 0,
-        "id": "parent",
-        "parentId": null,
-        "rank": "A",
-        "revision": 1,
-        "subject": {
-          "id": "fixture-subject",
-          "kind": "record"
-        },
-        "updatedAt": 0
+        "id": "ref-9"
       },
       {
-        "cells": {
-          "$parent": {
-            "more": 0,
-            "refs": [
-              {
-                "anchor": "row:parent",
-                "id": "fixture-db",
-                "kind": "record"
-              }
-            ]
-          },
-          "$subitems": {
-            "more": 0,
-            "refs": []
-          },
-          "ambiguous": {
-            "error": "Formula must return a scalar value"
-          },
-          "bad": {
-            "error": "“Bad” has a problem: Division by zero"
-          },
-          "date": {
-            "end": "2026-12-04",
-            "start": "2026-12-02"
-          },
-          "done": true,
-          "formula": "Child",
-          "progress": {
-            "done": 0,
-            "total": 0
-          },
-          "status": "review",
-          "title": "Child"
-        },
-        "childCount": 0,
-        "childDone": 0,
-        "context": false,
-        "createdAt": 0,
-        "depth": 1,
-        "id": "child",
-        "parentId": "parent",
-        "rank": "B",
-        "revision": 1,
-        "subject": null,
-        "updatedAt": 0
+        "kind": "record",
+        "id": "ref-10"
       }
     ],
-    "total": 2
+    "resolvedRefs": [
+      {
+        "kind": "record",
+        "id": "ref-10",
+        "title": "Missing item",
+        "exists": false
+      },
+      {
+        "kind": "record",
+        "id": "ref-8",
+        "title": "Missing item",
+        "exists": false
+      },
+      {
+        "kind": "record",
+        "id": "ref-9",
+        "title": "Missing item",
+        "exists": false
+      }
+    ],
+    "total": 12
   }
 }

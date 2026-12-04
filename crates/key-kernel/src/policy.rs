@@ -436,7 +436,7 @@ pub fn plugin_namespace_refusal(grant: &Grant, name: &str, params: &Value) -> Op
         return None;
     }
     let plugin = params.get("plugin").and_then(Value::as_str)?;
-    let covered = grant.action_names.as_ref().is_none_or(|names| names.iter().any(|p| crate::caller::pattern_matches(p, &format!("{plugin}.data")) || crate::caller::pattern_matches(p, &format!("plugin.data.{plugin}.{name}"))));
+    let covered = grant.action_names.as_ref().is_none_or(|names| names.iter().any(|p| crate::caller::pattern_matches(p, &format!("{plugin}.data")) || *p == format!("plugin.data.{plugin}.*")));
     (!covered).then(|| refuse(403, "scope_denied", format!("This client's grant does not cover {plugin}'s data")))
 }
 

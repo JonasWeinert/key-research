@@ -25,20 +25,6 @@
     },
     {
       "suite": "cargo",
-      "id": "key-index::tests::a_pdf_without_a_doi_is_looked_up_by_its_title_only_when_its_metadata_is_thin",
-      "reason": "Fails on enrichStatus, already failing on main 336c703d (tracker, Known bugs).",
-      "owner": "org.key.search",
-      "since": "2026-12-04"
-    },
-    {
-      "suite": "cargo",
-      "id": "key-index::tests::older_pdfs_are_identified_in_the_background_once_and_looked_up_last",
-      "reason": "Fails on enrichStatus, already failing on main 336c703d (tracker, Known bugs).",
-      "owner": "org.key.search",
-      "since": "2026-12-04"
-    },
-    {
-      "suite": "cargo",
       "id": "key-store::databases::tests::store_tests::tree_performance_50000_rows",
       "reason": "RSS budget is tight under parallel load; passes alone (tracker, Known bugs).",
       "owner": "org.key.databases",

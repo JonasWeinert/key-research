@@ -100,10 +100,11 @@ fn only_deleting_a_plugins_data_is_destructive_and_every_action_is_typed() {
     for spec in specs {
         assert_eq!(spec.params["additionalProperties"], json!(false), "{}", spec.name);
         assert!(spec.params["required"].as_array().unwrap().contains(&json!("workspaceId")), "{}", spec.name);
-        // A plugin's own actions never take the plugin as a parameter.
+        // A plugin's own actions take an optional plugin, which only clients name (every action
+        // is exposed, 2026-12-04); a plugin calling them runs as itself.
         if needs_plugin_caller(&spec.name) {
-            assert!(spec.params["properties"].get("plugin").is_none(), "{}", spec.name);
-            assert!(spec.description.contains("calling plugin"), "{}", spec.name);
+            assert!(!spec.params["required"].as_array().unwrap().contains(&json!("plugin")), "{}", spec.name);
+            assert!(spec.description.contains("A plugin calling it acts on its own data"), "{}", spec.name);
         }
     }
 }

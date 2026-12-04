@@ -435,6 +435,7 @@
         "name": "agent.catalog",
         "title": "List agent models and commands",
         "description": "The models and slash commands the agent's own tool offers, asked of it.",
+        "mutates": false,
         "personOnly": true,
         "target": "main",
         "scope": "app",
