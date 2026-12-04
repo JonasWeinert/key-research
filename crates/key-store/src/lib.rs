@@ -626,6 +626,9 @@ impl Store {
         inbox::ensure_schema(&conn)?;
         reading::ensure_schema(&conn)?;
         structure::ensure_schema(&conn)?;
+        // The indexing queue's order (`pending_sources`) read from an index alone: without it
+        // every pick of the next source read every waiting row of a large library.
+        conn.execute_batch("CREATE INDEX IF NOT EXISTS sources_index_queue ON sources(index_status, trashed_at, file_size, added_at, file_path, id)").map_err(e)?;
         full_text::ensure_schema(&conn)?;
         graph::ensure_people_index(&conn)?;
         changes::ensure_schema(&conn)?;

@@ -1910,6 +1910,37 @@ mod tests {
         assert_eq!(pdf.0.lock().unwrap().last(), Some(&true));
     }
 
+    /// Throughput of metadata-only sources (abstracts): `cargo test --release -- --ignored metadata_throughput --nocapture`.
+    #[test]
+    #[ignore]
+    fn metadata_throughput() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path().join(".key")).unwrap();
+        let n: usize = std::env::var("N").ok().and_then(|v| v.parse().ok()).unwrap_or(3000);
+        for i in 0..n {
+            let input = serde_json::from_value(serde_json::json!({"kind": "reference", "title": format!("Paper {i}"), "abstract": "Income and health move together in many countries over many years. ".repeat(6), "indexStatus": "pending"})).unwrap();
+            store.insert_source(input).unwrap();
+        }
+        let t = Instant::now();
+        for _ in 0..50 {
+            store.pending_sources(9, false).unwrap();
+        }
+        eprintln!("pending_sources: {:.2} ms a call", t.elapsed().as_secs_f64() * 1000.0 / 50.0);
+        if std::env::var("QUEUE_ONLY").is_ok() {
+            return;
+        }
+        unsafe { std::env::set_var("KEY_INDEX_START_DELAY_MS", "0") };
+        let started = Instant::now();
+        let indexer = Indexer::start(store.clone(), ModelDir::new(dir.path()), Arc::new(NoPdf));
+        indexer.set_layout_model(false);
+        while store.pending_sources(1, false).unwrap().len() > 0 && started.elapsed() < Duration::from_secs(300) {
+            thread::sleep(Duration::from_millis(200));
+        }
+        let secs = started.elapsed().as_secs_f64();
+        eprintln!("{n} metadata sources in {secs:.1}s = {:.0}/s", n as f64 / secs);
+        indexer.stop();
+    }
+
     #[test]
     fn small_files_are_indexed_before_big_ones() {
         let dir = tempfile::tempdir().unwrap();
