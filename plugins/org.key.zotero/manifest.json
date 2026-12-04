@@ -919,6 +919,72 @@
             "synced"
           ]
         }
+      },
+      {
+        "name": "library.zotero.conflicts",
+        "title": "List Zotero sync conflicts",
+        "description": "The Zotero sync's open conflicts in this workspace, from Key's one list of sync conflicts (kernel.sync.conflicts): each with its id, what it concerns, and the choices that settle it (zotero, key; none when it can only be dismissed).",
+        "mutates": false,
+        "target": "main",
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "library.zotero.settleConflict",
+        "title": "Settle a Zotero sync conflict",
+        "description": "Settle one open Zotero sync conflict: zotero takes Zotero's value, key keeps Key's (and sends it while sending changes back), dismiss only clears it from the list. A sync runs at once to apply it.",
+        "mutates": true,
+        "target": "main",
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "choice": {
+              "enum": [
+                "zotero",
+                "key",
+                "dismiss"
+              ]
+            },
+            "id": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "choice",
+            "id",
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
       }
     ],
     "help": [

@@ -96,6 +96,13 @@ declare module "../../../apps/key-office/apps/key/src/renderer/actions-library" 
     "library.zotero.configure": [{ options?: object | null; token?: string | null; port?: number | null; libraryID?: number | null; paused?: boolean | null; writeBack?: boolean | null; writeBackAll?: boolean | null; remove?: boolean | null; tokenFrom?: string[] | null }, unknown];
     "library.zotero.pluginSync": [{ force?: boolean | null; schedule?: boolean | null }, unknown];
     "library.zotero.pluginStatus": [Record<string, never>, unknown];
+    "library.zotero.webApi.probe": [{ baseUrl?: string | null }, unknown];
+    "library.zotero.webApi.configure": [{ options?: object | null; library?: object | null; userID?: number | null; username?: string | null; paused?: boolean | null; writeBack?: boolean | null; remove?: boolean | null }, unknown];
+    "library.zotero.webApi.status": [Record<string, never>, unknown];
+    "library.zotero.route": [Record<string, never>, unknown];
+    "library.zotero.resolveConflicts": [{ choices: { key: string; name: string; choice: string }[] }, unknown];
+    "library.zotero.conflicts": [Record<string, never>, unknown];
+    "library.zotero.settleConflict": [{ id: string; choice: string }, unknown];
     "library.endnote.libraries": [Record<string, never>, unknown];
     "library.endnote.preview": [{ path: string }, unknown];
     "library.endnote.import": [{ path: string; options?: object | null }, unknown];

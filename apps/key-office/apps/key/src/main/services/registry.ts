@@ -43,6 +43,7 @@ export const serpapiBase = () => (process.env.KEY_WEB_SERPAPI_URL || "https://se
 const ncbiBase = () => (process.env.KEY_DB_NCBI_URL || "https://eutils.ncbi.nlm.nih.gov").replace(/\/$/, "");
 const elsevierBase =() => (process.env.KEY_DB_ELSEVIER_URL || "https://api.elsevier.com").replace(/\/$/, "");
 const clarivateBase = () => (process.env.KEY_DB_CLARIVATE_URL || "https://api.clarivate.com").replace(/\/$/, "");
+const zoteroBase = () => (process.env.KEY_ZOTERO_API_URL || "https://api.zotero.org").replace(/\/$/, "");
 const clarivateExpandedBase = () => (process.env.KEY_DB_WOS_EXPANDED_URL || "https://wos-api.clarivate.com").replace(/\/$/, "");
 
 async function probe(url: string, context: { fetch?: Fetch; signal?: AbortSignal }, headers: Record<string, string> = {}) {
@@ -220,6 +221,26 @@ export const SERVICES: KeyedService[] = [
       if (response.status === 429) return { ok: false, message: "Clarivate says this key is over its limit" };
       if (!response.ok) return { ok: false, message: `Clarivate returned HTTP ${response.status}` };
       return { ok: true, message: "Web of Science Expanded accepted the key" };
+    },
+  },
+  {
+    id: "zotero",
+    name: "Zotero",
+    via: "Zotero Web API",
+    summary: "Keeps a Zotero library in sync through zotero.org, without the Key Sync plugin. Give the key read access, and write access to send changes back.",
+    usedFor: "Zotero sync through the Web API (chosen in the Zotero sheet)",
+    keyUrl: "https://www.zotero.org/settings/keys/new",
+    keyUrlLabel: "zotero.org",
+    keyRequired: true,
+    async validate(key, context) {
+      const response = await probe(`${zoteroBase()}/keys/current`, context, { "Zotero-API-Version": "3", "Zotero-API-Key": key });
+      if (!response) return { ok: false, message: "Couldn't reach zotero.org" };
+      if (refused(response.status) || response.status === 404) return { ok: false, message: "Zotero refused this key" };
+      if (response.status === 429) return { ok: false, message: "zotero.org asks Key to wait; try again shortly" };
+      if (!response.ok) return { ok: false, message: `zotero.org returned HTTP ${response.status}` };
+      const body = (await response.json().catch(() => ({}))) as { username?: string; access?: { user?: { write?: boolean } } };
+      const write = body.access?.user?.write ? "read and write" : "read only";
+      return { ok: true, message: `Zotero accepted the key${body.username ? ` for ${body.username}` : ""} (${write})` };
     },
   },
   ...webEngineServices(),
