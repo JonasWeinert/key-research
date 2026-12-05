@@ -71,6 +71,26 @@
     return [...found.entries()].sort((a, b) => b[1] - a[1]).map(([url, score]) => ({ url, score }));
   }
 
+  // Sign-in pages by their address: identity providers' own hosts, and the paths sign-in,
+  // single sign-on and SAML steps take on any host. An account picker or a "continue with
+  // your institution" step shows no password field, so the field alone misses them.
+  const SIGN_IN_HOSTS = /(^|\.)(login\.microsoftonline\.com|login\.live\.com|login\.windows\.net|accounts\.google\.com|(my|login|connect)\.openathens\.net|wayf\.[^.]+\..+|service\.seamlessaccess\.org|[^.]+\.okta\.com|[^.]+\.auth0\.com|[^.]+\.onelogin\.com)$/i;
+  const SIGN_IN_HOST_START = /^(login|signin|sso|idp|shibboleth|shib|auth|cas|adfs|weblogin|wayf|federation|fed)\d*[.-]/i;
+  const SIGN_IN_PATH = /(^|\/)(login|log-in|signin|sign-in|sign_in|logon|sso|saml2?|shibboleth(\.sso)?|idp|cas|adfs|authn?|oauth2?|wayf|discovery|institutional-login|institution-login|institutionlogin|shibauth|ssostart|showlogin|login-options)(\/|$|\.|\?)|\/profile\/saml2\//i;
+  function signInAddress(href) {
+    let url;
+    try {
+      url = new URL(href);
+    } catch {
+      return false;
+    }
+    const host = url.hostname.toLowerCase();
+    if (SIGN_IN_HOSTS.test(host) || SIGN_IN_HOST_START.test(host)) return true;
+    // A library proxy's own login (EZproxy's /login, OpenAthens' redirector) only hands on.
+    if (/^\/login$/i.test(url.pathname) && /[?&]q?url=/i.test(url.search)) return false;
+    return SIGN_IN_PATH.test(url.pathname.toLowerCase());
+  }
+
   /** What the page in front of us is: its best PDF address, and whether it is asking the
    * person for something (a sign-in, a check) first. */
   function keyFindPdf(doc, doi) {
@@ -89,10 +109,13 @@
     const title = doc.title || "";
     const check = /^(just a moment|attention required|one more step|checking your browser|verifying you are human)/i.test(title) || !!doc.querySelector("#challenge-form, #challenge-stage, #cf-challenge-running, iframe[src*='challenges.cloudflare.com'], iframe[src*='hcaptcha.com'], iframe[src*='recaptcha'], #px-captcha");
     const signIn = !!doc.querySelector("input[type='password']");
-    return { pdf: candidates(page)[0]?.url, check, signIn, title: title.slice(0, 120) };
+    // By its address alone: often a step the tab only passes through when the person is
+    // signed in already, so the caller lets it settle before believing it.
+    const signInPage = signInAddress(doc.location.href);
+    return { pdf: candidates(page)[0]?.url, check, signIn, signInPage, title: title.slice(0, 120) };
   }
 
   root.keyPdfCandidates = candidates;
   root.keyFindPdf = keyFindPdf;
-  if (typeof module !== "undefined") module.exports = { candidates, keyFindPdf };
+  if (typeof module !== "undefined") module.exports = { candidates, keyFindPdf, signInAddress };
 })(typeof globalThis !== "undefined" ? globalThis : this);

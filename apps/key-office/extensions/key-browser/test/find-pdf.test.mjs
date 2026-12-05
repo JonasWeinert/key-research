@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-const { candidates } = createRequire(import.meta.url)("../src/find-pdf.js");
+const { candidates, signInAddress } = createRequire(import.meta.url)("../src/find-pdf.js");
 
 const page = (extra) => ({ url: "https://publisher.example/article/123", metas: [], links: [], anchors: [], ...extra });
 
@@ -52,4 +52,27 @@ test("a page that names another article gives nothing", () => {
 test("viewer and direct forms of a PDF address count as PDFs", () => {
   const found = candidates(page({ anchors: [{ href: "/doi/epdf/10.1/x", text: "View PDF" }, { href: "/doi/pdfdirect/10.1/x", text: "Download PDF" }] }));
   assert.equal(found.length, 2);
+});
+
+test("sign-in pages are known by their address, articles and proxy hand-offs are not", () => {
+  for (const url of [
+    "https://login.microsoftonline.com/abc/saml2?SAMLRequest=x",
+    "https://accounts.google.com/v3/signin/identifier",
+    "https://my.openathens.net/?passiveLogin=false",
+    "https://idp.lse.ac.uk/idp/profile/SAML2/Redirect/SSO",
+    "https://www.tandfonline.com/action/ssostart?idp=x",
+    "https://www.sciencedirect.com/user/login",
+    "https://shibboleth.cambridge.org/Shibboleth.sso/discovery",
+    "https://wayf.ukfederation.org.uk/DS",
+  ])
+    assert.equal(signInAddress(url), true, url);
+  for (const url of [
+    "https://lse.idm.oclc.org/login?qurl=https%3A%2F%2Fwww.nature.com%2Farticles%2Fx",
+    "https://archpedi-jamanetwork-com.lse.idm.oclc.org/article.aspx?doi=10.1001/x",
+    "https://www.nature.com/articles/s41586-020-1",
+    "https://onlinelibrary.wiley.com/doi/epdf/10.1002/x",
+    "https://www.authorea.com/users/1/articles/2",
+    "https://casereports.bmj.com/content/1",
+  ])
+    assert.equal(signInAddress(url), false, url);
 });

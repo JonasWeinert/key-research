@@ -712,7 +712,9 @@ api.tabs.onUpdated.addListener((tabId, change, tab) => {
     }
     // A check or a sign-in is the person's to answer, in the tab; what follows it is watched.
     if (seen?.check) return needsYou(tabId, job, "check", host);
-    if (seen?.signIn) return needsYou(tabId, job, "sign-in", host);
+    // A sign-in page (a password field, or an identity provider's or a login address the tab
+    // stayed on): the person is asked to sign in, not to find the PDF.
+    if (seen?.signIn || (seen?.signInPage && !seen?.pdf)) return needsYou(tabId, job, "sign-in", host);
     if (job.refused) return finish(tabId, "refused", `${job.refused}|${job.refusedBy ?? host}`);
     // The article's page (not what the PDF's own address answered with instead of a PDF).
     if (!job.direct && !job.local) await sendPage(tabId, job, tab.url ?? "").catch(() => undefined);
