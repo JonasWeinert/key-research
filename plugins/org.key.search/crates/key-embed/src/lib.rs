@@ -464,6 +464,19 @@ impl Embedder {
         true
     }
 
+    /// Whether nothing used the model for `idle`: no request in flight, none from this host
+    /// (its bulk server's included) and none from another host on the shared server.
+    pub fn idle_for(&self, idle: Duration) -> bool {
+        if self.lanes.lock().map_or(false, |l| l.bulk + l.waiting > 0) || self.used.lock().map_or(false, |u| u.elapsed() < idle) {
+            return false;
+        }
+        if self.bulk.lock().map_or(false, |b| b.as_ref().is_some_and(|s| s.used.elapsed() < idle)) {
+            return false;
+        }
+        let shared = fs::metadata(self.dir.used_file()).and_then(|m| m.modified()).ok().and_then(|t| SystemTime::now().duration_since(t).ok());
+        !shared.is_some_and(|age| age < idle)
+    }
+
     /// Whether this host has a shared server it started running now (tests, status).
     pub fn has_own_server(&self) -> bool {
         self.child.lock().map(|c| c.is_some()).unwrap_or(false)

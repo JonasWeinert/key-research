@@ -20,6 +20,8 @@ fn the_shared_server_stops_when_unused_and_the_next_query_starts_it_again() {
     assert!(!other.has_own_server(), "the second host shares the running server");
     other.embed_query("ocean warming").unwrap();
     // Used just now (by either host): it stays.
+    assert!(!owner.idle_for(Duration::from_secs(60)) && !other.idle_for(Duration::from_secs(60)), "the ledger's unload waits too");
+    assert!(owner.idle_for(Duration::ZERO));
     assert!(!owner.stop_server_if_idle(Duration::from_secs(60)));
     assert!(!other.stop_server_if_idle(Duration::ZERO), "only the host that started it stops it");
     let pid = owner.server_process().expect("server pid");

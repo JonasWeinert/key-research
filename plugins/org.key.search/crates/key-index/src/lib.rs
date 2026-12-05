@@ -642,6 +642,12 @@ impl Indexer {
         self.models.status()
     }
 
+    /// Whether the search model went unused for `key_embed::SEARCH_IDLE` (by any host), or is
+    /// not loaded: what the ledger's idle unload waits for.
+    pub fn embedder_idle(&self) -> bool {
+        self.embedder.get().is_none_or(|e| e.idle_for(key_embed::SEARCH_IDLE))
+    }
+
     /// Stops the search model (its files were removed); it starts again when next needed.
     pub fn unload_embedder(&self) {
         self.embedder.clear();

@@ -256,9 +256,11 @@ impl Instance for Search {
     }
 
     /// Unloaded by the ledger while idle: the search model goes (it loads again for the next
-    /// search or document). Never while indexing runs.
+    /// search or document). Never while indexing runs, nor while the model was used in the last
+    /// `key_embed::SEARCH_IDLE` by this host or another (its server may be the one they use);
+    /// the indexer's idle round stops it once that has passed.
     fn unload(&self) -> bool {
-        if self.indexer.is_busy() {
+        if self.indexer.is_busy() || !self.indexer.embedder_idle() {
             return false;
         }
         self.indexer.unload_embedder();
