@@ -4,6 +4,8 @@ use key_safe_http::{
     HttpLimits, HttpPolicy, HttpRequest, SafeHttpClient, SchemePolicy,
 };
 use key_store::{Result, media::web_import::Resource};
+/// The largest image an address may bring: all the HTTP client allows.
+const MAX_IMAGE_FETCH: usize = 64 * 1024 * 1024;
 pub fn fetch(raw: &str) -> Result<Resource> {
     let url = key_store::media::import::public_url(raw)?;
     let mut hosts = vec![url.host_str().ok_or("URL has no host")?.to_string()];
@@ -33,8 +35,9 @@ pub fn fetch(raw: &str) -> Result<Resource> {
     .map_err(|e| e.to_string())?;
     loop {
         let limits = HttpLimits {
+            // The HTTP client's ceiling is 64 MiB: an image address may use all of it.
             max_response_bytes: if key_store::media::import::url_kind(raw)? == "image" {
-                100 * 1024 * 1024
+                MAX_IMAGE_FETCH
             } else {
                 8 * 1024 * 1024
             },
@@ -73,6 +76,12 @@ pub fn fetch(raw: &str) -> Result<Resource> {
 }
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn image_addresses_get_a_policy_the_client_accepts() {
+        // A refused policy fails before any request; an unreachable address must fail later.
+        let Err(error) = super::fetch("https://unreachable.invalid/picture.jpg") else { panic!("fetched") };
+        assert!(!error.contains("policy"), "{error}");
+    }
     #[test]
     fn rejects_private_and_executable_urls() {
         for url in [
