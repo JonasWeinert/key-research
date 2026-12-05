@@ -32,7 +32,7 @@ const STORAGE = "key.plugins.disabled";
 /** App plugins have switches. A core plugin has one once it is a package (plugins/<id>/), whose
  *  move made its views, actions and seams hide while it is off (org.key.media first); the core
  *  areas not moved yet stay on. */
-export const SWITCHABLE_LAYERS: readonly string[] = ["app"];
+export const SWITCHABLE_LAYERS: readonly string[] = ["app", "user"];
 export const isSwitchable = (m: Pick<PluginManifest, "id" | "layer"> | undefined) =>
   !!m && (SWITCHABLE_LAYERS.includes(m.layer) || (m.layer === "core" && packagedPlugins.has(m.id)));
 
@@ -66,9 +66,16 @@ const kernel = (): KernelBridge | undefined => {
 /** Takes the kernel's word for what is off. */
 /** Whether this window has heard the kernel's word yet (a window without the kernel has its own). */
 let known = !kernel();
+/** Installed (third-party) plugins the kernel knows, which the shell has no manifest copy of:
+ *  Settings › Plugins lists them beside Key's own. An uninstalled one leaves with the kernel's word. */
+let installed: PluginManifest[] = [];
+export const installedPlugins = (): readonly PluginManifest[] => installed;
 async function syncFromKernel(bridge: KernelBridge) {
   const { plugins } = await bridge.kernelPlugins();
   known = true;
+  installed = plugins
+    .filter((p) => p.layer === "user" && !pluginManifests.some((m) => m.id === p.id))
+    .map((p) => ({ id: p.id, name: p.name, version: p.version, layer: "user", publisher: { id: "", name: p.publisher ?? "" }, description: p.description ?? "" }) as PluginManifest);
   store(new Set(plugins.filter((p) => p.state === "disabled").map((p) => p.id)), false);
 }
 // At start, the kernel's choices replace this window's (a choice made in another window too).
@@ -81,7 +88,7 @@ async function syncFromKernel(bridge: KernelBridge) {
   }
 }
 
-const manifest = (id: string) => pluginManifests.find((m) => m.id === id);
+const manifest = (id: string) => pluginManifests.find((m) => m.id === id) ?? installed.find((m) => m.id === id);
 const canDisable = (m: PluginManifest | undefined) => isSwitchable(m);
 /** The plugins that declare a dependency on `id`. */
 export const dependentsOf = (id: string) => pluginManifests.filter((m) => Object.hasOwn(m.dependencies ?? {}, id)).map((m) => m.id);

@@ -31,6 +31,15 @@
   color: var(--kx-red);
   font-size: var(--kx-font-size-small);
 }
+/* An uninstall finished: the list says so once. */
+.kx-plugins-done {
+  margin: 0 0 var(--kx-space-3);
+  padding: var(--kx-space-2) var(--kx-space-3);
+  border-radius: var(--kx-radius-md);
+  background: var(--kx-accent-soft);
+  color: var(--kx-text);
+  font-size: var(--kx-font-size-small);
+}
 .kx-plugins-row {
   position: relative;
   gap: var(--kx-space-3);
