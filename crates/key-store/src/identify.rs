@@ -808,7 +808,12 @@ impl Store {
     pub fn set_identification(&self, id: &str, record: &Identification) -> Result<()> {
         let mut record = record.clone();
         record.at = Some(now_ms());
-        self.set_meta(&record_key(id), &serde_json::to_string(&record).map_err(e)?)
+        self.set_meta(&record_key(id), &serde_json::to_string(&record).map_err(e)?)?;
+        // The backfill's pick reads its column (and index), kept with the record.
+        self.db()?
+            .execute("UPDATE sources SET identify_backfill = ?2 WHERE id = ?1 AND identify_backfill IS NOT ?2", params![id, record.backfill.unwrap_or(0)])
+            .map_err(e)?;
+        Ok(())
     }
 
     /// A metadata-only source for the same work (by OpenAlex id or DOI) that an added PDF
@@ -916,9 +921,7 @@ impl Store {
     pub fn mark_backfilled(&self, id: &str) -> Result<()> {
         let mut record = self.identification(id)?.unwrap_or_default();
         record.backfill = Some(BACKFILL_VERSION);
-        self.set_identification(id, &record)?;
-        self.db()?.execute("UPDATE sources SET identify_backfill = ?2 WHERE id = ?1", params![id, BACKFILL_VERSION]).map_err(e)?;
-        Ok(())
+        self.set_identification(id, &record)
     }
 
     /// Queues a background lookup: one only taken when nothing else waits. A lookup just
