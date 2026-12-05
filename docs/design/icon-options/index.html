@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Key icon options</title>
+<style>
+/* Pearl is the light look, Graphite the dark one. Either class can sit on any element,
+   so a panel can show the other mode whatever the page is set to. */
+.t-light {
+  --window: #fcfcfd; --raised: #ffffff; --sunken: #f3f3f6; --sidebar: #ebebef;
+  --ink: #1d1d1f; --ink-2: #67676c; --ink-3: #8e8e93;
+  --hairline: rgb(0 0 0 / 0.08); --hairline-strong: rgb(0 0 0 / 0.15);
+  --fill: rgb(0 0 0 / 0.05); --fill-strong: rgb(0 0 0 / 0.09);
+  --acc-fg: #177878; --mag-magenta: #c81e9e; --mag-violet: #7a3fe0; --acc-soft: rgb(31 138 138 / 0.13);
+  --tile-a: #ffffff; --tile-b: #e2e2e8; --tile-fg: #1d1d1f; --rim: rgb(255 255 255 / 0.9);
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.06), 0 0 0 0.5px rgb(0 0 0 / 0.08);
+  color-scheme: light;
+}
+.t-dark {
+  --window: #1c1c1e; --raised: #2a2a2d; --sunken: #141416; --sidebar: #252528;
+  --ink: #f5f5f7; --ink-2: #a1a1a6; --ink-3: #7c7c82;
+  --hairline: rgb(255 255 255 / 0.09); --hairline-strong: rgb(255 255 255 / 0.17);
+  --fill: rgb(255 255 255 / 0.06); --fill-strong: rgb(255 255 255 / 0.11);
+  --acc-fg: #5cc4c0; --mag-magenta: #ff74d4; --mag-violet: #b094ff; --acc-soft: rgb(92 196 192 / 0.16);
+  --tile-a: #3b3b40; --tile-b: #151517; --tile-fg: #f5f5f7; --rim: rgb(255 255 255 / 0.14);
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 0 0 0.5px rgb(255 255 255 / 0.1);
+  color-scheme: dark;
+}
+:root { --ease: cubic-bezier(0.16, 1, 0.3, 1); }
+* { box-sizing: border-box; }
+body {
+  margin: 0; min-height: 100vh; background: var(--window); color: var(--ink);
+  font: 13px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+  -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums;
+}
+::selection { background: var(--acc-soft); }
+* { scrollbar-width: thin; scrollbar-color: var(--hairline-strong) transparent; }
+:focus-visible { outline: 2px solid var(--acc-fg); outline-offset: 2px; }
+button { font: inherit; color: inherit; }
+svg.g { display: block; flex: none; overflow: visible; }
+
+header {
+  position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  padding: 10px 16px; border-bottom: 1px solid var(--hairline); background: var(--window);
+}
+h1 { font-size: 13px; font-weight: 600; margin: 0 auto 0 0; }
+.group { display: flex; align-items: center; gap: 8px; } .group > span { color: var(--ink-2); }
+.seg { display: inline-flex; background: var(--fill); border-radius: 8px; padding: 2px; }
+.seg button { border: 0; background: none; height: 22px; padding: 0 10px; border-radius: 6px; cursor: default; color: var(--ink-2); }
+.seg button:hover { color: var(--ink); }
+.seg button[aria-pressed="true"] { background: var(--raised); color: var(--ink); box-shadow: var(--shadow-card); }
+.t-dark .seg button[aria-pressed="true"] { background: #48484d; }
+
+.stage { max-width: 1120px; margin: 0 auto; padding: 32px 32px 72px; }
+section { margin-top: 44px; }
+h2 { font-size: 26px; font-weight: 700; letter-spacing: -0.022em; margin: 0 0 8px; }
+h3 { font-size: 13px; font-weight: 600; margin: 0 0 12px; }
+h3 span { font-weight: 400; color: var(--ink-3); margin-left: 6px; }
+p { margin: 0 0 10px; max-width: 64ch; font-size: 14px; line-height: 1.5; color: var(--ink-2); }
+
+.intro { display: grid; grid-template-columns: auto 1fr; gap: 32px; align-items: center; }
+.logos { display: flex; gap: 14px; padding: 22px; border-radius: 16px; background: var(--sunken); box-shadow: inset 0 0 0 0.5px var(--hairline); }
+.logos svg { filter: drop-shadow(0 8px 12px rgb(0 0 0 / 0.2)) drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.25)); }
+.rules { margin: 14px 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 28px; max-width: 760px; color: var(--ink-2); }
+.rules b { color: var(--ink); font-weight: 600; }
+
+.set { display: grid; grid-template-columns: repeat(auto-fill, minmax(142px, 1fr)); gap: 10px; }
+.card { border-radius: 12px; background: var(--sunken); box-shadow: inset 0 0 0 0.5px var(--hairline); padding: 18px 12px 10px; display: grid; justify-items: center; gap: 12px; }
+.set.wide { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.card.pick { border: 0; font: inherit; color: inherit; text-align: center; cursor: default; align-content: start; padding-bottom: 14px; }
+.card.pick:hover { background: var(--fill-strong); }
+.card.pick[aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px var(--acc-fg); }
+.card.pick small { line-height: 1.35; max-width: 24ch; }
+.card .big { color: var(--ink); }
+.card .versions { display: flex; gap: 12px; color: var(--ink-2); padding: 6px 10px; border-radius: 8px; background: var(--window); box-shadow: var(--shadow-card); }
+.card small { font-size: 11px; color: var(--ink-2); }
+.gridlines { stroke: var(--acc-fg); stroke-width: 0.07; opacity: 0.6; fill: none; }
+.livearea { stroke: var(--acc-fg); stroke-width: 0.06; fill: none; stroke-dasharray: 0.3 0.3; }
+
+.panel { background: var(--window); color: var(--ink); border-radius: 12px; box-shadow: inset 0 0 0 0.5px var(--hairline-strong); overflow: hidden; }
+.stack { display: grid; gap: 12px; }
+table { border-collapse: collapse; width: 100%; }
+th, td { padding: 9px 0; text-align: center; font-weight: 400; }
+td svg { margin: 0 auto; }
+thead th { font-size: 10.5px; color: var(--ink-3); padding-top: 12px; }
+tbody th { text-align: left; padding-left: 16px; white-space: nowrap; width: 150px; }
+tbody th button { border: 0; background: none; padding: 3px 8px; margin-left: -8px; border-radius: 6px; cursor: default; font-weight: 600; }
+tbody th button:hover { background: var(--fill); }
+tbody th button[aria-pressed="true"] { background: var(--acc-soft); color: var(--acc-fg); }
+tbody th i { font-style: normal; color: var(--ink-3); }
+tbody tr.first td, tbody tr.first th { border-top: 0.5px solid var(--hairline); padding-top: 12px; }
+tbody tr:last-child td, tbody tr:last-child th { padding-bottom: 14px; }
+td.sel { color: var(--ink); }
+
+.duo { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.app { display: grid; grid-template-columns: 208px 1fr; min-height: 300px; }
+.side { background: var(--sidebar); border-right: 0.5px solid var(--hairline-strong); padding: 10px 8px; }
+.side h4 { margin: 12px 8px 4px; font-size: 11px; font-weight: 600; color: var(--ink-3); }
+.side h4:first-child { margin-top: 2px; }
+.rowi { display: flex; align-items: center; gap: 7px; height: 26px; padding: 0 8px; border-radius: 6px; color: var(--ink); }
+.rowi svg { color: var(--ink-2); }
+.rowi.on { background: var(--fill-strong); font-weight: 500; }
+.rowi em { margin-left: auto; font-style: normal; color: var(--ink-3); font-size: 11px; }
+.rowi.child { padding-left: 26px; }
+.work { display: grid; grid-template-rows: auto 1fr; min-width: 0; }
+.bar { display: flex; align-items: center; gap: 4px; height: 40px; padding: 0 8px; border-bottom: 0.5px solid var(--hairline); }
+.ib { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 6px; color: var(--ink-2); }
+.ib:hover { background: var(--fill); color: var(--ink); }
+.field { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px; margin: 0 4px; border-radius: 6px; background: var(--fill); color: var(--ink-3); }
+.empty { display: grid; place-content: center; justify-items: center; gap: 10px; padding: 20px; text-align: center; color: var(--ink-2); }
+.empty svg { color: var(--ink-3); }
+.empty b { color: var(--ink); font-size: 14px; }
+.pbtn { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 12px 0 9px; border-radius: 6px; background: var(--acc-fg); color: var(--window); font-weight: 500; }
+
+.sizes { display: flex; align-items: flex-end; gap: 30px; flex-wrap: wrap; padding: 24px; border-radius: 12px; background: var(--sunken); box-shadow: inset 0 0 0 0.5px var(--hairline); }
+.sizes figure { margin: 0; display: grid; justify-items: center; gap: 8px; }
+.sizes div { display: flex; gap: 10px; align-items: flex-end; }
+figcaption { font-size: 11px; color: var(--ink-3); }
+
+@media (max-width: 860px) {
+  .stage { padding: 20px 16px 56px; } .intro, .duo, .rules { grid-template-columns: 1fr; }
+  .panel.wide { overflow-x: auto; } .panel.wide table { min-width: 760px; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Key icon options</h1>
+  <div class="group"><span>Style</span><div class="seg" id="style"></div></div>
+  <div class="group"><span>Weight</span><div class="seg" id="weight"></div></div>
+  <div class="group"><span>Caret</span><div class="seg" id="accent"></div></div>
+  <div class="group"><span>Agent dot</span><div class="seg" id="magic"></div></div>
+  <div class="group"><div class="seg" id="grid"></div></div>
+  <div class="group"><span>Page</span><div class="seg" id="theme"></div></div>
+</header>
+<div class="stage" id="stage"></div>
+
+<script>
+// Every icon is drawn on a 16-unit grid, live area 1.5 to 14.5.
+// ink: the object. caret: the one stroke that plays the logo's caret. body: the closed shape
+// used for tints and the filled (selected) version. knock: details cut out of the filled body.
+const SQ = "M4.25 2.75H11.75A1.5 1.5 0 0 1 13.25 4.25V11.75A1.5 1.5 0 0 1 11.75 13.25H4.25A1.5 1.5 0 0 1 2.75 11.75V4.25A1.5 1.5 0 0 1 4.25 2.75Z";
+const PAGE = "M4.75 1.75H9.5L12.75 5V12.75A1.5 1.5 0 0 1 11.25 14.25H4.75A1.5 1.5 0 0 1 3.25 12.75V3.25A1.5 1.5 0 0 1 4.75 1.75Z";
+const FOLDER = "M2.25 4.5A1.5 1.5 0 0 1 3.75 3H6.1L7.6 4.75H12.25A1.5 1.5 0 0 1 13.75 6.25V11.5A1.5 1.5 0 0 1 12.25 13H3.75A1.5 1.5 0 0 1 2.25 11.5Z";
+const TRAY = "M2.25 9.5L4.3 3.9A1.5 1.5 0 0 1 5.7 3H10.3A1.5 1.5 0 0 1 11.7 3.9L13.75 9.5V11.5A1.5 1.5 0 0 1 12.25 13H3.75A1.5 1.5 0 0 1 2.25 11.5Z";
+const STAR = "M8 1.75C8.6 5.5 10.5 7.4 14.25 8C10.5 8.6 8.6 10.5 8 14.25C7.4 10.5 5.5 8.6 1.75 8C5.5 7.4 7.4 5.5 8 1.75Z";
+const PEN = "M9.75 2.25L13.5 6L7.5 12H3.75V8.25Z";
+const FRAME = "M3.75 2.75H12.25A2 2 0 0 1 14.25 4.75V11.25A2 2 0 0 1 12.25 13.25H3.75A2 2 0 0 1 1.75 11.25V4.75A2 2 0 0 1 3.75 2.75Z";
+const ICONS = {
+  search: { label: "Search",
+    closed: { ink: "M11.5 7A4.5 4.5 0 1 1 2.5 7A4.5 4.5 0 0 1 11.5 7Z", caret: "M10.4 10.4L14 14", body: "M11.5 7A4.5 4.5 0 1 1 2.5 7A4.5 4.5 0 0 1 11.5 7Z" },
+    split: { ink: "M11 6.75A4.25 4.25 0 1 1 2.5 6.75A4.25 4.25 0 0 1 11 6.75Z", caret: "M11.5 11.5L14.2 14.2", body: "M11 6.75A4.25 4.25 0 1 1 2.5 6.75A4.25 4.25 0 0 1 11 6.75Z" } },
+  books: { label: "Library",
+    closed: { ink: "M6.75 2.5V13.5M10.25 4.25L13.25 13.5", caret: "M3 2.5V13.5" } },
+  doc: { label: "Document",
+    closed: { ink: PAGE, caret: "M5.9 8.5H10.1M5.9 11H8.5", body: PAGE, knock: "M9.25 2V5.25H12.5", caretIn: true },
+    split: { ink: "M6.5 1.75H9.5L12.75 5V12.75A1.5 1.5 0 0 1 11.25 14.25H6.5M9.25 2V5.25H12.5", caret: "M3.5 2V14", body: "M6.5 1.75H9.5L12.75 5V12.75A1.5 1.5 0 0 1 11.25 14.25H6.5Z", knock: "M9.25 2V5.25H12.5" } },
+  note: { label: "Note",
+    closed: { ink: "M7.5 2.75H4.25A1.5 1.5 0 0 0 2.75 4.25V11.75A1.5 1.5 0 0 0 4.25 13.25H11.75A1.5 1.5 0 0 0 13.25 11.75V8.5", caret: "M13.75 2.25L7.75 8.25", body: SQ, halo: true } },
+  cite: { label: "Cite",
+    closed: { ink: "M5.5 3H3.25V13H5.5M10.5 3H12.75V13H10.5", caret: "M8 5.5V10.5" } },
+  highlight: { label: "Highlight",
+    closed: { ink: PEN, caret: "M2.75 14.25H13.25", body: PEN } },
+  folder: { label: "Folder",
+    closed: { ink: FOLDER, body: FOLDER },
+    split: { ink: "M5.5 3H6.1L7.6 4.75H12.25A1.5 1.5 0 0 1 13.75 6.25V11.5A1.5 1.5 0 0 1 12.25 13H5.5", caret: "M2.5 3V13", body: "M5.5 3H6.1L7.6 4.75H12.25A1.5 1.5 0 0 1 13.75 6.25V11.5A1.5 1.5 0 0 1 12.25 13H5.5Z" } },
+  inbox: { label: "Inbox",
+    closed: { ink: TRAY + "M2.25 9.5H5.75L6.75 11H9.25L10.25 9.5H13.75", body: TRAY, knock: "M2.25 9.5H5.75L6.75 11H9.25L10.25 9.5H13.75" },
+    split: { ink: "M2.5 9.5V11.5A1.5 1.5 0 0 0 4 13H12A1.5 1.5 0 0 0 13.5 11.5V9.5M5.25 6.75L8 9.5L10.75 6.75", caret: "M8 2.25V6.5", body: "M2.5 9.5V11.5A1.5 1.5 0 0 0 4 13H12A1.5 1.5 0 0 0 13.5 11.5V9.5Z" } },
+  sparkle: { label: "Agent",
+    closed: { ink: STAR, body: STAR },
+    split: { ink: "M9.75 1.75C10.2 4.8 11.2 5.8 14.25 6.25C11.2 6.7 10.2 7.7 9.75 10.75C9.3 7.7 8.3 6.7 5.25 6.25C8.3 5.8 9.3 4.8 9.75 1.75Z", caret: "M3.5 9.5V14.25", body: "M9.75 1.75C10.2 4.8 11.2 5.8 14.25 6.25C11.2 6.7 10.2 7.7 9.75 10.75C9.3 7.7 8.3 6.7 5.25 6.25C8.3 5.8 9.3 4.8 9.75 1.75Z" } },
+  sidebar: { label: "Sidebar",
+    closed: { ink: FRAME, caret: "M6 2.75V13.25", body: FRAME, caretIn: true },
+    split: { ink: FRAME, caret: "M5.5 5.5V10.5", body: FRAME, caretIn: true } },
+  plus: { label: "Add",
+    closed: { ink: "M8 3V13M3 8H13" },
+    split: { ink: "M3 8H5.9M10.1 8H13", caret: "M8 3V13" } },
+  close: { label: "Close",
+    closed: { ink: "M4 4L12 12M12 4L4 12" },
+    split: { ink: "M12 4L4 12", caret: "M4 4L6.5 6.5M9.5 9.5L12 12" } },
+  wand: { label: "Automate",
+    closed: { ink: "M9.5 2.25V4.25M11.75 6.5H13.75M11.25 4.75L12.75 3.25M6 3.25L6.9 4.15M11.85 9.1L12.75 10", caret: "M8.5 7.5L2.5 13.5" } },
+  check: { label: "Done", closed: { ink: "M3 8.5L6.5 12L13 4.5" } },
+  chevron: { label: "Disclosure", closed: { ink: "M6 3.5L10.5 8L6 12.5" } }
+};
+const NAMES = Object.keys(ICONS);
+// Candidates for the assistant icon. Each keeps the caret as its teal stroke.
+const BUBBLE = "M4 2.75H12A1.75 1.75 0 0 1 13.75 4.5V9.5A1.75 1.75 0 0 1 12 11.25H7.5L4.75 13.75V11.25H4A1.75 1.75 0 0 1 2.25 9.5V4.5A1.75 1.75 0 0 1 4 2.75Z";
+const FLAG = "M7 2.75H11.75A1.5 1.5 0 0 1 13.25 4.25V5.5A1.5 1.5 0 0 1 11.75 7H7Z";
+const ASSIST = {
+  orbit: { label: "Orbit", note: "The ring, the caret, and one dot in the gap. The dot is the only thing in the set that is not ink or teal.",
+    g: { ink: "M13.55 6.51A5.75 5.75 0 1 1 9.49 2.45", caret: "M8 5V11", magic: "M12.07 3.93h.01" } },
+  orbitSpark: { label: "Orbit spark", note: "What orbits is a small spark, not a dot. Says AI outright, but the spark is a detail, not the icon.",
+    g: { ink: "M12.73 8.04A5.25 5.25 0 1 1 8.41 3.33", caret: "M7.5 6V11",
+      magic: "M12.2 1.9C12.4 3.4 13 4 14.5 4.2C13 4.4 12.4 5 12.2 6.5C12 5 11.4 4.4 9.9 4.2C11.4 4 12 3.4 12.2 1.9Z", magicFill: true } },
+  atom: { label: "Atom", note: "A tilted orbit around the caret, like an electron. Reads as science, which suits a research agent.",
+    g: { ink: "M2.8 11A6 2.6 -30 1 1 13.2 5A6 2.6 -30 1 1 2.8 11Z", caret: "M8 2.75V13.25", magic: "M13.2 5h.01" } },
+  trail: { label: "Trail", note: "The ring breaks up behind the dot, so it is visibly moving. Could spin while the agent works.",
+    g: { ink: "M10.75 12.76A5.5 5.5 0 1 1 8.96 2.58M12.5 11.15A5.5 5.5 0 0 1 11.89 11.89M13.31 9.42h.01", caret: "M8 5V11", magic: "M11.89 4.11h.01" } }
+};
+const STYLES = [
+  ["split", "Split", "Caret K's own construction: a detached caret, then the object. The caret is upright wherever the object has an upright. Selected is filled in."],
+  ["mixed", "Mixed", "Closed outlines as the base; the split caret only where it is natural: Library, Cite, Add, Sidebar and Agent."],
+  ["closed", "Closed", "Conventional closed outlines in the logo's stroke. Nearest to SF Symbols; the caret is one inner stroke."],
+  ["tinted", "Tinted", "Closed outlines over a soft body. Reads at a glance in dense lists; heavier on the page."]
+];
+const MIXED_SPLIT = new Set(["books", "cite", "plus", "sidebar", "sparkle"]);
+const WEIGHTS = { light: 1.2, regular: 1.5, bold: 1.85 };
+const S = { magic: "magenta", assistant: "orbit", style: "mixed", weight: "regular", accent: "teal", grid: "off", theme: matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light" };
+new URLSearchParams(location.hash.slice(1)).forEach((v, k) => { if (k in S) S[k] = v; });
+let uid = 0;
+
+function glyph(name, o = {}) {
+  o = { style: S.style, weight: S.weight, accent: S.accent === "teal", state: "rest", size: 16, grid: false, ...o };
+  const pick = o.assist || (name === "sparkle" && S.assistant);
+  const def = ICONS[name], g = pick ? ASSIST[pick].g : ((o.style === "split" || (o.style === "mixed" && MIXED_SPLIT.has(name))) && def.split) || def.closed;
+  const sel = o.state === "selected", ACC = "var(--acc-fg)";
+  let sw = WEIGHTS[o.weight] * Math.min(1.22, Math.max(0.8, Math.sqrt(16 / o.size)));
+  const path = (d, col, w = sw) => d ? `<path d="${d}" stroke="${col}" stroke-width="${w.toFixed(2)}" fill="none"/>` : "";
+  let out = "";
+  if (o.style === "split" && !sel) {
+    out = path(g.ink, "currentColor") + path(g.caret, o.accent ? ACC : "currentColor");
+  } else if (o.style === "tinted") {
+    const c = sel ? ACC : "currentColor";
+    out = (g.body ? `<path d="${g.body}" fill="${c}" opacity="${sel ? 0.26 : 0.14}"/>` : "") + path(g.ink, c) + path(g.caret, o.accent || sel ? ACC : "currentColor");
+  } else if (!sel) {
+    out = path(g.ink, "currentColor") + path(g.caret, o.accent ? ACC : "currentColor");
+  } else if (!g.body) {
+    out = path(g.ink, ACC, sw + 0.45) + path(g.caret, ACC, sw + 0.45);
+  } else {
+    // Filled: the body, with its inner details cut out.
+    const m = "m" + (++uid), cut = (g.knock || "") + (g.caretIn ? g.caret : "");
+    out = `<mask id="${m}" maskUnits="userSpaceOnUse" x="0" y="0" width="16" height="16"><rect width="16" height="16" fill="#fff"/>${path(cut, "#000", sw * 0.95)}${g.halo ? path(g.caret, "#000", sw + 2) : ""}</mask>
+      <g mask="url(#${m})"><path d="${g.body}" fill="${ACC}"/>${path(g.ink, ACC)}</g>${g.caretIn ? "" : path(g.caret, ACC)}`;
+  }
+  if (g.magic) {
+    const MAG = S.magic === "teal" ? ACC : `var(--mag-${S.magic})`;
+    out += g.magicFill ? `<path d="${g.magic}" fill="${MAG}"/>` : path(g.magic, MAG, sw * 1.55);
+  }
+  const grid = o.grid ? `<path class="gridlines" d="${Array.from({ length: 17 }, (_, i) => `M${i} 0V16M0 ${i}H16`).join("")}"/><rect class="livearea" x="1.5" y="1.5" width="13" height="13"/>` : "";
+  return `<svg class="g" viewBox="0 0 16 16" width="${o.size}" height="${o.size}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${grid}${out}</svg>`;
+}
+function logo(theme) {
+  const id = "t" + (++uid);
+  return `<svg class="t-${theme}" viewBox="0 0 120 120" width="84" height="84" role="img" aria-label="Key app icon, ${theme}">
+    <defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--tile-a)"/><stop offset="1" stop-color="var(--tile-b)"/></linearGradient></defs>
+    <rect x="6" y="6" width="108" height="108" rx="25" fill="url(#${id})"/><rect x="6.5" y="6.5" width="107" height="107" rx="24.5" fill="none" stroke="var(--rim)" opacity="0.6"/>
+    <g transform="translate(60 60) scale(0.7) translate(-60 -60)"><rect x="30" y="22" width="11" height="76" rx="5.5" fill="var(--acc-fg)"/><path d="M84 28 52 60 84 92" fill="none" stroke="var(--tile-fg)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></g></svg>`;
+}
+function seg(id, options, key) {
+  const el = document.getElementById(id);
+  el.innerHTML = options.map(([v, label]) => `<button aria-pressed="${S[key] === v}" data-v="${v}">${label}</button>`).join("");
+  el.onclick = e => { const b = e.target.closest("button"); if (b) { S[key] = b.dataset.v; render(); } };
+}
+function compare(theme) {
+  const rows = STYLES.map(([id, label]) => ["rest", "selected"].map((state, i) =>
+    `<tr class="${i ? "" : "first"}"><th>${i ? `<i>selected</i>` : `<button data-style="${id}" aria-pressed="${S.style === id}">${label}</button>`}</th>
+      ${NAMES.map(n => `<td class="${i ? "sel" : ""}">${glyph(n, { style: id, state, size: 20 })}</td>`).join("")}</tr>`).join("")).join("");
+  return `<div class="panel wide t-${theme}"><table><thead><tr><th></th>${NAMES.map(n => `<th>${ICONS[n].label}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+function app(theme) {
+  const row = (icon, text, extra = "", cls = "") => `<div class="rowi ${cls}">${glyph(icon, cls.includes("on") ? { state: "selected" } : {})}<span>${text}</span>${extra}</div>`;
+  return `<div class="panel app t-${theme}">
+    <div class="side"><h4>Library</h4>
+      ${row("books", "All sources", "<em>1,284</em>", "on")}${row("inbox", "Inbox", "<em>12</em>")}${row("note", "Notes")}${row("highlight", "Highlights")}${row("cite", "Cited in drafts")}
+      <h4>Collections</h4>${row("folder", "Thesis")}${row("doc", "Chapter 2 draft", "", "child")}${row("doc", "Methods review", "", "child")}${row("folder", "Reading group")}</div>
+    <div class="work"><div class="bar"><span class="ib">${glyph("sidebar")}</span><span class="field">${glyph("search", { size: 14 })}Search the library</span><span class="ib">${glyph("plus")}</span><span class="ib">${glyph("wand")}</span><span class="ib">${glyph("sparkle")}</span><span class="ib">${glyph("close")}</span></div>
+      <div class="empty">${glyph("inbox", { size: 36 })}<b>Nothing waiting</b><span>New papers you save land here first.</span><span class="pbtn">${glyph("plus", { accent: false, size: 14 })}Add a source</span></div></div></div>`;
+}
+
+function render() {
+  document.body.className = "t-" + S.theme;
+  seg("style", STYLES, "style"); seg("weight", [["light", "Light"], ["regular", "Regular"], ["bold", "Bold"]], "weight");
+  seg("accent", [["ink", "Ink"], ["teal", "Teal"]], "accent"); seg("grid", [["off", "Clean"], ["on", "Grid"]], "grid");
+  seg("magic", [["magenta", "Magenta"], ["violet", "Violet"], ["teal", "Teal"]], "magic");
+  seg("theme", [["light", "Pearl"], ["dark", "Graphite"]], "theme");
+  const st = STYLES.find(s => s[0] === S.style), grid = S.grid === "on";
+  document.getElementById("stage").innerHTML = `
+    <div class="intro">
+      <div class="logos">${logo("light")}${logo("dark")}</div>
+      <div><h2>Icons cut from Caret K</h2>
+        <p>The logo is a caret and a chevron. The icons take the same three things from it: round-ended strokes, 45° diagonals, and one stroke per icon that plays the caret, the only place teal may appear.</p></div>
+    </div>
+    <ul class="rules">
+      <li><b>One grid.</b> 16 units, 13-unit live area, so 16, 20 and 28 point sizes share one drawing.</li>
+      <li><b>Weight follows text.</b> The stroke thins as the icon grows, to sit beside 13 point labels.</li>
+      <li><b>One colour first.</b> Every icon works as a template image in the label colour; teal is optional.</li>
+      <li><b>Selected is a version, not a colour.</b> Each icon has its own selected drawing.</li>
+    </ul>
+
+    <section><h3>The agent icon: orbit, four ways<span>click one to use it across this page</span></h3>
+      <div class="set wide">${Object.entries(ASSIST).map(([id, a]) => `<button class="card pick" data-assist="${id}" aria-pressed="${S.assistant === id}"><div class="big">${glyph("sparkle", { assist: id, size: 56, grid })}</div>
+        <div class="versions">${glyph("sparkle", { assist: id, accent: false })}${glyph("sparkle", { assist: id, accent: true })}${glyph("sparkle", { assist: id, state: "selected" })}</div><b>${a.label}</b><small>${a.note}</small></button>`).join("")}</div>
+      <div class="duo" style="margin-top:12px">${["light", "dark"].map(t => `<div class="panel t-${t}"><div class="bar" style="border:0;height:48px;justify-content:center;gap:10px">${Object.keys(ASSIST).map(id => `<span class="ib">${glyph("sparkle", { assist: id })}</span>`).join("")}</div></div>`).join("")}</div>
+    </section>
+
+    <section><h3>${st[1]}<span>${st[2]}</span></h3>
+      <div class="set">${NAMES.map(n => `<div class="card"><div class="big">${glyph(n, { size: 56, grid })}</div>
+        <div class="versions" title="At rest, with a teal caret, selected">${glyph(n, { accent: false })}${glyph(n, { accent: true })}${glyph(n, { state: "selected" })}</div><small>${ICONS[n].label}</small></div>`).join("")}</div>
+    </section>
+
+    <section><h3>The styles, side by side<span>at 20 points, at rest and selected; click a name to switch</span></h3>
+      <div class="stack">${compare("light")}${compare("dark")}</div></section>
+
+    <section><h3>In the app<span>16 points in rows and toolbars, 36 in an empty state</span></h3>
+      <div class="duo">${app("light")}${app("dark")}</div></section>
+
+    <section><h3>Sizes<span>the same drawing, the stroke adjusted for each</span></h3>
+      <div class="sizes">${[12, 16, 20, 28, 36].map(s => `<figure><div>${["search", "doc", "inbox", "sparkle"].map(n => glyph(n, { size: s })).join("")}</div><figcaption>${s}</figcaption></figure>`).join("")}</div></section>`;
+}
+document.getElementById("stage").onclick = e => { const p = e.target.closest("[data-assist]"); if (p) { S.assistant = p.dataset.assist; render(); return; } const b = e.target.closest("[data-style]"); if (b) { S.style = b.dataset.style; render(); } };
+addEventListener("keydown", e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const cycle = (list, v) => list[(list.indexOf(v) + 1) % list.length];
+  if (e.key >= "1" && e.key <= "4") S.style = STYLES[e.key - 1][0];
+  else if (e.key === "w") S.weight = cycle(Object.keys(WEIGHTS), S.weight);
+  else if (e.key === "a") S.accent = cycle(["ink", "teal"], S.accent);
+  else if (e.key === "g") S.grid = cycle(["off", "on"], S.grid);
+  else if (e.key === "d") S.theme = cycle(["light", "dark"], S.theme);
+  else return;
+  render();
+});
+render();
+</script>
+</body>
+</html>

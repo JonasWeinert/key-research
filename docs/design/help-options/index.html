@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Key Help: options</title>
+<style>
+/* Key's --kx-* tokens, light and dark, copied from apps/key-office/apps/key/src/renderer/native.css (direction F). */
+.t-light {
+  --kx-bg:#ffffff; --kx-bg-raised:#ffffff; --kx-bg-sunken:#f5f5f7; --kx-sidebar-solid:#ececee;
+  --kx-text:#1d1d1f; --kx-text-2:#67676c; --kx-text-3:#a1a1a6;
+  --kx-line:rgb(0 0 0 / .08); --kx-line-strong:rgb(0 0 0 / .14); --kx-fill:rgb(0 0 0 / .05); --kx-fill-2:rgb(0 0 0 / .08);
+  --kx-field-border:rgb(0 0 0 / .22); --kx-sidebar-selected:rgb(0 0 0 / .09);
+  --kx-accent:#3e7d2c; --kx-accent-ink:#ffffff; --kx-accent-soft:rgb(62 125 44 / .11); --kx-accent-text:#356b25;
+  --kx-amber:#c77700; --kx-overlay:rgb(0 0 0 / .26);
+  --kx-shadow-sm:0 .5px 1px rgb(0 0 0 / .1),0 0 0 .5px rgb(0 0 0 / .1);
+  --kx-shadow-card:0 1px 2px rgb(0 0 0 / .06),0 0 0 .5px rgb(0 0 0 / .08);
+  --kx-shadow-lift:0 8px 24px -8px rgb(0 0 0 / .18),0 0 0 .5px rgb(0 0 0 / .08);
+  --kx-shadow-pop:0 12px 32px -6px rgb(0 0 0 / .22),0 0 0 .5px rgb(0 0 0 / .12);
+  --kx-kind-article:#3b6fd4; --kx-kind-pdf:#d0453a;
+  --kx-match-bg:rgb(255 196 0 / .36);
+  --page-bg:#f5f5f7; --page-window-edge:rgb(0 0 0 / .12);
+  color-scheme: light;
+}
+.t-dark {
+  --kx-bg:#1e1e20; --kx-bg-raised:#2a2a2d; --kx-bg-sunken:#19191b; --kx-sidebar-solid:#262628;
+  --kx-text:#f2f2f4; --kx-text-2:#a1a1a8; --kx-text-3:#67676d;
+  --kx-line:rgb(255 255 255 / .08); --kx-line-strong:rgb(255 255 255 / .15); --kx-fill:rgb(255 255 255 / .06); --kx-fill-2:rgb(255 255 255 / .1);
+  --kx-field-border:rgb(255 255 255 / .22); --kx-sidebar-selected:rgb(255 255 255 / .11);
+  --kx-accent:#7fb85a; --kx-accent-ink:#111114; --kx-accent-soft:rgb(127 184 90 / .2); --kx-accent-text:#93c96e;
+  --kx-amber:#ffb340; --kx-overlay:rgb(0 0 0 / .52);
+  --kx-shadow-sm:0 0 0 .5px rgb(255 255 255 / .12);
+  --kx-shadow-card:0 1px 2px rgb(0 0 0 / .3),0 0 0 .5px rgb(255 255 255 / .08);
+  --kx-shadow-lift:0 10px 28px -8px rgb(0 0 0 / .6),0 0 0 .5px rgb(255 255 255 / .1);
+  --kx-shadow-pop:0 14px 36px -6px rgb(0 0 0 / .65),0 0 0 .5px rgb(255 255 255 / .14);
+  --kx-kind-article:#6d97ec; --kx-kind-pdf:#f0766b;
+  --kx-match-bg:rgb(255 204 0 / .3);
+  --page-bg:#141415; --page-window-edge:rgb(255 255 255 / .12);
+  color-scheme: dark;
+}
+:root {
+  --kx-font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,sans-serif;
+  --kx-font-display:-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",system-ui,sans-serif;
+  --kx-font-serif:"New York","Iowan Old Style",Charter,Georgia,serif;
+  --kx-ease:cubic-bezier(.2,.8,.2,1);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font: 13px/1.4 var(--kx-font); background: var(--page-bg); color: var(--kx-text); -webkit-font-smoothing: antialiased; }
+::selection { background: var(--kx-accent-soft); }
+button { font: inherit; color: inherit; cursor: default; }
+:focus-visible { outline: 2px solid var(--kx-accent); outline-offset: 1px; }
+svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+svg.i.s12 { width: 12px; height: 12px; } svg.i.s14 { width: 14px; height: 14px; }
+kbd { font: 500 11px var(--kx-font); color: var(--kx-text-2); padding: 1px 5px; border-radius: 4px; background: var(--kx-fill); white-space: nowrap; }
+.scroll { overflow: auto; scrollbar-width: thin; scrollbar-color: var(--kx-fill-2) transparent; }
+
+/* ---------- Page chrome (not part of Key) ---------- */
+.pbar { position: sticky; top: 0; z-index: 50; display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; padding: 10px 24px; background: var(--page-bg); border-bottom: .5px solid var(--kx-line-strong); }
+.pbar h1 { font: 600 15px/1.2 var(--kx-font-display); margin: 0 6px 0 0; white-space: nowrap; }
+.pbar .lbl { color: var(--kx-text-2); font-size: 12px; }
+.pbar .grp { display: inline-flex; align-items: center; gap: 6px; }
+.seg { display: inline-flex; padding: 2px; gap: 2px; border-radius: 8px; background: var(--kx-fill); }
+.seg button { height: 24px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: var(--kx-text-2); white-space: nowrap; }
+.seg button:hover { color: var(--kx-text); }
+.seg button[aria-pressed="true"] { background: var(--kx-bg-raised); color: var(--kx-text); box-shadow: var(--kx-shadow-card); font-weight: 500; }
+.seg button:disabled { opacity: .45; }
+.pstage { padding: 24px; overflow-x: auto; }
+.pnotes { max-width: 1240px; margin: 0 auto; padding: 8px 24px 80px; }
+.pnotes h2 { font: 700 22px/1.2 var(--kx-font-display); margin: 0 0 6px; letter-spacing: -.005em; }
+.pnotes .pitch { color: var(--kx-text-2); font-size: 15px; line-height: 1.5; max-width: 70ch; margin: 0 0 20px; }
+.ncols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; }
+.ncols h3 { font: 600 13px var(--kx-font); margin: 0 0 8px; }
+.ncols ul { margin: 0; padding-left: 18px; color: var(--kx-text-2); line-height: 1.5; }
+.ncols li { margin-bottom: 6px; }
+.rec { margin-top: 40px; padding-top: 28px; border-top: .5px solid var(--kx-line-strong); max-width: 74ch; font-size: 15px; line-height: 1.55; color: var(--kx-text-2); }
+.rec h2 { color: var(--kx-text); margin-bottom: 12px; }
+.rec b { color: var(--kx-text); font-weight: 600; }
+.rec li { margin-bottom: 8px; }
+@media (max-width: 900px) { .ncols { grid-template-columns: 1fr; } }
+
+/* ---------- Key window ---------- */
+.win { position: relative; width: 1240px; height: 780px; margin: 0 auto; display: grid; grid-template-columns: 216px minmax(0,1fr); grid-template-rows: minmax(0,1fr) 24px;
+  border-radius: 10px; overflow: hidden; background: var(--kx-bg); box-shadow: 0 0 0 .5px var(--page-window-edge), 0 22px 60px -20px rgb(0 0 0 / .35); }
+.side { background: var(--kx-sidebar-solid); padding: 0 8px; display: flex; flex-direction: column; gap: 1px; border-right: .5px solid var(--kx-line); }
+.side .lights { height: 44px; display: flex; align-items: center; gap: 8px; padding-left: 6px; }
+.side .lights i { width: 12px; height: 12px; border-radius: 50%; background: var(--kx-fill-2); }
+.side .lights b { margin-left: 46px; font-weight: 600; }
+.side .srch { height: 28px; border-radius: 6px; background: var(--kx-fill); display: flex; align-items: center; gap: 6px; padding: 0 8px; color: var(--kx-text-2); margin-bottom: 8px; }
+.side .srch kbd { margin-left: auto; background: none; color: var(--kx-text-3); padding: 0; }
+.srow { height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 8px; border-radius: 6px; white-space: nowrap; }
+.srow svg { color: var(--kx-accent); }
+.srow.sel { background: var(--kx-sidebar-selected); }
+.srow.sub { padding-left: 26px; }
+.srow small { margin-left: auto; color: var(--kx-text-3); font-size: 11px; font-variant-numeric: tabular-nums; }
+.side h6 { margin: 14px 8px 4px; font: 600 11px var(--kx-font); color: var(--kx-text-2); }
+.main { display: grid; grid-template-rows: 38px minmax(0,1fr); min-width: 0; }
+.tabs { display: flex; align-items: center; gap: 4px; padding: 0 8px; border-bottom: .5px solid var(--kx-line); }
+.tab { height: 28px; padding: 0 10px; display: flex; align-items: center; gap: 6px; border-radius: 6px; color: var(--kx-text-2); min-width: 120px; white-space: nowrap; border: 0; background: none; }
+.tab.on { background: var(--kx-fill); color: var(--kx-text); font-weight: 500; box-shadow: inset 0 -2px 0 -0px transparent; }
+.tab.on > svg { color: var(--kx-accent); }
+.tab .x { margin-left: auto; color: var(--kx-text-3); }
+.status { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; padding: 0 10px; font-size: 11px; color: var(--kx-text-2); border-top: .5px solid var(--kx-line); background: var(--kx-bg-sunken); position: relative; }
+.status .sp { flex: 1; }
+.status button { border: 0; background: none; height: 20px; padding: 0 6px; border-radius: 4px; display: inline-flex; align-items: center; gap: 5px; color: var(--kx-text-2); font-size: 11px; }
+.status button:hover, .status button[aria-expanded="true"] { background: var(--kx-fill-2); color: var(--kx-text); }
+.status .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--kx-accent); }
+
+.btn { height: 28px; padding: 0 12px; border: 0; border-radius: 6px; background: var(--kx-bg-raised); box-shadow: var(--kx-shadow-sm); display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.btn:hover { background: color-mix(in srgb, var(--kx-bg-raised) 92%, var(--kx-text)); }
+.btn.pri { background: var(--kx-accent); color: var(--kx-accent-ink); box-shadow: none; font-weight: 500; }
+.btn.pri:hover { background: color-mix(in srgb, var(--kx-accent) 90%, #000); }
+.btn.quiet { background: none; box-shadow: none; color: var(--kx-accent-text); padding: 0 8px; }
+.btn.quiet:hover { background: var(--kx-fill); }
+.btn.ic { width: 28px; padding: 0; justify-content: center; color: var(--kx-text-2); background: none; box-shadow: none; }
+.btn.ic:hover { background: var(--kx-fill); color: var(--kx-text); }
+.field { height: 28px; border-radius: 6px; background: var(--kx-fill); display: flex; align-items: center; gap: 6px; padding: 0 8px; color: var(--kx-text-2); }
+.field input { border: 0; background: none; outline: 0; font: inherit; color: var(--kx-text); flex: 1; min-width: 0; }
+.field:focus-within { box-shadow: 0 0 0 2px var(--kx-accent); }
+
+/* ---------- Library view (behind the overlays) ---------- */
+.lib { display: grid; grid-template-rows: auto minmax(0,1fr); min-height: 0; }
+.lib-head { padding: 14px 20px 10px; display: flex; align-items: flex-end; gap: 12px; }
+.lib-head h2 { font: 700 22px/1.1 var(--kx-font-display); margin: 0; letter-spacing: -.01em; }
+.lib-head small { display: block; color: var(--kx-text-2); font-size: 11px; margin-bottom: 2px; }
+.lib-head .field { flex: 1; max-width: 420px; margin-left: auto; }
+.tbl { font-variant-numeric: tabular-nums; }
+.tr { display: grid; grid-template-columns: minmax(0,1fr) 170px 60px 220px; align-items: center; height: 34px; padding: 0 20px; border-top: .5px solid var(--kx-line); gap: 12px; }
+.tr > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tr.th { height: 26px; color: var(--kx-text-2); font-size: 11px; }
+.tr span { color: var(--kx-text-2); }
+.tr b { font-weight: 500; display: flex; align-items: center; gap: 8px; }
+.tr b::before { content: ""; width: 16px; height: 18px; border-radius: 3px; background: color-mix(in srgb, var(--kx-kind-article) 16%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--kx-kind-article) 40%, transparent); flex: none; }
+.tr.pdf b::before { background: color-mix(in srgb, var(--kx-kind-pdf) 16%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--kx-kind-pdf) 40%, transparent); }
+.tr.sel { background: var(--kx-accent-soft); }
+
+/* ---------- Help tab: shared ---------- */
+.help { min-height: 0; }
+.help h1 { font: 700 26px/1.15 var(--kx-font-display); letter-spacing: -.01em; margin: 0; text-wrap: balance; }
+.help h2 { font: 600 17px/1.25 var(--kx-font-display); margin: 0 0 6px; text-wrap: balance; }
+.help h3 { font: 600 13px/1.3 var(--kx-font); margin: 0 0 2px; }
+.help p { margin: 0; color: var(--kx-text-2); line-height: 1.5; }
+.help .sub { color: var(--kx-text-2); margin-top: 4px; }
+.sect { font: 600 13px var(--kx-font); color: var(--kx-text-2); margin: 36px 0 12px; }
+.demo-fig { margin: 0; }
+.demo { position: relative; aspect-ratio: 560 / 350; border-radius: 8px; overflow: hidden; background: var(--kx-bg); box-shadow: 0 0 0 .5px var(--kx-line-strong), 0 6px 18px -10px rgb(0 0 0 / .3); }
+.demo-fig figcaption { display: flex; align-items: baseline; gap: 8px; min-height: 20px; margin-top: 8px; font-size: 12px; color: var(--kx-text-2); }
+.demo-fig figcaption i { font-style: normal; font-weight: 600; color: var(--kx-accent-text); font-variant-numeric: tabular-nums; }
+.keys-line { display: flex; gap: 14px; white-space: nowrap; color: var(--kx-text-2); font-size: 12px; }
+
+/* A. What's new */
+.h-new { padding: 32px 40px 48px; }
+.h-new .wrap { max-width: 940px; margin: 0 auto; }
+.h-new .top { display: flex; align-items: flex-end; gap: 16px; margin-bottom: 24px; }
+.h-new .top nav { margin-left: auto; display: flex; gap: 2px; }
+.lead { display: grid; grid-template-columns: 1.55fr 1fr; gap: 28px; align-items: center; }
+.lead .txt p { margin-bottom: 14px; }
+.lead .acts { display: flex; gap: 8px; align-items: center; }
+.also { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+.also button { all: unset; display: block; }
+.also button:focus-visible { outline: 2px solid var(--kx-accent); outline-offset: 4px; border-radius: 8px; }
+.also h3 { margin-top: 10px; }
+.small-list { border-top: .5px solid var(--kx-line); }
+.small-list > div { display: grid; grid-template-columns: 220px 1fr auto; gap: 16px; padding: 9px 0; border-bottom: .5px solid var(--kx-line); align-items: baseline; }
+.small-list span { color: var(--kx-text-2); }
+.start-strip { margin-top: 36px; display: flex; align-items: center; gap: 16px; padding: 14px 16px; border-radius: 8px; background: var(--kx-bg-sunken); }
+.start-strip p { flex: 1; }
+.start-strip b { color: var(--kx-text); font-weight: 600; }
+
+/* B. Lessons */
+.h-les { display: grid; grid-template-columns: 248px minmax(0,1fr); height: 100%; }
+.h-les .rail { border-right: .5px solid var(--kx-line); padding: 12px 8px; background: var(--kx-bg-sunken); }
+.h-les .rail .field { margin: 0 4px 8px; background: var(--kx-fill); }
+.h-les .rail h6 { margin: 14px 8px 4px; font: 600 11px var(--kx-font); color: var(--kx-text-2); }
+.lrow { width: 100%; border: 0; background: none; text-align: left; min-height: 28px; padding: 5px 8px; border-radius: 6px; display: flex; gap: 8px; align-items: flex-start; line-height: 1.35; }
+.lrow:hover { background: var(--kx-fill); }
+.lrow.sel { background: var(--kx-accent-soft); color: var(--kx-accent-text); font-weight: 500; }
+.lrow .tick { width: 14px; height: 14px; margin-top: 2px; border-radius: 50%; box-shadow: inset 0 0 0 1.2px var(--kx-text-3); flex: none; display: grid; place-items: center; }
+.lrow.done .tick { background: var(--kx-accent); box-shadow: none; color: var(--kx-accent-ink); }
+.lrow .tick svg { width: 10px; height: 10px; stroke-width: 2; opacity: 0; } .lrow.done .tick svg { opacity: 1; }
+.lesson { padding: 28px 36px 40px; }
+.lesson .wrap { max-width: 900px; }
+.lesson .body { display: grid; grid-template-columns: 1.5fr 1fr; gap: 28px; margin-top: 22px; align-items: start; }
+.steps { list-style: none; margin: 0; padding: 0; counter-reset: s; }
+.steps li { counter-increment: s; }
+.steps button { width: 100%; text-align: left; border: 0; background: none; padding: 9px 10px 9px 38px; border-radius: 8px; position: relative; color: var(--kx-text-2); line-height: 1.45; transition: background .2s, color .2s; }
+.steps button::before { content: counter(s); position: absolute; left: 10px; top: 9px; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font: 600 11px var(--kx-font); background: var(--kx-fill-2); color: var(--kx-text-2); transition: background .2s, color .2s; }
+.steps button:hover { background: var(--kx-fill); }
+.steps li.on button { background: var(--kx-accent-soft); color: var(--kx-text); }
+.steps li.on button::before { background: var(--kx-accent); color: var(--kx-accent-ink); }
+.lesson .foot { display: flex; align-items: center; gap: 8px; margin-top: 22px; padding-top: 16px; border-top: .5px solid var(--kx-line); }
+.lesson .foot .sp { flex: 1; }
+.lesson .text-only { max-width: 62ch; margin-top: 18px; font-size: 14px; }
+
+/* C. Gallery */
+.h-gal { padding: 28px 40px 48px; }
+.h-gal .wrap { max-width: 980px; margin: 0 auto; }
+.h-gal .find { display: flex; gap: 12px; align-items: center; margin: 18px 0 24px; }
+.h-gal .find .field { height: 32px; flex: 1; max-width: 420px; font-size: 14px; }
+.gal { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px 24px; }
+.gal button { all: unset; display: block; }
+.gal button:focus-visible { outline: 2px solid var(--kx-accent); outline-offset: 4px; border-radius: 8px; }
+.gal h3 { margin-top: 10px; } .gal small { color: var(--kx-text-2); }
+.gal .demo { transition: box-shadow .2s, transform .3s var(--kx-ease); }
+.gal button:hover .demo { transform: translateY(-2px); box-shadow: 0 0 0 .5px var(--kx-line-strong), var(--kx-shadow-lift); }
+.more-list { columns: 2; column-gap: 40px; }
+.more-list button { all: unset; display: flex; gap: 10px; align-items: baseline; width: 100%; padding: 8px 0; border-bottom: .5px solid var(--kx-line); break-inside: avoid; }
+.more-list button span { color: var(--kx-text-2); font-size: 12px; margin-left: auto; }
+.more-list button:hover b { color: var(--kx-accent-text); } .more-list b { font-weight: 500; }
+.empty { color: var(--kx-text-2); padding: 24px 0; }
+
+/* D. Checklist */
+.h-chk { padding: 32px 40px 48px; }
+.h-chk .wrap { max-width: 980px; margin: 0 auto; display: grid; grid-template-columns: minmax(0,1.6fr) minmax(0,1fr); gap: 48px; }
+.prog { display: flex; align-items: center; gap: 10px; margin: 14px 0 12px; color: var(--kx-text-2); font-size: 12px; font-variant-numeric: tabular-nums; }
+.prog .bar { flex: 1; height: 4px; border-radius: 2px; background: var(--kx-fill-2); overflow: hidden; }
+.prog .bar i { display: block; height: 100%; background: var(--kx-accent); border-radius: 2px; transition: width .4s var(--kx-ease); }
+.chk { border-top: .5px solid var(--kx-line); }
+.chk > div { border-bottom: .5px solid var(--kx-line); }
+.chk .head { display: flex; align-items: center; gap: 10px; min-height: 40px; }
+.chk .head .ck { width: 18px; height: 18px; border-radius: 50%; border: 0; background: none; box-shadow: inset 0 0 0 1.4px var(--kx-text-3); display: grid; place-items: center; color: var(--kx-accent-ink); flex: none; padding: 0; }
+.chk .done .ck { background: var(--kx-accent); box-shadow: none; }
+.chk .ck svg { width: 11px; height: 11px; stroke-width: 2.2; opacity: 0; } .chk .done .ck svg { opacity: 1; }
+.chk .head .ttl { flex: 1; border: 0; background: none; text-align: left; padding: 10px 0; font-weight: 500; display: flex; align-items: center; }
+.chk .done .ttl { color: var(--kx-text-2); font-weight: 400; }
+.chk .ttl svg { margin-left: auto; color: var(--kx-text-3); transition: transform .2s; }
+.chk .open .ttl svg { transform: rotate(90deg); }
+.chk .more { padding: 0 0 16px 28px; display: grid; gap: 12px; }
+.chk .more .acts { display: flex; gap: 8px; }
+.aside h2 { font-size: 15px; margin-bottom: 10px; }
+.aside .n { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 9px 0; border-top: .5px solid var(--kx-line); }
+.aside .n b { font-weight: 500; display: block; } .aside .n span { color: var(--kx-text-2); font-size: 12px; }
+.aside .n:hover b { color: var(--kx-accent-text); }
+.aside .kk { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; color: var(--kx-text-2); }
+
+/* E. Article: a longer workflow broken into parts */
+.h-art { position: relative; }
+.art-trail { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px; padding: 7px 16px; background: var(--kx-bg); border-bottom: .5px solid var(--kx-line); }
+.art-trail ol { list-style: none; display: flex; align-items: center; gap: 6px; margin: 0 auto; padding: 0; }
+.art-trail li { display: flex; align-items: center; gap: 6px; }
+.art-trail li + li::before { content: ""; width: 22px; height: 1px; background: var(--kx-line-strong); }
+.art-trail li.past + li::before { background: var(--kx-accent); }
+.art-trail li button { height: 26px; border: 0; background: none; border-radius: 6px; padding: 0 8px 0 4px; display: inline-flex; align-items: center; gap: 7px; color: var(--kx-text-2); white-space: nowrap; }
+.art-trail li button:hover { background: var(--kx-fill); color: var(--kx-text); }
+.art-trail .n { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font: 600 11px var(--kx-font); background: var(--kx-fill-2); transition: background .25s, color .25s; }
+.art-trail .n svg { width: 10px; height: 10px; stroke-width: 2.2; display: none; }
+.art-trail li.on button { color: var(--kx-text); font-weight: 500; }
+.art-trail li.on .n { background: var(--kx-accent); color: var(--kx-accent-ink); }
+.art-trail li.past .n { background: var(--kx-accent-soft); color: var(--kx-accent-text); font-size: 0; } .art-trail li.past .n svg { display: block; }
+.art-trail .spacer { width: 96px; }
+.art { max-width: 760px; margin: 0 auto; padding: 40px 40px 72px; }
+.art header h1 { font-size: 30px; }
+.art .lede { font-size: 17px; line-height: 1.5; color: var(--kx-text-2); margin-top: 10px; max-width: 60ch; }
+.art .meta { display: flex; gap: 16px; margin-top: 16px; font-size: 12px; color: var(--kx-text-2); }
+.art .ends { margin: 24px 0 0; padding: 14px 16px; border-radius: 8px; background: var(--kx-bg-sunken); }
+.art .ends h3 { margin-bottom: 6px; } .art .ends ul { margin: 0; padding-left: 18px; color: var(--kx-text-2); line-height: 1.6; }
+.part { padding-top: 56px; }
+.part h2 { font: 600 20px/1.25 var(--kx-font-display); display: flex; align-items: center; gap: 10px; margin: 0 0 12px; }
+.part h2 .n { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font: 600 13px var(--kx-font); background: var(--kx-accent-soft); color: var(--kx-accent-text); flex: none; }
+.help .prose { font-size: 15px; line-height: 1.6; color: var(--kx-text); max-width: 66ch; margin: 0 0 12px; }
+.part .demo-fig { margin: 22px 0 10px; }
+.part .steps { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 12px; }
+.callout { display: flex; gap: 10px; align-items: flex-start; margin: 18px 0 0; padding: 12px 14px; border-radius: 8px; background: var(--kx-bg-sunken); line-height: 1.5; color: var(--kx-text-2); }
+.callout svg { color: var(--kx-accent-text); margin-top: 1px; } .callout b { color: var(--kx-text); font-weight: 600; }
+.part .row { display: flex; align-items: center; gap: 16px; margin-top: 18px; }
+.have { display: flex; align-items: center; gap: 8px; margin-top: 22px; padding-top: 14px; border-top: .5px solid var(--kx-line); color: var(--kx-text-2); }
+.have svg { color: var(--kx-accent); stroke-width: 2; } .have b { color: var(--kx-text); font-weight: 500; }
+.art-end { margin-top: 64px; padding-top: 28px; border-top: .5px solid var(--kx-line-strong); }
+.art-end .next { display: flex; align-items: center; gap: 16px; margin-top: 20px; } .art-end .next p { flex: 1; }
+.art-end .next b { display: block; color: var(--kx-text); font-weight: 600; }
+
+/* ---------- Overlays ---------- */
+.dim { position: absolute; inset: 0; background: var(--kx-overlay); z-index: 30; animation: fade .2s; }
+@keyframes fade { from { opacity: 0; } }
+.sheet { position: absolute; z-index: 31; left: 50%; top: 56px; width: 620px; margin-left: -310px; border-radius: 12px; background: var(--kx-bg-raised); box-shadow: var(--kx-shadow-pop); overflow: hidden; animation: drop .32s var(--kx-ease); }
+@keyframes drop { from { opacity: 0; transform: translateY(-14px) scale(.985); } }
+.sheet .demo { border-radius: 0; box-shadow: none; border-bottom: .5px solid var(--kx-line); }
+.sheet .txt { padding: 18px 24px 4px; min-height: 108px; }
+.sheet h2 { font: 600 17px/1.25 var(--kx-font-display); margin: 0 0 6px; }
+.sheet p { margin: 0; color: var(--kx-text-2); line-height: 1.5; }
+.sheet .foot { display: flex; align-items: center; gap: 8px; padding: 12px 16px 14px; }
+.dots { display: flex; gap: 6px; margin: 0 auto; }
+.dots button { width: 7px; height: 7px; padding: 0; border: 0; border-radius: 50%; background: var(--kx-fill-2); }
+.dots button[aria-current="true"] { background: var(--kx-accent); }
+.pop { position: absolute; z-index: 31; width: 300px; border-radius: 10px; background: var(--kx-bg-raised); box-shadow: var(--kx-shadow-pop); padding: 12px; animation: popin .26s var(--kx-ease); }
+@keyframes popin { from { opacity: 0; transform: translateY(-6px) scale(.97); } }
+.pop::before { content: ""; position: absolute; top: -5px; right: 44px; width: 10px; height: 10px; background: var(--kx-bg-raised); transform: rotate(45deg); box-shadow: -1px -1px 0 0 var(--kx-line-strong); }
+.pop.left::before { right: auto; left: 28px; } .pop.side::before { top: 20px; left: -5px; right: auto; box-shadow: -1px 1px 0 0 var(--kx-line-strong); }
+.pop h3 { font: 600 13px var(--kx-font); margin: 10px 0 3px; } .pop.nod h3 { margin-top: 0; }
+.pop p { margin: 0; color: var(--kx-text-2); line-height: 1.45; }
+.pop .foot { display: flex; align-items: center; gap: 6px; margin-top: 12px; }
+.pop .foot .sp { flex: 1; } .pop .foot small { color: var(--kx-text-2); font-variant-numeric: tabular-nums; }
+.pop.tour { transition: left .45s var(--kx-ease), top .45s var(--kx-ease); }
+.ring { position: absolute; z-index: 30; border-radius: 8px; pointer-events: none; box-shadow: 0 0 0 2px var(--kx-accent), 0 0 0 9999px var(--kx-overlay); transition: all .45s var(--kx-ease); }
+.corner { position: absolute; z-index: 31; right: 14px; bottom: 36px; width: 340px; border-radius: 10px; background: var(--kx-bg-raised); box-shadow: var(--kx-shadow-pop); overflow: hidden; animation: rise .3s var(--kx-ease); }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+.corner .demo { border-radius: 0; box-shadow: none; border-bottom: .5px solid var(--kx-line); }
+.corner .hd { display: flex; align-items: center; padding: 6px 6px 0 12px; }
+.corner .hd b { flex: 1; font-weight: 600; }
+.corner .cap { padding: 8px 12px 0; min-height: 46px; color: var(--kx-text-2); line-height: 1.45; display: flex; gap: 8px; }
+.corner .cap i { font-style: normal; font-weight: 600; color: var(--kx-accent-text); }
+.corner .foot { display: flex; align-items: center; gap: 6px; padding: 8px 8px 10px; }
+.corner .foot .sp { flex: 1; }
+.hmenu { position: absolute; z-index: 40; right: 8px; bottom: 28px; width: 250px; border-radius: 8px; background: var(--kx-bg-raised); box-shadow: var(--kx-shadow-pop); padding: 5px; }
+.status .hmenu button { color: var(--kx-text); font-size: 13px; width: 100%; height: 26px; border: 0; background: none; border-radius: 5px; display: flex; align-items: center; gap: 8px; padding: 0 8px; text-align: left; }
+.status .hmenu button:hover { background: var(--kx-accent); color: var(--kx-accent-ink); } .hmenu button:hover kbd { color: inherit; }
+.hmenu kbd { margin-left: auto; background: none; padding: 0; }
+.hmenu hr { border: 0; border-top: .5px solid var(--kx-line-strong); margin: 5px 8px; }
+.hmenu .ckm { width: 12px; }
+
+/* ---------- Mini-demo engine ---------- */
+.stage { position: absolute; left: 0; top: 0; width: 560px; height: 350px; transform-origin: 0 0; transform: scale(var(--s, 1)); }
+/* The stage is always 560px wide and scaled to its box in CSS alone: atan2 of two lengths gives their ratio. A script sets --s only where that is not supported. */
+@supports (transform: scale(tan(atan2(100cqw, 560px)))) { .demo { container-type: inline-size; } .stage { transform: scale(tan(atan2(100cqw, 560px))); } }
+/* Scene text is pinned: fixed sizes, no automatic hyphenation, no size adjustment and no synthesised styles, so lines break the same way on every screen. */
+.cam { position: absolute; inset: 0; transform-origin: 0 0; transition: transform var(--zd, 800ms) cubic-bezier(.3,.7,.1,1); font: 10px/14px var(--kx-font); color: var(--kx-text);
+  -webkit-text-size-adjust: none; text-size-adjust: none; font-synthesis: none; font-kerning: normal; letter-spacing: 0; word-spacing: 0; hyphens: manual; text-rendering: geometricPrecision; font-variant-numeric: tabular-nums; }
+.cur { position: absolute; left: 300px; top: 330px; width: 13px; height: 18px; z-index: 20; pointer-events: none; opacity: 0; filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / .35));
+  transition: left var(--md, 700ms) cubic-bezier(.45,.05,.2,1), top var(--md, 700ms) cubic-bezier(.45,.05,.2,1), opacity .2s, transform .12s; }
+.cur.show { opacity: 1; } .cur.down { transform: scale(.86); }
+.clk { position: absolute; z-index: 19; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; box-shadow: 0 0 0 1.5px var(--kx-accent); pointer-events: none; animation: clk .45s ease-out forwards; }
+@keyframes clk { from { transform: scale(.3); opacity: 1; } to { transform: scale(1); opacity: 0; } }
+.kcap { position: absolute; z-index: 21; left: 50%; bottom: 14px; transform: translate(-50%, 8px); opacity: 0; transition: .2s; padding: 4px 10px; border-radius: 6px; background: rgb(20 20 22 / .86); color: #fff; font: 600 13px var(--kx-font); letter-spacing: .08em; }
+.kcap.show { opacity: 1; transform: translate(-50%, 0); }
+.stage.fast, .stage.fast * { transition: none !important; animation: none !important; }
+[data-type].typing::after { content: ""; display: inline-block; width: 1px; height: 1.1em; background: var(--kx-accent); vertical-align: -2px; margin-left: 1px; animation: blink 1s steps(2) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+
+/* mini kit */
+.m-app { position: absolute; inset: 0; background: var(--kx-bg); overflow: hidden; }
+.m-tb { height: 34px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-bottom: .5px solid var(--kx-line); }
+.m-tb b { font-size: 11px; font-weight: 600; white-space: nowrap; } .m-tb .sp { flex: 1; }
+.m-btn { height: 18px; padding: 0 8px; border-radius: 4px; display: inline-flex; align-items: center; background: var(--kx-fill); white-space: nowrap; }
+.m-btn.pri { background: var(--kx-accent); color: var(--kx-accent-ink); font-weight: 500; }
+.m-fld { height: 18px; width: 150px; border-radius: 4px; background: var(--kx-fill); color: var(--kx-text-3); display: flex; align-items: center; padding: 0 7px; }
+.m-row { height: 26px; display: grid; grid-template-columns: 1fr 100px 40px; gap: 8px; align-items: center; padding: 0 12px; border-bottom: .5px solid var(--kx-line); white-space: nowrap; overflow: hidden; }
+.m-row span { display: flex; gap: 7px; align-items: center; font-weight: 500; overflow: hidden; }
+.m-row span::before { content: ""; width: 11px; height: 13px; border-radius: 2px; flex: none; background: color-mix(in srgb, var(--kx-kind-article) 20%, transparent); box-shadow: inset 0 0 0 .8px color-mix(in srgb, var(--kx-kind-article) 50%, transparent); }
+.m-row em { font-style: normal; color: var(--kx-text-2); }
+.m-dim { position: absolute; inset: 0; background: var(--kx-overlay); opacity: 0; transition: opacity .25s; }
+.m-chip { display: inline-flex; align-items: center; height: 15px; padding: 0 5px; border-radius: 3px; background: var(--kx-accent-soft); color: var(--kx-accent-text); font-weight: 500; white-space: nowrap; }
+.m-pop { background: var(--kx-bg-raised); border-radius: 6px; box-shadow: var(--kx-shadow-pop); }
+
+/* highlight scene: the page is a document, so it keeps its own paper and ink in both themes */
+.sc-hl { background: var(--kx-bg-sunken); }
+.sc-hl .page { position: absolute; left: 30px; top: 18px; width: 336px; height: 400px; background: #fff; color: #222; padding: 22px 26px; font: 9.5px/1.6 var(--kx-font-serif); box-shadow: 0 1px 3px rgb(0 0 0 / .2); transition: left .5s var(--kx-ease); }
+.sc-hl .page b { display: block; font: 600 13px/1.25 var(--kx-font-serif); margin-bottom: 4px; }
+.sc-hl .page small { display: block; color: #777; font: 8.5px var(--kx-font); margin-bottom: 10px; }
+.sc-hl .page p { margin: 0 0 8px; text-align: justify; }
+.sc-hl .sel { background: linear-gradient(#b4d5fe, #b4d5fe) no-repeat 0 0 / 0% 100%; }
+.s-sel .sel { background-size: 100% 100%; transition: background-size 1.5s linear; }
+.s-hl .sel { background: #bfe6a8; transition: background .25s; }
+.sc-hl .bar { position: absolute; left: 150px; top: 142px; display: flex; align-items: center; gap: 5px; padding: 5px 7px; opacity: 0; transform: translateY(4px) scale(.96); transition: .2s var(--kx-ease); }
+.s-bar .bar { opacity: 1; transform: none; } .s-note .bar { opacity: 0; }
+.sc-hl .bar i { width: 11px; height: 11px; border-radius: 50%; } .sc-hl .bar u { width: .5px; height: 12px; background: var(--kx-line-strong); margin: 0 2px; }
+.sc-hl .bar .m-btn { background: none; }
+.sc-hl .notes { position: absolute; right: 0; top: 0; bottom: 0; width: 176px; background: var(--kx-bg); border-left: .5px solid var(--kx-line); padding: 12px; transform: translateX(100%); transition: transform .5s var(--kx-ease); }
+.s-note .notes { transform: none; } .s-note .page { left: 14px; }
+.sc-hl .notes h6 { margin: 0 0 8px; font: 600 11px var(--kx-font); }
+.sc-hl .card { border-radius: 6px; padding: 8px; box-shadow: var(--kx-shadow-card); background: var(--kx-bg-raised); }
+.sc-hl .card q { display: block; quotes: none; padding: 3px 5px; border-radius: 3px; background: #bfe6a8; color: #1d2b14; font: 9px/1.45 var(--kx-font-serif); margin-bottom: 6px; }
+.sc-hl .card p { margin: 0 0 6px; min-height: 28px; }
+.sc-hl .card .m-chip { opacity: 0; transform: scale(.9); transition: .25s var(--kx-ease); } .s-chip .card .m-chip { opacity: 1; transform: none; }
+
+/* cite scene */
+.sc-ci .doc { padding: 22px 64px 0; font-size: 11.5px; line-height: 1.65; }
+.sc-ci h5 { font: 700 17px/1.2 var(--kx-font-display); margin: 0 0 8px; }
+.sc-ci p { margin: 0 0 8px; }
+.sc-ci .a, .sc-ci .b { transition: opacity .3s; } .sc-ci .b { display: none; }
+.s-style .a { display: none; } .s-style .b { display: inline; }
+.sc-ci .m-chip { display: none; vertical-align: 1px; } .s-cited .m-chip { display: inline-flex; animation: popin .25s var(--kx-ease); }
+.sc-ci .anc { position: relative; }
+.sc-ci .pick { position: absolute; left: -20px; top: 16px; width: 250px; padding: 4px; opacity: 0; transform: translateY(-4px); transition: .18s; pointer-events: none; z-index: 3; }
+.s-pick .pick { opacity: 1; transform: none; }
+.sc-ci .pick .pr { display: block; padding: 5px 7px; border-radius: 4px; line-height: 1.3; } .sc-ci .pick .pr:first-child { background: var(--kx-accent-soft); }
+.sc-ci .pick b { display: block; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .sc-ci .pick small { color: var(--kx-text-2); font-size: 9px; }
+.sc-ci h6 { font: 600 10px var(--kx-font); color: var(--kx-text-2); margin: 18px 0 4px; padding-top: 10px; border-top: .5px solid var(--kx-line); }
+.sc-ci .ref { opacity: 0; transform: translateY(4px); transition: .3s; padding-left: 14px; text-indent: -14px; } .s-cited .ref { opacity: 1; transform: none; }
+.sc-ci .style { box-shadow: 0 0 0 0 var(--kx-accent); transition: box-shadow .2s; } .s-style .style { box-shadow: 0 0 0 1.5px var(--kx-accent); }
+
+/* add scene */
+.sc-ad .m-row.new { height: 0; border: 0; opacity: 0; background: var(--kx-accent-soft); transition: height .4s var(--kx-ease), opacity .3s; }
+.s-row .m-row.new { height: 26px; opacity: 1; }
+.s-sheet .m-dim { opacity: 1; } .s-row .m-dim { opacity: 0; }
+.sc-ad .sh { position: absolute; left: 110px; top: 0; width: 340px; padding: 14px; border-radius: 0 0 8px 8px; transform: translateY(-105%); transition: transform .35s var(--kx-ease); }
+.s-sheet .sh { transform: none; } .s-row .sh { transform: translateY(-105%); }
+.sc-ad .sh > b { font-size: 12px; display: block; margin-bottom: 8px; }
+.sc-ad .inp { height: 22px; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--kx-field-border); padding: 0 7px; display: flex; align-items: center; font-size: 10.5px; }
+.sc-ad .found { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; margin-top: 10px; padding: 8px; border-radius: 5px; background: var(--kx-bg-sunken); opacity: 0; transform: translateY(-4px); transition: .3s var(--kx-ease); }
+.s-found .found { opacity: 1; transform: none; }
+.sc-ad .found i { grid-row: span 3; width: 20px; height: 24px; border-radius: 3px; background: color-mix(in srgb, var(--kx-kind-pdf) 20%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--kx-kind-pdf) 50%, transparent); }
+.sc-ad .found b { font-weight: 600; } .sc-ad .found span { color: var(--kx-text-2); } .sc-ad .found em { font-style: normal; color: var(--kx-accent-text); }
+.sc-ad .ft { display: flex; justify-content: flex-end; gap: 6px; margin-top: 12px; }
+
+/* search scene */
+.sc-se { padding: 16px 60px; }
+.sc-se .q { height: 28px; border-radius: 6px; background: var(--kx-fill); display: flex; align-items: center; gap: 6px; padding: 0 9px; font-size: 11.5px; margin-bottom: 12px; }
+.sc-se .q svg { color: var(--kx-text-2); }
+.sc-se .res { padding: 8px 9px; border-radius: 6px; opacity: 0; transform: translateY(6px); transition: opacity .3s, transform .4s var(--kx-ease), background .2s; position: relative; }
+.s-res .res { opacity: 1; transform: none; } .s-res .r2 { transition-delay: .09s; } .s-res .r3 { transition-delay: .18s; }
+.sc-se .res b { font-weight: 600; font-size: 10.5px; } .sc-se .res p { margin: 2px 0; color: var(--kx-text-2); font: 9.5px/1.5 var(--kx-font-serif); }
+.sc-se .res small { color: var(--kx-text-3); font-size: 9px; }
+.sc-se mark { background: var(--kx-match-bg); color: inherit; border-radius: 2px; padding: 0 1px; }
+.sc-se .res .m-chip { margin-left: 6px; font-size: 8.5px; height: 13px; }
+.s-hover .r3 { background: var(--kx-accent-soft); }
+.sc-se .open { position: absolute; right: 9px; bottom: 8px; opacity: 0; transition: .2s; } .s-hover .open { opacity: 1; }
+
+/* links scene */
+.sc-li .n { position: absolute; padding: 8px 9px; border-radius: 7px; background: var(--kx-bg-raised); box-shadow: var(--kx-shadow-card); width: 150px; opacity: 0; transform: scale(.92); transition: opacity .3s, transform .45s var(--kx-ease), box-shadow .3s; }
+.sc-li .n h6 { margin: 0 0 3px; font: 600 9px var(--kx-font); color: var(--kx-text-2); }
+.sc-li .n b { font-weight: 600; display: block; line-height: 1.3; } .sc-li .n p { margin: 3px 0 0; color: var(--kx-text-2); line-height: 1.4; }
+.sc-li .n q { display: block; quotes: none; font: 9px/1.45 var(--kx-font-serif); background: #bfe6a8; color: #1d2b14; padding: 3px 5px; border-radius: 3px; }
+.sc-li .src { left: 24px; top: 28px; } .sc-li .hi { left: 205px; top: 120px; } .sc-li .no { left: 386px; top: 36px; } .sc-li .ca { left: 44px; top: 230px; } .sc-li .rv { left: 380px; top: 240px; }
+.s-a .src, .s-a .hi, .s-b .no, .s-c .ca, .s-c .rv { opacity: 1; transform: none; }
+.s-pulse .hi, .s-pulse .src { box-shadow: 0 0 0 2px var(--kx-accent), var(--kx-shadow-card); }
+.sc-li svg.wires { position: absolute; inset: 0; width: 560px; height: 350px; fill: none; stroke: var(--kx-text-2); stroke-width: 1.2; }
+.sc-li svg.wires path { stroke-dasharray: 220; stroke-dashoffset: 220; transition: stroke-dashoffset .7s ease-out, stroke .3s; }
+.cam.s-a .sc-li .w1, .cam.s-b .sc-li .w2, .cam.s-c .sc-li .w3, .cam.s-c .sc-li .w4 { stroke-dashoffset: 0; }
+.s-pulse .w1, .s-pulse .w2 { stroke: var(--kx-accent); stroke-width: 1.8; }
+
+/* palette scene */
+.s-pal .m-dim { opacity: 1; } .s-done .m-dim { opacity: 0; }
+.sc-pa .pal { position: absolute; left: 120px; top: 50px; width: 320px; padding: 5px; opacity: 0; transform: scale(.96) translateY(-6px); transition: .2s var(--kx-ease); }
+.s-pal .pal { opacity: 1; transform: none; } .s-done .pal { opacity: 0; transform: scale(.98); }
+.sc-pa .pin { height: 28px; padding: 0 8px; display: flex; align-items: center; gap: 6px; font-size: 12px; border-bottom: .5px solid var(--kx-line); margin-bottom: 4px; }
+.sc-pa .pin svg { color: var(--kx-text-2); }
+.sc-pa .r { height: 24px; padding: 0 8px; border-radius: 4px; display: flex; align-items: center; overflow: hidden; transition: height .2s, opacity .2s; }
+.sc-pa .r kbd { margin-left: auto; font-size: 9.5px; background: none; }
+.sc-pa .r.first { background: var(--kx-accent); color: var(--kx-accent-ink); } .sc-pa .r.first kbd { color: inherit; }
+.s-filter .r.x { height: 0; opacity: 0; }
+.sc-pa .toast { position: absolute; left: 50%; bottom: 20px; transform: translate(-50%, 10px); opacity: 0; transition: .3s var(--kx-ease); padding: 6px 12px; display: flex; gap: 6px; align-items: center; font-size: 10.5px; }
+.sc-pa .toast svg { color: var(--kx-accent); } .s-done .toast { opacity: 1; transform: translate(-50%, 0); }
+
+@media (prefers-reduced-motion: reduce) { * { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+</style>
+</head>
+<body class="t-light">
+<div class="pbar">
+  <h1>Key Help · options</h1>
+  <span class="grp"><span class="lbl">Shown as</span><div class="seg" id="modenav">
+    <button data-v="tab">Help tab</button><button data-v="overlay">Overlay cards</button></div></span>
+  <span class="grp"><span class="lbl" id="laylbl">Layout</span><div class="seg" id="laynav"></div></span>
+  <span class="grp"><span class="lbl">Tips appear</span><div class="seg" id="tipnav">
+    <button data-v="context" title="A tip may appear once, the first time you reach a feature">In context</button><button data-v="asked" title="Nothing appears on its own">Only when asked</button></div></span>
+  <span style="flex:1"></span>
+  <div class="seg" id="themenav"><button data-v="light">Light</button><button data-v="dark">Dark</button></div>
+</div>
+<div class="pstage"><div class="win" id="win"></div></div>
+<div class="pnotes" id="notes"></div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></symbol>
+  <symbol id="i-books" viewBox="0 0 16 16"><path d="M2.5 3v10M5 3v10M7.5 4l2.8 9M11 3.5l2.5 9.5"/></symbol>
+  <symbol id="i-inbox" viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11" rx="2"/><path d="M2.5 9.5h3l1 1.5h3l1-1.5h3"/></symbol>
+  <symbol id="i-note" viewBox="0 0 16 16"><rect x="3" y="2.5" width="10" height="11" rx="1.5"/><path d="M5.5 6h5M5.5 8.5h5M5.5 11h3"/></symbol>
+  <symbol id="i-review" viewBox="0 0 16 16"><rect x="3" y="2.5" width="10" height="11" rx="1.5"/><path d="m5.5 6 1 1 1.5-2M5.5 10l1 1 1.5-2M9.5 6.5h1.5M9.5 10.5h1.5"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 16 16"><path d="M2.5 4.5a1 1 0 0 1 1-1h3l1.5 1.5h4.5a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.8v1.8M8 12.4v1.8M1.8 8h1.8M12.4 8h1.8M3.6 3.6l1.3 1.3M11.1 11.1l1.3 1.3M3.6 12.4l1.3-1.3M11.1 4.9l1.3-1.3"/></symbol>
+  <symbol id="i-home" viewBox="0 0 16 16"><path d="M2.5 7.5 8 3l5.5 4.5V13h-4V9.5h-3V13h-4z"/></symbol>
+  <symbol id="i-help" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M6.3 6.4c.2-1 .9-1.6 1.8-1.6 1 0 1.8.7 1.8 1.6 0 1.4-1.8 1.4-1.8 2.8"/><circle cx="8.1" cy="11.2" r=".4"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+  <symbol id="i-close" viewBox="0 0 16 16"><path d="m4.5 4.5 7 7M11.5 4.5l-7 7"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 16 16"><path d="m6 4 4 4-4 4"/></symbol>
+  <symbol id="i-check" viewBox="0 0 16 16"><path d="m3.5 8.5 3 3 6-7"/></symbol>
+  <symbol id="i-info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M8 7.2v3.6"/><circle cx="8" cy="5.2" r=".4"/></symbol>
+  <symbol id="i-back" viewBox="0 0 16 16"><path d="m10 4-4 4 4 4"/></symbol>
+  <symbol id="i-replay" viewBox="0 0 16 16"><path d="M2.8 8a5.2 5.2 0 1 0 1.5-3.7M2.5 2.8v2.5H5"/></symbol>
+</svg>
+
+<script>
+const ic = (n, c = "") => `<svg class="i ${c}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* ---------- Mini-demos: a drawn scene plus a script of cursor moves, zooms and state changes ---------- */
+const rows = (n) => [["Open peer review at scale: two years on", "Varga & Marques", 2023], ["Specification curves for the working scientist", "Brenner et al.", 2022], ["FAIR data in the long tail of science", "Ruiz & Whitfield", 2022], ["Citation advantage of open access articles", "Haddad & Marques", 2021], ["Replication in the many-labs era", "Okafor & Lund", 2021], ["Sample size planning in preregistrations", "Tanaka & Petersen", 2020], ["Publication bias corrections compared", "Raman & Brenner", 2019], ["A rapid test for reviewer bias", "Lund", 2017]]
+  .slice(0, n).map((r) => `<div class="m-row"><span>${r[0]}</span><em>${r[1]}</em><em>${r[2]}</em></div>`).join("");
+const DEMOS = {
+  highlight: {
+    html: `<div class="m-app sc-hl"><div class="page"><b>Preregistration and the shrinking effect</b><small>Okafor, Brenner &amp; Tanaka · 2023</small>
+      <p>Researchers make many choices between collecting data and reporting a result: which cases to exclude, which covariates enter a model, which outcome is reported. <span class="sel">Each choice is defensible on its own, yet together they let a researcher find an effect that the data only weakly support.</span> Simulations suggest that such flexibility can double the rate of false positives.</p>
+      <p>Preregistration answers this by fixing the analysis before the data are seen. Registered reports go further and decide publication on the plan alone. Whether this changes the results that reach print is an empirical question.</p>
+      <p>Here we compare 412 studies, matched on subfield, design and journal, of which 206 were preregistered.</p></div>
+      <div class="bar m-pop"><i style="background:#f6d55c"></i><i class="g" style="background:#8fd16a"></i><i style="background:#7fb6f5"></i><i style="background:#f29fb6"></i><u></u><span class="m-btn nb">Note</span><span class="m-btn">Cite</span></div>
+      <div class="notes"><h6>Notes</h6><div class="card"><q>Each choice is defensible on its own, yet together they let a researcher find an effect…</q><p data-type></p><span class="m-chip">Okafor et al. 2023, p. 2</span></div></div></div>`,
+    caps: ["Drag across a passage to select it.", "Pick a colour. The highlight is saved with the page.", "Choose Note to write beside it.", "The note carries a citation that opens this exact passage."],
+    steps: [["step", 0], ["move", ".sel", "s", 700], ["zoom", ".sel", 1.55], ["down"], ["on", "s-sel"], ["move", ".sel", "e", 1500], ["up"], ["wait", 300],
+      ["step", 1], ["on", "s-bar"], ["wait", 350], ["move", ".bar .g", "c", 600], ["click"], ["on", "s-hl"], ["wait", 600],
+      ["step", 2], ["move", ".bar .nb", "c", 500], ["click"], ["zoom", null, 1], ["on", "s-note"], ["wait", 600], ["type", ".card p", "Use for ch. 2: the case for fixing the plan first.", 28],
+      ["step", 3], ["on", "s-chip"], ["wait", 300], ["move", ".card .m-chip", "c", 600], ["zoom", ".card", 1.5], ["wait", 1600]],
+  },
+  cite: {
+    html: `<div class="m-app sc-ci"><div class="m-tb"><b>Chapter 2</b><span class="sp"></span><span class="m-btn style"><span class="a">APA 7th</span><span class="b">Vancouver</span></span></div>
+      <div class="doc"><h5>What preregistration changes</h5>
+      <p>Flexible analysis inflates published effects. Once the plan is fixed in advance, the median effect falls by about half<span data-type class="ty"></span><span class="anc"><span class="pick m-pop"><span class="pr"><b>Preregistration and the shrinking effect</b><small>Okafor, Brenner &amp; Tanaka · 2023 · in your library</small></span><span class="pr"><b>Replication in the many-labs era</b><small>Okafor &amp; Lund · 2021 · in your library</small></span><span class="pr"><b>Okapi BM25 revisited</b><small>Found online · not in your library</small></span></span></span> <span class="m-chip"><span class="a">(Okafor et al., 2023)</span><span class="b">[1]</span></span>.</p>
+      <h6>References</h6><p class="ref"><span class="a">Okafor, A., Brenner, L., &amp; Tanaka, M. (2023). Preregistration and the shrinking effect: Evidence from 412 psychology studies. <i>Journal of Open Research Practice, 5</i>(2), 113–125.</span><span class="b">1. Okafor A, Brenner L, Tanaka M. Preregistration and the shrinking effect: evidence from 412 psychology studies. J Open Res Pract. 2023;5(2):113–25.</span></p></div></div>`,
+    caps: ["Type @ and a few letters of an author or title.", "Pick the work. Key searches your library first, then online.", "The reference list writes itself.", "Change the style and every citation follows."],
+    steps: [["step", 0], ["zoom", ".ty", 1.6], ["wait", 300], ["type", ".ty", " @oka", 160], ["on", "s-pick"], ["wait", 500],
+      ["step", 1], ["move", ".pick .pr", "c", 650], ["click"], ["off", "s-pick"], ["clear", ".ty"], ["on", "s-cited"], ["wait", 700],
+      ["step", 2], ["zoom", ".ref", 1.22], ["wait", 1300],
+      ["step", 3], ["zoom", null, 1], ["move", ".style", "c", 800], ["click"], ["on", "s-style"], ["wait", 500], ["zoom", ".ref", 1.22], ["wait", 1700]],
+  },
+  add: {
+    html: `<div class="m-app sc-ad"><div class="m-tb"><b>All sources</b><span class="sp"></span><span class="m-fld">Search</span><span class="m-btn pri addb">+ Add</span></div>
+      <div class="m-row new"><span>Preregistration and the shrinking effect</span><em>Okafor et al.</em><em>2023</em></div>${rows(8)}
+      <div class="m-dim"></div><div class="sh m-pop"><b>Add a source</b><div class="inp"><span data-type class="doi"></span></div>
+      <div class="found"><i></i><b>Preregistration and the shrinking effect</b><span>Okafor, Brenner &amp; Tanaka · Journal of Open Research Practice · 2023</span><em>Open-access PDF found</em></div>
+      <div class="ft"><span class="m-btn">Cancel</span><span class="m-btn pri go">Add to library</span></div></div></div>`,
+    caps: ["Choose Add, or drop a PDF anywhere on the window.", "Paste a DOI, a link or a title.", "Key fills in the details and looks for an open PDF.", "The source lands in your library, ready to read."],
+    steps: [["step", 0], ["move", ".addb", "c", 800], ["zoom", ".addb", 1.5], ["click"], ["zoom", null, 1], ["on", "s-sheet"], ["wait", 500],
+      ["step", 1], ["zoom", ".sh", 1.45], ["keys", "⌘V"], ["type", ".doi", "10.5555/key-demo.1", 22], ["wait", 500],
+      ["step", 2], ["on", "s-found"], ["wait", 1300], ["move", ".go", "c", 600], ["click"],
+      ["step", 3], ["zoom", null, 1], ["on", "s-row"], ["wait", 500], ["move", ".m-row.new", "s", 700], ["zoom", ".m-row.new span", 1.4], ["wait", 1500]],
+  },
+  search: {
+    html: `<div class="m-app sc-se"><div class="q">${ic("search", "s12")}<span data-type class="qq"></span></div>
+      <div class="res r1"><b>Preregistration and the shrinking effect</b><p>… <mark>preregistered</mark> studies reported a median <mark>effect</mark> of g = 0.24, against 0.48 for their matched counterparts …</p><small>Okafor et al. 2023 · p. 3</small></div>
+      <div class="res r2"><b>Sample size planning in preregistrations</b><p>… when a <mark>preregistration</mark> fixes the sample, the reported <mark>effect</mark> <mark>sizes</mark> are less exposed to optional stopping …</p><small>Tanaka &amp; Petersen 2020 · p. 7</small></div>
+      <div class="res r3"><b>Analytic flexibility in published behavioural research</b><span class="m-chip">By meaning</span><p>… results weaken once the analysis plan is settled before any data are collected …</p><small>Brenner &amp; Raman 2018 · p. 4</small><span class="m-btn pri open">Open at p. 4</span></div></div>`,
+    caps: ["Ask in your own words. Search reads titles, notes and full text.", "Matching words are marked in each passage.", "It also finds passages that say it differently.", "Open a result to land on the page."],
+    steps: [["step", 0], ["keys", "⌘⇧F"], ["zoom", ".q", 1.4], ["type", ".qq", "does preregistration reduce effect sizes", 32], ["wait", 300],
+      ["step", 1], ["zoom", null, 1], ["on", "s-res"], ["wait", 700], ["zoom", ".r1 p", 1.22], ["wait", 1400],
+      ["step", 2], ["zoom", ".r3", 1.22], ["wait", 1500],
+      ["step", 3], ["move", ".r3 b", "c", 700], ["on", "s-hover"], ["wait", 300], ["move", ".open", "c", 500], ["click"], ["wait", 1200]],
+  },
+  links: {
+    html: `<div class="m-app sc-li"><svg class="wires"><path class="w1" d="M175 62 C230 62 250 90 270 120"/><path class="w2" d="M355 140 C400 140 420 110 440 96"/><path class="w3" d="M120 230 C120 190 180 170 205 160"/><path class="w4" d="M455 240 C455 200 400 175 355 165"/></svg>
+      <div class="n src"><h6>Source</h6><b>Preregistration and the shrinking effect</b><p>Okafor et al. · 2023</p></div>
+      <div class="n hi"><h6>Highlight · p. 2</h6><q>Each choice is defensible on its own…</q></div>
+      <div class="n no"><h6>Note</h6><b>Chapter 2</b><p>…falls by about half <span class="m-chip">Okafor 2023, p. 2</span></p></div>
+      <div class="n ca"><h6>Canvas</h6><b>Argument map: chapter 2</b><p>The passage as a card</p></div>
+      <div class="n rv"><h6>Review</h6><b>Screening: included</b><p>Evidence quoted from p. 2</p></div></div>`,
+    caps: ["A highlight belongs to its source and its page.", "A note that quotes it keeps the link.", "So do canvases and reviews.", "Click any citation to land on the exact passage."],
+    steps: [["step", 0], ["on", "s-a"], ["wait", 1500], ["step", 1], ["on", "s-b"], ["wait", 1400], ["step", 2], ["on", "s-c"], ["wait", 1500],
+      ["step", 3], ["move", ".no .m-chip", "c", 800], ["zoom", ".hi", 1.18], ["click"], ["on", "s-pulse"], ["wait", 2000]],
+  },
+  palette: {
+    html: `<div class="m-app sc-pa"><div class="m-tb"><b>All sources</b><span class="sp"></span><span class="m-fld">Search</span></div>${rows(8)}<div class="m-dim"></div>
+      <div class="pal m-pop"><div class="pin">${ic("search", "s12")}<span data-type class="pq"></span></div>
+      <div class="r x">Open Quickly<kbd>⌘P</kbd></div><div class="r first">Copy reference<kbd>⌘⇧C</kbd></div><div class="r">Copy in-text citation<kbd>⌘⇧A</kbd></div><div class="r x">Keyboard shortcuts<kbd>⌘/</kbd></div><div class="r x">Help: Citations</div></div>
+      <div class="toast m-pop">${ic("check", "s12")}Reference copied in APA 7th</div></div>`,
+    caps: ["Press ⌘K anywhere.", "Type what you want to do.", "Return runs it. Each row shows its own shortcut for next time."],
+    steps: [["step", 0], ["keys", "⌘K"], ["on", "s-pal"], ["wait", 700], ["step", 1], ["zoom", ".pal", 1.45], ["type", ".pq", "copy", 110], ["on", "s-filter"], ["wait", 900],
+      ["step", 2], ["keys", "↩"], ["wait", 250], ["zoom", null, 1], ["on", "s-done"], ["wait", 1800]],
+  },
+};
+const CSS_SCALE = CSS.supports("transform", "scale(tan(atan2(100cqw, 560px)))");
+const CURSOR = `<svg class="cur" viewBox="0 0 13 18"><path d="M1 1v13.2l3.4-3 2.2 5 2.1-.9-2.2-4.9h4.6z" fill="#111" stroke="#fff" stroke-width="1" stroke-linejoin="round"/></svg>`;
+
+class Player {
+  constructor(host, onStep) {
+    this.host = host; this.def = DEMOS[host.dataset.demo]; this.onStep = onStep; this.tok = 0;
+    host.innerHTML = `<div class="stage"><div class="cam">${this.def.html}${CURSOR}<div class="kcap"></div></div></div>`;
+    this.stage = $(".stage", host); this.cam = $(".cam", host); this.cur = $(".cur", host); this.kc = $(".kcap", host);
+    if (!CSS_SCALE) { this.ro = new ResizeObserver(() => this.stage.style.setProperty("--s", host.clientWidth / 560)); this.ro.observe(host); }
+  }
+  reset() {
+    this.cam.className = "cam"; this.cam.style.transform = ""; this.cur.className.baseVal = "cur"; this.kc.className = "kcap";
+    $$("[data-type]", this.cam).forEach((e) => { e.textContent = ""; e.classList.remove("typing"); });
+    this.cur.style.left = "300px"; this.cur.style.top = "330px";
+  }
+  pt(sel, where) { // a point inside the scene, in scene pixels, whatever the current zoom
+    const el = $(sel, this.cam); if (!el) { console.warn(`demo ${this.host.dataset.demo}: no ${sel}; step skipped`); return null; }
+    const c = this.cam.getBoundingClientRect(), k = c.width / 560, rs = [...el.getClientRects()]; if (!rs.length) return null;
+    const f = rs[0], l = rs[rs.length - 1], at = (x, y) => [(x - c.left) / k, (y - c.top) / k];
+    if (where === "s") return at(f.left + 1, f.top + f.height / 2);
+    if (where === "e") return at(l.right - 1, l.top + l.height / 2);
+    const b = $(sel, this.cam).getBoundingClientRect(); return at(b.left + b.width / 2, b.top + b.height / 2);
+  }
+  async step([op, a, b, c], fast, t) {
+    const w = (ms) => (fast ? null : sleep(ms));
+    if (op === "wait") await w(a);
+    else if (op === "on") this.cam.classList.add(a);
+    else if (op === "off") this.cam.classList.remove(a);
+    else if (op === "clear") { const el = $(a, this.cam); if (el) el.textContent = ""; }
+    else if (op === "zoom") {
+      let tr = ""; // pt() reads scene pixels under the current zoom, so no reset is needed
+      const at = a && this.pt(a, "c"); if (a && !at) return;
+      if (a) { const [x, y] = at, s = b, cl = (v, lo) => Math.min(0, Math.max(lo, v)); tr = `translate(${cl(280 - x * s, 560 - 560 * s)}px, ${cl(175 - y * s, 350 - 350 * s)}px) scale(${s})`; }
+      this.cam.style.transform = tr; await w(850);
+    } else if (op === "move") {
+      const at = this.pt(a, b); if (!at) return; const [x, y] = at; this.cur.classList.add("show"); this.cur.style.setProperty("--md", (c || 700) + "ms");
+      this.cur.style.left = x + "px"; this.cur.style.top = y + "px"; await w((c || 700) + 80);
+    } else if (op === "down") { this.cur.classList.add("down"); await w(120); }
+    else if (op === "up") this.cur.classList.remove("down");
+    else if (op === "click") {
+      if (fast) return; this.cur.classList.add("down");
+      const r = document.createElement("i"); r.className = "clk"; r.style.left = this.cur.style.left; r.style.top = this.cur.style.top; this.cam.append(r); setTimeout(() => r.remove(), 500);
+      await sleep(150); this.cur.classList.remove("down"); await sleep(200);
+    } else if (op === "keys") { if (fast) return; this.kc.textContent = a; this.kc.classList.add("show"); await sleep(750); this.kc.classList.remove("show"); }
+    else if (op === "type") {
+      const el = $(a, this.cam); if (!el) return; if (fast) { el.textContent = b; return; }
+      el.classList.add("typing"); for (const ch of b) { if (t !== this.tok) return; el.textContent += ch; await sleep(c || 40); } el.classList.remove("typing");
+    }
+  }
+  /** Plays from a step marker; everything before it is applied at once. `only` stops at the next marker (reduced motion, posters). */
+  async play(from = 0, { all = false, loop = true } = {}) {
+    const t = ++this.tok; this.stage.classList.add("fast"); this.reset();
+    let fast = true;
+    for (const st of this.def.steps) {
+      if (t !== this.tok) return;
+      if (st[0] === "step") {
+        if (!all && REDUCED && st[1] > from) break;
+        if (!all && st[1] >= from && fast) { fast = false; this.cam.getBoundingClientRect(); this.stage.classList.remove("fast"); if (REDUCED) { fast = true; this.stage.classList.add("fast"); } }
+        if (!all) this.onStep?.(st[1]); continue;
+      }
+      if (all && (st[0] === "zoom" || st[0] === "move")) continue; // a poster is the finished scene, unzoomed, without the cursor
+      await this.step(st, fast, t);
+    }
+    if (t !== this.tok || all || REDUCED) return;
+    await sleep(1400); if (t === this.tok && loop) this.play(0);
+  }
+  poster() { return this.play(0, { all: true }); }
+  stop() { ++this.tok; }
+}
+/** Checks every demo's script against its scene: each target exists, each state class has a rule, and steps match captions.
+ *  Parsing through a template applies the browser's own nesting rules, so markup the parser would rearrange is caught too. */
+function checkDemos() {
+  const css = [...document.styleSheets].flatMap((sh) => [...sh.cssRules]).map((r) => r.cssText).join("\n"), bad = [];
+  for (const [id, d] of Object.entries(DEMOS)) {
+    const t = document.createElement("template"); t.innerHTML = d.html; let next = 0;
+    for (const [op, a] of d.steps) {
+      if (["move", "zoom", "type", "clear"].includes(op) && a && !t.content.querySelector(a)) bad.push(`${id}: "${op}" has no target ${a}`);
+      if ((op === "on" || op === "off") && !css.includes("." + a + " ")) bad.push(`${id}: no style rule for state ${a}`);
+      if (op === "type" && a && !t.content.querySelector(a)?.hasAttribute("data-type")) bad.push(`${id}: ${a} is typed into but lacks data-type`);
+      if (op === "step" && a !== next++) bad.push(`${id}: step ${a} is out of order`);
+    }
+    if (next !== d.caps.length) bad.push(`${id}: ${next} steps but ${d.caps.length} captions`);
+  }
+  return bad;
+}
+const players = new Map();
+let io;
+function mountDemos() {
+  players.forEach((p) => { p.stop(); p.ro?.disconnect(); }); players.clear(); io?.disconnect();
+  io = new IntersectionObserver((es) => es.forEach((e) => { const p = players.get(e.target); if (!p || p.hover) return; e.isIntersecting ? p.play(0) : p.poster(); }), { threshold: .35 });
+  $$(".demo[data-demo]").forEach((host) => {
+    const fig = host.closest("[data-fig]"), id = host.dataset.demo;
+    const p = new Player(host, (n) => {
+      const cap = fig && $("[data-cap]", fig); if (cap) cap.innerHTML = `<i>${n + 1} of ${DEMOS[id].caps.length}</i><span>${DEMOS[id].caps[n]}</span>`;
+      $$(`[data-steps="${id}"] li`).forEach((li, i) => li.classList.toggle("on", i === n));
+    });
+    players.set(host, p);
+    if (host.dataset.play === "hover") {
+      p.hover = true; p.poster(); const b = host.closest("button") || host;
+      const go = () => p.play(0), end = () => p.poster();
+      b.addEventListener("mouseenter", go); b.addEventListener("mouseleave", end); b.addEventListener("focus", go); b.addEventListener("blur", end);
+    } else io.observe(host);
+  });
+}
+const fig = (id, hover, nocap) => `<figure class="demo-fig" data-fig><div class="demo" data-demo="${id}" ${hover ? 'data-play="hover"' : ""} role="img" aria-label="Animated demonstration: ${DEMOS[id].caps.join(" ")}"></div>${hover || nocap ? "" : `<figcaption data-cap></figcaption>`}</figure>`;
+
+/* ---------- Help content (sample copy; real copy comes from each plugin's help.ts) ---------- */
+const TOPICS = [
+  { id: "add", group: "Start here", area: "Collect", title: "Add a source from its DOI", sum: "Paste a DOI, a link or a title and Key fills in the rest. It looks for an open-access PDF while it is there.", keys: [] },
+  { id: "highlight", group: "Start here", area: "Read", title: "Highlight a passage and keep the thought", sum: "Highlights stay with the page. A note written beside one cites the passage, so you can always get back to what the author said.", keys: [] },
+  { id: "cite", group: "Start here", area: "Write", title: "Cite while you write", sum: "In a note or document, type @ to cite. Key formats citations and the reference list in any CSL style.", keys: [["Copy reference", "⌘⇧C"], ["Copy in-text citation", "⌘⇧A"]] },
+  { id: "search", group: "Workflows", area: "Find", title: "Search by words and by meaning", sum: "One search covers titles, authors, notes and the full text of your PDFs. It matches the words you typed and passages that mean the same.", keys: [["Search", "⌘⇧F"]] },
+  { id: "palette", group: "Workflows", area: "Find", title: "Do anything from the keyboard", sum: "Commands lists every action in Key with its shortcut. Open Quickly jumps to any source, note or canvas by name.", keys: [["Commands", "⌘K"], ["Open Quickly", "⌘P"], ["Keyboard shortcuts", "⌘/"]] },
+  { id: "zotero", group: "Workflows", area: "Collect", title: "Bring your Zotero or EndNote library", sum: "Import collections, PDFs, annotations and tags. You can keep using Zotero beside Key; changes go both ways." },
+  { id: "inbox", group: "Workflows", area: "Collect", title: "Follow authors, journals and searches", sum: "New work from what you follow arrives in Inbox, ordered by how well it fits your library." },
+  { id: "review", group: "Workflows", area: "Write", title: "Run a systematic review", sum: "Set criteria, screen, extract and chart the flow. Every decision quotes the passage it rests on." },
+  { id: "links", group: "Concepts", area: "Concepts", title: "Everything links", sum: "Sources, passages, notes, canvases and reviews point at each other. A citation is a link to the exact place, not only to the paper.", keys: [] },
+  { id: "local", group: "Concepts", area: "Concepts", title: "Your library stays on your Mac", sum: "The library is a folder you own. Nothing leaves it unless you turn on a service that needs to, and each one says what it sends." },
+  { id: "plugins", group: "Concepts", area: "Concepts", title: "Everything is a plugin", sum: "Each part of Key can be turned off in Settings › Plugins. Its help topics go with it and your data stays." },
+];
+const topic = (id) => TOPICS.find((t) => t.id === id);
+const SMALL = [["Linked text files", "Open as an editor that fills the tab, with a path bar and a status line."], ["Video thumbnails", "Images up to 64 MB now download when you import a page."], ["Narrow windows", "Library details move inline when the window gets narrow."]];
+const CHECK = [["workspace", "Create your library", "", true], ["zotero", "Bring your Zotero or EndNote library", "", true], ["add", "Add a source from its DOI"], ["highlight", "Highlight a passage and write a note"], ["cite", "Cite it in a note"], ["search", "Search your library by meaning"], ["palette", "Learn one shortcut: ⌘K"]];
+
+/* Articles: a longer workflow told in parts. Each part is a lesson's demo with the reasoning around it. */
+const ARTICLES = [
+  { id: "paper", title: "From a new paper to a cited sentence", lede: "The whole loop once, slowly: get a paper into Key, read it, keep what matters, and use it in your own writing. Each part takes a minute or two and builds on the one before.",
+    meta: ["4 parts", "About 6 minutes", "Works with the demo paper or one of your own"],
+    ends: ["A paper in your library with its PDF and details filled in", "A highlighted passage with your note beside it", "A sentence in your own text that cites the exact page", "A way to find all of it again without remembering where you put it"],
+    parts: [
+      { short: "Collect", title: "Add the paper", demo: "add",
+        body: ["Start with whatever you have: a DOI from a reference list, a link from a colleague, a PDF in your Downloads folder. Key takes any of them in the same place.", "From a DOI or link, Key looks up the title, authors, journal and year, and checks whether an open-access PDF exists. If you drop a PDF instead, it reads the details from the file and you can correct anything it got wrong."],
+        note: ["Already have a library?", "You do not need to add papers one by one. Zotero and EndNote libraries import whole, with their PDFs, annotations and tags."],
+        have: "The paper is in your library, with its PDF." },
+      { short: "Read", title: "Read it and mark what matters", demo: "highlight",
+        body: ["Open the paper and read as you normally would. When a sentence earns it, drag across it and pick a colour. The highlight is saved with the page, not in a separate file.", "The useful habit is to write one line beside the highlight while the thought is fresh: why this passage matters to you. That line becomes a note, and the note remembers which page it came from."],
+        note: ["While you are reading", "The References tab lists every work the paper cites and marks the ones already in your library. Add the others with one click."],
+        have: "A highlight on page 2 and a note that points back to it." },
+      { short: "Write", title: "Use it in your own text", demo: "cite", keys: [["Copy reference", "⌘⇧C"], ["Copy in-text citation", "⌘⇧A"]],
+        body: ["In a note or a document, cite as you type. Key searches your library first, so the paper you just read is at the top, and looks online if it is not there yet.", "You never format a reference by hand. The reference list builds itself from the citations in the text, and changing the style changes every citation and the list at once."],
+        note: ["Writing somewhere else?", "Copy a formatted reference or an in-text citation from any source or highlight and paste it into Word, LaTeX or an email."],
+        have: "A sentence of your own that cites the paper, and a reference list that keeps itself in order." },
+      { short: "Find", title: "Find it again in six months", demo: "search", keys: [["Search", "⌘⇧F"]],
+        body: ["You will not remember which paper said it, or what you called the note. You will remember roughly what it was about. Search with that.", "One search reads titles, authors, your notes and the full text of every PDF. It marks the words you typed, and it also returns passages that make the same point in different words."],
+        note: ["Why this works", "A citation in Key is a link to the exact passage, not only to the paper. From any result, note or canvas you are one click from the sentence the author wrote."],
+        have: "The passage, the note and the citation, all one search away." },
+    ] },
+  { id: "find", title: "Find anything again", lede: "A library is only useful if you can get back to things. Three ways to do it, from the broadest to the fastest.",
+    meta: ["3 parts", "About 4 minutes"],
+    ends: ["Search that understands what you meant", "A feel for how sources, passages and notes point at each other", "Two shortcuts that replace most clicking"],
+    parts: [
+      { short: "Search", title: "Ask in your own words", demo: "search", keys: [["Search", "⌘⇧F"]],
+        body: ["Type the question you have, not the keywords you think the paper used. Search covers titles, authors, notes and the full text of your PDFs.", "Results show the passage that matched, with your words marked. Passages found by meaning carry a label, so you can tell an exact match from a related one."],
+        have: "A result that opens on the right page." },
+      { short: "Follow", title: "Follow the links", demo: "links",
+        body: ["Everything you make in Key keeps a link to where it came from. A highlight belongs to a page. A note that quotes it keeps the link. So do canvas cards and review decisions.", "This means you can start anywhere. From a sentence in your draft, click the citation to see the passage. From the paper, see every note that quotes it."],
+        have: "A way back from any sentence to its source." },
+      { short: "Jump", title: "Jump with the keyboard", demo: "palette", keys: [["Commands", "⌘K"], ["Open Quickly", "⌘P"]],
+        body: ["When you know what you want, typing is faster than looking. Commands lists every action in Key. Open Quickly goes to any source, note or canvas by a few letters of its name.", "Each command shows its own shortcut beside it, so the ones you use often teach themselves."],
+        have: "Two shortcuts that cover most of the app." },
+    ] },
+];
+const article = (id) => ARTICLES.find((a) => a.id === id) || ARTICLES[0];
+
+/* ---------- State ---------- */
+const S = { mode: "tab", tab: "new", ov: "sheet", tips: "context", theme: "light", lesson: "highlight", area: "All", q: "", open: "add", done: new Set(["workspace", "zotero"]), slide: 0, tour: 0, show: true, menu: false, corner: "highlight", article: "paper" };
+const LAY = { tab: [["new", "What's new"], ["lessons", "Lessons"], ["article", "Article"], ["gallery", "Gallery"], ["checklist", "Checklist"]], overlay: [["sheet", "Sheet"], ["coach", "Coach mark"], ["corner", "Corner card"], ["tour", "Guided tour"]] };
+const TOUR = [
+  { t: "add", side: "b", title: "Add anything", text: "Paste a DOI, drop a PDF or send a page from your browser. Key fills in the details." },
+  { t: "search", side: "b", title: "Search words and meaning", text: "One field searches titles, notes and the full text of every PDF." },
+  { t: "row", side: "b", title: "Open a source to read it", text: "Highlights and notes stay attached to the passage they came from." },
+  { t: "inbox", side: "r", title: "New papers come to you", text: "Follow an author, a journal or a search. New work lands in Inbox." },
+];
+const SLIDES = ["highlight", "cite", "search"];
+
+/* ---------- Views ---------- */
+function sidebar() {
+  return `<aside class="side"><div class="lights"><i></i><i></i><i></i><b>Personal</b></div>
+    <div class="srch">${ic("search", "s14")}Search<kbd>⌘⇧F</kbd></div>
+    <div class="srow ${S.mode === "overlay" ? "sel" : ""}">${ic("books")}Library</div>
+    <div class="srow sub">${ic("folder")}Thesis<small>3</small></div><div class="srow sub">${ic("folder")}Reading group<small>4</small></div>
+    <div class="srow" data-tour="inbox">${ic("inbox")}Inbox<small>6</small></div><div class="srow">${ic("review")}Reviews</div>
+    <h6>Personal</h6><div class="srow">${ic("note")}Methods checklist</div><div class="srow">${ic("note")}Chapter 2</div>
+    <span style="flex:1"></span><div class="srow" style="margin-bottom:8px">${ic("gear")}<span style="color:var(--kx-text)">Settings</span></div></aside>`;
+}
+function libView() {
+  const R = [["Teaching reproducible workflows to first-years", "Liu & Petersen", 2024, "Computational Research Education"], ["Open peer review at scale: two years on", "Varga & Marques", 2023, "Scholarly Communication Review"], ["Preregistration and the shrinking effect", "Okafor et al.", 2023, "Journal of Open Research Practice", "pdf sel"], ["Specification curves for the working scientist", "Brenner et al.", 2022, "Methods in Behavioural Science", "pdf"], ["FAIR data in the long tail of science", "Ruiz & Whitfield", 2022, "Journal of Open Research Practice"], ["Article processing charges and who pays them", "Varga & Haddad", 2022, "Scholarly Communication Review"], ["Citation advantage of open access articles", "Haddad & Marques", 2021, "Scholarly Communication Review"], ["Version control for the rest of us", "Liu & Lund", 2021, "Computational Research Education"], ["Replication in the many-labs era", "Okafor & Lund", 2021, "Metascience Letters", "pdf"], ["Sample size planning in preregistrations", "Tanaka & Petersen", 2020, "Methods in Behavioural Science"], ["Open data badges and what happens next", "Whitfield & Ruiz", 2020, "Journal of Open Research Practice"], ["Publication bias corrections compared", "Raman & Brenner", 2019, "Metascience Letters"], ["What a registered report changes", "Marques & Varga", 2019, "Scholarly Communication Review"], ["Analytic flexibility in published behavioural research", "Brenner & Raman", 2018, "Methods in Behavioural Science", "pdf"], ["A rapid test for reviewer bias", "Lund", 2017, "Metascience Letters"]];
+  return `<div class="lib"><div class="lib-head"><div><small>Personal</small><h2>All sources</h2></div>
+    <div class="field" data-tour="search">${ic("search", "s14")}Search titles, authors, notes and full text</div>
+    <button class="btn pri" data-tour="add">${ic("plus", "s14")}Add</button></div>
+    <div class="tbl scroll"><div class="tr th"><span>Title</span><span>Authors</span><span>Year</span><span>Journal</span></div>
+    ${R.map((r) => `<div class="tr ${r[4] || ""}" ${r[4] === "pdf sel" ? 'data-tour="row"' : ""}><b>${r[0]}</b><span>${r[1]}</span><span>${r[2]}</span><span>${r[3]}</span></div>`).join("")}</div></div>`;
+}
+const keysLine = (t) => (t.keys?.length ? `<div class="keys-line">${t.keys.map((k) => `<span>${k[0]} <kbd>${k[1]}</kbd></span>`).join("")}</div>` : "");
+
+function tabNew() {
+  const lead = topic("highlight");
+  return `<div class="help h-new scroll"><div class="wrap">
+    <div class="top"><div><h1>What's new in Key</h1><p class="sub">Version 0.9 · December 2026 · sample content</p></div>
+      <nav><button class="btn quiet" data-go="lessons">Start here</button><button class="btn quiet" data-go="gallery">All guides</button><button class="btn quiet">Keyboard shortcuts <kbd>⌘/</kbd></button></nav></div>
+    <div class="lead">${fig("highlight")}<div class="txt"><h2>${lead.title}</h2><p>${lead.sum}</p>
+      <div class="acts"><button class="btn pri" data-show="highlight">Show me in my library</button><button class="btn quiet" data-lesson="highlight">Read the guide</button></div></div></div>
+    <div class="sect">Also new</div>
+    <div class="also">${["cite", "search", "palette"].map((id) => `<button data-lesson="${id}">${fig(id, true)}<h3>${topic(id).title}</h3><p>${topic(id).sum.split(". ")[0]}.</p></button>`).join("")}</div>
+    <div class="sect">Smaller changes</div>
+    <div class="small-list">${SMALL.map((s) => `<div><b style="font-weight:500">${s[0]}</b><span>${s[1]}</span></div>`).join("")}</div>
+    <div class="start-strip"><p><b>New to Key?</b> One guide in four parts takes you from a new paper to a cited sentence.</p><button class="btn" data-article="paper">Read the guide</button></div>
+  </div></div>`;
+}
+function tabLessons() {
+  const t = topic(S.lesson), d = DEMOS[t.id], groups = [...new Set(TOPICS.map((x) => x.group))];
+  const i = TOPICS.indexOf(t), next = TOPICS[(i + 1) % TOPICS.length];
+  return `<div class="help h-les"><div class="rail scroll"><div class="field">${ic("search", "s14")}<input placeholder="Search help" aria-label="Search help"></div>
+    ${groups.map((g) => `<h6>${g}</h6>${TOPICS.filter((x) => x.group === g).map((x) => `<button class="lrow ${x.id === t.id ? "sel" : ""} ${S.done.has(x.id) ? "done" : ""}" data-lesson="${x.id}"><span class="tick">${ic("check")}</span>${x.title}</button>`).join("")}`).join("")}
+    <h6>Guides</h6>${ARTICLES.map((a) => `<button class="lrow" data-article="${a.id}"><span class="tick">${ic("check")}</span>${a.title}</button>`).join("")}</div>
+    <div class="lesson scroll"><div class="wrap"><h1>${t.title}</h1><p class="sub" style="max-width:62ch;font-size:14px">${t.sum}</p>
+    ${d ? `<div class="body">${fig(t.id)}<ol class="steps" data-steps="${t.id}">${d.caps.map((c, n) => `<li><button data-step="${n}">${c}</button></li>`).join("")}</ol></div>`
+        : `<p class="text-only">This topic has no demonstration yet. In the app it shows the explanation its plugin contributes, with a "How to" list and links, as the Help sheet does today.</p>`}
+    <div class="foot">${d ? `<button class="btn pri" data-show="${t.id}">Show me in my library</button>` : ""}${keysLine(t)}<span class="sp"></span><button class="btn quiet" data-lesson="${next.id}">Next: ${next.title} ${ic("chev", "s12")}</button></div>
+    </div></div></div>`;
+}
+function tabArticle() {
+  const a = article(S.article), other = ARTICLES.find((x) => x.id !== a.id);
+  return `<div class="help h-art scroll" id="art"><div class="art-trail"><button class="btn quiet" data-go="lessons">${ic("back", "s12")}All guides</button>
+    <ol>${a.parts.map((pt, i) => `<li class="${i ? "" : "on"}"><button data-part="${i}" title="${pt.title}"><span class="n">${i + 1}${ic("check")}</span>${pt.short}</button></li>`).join("")}</ol><span class="spacer"></span></div>
+    <article class="art"><header><h1>${a.title}</h1><p class="lede">${a.lede}</p><div class="meta">${a.meta.map((m) => `<span>${m}</span>`).join("")}</div>
+      <div class="ends"><h3>You will end up with</h3><ul>${a.ends.map((e) => `<li>${e}</li>`).join("")}</ul></div></header>
+    ${a.parts.map((pt, i) => `<section class="part" data-partsec="${i}"><h2><span class="n">${i + 1}</span>${pt.title}</h2>
+      ${pt.body.map((b) => `<p class="prose">${b}</p>`).join("")}
+      ${fig(pt.demo, false, true)}<ol class="steps" data-steps="${pt.demo}">${DEMOS[pt.demo].caps.map((c, n) => `<li><button data-step="${n}">${c}</button></li>`).join("")}</ol>
+      ${pt.note ? `<div class="callout">${ic("info")}<p><b>${pt.note[0]}</b> ${pt.note[1]}</p></div>` : ""}
+      <div class="row"><button class="btn" data-show="${pt.demo}">Try this part in my library</button>${keysLine(pt)}</div>
+      <div class="have">${ic("check", "s14")}<span><b>You now have:</b> ${pt.have}</span></div></section>`).join("")}
+    <div class="art-end"><h2>That is the whole loop</h2><p class="prose">Everything else in Key is a variation on these parts: more ways to collect, more ways to read, more places to write.</p>
+      <div class="next"><p><b>Next guide: ${other.title}</b>${other.meta.join(" · ")}</p><button class="btn pri" data-article="${other.id}">Continue</button></div></div>
+    </article></div>`;
+}
+function spyArticle() {
+  const box = $("#art"); if (!box) return;
+  const secs = $$("[data-partsec]", box), lis = $$(".art-trail li", box);
+  const upd = () => { let on = -1; secs.forEach((sec, i) => { if (sec.offsetTop - 140 <= box.scrollTop) on = i; });
+    if (box.scrollTop + box.clientHeight >= box.scrollHeight - 4) on = secs.length; // the end: every part is behind you
+    lis.forEach((li, i) => { li.classList.toggle("on", i === Math.max(on, 0) && on < secs.length); li.classList.toggle("past", i < on); }); };
+  box.addEventListener("scroll", upd, { passive: true }); upd();
+}
+function tabGallery() {
+  const areas = ["All", ...new Set(TOPICS.map((t) => t.area))], q = S.q.toLowerCase();
+  const hit = TOPICS.filter((t) => (S.area === "All" || t.area === S.area) && (!q || (t.title + t.sum).toLowerCase().includes(q)));
+  const withDemo = hit.filter((t) => DEMOS[t.id]), rest = hit.filter((t) => !DEMOS[t.id]);
+  return `<div class="help h-gal scroll"><div class="wrap"><h1>Help</h1>
+    <div class="find"><div class="field">${ic("search", "s14")}<input id="gq" placeholder="Search help" aria-label="Search help" value="${S.q}"></div>
+      <div class="seg">${areas.map((a) => `<button data-area="${a}" aria-pressed="${a === S.area}">${a}</button>`).join("")}</div></div>
+    ${hit.length ? "" : `<p class="empty">Nothing in Help matches "${S.q}". Try fewer words, or search every command with <kbd>⌘K</kbd>.</p>`}
+    <div class="gal">${withDemo.map((t) => `<button data-lesson="${t.id}">${fig(t.id, true)}<h3>${t.title}</h3><small>${t.area}</small></button>`).join("")}</div>
+    ${rest.length ? `<div class="sect">More topics</div><div class="more-list">${rest.map((t) => `<button data-lesson="${t.id}"><b>${t.title}</b><span>${t.area}</span></button>`).join("")}</div>` : ""}
+  </div></div>`;
+}
+function tabChecklist() {
+  const n = CHECK.filter((c) => S.done.has(c[0])).length;
+  return `<div class="help h-chk scroll"><div class="wrap"><div><h1>Start here</h1><p class="sub">Seven small things. Each takes about a minute, in your own library.</p>
+    <div class="prog"><span>${n} of ${CHECK.length} done</span><div class="bar"><i style="width:${(n / CHECK.length) * 100}%"></i></div></div>
+    <div class="chk">${CHECK.map(([id, title]) => { const t = topic(id), open = S.open === id, done = S.done.has(id);
+      return `<div class="${done ? "done" : ""} ${open ? "open" : ""}"><div class="head"><button class="ck" data-done="${id}" aria-label="${done ? "Mark as not done" : "Mark as done"}: ${title}">${ic("check")}</button><button class="ttl" data-open="${id}" aria-expanded="${open}">${title}${ic("chev", "s12")}</button></div>
+      ${open ? `<div class="more"><p>${t ? t.sum : "Done when you first opened Key. You can add more libraries from the workspace menu."}</p>${DEMOS[id] ? fig(id) : ""}<div class="acts">${DEMOS[id] ? `<button class="btn pri" data-show="${id}">Show me in my library</button>` : ""}${done ? "" : `<button class="btn quiet" data-done="${id}">Mark as done</button>`}</div></div>` : ""}</div>`; }).join("")}</div></div>
+    <div class="aside"><h2>What's new</h2>${["highlight", "cite", "search"].map((id) => `<button class="n" data-lesson="${id}"><b>${topic(id).title}</b><span>${topic(id).sum.split(". ")[0]}.</span></button>`).join("")}
+      <h2 style="margin-top:28px">Keys worth knowing</h2><div class="kk">${[["Commands", "⌘K"], ["Open Quickly", "⌘P"], ["Search", "⌘⇧F"], ["Copy reference", "⌘⇧C"], ["Copy in-text citation", "⌘⇧A"], ["All shortcuts", "⌘/"]].map((k) => `<span>${k[0]}</span><kbd>${k[1]}</kbd>`).join("")}</div></div>
+  </div></div>`;
+}
+
+function overlay() {
+  if (!S.show) return "";
+  if (S.ov === "sheet") { const t = topic(SLIDES[S.slide]), last = S.slide === SLIDES.length - 1;
+    return `<div class="dim" data-close></div><div class="sheet" role="dialog" aria-label="What's new in Key">${fig(t.id).replace("<figcaption data-cap></figcaption>", "")}
+      <div class="txt"><h2>${t.title}</h2><p>${t.sum}</p></div>
+      <div class="foot"><button class="btn quiet" data-go="new">See everything new</button><div class="dots">${SLIDES.map((_, i) => `<button data-slide="${i}" aria-current="${i === S.slide}" aria-label="Item ${i + 1} of ${SLIDES.length}"></button>`).join("")}</div>
+      ${last ? "" : `<button class="btn" data-close>Skip</button>`}<button class="btn pri" ${last ? "data-close" : `data-slide="${S.slide + 1}"`}>${last ? "Done" : "Next"}</button></div></div>`; }
+  if (S.ov === "coach") return `<div class="pop" id="coach" role="dialog" aria-label="Tip">${fig("add").replace("<figcaption data-cap></figcaption>", "")}
+      <h3>Add from a DOI, a PDF or a link</h3><p>Key fills in the details and looks for an open-access PDF.</p>
+      <div class="foot"><button class="btn quiet" data-tipsoff style="margin-left:-8px">Don't show tips</button><span class="sp"></span><button class="btn quiet" data-lesson="add">Guide</button><button class="btn pri" data-close>Got it</button></div></div>`;
+  if (S.ov === "corner") { const t = topic(S.corner);
+    return `<div class="corner" data-fig role="complementary" aria-label="Help: ${t.title}"><div class="hd"><b>${t.title}</b><button class="btn ic" data-close aria-label="Close">${ic("close", "s14")}</button></div>
+      <div class="demo" data-demo="${t.id}"></div><div class="cap" data-cap></div>
+      <div class="foot"><button class="btn ic" data-replay aria-label="Play again">${ic("replay", "s14")}</button><span class="sp"></span><button class="btn quiet" data-lesson="${t.id}">Open guide</button></div></div>`; }
+  const st = TOUR[S.tour], last = S.tour === TOUR.length - 1;
+  return `<div class="ring" id="ring"></div><div class="pop tour nod ${st.side === "r" ? "side" : st.t === "add" ? "" : "left"}" id="tcard" role="dialog" aria-label="Tour"><h3>${st.title}</h3><p>${st.text}</p>
+    <div class="foot"><small>${S.tour + 1} of ${TOUR.length}</small><span class="sp"></span><button class="btn quiet" data-close>End tour</button>${S.tour ? `<button class="btn" data-tour-go="${S.tour - 1}">Back</button>` : ""}<button class="btn pri" ${last ? "data-close" : `data-tour-go="${S.tour + 1}"`}>${last ? "Done" : "Next"}</button></div></div>`;
+}
+function helpMenu() {
+  const tip = S.mode === "overlay" && !S.show;
+  return `<div class="hmenu" role="menu"><button role="menuitem" data-go="gallery">Search help…</button><button role="menuitem" data-go="new">What's new</button><button role="menuitem" data-go="lessons">Start here</button><button role="menuitem">Keyboard shortcuts<kbd>⌘/</kbd></button>
+    ${tip ? `<hr><button role="menuitem" data-reshow>${{ sheet: "Show what's new", coach: "Tip for this view: adding sources", corner: "Show me: highlight and note", tour: "Take the tour of this view" }[S.ov]}</button>` : ""}
+    <hr><button role="menuitemcheckbox" aria-checked="${S.tips === "context"}" data-tiptoggle><span class="ckm">${S.tips === "context" ? ic("check", "s12") : ""}</span>Show tips as I work</button></div>`;
+}
+
+function render() {
+  document.body.className = "t-" + S.theme;
+  const press = (nav, v) => $$("button", nav).forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === v));
+  $("#laynav").innerHTML = LAY[S.mode].map(([v, l]) => `<button data-v="${v}">${l}</button>`).join("");
+  press($("#modenav"), S.mode); press($("#laynav"), S.mode === "tab" ? S.tab : S.ov); press($("#tipnav"), S.tips); press($("#themenav"), S.theme);
+  $$("#tipnav button").forEach((b) => (b.disabled = S.mode === "tab"));
+  const tabOn = S.mode === "tab";
+  const view = tabOn ? { new: tabNew, lessons: tabLessons, article: tabArticle, gallery: tabGallery, checklist: tabChecklist }[S.tab]() : libView();
+  const tipWaiting = !tabOn && !S.show;
+  $("#win").innerHTML = `${sidebar()}<div class="main"><div class="tabs"><button class="tab">${ic("home", "s14")}Home</button>
+      <button class="tab ${tabOn ? "" : "on"}" data-mode="overlay">${ic("books", "s14")}Sources · Personal<span class="x">${ic("close", "s12")}</span></button>
+      ${tabOn ? `<button class="tab on">${ic("help", "s14")}Help<span class="x">${ic("close", "s12")}</span></button>` : ""}<button class="btn ic">${ic("plus", "s14")}</button></div>${view}</div>
+    <div class="status"><span>Personal</span><span class="sp"></span><span>15 items</span>
+      <button data-menu aria-expanded="${S.menu}" aria-haspopup="menu">${tipWaiting ? `<i class="dot"></i>1 tip for this view` : `${ic("help", "s12")}Help`}</button>${S.menu ? helpMenu() : ""}</div>
+    ${tabOn ? "" : overlay()}`;
+  notes(); mountDemos(); spyArticle(); requestAnimationFrame(place);
+}
+function rel(el) { const w = $("#win").getBoundingClientRect(), r = el.getBoundingClientRect(); return { x: r.left - w.left, y: r.top - w.top, w: r.width, h: r.height }; }
+function place() {
+  const c = $("#coach"); if (c) { const a = rel($('[data-tour="add"]')); c.style.left = a.x + a.w - 300 + 14 + "px"; c.style.top = a.y + a.h + 10 + "px"; }
+  const ring = $("#ring"), card = $("#tcard");
+  if (ring) { const st = TOUR[S.tour], a = rel($(`[data-tour="${st.t}"]`)), p = st.t === "row" ? 0 : 4;
+    Object.assign(ring.style, { left: a.x - p + "px", top: a.y - p + "px", width: a.w + 2 * p + "px", height: a.h + 2 * p + "px" });
+    let x = st.side === "r" ? a.x + a.w + 16 : st.t === "add" ? a.x + a.w - 300 + 14 : a.x + 8, y = st.side === "r" ? a.y - 12 : a.y + a.h + 14;
+    card.style.left = Math.max(12, Math.min(x, 1240 - 312)) + "px"; card.style.top = y + "px"; }
+}
+
+/* ---------- Notes under the window ---------- */
+const NOTES = {
+  new: ["What's new page", "Opens after an update and from Help › What's New. One lead change with a large demo, a few more beside it, then the small print.", ["One page per release, written once and read once.", "The lead demo plays as you arrive; the others play when you point at them.", "\"Show me in my library\" hands over to an overlay in the real window."], ["Returning users after an update.", "Showing off one change properly."], ["Says nothing to someone on day one unless they find Start here.", "Needs fresh content each release."]],
+  lessons: ["Lessons", "A reference you can watch. Topics in a rail, one lesson at a time, with the demo and its steps side by side.", ["Steps and demo are in step: the demo lights each step, and clicking a step replays from there.", "Ticks show what you have tried.", "Topics without a demo fall back to today's plugin help text, so nothing is lost."], ["Learning a workflow end to end.", "Coming back to look something up."], ["Heaviest to author: every lesson needs a script.", "Looks like documentation, so fewer people open it unprompted."]],
+  article: ["Article", "A longer workflow told in parts. Each part is a lesson's demo with the reasoning around it, and ends by saying what you now have.", ["The trail at the top shows where you are, fills in as you read, and jumps to any part.", "Each demo plays as it scrolls into view; its steps sit underneath and replay from where you click.", "\"Try this part in my library\" hands over to the corner card, so you can do the part for real and come back."], ["Workflows that cross several features.", "People who want the why, not only the how."], ["The most writing per topic, and it has to stay true as the app changes.", "Only worth it for a handful of workflows; most topics should stay lessons."]],
+  gallery: ["Gallery", "A searchable shelf of demos. Find by word or by area, point to preview, click to open the lesson.", ["Search and area filter work in this prototype.", "Demos rest on their last frame and play on hover or focus.", "Plugins that are off take their tiles with them."], ["Browsing what Key can do.", "Finding one topic fast."], ["No order, so no path for a newcomer.", "Tiles are small; fine detail only reads once zoomed."]],
+  checklist: ["Checklist", "A short list of things to try in your own library, with progress, plus what's new and the main keys on the side.", ["Rows open in place with the demo and one action.", "Ticks itself when you do the thing in the app; you can also tick by hand.", "Done rows fall quiet rather than disappear."], ["The first week.", "People arriving from Zotero or EndNote."], ["Finished after a week, then it is dead space.", "Progress can feel like homework if the list grows."]],
+  sheet: ["Sheet", "A sheet over the dimmed window, once after an update. Up to three changes, each with a demo.", ["Dims the whole window, chrome included, like every Key sheet.", "Skip, the dots and Esc all leave at once.", "\"See everything new\" opens the Help tab."], ["Announcing a release.", "Changes that matter wherever you are in the app."], ["Interrupts, so it may only appear at launch and never twice.", "Not tied to the place the feature lives."]],
+  coach: ["Coach mark", "A small card anchored to one control, the first time you reach a view that has something to teach.", ["Points at the real control and does not block the window.", "One per session at most, never while you read or type.", "\"Don't show tips\" turns them all off; the Help button keeps the tip for later."], ["Teaching a feature where it lives.", "Things people would not think to look for."], ["Easy to overuse; needs strict limits.", "Each tip needs an anchor that survives layout changes."]],
+  corner: ["Corner card", "A card docked in the corner that plays a demo while the window stays usable. Opened by \"Show me\" from Help.", ["Not modal: you can follow along in the real window.", "Caption and demo advance together; replay at any time.", "Sits above the status bar and out of the reading column."], ["Following a workflow step by step.", "Wide windows."], ["Covers part of an inspector or a narrow window.", "The demo is small at this size."]],
+  tour: ["Guided tour", "The window dims except one control at a time, with a short card beside it. Started from Help, or offered on first run.", ["Four stops at most per view.", "The ring moves between stops; Back, Next and End tour are always there.", "Uses the real controls, so it cannot go out of date quietly."], ["First look at a new view.", "Showing where things are."], ["Shows where, not how; pair it with a lesson.", "Blocks the window while it runs."]],
+};
+function notes() {
+  const k = S.mode === "tab" ? S.tab : S.ov, [title, pitch, how, good, cost] = NOTES[k], ul = (a) => `<ul>${a.map((x) => `<li>${x}</li>`).join("")}</ul>`;
+  $("#notes").innerHTML = `<h2>${title}</h2><p class="pitch">${pitch}</p><div class="ncols"><div><h3>How it behaves</h3>${ul(how)}</div><div><h3>Good for</h3>${ul(good)}</div><div><h3>Costs</h3>${ul(cost)}</div></div>
+    <div class="rec"><h2>What I would build</h2>
+    <p>One <b>Help tab</b> with two faces that share the same lessons: <b>What's new</b> as its front page after an update, and <b>Lessons</b> as the guide behind every "Read the guide" link. The checklist becomes the "Start here" group at the top of the Lessons rail, not a page of its own, and the gallery becomes the search results.</p>
+    <p><b>Articles</b> sit in the same tab as "Guides": a few longer workflows, each built from the lessons' own demos, so a demo is scripted once and used in the lesson, the article and the overlays.</p>
+    <p>Three overlays, each with one job:</p>
+    <ol><li><b>Sheet</b>: once per release at launch, three items at most.</li><li><b>Coach mark</b>: in context, one per session, off with one switch. With tips set to "Only when asked", the same tip waits behind the Help button in the status bar instead.</li><li><b>Corner card</b>: what "Show me in my library" opens, so a lesson can continue in the real window.</li></ol>
+    <p>The <b>guided tour</b> stays available from Help for a first look at a view, and is never started unasked.</p>
+    <p>All copy and release notes here are samples. In the app, topics keep coming from each plugin's help contribution, and a demo is an optional extra on a topic.</p></div>`;
+}
+
+/* ---------- Events ---------- */
+const NAV = { modenav: "mode", tipnav: "tips", themenav: "theme" };
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("button, [data-close]"); if (!b) { if (S.menu) { S.menu = false; render(); } return; }
+  const d = b.dataset, nav = b.closest(".pbar .seg");
+  const inMenu = !!b.closest(".hmenu");
+  if (nav) { if (nav.id === "laynav") S[S.mode === "tab" ? "tab" : "ov"] = d.v; else S[NAV[nav.id]] = d.v;
+    if (nav.id !== "themenav") { S.show = S.tips === "context"; S.slide = 0; S.tour = 0; } S.menu = false; }
+  else if ("menu" in d) S.menu = !S.menu;
+  else if (d.go) { S.mode = "tab"; S.tab = d.go; }
+  else if (d.mode) { S.mode = d.mode; S.show = S.tips === "context"; }
+  else if (d.lesson) { S.mode = "tab"; S.tab = "lessons"; S.lesson = d.lesson; }
+  else if (d.show) { S.mode = "overlay"; S.ov = "corner"; S.corner = d.show; S.show = true; S.done.add(d.show); }
+  else if (d.step) { players.get($(`.demo[data-demo="${b.closest("[data-steps]").dataset.steps}"]`))?.play(+d.step); return; }
+  else if (d.article) { S.mode = "tab"; S.tab = "article"; S.article = d.article; }
+  else if (d.part) { const box = $("#art"); box.scrollTo({ top: $(`[data-partsec="${d.part}"]`, box).offsetTop - 28, behavior: REDUCED ? "auto" : "smooth" }); return; }
+  else if (d.area) S.area = d.area;
+  else if (d.open) S.open = S.open === d.open ? "" : d.open;
+  else if (d.done) { S.done.has(d.done) ? S.done.delete(d.done) : S.done.add(d.done); }
+  else if (d.slide) S.slide = +d.slide;
+  else if (d.tourGo) { S.tour = +d.tourGo; const st = TOUR[S.tour], c = $("#tcard"); // move the ring and card instead of redrawing
+    c.className = `pop tour nod ${st.side === "r" ? "side" : st.t === "add" ? "" : "left"}`; const last = S.tour === TOUR.length - 1;
+    c.innerHTML = `<h3>${st.title}</h3><p>${st.text}</p><div class="foot"><small>${S.tour + 1} of ${TOUR.length}</small><span class="sp"></span><button class="btn quiet" data-close>End tour</button>${S.tour ? `<button class="btn" data-tour-go="${S.tour - 1}">Back</button>` : ""}<button class="btn pri" ${last ? "data-close" : `data-tour-go="${S.tour + 1}"`}>${last ? "Done" : "Next"}</button></div>`;
+    place(); return; }
+  else if ("close" in d) S.show = false;
+  else if ("reshow" in d) { S.show = true; S.slide = 0; S.tour = 0; }
+  else if ("tipsoff" in d) { S.tips = "asked"; S.show = false; }
+  else if ("tiptoggle" in d) { S.tips = S.tips === "context" ? "asked" : "context"; }
+  else if ("replay" in d) { players.get($(".corner .demo"))?.play(0); return; }
+  else return;
+  if (inMenu) S.menu = false;
+  render();
+});
+document.addEventListener("input", (e) => { if (e.target.id !== "gq") return; S.q = e.target.value; render(); const i = $("#gq"); i.focus(); i.setSelectionRange(S.q.length, S.q.length); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && (S.menu || (S.mode === "overlay" && S.show))) { S.menu = false; S.show = false; render(); } });
+const h = new URLSearchParams(location.hash.slice(1)); for (const k of ["mode", "tab", "ov", "tips", "theme", "lesson", "article"]) if (h.get(k)) S[k] = h.get(k);
+S.show = S.tips === "context";
+render();
+const demoProblems = checkDemos();
+if (demoProblems.length) { console.error("Demo scripts:\n" + demoProblems.join("\n")); $(".pbar h1").insertAdjacentHTML("afterend", `<span class="lbl" style="color:#d93a30" title="${demoProblems.join("; ")}">${demoProblems.length} demo script problem${demoProblems.length > 1 ? "s" : ""}</span>`); }
+</script>
+</body>
+</html>

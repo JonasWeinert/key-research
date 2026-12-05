@@ -1,0 +1,575 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Key icon set</title>
+<style>
+/* Pearl is the light look, Graphite the dark one. Either class can sit on any element. */
+.t-light {
+  --window: #fcfcfd; --raised: #ffffff; --sunken: #f3f3f6; --sidebar: #ebebef;
+  --ink: #1d1d1f; --ink-2: #67676c; --ink-3: #8e8e93;
+  --hairline: rgb(0 0 0 / 0.08); --hairline-strong: rgb(0 0 0 / 0.15);
+  --fill: rgb(0 0 0 / 0.05); --fill-strong: rgb(0 0 0 / 0.09);
+  --acc-fg: #177878; --acc-soft: rgb(31 138 138 / 0.13); --magic: #c81e9e;
+  --tile-a: #ffffff; --tile-b: #e2e2e8; --tile-fg: #1d1d1f; --rim: rgb(255 255 255 / 0.9);
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.06), 0 0 0 0.5px rgb(0 0 0 / 0.08);
+  color-scheme: light;
+}
+.t-dark {
+  --window: #1c1c1e; --raised: #2a2a2d; --sunken: #141416; --sidebar: #252528;
+  --ink: #f5f5f7; --ink-2: #a1a1a6; --ink-3: #7c7c82;
+  --hairline: rgb(255 255 255 / 0.09); --hairline-strong: rgb(255 255 255 / 0.17);
+  --fill: rgb(255 255 255 / 0.06); --fill-strong: rgb(255 255 255 / 0.11);
+  --acc-fg: #5cc4c0; --acc-soft: rgb(92 196 192 / 0.16); --magic: #ff74d4;
+  --tile-a: #3b3b40; --tile-b: #151517; --tile-fg: #f5f5f7; --rim: rgb(255 255 255 / 0.14);
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 0 0 0.5px rgb(255 255 255 / 0.1);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; min-height: 100vh; background: var(--window); color: var(--ink);
+  font: 13px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+  -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums;
+}
+::selection { background: var(--acc-soft); }
+* { scrollbar-width: thin; scrollbar-color: var(--hairline-strong) transparent; }
+:focus-visible { outline: 2px solid var(--acc-fg); outline-offset: 2px; }
+button, input { font: inherit; color: inherit; }
+svg.g { display: block; flex: none; overflow: visible; }
+
+header {
+  position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  padding: 10px 16px; border-bottom: 1px solid var(--hairline); background: var(--window);
+}
+h1 { font-size: 13px; font-weight: 600; margin: 0 auto 0 0; }
+.group { display: flex; align-items: center; gap: 8px; } .group > span { color: var(--ink-2); }
+.seg { display: inline-flex; background: var(--fill); border-radius: 8px; padding: 2px; }
+.seg button { border: 0; background: none; height: 22px; padding: 0 10px; border-radius: 6px; cursor: default; color: var(--ink-2); }
+.seg button:hover { color: var(--ink); }
+.seg button[aria-pressed="true"] { background: var(--raised); color: var(--ink); box-shadow: var(--shadow-card); }
+.t-dark .seg button[aria-pressed="true"] { background: #48484d; }
+.find { display: flex; align-items: center; gap: 6px; height: 26px; width: 200px; padding: 0 8px; border-radius: 6px; background: var(--fill); color: var(--ink-3); }
+.find input { border: 0; background: none; outline: 0; width: 100%; color: var(--ink); }
+.find:focus-within { box-shadow: 0 0 0 2px var(--acc-fg); }
+.find input::placeholder { color: var(--ink-3); }
+
+.stage { max-width: 1180px; margin: 0 auto; padding: 32px 32px 80px; }
+section { margin-top: 48px; }
+h2 { font-size: 26px; font-weight: 700; letter-spacing: -0.022em; margin: 0 0 8px; }
+h3 { font-size: 15px; font-weight: 600; margin: 0 0 4px; letter-spacing: -0.01em; }
+h4 { font-size: 12px; font-weight: 600; margin: 22px 0 8px; color: var(--ink-2); }
+h4 span { font-weight: 400; color: var(--ink-3); margin-left: 4px; }
+p { margin: 0 0 14px; max-width: 68ch; font-size: 14px; line-height: 1.5; color: var(--ink-2); }
+
+.intro { display: grid; grid-template-columns: auto 1fr; gap: 32px; align-items: center; }
+.logos { display: flex; gap: 14px; padding: 22px; border-radius: 16px; background: var(--sunken); box-shadow: inset 0 0 0 0.5px var(--hairline); }
+.logos svg { filter: drop-shadow(0 8px 12px rgb(0 0 0 / 0.2)) drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.25)); }
+
+.inspect { display: grid; grid-template-columns: auto 1fr 1fr; gap: 12px; margin-top: 16px; }
+.inspect .hero { width: 168px; border-radius: 12px; background: var(--sunken); box-shadow: inset 0 0 0 0.5px var(--hairline); display: grid; place-items: center; align-content: center; gap: 12px; padding: 16px; }
+.inspect .hero code { font: 11px ui-monospace, "SF Mono", Menlo, monospace; color: var(--ink-2); }
+.panel { background: var(--window); color: var(--ink); border-radius: 12px; box-shadow: inset 0 0 0 0.5px var(--hairline-strong); overflow: hidden; }
+.states { display: flex; align-items: flex-end; justify-content: center; gap: 22px; padding: 22px 16px 14px; height: 100%; }
+.states figure { margin: 0; display: grid; justify-items: center; gap: 8px; color: var(--ink); }
+.states figure.dim { color: var(--ink-2); }
+figcaption { font-size: 10.5px; color: var(--ink-3); white-space: nowrap; }
+
+.set { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; }
+.tile { border: 0; border-radius: 10px; background: var(--sunken); padding: 14px 4px 8px; display: grid; justify-items: center; gap: 9px; cursor: default; box-shadow: inset 0 0 0 0.5px var(--hairline); }
+.tile:hover { background: var(--fill-strong); }
+.tile[aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px var(--acc-fg); }
+.tile .pair { display: flex; gap: 10px; color: var(--ink-2); }
+.tile small { font-size: 10.5px; color: var(--ink-2); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.none { color: var(--ink-3); padding: 24px 0; }
+.gridlines { stroke: var(--acc-fg); stroke-width: 0.06; opacity: 0.55; fill: none; }
+.livearea { stroke: var(--acc-fg); stroke-width: 0.07; fill: none; stroke-dasharray: 0.3 0.3; }
+
+.duo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.anims { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.anim { padding: 20px 14px 14px; display: grid; justify-items: center; gap: 10px; text-align: center; box-shadow: inset -0.5px -0.5px 0 var(--hairline); }
+.anim .row { display: flex; align-items: center; gap: 16px; height: 48px; color: var(--ink); }
+.anim b { font-weight: 600; } .anim small { color: var(--ink-2); font-size: 11px; line-height: 1.35; max-width: 22ch; display: block; }
+.prog { padding: 6px 18px 16px; }
+.prow { display: grid; grid-template-columns: 104px minmax(0, 1fr) 148px; gap: 14px; min-height: 52px; align-items: center; padding: 12px 0; border-top: 0.5px solid var(--hairline); }
+.prow:first-child { border-top: 0; }
+.prow b { font-weight: 600; display: block; } .prow small { color: var(--ink-2); font-size: 11px; line-height: 1.3; display: block; }
+.prow .demo { display: flex; align-items: center; gap: 16px; color: var(--ink); min-width: 0; }
+.prow .demo .bar { flex: 1; min-width: 0; }
+.prow .demo .bar svg { width: 100%; height: 16px; display: block; overflow: visible; }
+.prow .cap { text-align: right; color: var(--ink-2); font-size: 12px; }
+.stages { display: flex; align-items: center; gap: 6px; }
+.stages span { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; }
+.stages .now { background: var(--acc-soft); animation: pulse 1.6s ease-in-out infinite; } .stages .todo { opacity: 0.35; }
+.stages i { width: 18px; height: 2px; border-radius: 2px; background: var(--fill-strong); } .stages i.done { background: var(--acc-fg); }
+@keyframes pulse { 50% { background: transparent; } }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips span { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px 0 6px; border-radius: 6px; background: var(--fill); font-size: 12px; }
+.chips .todo { color: var(--ink-3); } .chips .now { background: var(--acc-soft); }
+.anim.act { border: 0; background: none; font: inherit; color: inherit; cursor: default; }
+.anim.act:hover { background: var(--fill); }
+.anims.acts { grid-template-columns: repeat(2, 1fr); }
+.anim.act .row { gap: 22px; }
+.control { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.control input[type="range"] { flex: 1; max-width: 420px; accent-color: var(--acc-fg); }
+.btn { height: 24px; padding: 0 10px; border-radius: 6px; border: 0; cursor: default; background: var(--raised); box-shadow: var(--shadow-card); }
+.btn:active { background: var(--fill-strong); }
+.t-dark .btn { background: #3a3a3e; color: #f5f5f7; }
+
+/* Loading motion. Everything is drawn in the 16 grid, so origins are in grid units. */
+.a-blink { animation: blink 1.1s steps(1) infinite; }
+@keyframes blink { 55% { opacity: 0; } }
+.a-dot { animation: dot 1.4s cubic-bezier(0.3, 0, 0.2, 1) infinite; }
+@keyframes dot { 0%, 55%, 100% { opacity: 0.25; transform: none; } 25% { opacity: 1; transform: translateY(-1.25px); } }
+.a-orbit { transform-box: view-box; transform-origin: 7.25px 8.75px; animation: turn 2.6s cubic-bezier(0.65, 0.05, 0.35, 0.95) infinite; }
+.a-spin { transform-box: view-box; transform-origin: 8px 8px; animation: turn 0.9s linear infinite; }
+@keyframes turn { to { transform: rotate(360deg); } }
+.a-twinkle { transform-box: fill-box; transform-origin: center; animation: twinkle 2.6s ease-in-out infinite; }
+@keyframes twinkle { 50% { transform: scale(0.72); } }
+.a-draw { stroke-dasharray: 1; animation: draw 2.2s cubic-bezier(0.6, 0, 0.2, 1) infinite; }
+@keyframes draw { 0% { stroke-dashoffset: 1; } 40%, 68% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: -1; } }
+.a-sweep { animation: sweep 1.7s cubic-bezier(0.65, 0, 0.35, 1) infinite alternate; }
+@keyframes sweep { to { transform: translateX(10.5px); } }
+.a-fill { stroke-dasharray: 1 1.3; stroke-dashoffset: 1.15; animation: fill 2.6s cubic-bezier(0.3, 0, 0.2, 1) infinite backwards; }
+@keyframes fill { 0% { stroke-dashoffset: 1.15; opacity: 1; } 22%, 80% { stroke-dashoffset: 0; opacity: 1; } 92%, 100% { stroke-dashoffset: 0; opacity: 0; } }
+.a-hop { animation: hop 2.6s steps(1) infinite; }
+@keyframes hop { 0% { transform: none; opacity: 1; } 21% { transform: translateY(3.5px); } 42% { transform: translateY(7px); opacity: 1; } 80% { transform: translateY(7px); opacity: 0; } }
+.a-tick { animation: tick 0.75s cubic-bezier(0.3, 0, 0.2, 1) infinite; }
+@keyframes tick { 0% { transform: translateY(3px); opacity: 0; } 30%, 68% { transform: none; opacity: 1; } 100% { transform: translateY(-3px); opacity: 0; } }
+.a-roam { animation: roam 3s ease-in-out infinite; }
+@keyframes roam { 0%, 100% { transform: translate(-1.5px, -1px); } 33% { transform: translate(2.25px, 0.5px); } 66% { transform: translate(-0.5px, 2.5px); } }
+.a-scan { animation: scan 1.5s cubic-bezier(0.65, 0, 0.35, 1) infinite alternate; }
+@keyframes scan { from { transform: translateY(5.5px); } to { transform: translateY(12.75px); } }
+.a-cycle { transform-box: view-box; transform-origin: 8px 8px; animation: turn 1.9s cubic-bezier(0.65, 0.05, 0.35, 0.95) infinite; }
+/* Actions: once each. */
+.b-drop { animation: bdrop 0.95s cubic-bezier(0.3, 0, 0.2, 1) both; }
+@keyframes bdrop { 0% { transform: translateY(-5px); opacity: 0; } 25% { opacity: 1; } 55% { transform: translateY(3.5px); opacity: 1; } 70%, 100% { transform: translateY(3.5px); opacity: 0; } }
+.b-land { animation: bland 0.95s cubic-bezier(0.3, 0, 0.2, 1) both; }
+@keyframes bland { 0%, 50% { transform: none; } 66% { transform: translateY(1.1px); } 100% { transform: none; } }
+.b-flash { animation: bflash 1.3s ease-out both; }
+@keyframes bflash { 0%, 48% { opacity: 0; } 62% { opacity: 0.4; } 100% { opacity: 0; } }
+.b-inl { animation: binl 0.6s cubic-bezier(0.16, 1, 0.3, 1) both; } @keyframes binl { from { transform: translateX(-2.5px); opacity: 0.2; } }
+.b-inr { animation: binr 0.6s cubic-bezier(0.16, 1, 0.3, 1) both; } @keyframes binr { from { transform: translateX(2.5px); opacity: 0.2; } }
+.b-grow { transform-box: fill-box; transform-origin: center; animation: bgrow 0.45s 0.35s cubic-bezier(0.16, 1, 0.3, 1) both; } @keyframes bgrow { from { transform: scaleY(0); } }
+.b-slide { animation: bslide 0.7s cubic-bezier(0.3, 0, 0.2, 1) both; } @keyframes bslide { from { transform: translateX(-5px); } }
+.b-draw { stroke-dasharray: 1 1.3; animation: bdraw 0.6s 0.1s cubic-bezier(0.3, 0, 0.2, 1) both; } @keyframes bdraw { from { stroke-dashoffset: 1.15; } to { stroke-dashoffset: 0; } }
+.b-lift { animation: blift 0.5s cubic-bezier(0.16, 1, 0.3, 1) both; } @keyframes blift { from { transform: translate(-2px, -2px); opacity: 0; } }
+.b-pop { transform-box: fill-box; transform-origin: center; animation: bpop 0.6s cubic-bezier(0.3, 1.6, 0.5, 1) both; } @keyframes bpop { from { transform: scale(0.5); } }
+.b-fillin { animation: bfillin 0.4s 0.25s both; } @keyframes bfillin { from { opacity: 0; } }
+.b-shackle { transform-box: view-box; transform-origin: 5.5px 7px; animation: bshackle 0.6s 0.15s cubic-bezier(0.3, 1.5, 0.5, 1) both; } @keyframes bshackle { to { transform: translateY(-0.5px) rotate(-24deg); } }
+.b-turn { transform-box: view-box; transform-origin: 8px 8px; animation: bturn 0.9s cubic-bezier(0.6, 0, 0.2, 1) both; } @keyframes bturn { from { transform: rotate(-360deg); } }
+.b-lid { transform-box: view-box; transform-origin: 2.75px 4.25px; animation: blid 0.8s cubic-bezier(0.3, 0, 0.2, 1) both; } @keyframes blid { 0%, 100% { transform: none; } 40%, 60% { transform: rotate(-20deg); } }
+.b-flare { transform-box: fill-box; transform-origin: center; animation: bflare 0.6s 0.8s cubic-bezier(0.3, 1.6, 0.5, 1) both; } @keyframes bflare { 0%, 100% { transform: none; } 45% { transform: scale(1.5); } }
+
+.app { display: grid; grid-template-columns: 208px minmax(0, 1fr); min-height: 300px; }
+.side { background: var(--sidebar); border-right: 0.5px solid var(--hairline-strong); padding: 10px 8px; }
+.side h5 { margin: 12px 8px 4px; font-size: 11px; font-weight: 600; color: var(--ink-3); }
+.side h5:first-child { margin-top: 2px; }
+.rowi { display: flex; align-items: center; gap: 7px; height: 26px; padding: 0 8px; border-radius: 6px; color: var(--ink); }
+.rowi svg { color: var(--ink-2); }
+.rowi.on { background: var(--fill-strong); font-weight: 500; }
+.rowi em { margin-left: auto; font-style: normal; color: var(--ink-3); font-size: 11px; display: flex; align-items: center; }
+.rowi.child { padding-left: 26px; }
+.work { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr auto; min-width: 0; }
+.tbar { display: flex; align-items: center; gap: 2px; height: 40px; padding: 0 8px; border-bottom: 0.5px solid var(--hairline); }
+.ib { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 6px; color: var(--ink-2); flex: none; }
+.ib:hover { background: var(--fill); color: var(--ink); }
+.field { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px; margin: 0 4px; border-radius: 6px; background: var(--fill); color: var(--ink-3); white-space: nowrap; overflow: hidden; }
+.body { padding: 14px 16px; display: grid; gap: 2px; align-content: start; }
+.item { display: flex; align-items: center; gap: 8px; height: 28px; color: var(--ink); min-width: 0; }
+.item svg { color: var(--ink-2); } .item span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item em { margin-left: auto; font-style: normal; color: var(--ink-3); font-size: 11px; display: flex; gap: 6px; align-items: center; flex: none; }
+.status { display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 12px; border-top: 0.5px solid var(--hairline); color: var(--ink-2); font-size: 11px; }
+.status .sp { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+
+@media (max-width: 900px) {
+  .stage { padding: 20px 16px 56px; } .intro, .duo, .inspect { grid-template-columns: 1fr; }
+  .inspect .hero { width: auto; } .anims { grid-template-columns: repeat(2, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) { [class^="a-"], [class*=" a-"], [class^="b-"], [class*=" b-"], .stages .now { animation: none !important; }
+  .a-fill { stroke-dashoffset: 0; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Key icon set</h1>
+  <label class="find"><span id="findicon"></span><input id="q" type="search" placeholder="Find an icon" aria-label="Find an icon"></label>
+  <div class="group"><span>Weight</span><div class="seg" id="weight"></div></div>
+  <div class="group"><span>Caret</span><div class="seg" id="accent"></div></div>
+  <div class="group"><div class="seg" id="grid"></div></div>
+  <div class="group"><span>Page</span><div class="seg" id="theme"></div></div>
+</header>
+<div class="stage" id="stage"></div>
+
+<script>
+// Each icon sits on a 16-unit grid, live area 1.5 to 14.5.
+// ink: the object. caret: the one stroke that plays the logo's caret (teal when colour is on).
+// body: the closed shape that fills for the selected version. knock: details cut out of that fill.
+// caretIn: the caret is inside the body and is cut out too. halo: the caret crosses the body's edge.
+// magic: the one off-palette part (only the agent has it). magicCut: the round bite it takes out of the fill.
+const ICONS = /*ICONS-START*/{
+  search: {"label":"Search","ink":"M11.5 7A4.5 4.5 0 1 1 2.5 7A4.5 4.5 0 0 1 11.5 7Z","caret":"M10.4 10.4L14 14","body":"M11.5 7A4.5 4.5 0 1 1 2.5 7A4.5 4.5 0 0 1 11.5 7Z"},
+  books: {"label":"Library","ink":"M6.75 2.5V13.5M10.25 4.25L13.25 13.5","caret":"M3 2.5V13.5"},
+  doc: {"label":"Document","ink":"M4.75 1.75H9.5L12.75 5V12.75A1.5 1.5 0 0 1 11.25 14.25H4.75A1.5 1.5 0 0 1 3.25 12.75V3.25A1.5 1.5 0 0 1 4.75 1.75Z","caret":"M5.9 8.5H10.1M5.9 11H8.5","body":"M4.75 1.75H9.5L12.75 5V12.75A1.5 1.5 0 0 1 11.25 14.25H4.75A1.5 1.5 0 0 1 3.25 12.75V3.25A1.5 1.5 0 0 1 4.75 1.75Z","knock":"M9.25 2V5.25H12.5","caretIn":true},
+  note: {"label":"Note","ink":"M7.5 2.75H4.25A1.5 1.5 0 0 0 2.75 4.25V11.75A1.5 1.5 0 0 0 4.25 13.25H11.75A1.5 1.5 0 0 0 13.25 11.75V8.5","caret":"M13.75 2.25L7.75 8.25","body":"M4.25 2.75H11.75A1.5 1.5 0 0 1 13.25 4.25V11.75A1.5 1.5 0 0 1 11.75 13.25H4.25A1.5 1.5 0 0 1 2.75 11.75V4.25A1.5 1.5 0 0 1 4.25 2.75Z","halo":true},
+  cite: {"label":"Cite","ink":"M5.5 3H3.25V13H5.5M10.5 3H12.75V13H10.5","caret":"M8 5.5V10.5"},
+  highlight: {"label":"Highlight","ink":"M9.75 2.25L13.5 6L7.5 12H3.75V8.25Z","caret":"M2.75 14.25H13.25","body":"M9.75 2.25L13.5 6L7.5 12H3.75V8.25Z"},
+  folder: {"label":"Folder","ink":"M2.25 4.5A1.5 1.5 0 0 1 3.75 3H6.1L7.6 4.75H12.25A1.5 1.5 0 0 1 13.75 6.25V11.5A1.5 1.5 0 0 1 12.25 13H3.75A1.5 1.5 0 0 1 2.25 11.5Z","body":"M2.25 4.5A1.5 1.5 0 0 1 3.75 3H6.1L7.6 4.75H12.25A1.5 1.5 0 0 1 13.75 6.25V11.5A1.5 1.5 0 0 1 12.25 13H3.75A1.5 1.5 0 0 1 2.25 11.5Z"},
+  inbox: {"label":"Inbox","ink":"M2.25 9.5L4.3 3.9A1.5 1.5 0 0 1 5.7 3H10.3A1.5 1.5 0 0 1 11.7 3.9L13.75 9.5V11.5A1.5 1.5 0 0 1 12.25 13H3.75A1.5 1.5 0 0 1 2.25 11.5ZM2.25 9.5H5.75L6.75 11H9.25L10.25 9.5H13.75","body":"M2.25 9.5L4.3 3.9A1.5 1.5 0 0 1 5.7 3H10.3A1.5 1.5 0 0 1 11.7 3.9L13.75 9.5V11.5A1.5 1.5 0 0 1 12.25 13H3.75A1.5 1.5 0 0 1 2.25 11.5Z","knock":"M2.25 9.5H5.75L6.75 11H9.25L10.25 9.5H13.75"},
+  sparkle: {"label":"Agent","ink":"M12.5 8.93A5.25 5.25 0 1 1 7.07 3.5","caret":"M7.25 6.25V11.25","body":"M12.5 8.75A5.25 5.25 0 1 1 2 8.75A5.25 5.25 0 0 1 12.5 8.75Z","caretIn":true,"magic":"M11.75 1.5C12 3.25 12.75 4 14.5 4.25C12.75 4.5 12 5.25 11.75 7C11.5 5.25 10.75 4.5 9 4.25C10.75 4 11.5 3.25 11.75 1.5Z","magicFill":true,"magicCut":"M15.1 4.25A3.35 3.35 0 1 1 8.4 4.25A3.35 3.35 0 0 1 15.1 4.25Z"},
+  sidebar: {"label":"Sidebar","ink":"M3.75 2.75H12.25A2 2 0 0 1 14.25 4.75V11.25A2 2 0 0 1 12.25 13.25H3.75A2 2 0 0 1 1.75 11.25V4.75A2 2 0 0 1 3.75 2.75Z","caret":"M5.5 5.5V10.5","body":"M3.75 2.75H12.25A2 2 0 0 1 14.25 4.75V11.25A2 2 0 0 1 12.25 13.25H3.75A2 2 0 0 1 1.75 11.25V4.75A2 2 0 0 1 3.75 2.75Z","caretIn":true},
+  plus: {"label":"Add","ink":"M3 8H5.9M10.1 8H13","caret":"M8 3V13"},
+  close: {"label":"Close","ink":"M4 4L12 12M12 4L4 12"},
+  wand: {"label":"Automate","ink":"M9.5 2.25V4.25M11.75 6.5H13.75M11.25 4.75L12.75 3.25M6 3.25L6.9 4.15M11.85 9.1L12.75 10","caret":"M8.5 7.5L2.5 13.5"},
+  check: {"label":"Done","ink":"M3 8.5L6.5 12L13 4.5"},
+  chevronRight: {"label":"Disclosure","ink":"M6 3.5L10.5 8L6 12.5"},
+  minus: {"label":"Remove","ink":"M3 8H13"},
+  zoomIn: {"label":"Zoom in","ink":"M11.5 7A4.5 4.5 0 1 1 2.5 7A4.5 4.5 0 0 1 11.5 7ZM5 7H9M7 5V9","caret":"M10.4 10.4L14 14","body":"M11.5 7A4.5 4.5 0 1 1 2.5 7A4.5 4.5 0 0 1 11.5 7Z","knock":"M5 7H9M7 5V9"},
+  zoomOut: {"label":"Zoom out","ink":"M11.5 7A4.5 4.5 0 1 1 2.5 7A4.5 4.5 0 0 1 11.5 7ZM5 7H9","caret":"M10.4 10.4L14 14","body":"M11.5 7A4.5 4.5 0 1 1 2.5 7A4.5 4.5 0 0 1 11.5 7Z","knock":"M5 7H9"},
+  more: {"label":"More","ink":"M3.65 8A0.4 0.4 0 1 1 2.85 8A0.4 0.4 0 1 1 3.65 8ZM8.4 8A0.4 0.4 0 1 1 7.6 8A0.4 0.4 0 1 1 8.4 8ZM13.15 8A0.4 0.4 0 1 1 12.35 8A0.4 0.4 0 1 1 13.15 8Z"},
+  grip: {"label":"Drag handle","ink":"M6.25 4A0.25 0.25 0 1 1 5.75 4A0.25 0.25 0 1 1 6.25 4ZM10.25 4A0.25 0.25 0 1 1 9.75 4A0.25 0.25 0 1 1 10.25 4ZM6.25 8A0.25 0.25 0 1 1 5.75 8A0.25 0.25 0 1 1 6.25 8ZM10.25 8A0.25 0.25 0 1 1 9.75 8A0.25 0.25 0 1 1 10.25 8ZM6.25 12A0.25 0.25 0 1 1 5.75 12A0.25 0.25 0 1 1 6.25 12ZM10.25 12A0.25 0.25 0 1 1 9.75 12A0.25 0.25 0 1 1 10.25 12Z"},
+  copy: {"label":"Copy","ink":"M6.75 5.25H12.25A1.5 1.5 0 0 1 13.75 6.75V12.25A1.5 1.5 0 0 1 12.25 13.75H6.75A1.5 1.5 0 0 1 5.25 12.25V6.75A1.5 1.5 0 0 1 6.75 5.25ZM10.75 2.25H3.75A1.5 1.5 0 0 0 2.25 3.75V10.75","caret":"M9.5 7.75V11.25","body":"M6.75 5.25H12.25A1.5 1.5 0 0 1 13.75 6.75V12.25A1.5 1.5 0 0 1 12.25 13.75H6.75A1.5 1.5 0 0 1 5.25 12.25V6.75A1.5 1.5 0 0 1 6.75 5.25Z","caretIn":true},
+  trash: {"label":"Delete","ink":"M2.75 4.25H13.25M6.25 4.25V3.25A1 1 0 0 1 7.25 2.25H8.75A1 1 0 0 1 9.75 3.25V4.25M4 4.25L4.6 12.4A1.5 1.5 0 0 0 6.1 13.75H9.9A1.5 1.5 0 0 0 11.4 12.4L12 4.25","caret":"M8 7V11","body":"M4 4.25L4.6 12.4A1.5 1.5 0 0 0 6.1 13.75H9.9A1.5 1.5 0 0 0 11.4 12.4L12 4.25Z","caretIn":true},
+  pen: {"label":"Edit","ink":"M10.4 2.85C11.07 2.18 12.15 2.18 12.82 2.85L13.15 3.18C13.82 3.85 13.82 4.93 13.15 5.6L5.6 13.15L2.25 13.75L2.85 10.4Z","caret":"M9.25 4L12 6.75","body":"M10.4 2.85C11.07 2.18 12.15 2.18 12.82 2.85L13.15 3.18C13.82 3.85 13.82 4.93 13.15 5.6L5.6 13.15L2.25 13.75L2.85 10.4Z","caretIn":true},
+  text: {"label":"Text","ink":"M3.5 3.5H12.5M6.75 12.5H9.25","caret":"M8 3.5V12.5"},
+  link: {"label":"Link","ink":"M8.25 4.25L9.25 3.25A2.5 2.5 0 0 1 12.75 6.75L11.75 7.75M4.25 8.25L3.25 9.25A2.5 2.5 0 0 0 6.75 12.75L7.75 11.75","caret":"M6.25 9.75L9.75 6.25"},
+  external: {"label":"Open externally","ink":"M6.75 3.25H4.25A1.5 1.5 0 0 0 2.75 4.75V11.75A1.5 1.5 0 0 0 4.25 13.25H11.25A1.5 1.5 0 0 0 12.75 11.75V9.25M9.75 2.5H13.5V6.25","caret":"M13.5 2.5L7.75 8.25"},
+  upload: {"label":"Upload","ink":"M5.25 5L8 2.25L10.75 5M2.75 10V12.25A1.5 1.5 0 0 0 4.25 13.75H11.75A1.5 1.5 0 0 0 13.25 12.25V10","caret":"M8 2.25V10"},
+  download: {"label":"Download","ink":"M5.25 7.25L8 10L10.75 7.25M2.75 10V12.25A1.5 1.5 0 0 0 4.25 13.75H11.75A1.5 1.5 0 0 0 13.25 12.25V10","caret":"M8 2.25V10"},
+  share: {"label":"Share","ink":"M5.25 4.75L8 2L10.75 4.75M5.25 7H4.25A1.5 1.5 0 0 0 2.75 8.5V12.5A1.5 1.5 0 0 0 4.25 14H11.75A1.5 1.5 0 0 0 13.25 12.5V8.5A1.5 1.5 0 0 0 11.75 7H10.75","caret":"M8 2V10"},
+  print: {"label":"Print","ink":"M4.75 5.75V3.25A1 1 0 0 1 5.75 2.25H10.25A1 1 0 0 1 11.25 3.25V5.75M4.75 11.25H3.75A1.5 1.5 0 0 1 2.25 9.75V7.25A1.5 1.5 0 0 1 3.75 5.75H12.25A1.5 1.5 0 0 1 13.75 7.25V9.75A1.5 1.5 0 0 1 12.25 11.25H11.25M4.75 9.25V13.75H11.25V9.25","caret":"M4.75 9.25H11.25","body":"M3.75 5.75H12.25A1.5 1.5 0 0 1 13.75 7.25V9.75A1.5 1.5 0 0 1 12.25 11.25H11.25V9.25H4.75V11.25H3.75A1.5 1.5 0 0 1 2.25 9.75V7.25A1.5 1.5 0 0 1 3.75 5.75Z"},
+  retry: {"label":"Retry","ink":"M13.25 8A5.25 5.25 0 1 1 11.75 4.25M11.75 1.75V4.25H9.25"},
+  sync: {"label":"Sync","ink":"M13 6.5A5.25 5.25 0 0 0 3.25 5.5M3.25 2.5V5.5H6.25M3 9.5A5.25 5.25 0 0 0 12.75 10.5M12.75 13.5V10.5H9.75"},
+  undo: {"label":"Undo","ink":"M5.5 2.75L2.75 5.5L5.5 8.25M2.75 5.5H9.5A3.75 3.75 0 0 1 9.5 13H7.25"},
+  redo: {"label":"Redo","ink":"M10.5 2.75L13.25 5.5L10.5 8.25M13.25 5.5H6.5A3.75 3.75 0 0 0 6.5 13H8.75"},
+  swap: {"label":"Swap","ink":"M2.75 5.25H13.25M10.5 2.5L13.25 5.25L10.5 8M13.25 10.75H2.75M5.5 8L2.75 10.75L5.5 13.5"},
+  filter: {"label":"Filter","ink":"M2.75 4.5H13.25M4.75 8H11.25M6.75 11.5H9.25"},
+  sort: {"label":"Sort","ink":"M11 13.25V2.75M8.5 5.25L11 2.75L13.5 5.25","caret":"M5 2.75V13.25M2.5 10.75L5 13.25L7.5 10.75"},
+  pause: {"label":"Pause","ink":"M10.25 3.5V12.5","caret":"M5.75 3.5V12.5"},
+  play: {"label":"Play","ink":"M5.5 3.25L13 8L5.5 12.75Z","body":"M5.5 3.25L13 8L5.5 12.75Z"},
+  fitWidth: {"label":"Fit width","ink":"M5 8H11M6.75 6.25L5 8L6.75 9.75M9.25 6.25L11 8L9.25 9.75","caret":"M2.25 3V13M13.75 3V13"},
+  expand: {"label":"Expand","ink":"M9.5 2.75H13.25V6.5M13.25 2.75L9.25 6.75M6.5 13.25H2.75V9.5M2.75 13.25L6.75 9.25"},
+  collapse: {"label":"Collapse","ink":"M13 6.75H9.25V3M9.25 6.75L13.25 2.75M3 9.25H6.75V13M6.75 9.25L2.75 13.25"},
+  cursor: {"label":"Select","ink":"M2.75 2.75L12.25 6L8 8L6 12.25Z","caret":"M9 9L13.25 13.25","body":"M2.75 2.75L12.25 6L8 8L6 12.25Z"},
+  hand: {"label":"Pan","ink":"M5.25 9V4.5A1.25 1.25 0 0 1 7.75 4.5V7.5M7.75 4.5V3A1.25 1.25 0 0 1 10.25 3V7.5M10.25 4.5A1.25 1.25 0 0 1 12.75 4.5V9.5C12.75 12.25 11 14.25 8.75 14.25C7.25 14.25 6.25 13.6 5.5 12.5L3.35 9.3A1.1 1.1 0 0 1 5.05 7.95L5.25 8.2","body":"M5.25 9V4.5A1.25 1.25 0 0 1 7.75 4.5V3A1.25 1.25 0 0 1 10.25 3V4.5A1.25 1.25 0 0 1 12.75 4.5V9.5C12.75 12.25 11 14.25 8.75 14.25C7.25 14.25 6.25 13.6 5.5 12.5L3.35 9.3A1.1 1.1 0 0 1 5.05 7.95Z","knock":"M7.75 4.5V7.5M10.25 4.5V7.5"},
+  square: {"label":"Rectangle","ink":"M4.25 2.75H11.75A1.5 1.5 0 0 1 13.25 4.25V11.75A1.5 1.5 0 0 1 11.75 13.25H4.25A1.5 1.5 0 0 1 2.75 11.75V4.25A1.5 1.5 0 0 1 4.25 2.75Z","body":"M4.25 2.75H11.75A1.5 1.5 0 0 1 13.25 4.25V11.75A1.5 1.5 0 0 1 11.75 13.25H4.25A1.5 1.5 0 0 1 2.75 11.75V4.25A1.5 1.5 0 0 1 4.25 2.75Z"},
+  circle: {"label":"Ellipse","ink":"M13.75 8A5.75 5.75 0 1 1 2.25 8A5.75 5.75 0 0 1 13.75 8Z","body":"M13.75 8A5.75 5.75 0 1 1 2.25 8A5.75 5.75 0 0 1 13.75 8Z"},
+  connector: {"label":"Connector","ink":"M7.5 3.25H12.75V8.5","caret":"M3.25 12.75L12.75 3.25"},
+  group: {"label":"Group","ink":"M2.25 5V3.75A1.5 1.5 0 0 1 3.75 2.25H5M11 2.25H12.25A1.5 1.5 0 0 1 13.75 3.75V5M13.75 11V12.25A1.5 1.5 0 0 1 12.25 13.75H11M5 13.75H3.75A1.5 1.5 0 0 1 2.25 12.25V11M6.5 5.5H9.5A1 1 0 0 1 10.5 6.5V9.5A1 1 0 0 1 9.5 10.5H6.5A1 1 0 0 1 5.5 9.5V6.5A1 1 0 0 1 6.5 5.5Z"},
+  function: {"label":"Function","ink":"M11.5 3C10 2.4 8.8 3 8.5 4.6L7.3 11.4C7 13 5.8 13.6 4.3 13","caret":"M5.5 6.75H10.75"},
+  chevronLeft: {"label":"Back","ink":"M10 3.5L5.5 8L10 12.5"},
+  chevronDown: {"label":"Down","ink":"M3.5 6L8 10.5L12.5 6"},
+  chevronUp: {"label":"Up","ink":"M3.5 10L8 5.5L12.5 10"},
+  chevronUpDown: {"label":"Choose","ink":"M5 6.25L8 3.25L11 6.25M5 9.75L8 12.75L11 9.75"},
+  arrowRight: {"label":"Forward","ink":"M2.75 8H13.25M9 3.75L13.25 8L9 12.25"},
+  arrowLeft: {"label":"Back","ink":"M13.25 8H2.75M7 3.75L2.75 8L7 12.25"},
+  panelRight: {"label":"Inspector","ink":"M3.75 2.75H12.25A2 2 0 0 1 14.25 4.75V11.25A2 2 0 0 1 12.25 13.25H3.75A2 2 0 0 1 1.75 11.25V4.75A2 2 0 0 1 3.75 2.75Z","caret":"M10.5 5.5V10.5","body":"M3.75 2.75H12.25A2 2 0 0 1 14.25 4.75V11.25A2 2 0 0 1 12.25 13.25H3.75A2 2 0 0 1 1.75 11.25V4.75A2 2 0 0 1 3.75 2.75Z","caretIn":true},
+  split: {"label":"Split view","ink":"M3.75 2.75H12.25A2 2 0 0 1 14.25 4.75V11.25A2 2 0 0 1 12.25 13.25H3.75A2 2 0 0 1 1.75 11.25V4.75A2 2 0 0 1 3.75 2.75Z","caret":"M8 2.75V13.25","body":"M3.75 2.75H12.25A2 2 0 0 1 14.25 4.75V11.25A2 2 0 0 1 12.25 13.25H3.75A2 2 0 0 1 1.75 11.25V4.75A2 2 0 0 1 3.75 2.75Z","caretIn":true},
+  columns: {"label":"Columns","ink":"M3.75 2.75H12.25A2 2 0 0 1 14.25 4.75V11.25A2 2 0 0 1 12.25 13.25H3.75A2 2 0 0 1 1.75 11.25V4.75A2 2 0 0 1 3.75 2.75ZM10 2.75V13.25","caret":"M6 2.75V13.25","body":"M3.75 2.75H12.25A2 2 0 0 1 14.25 4.75V11.25A2 2 0 0 1 12.25 13.25H3.75A2 2 0 0 1 1.75 11.25V4.75A2 2 0 0 1 3.75 2.75Z","knock":"M10 2.75V13.25","caretIn":true},
+  tabs: {"label":"Tabs","ink":"M3.75 2.75H12.25A2 2 0 0 1 14.25 4.75V11.25A2 2 0 0 1 12.25 13.25H3.75A2 2 0 0 1 1.75 11.25V4.75A2 2 0 0 1 3.75 2.75ZM7.25 6.25H14.25","caret":"M7.25 2.75V6.25","body":"M3.75 2.75H12.25A2 2 0 0 1 14.25 4.75V11.25A2 2 0 0 1 12.25 13.25H3.75A2 2 0 0 1 1.75 11.25V4.75A2 2 0 0 1 3.75 2.75Z","knock":"M7.25 6.25H14.25","caretIn":true},
+  windows: {"label":"Windows","ink":"M7 2.25H12.25A1.5 1.5 0 0 1 13.75 3.75V8A1.5 1.5 0 0 1 12.25 9.5H7A1.5 1.5 0 0 1 5.5 8V3.75A1.5 1.5 0 0 1 7 2.25Z","caret":"M5.5 6.5H3.75A1.5 1.5 0 0 0 2.25 8V12.25A1.5 1.5 0 0 0 3.75 13.75H9.5A1.5 1.5 0 0 0 11 12.25V9.5","body":"M7 2.25H12.25A1.5 1.5 0 0 1 13.75 3.75V8A1.5 1.5 0 0 1 12.25 9.5H7A1.5 1.5 0 0 1 5.5 8V3.75A1.5 1.5 0 0 1 7 2.25Z"},
+  detach: {"label":"Open in new window","ink":"M8 2.75H3.75A2 2 0 0 0 1.75 4.75V11.25A2 2 0 0 0 3.75 13.25H12.25A2 2 0 0 0 14.25 11.25V8","caret":"M14 2L8 8M10.5 2H14V5.5"},
+  display: {"label":"Display","ink":"M3.75 2.25H12.25A2 2 0 0 1 14.25 4.25V8.75A2 2 0 0 1 12.25 10.75H3.75A2 2 0 0 1 1.75 8.75V4.25A2 2 0 0 1 3.75 2.25ZM5.25 13.75H10.75","caret":"M8 10.75V13.75","body":"M3.75 2.25H12.25A2 2 0 0 1 14.25 4.25V8.75A2 2 0 0 1 12.25 10.75H3.75A2 2 0 0 1 1.75 8.75V4.25A2 2 0 0 1 3.75 2.25Z"},
+  filePdf: {"label":"PDF","ink":"M4.75 1.75H9.5L12.75 5V12.75A1.5 1.5 0 0 1 11.25 14.25H4.75A1.5 1.5 0 0 1 3.25 12.75V3.25A1.5 1.5 0 0 1 4.75 1.75Z","caret":"M5.9 7.25H10.1M5.9 9.75H10.1V12.25H5.9Z","body":"M4.75 1.75H9.5L12.75 5V12.75A1.5 1.5 0 0 1 11.25 14.25H4.75A1.5 1.5 0 0 1 3.25 12.75V3.25A1.5 1.5 0 0 1 4.75 1.75Z","knock":"M9.25 2V5.25H12.5","caretIn":true},
+  fileDoc: {"label":"Word document","ink":"M4.75 1.75H9.5L12.75 5V12.75A1.5 1.5 0 0 1 11.25 14.25H4.75A1.5 1.5 0 0 1 3.25 12.75V3.25A1.5 1.5 0 0 1 4.75 1.75Z","caret":"M5.9 7.25H10.1M5.9 9.75H10.1M5.9 12.25H8.5","body":"M4.75 1.75H9.5L12.75 5V12.75A1.5 1.5 0 0 1 11.25 14.25H4.75A1.5 1.5 0 0 1 3.25 12.75V3.25A1.5 1.5 0 0 1 4.75 1.75Z","knock":"M9.25 2V5.25H12.5","caretIn":true},
+  fileSheet: {"label":"Spreadsheet","ink":"M4.75 1.75H9.5L12.75 5V12.75A1.5 1.5 0 0 1 11.25 14.25H4.75A1.5 1.5 0 0 1 3.25 12.75V3.25A1.5 1.5 0 0 1 4.75 1.75Z","caret":"M5.5 7.25H10.5V12.25H5.5ZM5.5 9.75H10.5M8 7.25V12.25","body":"M4.75 1.75H9.5L12.75 5V12.75A1.5 1.5 0 0 1 11.25 14.25H4.75A1.5 1.5 0 0 1 3.25 12.75V3.25A1.5 1.5 0 0 1 4.75 1.75Z","knock":"M9.25 2V5.25H12.5","caretIn":true},
+  fileSlides: {"label":"Presentation","ink":"M4.75 1.75H9.5L12.75 5V12.75A1.5 1.5 0 0 1 11.25 14.25H4.75A1.5 1.5 0 0 1 3.25 12.75V3.25A1.5 1.5 0 0 1 4.75 1.75Z","caret":"M5.5 7.75H10.5V11.5H5.5Z","body":"M4.75 1.75H9.5L12.75 5V12.75A1.5 1.5 0 0 1 11.25 14.25H4.75A1.5 1.5 0 0 1 3.25 12.75V3.25A1.5 1.5 0 0 1 4.75 1.75Z","knock":"M9.25 2V5.25H12.5","caretIn":true},
+  fileMarkdown: {"label":"Markdown","ink":"M4.75 1.75H9.5L12.75 5V12.75A1.5 1.5 0 0 1 11.25 14.25H4.75A1.5 1.5 0 0 1 3.25 12.75V3.25A1.5 1.5 0 0 1 4.75 1.75Z","caret":"M5.9 11.75V7.75L8 10L10.1 7.75V11.75","body":"M4.75 1.75H9.5L12.75 5V12.75A1.5 1.5 0 0 1 11.25 14.25H4.75A1.5 1.5 0 0 1 3.25 12.75V3.25A1.5 1.5 0 0 1 4.75 1.75Z","knock":"M9.25 2V5.25H12.5","caretIn":true},
+  fileHtml: {"label":"Web page","ink":"M4.75 1.75H9.5L12.75 5V12.75A1.5 1.5 0 0 1 11.25 14.25H4.75A1.5 1.5 0 0 1 3.25 12.75V3.25A1.5 1.5 0 0 1 4.75 1.75Z","caret":"M7 8L5.25 9.75L7 11.5M9 8L10.75 9.75L9 11.5","body":"M4.75 1.75H9.5L12.75 5V12.75A1.5 1.5 0 0 1 11.25 14.25H4.75A1.5 1.5 0 0 1 3.25 12.75V3.25A1.5 1.5 0 0 1 4.75 1.75Z","knock":"M9.25 2V5.25H12.5","caretIn":true},
+  canvas: {"label":"Canvas","ink":"M3.25 2.25H6.25A1 1 0 0 1 7.25 3.25V5.25A1 1 0 0 1 6.25 6.25H3.25A1 1 0 0 1 2.25 5.25V3.25A1 1 0 0 1 3.25 2.25ZM9.75 9.75H12.75A1 1 0 0 1 13.75 10.75V12.75A1 1 0 0 1 12.75 13.75H9.75A1 1 0 0 1 8.75 12.75V10.75A1 1 0 0 1 9.75 9.75Z","caret":"M4.75 6.25V10.25A1.5 1.5 0 0 0 6.25 11.75H8.75","body":"M3.25 2.25H6.25A1 1 0 0 1 7.25 3.25V5.25A1 1 0 0 1 6.25 6.25H3.25A1 1 0 0 1 2.25 5.25V3.25A1 1 0 0 1 3.25 2.25ZM9.75 9.75H12.75A1 1 0 0 1 13.75 10.75V12.75A1 1 0 0 1 12.75 13.75H9.75A1 1 0 0 1 8.75 12.75V10.75A1 1 0 0 1 9.75 9.75Z"},
+  database: {"label":"Database","ink":"M2.75 4.25C2.75 3.15 5.1 2.25 8 2.25S13.25 3.15 13.25 4.25V11.75C13.25 12.85 10.9 13.75 8 13.75S2.75 12.85 2.75 11.75ZM2.75 4.25C2.75 5.35 5.1 6.25 8 6.25S13.25 5.35 13.25 4.25","caret":"M2.75 8C2.75 9.1 5.1 10 8 10S13.25 9.1 13.25 8","body":"M2.75 4.25C2.75 3.15 5.1 2.25 8 2.25S13.25 3.15 13.25 4.25V11.75C13.25 12.85 10.9 13.75 8 13.75S2.75 12.85 2.75 11.75Z","knock":"M2.75 4.25C2.75 5.35 5.1 6.25 8 6.25S13.25 5.35 13.25 4.25","caretIn":true},
+  table: {"label":"Table","ink":"M3.75 2.75H12.25A1.5 1.5 0 0 1 13.75 4.25V11.75A1.5 1.5 0 0 1 12.25 13.25H3.75A1.5 1.5 0 0 1 2.25 11.75V4.25A1.5 1.5 0 0 1 3.75 2.75ZM2.25 6.25H13.75M6.25 9.75H13.75","caret":"M6.25 6.25V13.25","body":"M3.75 2.75H12.25A1.5 1.5 0 0 1 13.75 4.25V11.75A1.5 1.5 0 0 1 12.25 13.25H3.75A1.5 1.5 0 0 1 2.25 11.75V4.25A1.5 1.5 0 0 1 3.75 2.75Z","knock":"M2.25 6.25H13.75M6.25 9.75H13.75","caretIn":true},
+  list: {"label":"List","ink":"M2.75 4h.01M2.75 8h.01M2.75 12h.01M6 8H13.25M6 12H13.25","caret":"M6 4H13.25"},
+  grid: {"label":"Grid","ink":"M10 2.25H12.75A1 1 0 0 1 13.75 3.25V6A1 1 0 0 1 12.75 7H10A1 1 0 0 1 9 6V3.25A1 1 0 0 1 10 2.25ZM3.25 9H6A1 1 0 0 1 7 10V12.75A1 1 0 0 1 6 13.75H3.25A1 1 0 0 1 2.25 12.75V10A1 1 0 0 1 3.25 9ZM10 9H12.75A1 1 0 0 1 13.75 10V12.75A1 1 0 0 1 12.75 13.75H10A1 1 0 0 1 9 12.75V10A1 1 0 0 1 10 9Z","caret":"M3.25 2.25H6A1 1 0 0 1 7 3.25V6A1 1 0 0 1 6 7H3.25A1 1 0 0 1 2.25 6V3.25A1 1 0 0 1 3.25 2.25Z","body":"M3.25 2.25H6A1 1 0 0 1 7 3.25V6A1 1 0 0 1 6 7H3.25A1 1 0 0 1 2.25 6V3.25A1 1 0 0 1 3.25 2.25ZM10 2.25H12.75A1 1 0 0 1 13.75 3.25V6A1 1 0 0 1 12.75 7H10A1 1 0 0 1 9 6V3.25A1 1 0 0 1 10 2.25ZM3.25 9H6A1 1 0 0 1 7 10V12.75A1 1 0 0 1 6 13.75H3.25A1 1 0 0 1 2.25 12.75V10A1 1 0 0 1 3.25 9ZM10 9H12.75A1 1 0 0 1 13.75 10V12.75A1 1 0 0 1 12.75 13.75H10A1 1 0 0 1 9 12.75V10A1 1 0 0 1 10 9Z"},
+  image: {"label":"Image","ink":"M3.75 2.75H12.25A1.5 1.5 0 0 1 13.75 4.25V11.75A1.5 1.5 0 0 1 12.25 13.25H3.75A1.5 1.5 0 0 1 2.25 11.75V4.25A1.5 1.5 0 0 1 3.75 2.75ZM10.75 5.75h.01","caret":"M2.25 11.5L5.75 8L8.75 11L10.25 9.5L13.25 12.5","body":"M3.75 2.75H12.25A1.5 1.5 0 0 1 13.75 4.25V11.75A1.5 1.5 0 0 1 12.25 13.25H3.75A1.5 1.5 0 0 1 2.25 11.75V4.25A1.5 1.5 0 0 1 3.75 2.75Z","knock":"M10.75 5.75h.01","caretIn":true},
+  video: {"label":"Video","ink":"M3.25 4H8.75A1.5 1.5 0 0 1 10.25 5.5V10.5A1.5 1.5 0 0 1 8.75 12H3.25A1.5 1.5 0 0 1 1.75 10.5V5.5A1.5 1.5 0 0 1 3.25 4Z","caret":"M10.25 7.25L13.75 4.75V11.25L10.25 8.75","body":"M3.25 4H8.75A1.5 1.5 0 0 1 10.25 5.5V10.5A1.5 1.5 0 0 1 8.75 12H3.25A1.5 1.5 0 0 1 1.75 10.5V5.5A1.5 1.5 0 0 1 3.25 4Z"},
+  audio: {"label":"Audio","ink":"M6 3.75L13 2.25V10.5M2.5 12A1.75 1.75 0 1 0 6 12A1.75 1.75 0 1 0 2.5 12ZM9.5 10.5A1.75 1.75 0 1 0 13 10.5A1.75 1.75 0 1 0 9.5 10.5Z","caret":"M6 12V3.75","body":"M2.5 12A1.75 1.75 0 1 0 6 12A1.75 1.75 0 1 0 2.5 12ZM9.5 10.5A1.75 1.75 0 1 0 13 10.5A1.75 1.75 0 1 0 9.5 10.5Z"},
+  book: {"label":"Book","ink":"M8 4.5C6.5 3.25 4.5 2.75 2.25 3V12.25C4.5 12 6.5 12.5 8 13.75C9.5 12.5 11.5 12 13.75 12.25V3C11.5 2.75 9.5 3.25 8 4.5Z","caret":"M8 4.5V13.75","body":"M8 4.5C6.5 3.25 4.5 2.75 2.25 3V12.25C4.5 12 6.5 12.5 8 13.75C9.5 12.5 11.5 12 13.75 12.25V3C11.5 2.75 9.5 3.25 8 4.5Z","caretIn":true},
+  quote: {"label":"Quote","ink":"M3.5 9.75H5V11.25H3.5ZL5 11.25M9.5 9.75H11V11.25H9.5ZL11 11.25","caret":"M3.5 9.75C3.5 7 4.5 5.25 6.5 4.5M9.5 9.75C9.5 7 10.5 5.25 12.5 4.5"},
+  comment: {"label":"Comment","ink":"M3.75 2.5H12.25A1.5 1.5 0 0 1 13.75 4V10A1.5 1.5 0 0 1 12.25 11.5H7.75L4.75 14V11.5H3.75A1.5 1.5 0 0 1 2.25 10V4A1.5 1.5 0 0 1 3.75 2.5Z","caret":"M8 4.75V9.25","body":"M3.75 2.5H12.25A1.5 1.5 0 0 1 13.75 4V10A1.5 1.5 0 0 1 12.25 11.5H7.75L4.75 14V11.5H3.75A1.5 1.5 0 0 1 2.25 10V4A1.5 1.5 0 0 1 3.75 2.5Z","caretIn":true},
+  globe: {"label":"Web","ink":"M13.75 8A5.75 5.75 0 1 1 2.25 8A5.75 5.75 0 0 1 13.75 8ZM2.25 8H13.75","caret":"M8 2.25C6.4 3.75 5.5 5.75 5.5 8C5.5 10.25 6.4 12.25 8 13.75C9.6 12.25 10.5 10.25 10.5 8C10.5 5.75 9.6 3.75 8 2.25Z","body":"M13.75 8A5.75 5.75 0 1 1 2.25 8A5.75 5.75 0 0 1 13.75 8Z","knock":"M2.25 8H13.75","caretIn":true},
+  collection: {"label":"Collection","ink":"M3.75 7.25H12.25A1.5 1.5 0 0 1 13.75 8.75V12.25A1.5 1.5 0 0 1 12.25 13.75H3.75A1.5 1.5 0 0 1 2.25 12.25V8.75A1.5 1.5 0 0 1 3.75 7.25ZM4 4.75H12","caret":"M5.75 2.25H10.25","body":"M3.75 7.25H12.25A1.5 1.5 0 0 1 13.75 8.75V12.25A1.5 1.5 0 0 1 12.25 13.75H3.75A1.5 1.5 0 0 1 2.25 12.25V8.75A1.5 1.5 0 0 1 3.75 7.25Z"},
+  layers: {"label":"Layers","ink":"M8 2L13.75 5L8 8L2.25 5ZM2.25 8L8 11L13.75 8","caret":"M2.25 11L8 14L13.75 11","body":"M8 2L13.75 5L8 8L2.25 5Z"},
+  disk: {"label":"Disk","ink":"M2.25 8.75L4.3 3.4A1.5 1.5 0 0 1 5.7 2.5H10.3A1.5 1.5 0 0 1 11.7 3.4L13.75 8.75V12A1.5 1.5 0 0 1 12.25 13.5H3.75A1.5 1.5 0 0 1 2.25 12ZM2.25 8.75H13.75","caret":"M10 11.1H11.5","body":"M2.25 8.75L4.3 3.4A1.5 1.5 0 0 1 5.7 2.5H10.3A1.5 1.5 0 0 1 11.7 3.4L13.75 8.75V12A1.5 1.5 0 0 1 12.25 13.5H3.75A1.5 1.5 0 0 1 2.25 12Z","knock":"M2.25 8.75H13.75","caretIn":true},
+  user: {"label":"Account","ink":"M13.75 8A5.75 5.75 0 1 1 2.25 8A5.75 5.75 0 0 1 13.75 8ZM9.75 6A1.75 1.75 0 1 1 6.25 6A1.75 1.75 0 0 1 9.75 6ZM4.6 12.5C5.2 10.9 6.5 10.25 8 10.25C9.5 10.25 10.8 10.9 11.4 12.5","body":"M13.75 8A5.75 5.75 0 1 1 2.25 8A5.75 5.75 0 0 1 13.75 8Z","knock":"M9.75 6A1.75 1.75 0 1 1 6.25 6A1.75 1.75 0 0 1 9.75 6ZM4.6 12.5C5.2 10.9 6.5 10.25 8 10.25C9.5 10.25 10.8 10.9 11.4 12.5"},
+  person: {"label":"Person","ink":"M10.5 4.75A2.5 2.5 0 1 1 5.5 4.75A2.5 2.5 0 0 1 10.5 4.75ZM3.25 13.5C3.25 11.25 5.25 9.75 8 9.75C10.75 9.75 12.75 11.25 12.75 13.5Z","body":"M10.5 4.75A2.5 2.5 0 1 1 5.5 4.75A2.5 2.5 0 0 1 10.5 4.75ZM3.25 13.5C3.25 11.25 5.25 9.75 8 9.75C10.75 9.75 12.75 11.25 12.75 13.5Z"},
+  journal: {"label":"Journal","ink":"M4.75 2.25H11.25A1.5 1.5 0 0 1 12.75 3.75V12.25A1.5 1.5 0 0 1 11.25 13.75H4.75A1.5 1.5 0 0 1 3.25 12.25V3.75A1.5 1.5 0 0 1 4.75 2.25ZM8.25 5.5H10.25","caret":"M5.75 3.75V12.25","body":"M4.75 2.25H11.25A1.5 1.5 0 0 1 12.75 3.75V12.25A1.5 1.5 0 0 1 11.25 13.75H4.75A1.5 1.5 0 0 1 3.25 12.25V3.75A1.5 1.5 0 0 1 4.75 2.25Z","knock":"M8.25 5.5H10.25","caretIn":true},
+  topic: {"label":"Topic","ink":"M9.75 8A3.75 3.75 0 1 1 2.25 8A3.75 3.75 0 0 1 9.75 8ZM13.75 8A3.75 3.75 0 1 1 6.25 8A3.75 3.75 0 0 1 13.75 8Z","body":"M9.75 8A3.75 3.75 0 1 1 2.25 8A3.75 3.75 0 0 1 9.75 8ZM13.75 8A3.75 3.75 0 1 1 6.25 8A3.75 3.75 0 0 1 13.75 8Z","knock":"M8 4.83A3.75 3.75 0 0 1 8 11.17A3.75 3.75 0 0 1 8 4.83"},
+  tag: {"label":"Tag","ink":"M7 3.25H12.25A1.5 1.5 0 0 1 13.75 4.75V11.25A1.5 1.5 0 0 1 12.25 12.75H7L2.25 8ZM6 8h.01","caret":"M10.5 5.75V10.25","body":"M7 3.25H12.25A1.5 1.5 0 0 1 13.75 4.75V11.25A1.5 1.5 0 0 1 12.25 12.75H7L2.25 8Z","knock":"M6 8h.01","caretIn":true},
+  hash: {"label":"Hash","ink":"M6.25 2.75L5.25 13.25M3 6H13.25M2.75 10H13","caret":"M10.75 2.75L9.75 13.25"},
+  institution: {"label":"Institution","ink":"M8 2.25L13.75 5.75H2.25ZM4.5 8.25V11M11.5 8.25V11M2.25 13.5H13.75","caret":"M8 8.25V11","body":"M8 2.25L13.75 5.75H2.25Z"},
+  relations: {"label":"Relations","ink":"M9.5 3.75A1.5 1.5 0 1 1 6.5 3.75A1.5 1.5 0 0 1 9.5 3.75ZM5 12.25A1.5 1.5 0 1 1 2 12.25A1.5 1.5 0 0 1 5 12.25ZM14 12.25A1.5 1.5 0 1 1 11 12.25A1.5 1.5 0 0 1 14 12.25ZM7.3 5.08L4.2 10.92M5 12.25H11","caret":"M8.7 5.08L11.8 10.92","body":"M9.5 3.75A1.5 1.5 0 1 1 6.5 3.75A1.5 1.5 0 0 1 9.5 3.75ZM5 12.25A1.5 1.5 0 1 1 2 12.25A1.5 1.5 0 0 1 5 12.25ZM14 12.25A1.5 1.5 0 1 1 11 12.25A1.5 1.5 0 0 1 14 12.25Z"},
+  zotero: {"label":"Zotero","ink":"M4.75 2.25H11.25A2.5 2.5 0 0 1 13.75 4.75V11.25A2.5 2.5 0 0 1 11.25 13.75H4.75A2.5 2.5 0 0 1 2.25 11.25V4.75A2.5 2.5 0 0 1 4.75 2.25ZM5.5 5.25H10.5L5.5 10.75H10.5","body":"M4.75 2.25H11.25A2.5 2.5 0 0 1 13.75 4.75V11.25A2.5 2.5 0 0 1 11.25 13.75H4.75A2.5 2.5 0 0 1 2.25 11.25V4.75A2.5 2.5 0 0 1 4.75 2.25Z","knock":"M5.5 5.25H10.5L5.5 10.75H10.5"},
+  star: {"label":"Star","ink":"M8 2.1L9.62 6.18L13.99 6.45L10.62 9.25L11.7 13.5L8 11.15L4.3 13.5L5.38 9.25L2.01 6.45L6.38 6.18Z","body":"M8 2.1L9.62 6.18L13.99 6.45L10.62 9.25L11.7 13.5L8 11.15L4.3 13.5L5.38 9.25L2.01 6.45L6.38 6.18Z"},
+  bookmark: {"label":"Bookmark","ink":"M5.75 2.25H10.25A1.5 1.5 0 0 1 11.75 3.75V13.75L8 10.75L4.25 13.75V3.75A1.5 1.5 0 0 1 5.75 2.25Z","body":"M5.75 2.25H10.25A1.5 1.5 0 0 1 11.75 3.75V13.75L8 10.75L4.25 13.75V3.75A1.5 1.5 0 0 1 5.75 2.25Z"},
+  pin: {"label":"Pin","ink":"M5.5 2.25H10.5L9.5 3.75V6L11.5 9H4.5L6.5 6V3.75Z","caret":"M8 9V13.75","body":"M5.5 2.25H10.5L9.5 3.75V6L11.5 9H4.5L6.5 6V3.75Z"},
+  heart: {"label":"Favourite","ink":"M8 13.4C5.4 11.6 2.25 9.3 2.25 6.2C2.25 4.3 3.7 2.85 5.45 2.85C6.6 2.85 7.5 3.45 8 4.3C8.5 3.45 9.4 2.85 10.55 2.85C12.3 2.85 13.75 4.3 13.75 6.2C13.75 9.3 10.6 11.6 8 13.4Z","body":"M8 13.4C5.4 11.6 2.25 9.3 2.25 6.2C2.25 4.3 3.7 2.85 5.45 2.85C6.6 2.85 7.5 3.45 8 4.3C8.5 3.45 9.4 2.85 10.55 2.85C12.3 2.85 13.75 4.3 13.75 6.2C13.75 9.3 10.6 11.6 8 13.4Z"},
+  info: {"label":"Info","ink":"M13.75 8A5.75 5.75 0 1 1 2.25 8A5.75 5.75 0 0 1 13.75 8ZM8 5h.01","caret":"M8 7.5V11","body":"M13.75 8A5.75 5.75 0 1 1 2.25 8A5.75 5.75 0 0 1 13.75 8Z","knock":"M8 5h.01","caretIn":true},
+  warning: {"label":"Warning","ink":"M8.69 3.47L13.51 12.03Q14.2 13.25 12.8 13.25L3.2 13.25Q1.8 13.25 2.49 12.03L7.31 3.47Q8 2.25 8.69 3.47ZM8 11.25h.01","caret":"M8 6.25V8.75","body":"M8.69 3.47L13.51 12.03Q14.2 13.25 12.8 13.25L3.2 13.25Q1.8 13.25 2.49 12.03L7.31 3.47Q8 2.25 8.69 3.47Z","knock":"M8 11.25h.01","caretIn":true},
+  clock: {"label":"Clock","ink":"M14 8A6 6 0 1 1 2 8A6 6 0 0 1 14 8ZM8 8L10.25 9.75","caret":"M8 4.5V8","body":"M14 8A6 6 0 1 1 2 8A6 6 0 0 1 14 8Z","knock":"M8 8L10.25 9.75","caretIn":true},
+  activity: {"label":"Activity","ink":"M1.75 8.25H4.5L6.25 3.5M9.25 12.5L11 8.25H14.25","caret":"M6.25 3.5L9.25 12.5"},
+  map: {"label":"Map","ink":"M2.25 4.25L6 2.75L10 4.5L13.75 3V11.75L10 13.25L6 11.5L2.25 13ZM10 4.5V13.25","caret":"M6 2.75V11.5","body":"M2.25 4.25L6 2.75L10 4.5L13.75 3V11.75L10 13.25L6 11.5L2.25 13Z","knock":"M10 4.5V13.25","caretIn":true},
+  gear: {"label":"Settings","ink":"M6.93 3.37L7.02 1.83L8.98 1.83L9.07 3.37A4.75 4.75 0 0 1 10.52 3.97L11.67 2.94L13.06 4.33L12.03 5.48A4.75 4.75 0 0 1 12.63 6.93L14.17 7.02L14.17 8.98L12.63 9.07A4.75 4.75 0 0 1 12.03 10.52L13.06 11.67L11.67 13.06L10.52 12.03A4.75 4.75 0 0 1 9.07 12.63L8.98 14.17L7.02 14.17L6.93 12.63A4.75 4.75 0 0 1 5.48 12.03L4.33 13.06L2.94 11.67L3.97 10.52A4.75 4.75 0 0 1 3.37 9.07L1.83 8.98L1.83 7.02L3.37 6.93A4.75 4.75 0 0 1 3.97 5.48L2.94 4.33L4.33 2.94L5.48 3.97A4.75 4.75 0 0 1 6.93 3.37Z","caret":"M9.75 8A1.75 1.75 0 1 1 6.25 8A1.75 1.75 0 0 1 9.75 8Z","body":"M6.93 3.37L7.02 1.83L8.98 1.83L9.07 3.37A4.75 4.75 0 0 1 10.52 3.97L11.67 2.94L13.06 4.33L12.03 5.48A4.75 4.75 0 0 1 12.63 6.93L14.17 7.02L14.17 8.98L12.63 9.07A4.75 4.75 0 0 1 12.03 10.52L13.06 11.67L11.67 13.06L10.52 12.03A4.75 4.75 0 0 1 9.07 12.63L8.98 14.17L7.02 14.17L6.93 12.63A4.75 4.75 0 0 1 5.48 12.03L4.33 13.06L2.94 11.67L3.97 10.52A4.75 4.75 0 0 1 3.37 9.07L1.83 8.98L1.83 7.02L3.37 6.93A4.75 4.75 0 0 1 3.97 5.48L2.94 4.33L4.33 2.94L5.48 3.97A4.75 4.75 0 0 1 6.93 3.37Z","caretIn":true},
+  sun: {"label":"Light","ink":"M10.5 8A2.5 2.5 0 1 1 5.5 8A2.5 2.5 0 0 1 10.5 8ZM12.75 8H14.25M1.75 8H3.25M11.4 4.6L12.4 3.6M4.6 11.4L3.6 12.4M11.4 11.4L12.4 12.4M4.6 4.6L3.6 3.6","caret":"M8 1.75V3.25M8 12.75V14.25","body":"M10.5 8A2.5 2.5 0 1 1 5.5 8A2.5 2.5 0 0 1 10.5 8Z"},
+  moon: {"label":"Dark","ink":"M13.5 9.6A5.75 5.75 0 1 1 6.4 2.5A4.75 4.75 0 0 0 13.5 9.6Z","body":"M13.5 9.6A5.75 5.75 0 1 1 6.4 2.5A4.75 4.75 0 0 0 13.5 9.6Z"},
+  lock: {"label":"Lock","ink":"M4.75 7H11.25A1.5 1.5 0 0 1 12.75 8.5V12.25A1.5 1.5 0 0 1 11.25 13.75H4.75A1.5 1.5 0 0 1 3.25 12.25V8.5A1.5 1.5 0 0 1 4.75 7ZM5.5 7V5A2.5 2.5 0 0 1 10.5 5V7","caret":"M8 9.5V11.25","body":"M4.75 7H11.25A1.5 1.5 0 0 1 12.75 8.5V12.25A1.5 1.5 0 0 1 11.25 13.75H4.75A1.5 1.5 0 0 1 3.25 12.25V8.5A1.5 1.5 0 0 1 4.75 7Z","caretIn":true},
+  unlock: {"label":"Unlock","ink":"M4.75 7H11.25A1.5 1.5 0 0 1 12.75 8.5V12.25A1.5 1.5 0 0 1 11.25 13.75H4.75A1.5 1.5 0 0 1 3.25 12.25V8.5A1.5 1.5 0 0 1 4.75 7ZM5.5 7V4.25A2.5 2.5 0 0 1 10.5 4.25","caret":"M8 9.5V11.25","body":"M4.75 7H11.25A1.5 1.5 0 0 1 12.75 8.5V12.25A1.5 1.5 0 0 1 11.25 13.75H4.75A1.5 1.5 0 0 1 3.25 12.25V8.5A1.5 1.5 0 0 1 4.75 7Z","caretIn":true},
+  key: {"label":"Key","ink":"M8.25 10.75A3 3 0 1 1 2.25 10.75A3 3 0 0 1 8.25 10.75ZM11.5 4.5L13 6M9.5 6.5L10.75 7.75","caret":"M7.37 8.63L13.5 2.5","body":"M8.25 10.75A3 3 0 1 1 2.25 10.75A3 3 0 0 1 8.25 10.75Z","knock":"M4.75 11.25h.01"},
+  phone: {"label":"Phone","ink":"M5.75 1.75H10.25A1.5 1.5 0 0 1 11.75 3.25V12.75A1.5 1.5 0 0 1 10.25 14.25H5.75A1.5 1.5 0 0 1 4.25 12.75V3.25A1.5 1.5 0 0 1 5.75 1.75Z","caret":"M7 11.75H9","body":"M5.75 1.75H10.25A1.5 1.5 0 0 1 11.75 3.25V12.75A1.5 1.5 0 0 1 10.25 14.25H5.75A1.5 1.5 0 0 1 4.25 12.75V3.25A1.5 1.5 0 0 1 5.75 1.75Z","caretIn":true},
+  chip: {"label":"Model","ink":"M5.75 4.25H10.25A1.5 1.5 0 0 1 11.75 5.75V10.25A1.5 1.5 0 0 1 10.25 11.75H5.75A1.5 1.5 0 0 1 4.25 10.25V5.75A1.5 1.5 0 0 1 5.75 4.25ZM6.5 11.75V13.75M9.5 11.75V13.75M2.25 6.5H4.25M2.25 9.5H4.25M11.75 6.5H13.75M11.75 9.5H13.75","caret":"M6.5 2.25V4.25M9.5 2.25V4.25","body":"M5.75 4.25H10.25A1.5 1.5 0 0 1 11.75 5.75V10.25A1.5 1.5 0 0 1 10.25 11.75H5.75A1.5 1.5 0 0 1 4.25 10.25V5.75A1.5 1.5 0 0 1 5.75 4.25Z"},
+  puzzle: {"label":"Plugin","ink":"M3.75 4.75H5.5A1.75 1.75 0 1 1 8 4.75H9.75A1.5 1.5 0 0 1 11.25 6.25V8A1.75 1.75 0 1 1 11.25 10.5V12.25A1.5 1.5 0 0 1 9.75 13.75H3.75A1.5 1.5 0 0 1 2.25 12.25V10.5A1.75 1.75 0 1 0 2.25 8V6.25A1.5 1.5 0 0 1 3.75 4.75Z","body":"M3.75 4.75H5.5A1.75 1.75 0 1 1 8 4.75H9.75A1.5 1.5 0 0 1 11.25 6.25V8A1.75 1.75 0 1 1 11.25 10.5V12.25A1.5 1.5 0 0 1 9.75 13.75H3.75A1.5 1.5 0 0 1 2.25 12.25V10.5A1.75 1.75 0 1 0 2.25 8V6.25A1.5 1.5 0 0 1 3.75 4.75Z"},
+  home: {"label":"Home","ink":"M2.5 7.75L8 2.25L13.5 7.75M4 6.25V12.25A1.5 1.5 0 0 0 5.5 13.75H10.5A1.5 1.5 0 0 0 12 12.25V6.25","caret":"M8 10.5V13.75","body":"M8 2.25L12 6.25V12.25A1.5 1.5 0 0 1 10.5 13.75H5.5A1.5 1.5 0 0 1 4 12.25V6.25Z","caretIn":true},
+  feed: {"label":"Feed","ink":"M3.25 8.25A4.5 4.5 0 0 1 7.75 12.75M3.25 3.25A9.5 9.5 0 0 1 12.75 12.75","caret":"M3.75 12.75A0.5 0.5 0 1 1 2.75 12.75A0.5 0.5 0 0 1 3.75 12.75Z"},
+  bell: {"label":"Notifications","ink":"M4.25 9.25V6A3.75 3.75 0 0 1 11.75 6V9.25Q11.75 10.5 13 11.5H3Q4.25 10.5 4.25 9.25Z","caret":"M6.75 14H9.25","body":"M4.25 9.25V6A3.75 3.75 0 0 1 11.75 6V9.25Q11.75 10.5 13 11.5H3Q4.25 10.5 4.25 9.25Z"},
+  readHalf: {"label":"Half read","ink":"M14 8A6 6 0 1 1 2 8A6 6 0 0 1 14 8ZM8 5A3 3 0 0 1 8 11","caret":"M8 2V14","body":"M8 2A6 6 0 0 1 8 14Z"},
+  readingMode: {"label":"Reading mode","ink":"M4.25 2.75H11.75A1.5 1.5 0 0 1 13.25 4.25V11.75A1.5 1.5 0 0 1 11.75 13.25H4.25A1.5 1.5 0 0 1 2.75 11.75V4.25A1.5 1.5 0 0 1 4.25 2.75ZM5.25 5.5H10.75M5.25 8H10.75","caret":"M5.25 10.5H8.5","body":"M4.25 2.75H11.75A1.5 1.5 0 0 1 13.25 4.25V11.75A1.5 1.5 0 0 1 11.75 13.25H4.25A1.5 1.5 0 0 1 2.75 11.75V4.25A1.5 1.5 0 0 1 4.25 2.75Z","knock":"M5.25 5.5H10.75M5.25 8H10.75","caretIn":true},
+  typography: {"label":"Typography","ink":"M1.75 12.5L4.75 3.5L7.75 12.5M3 9.75H6.5M13.5 10.5A2 2 0 1 1 9.5 10.5A2 2 0 0 1 13.5 10.5Z","caret":"M13.5 8.25V12.5"},
+  checklist: {"label":"Checklist","ink":"M9.25 5H13.75M9.25 11H13.75","caret":"M2.25 5L3.75 6.5L6.75 3.5M2.25 11L3.75 12.5L6.75 9.5"}
+}/*ICONS-END*/;
+const GROUPS = [
+  ["Actions", "plus minus close check search zoomIn zoomOut more grip copy trash pen highlight text link external upload download share print retry sync undo redo swap filter sort pause play wand sparkle"],
+  ["View and navigation", "fitWidth expand collapse cursor hand square circle connector group function chevronRight chevronLeft chevronDown chevronUp chevronUpDown arrowRight arrowLeft sidebar panelRight split columns tabs windows detach display"],
+  ["Content", "doc filePdf fileDoc fileSheet fileSlides fileMarkdown fileHtml note canvas database table list grid image video audio book books quote cite comment globe folder collection layers disk"],
+  ["People and metadata", "user person journal topic tag hash institution relations zotero star bookmark pin heart"],
+  ["Status and system", "info warning clock activity map gear sun moon lock unlock key phone chip puzzle home inbox feed bell readHalf readingMode typography checklist"]
+].map(([name, list]) => [name, list.split(" ").filter(n => ICONS[n])]);
+const WEIGHTS = { light: 1.2, regular: 1.5, bold: 1.85 };
+const S = { freeze: "", weight: "regular", accent: "teal", grid: "off", q: "", icon: "sparkle", p: 62, theme: matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light" };
+new URLSearchParams(location.hash.slice(1)).forEach((v, k) => { if (k in S) S[k] = k === "p" ? +v : v; });
+const ACC = "var(--acc-fg)";
+let uid = 0;
+const strokeFor = size => WEIGHTS[S.weight] * Math.min(1.22, Math.max(0.8, Math.sqrt(16 / size)));
+const svg = (size, inner, vb = "0 0 16 16", w = size) => `<svg class="g" viewBox="${vb}" width="${w}" height="${size}" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
+
+function glyph(name, o = {}) {
+  o = { accent: S.accent === "teal", state: "rest", size: 16, grid: false, ...o };
+  const g = ICONS[name]; if (!g) return svg(o.size, "");
+  const sel = o.state === "selected", sw = strokeFor(o.size);
+  const path = (d, col, w = sw) => d ? `<path d="${d}" stroke="${col}" stroke-width="${w.toFixed(2)}"/>` : "";
+  const magic = g.magic ? (g.magicFill ? `<path d="${g.magic}" fill="var(--magic)"/>` : path(g.magic, "var(--magic)", sw * 1.55)) : "";
+  let out;
+  if (!sel) out = path(g.ink, "currentColor") + path(g.caret, o.accent ? ACC : "currentColor");
+  else if (!g.body) out = path(g.ink, ACC, sw + 0.45) + path(g.caret, ACC, sw + 0.45);
+  else {
+    const m = "m" + (++uid), cut = (g.knock || "") + (g.caretIn ? g.caret || "" : "");
+    out = `<mask id="${m}" maskUnits="userSpaceOnUse" x="0" y="0" width="16" height="16"><rect width="16" height="16" fill="#fff"/>${path(cut, "#000", sw * 0.95)}${g.halo ? path(g.caret, "#000", sw + 2) : ""}${g.magicCut ? `<path d="${g.magicCut}" fill="#000"/>` : g.magic ? `<path d="${g.magic}" fill="#000" stroke="#000" stroke-width="1.7"/>` : ""}</mask>
+      <g mask="url(#${m})"><path d="${g.body}" fill="${ACC}"/>${path(g.ink, ACC)}</g>${g.caretIn ? "" : path(g.caret, ACC)}`;
+  }
+  const grid = o.grid ? `<path class="gridlines" d="${Array.from({ length: 17 }, (_, i) => `M${i} 0V16M0 ${i}H16`).join("")}"/><rect class="livearea" x="1.5" y="1.5" width="13" height="13"/>` : "";
+  return svg(o.size, grid + out + magic);
+}
+function logo(theme) {
+  const id = "t" + (++uid);
+  return `<svg class="t-${theme}" viewBox="0 0 120 120" width="84" height="84" role="img" aria-label="Key app icon, ${theme}">
+    <defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--tile-a)"/><stop offset="1" stop-color="var(--tile-b)"/></linearGradient></defs>
+    <rect x="6" y="6" width="108" height="108" rx="25" fill="url(#${id})"/><rect x="6.5" y="6.5" width="107" height="107" rx="24.5" fill="none" stroke="var(--rim)" opacity="0.6"/>
+    <g transform="translate(60 60) scale(0.7) translate(-60 -60)"><rect x="30" y="22" width="11" height="76" rx="5.5" fill="var(--acc-fg)"/><path d="M84 28 52 60 84 92" fill="none" stroke="var(--tile-fg)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></g></svg>`;
+}
+
+// Motion. Everything is drawn in the 16 grid. INK is the label colour, ACC the teal.
+const INK = "currentColor", A = ICONS.sparkle || {};
+const P = (d, col, sw, cls = "", extra = "") => `<path ${cls ? `class="${cls}" ` : ""}d="${d}" stroke="${col}" stroke-width="${sw}" ${extra}/>`;
+const sub = d => (d || "").split(/(?=M)/);
+const seq = (list, col, sw, gap = 0.55) => list.map((d, i) => P(d, Array.isArray(col) ? col[i] : col, sw, "a-fill", `pathLength="1" style="animation-delay:${(i * gap).toFixed(2)}s"`)).join("");
+const PAGE = (ICONS.doc || {}).body || "";
+const spinnerDraw = sw => `<circle cx="8" cy="8" r="5.75" stroke="${INK}" opacity="0.16" stroke-width="${sw}"/>${P("M8 2.25A5.75 5.75 0 0 1 13.75 8", ACC, sw, "a-spin")}`;
+const agentDraw = sw => `<g class="a-orbit">${P(A.ink, INK, sw)}<path class="a-twinkle" d="${A.magic}" fill="var(--magic)"/></g>${P(A.caret, ACC, sw)}`;
+
+// Loading: no known end. One per thing Key actually makes you wait for.
+const LOADING = [
+  ["Looking up details", "Crossref, OpenAlex and Semantic Scholar answer; the fields fill in.", sw => {
+    const lines = ["M5.5 4.5H13.5", "M5.5 8H11.5", "M5.5 11.5H9.5"];
+    return lines.map(d => P(d, INK, sw, "", 'opacity="0.16"')).join("") + seq(lines, INK, sw) + P("M2.75 3V6", ACC, sw, "a-hop"); }],
+  ["Finding references", "Each reference in a paper is looked up in turn.", sw =>
+    P("M5.5 3H3.25V13H5.5M10.5 3H12.75V13H10.5", INK, sw) + P("M8 5.5V10.5", ACC, sw, "a-tick")],
+  ["Searching", "A database search is out on the web.", sw =>
+    P("M2.5 4.5H13.5M2.5 8.5H13.5M2.5 12.5H9.5", INK, sw, "", 'opacity="0.18"') +
+    `<g class="a-roam"><circle cx="7" cy="7" r="3.5" fill="var(--window)" stroke="${INK}" stroke-width="${sw}"/>${P("M9.6 9.6L12.25 12.25", ACC, sw)}</g>`],
+  ["Reading the text", "Text is taken from a PDF or a scan.", sw =>
+    P(PAGE, INK, sw) + P("M6 7H10M6 9.5H10M6 12H8.5", INK, sw, "", 'opacity="0.25"') + P("M5 0H11", ACC, sw, "a-scan")],
+  ["Indexing", "Passages are linked by meaning, for search.", sw =>
+    P("M8 3.5h.01M3.5 12h.01M12.5 12h.01", INK, sw * 1.6) + seq(["M7.1 5.3L4.4 10.3", "M5.5 12H10.5", "M11.6 10.3L8.9 5.3"], ACC, sw, 0.5)],
+  ["Importing", "A Zotero or EndNote library arrives, spine by spine.", sw =>
+    seq(["M3 2.5V13.5", "M6.75 2.5V13.5", "M10.25 4.25L13.25 13.5"], [ACC, INK, INK], sw, 0.5)],
+  ["Syncing", "Changes travel to and from Zotero.", sw => `<g class="a-cycle">${P((ICONS.sync || {}).ink, INK, sw)}</g>${P("M8 6.5V9.5", ACC, sw, "a-blink")}`],
+  ["Screening", "A review's abstracts are kept or set aside, one by one.", sw =>
+    P("M7.5 4H13.5M7.5 8H13.5M7.5 12H11.5", INK, sw, "", 'opacity="0.3"') +
+    seq(["M2.5 4L3.75 5.25L5.75 2.75", "M2.75 8H5.5", "M2.5 12L3.75 13.25L5.75 10.75"], [ACC, INK, ACC], sw)],
+  ["Writing", "The assistant is composing. Dots arrive, the caret waits.", sw =>
+    [3, 6.25, 9.5].map((x, i) => P(`M${x} 11.5h.01`, INK, sw * 1.25, "a-dot", `style="animation-delay:${i * 0.16}s"`)).join("") + P("M12.75 3.5V12.5", ACC, sw, "a-blink")],
+  ["Agent at work", "The agent icon itself: the spark travels its orbit while a task runs.", agentDraw],
+  ["Opening", "The app or a workspace starts: the chevron draws beside the caret.", sw =>
+    P("M4.25 3V13", ACC, sw, "a-blink") + P("M11.75 3.5L7.25 8L11.75 12.5", INK, sw, "a-draw", 'pathLength="1"')],
+  ["Anything else", "The plain spinner, when a wait has no story of its own.", spinnerDraw]
+];
+const loadingPanel = t => `<div class="panel t-${t}"><div class="anims">${LOADING.map(([name, use, draw]) =>
+  `<div class="anim"><div class="row">${[40, 24, 16].map(s => svg(s, draw(strokeFor(s).toFixed(2)))).join("")}</div><b>${name}</b><small>${use}</small></div>`).join("")}</div></div>`;
+
+// Progress: a known end. p runs 0 to 1. Each returns [demo, caption].
+const num = n => Math.round(n).toLocaleString("en-US");
+const ringAt = (s, p) => { const sw = strokeFor(s).toFixed(2);
+  return svg(s, `<circle cx="8" cy="8" r="5.75" stroke="${INK}" opacity="0.14" stroke-width="${sw}"/><circle cx="8" cy="8" r="5.75" pathLength="1" stroke-dasharray="${p} 1" transform="rotate(-90 8 8)" stroke="${ACC}" stroke-width="${sw}"/>` +
+    (p >= 1 ? P("M5.4 8.2L7.2 10L10.6 6.2", ACC, sw) : P("M8 5.5V10.5", ACC, sw, "a-blink"))); };
+const barAt = p => { const x = (3 + 194 * p).toFixed(1);
+  return `<div class="bar">${svg(16, `${P("M3 8H197", INK, 3, "", 'opacity="0.14"')}${P(`M3 8H${x}`, ACC, 3)}${p < 1 ? P(`M${x} 2.5V13.5`, ACC, 2, "a-blink") : ""}`, "0 0 200 16", "100%").replace("<svg", '<svg preserveAspectRatio="none"')}</div>`; };
+const pageAt = (s, p) => { const sw = strokeFor(s).toFixed(2), c = "c" + (++uid);
+  return svg(s, `<clipPath id="${c}"><rect x="0" y="${(14.25 - 12.5 * p).toFixed(2)}" width="16" height="16"/></clipPath><path d="${PAGE}" fill="${ACC}" opacity="${p >= 1 ? 1 : 0.45}" clip-path="url(#${c})"/>${P(PAGE, p >= 1 ? ACC : INK, sw)}`); };
+const PDF_STAGES = [["unlock", "Checking open-access copies"], ["institution", "Asking the publisher"], ["download", "Downloading the file"], ["doc", "Reading the text"]];
+const FIELDS = ["Title", "Authors", "Journal", "Year", "DOI"];
+const PROGRESS = [
+  ["Find PDF", p => { const n = PDF_STAGES.length, at = Math.min(n, Math.floor(p * n + 1e-6));
+    return [`<div class="stages">${PDF_STAGES.map(([icon], i) => `${i ? `<i class="${i <= at ? "done" : ""}"></i>` : ""}<span class="${i < at ? "done" : i === at ? "now" : "todo"}">${glyph(icon, { size: 20, state: i < at ? "selected" : "rest", accent: i === at })}</span>`).join("")}</div>`,
+      at >= n ? "PDF attached" : PDF_STAGES[at][1]]; }],
+  ["Update details", p => { const n = FIELDS.length, at = Math.min(n, Math.floor(p * n + 1e-6));
+    return [`<div class="chips">${FIELDS.map((f, i) => `<span class="${i < at ? "done" : i === at ? "now" : "todo"}">${svg(12, i < at ? P("M3.5 8.5L6.5 11.5L12.5 4.5", ACC, 2) : i === at ? P("M8 2.5V13.5", ACC, 2, "a-blink") : P("M5 8H11", INK, 2, "", 'opacity="0.3"'))}${f}</span>`).join("")}</div>`,
+      at >= n ? "Details up to date" : `${at} of ${n} fields checked`]; }],
+  ["References", p => [`${glyph("cite", { size: 16 })}${barAt(p)}`, p >= 1 ? "38 references found" : `${num(p * 38)} of 38 looked up`]],
+  ["Import", p => { const n = 30, at = Math.floor(p * n + 1e-6);
+    return [`<div class="bar">${svg(16, Array.from({ length: n }, (_, i) => { const x = 3 + i * 6.7, lean = i % 7 === 5;
+      const d = lean ? `M${x - 1} 4L${x + 1.25} 13.5` : `M${x} 2.5V13.5`;
+      return i < at ? P(d, i % 7 ? INK : ACC, 2) : i === at && p < 1 ? P(`M${x} 2.5V13.5`, ACC, 2, "a-blink") : P(d, INK, 2, "", 'opacity="0.13"'); }).join(""), "0 0 200 16", "100%")}</div>`,
+      p >= 1 ? "1,284 sources imported" : `${num(p * 1284)} of 1,284 sources`]; }],
+  ["Indexing", p => { const cols = 32, rows = 3, on = Math.floor(p * cols * rows + 1e-6);
+    return [`<div class="bar">${svg(16, Array.from({ length: cols * rows }, (_, k) => { const c = Math.floor(k / rows), r = k % rows;
+      return `<circle cx="${(4 + c * 6.2).toFixed(1)}" cy="${3 + r * 5}" r="1.15" fill="${k < on ? ACC : INK}" ${k < on ? "" : 'opacity="0.15"'}/>`; }).join(""), "0 0 200 16", "100%")}</div>`,
+      p >= 1 ? "Library indexed" : `${num(p * 100)}% of passages`]; }],
+  ["Download", p => [`${pageAt(24, p)}${pageAt(16, p)}${ringAt(24, p)}${ringAt(16, p)}`, p >= 1 ? "3.4 MB saved" : `${(3.4 * p).toFixed(1)} of 3.4 MB`]],
+  ["Agent plan", p => { const n = 6, at = Math.min(n, Math.floor(p * n + 1e-6));
+    return [svg(16, Array.from({ length: n }, (_, i) => { const x = 3 + i * 16;
+      return i < at ? P(`M${x} 8H${x + 9}`, ACC, 2.5) : i === at ? P(`M${x + 4.5} 3V13`, ACC, 2, "a-blink") : P(`M${x} 8H${x + 9}`, INK, 2.5, "", 'opacity="0.16"'); }).join(""), "0 0 100 16", 100),
+      at >= n ? "All steps done" : `Step ${at + 1} of ${n}`]; }]
+];
+const progressPanel = t => `<div class="panel t-${t}"><div class="prog">${PROGRESS.map(([name, draw]) => { const [demo, cap] = draw(S.p / 100);
+  return `<div class="prow"><b>${name}</b><div class="demo">${demo}</div><span class="cap">${cap}</span></div>`; }).join("")}</div></div>`;
+
+// Actions: played once, when the person does something. Click one to play it again.
+const g = n => ICONS[n] || {};
+const ACTIONS = [
+  ["Saved from the browser", "The extension sends a page; it lands in the inbox.", sw =>
+    `<path class="b-flash" d="${g("inbox").body}" fill="${ACC}"/><g class="b-land">${P(g("inbox").ink, INK, sw)}</g>${P("M8 0.5V4.5", ACC, sw, "b-drop")}`],
+  ["Citation inserted", "The brackets close around the caret.", sw =>
+    P("M5.5 3H3.25V13H5.5", INK, sw, "b-inl") + P("M10.5 3H12.75V13H10.5", INK, sw, "b-inr") + P("M8 5.5V10.5", ACC, sw, "b-grow")],
+  ["Highlighted", "The pen moves and leaves its line.", sw =>
+    `<g class="b-slide">${P(g("highlight").ink, INK, sw)}</g>${P("M2.75 14.25H13.25", ACC, sw, "b-draw", 'pathLength="1"')}`],
+  ["Copied", "The copy lifts off; a check takes the caret's place.", sw => { const [front, back] = sub(g("copy").ink);
+    return P(back, INK, sw) + `<g class="b-lift">${P(front, INK, sw)}</g>` + P("M7.4 9.6L8.9 11.1L11.6 8", ACC, sw, "b-draw", 'pathLength="1" style="animation-delay:.3s"'); }],
+  ["Starred", "The star pops and stays filled.", sw =>
+    `<g class="b-pop">${P(g("star").ink, INK, sw)}<path class="b-fillin" d="${g("star").body}" fill="${ACC}" stroke="${ACC}" stroke-width="${sw}"/></g>`],
+  ["Added to a collection", "The source drops into the folder.", sw =>
+    `<path class="b-flash" d="${g("folder").body}" fill="${ACC}"/><g class="b-land">${P(g("folder").ink, INK, sw)}</g>${P("M8 1V5", ACC, sw, "b-drop")}`],
+  ["PDF found", "The lock opens: an open copy was found and attached.", sw => { const [body, shackle] = sub(g("lock").ink);
+    return `<path class="b-fillin" d="${g("lock").body}" fill="${ACC}" opacity="0.22"/>` + P(body, INK, sw) + P(shackle, INK, sw, "b-shackle") + P(g("lock").caret, ACC, sw); }],
+  ["Synced", "One turn of the arrows, then a check.", sw =>
+    `<g class="b-turn">${P(g("sync").ink, INK, sw)}</g>` + P("M6.4 8.1L7.6 9.3L9.7 6.9", ACC, sw, "b-draw", 'pathLength="1" style="animation-delay:.7s"')],
+  ["Deleted", "The lid tips up and settles.", sw => { const [bar, handle, can] = sub(g("trash").ink);
+    return `<g class="b-lid">${P(bar + handle, INK, sw)}</g>` + P(can, INK, sw) + P(g("trash").caret, ACC, sw); }],
+  ["Agent finished", "A last lap, and the spark flares.", sw =>
+    `<g class="b-turn" style="transform-origin:7.25px 8.75px">${P(A.ink, INK, sw)}<path class="b-flare" d="${A.magic}" fill="var(--magic)"/></g>${P(A.caret, ACC, sw)}`]
+];
+const actionTile = i => { const [name, use, draw] = ACTIONS[i];
+  return `<div class="row">${[40, 16].map(s => svg(s, draw(strokeFor(s).toFixed(2)))).join("")}</div><b>${name}</b><small>${use}</small>`; };
+const actionsPanel = t => `<div class="panel t-${t}"><div class="anims acts">${ACTIONS.map((_, i) => `<button class="anim act" data-act="${i}">${actionTile(i)}</button>`).join("")}</div></div>`;
+
+function app(t) {
+  const row = (icon, text, extra = "", cls = "") => `<div class="rowi ${cls}">${glyph(icon, cls.includes("on") ? { state: "selected" } : {})}<span>${text}</span>${extra}</div>`;
+  const ib = n => `<span class="ib">${glyph(n)}</span>`, sp = spinnerDraw, ag = agentDraw;
+  const mini = draw => svg(16, draw(strokeFor(16).toFixed(2)));
+  return `<div class="panel app t-${t}">
+    <div class="side"><h5>Library</h5>
+      ${row("books", "All sources", "<em>1,284</em>", "on")}${row("inbox", "Inbox", "<em>12</em>")}${row("note", "Notes")}${row("highlight", "Highlights")}${row("star", "Starred")}${row("clock", "Recent")}
+      <h5>Collections</h5>${row("folder", "Thesis")}${row("doc", "Chapter 2 draft", "", "child")}${row("database", "Methods review", "", "child")}${row("folder", "Reading group")}${row("tag", "To cite")}</div>
+    <div class="work"><div class="tbar">${ib("sidebar")}<span class="field">${glyph("search", { size: 14 })}Search the library</span>${ib("filter")}${ib("sort")}${ib("plus")}${ib("wand")}${ib("sparkle")}${ib("gear")}</div>
+      <div class="body">
+        <div class="item">${glyph("filePdf")}<span>Attention and working memory in reading</span><em>${glyph("bookmark")}${glyph("more")}</em></div>
+        <div class="item">${glyph("filePdf")}<span>A systematic review of retrieval practice</span><em>${ringAt(16, 0.62)} 62%</em></div>
+        <div class="item">${glyph("globe")}<span>Open peer review: a field guide</span><em>${mini(sp)} Fetching</em></div>
+        <div class="item">${glyph("book")}<span>The craft of research, 4th edition</span><em>${glyph("lock")}${glyph("more")}</em></div>
+        <div class="item">${glyph("note")}<span>Notes on spaced repetition</span><em>${glyph("link")}${glyph("more")}</em></div>
+      </div>
+      <div class="status">${mini(ag)}<span>Agent is screening 48 abstracts</span><span class="sp">${glyph("sync", { size: 14 })}Synced ${glyph("check", { size: 14 })}</span></div></div></div>`;
+}
+
+function seg(id, options, key) {
+  const el = document.getElementById(id);
+  el.innerHTML = options.map(([v, label]) => `<button aria-pressed="${S[key] === v}" data-v="${v}">${label}</button>`).join("");
+  el.onclick = e => { const b = e.target.closest("button"); if (b) { S[key] = b.dataset.v; render(); } };
+}
+function setHTML() {
+  const q = S.q.trim().toLowerCase(), hit = n => !q || n.toLowerCase().includes(q) || (ICONS[n].label || "").toLowerCase().includes(q);
+  const groups = GROUPS.map(([name, list]) => [name, list.filter(hit)]).filter(g => g[1].length);
+  return groups.length ? groups.map(([name, list]) => `<h4>${name}<span>${list.length}</span></h4><div class="set">${list.map(n =>
+    `<button class="tile" data-icon="${n}" aria-pressed="${S.icon === n}" title="${ICONS[n].label || n}">${glyph(n, { size: 28, grid: S.grid === "on" })}<span class="pair">${glyph(n)}${glyph(n, { state: "selected" })}</span><small>${n}</small></button>`).join("")}</div>`).join("")
+    : `<div class="none">No icon matches "${S.q.replace(/[<&]/g, "")}".</div>`;
+}
+function inspectHTML() {
+  const n = ICONS[S.icon] ? S.icon : Object.keys(ICONS)[0], g = ICONS[n] || {};
+  const states = t => `<div class="panel t-${t}"><div class="states">
+    ${[[12, "rest"], [16, "rest"], [20, "rest"], [28, "rest"]].map(([s]) => `<figure>${glyph(n, { size: s })}<figcaption>${s}</figcaption></figure>`).join("")}
+    <figure class="dim">${glyph(n, { accent: false })}<figcaption>one colour</figcaption></figure>
+    <figure>${glyph(n, { state: "selected" })}<figcaption>selected</figcaption></figure><figure>${glyph(n, { state: "selected", size: 28 })}<figcaption>selected 28</figcaption></figure></div></div>`;
+  return `<div class="hero">${glyph(n, { size: 112, grid: true })}<b>${g.label || n}</b><code>${n}</code></div>${states("light")}${states("dark")}`;
+}
+function render() {
+  document.body.className = "t-" + S.theme;
+  seg("weight", [["light", "Light"], ["regular", "Regular"], ["bold", "Bold"]], "weight");
+  seg("accent", [["ink", "Ink"], ["teal", "Teal"]], "accent"); seg("grid", [["off", "Clean"], ["on", "Grid"]], "grid");
+  seg("theme", [["light", "Pearl"], ["dark", "Graphite"]], "theme");
+  document.getElementById("findicon").innerHTML = glyph("search", { size: 14, accent: false });
+  const total = Object.keys(ICONS).length;
+  document.getElementById("stage").innerHTML = `
+    <div class="intro"><div class="logos">${logo("light")}${logo("dark")}</div>
+      <div><h2>The Key icon set</h2>
+        <p>${total} icons cut from Caret K. Closed outlines in the logo's round stroke; one stroke in each plays the caret and is the only place teal appears. The selected version is filled. The agent's spark is the single exception to the two-colour rule.</p></div></div>
+
+    <section><h3>Every icon</h3><p>Click one to inspect it. Each tile shows it at 28 points, then at 16 at rest and selected.</p>
+      <div class="inspect" id="inspect">${inspectHTML()}</div><div id="set">${setHTML()}</div></section>
+
+    <section><h3>Waiting</h3><p>For work with no known end. Each one shows the thing Key is doing, so a wait in the library never looks like a wait on a web page.</p>
+      <div class="duo">${loadingPanel("light")}${loadingPanel("dark")}</div></section>
+
+    <section><h3>Progress</h3><p>For work with a known end, drawn from what is being counted: stages, fields, references, sources, passages. Drag to try any value.</p>
+      <div class="control"><button class="btn" id="play">Play</button><input id="p" type="range" min="0" max="100" value="${S.p}" aria-label="Progress"></div>
+      <div class="duo" id="progress">${progressPanel("light")}${progressPanel("dark")}</div></section>
+
+    <section><h3>Actions</h3><p>Played once, as the answer to something you did. Click one to see it again.</p>
+      <div class="control"><button class="btn" id="replay">Play all</button></div>
+      <div class="duo" id="actions">${actionsPanel("light")}${actionsPanel("dark")}</div></section>
+
+    <section><h3>In the app</h3><p>Rows, toolbar and status bar at 16 points, with a loading and a progress state in place.</p>
+      <div class="duo">${app("light")}${app("dark")}</div></section>`;
+}
+const stage = document.getElementById("stage");
+stage.addEventListener("click", e => {
+  const t = e.target.closest("[data-icon]");
+  if (t) { S.icon = t.dataset.icon; document.getElementById("inspect").innerHTML = inspectHTML();
+    stage.querySelectorAll(".tile").forEach(b => b.setAttribute("aria-pressed", b.dataset.icon === S.icon)); }
+  if (e.target.id === "play") play();
+  if (e.target.id === "replay") document.getElementById("actions").innerHTML = actionsPanel("light") + actionsPanel("dark");
+  const act = e.target.closest("[data-act]"); if (act) act.innerHTML = actionTile(+act.dataset.act);
+});
+stage.addEventListener("input", e => { if (e.target.id === "p") { S.p = +e.target.value; document.getElementById("progress").innerHTML = progressPanel("light") + progressPanel("dark"); } });
+document.getElementById("q").addEventListener("input", e => { S.q = e.target.value; document.getElementById("set").innerHTML = setHTML(); });
+// #freeze=1.2 holds every animation at that many seconds, for stills.
+if (S.freeze) document.head.insertAdjacentHTML("beforeend", `<style>*, *::before { animation-delay: -${+S.freeze}s !important; animation-play-state: paused !important; }</style>`);
+let raf = 0;
+function play() {
+  cancelAnimationFrame(raf); const t0 = performance.now(), slider = document.getElementById("p");
+  const step = t => { const k = Math.min(1, (t - t0) / 4200); S.p = 100 * (1 - Math.pow(1 - k, 2.2)); slider.value = S.p;
+    document.getElementById("progress").innerHTML = progressPanel("light") + progressPanel("dark"); if (k < 1) raf = requestAnimationFrame(step); };
+  raf = requestAnimationFrame(step);
+}
+addEventListener("keydown", e => {
+  if (e.metaKey || e.ctrlKey || e.altKey || e.target.matches("input")) { if (e.key === "Escape") e.target.blur(); return; }
+  const cycle = (list, v) => list[(list.indexOf(v) + 1) % list.length];
+  if (e.key === "/") { e.preventDefault(); document.getElementById("q").focus(); return; }
+  if (e.key === "w") S.weight = cycle(Object.keys(WEIGHTS), S.weight);
+  else if (e.key === "a") S.accent = cycle(["ink", "teal"], S.accent);
+  else if (e.key === "g") S.grid = cycle(["off", "on"], S.grid);
+  else if (e.key === "d") S.theme = cycle(["light", "dark"], S.theme);
+  else return;
+  render();
+});
+render();
+</script>
+</body>
+</html>
