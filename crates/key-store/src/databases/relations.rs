@@ -137,6 +137,7 @@ pub(super) fn fill_lookups(
     schema: &Schema,
     rows: &mut [SnapshotRow],
 ) -> Result<()> {
+    fill_plugin_fields(db, schema, rows)?;
     let columns: Vec<_> = schema
         .columns
         .iter()
@@ -315,6 +316,54 @@ pub(super) fn fill_lookups(
             };
             if let Some(value) = value {
                 row.cells.insert(col.id.clone(), value.clone());
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Plugin field columns: each row's subject's value of the named plugin field, read for all
+/// rows in one query per column. Kept while the plugin is off (dormant); gone once deleted.
+fn fill_plugin_fields(db: &Connection, schema: &Schema, rows: &mut [SnapshotRow]) -> Result<()> {
+    let columns: Vec<(&Column, crate::plugin_data::PluginId, String)> = schema
+        .columns
+        .iter()
+        .filter(|c| c.kind == "pluginField")
+        .filter_map(|c| {
+            let (plugin, field) = crate::plugin_data::query::split_key(c.config.get("key")?.as_str()?)?;
+            Some((c, plugin, field))
+        })
+        .collect();
+    if columns.is_empty() {
+        return Ok(());
+    }
+    let ids: Vec<&str> = rows.iter().filter_map(|r| r.subject.as_ref()).map(|s| s.id.as_str()).collect();
+    if ids.is_empty() {
+        return Ok(());
+    }
+    let ids = serde_json::to_string(&ids).map_err(e)?;
+    let mut statement = db
+        .prepare_cached(
+            "SELECT pf.item_id, pf.data FROM plugin_fields pf JOIN plugin_data_plugins p ON p.plugin_id = pf.plugin_id AND p.state != 'deleted'
+             WHERE pf.plugin_id = ?1 AND pf.field = ?2 AND pf.item_id IN (SELECT value FROM json_each(?3))",
+        )
+        .map_err(e)?;
+    for (column, plugin, field) in columns {
+        let mut values = std::collections::HashMap::new();
+        let mut query = statement.query(rusqlite::params![plugin.as_str(), field, ids]).map_err(e)?;
+        while let Some(row) = query.next().map_err(e)? {
+            let item: String = row.get(0).map_err(e)?;
+            let data: String = row.get(1).map_err(e)?;
+            values.insert(item, serde_json::from_str::<Json>(&data).map_err(e)?);
+        }
+        for row in rows.iter_mut() {
+            match row.subject.as_ref().and_then(|s| values.get(&s.id)) {
+                Some(value) => {
+                    row.cells.insert(column.id.clone(), value.clone());
+                }
+                None => {
+                    row.cells.remove(&column.id);
+                }
             }
         }
     }

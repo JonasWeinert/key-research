@@ -37,3 +37,5 @@ mod link_tests;
 mod person_tests;
 #[cfg(test)]
 mod plugin_column_tests;
+#[cfg(test)]
+mod plugin_field_tests;

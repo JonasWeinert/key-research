@@ -634,7 +634,54 @@ pub fn column_type(kind: &str) -> Option<&'static dyn ColumnType> {
         "rollup" => Some(&Rollup),
         "personCell" => Some(&super::person_cells::PersonCell),
         "plugin" => Some(&PluginValue),
+        "pluginField" => Some(&PluginField),
         _ => None,
+    }
+}
+
+/// Column types whose cells are read from the row's subject when the rows are loaded, never
+/// stored: a lookup of one of its fields, or a plugin's queryable field on it.
+pub fn subject_derived(kind: &str) -> bool {
+    matches!(kind, "lookup" | "pluginField")
+}
+
+/// A plugin's queryable field on the row's subject (`plugin_fields`, plugins.md §2.8), config
+/// `{key: "<plugin id>#<field>"}`. Read-only here: the plugin writes the field. Numbers and
+/// checkboxes sort as such, lists by their text; filters work on the value as for a lookup.
+struct PluginField;
+impl ColumnType for PluginField {
+    fn editable(&self) -> bool {
+        false
+    }
+    fn convert(&self, _: &Json, _: &str, _: &Json) -> Option<Json> {
+        None
+    }
+    fn valid(&self, _: &Json, _: &Json) -> bool {
+        true
+    }
+    fn sort_key(&self, value: &Json, config: &Json) -> SortKey {
+        match value {
+            Json::Array(items) if !items.is_empty() => SortKey::Text(self.text(value, config).to_lowercase()),
+            Json::Object(_) => SortKey::Text(value.to_string().to_lowercase()),
+            _ => basic_key(value),
+        }
+    }
+    fn text(&self, value: &Json, _: &Json) -> String {
+        match value {
+            Json::Null => String::new(),
+            Json::String(s) => s.clone(),
+            Json::Array(items) => items.iter().map(|v| v.as_str().map(str::to_string).unwrap_or_else(|| v.to_string())).collect::<Vec<_>>().join(", "),
+            v => v.to_string(),
+        }
+    }
+    fn group(&self, value: &Json, config: &Json) -> Json {
+        match value {
+            Json::Array(_) | Json::Object(_) => Json::String(self.text(value, config)),
+            v => v.clone(),
+        }
+    }
+    fn operators(&self) -> &'static [&'static str] {
+        &["is", "isNot", "empty", "notEmpty", "contains", "greater", "less"]
     }
 }
 

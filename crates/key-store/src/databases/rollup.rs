@@ -408,7 +408,7 @@ impl super::Store {
             let plan = super::RowFormulaPlan::new(schema);
             let needs_subjects = fields.iter().flatten().any(|field| {
                 schema.columns.iter().any(|column| {
-                    column.id == *field && matches!(column.kind.as_str(), "lookup" | "formula") && !plan.reads_rollup(&column.id)
+                    column.id == *field && (super::subject_derived(&column.kind) || column.kind == "formula") && !plan.reads_rollup(&column.id)
                 })
             });
             let subjects = if needs_subjects {
