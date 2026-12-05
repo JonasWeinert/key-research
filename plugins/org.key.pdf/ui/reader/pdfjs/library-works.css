@@ -17,9 +17,9 @@
   align-items: center;
   gap: 4px;
   height: 20px;
-  padding: 0 7px;
+  padding: 0 8px;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--kx-radius-sm, 6px); /* ui-standards: allow a button named -row, not a row */
   background: transparent;
   color: var(--key-ui-muted);
   font: inherit;
@@ -53,7 +53,7 @@
   font-style: normal;
 }
 .key-work-add-anyway {
-  padding-inline: 5px;
+  padding-inline: 4px;
 }
 .key-work-add svg {
   width: 11px;

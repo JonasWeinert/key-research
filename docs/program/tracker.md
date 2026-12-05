@@ -1819,7 +1819,7 @@ Un-parked 2026-12-04. Most of the plan was already on main; this branch checked 
 
 How values were snapped: font sizes to the nearest `--kx-font-size-*` (half pixels and 14px down, 14px headings up to title3, 24px titles to title1); radii to the nearest `--kx-radius-*`, and capsules (radius half the height) to `--kx-radius-pill`; spacing 3→4, 5→4, 7→6, 9/10→8, 14→12, 18→16, 22→20, 34→32; heights 21→22, 39→40. The specimen baselines are not in the gate, so none were recaptured.
 
-Left in `--all` (other owners): `plugins/org.key.office/ui` 712, `plugins/org.key.pdf/ui` 472, and 3 in the shell (fixed in 27c72eaf: `note-editing.css` 16 and 26, `reference-library.css` 353).
+Left in `--all` (other owners): `plugins/org.key.office/ui` 712, `plugins/org.key.pdf/ui` 472 (both 0 after WP5b), and 3 in the shell (fixed in 27c72eaf: `note-editing.css` 16 and 26, `reference-library.css` 353).
 
 ## WP4 database and search plugin fields
 
@@ -1873,3 +1873,17 @@ Left in `--all` (other owners): `plugins/org.key.office/ui` 712, `plugins/org.ke
 | `review-library-link`: ⇧⌘Z after undoing a review link change from the library did nothing. The review's own part of the step wrote database rows that were journaled and dropped the redo stack. `key_store::unjournaled` keeps a step's own writes out of the journal; test `journal::tests::writes_made_while_stepping_an_entry_keep_the_redo_stack` | done (4dc903f8) |
 | `review`: at full text, a decision key pressed while the next record loaded decided that record unseen (the panel still showed the last one, with its reasons). `decide` now ignores it until the record shown is the current one; the smoke waits for each record to load | done (a45a92f7, a39bf93a) |
 | The classic full panels for extraction tools, RoB assessors, synthesis and outcomes show their empty states in the specimen: the recorded engine answers (`specimen/engine.json`) come from a review with no included studies. Recording a fuller seed would show them filled | note |
+
+## WP5b ui-standards (`wave/wp5b-css`)
+
+`check:ui-standards --all` in the Office and PDF plugin packages, which joined the scan when their UI moved into `plugins/`.
+
+| Package | Before | After | Commits |
+|---|---|---|---|
+| `plugins/org.key.office/ui` | 712 | 0 | ce6913f5, a67e33e8, cbef207c |
+| `plugins/org.key.pdf/ui` | 472 | 0 | e82d336a |
+
+- Chrome: raw font sizes and radii now use `--kx-font-size-*` and `--kx-radius-*`. The reader's files keep the old value as a fallback, because the reader also runs in its own window. Off-grid spacing is snapped to the 4px grid and odd heights to even ones. One button that looked disabled now uses `--kx-text-2`. The citation modal's title was sized by the window and now uses `--kx-font-size-title1`.
+- Not re-themed. These are marked `ui-standards: allow` with a reason (CLAUDE.md rule 3): document type samples in galleries and dialogs (style, theme, font, bullet, symbol and list previews, the drop cap, the reference card), marks drawn on the PDF page (highlights, search and link overlays, passage flash, margin markers, host marks), the DOCX canvas's search hits, and the offsets that centre the canvas handles.
+- Rounded rows kept on purpose, each marked allow with a reason: source-list panes, inset listboxes in sheets, the selection-menu popover, and three buttons whose class ends in `-item` or `-row`.
+- Checks: the DOCX dev harness sweep before and after (backstage, ribbon, dialogs, panes; 276 shots each). No new layout or fail rows; the image changes are the snapped values only. The ribbon body keeps its height. DOCX page and PPTX slide pixels are identical before and after. The golden specimens `pdf-toolbar` and `document-off` match, so nothing was recaptured. `test:ui-standards` passes.

@@ -12,7 +12,7 @@
   overflow: hidden;
   background: var(--kx-bg);
   color: var(--kx-text);
-  font: 13px/1.35 var(--kx-font);
+  font: var(--kx-font-size-body)/1.35 var(--kx-font);
   -webkit-font-smoothing: antialiased;
 }
 .kdx-editor-loading,

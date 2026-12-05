@@ -51,7 +51,7 @@
 }
 .kdx-scroll::-webkit-scrollbar-thumb {
   border: 3px solid transparent;
-  border-radius: 999px;
+  border-radius: var(--kx-radius-pill);
   background: var(--kx-line-strong);
   background-clip: content-box;
 }
@@ -124,7 +124,7 @@
 .kdx-hit {
   background: color-mix(in srgb, var(--kx-amber) 40%, transparent);
   mix-blend-mode: multiply;
-  border-radius: 1px;
+  border-radius: 1px; /* ui-standards: allow document content: a search hit marked on the page */
 }
 .kdx-hit.kdx-hit-current {
   background: color-mix(in srgb, var(--kx-amber) 70%, transparent);
@@ -175,7 +175,7 @@
   position: absolute;
   width: 9px;
   height: 9px;
-  margin: -4.5px 0 0 -4.5px;
+  margin: -4.5px 0 0 -4.5px; /* ui-standards: allow centres the handle on its point */
   border-radius: 50%;
   background: var(--kx-bg-raised);
   box-shadow: 0 0 0 1px var(--kx-accent), var(--kx-shadow-sm);
@@ -193,7 +193,7 @@
   top: -22px;
   width: 11px;
   height: 11px;
-  margin: -5.5px 0 0 -5.5px;
+  margin: -5.5px 0 0 -5.5px; /* ui-standards: allow centres the handle on its point */
   background: var(--kx-accent);
   box-shadow: 0 0 0 1.5px var(--kx-bg-raised), var(--kx-shadow-sm);
 }
@@ -203,7 +203,7 @@
   width: 8px;
   height: 8px;
   margin: -4px 0 0 -4px;
-  border-radius: 1.5px;
+  border-radius: var(--kx-radius-hair);
   transform: rotate(45deg);
   background: var(--kx-amber);
   box-shadow: 0 0 0 1px var(--kx-bg-raised), var(--kx-shadow-sm);
@@ -237,10 +237,10 @@
 .kdx-crop-ne { right: 0; top: 0; border-right: 3px solid var(--kdx-ink); border-top: 3px solid var(--kdx-ink); }
 .kdx-crop-se { right: 0; bottom: 0; border-right: 3px solid var(--kdx-ink); border-bottom: 3px solid var(--kdx-ink); }
 .kdx-crop-sw { left: 0; bottom: 0; border-left: 3px solid var(--kdx-ink); border-bottom: 3px solid var(--kdx-ink); }
-.kdx-crop-n, .kdx-crop-s { left: 50%; width: 14px; height: 3px; margin-left: -7px; }
+.kdx-crop-n, .kdx-crop-s { left: 50%; width: 14px; height: 3px; margin-left: -7px; } /* ui-standards: allow centres the handle on its point */
 .kdx-crop-n { top: 0; }
 .kdx-crop-s { bottom: 0; }
-.kdx-crop-e, .kdx-crop-w { top: 50%; width: 3px; height: 14px; margin-top: -7px; }
+.kdx-crop-e, .kdx-crop-w { top: 50%; width: 3px; height: 14px; margin-top: -7px; } /* ui-standards: allow centres the handle on its point */
 .kdx-crop-e { right: 0; }
 .kdx-crop-w { left: 0; }
 .kdx-table-move,
@@ -248,7 +248,7 @@
   position: absolute;
   width: 11px;
   height: 11px;
-  border-radius: 2px;
+  border-radius: var(--kx-radius-hair);
   background: var(--kx-bg-raised);
   box-shadow: 0 0 0 1px var(--kx-line-strong), var(--kx-shadow-sm);
 }
@@ -340,12 +340,12 @@
   top: 0;
   z-index: 5;
   max-width: 360px;
-  padding: 6px 9px;
-  border-radius: 8px;
+  padding: 6px 8px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-bg-raised);
   color: var(--kx-text);
   box-shadow: var(--kx-shadow-pop);
-  font: 12px/1.35 var(--kx-font);
+  font: var(--kx-font-size-small)/1.35 var(--kx-font);
   pointer-events: none;
   animation: kdx-pop 120ms var(--kx-ease);
 }
@@ -366,7 +366,7 @@
 .kdx-tooltip-hint {
   margin-top: 2px;
   color: var(--kx-text-2);
-  font-size: 11px;
+  font-size: var(--kx-font-size-caption);
 }
 @keyframes kdx-pop {
   /* Opacity only: a moving or scaling popover over the page tiles can leave tile pixels drawn over it (macOS compositing). */

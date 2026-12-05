@@ -12,12 +12,12 @@
   width: min(320px, 100%);
   min-height: 72px;
   box-sizing: border-box;
-  padding: 10px 12px;
-  border-radius: 3px;
+  padding: 8px 12px;
+  border-radius: var(--kx-radius-xs);
   background: var(--kdxb-refs-paper);
   color: var(--kdxb-refs-ink);
   box-shadow: var(--kx-shadow-card);
-  font: 11px/17px var(--kx-font-serif);
+  font: 11px/17px var(--kx-font-serif); /* ui-standards: allow document content: a sample of document type at its own size */
 }
 .kdxb-refs-line {
   display: flex;
@@ -52,7 +52,7 @@
 .kdxb-refs-caption-sample {
   padding: 2px 0 0;
   color: var(--kx-text-2);
-  font-size: 12px;
+  font-size: 12px; /* ui-standards: allow document content: a sample of document type at its own size */
 }
 .kdxb-refs-styles-grid {
   max-height: 220px;
@@ -68,7 +68,7 @@
   height: 22px;
   padding: 0;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--kx-radius-sm);
   background: transparent;
   box-shadow: inset 0 0 0 0.5px var(--kx-line-strong);
 }
@@ -84,19 +84,19 @@
   min-width: 220px;
   margin-top: 4px;
   padding: 4px;
-  border-radius: 9px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-bg-raised);
   box-shadow: var(--kx-shadow-pop);
 }
 .kdxb-refs-menu > div button {
   display: block;
   width: 100%;
-  padding: 5px 10px;
+  padding: 4px 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm);
   background: transparent;
   color: var(--kx-text);
-  font: 13px var(--kx-font);
+  font: var(--kx-font-size-body) var(--kx-font);
   text-align: left;
   cursor: default;
 }

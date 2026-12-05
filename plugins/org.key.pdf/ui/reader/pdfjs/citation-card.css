@@ -8,13 +8,13 @@
   max-height: min(320px, calc(100vh - 24px));
   flex-direction: column;
   overflow: hidden;
-  border-radius: 12px;
+  border-radius: var(--kx-radius-lg, 12px);
   color: var(--key-text);
   background: rgb(var(--key-floating) / 94%);
   box-shadow: var(--key-elevation-3);
   -webkit-backdrop-filter: blur(24px) saturate(1.6);
   backdrop-filter: blur(24px) saturate(1.6);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small, 12px);
   line-height: 1.4;
   animation: pdfjs-cite-in 140ms cubic-bezier(.2, .8, .2, 1);
 }
@@ -37,7 +37,7 @@
   min-width: 0;
   overflow: hidden;
   color: var(--key-text-secondary);
-  font-size: 11px;
+  font-size: var(--kx-font-size-caption, 11px);
   font-variant-numeric: tabular-nums;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -51,7 +51,7 @@
   margin-left: auto;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm, 6px);
   background: transparent;
   color: var(--key-text-secondary);
 }
@@ -86,15 +86,15 @@
   display: flex;
   min-height: 0;
   flex-direction: column;
-  gap: 3px;
-  padding: 8px 12px 9px;
+  gap: 4px;
+  padding: 8px 12px 8px;
   overflow: auto;
 }
 .pdfjs-cite-copy h2 {
   display: -webkit-box;
   margin: 0;
   overflow: hidden;
-  font-size: 13px;
+  font-size: var(--kx-font-size-body, 13px);
   font-weight: 600;
   line-height: 1.32;
   letter-spacing: -0.005em;
@@ -105,16 +105,16 @@
   margin: 0;
   overflow: hidden;
   color: var(--key-text-secondary);
-  font-size: 11.5px;
+  font-size: var(--kx-font-size-small, 12px);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .pdfjs-cite-summary {
   display: -webkit-box;
-  margin: 3px 0 0;
+  margin: 4px 0 0;
   overflow: hidden;
   color: var(--key-text-secondary);
-  font-size: 11.5px;
+  font-size: var(--kx-font-size-small, 12px);
   line-height: 1.42;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
@@ -127,15 +127,15 @@
 .pdfjs-cite-unavailable button {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 4px;
   height: 20px;
   padding: 0 6px;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--kx-radius-sm, 6px);
   background: var(--key-hover);
   color: var(--key-text);
   font: inherit;
-  font-size: 11px;
+  font-size: var(--kx-font-size-caption, 11px);
 }
 .pdfjs-cite-unavailable button svg {
   width: 11px;
@@ -146,7 +146,7 @@
   flex: none;
   align-items: center;
   gap: 2px;
-  padding: 4px 6px 5px;
+  padding: 4px 6px 4px;
   border-top: 1px solid var(--key-hairline);
 }
 .pdfjs-cite-spacer {
@@ -157,13 +157,13 @@
   align-items: center;
   gap: 4px;
   height: 24px;
-  padding: 0 7px;
+  padding: 0 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm, 6px);
   background: transparent;
   color: var(--key-text-secondary);
   font: inherit;
-  font-size: 11.5px;
+  font-size: var(--kx-font-size-small, 12px);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   text-decoration: none;
@@ -188,18 +188,18 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 11px 12px 12px;
+  padding: 12px 12px 12px;
 }
 .pdfjs-cite-skeleton i {
   display: block;
   height: 10px;
-  border-radius: 4px;
+  border-radius: var(--kx-radius-xs, 4px);
   background: linear-gradient(90deg, var(--key-hover) 0%, var(--key-press) 45%, var(--key-hover) 90%) 0 0 / 300% 100%;
   animation: pdfjs-cite-shimmer 1.4s ease-in-out infinite;
 }
 .pdfjs-cite-skeleton i.pdfjs-cite-skeleton-meta {
   height: 8px;
-  margin-top: 3px;
+  margin-top: 4px;
 }
 @keyframes pdfjs-cite-shimmer {
   from {
@@ -224,13 +224,13 @@
   flex: 1;
   flex-direction: column;
   gap: 2px;
-  padding: 8px 14px 12px;
+  padding: 8px 12px 12px;
   overflow: auto;
   overscroll-behavior: contain;
 }
 .pdfjs-cite-details h2 {
   margin: 0 0 2px;
-  font-size: 14px;
+  font-size: var(--kx-font-size-body, 13px);
   font-weight: 600;
   line-height: 1.3;
   letter-spacing: -0.01em;
@@ -240,24 +240,24 @@
 .pdfjs-cite-venue {
   margin: 0;
   color: var(--key-text-secondary);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small, 12px);
   line-height: 1.4;
 }
 .pdfjs-cite-venue {
   font-style: italic;
 }
 .pdfjs-cite-section {
-  margin-top: 10px;
+  margin-top: 8px;
 }
 .pdfjs-cite-section h3 {
-  margin: 0 0 3px;
+  margin: 0 0 4px;
   color: var(--key-text-secondary);
-  font-size: 11px;
+  font-size: var(--kx-font-size-caption, 11px);
   font-weight: 600;
 }
 .pdfjs-cite-section p {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--kx-font-size-small, 12px);
   line-height: 1.5;
   text-wrap: pretty;
 }
@@ -267,12 +267,12 @@
 .pdfjs-cite-facts {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  gap: 3px 12px;
+  gap: 4px 12px;
   margin: 12px 0 0;
-  padding: 8px 10px;
-  border-radius: 8px;
+  padding: 8px 8px;
+  border-radius: var(--kx-radius-md, 8px);
   background: var(--key-hover);
-  font-size: 11.5px;
+  font-size: var(--kx-font-size-small, 12px);
 }
 .pdfjs-cite-facts div {
   display: contents;

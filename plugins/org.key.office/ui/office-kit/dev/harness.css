@@ -8,7 +8,7 @@ body,
 body {
   background: var(--kx-bg);
   color: var(--kx-text);
-  font: 13px/1.35 var(--kx-font);
+  font: var(--kx-font-size-body)/1.35 var(--kx-font);
 }
 .kdx-harness {
   display: flex;
@@ -27,7 +27,7 @@ body {
   align-items: center;
   gap: 6px;
   height: 36px;
-  padding: 0 10px;
+  padding: 0 8px;
   border-bottom: 0.5px solid var(--kx-line-strong);
   background: var(--kx-sidebar-solid);
   white-space: nowrap;
@@ -39,9 +39,9 @@ body {
   display: flex;
 }
 .kdx-harness-badge {
-  padding: 2px 7px;
-  border-radius: 999px;
-  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: var(--kx-radius-pill);
+  font-size: var(--kx-font-size-caption);
   font-weight: 600;
   background: var(--kx-accent-soft);
   color: var(--kx-accent-text);
@@ -57,11 +57,11 @@ body {
   height: 24px;
   padding: 0 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm);
   background: transparent;
   color: var(--kx-text);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
   cursor: default;
 }
 .kdx-harness-button:hover,
@@ -74,7 +74,7 @@ body {
 .kdx-harness-seg {
   display: inline-flex;
   padding: 2px;
-  border-radius: 8px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-fill);
 }
 .kdx-harness-seg button[aria-checked="true"] {
@@ -86,10 +86,10 @@ body {
   height: 22px;
   padding: 0 8px;
   border: 0.5px solid var(--kx-line-strong);
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm);
   background: var(--kx-bg);
   color: var(--kx-text);
-  font: 12px var(--kx-font);
+  font: var(--kx-font-size-small) var(--kx-font);
 }
 .kdx-harness-sep {
   width: 1px;
@@ -102,7 +102,7 @@ body {
 .kdx-harness-perf {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   font: var(--kx-font-size-caption) var(--kx-font-mono);
   color: var(--kx-text-2);
 }
@@ -111,8 +111,8 @@ body {
   left: 50%;
   bottom: 24px;
   translate: -50% 0;
-  padding: 8px 14px;
-  border-radius: 10px;
+  padding: 8px 12px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-bg-raised);
   box-shadow: var(--kx-shadow-pop);
 }

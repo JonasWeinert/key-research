@@ -2,16 +2,16 @@
    show the document keep its colours). The fill and line blocks are the kit's (panes/fill-line.css). */
 
 .kpxp-format .kdxp-tabs + .kdxp-tabs { margin-top: -2px; }
-.kpxp-format .kdxp-tabs + .kdxp-tabs button { font-size: 11px; }
+.kpxp-format .kdxp-tabs + .kdxp-tabs button { font-size: var(--kx-font-size-caption); }
 .kpxp-format .kdxb-row-label { min-width: 0; }
 .kpxp-format .kdxb-row { flex-wrap: wrap; }
 .kpxp-format .kdxb-row-control { flex-wrap: wrap; justify-content: flex-end; min-width: 0; }
 .kpxp-format .kdxb-select { max-width: 150px; }
-.kpxp-hint { margin: 2px 4px 8px; color: var(--kx-text-3); font-size: 11.5px; line-height: 1.45; }
+.kpxp-hint { margin: 2px 4px 8px; color: var(--kx-text-3); font-size: var(--kx-font-size-small); line-height: 1.45; }
 .kpxp-alt { margin-bottom: 4px; }
 
 /* Preset strips: Shadow, Reflection, Glow, Soft Edges */
-.kpxp-strip { display: flex; flex-wrap: wrap; gap: 5px; padding: 4px 0 6px; }
+.kpxp-strip { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px 0 6px; }
 .kpxp-strip-item {
   display: grid;
   place-items: center;
@@ -19,7 +19,7 @@
   height: 32px;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm); /* ui-standards: allow a tile button named -item, not a row */
   background: var(--kx-bg-sunken);
   box-shadow: inset 0 0 0 0.5px var(--kx-line-strong);
   color: var(--kx-text-2);
@@ -28,7 +28,7 @@
 .kpxp-strip-item:hover { background: var(--kx-fill); }
 .kpxp-strip-item[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--kx-accent); }
 .kpxp-strip-item:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--kx-accent), 0 0 0 5px var(--kx-accent-soft); }
-.kpxp-fx { position: relative; display: block; width: 18px; height: 13px; border-radius: 2px; background: var(--kx-accent); }
+.kpxp-fx { position: relative; display: block; width: 18px; height: 13px; border-radius: var(--kx-radius-hair); background: var(--kx-accent); }
 .kpxp-fx[data-shadow="none"], .kpxp-fx[data-reflection="none"], .kpxp-fx[data-glow="none"], .kpxp-fx[data-soft="none"] { background: transparent; box-shadow: inset 0 0 0 1px var(--kx-text-3); }
 .kpxp-fx[data-shadow="outer"] { box-shadow: 2px 2px 3px color-mix(in srgb, var(--kx-text) 55%, transparent); }
 .kpxp-fx[data-shadow="bottom"] { box-shadow: 0 3px 3px color-mix(in srgb, var(--kx-text) 55%, transparent); }
@@ -53,7 +53,7 @@
   left: 0;
   right: 0;
   top: 10px;
-  border-radius: 2px;
+  border-radius: var(--kx-radius-hair);
   background: linear-gradient(to bottom, color-mix(in srgb, var(--kx-accent) 55%, transparent), transparent);
 }
 .kpxp-fx[data-reflection="tight"]::after { height: 3px; }
