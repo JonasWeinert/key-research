@@ -278,6 +278,58 @@ fn hybrid_search_works_with_filters() {
 }
 
 #[test]
+fn search_filters_past_a_window_of_better_matches_outside_the_scope() {
+    // More strong matches than the keyword lists look at first (1,200) are in the trash; the
+    // weaker ones in the library must still be found, with marked snippets made for them.
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    let trashed = store.insert_source(input(json!({"kind": "pdf", "title": "Old copy"}))).unwrap();
+    let passages: Vec<ChunkInput> =
+        (0..1300).map(|i| ChunkInput { page: Some(i), text: format!("glacier glacier moraine {i}"), ..Default::default() }).collect();
+    store.replace_chunks(&trashed.id, &passages).unwrap();
+    store.trash(std::slice::from_ref(&trashed.id), true).unwrap();
+    let kept = store.insert_source(input(json!({"kind": "pdf", "title": "Field notes"}))).unwrap();
+    let text = "Notes from a long walk past a single glacier on a wet day, with much else besides in them.";
+    store.replace_chunks(&kept.id, &[ChunkInput { page: Some(3), text: text.into(), ..Default::default() }]).unwrap();
+
+    for query in ["glacier", "glaciers", "\"single glacier\""] {
+        let found = store.search(&SearchQuery { text: query.into(), mode: Some("keyword".into()), ..Default::default() }, None).unwrap();
+        assert_eq!(found.hits.len(), 1, "{query}");
+        assert_eq!(found.hits[0].source_id, kept.id, "{query}");
+        assert!(found.hits[0].passages[0].snippet.contains("glacier]]"), "{query}: {}", found.hits[0].passages[0].snippet);
+    }
+    // In the trash it is the other way round, and the window alone has enough.
+    let trash = store
+        .search(&serde_json::from_value(json!({"text": "glacier", "mode": "keyword", "scope": "trashed"})).unwrap(), None)
+        .unwrap();
+    assert_eq!(trash.hits.len(), 1);
+    assert_eq!(trash.hits[0].source_id, trashed.id);
+    assert_eq!(trash.hits[0].passages.len(), 3);
+}
+
+#[test]
+fn status_counts_are_kept_until_the_database_changes() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    let whole = ListQuery { limit: Some(0), ..Default::default() };
+    assert_eq!(store.list_sources(&whole).unwrap().counts.all, 0);
+    assert_eq!(store.vector_count().unwrap(), 0);
+    let a = store.insert_source(input(json!({"kind": "pdf", "title": "Nets"}))).unwrap();
+    assert_eq!(store.list_sources(&whole).unwrap().counts.all, 1);
+    store.replace_chunks(&a.id, &[ChunkInput { text: "Bed nets.".into(), embedding: Some(unit(1)), ..Default::default() }]).unwrap();
+    assert_eq!(store.vector_count().unwrap(), 1);
+    // A write from another connection (another process) counts too.
+    let other = rusqlite::Connection::open(dir.path().join("key.db")).unwrap();
+    other.execute("UPDATE chunks SET embedded = 0", []).unwrap();
+    assert_eq!(store.vector_count().unwrap(), 0);
+    store.trash(std::slice::from_ref(&a.id), true).unwrap();
+    let counts = store.list_sources(&whole).unwrap().counts;
+    assert_eq!((counts.all, counts.trashed), (0, 1));
+    // A narrowed list counts its own sources, never the kept whole-library answer.
+    assert_eq!(store.list_sources(&ListQuery { limit: Some(0), kind: Some("note".into()), ..Default::default() }).unwrap().counts.trashed, 0);
+}
+
+#[test]
 fn standalone_and_source_notes_stay_searchable() {
     let dir = tempfile::tempdir().unwrap();
     let store = Store::open(dir.path()).unwrap();
