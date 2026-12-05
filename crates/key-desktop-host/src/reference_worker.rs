@@ -5,7 +5,7 @@
 // linked to a library source when the cited work is already there. The in-text citations
 // found alongside are stored too, so the reader can show them without analysing again.
 use super::{
-    BoundsDto, DocumentDto, LinkDto, LinkTargetDto, NativePdfService, PaperPreprocessingDto, Reply, Request, ScientificCitationDto,
+    BoundsDto, DocumentDto, LinkDto, LinkTargetDto, NativePdfService, PaperPreprocessingDto, Reply, ScientificCitationDto,
     ScientificReferenceDto, scholarly_resolver,
 };
 use key_store::{CitationInput, ReferenceInput, Store};
@@ -112,7 +112,7 @@ fn detect(store: &Store, native: &NativePdfService, cache: &key_library::Library
         store.set_references_status(id, "detecting", None, 0, 0)?;
     }
     let bytes = std::fs::read(&path).map_err(|e| e.to_string())?;
-    let analysed = match native.send(Request::Preprocess { id: format!("references:{id}") }, bytes)? {
+    let analysed = match native.analyse(format!("references:{id}"), bytes)? {
         Reply::Preprocessing(analysis) => analysis,
         _ => return Err("Unexpected analysis reply".into()),
     };

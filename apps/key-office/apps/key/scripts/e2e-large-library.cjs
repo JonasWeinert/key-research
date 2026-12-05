@@ -196,6 +196,19 @@ function monitor(app, mainPid, every = 3000) {
 }
 
 /** One UI latency probe in the shell: longest frame over 1 s, a library page, a keyword search. */
+// store_sources answers at most this many sources per call (key-store's query cap).
+const SOURCES_PAGE = 2000;
+
+/** The sources with these ids, in pages store_sources answers in full. */
+async function sourcesByIds(call, ids, extra = {}) {
+  const items = [];
+  for (let i = 0; i < ids.length; i += SOURCES_PAGE) {
+    const chunk = ids.slice(i, i + SOURCES_PAGE);
+    items.push(...((await call("store_sources", { ...extra, ids: chunk, limit: chunk.length }))?.items ?? []));
+  }
+  return { items };
+}
+
 async function uiProbe(shell, wsId) {
   return shell.evaluate(async (id) => {
     const frames = [];
@@ -427,7 +440,7 @@ async function closeAllTabs(shell) {
         s = await call("store_status");
         s.vectorSamples = [...samples, { t: Date.now() - t0, vectors: s?.vectors ?? 0, pending: s?.activity?.vectorsPending ?? null }];
         // The imported PDFs themselves: done once none is waiting or being read.
-        const items = (await call("store_sources", { ids: pdfIds, limit: pdfIds.length, scope: "all" }))?.items ?? [];
+        const items = (await sourcesByIds(call, pdfIds, { scope: "all" }))?.items ?? [];
         left = items.filter((x) => /index|pend|queue|process/i.test(String(x.indexStatus ?? ""))).length;
         const pending = left;
         if (!pending) quietSince ??= Date.now();
@@ -440,7 +453,7 @@ async function closeAllTabs(shell) {
         await delay(2000);
       }
       const indexMs = (quietSince ?? Date.now()) - t0;
-      const finalItems = (await call("store_sources", { ids: pdfIds, limit: pdfIds.length, scope: "all" }))?.items ?? [];
+      const finalItems = (await sourcesByIds(call, pdfIds, { scope: "all" }))?.items ?? [];
       // The vector lane after the text: until no passage waits for its vector (the search
       // model on this profile; without it nothing is built and the rate stays unmeasured).
       const vectorsAtText = s?.vectors ?? 0;
@@ -623,7 +636,7 @@ async function closeAllTabs(shell) {
       const scroller = await markScroller(shell, "section.key-user-database");
       // Whether indexing was running while the view scrolled (imported PDFs still waiting).
       const pdfIds = (seeded?.pdfSources ?? []).map((x) => x?.id).filter(Boolean);
-      const indexing = async () => ((await call("store_sources", { ids: pdfIds, limit: pdfIds.length, scope: "all" }).catch(() => null))?.items ?? []).filter((x) => /index|pend|queue|process/i.test(String(x.indexStatus ?? ""))).length;
+      const indexing = async () => ((await sourcesByIds(call, pdfIds, { scope: "all" }).catch(() => null))?.items ?? []).filter((x) => /index|pend|queue|process/i.test(String(x.indexStatus ?? ""))).length;
       const pdfsIndexingBefore = await indexing();
       // The library-wide changes the page heard while it scrolled (indexing's, lookups').
       await shell.evaluate(() => {
@@ -1003,7 +1016,7 @@ async function closeAllTabs(shell) {
       // Until every target is looked up (or 5 min).
       let done = 0;
       for (;;) {
-        const page = await call("store_sources", { ids, limit: ids.length });
+        const page = await sourcesByIds(call, ids);
         done = (page.items ?? []).filter((s) => /^(done|not_found|failed|error)$/.test(String(s.enrichStatus))).length;
         if (done >= ids.length || Date.now() - t0 > (QUICK ? 180000 : 600000)) break;
         await delay(1000);
@@ -1029,7 +1042,7 @@ async function closeAllTabs(shell) {
       // And the vector lane: passages waiting for vectors are work too.
       let vectorsLeft = null;
       for (;;) {
-        const items = (await call("store_sources", { ids: pdfIds, limit: pdfIds.length, scope: "all" }).catch(() => null))?.items ?? [];
+        const items = (await sourcesByIds(call, pdfIds, { scope: "all" }).catch(() => null))?.items ?? [];
         pdfsLeft = items.filter((x) => /index|pend|queue|process/i.test(String(x.indexStatus ?? ""))).length;
         const status = await call("store_status").catch(() => null);
         lookupsLeft = typeof status?.enrichment === "number" ? status.enrichment : null;

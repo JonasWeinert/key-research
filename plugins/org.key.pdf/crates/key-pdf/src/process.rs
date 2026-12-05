@@ -89,6 +89,45 @@ const IDLE_EXIT: Duration = Duration::from_secs(30);
 /// The same with documents open (a reader left alone): they reopen from their paths on demand.
 const IDLE_EXIT_OPEN: Duration = Duration::from_secs(120);
 
+/// Documents the helper keeps open at once; others reopen from their paths on demand.
+const MAX_RESIDENT: usize = 4;
+/// The helper's memory ceiling (its physical footprint): past it, it restarts between requests.
+const FOOTPRINT_CEILING: u64 = 640 * 1024 * 1024;
+const RESTART_SPACING: Duration = Duration::from_secs(60);
+
+fn spool(bytes: &[u8]) -> std::io::Result<tempfile::NamedTempFile> {
+    let mut file = tempfile::NamedTempFile::new()?;
+    file.write_all(bytes)?;
+    file.flush()?;
+    Ok(file)
+}
+
+/// A process's physical footprint (what Activity Monitor shows as its memory).
+#[cfg(target_os = "macos")]
+pub(crate) fn footprint_bytes(pid: u32) -> Option<u64> {
+    // rusage_info_v0 (<libproc.h>): a uuid, then ten counters; the footprint is the eighth.
+    #[repr(C)]
+    struct RusageInfoV0 {
+        uuid: [u8; 16],
+        counters: [u64; 10],
+    }
+    unsafe extern "C" {
+        fn proc_pid_rusage(pid: i32, flavor: i32, buffer: *mut RusageInfoV0) -> i32;
+    }
+    let mut info = RusageInfoV0 { uuid: [0; 16], counters: [0; 10] };
+    // SAFETY: the buffer is a rusage_info_v0 for flavor RUSAGE_INFO_V0 (0).
+    let status = unsafe { proc_pid_rusage(pid as i32, 0, &mut info) };
+    (status == 0).then_some(info.counters[7])
+}
+
+/// A process's resident size, from /proc.
+#[cfg(not(target_os = "macos"))]
+pub(crate) fn footprint_bytes(pid: u32) -> Option<u64> {
+    let statm = std::fs::read_to_string(format!("/proc/{pid}/statm")).ok()?;
+    let pages: u64 = statm.split_whitespace().nth(1)?.parse().ok()?;
+    Some(pages * 4096)
+}
+
 pub(crate) fn run_bridge(queue: &RequestQueue, input: ProcessInput) {
     let mut child: Option<std::process::Child> = None;
     let mut output = None;
@@ -96,6 +135,7 @@ pub(crate) fn run_bridge(queue: &RequestQueue, input: ProcessInput) {
     let mut sources: HashMap<String, PathBuf> = HashMap::new();
     let mut temporary = HashMap::new();
     let mut resident = VecDeque::<String>::new();
+    let mut last_restart: Option<std::time::Instant> = None;
     loop {
         // While the helper runs, a quiet spell ends it; without one, wait as long as it takes.
         let wait = child.is_some().then(|| if sources.is_empty() { IDLE_EXIT } else { IDLE_EXIT_OPEN });
@@ -127,13 +167,24 @@ pub(crate) fn run_bridge(queue: &RequestQueue, input: ProcessInput) {
                 continue;
             }
         }
+        // A paper analysis's bytes go to the helper as a spooled file: a JSON array of them
+        // would be several times their size, and the helper's heap keeps such peaks.
+        if let Request::Preprocess { id, bytes, path, .. } = &mut request {
+            match spool(bytes) {
+                Ok(file) => {
+                    *bytes = Vec::new();
+                    *path = Some(file.path().into());
+                    temporary.insert(id.clone(), file);
+                }
+                Err(error) => {
+                    let _ = reply.send(Err(error.to_string()));
+                    continue;
+                }
+            }
+        }
         // Legacy byte opens are spooled once; neither the bridge nor recovery retains PDF buffers.
         if let Request::OpenBytes { id, bytes, .. } = &request {
-            let result = tempfile::NamedTempFile::new().and_then(|mut file| {
-                file.write_all(bytes)?;
-                Ok(file)
-            });
-            match result {
+            match spool(bytes) {
                 Ok(file) => {
                     let id = id.clone();
                     request = Request::OpenFile {
@@ -208,6 +259,13 @@ pub(crate) fn run_bridge(queue: &RequestQueue, input: ProcessInput) {
             if result.is_ok() {
                 if let Message::Request(request) = message {
                     match request {
+                        // An analysed paper stays open for a following text request (the
+                        // older library reads its pages so) but counts against the resident
+                        // bound like any other document; it can't be reopened once evicted.
+                        Request::Preprocess { id, .. } => {
+                            resident.retain(|key| key != &id);
+                            resident.push_back(id);
+                        }
                         Request::OpenFile { id, path, .. } => {
                             resident.retain(|key| key != &id);
                             resident.push_back(id.clone());
@@ -222,8 +280,11 @@ pub(crate) fn run_bridge(queue: &RequestQueue, input: ProcessInput) {
                     }
                 }
             }
-            while resident.len() > 4 {
+            while resident.len() > MAX_RESIDENT {
                 if let Some(id) = resident.pop_front() {
+                    if !sources.contains_key(&id) {
+                        temporary.remove(&id);
+                    }
                     send(
                         &input,
                         &Message::Request(Request::Close {
@@ -239,6 +300,25 @@ pub(crate) fn run_bridge(queue: &RequestQueue, input: ProcessInput) {
         match result {
             Ok(result) => {
                 let _ = reply.send(result);
+                // PDFium's heap (fonts, page caches, freed peaks malloc keeps) only grows: past
+                // the ceiling the helper restarts, and documents reopen from their paths on
+                // their next request, as after a crash.
+                // At most once a minute, so a document that needs more never thrashes.
+                if let Some(process) = &child
+                    && last_restart.is_none_or(|at| at.elapsed() >= RESTART_SPACING)
+                    && footprint_bytes(process.id()).is_some_and(|bytes| bytes > FOOTPRINT_CEILING)
+                {
+                    eprintln!("Interactive PDF helper passed its memory ceiling; restarting it");
+                    last_restart = Some(std::time::Instant::now());
+                    input.lock().unwrap_or_else(|e| e.into_inner()).take();
+                    if let Some(mut process) = child.take() {
+                        let _ = process.kill();
+                        let _ = process.wait();
+                    }
+                    output = None;
+                    resident.retain(|id| sources.contains_key(id));
+                    temporary.retain(|id, _| sources.contains_key(id));
+                }
             }
             Err(error) => {
                 input.lock().unwrap_or_else(|e| e.into_inner()).take();
