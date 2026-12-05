@@ -25,6 +25,9 @@ pub struct QueryableField {
     pub kind: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub options: Vec<String>,
+    /// Its text is fed into the sources' keyword index (`sources_fts`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub searchable: bool,
 }
 
 /// A queryable field as the UI lists it: the filter key, its plugin and its declaration.

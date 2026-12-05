@@ -594,3 +594,82 @@ fn writes_stop_at_the_hard_ceiling_and_roll_back() {
     let usage = store.plugin_data_usage().unwrap();
     assert!(usage.iter().any(|u| u.plugin == "org.example.bulky" && u.over_quota && u.bytes <= 16 * 1024 * 1024));
 }
+
+#[test]
+fn searchable_fields_feed_keyword_search_one_source_at_a_time() {
+    let (_dir, store) = store();
+    let a = source(&store, "Plain title one");
+    let b = source(&store, "Plain title two");
+    let mut searchable = declaration(1);
+    {
+        let fields = searchable.item_fields.as_mut().unwrap();
+        fields.schema["properties"]["verdict"] = json!({ "type": "string" });
+        fields.queryable.push(serde_json::from_value(json!({ "field": "verdict", "label": "Verdict", "type": "text", "searchable": true })).unwrap());
+    }
+    store.declare_plugin_data(&plugin(), &searchable).unwrap();
+    let found = |text: &str| -> Vec<String> {
+        let query = crate::SearchQuery { text: text.into(), mode: Some("keyword".into()), ..Default::default() };
+        store.search(&query, None).unwrap().hits.into_iter().map(|h| h.source_id).collect()
+    };
+    set(&store, &a, "verdict", json!("Wobbly replications everywhere"));
+    // Not searchable: a select field's value stays out of the index.
+    set(&store, &b, "state", json!("failed"));
+    assert_eq!(found("wobbly"), vec![a.clone()]);
+    // Through the stems as well ("replicated" finds "replications").
+    assert_eq!(found("replicated"), vec![a.clone()]);
+    assert!(found("failed").is_empty());
+    let hit = store.search(&crate::SearchQuery { text: "wobbly".into(), mode: Some("keyword".into()), ..Default::default() }, None).unwrap();
+    assert_eq!(hit.hits[0].fields.iter().map(|f| f.field.as_str()).collect::<Vec<_>>(), ["plugins"]);
+    // Clearing the field takes it out of search.
+    store.delete_plugin_field(&plugin(), &a, "verdict", None, false).unwrap();
+    assert!(found("wobbly").is_empty());
+    // An undoable write and its undo.
+    store.set_plugin_field(&plugin(), &FieldWrite { item: item(&b), field: "verdict".into(), data: json!("sturdy"), expected_revision: None }, true).unwrap();
+    assert_eq!(found("sturdy"), vec![b.clone()]);
+    store.undo().unwrap();
+    assert!(found("sturdy").is_empty());
+    // A declaration that turns `searchable` off re-indexes only the sources holding the field.
+    set(&store, &a, "verdict", json!("Wobbly again"));
+    assert_eq!(found("wobbly"), vec![a.clone()]);
+    let mut off = searchable.clone();
+    off.item_fields.as_mut().unwrap().queryable.last_mut().unwrap().searchable = false;
+    store.declare_plugin_data(&plugin(), &off).unwrap();
+    assert!(found("wobbly").is_empty());
+    store.declare_plugin_data(&plugin(), &searchable).unwrap();
+    assert_eq!(found("wobbly"), vec![a.clone()]);
+    // A dormant plugin's fields leave search; reinstalling brings them back.
+    store.uninstall_plugin_data(&plugin(), UninstallChoice::Keep).unwrap();
+    assert!(found("wobbly").is_empty());
+    store.declare_plugin_data(&plugin(), &searchable).unwrap();
+    assert_eq!(found("wobbly"), vec![a]);
+}
+
+/// A library from before searchable plugin fields: `sources_fts` gains its column on open,
+/// rows kept, and the sources' stems are refilled without touching the passages'.
+#[test]
+fn older_search_tables_gain_the_plugins_column_on_open() {
+    let dir = tempfile::tempdir().unwrap();
+    let id = {
+        let store = Store::open(dir.path()).unwrap();
+        let id = source(&store, "Predicting outcomes");
+        let db = store.db().unwrap();
+        db.execute_batch(
+            "CREATE VIRTUAL TABLE old_fts USING fts5(title, creators, container, abstract, tags, notes, identifiers, tokenize='unicode61 remove_diacritics 2');
+             INSERT INTO old_fts(rowid, title, creators, container, abstract, tags, notes, identifiers) SELECT rowid, title, creators, container, abstract, tags, notes, identifiers FROM sources_fts;
+             DROP TABLE sources_fts; ALTER TABLE old_fts RENAME TO sources_fts;
+             DROP TABLE sources_stem;
+             CREATE VIRTUAL TABLE sources_stem USING fts5(title, creators, container, abstract, tags, notes, identifiers, content='', contentless_delete=1, tokenize='unicode61 remove_diacritics 2');
+             INSERT OR REPLACE INTO meta(key, value) VALUES ('stemIndex', '1');",
+        )
+        .unwrap();
+        id
+    };
+    let store = Store::open(dir.path()).unwrap();
+    assert_eq!(crate::stem::phase(&store.read().unwrap()).unwrap(), crate::stem::Phase::SourcesOnly(0));
+    let query = crate::SearchQuery { text: "predicting".into(), mode: Some("keyword".into()), ..Default::default() };
+    assert_eq!(store.search(&query, None).unwrap().hits[0].source_id, id);
+    assert!(store.backfill_stems(100).unwrap());
+    assert_eq!(crate::stem::phase(&store.read().unwrap()).unwrap(), crate::stem::Phase::Done);
+    let stemmed = crate::SearchQuery { text: "predicted".into(), mode: Some("keyword".into()), ..Default::default() };
+    assert_eq!(store.search(&stemmed, None).unwrap().hits[0].source_id, id);
+}

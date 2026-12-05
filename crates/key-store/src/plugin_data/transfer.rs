@@ -246,6 +246,8 @@ impl Store {
                 let found: bool = tx.query_row(&format!("SELECT EXISTS(SELECT 1 FROM {table} WHERE id = ?)"), [&id], |r| r.get(0)).map_err(e)?;
                 Ok(found.then(|| ItemRef { kind: item.kind.clone(), id, anchor: None }))
             };
+            let searched = super::searchable::indexed_fields(&tx, &plugin)?;
+            let mut search_rows = Vec::new();
             for field in &entry.fields {
                 let Some(item) = map(&field.item)? else {
                     report.skipped += 1;
@@ -261,7 +263,11 @@ impl Store {
                 )
                 .map_err(e)?;
                 report.fields += 1;
+                if item.kind == "source" && searched.contains(&field.field) {
+                    search_rows.push(item.id);
+                }
             }
+            super::searchable::refresh_sources(&tx, search_rows.iter().map(String::as_str))?;
             for record in &entry.records {
                 if record.scope == Scope::Cache {
                     report.skipped += 1;

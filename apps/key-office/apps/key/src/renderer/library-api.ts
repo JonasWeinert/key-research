@@ -295,7 +295,7 @@ export interface Passage {
   noteId?: string | null;
 }
 export interface FieldMatch {
-  field: "creators" | "container" | "abstract" | "tags" | "notes" | "identifiers";
+  field: "creators" | "container" | "abstract" | "tags" | "notes" | "identifiers" | "plugins";
   snippet: string;
 }
 export interface SearchHit {

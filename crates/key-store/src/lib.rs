@@ -711,6 +711,7 @@ impl Store {
         )
         .map_err(e)?;
         full_text::ensure_schema(&conn)?;
+        plugin_data::searchable::ensure_schema(&conn)?;
         databases::ensure_row_search_trigger(&conn)?;
         graph::ensure_people_index(&conn)?;
         changes::ensure_schema(&conn)?;
@@ -1389,9 +1390,14 @@ impl Store {
             match phase {
                 stem::Phase::Done => return Ok(true),
                 stem::Phase::Start => stem::start(&*self.db()?)?,
-                stem::Phase::Sources(after) => {
+                stem::Phase::Sources(after) | stem::Phase::SourcesOnly(after) => {
+                    let only = matches!(phase, stem::Phase::SourcesOnly(_));
                     let rows = stem::stem_sources(&*self.read()?, after, WRITE_BATCH)?;
-                    stem::write_sources(&*self.db()?, &rows, rows.len() < WRITE_BATCH, after)?;
+                    let done = rows.len() < WRITE_BATCH;
+                    stem::write_sources(&*self.db()?, &rows, done, after, only)?;
+                    if done && only {
+                        return Ok(true);
+                    }
                     left = left.saturating_sub(rows.len().max(1));
                 }
                 stem::Phase::Chunks(after) => {
@@ -2241,13 +2247,14 @@ fn sync_graph(db: &Connection, id: &str, patch: Option<&Map<String, Json>>) -> R
     Ok(())
 }
 
-/// Rewrites the metadata FTS row for one source (title, creators, notes, identifiers...).
+/// Rewrites the metadata FTS row for one source (title, creators, notes, identifiers...,
+/// and the text of plugin fields declared `searchable`).
 pub(crate) fn refresh_fts(db: &Connection, id: &str) -> Result<()> {
     stem::delete_source(db, id)?;
     db.execute("DELETE FROM sources_fts WHERE rowid = (SELECT rowid FROM sources WHERE id = ?)", [id])
         .map_err(e)?;
     db.execute(
-        "INSERT INTO sources_fts(rowid, title, creators, container, abstract, tags, notes, identifiers)
+        "INSERT INTO sources_fts(rowid, title, creators, container, abstract, tags, notes, identifiers, plugins)
          SELECT s.rowid, s.title || ' ' || coalesce(s.short_title, ''),
            (SELECT group_concat(coalesce(json_extract(c.value, '$.family'), '') || ' ' ||
                                 coalesce(json_extract(c.value, '$.given'), '') || ' ' ||
@@ -2257,7 +2264,13 @@ pub(crate) fn refresh_fts(db: &Connection, id: &str) -> Result<()> {
            coalesce(s.abstract, ''),
            (SELECT group_concat(t.value, ' ') FROM json_each(s.tags) t),
            (SELECT group_concat(n.title || ' ' || n.body, ' ') FROM notes n WHERE n.source_id = s.id),
-           concat_ws(' ', s.doi, s.isbn, s.issn, s.pmid, s.pmcid, s.arxiv_id, s.citation_key, s.url, s.extra, s.year)
+           concat_ws(' ', s.doi, s.isbn, s.issn, s.pmid, s.pmcid, s.arxiv_id, s.citation_key, s.url, s.extra, s.year),
+           coalesce((SELECT group_concat(t.atom, ' ') FROM plugin_fields pf
+              JOIN plugin_data_plugins p ON p.plugin_id = pf.plugin_id AND p.state = 'active'
+              JOIN json_each(p.declaration, '$.itemFields.queryable') q
+                ON json_extract(q.value, '$.field') = pf.field AND json_extract(q.value, '$.searchable') = 1,
+              json_tree(pf.data) t
+            WHERE pf.item_id = s.id AND t.type IN ('text', 'integer', 'real')), '')
          FROM sources s WHERE s.id = ?",
         [id],
     )

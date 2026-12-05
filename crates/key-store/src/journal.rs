@@ -870,6 +870,19 @@ fn apply_entry(tx: &Connection, payload: &Payload, undo: bool) -> Result<()> {
     for plugin in payload.rows.iter().filter(|r| r.table == "plugin_data_plugins").filter_map(|r| r.key.get("plugin_id").and_then(Json::as_str)) {
         crate::plugin_data::after_undo(tx, plugin)?;
     }
+    // Plugin fields put back or taken away: searchable ones are in their source's search row.
+    let fields: Vec<(String, String, String)> = payload
+        .rows
+        .iter()
+        .filter(|r| r.table == "plugin_fields")
+        .filter_map(|r| {
+            let text = |k: &str| r.key.get(k).and_then(Json::as_str).map(str::to_string);
+            Some((text("plugin_id")?, text("field")?, text("item_id")?))
+        })
+        .collect();
+    if !fields.is_empty() {
+        crate::plugin_data::searchable::after_field_rows(tx, &fields)?;
+    }
     let databases: BTreeSet<&str> = payload.rows.iter().filter(|r| r.table == "db_rows").filter_map(|r| r.before.as_ref().or(r.after.as_ref())).filter_map(|r| r.get("database_id").and_then(Json::as_str)).collect();
     for id in databases {
         tx.execute("UPDATE db_databases SET revision=revision+1, updated_at=?2 WHERE id=?1", params![id, now_ms()]).map_err(e)?;

@@ -23,6 +23,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 pub mod query;
 pub mod schema_check;
+pub(crate) mod searchable;
 pub mod transfer;
 #[cfg(test)]
 mod tests;
@@ -688,7 +689,12 @@ fn purge_unrecoverable(db: &Connection) -> Result<usize> {
 /// declaration, anything else has none.
 pub(crate) fn after_undo(db: &Connection, plugin: &str) -> Result<()> {
     let id = PluginId::new(plugin)?;
-    match installed(db, &id)? {
+    let installed = installed(db, &id)?;
+    // Its searchable fields went in or out of search with it.
+    if let Some(i) = &installed {
+        searchable::refresh_fields(db, plugin, &searchable::searchable_fields(&i.declaration))?;
+    }
+    match installed {
         Some(i) if i.state == "active" => build_indexes(db, &id, &i.declaration),
         _ => drop_indexes(db, &id, &BTreeSet::new()),
     }
@@ -762,6 +768,7 @@ impl Store {
         {
             let db = self.db()?;
             let tx = db.unchecked_transaction().map_err(e)?;
+            let searched_before = searchable::indexed_fields(&tx, plugin)?;
             if let Some(previous) = installed(&tx, plugin)? {
                 if previous.state == "deleted" {
                     purge_plugin(&tx, plugin.as_str())?;
@@ -804,6 +811,7 @@ impl Store {
             )
             .map_err(e)?;
             build_indexes(&tx, plugin, declaration)?;
+            searchable::refresh_changed(&tx, plugin.as_str(), &searched_before, &searchable::searchable_fields(declaration))?;
             tx.commit().map_err(e)?;
         }
         self.plugin_data_usage_of(plugin)
@@ -889,6 +897,11 @@ impl Store {
                 revisions.push(revision);
             }
             check_quota(db, plugin, &declaration)?;
+            // Searchable fields on sources: only the sources written are re-indexed.
+            let searched = searchable::searchable_fields(&declaration);
+            if !searched.is_empty() {
+                searchable::refresh_sources(db, writes.iter().filter(|w| w.item.kind == "source" && searched.contains(&w.field)).map(|w| w.item.id.as_str()))?;
+            }
             Ok(revisions)
         })
     }
@@ -902,13 +915,17 @@ impl Store {
         let values = vec![Value::Text(plugin.to_string()), Value::Text(field.into()), Value::Text(item_id.into())];
         let label = format!("Clear {field}");
         self.plugin_write(undoable.then_some((label.as_str(), "plugin_id = ? AND field = ? AND item_id = ?", values, "", vec![])), |db| {
-            writable(db, plugin)?;
+            let declaration = writable(db, plugin)?;
             let stored: Option<i64> = db
                 .query_row("SELECT revision FROM plugin_fields WHERE plugin_id = ?1 AND field = ?2 AND item_id = ?3", params![plugin.as_str(), field, item_id], |r| r.get(0))
                 .optional()
                 .map_err(e)?;
             check_revision(stored.map(|r| r as u64), expected_revision)?;
-            Ok(db.execute("DELETE FROM plugin_fields WHERE plugin_id = ?1 AND field = ?2 AND item_id = ?3", params![plugin.as_str(), field, item_id]).map_err(e)? > 0)
+            let removed = db.execute("DELETE FROM plugin_fields WHERE plugin_id = ?1 AND field = ?2 AND item_id = ?3", params![plugin.as_str(), field, item_id]).map_err(e)? > 0;
+            if removed && searchable::searchable_fields(&declaration).contains(field) {
+                searchable::refresh_sources(db, [item_id])?;
+            }
+            Ok(removed)
         })
     }
 
@@ -1190,7 +1207,9 @@ impl Store {
                 if state == "deleted" {
                     return Err(format!("{plugin}'s data was deleted"));
                 }
+                let searched = searchable::indexed_fields(&tx, plugin)?;
                 tx.execute("UPDATE plugin_data_plugins SET state = 'dormant', updated_at = ?2 WHERE plugin_id = ?1", params![plugin.as_str(), now_ms()]).map_err(e)?;
+                searchable::refresh_fields(&tx, plugin.as_str(), &searched)?;
                 drop_indexes(&tx, plugin, &BTreeSet::new())?;
                 tx.execute("DELETE FROM plugin_records WHERE plugin_id = ? AND scope = 'cache'", [plugin.as_str()]).map_err(e)?;
                 tx.commit().map_err(e)?;
@@ -1218,7 +1237,9 @@ impl Store {
                         return Err(format!("{plugin}'s data was already deleted"));
                     }
                     recorder.watch(db, "plugin_data_plugins", "plugin_id = ?", vec![Value::Text(plugin.to_string())])?;
+                    let searched = searchable::indexed_fields(db, plugin)?;
                     db.execute("UPDATE plugin_data_plugins SET state = 'deleted', updated_at = ?2 WHERE plugin_id = ?1", params![plugin.as_str(), now_ms()]).map_err(e)?;
+                    searchable::refresh_fields(db, plugin.as_str(), &searched)?;
                     drop_indexes(db, plugin, &BTreeSet::new())?;
                     db.execute("DELETE FROM plugin_records WHERE plugin_id = ? AND scope = 'cache'", [plugin.as_str()]).map_err(e)?;
                     Ok(())
