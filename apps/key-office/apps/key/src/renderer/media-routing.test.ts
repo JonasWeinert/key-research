@@ -12,7 +12,9 @@ it("routes dropped and pasted video URLs through Rust import and retains the col
     expect(invoke).toHaveBeenCalledWith("store_source_import_url", { url: "https://youtu.be/abcdefghijk", collectionId: "c" }, "w");
     expect(added[0]).toMatchObject({ id: "s", detail: "video" });
     const source = readFileSync("../../../../plugins/org.key.library/ui/SourcePage.tsx", "utf8");
-    expect(source).toContain('source.kind === "image" || source.kind === "video"');
+    expect(source).toContain('source.kind === "image" || (source.kind === "video" && !videoReader)');
+    // A video on its own page is Media's reader, with the page as its Details.
+    expect(source).toContain("details={pageView}");
     // The reader is Media's, through its seam (plugins/org.key.media); adding by address is the library's.
     expect(source).toContain("<media.Reader");
     const library = readFileSync("../../../../plugins/org.key.library/ui/ReferenceLibrary.tsx", "utf8");

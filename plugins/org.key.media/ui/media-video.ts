@@ -52,3 +52,18 @@ export function embedTime(raw: unknown): number | undefined {
         return;
     }
 }
+/** The length an embedded player reports with its time (YouTube's infoDelivery, Vimeo's timeupdate). */
+export function embedDuration(raw: unknown): number | undefined {
+    try {
+        const data = typeof raw === "string" ? JSON.parse(raw) : raw;
+        const d = data?.event === "infoDelivery" ? data.info?.duration : data?.event === "timeupdate" ? data.data?.duration : undefined;
+        return typeof d === "number" && Number.isFinite(d) && d > 0 ? d : undefined;
+    }
+    catch {
+        return;
+    }
+}
+/** "0:04" for a moment, "0:04–0:08" for a stretch. */
+export function rangeLabel(start: number, end?: number) {
+    return end === undefined || end - start < 0.5 ? formatTime(start) : `${formatTime(start)}–${formatTime(end)}`;
+}

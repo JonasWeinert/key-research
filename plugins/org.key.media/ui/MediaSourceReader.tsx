@@ -1,16 +1,17 @@
 import { MEDIA_FOCUS_EVENT, takeMediaFocus } from "./media-open";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState, type ReactNode } from "react";
 import { mediaAction } from "./actions";
-import type { MediaAnchor, MediaAnnotation, MediaState, TimeAnchor, RegionAnchor, Cue } from "./media-types";
+import type { MediaAnchor, MediaAnnotation, MediaState, TimeAnchor, RegionAnchor } from "./media-types";
 import { MediaImageViewer } from "./MediaImageViewer";
-import { MediaVideoViewer } from "./MediaVideoViewer";
-import { MediaTranscript } from "./MediaTranscript";
+import { MediaVideoReader } from "./MediaVideoReader";
 import { MediaAnnotations, type AnnotationDraft } from "./MediaAnnotations";
 import { safePlayback } from "./media-video";
-export function MediaSourceReader({ workspaceId, sourceId, initialAnchor }: {
+export function MediaSourceReader({ workspaceId, sourceId, initialAnchor, details }: {
     workspaceId: string;
     sourceId: string;
     initialAnchor?: MediaAnchor;
+    /** The source page, for a video's Details beside it. */
+    details?: ReactNode;
 }) {
     const [state, setState] = useState<MediaState>(), [error, setError] = useState(""), [draft, setDraft] = useState<AnnotationDraft>(), [seek, setSeek] = useState<TimeAnchor>(), [focus, setFocus] = useState<RegionAnchor>(), [time, setTime] = useState(0);
     const load = useCallback(async () => { const next = await mediaAction("library.media.get", { workspaceId, id: sourceId }); setState(next); }, [sourceId, workspaceId]);
@@ -30,7 +31,8 @@ export function MediaSourceReader({ workspaceId, sourceId, initialAnchor }: {
         setFocus({ ...a.anchor }); };
     const save = async (a: MediaAnnotation) => { await mediaAction("library.media.annotations", { workspaceId, id: sourceId, upserts: [a], deleted: [] }); await load(); };
     const remove = async (id: string) => { await mediaAction("library.media.annotations", { workspaceId, id: sourceId, upserts: [], deleted: [id] }); await load(); };
-    const copy = async (a: MediaAnnotation) => { const link = await mediaAction("library.media.link", { workspaceId, id: sourceId, anchor: a.anchor }); await navigator.clipboard.writeText(link); };
+    const copyAnchor = async (anchor: MediaAnchor) => { const link = await mediaAction("library.media.link", { workspaceId, id: sourceId, anchor }); await navigator.clipboard.writeText(link); };
+    const copy = (a: MediaAnnotation) => copyAnchor(a.anchor);
     const importCaptions = async (file: File) => { try {
         if (file.size > 4 * 1024 * 1024)
             throw new Error("Captions exceed 4 MiB");
@@ -46,10 +48,13 @@ export function MediaSourceReader({ workspaceId, sourceId, initialAnchor }: {
         return error ? <p role="alert">{error}</p> : null;
     const { source, media, annotations } = state, src = `key-media://${workspaceId.toLowerCase()}/source/${encodeURIComponent(source.id)}`;
     const playback = source.filePath ? { mode: "video" as const, url: src } : safePlayback(source.properties.mediaPlayback);
+    if (source.kind !== "image")
+        return playback
+            ? <div className="kx-mv-host" data-source-id={sourceId}><MediaVideoReader sourceId={sourceId} title={source.title || "Video"} playback={playback} media={media} annotations={annotations} seek={seek} details={details} onSave={save} onDelete={remove} onCopy={copy} onCopyAnchor={copyAnchor} onImport={f => void importCaptions(f)} />{error && <p role="alert" className="kx-mv-error">{error}</p>}</div>
+            : <><div className="kx-media" data-source-id={sourceId}><p role="alert">No playable video is stored for this source.</p></div>{details}</>;
     return <div className="kx-media" data-source-id={sourceId}>
- {source.kind === "image" ? <MediaImageViewer src={src} title={source.title || "Image"} width={media.width || undefined} height={media.height || undefined} focus={focus} annotations={annotations} onSelect={anchor => setDraft({ anchor, text: "" })} onReveal={reveal}/> : playback ? <><MediaVideoViewer playback={playback} title={source.title || "Video"} seek={seek} onTime={setTime} onAnnotate={anchor => setDraft({ anchor, text: "" })}/><MediaTranscript cues={media.captions} time={time} onSeek={setSeek} onAnnotate={(anchor, text) => setDraft({ anchor, text })}/><label className="kx-media-caption-import">Import captions <input type="file" accept=".vtt,.srt,text/vtt" onChange={e => { const f = e.currentTarget.files?.[0]; if (f)
-        void importCaptions(f); e.currentTarget.value = ""; }}/></label></> : <p role="alert">No playable video is stored for this source.</p>}
- <MediaAnnotations sourceId={sourceId} annotations={annotations.filter(a => a.anchor?.kind === "time" || a.anchor?.kind === "region")} draft={draft} onCloseDraft={() => setDraft(undefined)} onSave={save} onDelete={remove} onReveal={reveal} onCopy={copy}/>
+ <MediaImageViewer src={src} title={source.title || "Image"} width={media.width || undefined} height={media.height || undefined} focus={focus} annotations={annotations} onSelect={anchor => setDraft({ anchor, text: "" })} onReveal={reveal}/>
+ <MediaAnnotations sourceId={sourceId} annotations={annotations.filter(a => a.anchor?.kind === "region")} draft={draft} onCloseDraft={() => setDraft(undefined)} onSave={save} onDelete={remove} onReveal={reveal} onCopy={copy}/>
  {error && <p role="alert">{error}</p>}
  </div>;
 }

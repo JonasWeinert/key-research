@@ -11,6 +11,7 @@ Rules for every item:
 - **No feature loss.**
 - **The reader is drawn as it is today.** PDF.js keeps drawing it; PDFium only extracts.
 - **The accessibility kit (F10)** is used by every new UI from its first commit.
+- **Every new command gets a menu bar place** (§2.4.1) in the same commit, through a menu contribution.
 
 ---
 
@@ -52,6 +53,8 @@ Rules for every item:
 | S6 | Minimise or close to the tray or menu bar |
 | S7 | Tab groups, tab bookmarks for any content, and saved tab sets |
 | S8 | Search across all workspaces |
+| S9 | A proper menu bar built around research and knowledge work: Library, Source, Annotate, Cite and Tools menus, plus Insert and Format for the editor in front, instead of everything under File, Edit, View and Go |
+| S10 | A source opened from another source (a citation in the reader, a note's or document's reference list) opens beside it in a split |
 
 ### Library and metadata
 | ID | Feature |
@@ -66,6 +69,7 @@ Rules for every item:
 | L8 | Import a nested folder as collections |
 | L9 | Web clipper for social posts (X, LinkedIn, Reddit, Instagram) and first-class legal sources (CanLII, then BAILII, AustLII, Justia, EUR-Lex) |
 | L10 | Litmaps-style discovery: citation network and its visualisation, your own attributes on the map, and subscribing to a map or reading list |
+| L11 | In a narrow library tab, a source's details open as a sheet from the bottom instead of from the side |
 
 ### Databases
 | ID | Feature |
@@ -85,6 +89,7 @@ Rules for every item:
 | V5 | Plain-text citation scan (RTF/ODF Scan) |
 | V6 | Python, R and JS packages wrapping the API, with tutorials |
 | V7 | Copy reference, Copy in-text citation and Cite, from global search and everywhere a source appears, paste into anything in Key (notes, documents, presentations, comments, database text) as a live citation with its link, and outside Key as a formatted citation |
+| V8 | Click a citation in a note, document, presentation or comment: edit it in place, or open what it cites, jumping to the cited page or section when the file has one |
 
 ### Media, automation, ideas, learning, accessibility
 | ID | Feature |
@@ -207,6 +212,29 @@ Rules for every item:
 | S6 | A new `main/tray.ts` (Electron `Tray`: Quick capture, Search, recent workspaces); `window-all-closed` (`shell-main.ts:3577`) respects the setting; reuse `launcher.ts` | — |
 | S7 | `WorkspaceTab.groupTag` and per-window `tagGroups` in `shared/tab-model.ts`, drawn in `renderer/tab-strip.tsx` with a `tab/context` menu. Bookmarks and sets in a small `org.key.tabs` plugin (plugin records of `TabRef`): `tabs.bookmark.*`, `tabs.set.*` | F9, F10 |
 | S8 | `library.find.all` in `main/workspaces.ts`, copying the `sourcesAll` fan-out (`:475`); hits tagged with their workspace; a scope toggle in `SearchPopup`/`SearchPage`; a hit opens in its own workspace window | F9 |
+| S9 | Move the menu template out of `shell-main.ts:3312-3527` into `main/menubar/` (one file per top-level menu). Widen `MainMenuSlot` (`app-plugins.ts:94`, today `file.open` and `file.share`) into menu-bar contributions: manifests declare `menus` entries with `menu: "menubar/<menu>/<group>"`, `order` and `when`, like the renderer's `contributeMenu` (`contributions/menus.ts:58`). The shell owns the skeleton (Key, File, Edit, View, Go, Window, Help); Library, Source, Annotate, Cite and Tools belong to their plugins and disappear when the plugin is off; Insert, Format and Table come from the editor of the tab in front. Entries are command ids projected through `projectCommandMenus` (`command-menu.ts:19`), so the palette, the keymap and the menu stay one list. The renderer sends the focused context (tab kind, selection kinds, editor) and the menu rebuilds on change, with enabled and checked states. New action `ui.menubar.get` returns the tree with ids, states and shortcuts, for the API, CLI, MCP and screen readers. Fix the ⌘⇧S clash (Save As and Send To, `:3366`, `:3500`): Send To moves to ⌥⌘S; the keymap check fails on any clash. A test lists every current menu entry and checks it is still reachable | — |
+
+| S10 | Opening from a source passes `placement: "split"` to `openItemAt` (`item-actions.ts:248`, which already takes `"split"`): the reader's citation hover and reference links, the note's and document's bibliography and citation card (V8). It fills the group beside the current one when there is one (`focusGroupBeside`, `shell-main.ts`) and splits right only when there is none, so repeated opens don't keep splitting. ⌥-click opens in a tab instead. S2 turns it into the "opened from a source" link context's setting, with split as its default | — |
+#### 2.4.1 Menu bar design (S9)
+The menu bar follows the research flow: collect (Library), read (Source, Annotate), think (Go to Ideas and Notes), write (Cite, Insert, Format). Menus that do not apply to the tab in front stay in place with their entries disabled, except Insert, Format and Table, which appear only with an editor. Entries marked *(item)* arrive with that item; until then they are left out.
+
+| Menu | Contents |
+|---|---|
+| Key | About Key; Settings… ⌘,; Workspace Settings… ⌥⌘,; Plugins…; Keyboard Shortcuts; Services; Hide, Hide Others, Show All; Quit |
+| File | New ▸ (Note ⌘N, Idea, Document, Presentation, Database, Canvas, Review project); New Tab ⌘T; New Window ⇧⌘N; Open… ⌘O; Open Recent ▸; Workspace ▸ (Switch… ⇧⌘O, Switch to, Open in New Window, New Workspace…, All Workspaces…); Import ▸ (Files…, Folder as Collections *(L8)*, From Zotero, EndNote, BibTeX, RIS…, By Identifier…); Save ⌘S; Save As… ⇧⌘S; Save Page to Library ⌘D; Export ▸ (PDF with Annotations *(R15)*, Notes, Bibliography, plugins' exports); Share…; Print… ⌥⌘P; Move Tab to New Window; Close Tab ⌘W, Close Other Tabs, Close Group ⌥⌘W, Close Window ⇧⌘W |
+| Edit | Undo, Redo; Cut, Copy, Paste, Paste and Match Style, Delete, Select All; Copy Link ⌘L; Copy Reference ⇧⌘C; Copy In-Text Citation ⇧⌘A *(V7 pastes them as citations)*; Find ▸ (Find… ⌘F, Find Next, Find Previous, Find and Replace…, Search Everything… ⇧⌘F, Look Up Selection *(S3)*); Spelling and Grammar ▸; Substitutions ▸ (autocorrect); Speech ▸; Emoji & Symbols |
+| View | Sidebar; Inspector ⇧⌘I; Outline / Annotations rail; Tab Bar; Split Right ⌘\\, Focus Group ▸, Move Tab to Group ▸, Equalize Group Widths; Page Layout ▸ (Single Page, Two Pages *(R11)*, Fit Width, Fit Height *(R2)*); Reading Mode; Actual Size, Zoom In, Zoom Out; Theme ▸; Enter Full Screen; Developer ▸ (Reload, Developer Tools; shown when developer mode is on) |
+| Go | Back ⌘[, Forward ⌘]; Open Quickly… ⌘P; Commands… ⌘K; Library, Inbox, Reading Lists *(L3)*, Notes, Ideas *(I1)*, All Highlights ⇧⌘H, Reviews, Tasks *(B2)*; Recent ▸; Previous Tab, Next Tab, Show All Tabs ⌃⇥, Go to Tab ▸; Reopen Closed Tab ⇧⌘T |
+| Library | Add by Identifier…; New Collection, New Smart Collection; Add to Collection… *(S4)*; Add to Reading List *(L3)*; Find Available PDFs; Retrieve Metadata; Merge Duplicates…; Metadata Rules… *(L5)*; Abbreviations… *(L6)*; Discover Related *(L10)*; Feeds ▸; Sync ▸ (Zotero, BibTeX files) |
+| Source | Open, Open Beside, Open in New Tab *(S2 placement)*; Quick Look Space; Show in Finder; Mark as Read, Reading Progress ▸; Tags…; Rename File from Metadata; Split into Chapters *(L7)*; History… *(L4)*; Transcribe *(M1)*; Recognise Text (OCR) *(R18)*; Reload from Disk *(R16)*; Move to Trash |
+| Annotate | Highlight ▸ (your colours with their shortcuts *(R4)*); Underline, Strikethrough *(R5)*; Comment; Pen, Area *(R14)*; Bookmark *(R6)*; Promote to Idea *(R9)*; Merge Highlights *(R10)*; Look Up in Dictionary *(R13)*; Read Aloud *(R17)*; Next Annotation, Previous Annotation; Highlight Colours… |
+| Cite | Insert Citation…; Insert Bibliography; Edit Citation; Open Cited Work *(V8)*; Citation Style ▸; Refresh Citations; Convert Citations ▸ (to Zotero fields, to plain text); Scan Plain-Text Citations *(V5)*; Check Citations |
+| Insert, Format, Table | from the editor in front: the note editor, `org.key.office` (Word and PowerPoint, matching their ribbons' Insert and Format), `org.key.databases` (Table: rows, columns, views, filters) |
+| Tools | Automations… *(A1)*; Review ▸ (screening, extraction, risk of bias, analyses); Assistant; Transcription Models… *(M1)*; Send to Device *(R20)* |
+| Window | Minimise, Zoom, Fill, Centre; Tab Groups ▸ and Tab Sets ▸ *(S7)*; Bring All to Front; the open windows by workspace |
+| Help | Key Help; plugins' help topics (as today, `helpMenu`); Keyboard Shortcuts ⌘/; What's New; Report a Problem… On macOS the Help search box also finds every menu entry |
+
+Shortcut changes: Send To ⇧⌘S → ⌥⌘S (clash with Save As); Print ⌥⌘P (⌘P stays Open Quickly, which users already know). Windows and Linux get the same menus, with Settings under Edit and About under Help.
 
 ### 2.5 Library, metadata, databases, review, office, API, media, automation
 | ID | Places to change | Depends on |
@@ -221,6 +249,7 @@ Rules for every item:
 | L8 | `library.import.files` / `projectFolders.scan` gets `mirrorFolders: true` | — |
 | L9 | One WASM extractor package per site, modelled on Springer (`plugins/wasm/springer`, `plugins/packages/org.key.springer/manifest.json`). Generic `og:`/`twitter:` hints in `web_meta/platforms.rs:9`. Legal lookup: a `metadata.lookup` provider for neutral citations ("2019 SCC 65") in `org.key.metadata` | F1, L1 |
 | L10 | `library.source.network {seeds, depth, direction, limit}` through `web.openalex`, using the review's chasing logic (`port/chasing.rs`) and `source_cites`/`graph.rs:956`, with one shared OpenAlex graph client. A graph view in a new `org.key.discovery` plugin: year × citations or a force layout, nodes in or out of the library, colour, size and filter by user properties and tags (`library.property.*`), and actions to add an item to the library, a review or a reading list. "Watch this map" → a feeds subscription on `cites:<ids>` plus a new `related` feed kind (OpenAlex `related_works`), optionally feeding a reading list | F1 (Rust); Rust merged, F10 (view); L3 (reading-list feed) |
+| L11 | `ReferenceLibrary.tsx:249` already switches to an overlay when the list and details don't fit side by side. In that case show `ItemDetail` (`item-detail.tsx:45`) in a bottom sheet instead: a drag handle with a half and a full height, swipe or Esc to close, focus held in the sheet and returned to the row, arrow keys in the list still change the item shown. The sheet is a shared component in the accessibility kit (F10's dialog parts), reused by the Inbox and search pages, which have the same side panel | — |
 | B1 | The container record and a table switcher; the relation editor offers "table in this container"; unique key columns. Keep one snapshot per open table; repair the workspace record and the database through the idle sweep | F11 |
 | B2 | The task role from F11; a global index as plugin records with JSON-path indexes (done, due, assignee), updated in `apply` and the row hooks; a built-in "Tasks" view. Later, note checkboxes (the `note.save` hook, `operation_hooks.rs:44`) and review assignments feed the same index | F11 |
 | B3 | Types at schema level that databases adopt (field → column mapping); a standalone view record (`workspace_records`, a new kind) whose source is "all rows of type T"; the host builds a combined snapshot and reuses the `ViewSpec` code unchanged (`views.rs:324,471`); edits go back to each row's own `database.apply` | F11 |
@@ -232,6 +261,7 @@ Rules for every item:
 | V5 | `office.citation.scan` in key-office: find patterns such as (Author, Year) or [n], match them against the library, and offer conversion to live fields one at a time | — |
 | V6 | An OpenAPI emitter in `apps/key-office/scripts/api-reference.mjs` from `docs/api/catalogue.json`. Thin generated clients in `packages/clients/{python,r,js}`: auth and pairing, workspace, `run(name, **params)`, SSE events, typed wrappers per namespace. Tutorials in `docs/api/tutorials/` (search → DataFrame, export highlights, review data → R). A CI check regenerates the clients whenever the catalogue changes | — |
 | V7 | A new `renderer/cite-clipboard.ts` beside `quote-clipboard.ts`, the same three forms: a custom type `application/x-key-cite+json` (`{v, workspaceId, items: [{sourceId, locator?}], mode: "reference" \| "in-text"}`), HTML carrying the same data in a `data-key-cite` attribute, and the formatted text, HTML and RTF written today. `copyCitation`, `copyInTextCitation` and `copyItemLink` (`item-actions.ts:315-385`) add the payload; the existing "Copy references" action in `org.key.citations` returns it, so the API, CLI and MCP get the same result. Every place that lists sources gets the `item/context` menu and ⌘⇧C/⌘⇧A, global search first (`SearchPopup`, `SearchPage`). Paste: a `CitePaste` extension next to `QuotePaste` (`note-editor/quotePaste.ts`) inserts through `placeCitation` (`citations.ts`), and comments get it through R21; DOCX and PPTX paste (`docx/src/host.rs:1265`, `pptx/src/input.rs`) read the payload and run `office.citation.insert`; database text cells insert a citation link. Outside Key nothing changes: the formatted citation pastes as today | — |
+| V8 | One behaviour for every citation, through the citations plugin: a click selects the citation and pins the work card (as `note-editor/citation-card.ts` and office-kit `citations/controller.ts:243` do today), and the card gets **Edit** (the citation finder, as Enter and double-click do now) and **Open** / **Open Beside** per cited work. ⌘-click opens straight away; with several works, the card lists each. New Rust action `library.source.openAt {sourceId, locator: {label, value}}` resolves the citation's locator (`render.rs:24`, labels in `cite-finder/query.ts:6`) to a place in the file: page through the PDF's page labels, so "p. 4" finds the printed page 4; chapter and section through the PDF outline, EPUB table of contents or document headings; figure and table through their captions in `crates/key-reflow`; paragraph through reflow paragraphs. It returns the target and falls back to the start of the file with a note saying what wasn't found. The reader opens at the target and flashes it. Opening uses S10's placement. Also in the menu bar (Cite › Edit Citation, Open Cited Work) | — |
 | M1 | The NeMo-Speech.cpp release archive (macOS arm64 Metal and CPU, Linux) and its GGUF models (Nemotron 3.5 ASR, Parakeet TDT v3) in `key-models/manifest.json` (and `used_by()` `:128`). A new seam `media.transcribe` in key-plugin-api; provider crate `plugins/org.key.transcribe/crates/key-transcribe` runs `nemo-speech transcribe --json` through `process.run` → `Vec<Cue>` → `attach_transcript` (`via: "nemo-speech"`), so search indexing works unchanged. Actions `media.transcribe {source, language?, model?}`, `media.transcribe.models`, `media.transcribe.cancel`. A "Transcribe" action on media without captions; YouTube without usable captions falls back to downloading the audio (tracker `:986`). Check language coverage, a Windows archive and each model's licence first | F8 |
 | M2 | Plugins call the `media.transcribe` seam. Plugins bringing their own engine get a `localService` permission (loopback ports, opt-in) decided in `net.decide`, with a per-plugin flag in `key-safe-http/src/client.rs:320` (`LocalhostDenied` today). Real sideloading: an install sheet in `PluginsSettings.tsx` and `plugins.install` (today dev only, `dev-loader.ts:1-7`). Example `plugins/examples/local-transcriber` | M1 |
 | A1 | New plugin `org.key.automations`: rules `{trigger: event+filter, row created/updated, schedule, cron; conditions; actions: catalogue action + parameter template}` as plugin records. It subscribes to `EVENTS` (`key-plugin-api/src/hook.rs:106`); one manifest job checks due schedules (the feeds `next_at` pattern), with a wall-clock "next due" for cron. `database.changed` must carry row IDs and changed columns. Actions run through the kernel (permissions, audit, journal). Afterwards, fold `database.autoAddRules` into it without losing the feature | F6 |
@@ -294,6 +324,7 @@ F4a → S3
 F4b → R13
 
 F9 → S2 · S8
+S9 → each later item adds its menu entries
 F9 + F10 → S7
 F10 → X1
 
@@ -305,20 +336,20 @@ B2 → B4
 R0 → R21 (PDF reader host)
 ```
 
-No dependencies (they fill gaps in their slot): S1, S4, S5, S6, L3, L8, V2, V3, V5, V6, V7, R21 (all but the PDF reader host).
+No dependencies (they fill gaps in their slot): S1, S4, S5, S6, L3, L8, V2, V3, V5, V6, V7, V8, S9, S10, L11, R21 (all but the PDF reader host).
 
 ### 2.8 Shared files and their owners
 | File | Items | Owner |
 |---|---|---|
 | `PdfJsBenchmarkApp.tsx` | R0, F4b, F5b, R1–R7, R11, R12, R14, R16, R17, X1 | the reader slot until R0 merges. After that, reader-view owns `useReaderLayout`, `useViewState` and `CitationHover`; reader-marks owns `SelectionTools`, `ReaderRail` and `OutlinePanel` |
 | `text-overlays.ts` | F3, R1, R5, R7, R14, X1 | reader-marks; F3's edit (`:490,524`) lands first |
-| `shell-main.ts` (5,133 lines) | F5b (`:2809`, `:3087`), S1, S2, S6, R16 | shell; other slots hand it their small edits |
+| `shell-main.ts` (5,133 lines) | F5b (`:2809`, `:3087`), S1, S2, S6, S9, R16 | shell; other slots hand it their small edits |
 | `crates/key-store/src/journal.rs` | F6, L7 (`Recorder::pair`), L5 (origin marks) | history does F6 first; later items only call into it |
 | annotation code (`crates/key-store/src/lib.rs`, then `org.key.annotations`) | F2, F3, F12, R8, R10, R15 | annotations |
 | databases code (moving in F13) | F13, F11, B1–B4 | databases |
 | `SourcePage.tsx` | L4, S4 | history |
 | `item-actions.ts`, `quote-clipboard.ts`, `cite-clipboard.ts` | V7 | office |
-| note editor (`plugins/org.key.notes/ui/note-editor`) | R21, V7 (`CitePaste`) | views; V7 hands its paste extension to views |
+| note editor (`plugins/org.key.notes/ui/note-editor`) | R21, V7 (`CitePaste`), V8 (`citation-card.ts`) | views; V7 and V8 hand their note-editor edits to views |
 | `WebPageReader.tsx`, `SelectionMenu.tsx`, `reader-model.ts` | F3, F4b, R4, R5, R21 | annotations for F3, then reader-marks |
 
 ### 2.9 Slots
@@ -329,12 +360,12 @@ One agent per slot, each in its own worktree with its own `CARGO_TARGET_DIR`. A 
 | annotations | `org.key.annotations`, key-pdf anchoring, key-pdfium export | F2+F3 → F12 → R8 (Rust) → R10 → R15 → OCR anchoring for R18 |
 | reader-view | reader layout and view-state modules | R0 → F5b → R1 → R2 → R3 → R11 → R16 → R17 |
 | reader-marks | selection, tools, overlays, panels | F4b → R4 → R5 → R6 → R7 → R21 (PDF reader, reading mode, web reader) → R13 → R12 → R14 → X1 (reader part) |
-| library | registry, key-cite, key-biblio, `org.key.metadata`, `org.key.rules` | F1 → L1 → L2 → L7 → L5 → L6 → L8 → S8 (Rust and workspaces part) |
+| library | registry, key-cite, key-biblio, `org.key.metadata`, `org.key.rules` | F1 → L1 → L2 → L7 → L5 → L6 → L8 → L11 → S8 (Rust and workspaces part) |
 | history | journal, history UI, `SourcePage.tsx`, `org.key.reading`, `org.key.automations`, `org.key.learn` | F6 → L4 → L3 → S4 → A1 → K1 |
-| shell | `shell-main.ts`, tab model and strip, settings catalogue | F5a → F4a → F9 → S1 → S2 → S3 → S5 → S6 → S7 → S8 (UI) → the shell parts of F5b and R16 |
+| shell | `shell-main.ts`, `main/menubar/`, tab model and strip, settings catalogue | F5a → S9 → S10 → F4a → F9 → S1 → S2 → S3 → S5 → S6 → S7 → S8 (UI) → the shell parts of F5b and R16 |
 | views | accessibility kit, `org.key.ideas`, `org.key.discovery` | F10 → R21 (`CommentEditor`, office and media hosts) → R8 (UI) → R9 and I1 → L10 → X1 (shell part) |
 | databases | `org.key.databases`, plugin tables in the kernel | F13 → F11 → B1 → B2 → B3 → B4 |
-| office | `org.key.review`, `org.key.office`, `org.key.api`, `integrations/`, `packages/clients` | F7 → V7 → V1 (files) → V2 → V6 → V4 → V1 (Word desktop, LibreOffice) → V5 → V3 |
+| office | `org.key.review`, `org.key.office`, `org.key.api`, `integrations/`, `packages/clients` | F7 → V7 → V8 → V1 (files) → V2 → V6 → V4 → V1 (Word desktop, LibreOffice) → V5 → V3 |
 | media | key-models, `org.key.transcribe`, `org.key.epub`, key-safe-http | F8 → M1 → M2 → R18 → R19 → R20 |
 | clippers | one WASM package per site | after L1: one short-lived agent per site, all in parallel |
 
@@ -352,6 +383,6 @@ If the machine can't run every slot at once, combine slots in this order: clippe
 | Checkpoint | When | Extra check |
 |---|---|---|
 | C1 | R0 and F1–F13 have merged | the reader works exactly as before R0; old annotation payloads read correctly as v2; the database probe is as fast as before F13 |
-| C2 | R1–R7, R21, S1–S6, L1–L4, B1, V1 (files), V2 and V7 have merged | the forum's most frequent complaints can be checked off by hand in a release build |
+| C2 | R1–R7, R21, S1–S6, S9, S10, L1–L4, L11, B1, V1 (files), V2, V7 and V8 have merged | the forum's most frequent complaints can be checked off by hand in a release build |
 | C3 | R8–R13, S7, S8, L5–L9, B2–B4, V3–V6 and I1 have merged | the add-ins round-trip Zotero-format fields; rules and templates undo in one step |
 | C4 | everything has merged | accessibility check with VoiceOver and NVDA, then the outside audit |

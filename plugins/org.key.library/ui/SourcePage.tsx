@@ -418,7 +418,9 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [workspaceId, sourceId]);
-  const canFindPdf = !!finder && !!(source?.doi || source?.url || source?.arxivId || source?.pmcid || source?.oaUrl);
+  /** Images and videos are their own full text: no PDF is looked for, offered or kept for them. */
+  const mediaKind = source?.kind === "image" || source?.kind === "video";
+  const canFindPdf = !mediaKind && !!finder && !!(source?.doi || source?.url || source?.arxivId || source?.pmcid || source?.oaUrl);
   const findPdf = async () => {
     const find = pdfFinder();
     if (!find) return;
@@ -752,6 +754,8 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
     .join(" · ");
   // Folded, the details still say what the analysis is doing.
   const running = progress ?? live.references;
+  /** A video on its own page (not in the library's side panel or docked beside a reader). */
+  const videoReader = source.kind === "video" && !!media && !side && !docked;
   const foldedSummary = running ? (
     <>
       {detailsSummary && `${detailsSummary} · `}
@@ -764,7 +768,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
     detailsSummary
   );
 
-  return (
+  const pageView = (
     <FilterLinks.Provider value={filterBy}>
     <ItemPage
       kind="source"
@@ -916,7 +920,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
       }
       title={<AutoText className="kx-inspector-title kx-source-page-title kx-note-title" label="Title" value={source.title || ""} placeholder="Untitled" onCommit={(title) => void save({ title })} />}
     >
-        {(source.kind === "image" || source.kind === "video") && (media ? <media.Reader workspaceId={workspaceId} sourceId={source.id} /> : <MediaOff kind={source.kind} />)}
+        {(source.kind === "image" || (source.kind === "video" && !videoReader)) && (media ? <media.Reader workspaceId={workspaceId} sourceId={source.id} /> : <MediaOff kind={source.kind} />)}
         {error && <p className="kx-inline-error">{error}</p>}
         {(!source.filePath || (isSavedPage && !hasPdf)) && canFindPdf && (
           <div className="kx-find-pdf" role="group" aria-label="PDF" data-busy={finding === "busy" || inRun || undefined}>
@@ -944,7 +948,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
             </div>
           </div>
         )}
-                {offerExtension && finder && !accessBrowser && !hasPdf && (
+                {offerExtension && !mediaKind && finder && !accessBrowser && !hasPdf && (
           <div className="kx-find-pdf kx-find-pdf-extension" role="group" aria-label="Browser extension">
             <Icon name="globe" size={14} />
             <span>{finder.EXTENSION_HINT}</span>
@@ -956,8 +960,8 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
             </button>
           </div>
         )}
-        {!source.filePath && <KeptPageOffer invoke={invoke} workspaceId={workspaceId} sourceId={sourceId} onSaved={() => void loadSource()} onKept={setKeptPage} />}
-        {webReader && (savingPage || (pdfMissing && !keptPage && !source.filePath && (source.doi || source.url))) && (
+        {!source.filePath && !mediaKind && <KeptPageOffer invoke={invoke} workspaceId={workspaceId} sourceId={sourceId} onSaved={() => void loadSource()} onKept={setKeptPage} />}
+        {webReader && !mediaKind && (savingPage || (pdfMissing && !keptPage && !source.filePath && (source.doi || source.url))) && (
           <webReader.SavePageOffer busy={savingPage} invoke={invoke} workspaceId={workspaceId} onSave={(reader) => void saveWebPage(reader)} />
         )}
 
@@ -1108,6 +1112,9 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
     </ItemPage>
     </FilterLinks.Provider>
   );
+  // A video on its own page is read like a PDF: the video is the main view, this page its
+  // Details in the panel beside the notes (org.key.media's reader lays both out).
+  return videoReader && media ? <media.Reader workspaceId={workspaceId} sourceId={source.id} details={pageView} /> : pageView;
 }
 
 /** What OpenAlex knows of a source, as rows among its properties: each value filters the

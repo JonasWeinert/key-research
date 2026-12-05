@@ -33,20 +33,27 @@ const path = require('node:path');
             await image.locator('.kx-media-region').nth(1).waitFor();
             assert.equal(await image.locator('.kx-media-region').count(), 2);
             await video.locator('video').evaluate(async (v) => { await new Promise((resolve, reject) => { v.addEventListener('seeked', resolve, { once: true }); v.addEventListener('error', () => reject(new Error('Fixture seek failed')), { once: true }); v.currentTime = 5; }); v.dispatchEvent(new Event('timeupdate')); });
-            try {
-                await video.locator('[data-cue="1"][aria-current="true"]').waitFor();
-            }
-            catch (e) {
-                console.error(await video.locator('video').evaluate(v => ({ time: v.currentTime, duration: v.duration, error: v.error?.message })));
-                console.error(await video.locator('.kx-media-transcript').innerHTML());
-                throw e;
-            }
-            await video.locator('video').evaluate(async v=>{v.muted=true;await v.play();await new Promise(resolve=>v.requestVideoFrameCallback(resolve));v.pause();});
+            await video.locator('[data-cue="2"][aria-current]').waitFor();
             await video.getByLabel('Playback speed').selectOption('1.5');
             assert.equal(await video.locator('video').evaluate(v => v.playbackRate), 1.5);
-            await video.getByRole('button', { name: 'Annotate timestamp', exact: true }).click();
-            await video.getByLabel('Annotation comment').fill('Playback observation');
-            await video.getByRole('button', { name: 'Save annotation', exact: true }).click();
+            // Drag across the filmstrip to select 0:06–0:10, then quote it into a note and save.
+            await video.locator('.kx-mv-strip').scrollIntoViewIfNeeded();
+            const strip = await video.locator('.kx-mv-strip').boundingBox();
+            await page.mouse.move(strip.x + strip.width * 0.5, strip.y + 20);
+            await page.mouse.down();
+            await page.mouse.move(strip.x + strip.width * 0.65, strip.y + 20, { steps: 4 });
+            await page.mouse.move(strip.x + strip.width * (10 / 12), strip.y + 20, { steps: 4 });
+            await page.mouse.up();
+            assert.match(await video.locator('.kx-mv-sel-label').textContent(), /^0:06–0:10/);
+            await video.locator('[data-cue="4"][data-selected]').waitFor();
+            await video.getByRole('button', { name: 'Quote in note' }).click();
+            assert.match(await video.locator('.kx-mv-compose q').textContent(), /band narrows/);
+            await video.getByLabel('Note', { exact: true }).fill('Narrowing is visible from 0:07 on.');
+            await page.keyboard.press('Meta+Enter');
+            await video.locator('.kx-mv-note').nth(1).waitFor();
+            assert.equal(await video.locator('.kx-mv-mark').count(), 2);
+            await video.locator('.kx-mv-strip canvas').first().waitFor();
+            await page.waitForTimeout(600);
             await image.getByLabel('Image canvas').focus();
             await page.keyboard.press('Tab');
             await page.keyboard.press('Shift+Tab');
@@ -58,7 +65,7 @@ const path = require('node:path');
             await image.locator('.kx-media-annotations').screenshot({ path: shot("media-annotations", theme) });
         }
         assert.deepEqual(errors, []);
-        console.log('Light/dark media screenshots and image selection, video seeking, speed, transcript following, comments and focus assertions passed.');
+        console.log('Light/dark media screenshots and image selection, video seeking, speed, transcript following, timeline selection, quoting into a note and focus assertions passed.');
     }
     finally {
         await browser.close();

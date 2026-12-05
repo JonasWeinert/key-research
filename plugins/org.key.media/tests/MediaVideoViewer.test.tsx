@@ -3,10 +3,10 @@ import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import { MediaVideoViewer } from "../ui/MediaVideoViewer";
-it("changes playback speed, seeks with the keyboard and annotates current time", async () => {
+it("changes playback speed, seeks with the keyboard and starts a note at the current time", async () => {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-    const annotate = vi.fn(), el = document.createElement("div"), root = createRoot(el);
-    await act(async () => root.render(<MediaVideoViewer title="Video" playback={{ mode: "video", url: "https://e.org/a.mp4" }} onAnnotate={annotate}/>));
+    const note = vi.fn(), el = document.createElement("div"), root = createRoot(el);
+    await act(async () => root.render(<MediaVideoViewer title="Video" playback={{ mode: "video", url: "https://e.org/a.mp4" }} onNote={note}/>));
     const v = el.querySelector("video")!;
     v.currentTime = 12;
     Object.defineProperty(v, "duration", { value: 30 });
@@ -17,8 +17,8 @@ it("changes playback speed, seeks with the keyboard and annotates current time",
     speed.value = "1.5";
     await act(async () => speed.dispatchEvent(new Event("change", { bubbles: true })));
     expect(v.playbackRate).toBe(1.5);
-    await act(async () => [...el.querySelectorAll("button")].find(b => b.textContent === "Annotate timestamp")!.click());
-    expect(annotate).toHaveBeenCalledWith({ kind: "time", start: 12 });
+    await act(async () => [...el.querySelectorAll("button")].find(b => b.textContent === "Note at 0:17")!.click());
+    expect(note).toHaveBeenCalledWith(17);
     await act(async () => root.unmount());
 });
 it("accepts embedded player times only from its own frame and origin", async () => {
