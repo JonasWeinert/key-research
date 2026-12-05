@@ -36,15 +36,20 @@ export function hostLabel(value: string | undefined) {
   }
 }
 
-/** A Chrome user agent: the Electron and app tokens dropped, so sites treat the browser as Chrome. */
-export function browserUserAgent(fallback: string, appName = "Key") {
+/** Key's browser's user agent: Chromium's engine tokens, as every Chromium browser sends them,
+ * and Key's own name at the end (as Edge adds `Edg/`), so sites see Key, not Chrome. The
+ * Electron and package tokens go. */
+export function browserUserAgent(fallback: string, appName = "Key", version?: string) {
   const name = appName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return fallback
+  const own = new RegExp(`\\s+${name}\\/(\\S+)`, "i").exec(fallback)?.[1];
+  const base = fallback
     .replace(/\s+Electron\/\S+/gi, "")
     .replace(new RegExp(`\\s+${name}\\/\\S+`, "gi"), "")
     .replace(/\s+@key\/electron\/\S+/gi, "")
     .replace(/\s{2,}/g, " ")
     .trim();
+  const token = (appName.replace(/\s+/g, "") || "Key").replace(/[^A-Za-z0-9._-]/g, "");
+  return `${base} ${token}/${version ?? own ?? "1.0"}`;
 }
 
 /** Whether a download is a PDF, by its type or its name. */

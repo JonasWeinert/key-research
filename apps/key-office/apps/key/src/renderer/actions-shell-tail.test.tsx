@@ -8,7 +8,6 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import * as host from "./test-action-host";
 import { openWebLink } from "../../../../../../plugins/org.key.web/ui/web-search";
-import { browseForPdf } from "../../../../../../plugins/org.key.pdf/ui/find-pdf";
 import { openMediaSource } from "../../../../../../plugins/org.key.media/ui/media-open";
 import { toggleWebPanel } from "../../../../../../plugins/org.key.web/ui/web-page-open";
 import { openDocumentFile, openFile } from "./open-file";
@@ -63,14 +62,10 @@ const settle = async () => { for (let i = 0; i < 6; i++) await act(async () => {
 const plain = (payload: Record<string, unknown>) => Object.fromEntries(Object.entries(payload).filter(([, v]) => v !== undefined));
 const comparable = (calls: [string, ...unknown[]][]) => calls.map(([name, first, ...rest]) => [name, first && typeof first === "object" && !Array.isArray(first) ? plain(first as Record<string, unknown>) : first, ...rest]);
 
-it("opens links in a browser tab and Find PDF's landing page set to attach what it captures", async () => {
+it("opens links in a browser tab", async () => {
   openWebLink("https://example.org/a");
-  await browseForPdf("https://publisher.example/p", ws, { id: "s1", title: "Paper" });
   await settle();
-  expect(sent).toEqual([
-    ["open-url", { url: "https://example.org/a" }],
-    ["open-url", { url: "https://publisher.example/p", pdfFor: { workspaceId: ws, sourceId: "s1", title: "Paper" } }],
-  ]);
+  expect(sent).toEqual([["open-url", { url: "https://example.org/a" }]]);
 });
 
 it("opens a media source's page beside the pane that asked", async () => {

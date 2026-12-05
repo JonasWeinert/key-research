@@ -51,7 +51,7 @@ const surfaces = () => ({
 it("loads from the package through the shell's plugin index, with its page where it always was", async () => {
   const { pluginModules } = await import("../../../apps/key-office/apps/key/src/renderer/plugin-index");
   expect(Object.keys(pluginModules).some((file) => file.endsWith("plugins/org.key.access/ui/index.tsx"))).toBe(true);
-  expect(surfaces()).toEqual({ settings: true, hosts: ["app.end needs-you", "web.chrome sign-in-card"] });
+  expect(surfaces()).toEqual({ settings: true, hosts: ["app.end needs-you"] });
   const pages = appPages();
   expect(pages.slice(pages.indexOf("web"), pages.indexOf("web") + 3)).toEqual(["web", "access", "services"]);
 });
@@ -64,7 +64,7 @@ it("hides every access surface while it is off, keeps the rest of Settings, and 
   expect(contributedSettingsPage("app", "access")).toBeUndefined();
   expect(appPages()).toEqual(before.filter((id) => id !== "access"));
   await kernelPlugins.setEnabled({ pluginId: ACCESS, enabled: true });
-  expect(surfaces()).toEqual({ settings: true, hosts: ["app.end needs-you", "web.chrome sign-in-card"] });
+  expect(surfaces()).toEqual({ settings: true, hosts: ["app.end needs-you"] });
   expect(appPages()).toEqual(before);
 });
 

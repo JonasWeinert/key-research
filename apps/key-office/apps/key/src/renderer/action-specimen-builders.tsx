@@ -132,9 +132,9 @@ function SettingsSearchAiOff({ host }: Props) {
 function SettingsAccess({ host }: Props) {
   return <AppSettings host={host} initial="access" extra={{ access: { institution: { entityId: "https://idp.lse.example/idp", name: "London School of Economics", domain: "lse.example" }, browserRoute: true, pace: { default: [2, 3], publishers: { elsevier: [5, 7] } } } }} />;
 }
-/** A browser tab whose sign-in needs a passkey: the card over its page (org.key.access). */
-function WebSigninCard() {
-  const web = { host: "www.sciencedirect.example", url: "https://www.sciencedirect.example/science/article/pii/S0001", loading: false, canGoBack: true, canGoForward: false, signin: { card: { stage: "offer", site: "ScienceDirect", way: "window", browser: "Google Chrome", host: "idp.lse.example" } } };
+/** A browser tab whose page needs a sign-in: the bar offers the person's own browser. */
+function WebSigninCapture() {
+  const web = { host: "www.sciencedirect.example", url: "https://www.sciencedirect.example/science/article/pii/S0001", loading: false, canGoBack: true, canGoForward: false, signin: { capture: { state: "offer", site: "www.sciencedirect.example", browser: "Firefox" } } };
   return <div className="b1-specimen-web"><WebChrome cx={{ viewId: "specimen-web", web, rect: { left: 0, top: 0, width: 960, height: 720 }, task: noop, history: async () => null }} /></div>;
 }
 function AppSheet({ host }: Props) {
@@ -202,7 +202,7 @@ export const actionSpecimenBuilders = {
   "settings-plugin": SettingsPlugin,
   "settings-services": SettingsServices,
   "settings-access": SettingsAccess,
-  "web-signin-card": WebSigninCard,
+  "web-signin-capture": WebSigninCapture,
   "app-sheet-endnote": AppSheet,
   "app-sheet-bib": AppSheet,
   "workspace-settings-zotero": WorkspaceSettingsZotero,

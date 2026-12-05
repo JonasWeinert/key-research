@@ -17,6 +17,7 @@ import { OverflowItem, OverflowToolbar } from "@key/design-system/overflow";
 import { EmptyState, Hint } from "../../../apps/key-office/apps/key/src/renderer/explain";
 import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { bridge, type Source } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import { openKeySettings } from "../../../apps/key-office/apps/key/src/renderer/settings-catalog";
 import { highlightPage, type Highlight } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
 import { GlobalDialog } from "../../../apps/key-office/apps/key/src/renderer/GlobalDrawer";
 import { CHOICE_LABEL, ELEMENT_LABEL, STAGE_LABEL, asks, plural, reasonText, type Choice, type Criterion, type DecisionInfo, type Evidence, type ListRow, type ReasonRule, type RecordView, type Stage } from "./review-api";
@@ -31,7 +32,6 @@ import { onReveal, takePassage, takeReveal } from "./review-reveal";
 import { useTokenPx } from "../../../apps/key-office/apps/key/src/renderer/theme/token-px";
 
 const ReviewReader = lazy(() => import("./review-reader").then((m) => ({ default: m.ReviewReader })));
-const ReviewBrowser = lazy(() => import("./review-browser").then((m) => ({ default: m.ReviewBrowser })));
 const LibraryLink = lazy(() => import("./review-library-link").then((m) => ({ default: m.LibraryLink })));
 
 type Mode = "screen" | "list" | "conflicts" | "fulltexts";
@@ -1154,15 +1154,7 @@ function NoFullText(props: StageProps & { view: RecordView; reload: () => void }
   const [busy, setBusy] = useState(false);
   const [notRetrieved, setNotRetrieved] = useState(false);
   const [highlights, setHighlights] = useState<Highlight[]>([]);
-  // Key's browser in this pane, looking for the record's full text (review-browser.tsx).
-  const [browse, setBrowse] = useState<{ url: string; fromList?: boolean }>();
-  useEffect(() => {
-    void import("./review-browser").then(({ takeBrowse }) => {
-      const asked = takeBrowse(view.meta.id);
-      setBrowse(asked ? { url: asked.url, fromList: asked.fromList } : undefined);
-    });
-  }, [view.meta.id]);
-  const page = view.meta.doi ? `https://doi.org/${view.meta.doi}` : view.meta.url || "";
+  const recordPage = view.meta.doi ? `https://doi.org/${view.meta.doi}` : view.meta.url || "";
   const fileInput = useRef<HTMLInputElement>(null);
   const run = (task: () => Promise<unknown>) => {
     setBusy(true);
@@ -1175,40 +1167,21 @@ function NoFullText(props: StageProps & { view: RecordView; reload: () => void }
     if (!sourceId) return;
     void libraryAction("annotation.highlight.list", { workspaceId, hash: sourceId }).then((h) => setHighlights((h ?? []).filter((x) => x.text))).catch(() => setHighlights([]));
   }, [invoke, workspaceId, sourceId]);
-  // An open copy is attached straight away (kept with the review); else the publisher's page
-  // opens in the browser here, which keeps watching until the PDF comes or it is closed.
-  const find = () =>
+  // As the library's Find PDF: an open copy is attached straight away (kept with the review);
+  // else, behind the publisher's sign-in, through the person's own browser (Key's extension),
+  // which captures the PDF; the reader here then shows it (review-fulltext-fetch.ts).
+  const fetchText = (page?: string) =>
     run(async () => {
-      const result = await invoke<{ status: string; path?: string; url?: string }>("web_find_pdf_for", { doi: view.meta.doi || undefined, title: view.meta.title || undefined, url: view.meta.url || undefined, through: "one" }, workspaceId);
-      if (result.status === "downloaded" && result.path) {
-        const done = await api.attach(view.meta.id, result.path, `${(view.meta.title || "Full text").slice(0, 80)}.pdf`, "find", viewer, true);
-        void import("./review-library-link").then((m) => m.afterAttach(done, view.meta.id));
-        notify("Full text added", "ok");
-        reload();
-        onChanged();
-        return;
-      }
-      await api.fulltext(view.meta.id, { status: "sought" }, viewer);
-      const url = result.url || page;
-      if (url) setBrowse({ url });
-      else notify("No PDF found automatically, and the record has no web address. Attach a file you have.", "error");
+      const { fetchFullText } = await import("./review-fulltext-fetch");
+      if (page) notify("Opening the page in your browser. Key takes the PDF from there once you are signed in.");
+      const outcome = await fetchFullText({ api, invoke, workspaceId, viewer }, { id: view.meta.id, title: view.meta.title, doi: view.meta.doi, url: view.meta.url }, { page });
+      if (outcome.attached) notify(outcome.text, "ok");
+      else if (outcome.openedOutside) notify(outcome.text, undefined, { label: "Set up…", run: () => openKeySettings("access") });
+      else notify(outcome.text, "error", !page && (outcome.page || recordPage) ? { label: "Open the record’s page", run: () => fetchText(outcome.page || recordPage) } : undefined);
+      reload();
+      onChanged();
     });
-  if (browse)
-    return (
-      <Suspense fallback={<div className="kx-rv-reader" aria-busy="true" />}>
-        <ReviewBrowser
-          {...props}
-          url={browse.url}
-          fromList={browse.fromList}
-          onClose={() => setBrowse(undefined)}
-          onAttached={() => {
-            setBrowse(undefined);
-            reload();
-            onChanged();
-          }}
-        />
-      </Suspense>
-    );
+  const find = () => fetchText();
   return (
     <div className="kx-rv-reader-empty">
       <Icon name="filePdf" size={28} />
@@ -1221,8 +1194,8 @@ function NoFullText(props: StageProps & { view: RecordView; reload: () => void }
         <Btn icon="link" disabled={busy} onClick={() => fileInput.current?.click()}>
           Attach file…
         </Btn>
-        {page && (
-          <Btn icon="globe" onClick={() => setBrowse({ url: page })} title="Opens the record's page in Key's browser here; the PDF you open there is attached to this record">
+        {recordPage && (
+          <Btn icon="globe" disabled={busy} onClick={() => fetchText(recordPage)} title="Opens the record's page in your browser, where you sign in if asked; Key takes the PDF from there and keeps it with this record">
             Open the record's page
           </Btn>
         )}

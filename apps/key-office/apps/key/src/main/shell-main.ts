@@ -78,7 +78,7 @@ import { citationTarget } from "./citation-deep-links";
 import { BrowserService, creatingPage } from "./browser/pages";
 import { browserSession, clearBrowsingData } from "./browser/profile";
 import { createWebTab, type WebTabState } from "./browser/tab";
-import { SignInService, signInDiagnostics, type SignInOp } from "./browser/sign-in";
+import { SignInService, type SignInOp } from "./browser/sign-in";
 import { properUrlOf, ProxyService, withLibraryAccess, type ProxyOp } from "./browser/proxy-service";
 import { proxyForHost, toProxy } from "./browser/proxies";
 import type { BrowserAccessSeam } from "./browser/access-seam";
@@ -146,6 +146,10 @@ type OwnedView = {
   kind: "home" | "pdf" | "web";
   /** A browser tab's page: where it is and what its bar shows. */
   web?: WebTabState;
+  /** A browser tab that is a workspace item (a linked web project, such as an Overleaf
+   * project): it keeps the item's title, the sidebar shows its row as open, and opening the
+   * item again comes back to this tab. */
+  link?: { workspaceId: string; recordId: string };
   /** The title of the page a browser tab was opened from. */
   referrer?: string;
   /** The address of that page. */
@@ -160,9 +164,6 @@ type OwnedView = {
   pdfFor?: { workspaceId: string; sourceId: string; title?: string };
   /** The banner over a Find PDF tab: what the publisher's page offers (plugins/org.key.pdf/main/find-pdf-pages.ts). */
   findPdf?: FindPdfBanner;
-  /** A browser shown inside another view (a review's full-text pane), not as a tab of its own:
-   * placed where that view's renderer says, for one review record's Find PDF attempt. */
-  embedded?: EmbeddedBrowser;
   /** Says once, when the reader opens, that this PDF was just added to (or found in) the library. */
   libraryNotice?: "added" | "exists" | "replaced";
   /** A reader's details-and-notes panel: the source's page, docked beside it in the same tab. */
@@ -284,8 +285,6 @@ function panelHost(viewId: string) {
 /** The view whose tab holds `viewId`: itself, or the reader it is docked in. */
 const tabViewId = (viewId: string) => panelHost(viewId)?.id ?? viewId;
 function shellOfView(viewId: string) {
-  const embedded = views.get(viewId)?.embedded;
-  if (embedded) return liveShells().find((w) => w.id === embedded.windowId);
   const id = tabViewId(viewId);
   return liveShells().find((w) => findViewTab(w.state, id));
 }
@@ -614,7 +613,8 @@ function viewSummary(id: string) {
     title: `${v?.title ?? "Key"}${v?.dirty ? " •" : ""}`,
     workspaceId: v?.workspaceId,
     kind: viewKind(v),
-    content: v?.content,
+    // A linked web project's tab names its workspace item, so the sidebar shows the row as open.
+    content: v?.content ?? (v?.link ? { section: "weblink", workspaceId: v.link.workspaceId, record: { id: v.link.recordId } } : undefined),
     back: v?.back?.map((e) => e.title).slice(-3),
     forward: v?.forward?.at(-1)?.title,
     nav: v?.nav,
@@ -1055,7 +1055,6 @@ async function refreshReaderTitles(workspaceId: string) {
 }
 function tabsChanged(w: ShellWindow) {
   emitTo(w, "tabs-changed", snapshot(w));
-  for (const v of views.values()) if (v.embedded?.windowId === w.id) emitTo(w, "embedded-browser", embeddedState(v));
   saveWindows();
 }
 function homeView(): OwnedView {
@@ -1159,13 +1158,11 @@ registerNativeKind("web", {
     const tab = createWebTab(web.url, {
       changed(patch) {
         Object.assign(web, patch);
-        if (patch.title !== undefined || patch.url !== undefined) record.title = (web.title || hostLabel(web.url) || "New tab").slice(0, 200);
+        if ((patch.title !== undefined || patch.url !== undefined) && !record.link) record.title = (web.title || hostLabel(web.url) || "New tab").slice(0, 200);
         const w = shellOfView(record.id);
         if (w) tabsChanged(w);
       },
       open(url, background) {
-        // An embedded browser has no tabs: the link opens in it, still for the same attempt.
-        if (record.embedded) return void record.view?.webContents.loadURL(url).catch(() => undefined);
         const w = shellOfView(record.id) ?? focusedShell();
         const found = w && findViewTab(w.state, record.id);
         const from = { background, referrer: record.title, referrerUrl: webUrl(web.url), pdfFor: record.pdfFor };
@@ -1187,11 +1184,9 @@ registerNativeKind("web", {
     signInService?.attach(tab.webContents, {
       changed: () => {
         const w = shellOfView(record.id);
-        if (w) {
-          tabsChanged(w);
-          layout(w); // the sign-in card hides the page while it shows
-        }
+        if (w) tabsChanged(w);
       },
+      linked: !!record.link,
       initialUrl: web.url,
       openerUrl: record.referrerUrl,
       window: () => record.host?.window,
@@ -1332,8 +1327,6 @@ async function findPdfOp(w: ShellWindow, record: OwnedView, op: string, url?: st
     return void layout(w);
   }
   if (!pdfFor || !record.findPdf || !contents) throw Error("This tab is not looking for a PDF");
-  // A review's browser: saving the page and giving up are the review's (its record, not a source).
-  if (record.embedded && (op === "save" || op === "unavailable" || op === "source")) return void emitTo(w, "embedded-browser", { ...embeddedState(record), request: op });
   // "Show me": the pointed-at link, scrolled to and pulsing again (pointed at anew if it went).
   if (op === "show") {
     if (!(await showPdfPointer(contents))) {
@@ -1358,10 +1351,9 @@ async function findPdfOp(w: ShellWindow, record: OwnedView, op: string, url?: st
   }
   if (op === "open" && url && webUrl(url)) await contents.loadURL(String(webUrl(url))).catch(() => undefined);
   else if (op === "proxy") await proxyService?.op(contents, record.web?.url ?? "", "proxy-use");
-  else if (op === "sign-in") {
-    if (record.findPdf.signIn && webUrl(record.findPdf.signIn)) await contents.loadURL(String(webUrl(record.findPdf.signIn))).catch(() => undefined);
-    else await signInService?.op(contents, "signin-window");
-  } else if (op === "save") {
+  // A sign-in goes to the person's own browser (the extension), never into Key's.
+  else if (op === "sign-in") await signInService?.op(contents, "signin-capture");
+  else if (op === "save") {
     record.findPdf = { ...record.findPdf, busy: "saving", error: undefined };
     findPdfChanged(record);
     try {
@@ -1386,15 +1378,9 @@ async function findPdfOp(w: ShellWindow, record: OwnedView, op: string, url?: st
   } else if (op === "source") await openSourcePage(w, { workspaceId: pdfFor.workspaceId, sourceId: pdfFor.sourceId });
 }
 /** Find PDF's scratch pages, as commands the shell calls (SourcePage, the bulk results, the review tool). */
-const FIND_PDF_PAGE_COMMANDS = new Set(["find_pdf_page", "find_pdf_page_save", "find_pdf_page_discard", "saved_page_capture", "embedded_browser_pdf"]);
+const FIND_PDF_PAGE_COMMANDS = new Set(["find_pdf_page", "find_pdf_page_save", "find_pdf_page_discard", "saved_page_capture"]);
 async function findPdfPageCommand(command: string, args: any, workspaceId: string) {
   if (!browserService) throw Error("The browser is not ready yet");
-  // The PDF a review's browser caught: where it is, and its bytes for the review to read (up to 60 MB).
-  if (command === "embedded_browser_pdf") {
-    const pdf = views.get(String(args?.id ?? ""))?.embedded?.pdf;
-    if (!pdf) throw Error("No PDF is waiting");
-    return { path: pdf.path, name: pdf.name, size: pdf.size, url: pdf.url, base64: pdf.size <= 60 * 1024 * 1024 && args?.bytes !== false ? (await readFile(pdf.path)).toString("base64") : null };
-  }
   const sourceId = args?.sourceId ? String(args.sourceId) : "";
   // While PDF is off no attempt's page is kept (the library's source page shows none).
   if (command === "find_pdf_page") {
@@ -1427,107 +1413,9 @@ async function findPdfPageCommand(command: string, args: any, workspaceId: strin
     }),
   );
 }
-// ── A browser inside a review's full-text pane (renderer review/review-browser.tsx) ──
-interface EmbeddedBrowser {
-  windowId: string;
-  /** The view whose renderer hosts it (the review tab). */
-  hostViewId: string;
-  /** Where its page goes, in window coordinates (undefined while the host does not show it). */
-  rect?: { x: number; y: number; width: number; height: number };
-  review: { workspaceId: string; reviewId: string; recordId: string; title: string };
-  /** A PDF caught on the way: kept in a temporary folder until the review takes it. */
-  pdf?: { path: string; directory: string; name: string; size: number; url: string };
-}
-function embeddedState(v: OwnedView) {
-  const summary = viewSummary(v.id);
-  return {
-    id: v.id,
-    hostViewId: v.embedded?.hostViewId,
-    recordId: v.embedded?.review.recordId,
-    web: summary.web && { ...summary.web, findPdf: v.findPdf && { ...v.findPdf, proxy: v.findPdf.stage === "landed" ? proxyService?.proxyNameFor(v.web?.url ?? "") : undefined } },
-    pdf: v.embedded?.pdf && { name: v.embedded.pdf.name, size: v.embedded.pdf.size, url: v.embedded.pdf.url },
-  };
-}
-/** Opens the review record's browser in the review's pane (one per review tab: another record's
- *  attempt ends the one before). */
-function embeddedOpen(w: ShellWindow, p: any) {
-  const url = webUrl(p?.url);
-  if (!url) throw Error("Give a web address to open");
-  const hostViewId = String(p?.hostViewId || activeViewId(w) || "");
-  const review = p?.review ?? {};
-  for (const v of [...views.values()]) if (v.embedded?.hostViewId === hostViewId) embeddedClose(v.id);
-  const record = webView(url);
-  record.embedded = {
-    windowId: w.id,
-    hostViewId,
-    review: { workspaceId: String(review.workspaceId || w.workspaceId), reviewId: String(review.reviewId ?? ""), recordId: String(review.recordId ?? ""), title: String(review.title ?? "").slice(0, 200) },
-  };
-  record.pdfFor = { workspaceId: record.embedded.review.workspaceId, sourceId: `review-${record.embedded.review.reviewId}-${record.embedded.review.recordId}`, title: record.embedded.review.title };
-  record.findPdf = findPdfBanner(record.pdfFor);
-  views.set(record.id, record);
-  attach(record, w);
-  record.view?.setVisible(false);
-  return { id: record.id, state: embeddedState(record) };
-}
-/** Ends the attempt: its page snapshot and any PDF it held go, and so does the browser. */
-function embeddedClose(id: string) {
-  const record = views.get(id);
-  if (!record?.embedded) return;
-  const { pdfFor } = record;
-  const pdf = record.embedded.pdf;
-  const w = shellOfView(id);
-  if (pdfFor) void findPdfPages()?.discard(pdfFor.workspaceId, pdfFor.sourceId).catch(() => undefined);
-  if (pdf) void rm(pdf.directory, { recursive: true, force: true }).catch(() => undefined);
-  nativeKinds.web.dispose(record);
-  views.delete(id);
-  if (w) emitTo(w, "embedded-browser", { id, closed: true });
-}
-/** A PDF caught in a review's browser: kept for the review to check and attach. */
-async function embeddedPdf(record: OwnedView, file: { path: string; url: string; filename: string }) {
-  const embedded = record.embedded!;
-  try {
-    if (!(await isPdfFile(file.path))) throw Error("What came was not a PDF");
-    const directory = await mkdtemp(join(tmpdir(), "key-review-pdf-"));
-    const name = `${safeFileName(embedded.review.title || pdfTitle(file.filename, file.url)).replace(/\.pdf$/i, "").slice(0, 80) || "Full text"}.pdf`;
-    const path = join(directory, name);
-    await copyFile(file.path, path);
-    await rm(file.path, { force: true }).catch(() => undefined);
-    if (!views.has(record.id)) return void rm(directory, { recursive: true, force: true });
-    if (embedded.pdf) await rm(embedded.pdf.directory, { recursive: true, force: true }).catch(() => undefined);
-    embedded.pdf = { path, directory, name, size: (await stat(path)).size, url: properUrlOf(file.url) };
-    record.findPdf = { ...record.findPdf!, stage: "saving", error: undefined };
-    findPdfChanged(record);
-  } catch (error) {
-    await rm(file.path, { force: true }).catch(() => undefined);
-    if (record.pdfFor) findPdfFailed(record.pdfFor, couldNot("take the PDF", error));
-  }
-}
-/** The review's answers about the caught PDF: taken (the attempt ends), or not this one (keep looking). */
-async function embeddedAction(w: ShellWindow, action: string, p: any) {
-  if (action === "embedded-browser-open") return embeddedOpen(w, p);
-  const record = views.get(String(p?.id ?? ""));
-  if (!record?.embedded) return { closed: true };
-  if (action === "embedded-browser-bounds") {
-    const r = p?.rect;
-    record.embedded.rect = r && [r.x, r.y, r.width, r.height].every((n: unknown) => Number.isFinite(Number(n))) && r.width > 0 && r.height > 0 ? { x: Number(r.x), y: Number(r.y), width: Number(r.width), height: Number(r.height) } : undefined;
-    layout(w);
-  } else if (action === "embedded-browser-close") embeddedClose(record.id);
-  else if (action === "embedded-browser-navigate") {
-    const typed = String(p?.url ?? "").trim();
-    const url = webUrl(typed) ?? webUrl(`https://${typed}`);
-    if (url) await record.view?.webContents.loadURL(url).catch(() => undefined);
-  } else if (action === "embedded-browser-reject") {
-    const pdf = record.embedded.pdf;
-    record.embedded.pdf = undefined;
-    if (pdf) await rm(pdf.directory, { recursive: true, force: true }).catch(() => undefined);
-    record.findPdf = { ...record.findPdf!, stage: "landed", error: typeof p?.why === "string" ? p.why.slice(0, 300) : undefined };
-    findPdfChanged(record);
-  }
-  return { id: record.id, state: embeddedState(record) };
-}
 /** Every web link in the app comes here: http(s) opens as a browser tab in the focused group
  * (or at `options`), mail and phone links go to the system, anything else is ignored. */
-function openLink(url: unknown, w: ShellWindow | undefined = focusedShell(), options: { groupId?: string; index?: number; background?: boolean; referrer?: string; referrerUrl?: string; pdfFor?: OwnedView["pdfFor"] } = {}) {
+function openLink(url: unknown, w: ShellWindow | undefined = focusedShell(), options: { groupId?: string; index?: number; background?: boolean; referrer?: string; referrerUrl?: string; pdfFor?: OwnedView["pdfFor"]; link?: OwnedView["link"]; title?: string } = {}) {
   const web = webUrl(url);
   if (!web) {
     const external = systemUrl(url);
@@ -1536,7 +1424,8 @@ function openLink(url: unknown, w: ShellWindow | undefined = focusedShell(), opt
   }
   if (!w) return void systemShell.openExternal(web);
   const previous = options.background ? activeWorkspaceTab(w.state)?.id : undefined;
-  const record = webView(web);
+  const record = webView(web, options.link ? options.title : undefined);
+  record.link = options.link;
   record.referrer = options.referrer;
   record.referrerUrl = options.referrerUrl;
   record.pdfFor = options.pdfFor;
@@ -1589,6 +1478,58 @@ function accessNotification(need: (PersonNeeded & { title: string }) | { jobId: 
     })
     .catch(() => undefined);
   accessNotifications.set(need.jobId, posted);
+}
+/** A page that needs a sign-in, from a tab of Key's browser: it opens in the person's own
+ * browser (the extension), where they are signed in, and waits for them there; the PDF it gets
+ * opens in the reader, else the page as their browser showed it. Answers a problem to show, or
+ * nothing when it is open in Key. Without the extension the page opens in their browser. */
+async function captureInBrowser(contents: Electron.WebContents, url: string, title: string): Promise<string | undefined> {
+  const bridge = bridgeConnection();
+  const paired = bridge?.connected();
+  if (!bridge || !paired) {
+    void systemShell.openExternal(url);
+    return "Opened in your browser. Connect the Key extension (Settings › Library access) and Key shows what you get there.";
+  }
+  const jobs = new Set<string>();
+  const result = await bridge.fetchPdf(url, {
+    stay: true,
+    waitForPersonMs: 10 * 60_000,
+    timeoutMs: 11 * 60_000,
+    title,
+    onNeedsYou: (need) => {
+      jobs.add(need.jobId);
+      const shown = { ...need, title };
+      emit("access-needs-you", shown);
+      accessNotification(shown);
+    },
+  });
+  for (const jobId of jobs) {
+    emit("access-needs-you", { jobId, over: true });
+    accessNotification({ jobId, over: true });
+  }
+  if (result.ok) {
+    await openDownloadedPdf(contents, { path: result.path, url: result.from || url, filename: basename(result.path) });
+    return undefined;
+  }
+  if (result.page) {
+    const shown = await showCapturedPage(contents, result.page).catch(() => false);
+    if (shown) return undefined;
+  }
+  return result.reason === "not-connected" ? `${paired.name} isn’t connected to Key right now.` : result.detail || `Nothing came back from ${paired.name}.`;
+}
+/** The page as the person's browser showed it (signed in there), shown in the tab it was asked
+ * from: its HTML without scripts (they would only ask for the sign-in again), with the page's
+ * own address as the base for its pictures and styles. The capture's folder goes afterwards. */
+async function showCapturedPage(contents: Electron.WebContents, page: { path: string; url: string }) {
+  try {
+    if (contents.isDestroyed() || !/^https:\/\//i.test(page.url)) return false;
+    const html = (await readFile(page.path, "utf8")).replace(/<script\b[\s\S]*?<\/script\s*>/gi, "").replace(/<meta[^>]+http-equiv=["']?refresh[^>]*>/gi, "");
+    if (!html.trim()) return false;
+    await contents.loadURL(`data:text/html;charset=utf-8;base64,${Buffer.from(html).toString("base64")}`, { baseURLForDataURL: page.url });
+    return true;
+  } finally {
+    await rm(dirname(page.path), { recursive: true, force: true }).catch(() => undefined);
+  }
 }
 function withdrawAccessNotification(jobId: string) {
   const posted = accessNotifications.get(jobId);
@@ -1722,7 +1663,6 @@ async function tempPdfView(entry: TempPdf): Promise<OwnedView> {
  * straight onto the PDF (it never showed a page) becomes that reader. */
 async function openDownloadedPdf(contents: Electron.WebContents | undefined, file: { path: string; url: string; filename: string }, replace = false) {
   const from = contents && [...views.values()].find((v) => v.kind === "web" && v.view?.webContents === contents);
-  if (from?.embedded) return embeddedPdf(from, file);
   const w = (from && shellOfView(from.id)) ?? focusedShell();
   // The tab in front while the PDF is analysed: when the person moves to another tab
   // meanwhile, the reader opens behind it instead of taking it away.
@@ -1944,10 +1884,6 @@ function placeViews(w: ShellWindow) {
     // A reader with its panel open keeps the left part; the panel is the renderer's.
     record.view.setBounds(record.panel ? layoutPanel(body, record.panel.ratio).main : record.kind === "web" ? webPageRect(body, record.findPdf ? FIND_PDF_BANNER_HEIGHT : 0) : body);
   }
-  for (const record of views.values()) {
-    const rect = record.embedded?.windowId === w.id ? record.embedded.rect : undefined;
-    if (rect && record.view) record.view.setBounds({ x: Math.round(rect.x), y: Math.round(rect.y), width: Math.max(1, Math.round(rect.width)), height: Math.max(1, Math.round(rect.height)) });
-  }
 }
 /** Which native views show where: when it changes, still frames are captured again. */
 const overlayKey = (w: ShellWindow) => JSON.stringify(shownTabs(w.state).map((t) => [t.viewId, views.get(t.viewId)?.view?.getBounds()]));
@@ -2003,12 +1939,9 @@ function layout(w: ShellWindow = focusedShell()) {
     attach(record, w);
   }
   // Views hosted here that this window no longer shows are hidden (they may now be in another window).
-  // An embedded browser shows while the view hosting it does (and has told where); it goes with it.
-  for (const record of [...views.values()])
-    if (record.embedded?.windowId === w.id && !windowViewIds(w).includes(record.embedded.hostViewId)) embeddedClose(record.id);
-  const showing = (record: OwnedView) => (record.embedded ? shown.has(record.embedded.hostViewId) && !!record.embedded.rect : shown.has(record.id));
+  const showing = (record: OwnedView) => shown.has(record.id);
   for (const record of views.values())
-    if (record.view && record.host === w) record.view.setVisible(!w.globalOverlay && showing(record) && !(record.kind === "web" && signInService?.covers(record.view.webContents)));
+    if (record.view && record.host === w) record.view.setVisible(!w.globalOverlay && showing(record));
   placeViews(w);
   refreshOverlayFrames(w);
   const shownTab = activeWorkspaceTab(w.state)?.id;
@@ -2820,7 +2753,7 @@ function savedView(id: string): SavedView | undefined {
   const v = views.get(id);
   if (!v) return undefined;
   if (v.temp) return { type: "web-pdf", url: v.temp.url, hash: v.temp.hash, title: v.title };
-  if (v.kind === "web") return v.web ? { type: "web", url: v.web.url, title: v.title } : undefined;
+  if (v.kind === "web") return v.web ? { type: "web", url: v.web.url, title: v.title, ...(v.link ? { link: v.link } : {}) } : undefined;
   if (v.kind === "pdf")
     return v.workspaceId ? { type: "pdf", workspaceId: v.workspaceId, hash: v.source?.hash ?? v.id.split(":").at(-1)!, title: v.title } : undefined;
   const c = v.content;
@@ -3087,6 +3020,8 @@ async function restoredView(saved: SavedView): Promise<OwnedView | undefined> {
       const url = webUrl(saved.url);
       if (!url) return undefined;
       const record = webView(url, saved.title);
+      const link = saved.link;
+      if (link && typeof link.workspaceId === "string" && typeof link.recordId === "string") record.link = { workspaceId: link.workspaceId, recordId: link.recordId };
       views.set(record.id, record);
       return record;
     }
@@ -3762,9 +3697,13 @@ async function start(services: KernelServices): Promise<unknown> {
     removeProxy: async (id) => running().removeProxy(id),
     proxyNetwork: async (op) => running().networkOp(op),
   } satisfies BrowserAccessSeam);
-  // Passkey sign-ins in browser tabs (browser/sign-in.ts).
-  signInService = new SignInService(() => ({ notice: appSettings.get().signInNotice, browser: appSettings.get().signInBrowser }));
-  signInService.install(join(__dirname, "../preload"));
+  // Sign-ins in browser tabs (browser/sign-in.ts): a linked project's comes over from the
+  // person's browser; any other page that needs one goes to that browser and comes back.
+  signInService = new SignInService(() => ({ browser: appSettings.get().signInBrowser }), {
+    browser: () => bridgeConnection()?.connected()?.name,
+    run: (contents, url, title) => captureInBrowser(contents, url, title),
+  });
+  signInService.install();
   // Smokes drive the headless API directly.
   if (process.env.KEY_BROWSER_SMOKE)
     Object.assign(globalThis, {
@@ -3812,6 +3751,7 @@ async function start(services: KernelServices): Promise<unknown> {
     anyWorkspace: () => focusedShell()?.workspaceId,
     accessRoute: () => appPlugins.service<AccessRouteSeam>("org.key.access.route"),
     savesPdfs: async (name) => (await bridgeConnection()?.savesPdfs(name)) === true,
+    openExternal: (url) => void systemShell.openExternal(url),
     keepPage: async (workspaceId, sourceId, page, title) => {
       try {
         const pages = findPdfPages();
@@ -4594,13 +4534,12 @@ async function start(services: KernelServices): Promise<unknown> {
     if (!findable || !webSearchService) return void (await openSourcePage(w, { workspaceId, sourceId: String(sourceId) }));
     // Opened from the reader to be read, and it has no PDF yet: its page opens in a tab at
     // once and says that the PDF is being looked for (and what is needed of the person,
-    // through the usual notices). With the PDF the tab becomes its reader; when the whole
-    // way brings none, the publisher's page opens in Key's browser in its place, where a
-    // PDF the person opens is attached to the source. This is the one place that page
-    // opens by itself.
+    // through the usual notices: the search goes through their own browser when the PDF is
+    // behind the publisher's sign-in). With the PDF the tab becomes its reader; when the whole
+    // way brings none, the page says why and offers the publisher's page ("Open page", in the
+    // person's browser, where Key captures the PDF).
     const title = String(source.title || "").slice(0, 200);
     const pageKey = JSON.stringify(["source", workspaceId, null, source.id]);
-    const hadPage = [...views.values()].some((view) => view.contentKey === pageKey);
     const findKey = `${workspaceId}:${source.id}`;
     readerFinds.add(findKey);
     await openSourcePage(w, { workspaceId, sourceId: source.id, title });
@@ -4613,15 +4552,10 @@ async function start(services: KernelServices): Promise<unknown> {
       const page = [...views.values()].find((view) => view.contentKey === pageKey);
       const home = page && shellOfView(page.id);
       const waiting = !!home && activeViewId(home) === page.id;
-      const landing = waiting && result?.status === "browser" ? webUrl(result.url) : undefined;
       readerFinds.delete(findKey);
-      emit("find-pdf-state", { workspaceId, sourceId: source.id, busy: false, result, opened: !!landing });
+      emit("find-pdf-state", { workspaceId, sourceId: source.id, busy: false, result });
       if (waiting && (result?.status === "attached" || result?.status === "hasFile") && now?.fileHash && now.kind !== "web")
         return openSourcePage(home, { workspaceId, sourceId: source.id, title, read: true, pdf: { documentHash: now.fileHash, documentId: now.fileHash, title, workspaceId } });
-      if (!landing || !home || !page) return;
-      openLink(landing, home, { pdfFor: { workspaceId, sourceId: source.id, title } });
-      // The tab opened for the wait gives way to the publisher's page.
-      if (!hadPage) await closeView(home, page.id);
     })().catch((error) => {
       readerFinds.delete(findKey);
       emit("find-pdf-state", { workspaceId, sourceId: source.id, busy: false });
@@ -4731,26 +4665,10 @@ async function start(services: KernelServices): Promise<unknown> {
     if (open) focus(open.id);
     else openLink(page, w);
   });
-  ipcMain.handle("key:sign-in-info", (event) => {
-    shell(event.sender.id);
-    return signInService?.info();
-  });
-  ipcMain.handle("key:sign-in-forget", async (event) => {
-    shell(event.sender.id);
-    await signInService?.forget();
-  });
-  ipcMain.handle("key:sign-in-diagnostics", (event) => {
-    shell(event.sender.id);
-    return signInDiagnostics();
-  });
-  ipcMain.handle("key:sign-in-host", (event, host: unknown, choice: unknown) => {
-    shell(event.sender.id);
-    signInService?.setHost(String(host ?? ""), choice === "window" || choice === "here" ? choice : null);
-    return signInService?.info();
-  });
   ipcMain.handle("key:clear-browsing-data", async (event) => {
     shell(event.sender.id);
     await clearBrowsingData();
+    signInService?.forget();
     await tempPdfs.clear(new Set([...views.values()].flatMap((v) => (v.temp ? [v.temp.hash] : []))));
   });
   ipcMain.on("key:reader-state", (event, value) => {
@@ -4901,12 +4819,6 @@ async function start(services: KernelServices): Promise<unknown> {
         stepHistory(w, String(p.viewId ?? activeViewId(w) ?? ""), Number(p.step) < 0 ? -1 : 1);
         return snapshot(w);
       // A browser tab's bar: reload, and Add to library / In library on an article page.
-      case "embedded-browser-open":
-      case "embedded-browser-bounds":
-      case "embedded-browser-close":
-      case "embedded-browser-navigate":
-      case "embedded-browser-reject":
-        return embeddedAction(w, action, p);
       // The Find PDF banner over a publisher's page (renderer FindPdfBanner).
       case "find-pdf-banner": {
         const view = views.get(String(p.viewId ?? activeViewId(w) ?? ""));
@@ -4920,7 +4832,7 @@ async function start(services: KernelServices): Promise<unknown> {
         if (p.op === "reload") view.view.webContents.reload();
         else if (p.op === "add-article") await browserPages.addArticle(view);
         else if (String(p.op).startsWith("proxy-")) await proxyService?.op(view.view.webContents, view.web?.url ?? "", p.op as ProxyOp);
-        else if (String(p.op).startsWith("signin-")) await signInService?.op(view.view.webContents, p.op as SignInOp, typeof p.url === "string" ? p.url : undefined);
+        else if (String(p.op).startsWith("signin-")) await signInService?.op(view.view.webContents, p.op as SignInOp);
         else if (p.op === "open-article" && view.articleState?.sourceId) await openSourcePage(w, { workspaceId: w.workspaceId, sourceId: view.articleState.sourceId });
         return snapshot(w);
       }
@@ -4941,12 +4853,14 @@ async function start(services: KernelServices): Promise<unknown> {
         if (/^zotero:\/\/select\/library\/items\/[A-Z0-9]{8}$/.test(String(p.url))) return void (await systemShell.openExternal(String(p.url)));
         if (!webUrl(p.url) && !systemUrl(p.url)) throw Error("Unsupported link");
         if (p.external) await systemShell.openExternal(String(webUrl(p.url) ?? systemUrl(p.url)));
-        // Find PDF's last step: the landing page (through the library's proxy when this
-        // network needs it, as any page), where a PDF captured is attached to the source.
-        else if (p.pdfFor && typeof p.pdfFor.sourceId === "string" && webUrl(p.url))
-          openLink(String(webUrl(p.url)), w, {
-            pdfFor: { workspaceId: String(p.pdfFor.workspaceId || w.workspaceId), sourceId: p.pdfFor.sourceId, title: typeof p.pdfFor.title === "string" ? p.pdfFor.title.slice(0, 200) : undefined },
-          });
+        // A linked web project (a workspace item): back to its tab when one is open, else a tab
+        // that is that item.
+        else if (p.link && typeof p.link.workspaceId === "string" && typeof p.link.recordId === "string" && webUrl(p.url)) {
+          const link = { workspaceId: p.link.workspaceId, recordId: p.link.recordId };
+          const open = [...views.values()].find((v) => v.kind === "web" && v.link?.recordId === link.recordId && v.link?.workspaceId === link.workspaceId && shellOfView(v.id) === w);
+          if (open) focus(open.id);
+          else await withPlacement(p, async () => openLink(p.url, w, { link, title: typeof p.link.title === "string" ? p.link.title.slice(0, 200) : undefined }));
+        }
         // Beside the view that asked (the Inbox's "o"), when it says so.
         else await withPlacement(p, async () => openLink(p.url, w, { background: Boolean(p.background) }));
         return snapshot(w);

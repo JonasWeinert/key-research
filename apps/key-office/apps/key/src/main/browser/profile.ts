@@ -28,14 +28,39 @@ let responseObserver: ResponseObserver | undefined;
 export function observeResponses(observer: ResponseObserver) {
   responseObserver = observer;
 }
+/** Asked in turn before each request of the profile: the first answer wins (it may come later:
+ * a promise), none lets the request go. Electron allows one onBeforeRequest per session. */
+export type BeforeRequest = (details: Electron.OnBeforeRequestListenerDetails) => Electron.CallbackResponse | Promise<Electron.CallbackResponse> | undefined;
+const beforeRequests: BeforeRequest[] = [];
+let requestsWatched = false;
+export function onBeforeRequest(handler: BeforeRequest) {
+  beforeRequests.push(handler);
+  if (requestsWatched) return;
+  requestsWatched = true;
+  browserSession().webRequest.onBeforeRequest({ urls: ["http://*/*", "https://*/*"] }, (details, callback) => {
+    for (const ask of beforeRequests) {
+      let answer: ReturnType<BeforeRequest>;
+      try {
+        answer = ask(details);
+      } catch {
+        continue;
+      }
+      if (!answer) continue;
+      if (answer instanceof Promise) return void answer.then(callback, () => callback({}));
+      return callback(answer);
+    }
+    callback({});
+  });
+}
 let configured: Session | undefined;
 export function browserSession(): Session {
   if (configured) return configured;
   const ses = session.fromPartition(BROWSER_PARTITION, { cache: true });
-  // Chrome's user agent (requests, `navigator`, workers alike). Accept-Language is left as
+  // Key's own user agent (requests, `navigator`, workers alike): Chromium's tokens and Key's
+  // name, never posing as Chrome. Accept-Language is left as
   // Chromium sends it: overriding it here does not reach `navigator.languages`, and a header
   // that disagrees with the page's languages is itself what bot checks look for.
-  ses.setUserAgent(browserUserAgent(app.userAgentFallback, app.getName()));
+  ses.setUserAgent(browserUserAgent(app.userAgentFallback, app.getName(), app.getVersion()));
   ses.setPermissionRequestHandler((_contents, permission, callback) => callback(ALLOWED.has(permission)));
   ses.setPermissionCheckHandler((_contents, permission) => ALLOWED.has(permission));
   ses.setDevicePermissionHandler(() => false);

@@ -61,15 +61,11 @@ it("refuses a malformed verb before sending anything", async () => {
   expect(sent).toEqual([]);
 });
 
-it("sends the last verbs (panels, pages, embedded browsers, documents, files, share) as their legacy payloads", async () => {
+it("sends the last verbs (panels, pages, documents, files, share) as their legacy payloads", async () => {
   await shellUi.panelTab("r", "notes"); await shellUi.panelPopOut("r"); await shellUi.panelClose("r");
   await shellUi.panelResize("r", 0.3); await shellUi.panelResize("r", 0.35, true);
   await shellUi.webPage("w1", "reload"); await shellUi.webPage("w1", "signin-start", "https://idp");
   await shellUi.findPdfBanner("w1", "save", undefined, { x: 4, y: 5 }); await shellUi.findPdfBanner("w1", "open", "https://p");
-  await shellUi.browserOpen("https://p", { workspaceId: "w", reviewId: "r1", recordId: "c1", title: undefined });
-  await shellUi.browserBounds("b", null); await shellUi.browserBounds("b", { x: 0, y: 1, width: 2, height: 3 });
-  await shellUi.browserNavigate("b", "example.org"); await shellUi.browserReject("b", undefined); await shellUi.browserReject("b", "Too large"); await shellUi.browserClose("b");
-  await shellUi.browserHistory("b", -1);
   await shellUi.splitPane("pdf:w:h", "right"); await shellUi.closePane("doc-1");
   await shellUi.openDocument({ workspaceId: undefined }); await shellUi.openDocument({ workspaceId: "w", format: "pptx" });
   await shellUi.openDocument({ workspaceId: "w", hostDoc: 4, title: "Labels" }); await shellUi.openDocument({ path: "/d.docx", workspaceId: "w", placement: "split", fromViewId: "v", anchor: "heading:x" });
@@ -87,10 +83,6 @@ it("sends the last verbs (panels, pages, embedded browsers, documents, files, sh
     ["panel-resize", { viewId: "r", ratio: 0.3 }], ["panel-resize", { viewId: "r", ratio: 0.35, done: true }],
     ["web-page", { viewId: "w1", op: "reload" }], ["web-page", { viewId: "w1", op: "signin-start", url: "https://idp" }],
     ["find-pdf-banner", { viewId: "w1", op: "save", x: 4, y: 5 }], ["find-pdf-banner", { viewId: "w1", op: "open", url: "https://p" }],
-    ["embedded-browser-open", { url: "https://p", review: { workspaceId: "w", reviewId: "r1", recordId: "c1" } }],
-    ["embedded-browser-bounds", { id: "b", rect: null }], ["embedded-browser-bounds", { id: "b", rect: { x: 0, y: 1, width: 2, height: 3 } }],
-    ["embedded-browser-navigate", { id: "b", url: "example.org" }], ["embedded-browser-reject", { id: "b" }], ["embedded-browser-reject", { id: "b", why: "Too large" }], ["embedded-browser-close", { id: "b" }],
-    ["history", { viewId: "b", step: -1 }],
     ["split", { viewId: "pdf:w:h", edge: "right" }], ["close-view", { viewId: "doc-1" }],
     ["open-document", {}], ["open-document", { workspaceId: "w", format: "pptx" }],
     ["open-document", { workspaceId: "w", hostDoc: 4, title: "Labels" }], ["open-document", { path: "/d.docx", workspaceId: "w", anchor: "heading:x", placement: "split", fromViewId: "v" }],

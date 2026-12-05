@@ -9,11 +9,14 @@ import type { shortAuthors, snippetOf } from "./web-hits";
 import type { openWebPage, openWebSearchHit } from "./web-page-open";
 import type { SavePageOffer, saveSourceWebPage } from "./source-web-page";
 import type { WebPdfControl } from "./WebPdfControl";
+import type { webLinks } from "./web-links";
+import type { WebLinkSheet } from "./WebLinkSheet";
 
 export type { WebSearchState, WebHit } from "./web-search";
 export type { WebAdd } from "./WebAddButton";
 export type { WebResult, WebPage, WebProviderInfo } from "./web-hits";
 export type { WebPdfInfo } from "./WebPdfControl";
+export type { WebLink } from "./web-links";
 export type { WebBarState, WebPageOp } from "./BrowserBar";
 
 /** `org.key.web.search`: web search beside the workspace's results (the search page's Web pill,
@@ -46,3 +49,9 @@ export interface WebReaderSeam {
   WebPdfControl: typeof WebPdfControl;
 }
 export const WEB_READER_SEAM = "org.key.web.reader";
+
+/** `org.key.web.links`: linked web projects (an Overleaf project) as items of the workspace —
+ *  the sidebar's Workspace section lists them, its create menu links one (`LinkSheet`), and one
+ *  opens as a browser tab that is that item. Every change tells the workspace
+ *  (`key:web-links-changed`). Absent while Web is off: the links stay in the workspace. */
+export type WebLinksSeam = typeof webLinks & { LinkSheet: typeof WebLinkSheet };

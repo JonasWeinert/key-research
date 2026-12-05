@@ -73,7 +73,6 @@ it("sends each other-app call's legacy arguments and answers its legacy result",
   await shellUi.openUrl({ url: "https://x.example" });
   await shellUi.openUrl({ url: "https://x.example", placement: "split", fromViewId: "v" });
   await shellUi.openUrl({ url: "https://x.example", placement: "tab", fromViewId: "v" });
-  await shellUi.openUrl({ url: "https://x.example/p", pdfFor: { workspaceId: "w", sourceId: "s", title: "T" } });
   await shellUi.openUrl({ url: "https://x.example", external: true });
   expect(sent).toEqual([
     ["zoteroPlugin", "wake"], ["zoteroPlugin", "status"], ["zoteroPlugin"],
@@ -82,7 +81,6 @@ it("sends each other-app call's legacy arguments and answers its legacy result",
     ["open-url", { url: "https://x.example", placement: "split", fromViewId: "v" }],
     // "tab" was never a placement main acts on: the same plain tab.
     ["open-url", { url: "https://x.example" }],
-    ["open-url", { url: "https://x.example/p", pdfFor: { workspaceId: "w", sourceId: "s", title: "T" } }],
     ["open-url", { url: "https://x.example", external: true }],
   ]);
 });

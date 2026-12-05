@@ -1,9 +1,10 @@
 // Find PDF for library sources without a file. The library host runs the chain (the stored
 // open-access link, OpenAlex, Unpaywall with the contact email from Settings, arXiv, PubMed
 // Central: crates/key-desktop-host/src/web_search/find_pdf.rs), checks that what it gets is a
-// PDF and attaches it. When none can be had that way, the landing page opens in the in-app
-// browser (through the library's proxy when one covers the site), where a PDF captured is
-// attached to the same source.
+// PDF and attaches it. When none can be had that way the PDF is behind the publisher's page,
+// which needs the person's sign-in: that page opens in their own browser through Key's
+// extension (org.key.access's browser route), and the PDF captured there, or else the page as
+// it showed, is attached to the same source.
 import { useSyncExternalStore } from "react";
 import { toast } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
 import { bridge, type Invoke, type Source } from "../../../apps/key-office/apps/key/src/renderer/library-api";
@@ -11,7 +12,6 @@ import { libraryChanged } from "../../../apps/key-office/apps/key/src/renderer/l
 import { openKeySettings } from "../../../apps/key-office/apps/key/src/renderer/settings-catalog";
 import { workspaceSettings } from "../../../apps/key-office/apps/key/src/renderer/workspace-settings-api";
 import "./find-pdf.css";
-import { shellUi } from "../../../apps/key-office/apps/key/src/renderer/actions-shell";
 
 export interface FindPdfResult {
   status: "attached" | "hasFile" | "browser" | "notFound";
@@ -24,6 +24,8 @@ export interface FindPdfResult {
   alsoInDownloads?: boolean;
   /** The browser was tried and brought no PDF: why, in a sentence. */
   browserRoute?: { reason: string; browser?: string; message: string };
+  /** The page was opened in the default browser: none with Key's extension is connected. */
+  openedOutside?: boolean;
   url?: string;
   source?: Source;
   tried?: { url: string; via: string; reason: string }[];
@@ -76,11 +78,12 @@ function accessBrowserOnce(workspaceId: string) {
 /** What Find PDF is doing, for the line shown while it runs. */
 export const findingPdfLabel = (browser?: string) => (browser ? `Looking for the PDF: open access first, then through ${browser} with your library’s access…` : "Looking for a free, legal (open-access) PDF…");
 
-/** What is said of the publisher's page a search ended on: open in a Key tab, or to be opened. */
-const pageNote = (opened: boolean) => (opened ? "The publisher’s page is open: a PDF you open there is attached to this source." : "A PDF you open on the publisher’s page is attached to this source.");
+/** What is said of the publisher's page a search ended on: "Open page" takes it to the
+ * person's browser, where Key captures the PDF. */
+const PAGE_NOTE = "Open the publisher’s page: Key takes the PDF from your browser once you are signed in.";
 
-/** One sentence for what happened. `opened`: the publisher's page was opened in a Key tab. */
-export function findPdfMessage(result: FindPdfResult, opened = false) {
+/** One sentence for what happened. */
+export function findPdfMessage(result: FindPdfResult) {
   switch (result.status) {
     case "attached":
       if (result.via !== "browser") return `Found an open-access PDF via ${VIA[result.via ?? ""] ?? "the web"}`;
@@ -90,8 +93,8 @@ export function findPdfMessage(result: FindPdfResult, opened = false) {
     case "hasFile":
       return "This source has its file already";
     case "browser":
-      if (result.browserRoute?.message) return `${result.browserRoute.message} ${pageNote(opened)}`;
-      return result.tried?.length ? `No open-access PDF could be downloaded. ${pageNote(opened)}` : `No open-access copy is known. ${pageNote(opened)}`;
+      if (result.browserRoute?.message) return `${result.browserRoute.message} ${PAGE_NOTE}`;
+      return result.tried?.length ? `No open-access PDF could be downloaded. ${PAGE_NOTE}` : `No open-access copy is known. ${PAGE_NOTE}`;
     default:
       return "No PDF was found, and the source has no DOI or link to look further";
   }
@@ -103,23 +106,43 @@ export function findPdfRequest(invoke: Invoke, workspaceId: string, sourceId: st
   return invoke<FindPdfResult>("web_find_pdf", { id: sourceId, title: options.title ?? "", through: options.through ?? "many" }, workspaceId);
 }
 
-/** Opens the landing page in the in-app browser, set to attach the PDF captured there. */
-export function browseForPdf(url: string, workspaceId: string, source: Pick<Source, "id" | "title">) {
-  return shellUi.openUrl({ url, pdfFor: { workspaceId, sourceId: source.id, title: source.title } });
+/** Opens the publisher's page in the person's own browser (through Key's extension), where
+ * they sign in if asked; Key captures the PDF there and attaches it, or keeps the page as it
+ * showed. With no browser connected the page opens in the default browser, and the answer says
+ * how Key could capture from there. Never a Key tab: the page needs the person's sign-in. */
+export async function browseForPdf(url: string, workspaceId: string, source: Pick<Source, "id" | "title">) {
+  // The library's commands, as every renderer reaches them (preload's `key.invoke`).
+  const invoke = (window as unknown as { key?: { invoke?: Invoke } }).key?.invoke;
+  if (!invoke) return undefined;
+  toast(`Opening the page in your browser. Key takes the PDF from there.`);
+  const result = await invoke<FindPdfResult>("web_find_pdf", { id: source.id, title: source.title ?? "", page: url }, workspaceId).catch((e) => {
+    toast(`The page could not be opened: ${String(e).replace(/^Error: /, "")}`);
+    return undefined;
+  });
+  if (!result) return undefined;
+  if (result.status === "attached" || result.savedPage) {
+    libraryChanged();
+    settleFindPdfRow(source.id);
+  }
+  if (result.openedOutside) toast(result.browserRoute?.message || EXTENSION_HINT, undefined, extensionAction);
+  else if (result.status === "attached") toast(findPdfMessage(result));
+  else if (result.browserRoute?.message) toast(result.browserRoute.message);
+  else if (result.savedPage) toast("No PDF came from the page. Key saved the page as the full text.");
+  return result;
 }
 
 /** Find PDF for one source: attached, or the page it ended on answered (`status: "browser"`).
- * No tab is opened for that page unless `browse` asks for it: the search runs in the
+ * Nothing is opened for that page unless `browse` asks for it: the search runs in the
  * background, and the person opens the page when they choose to (`browseForPdf`). */
 export async function findPdf(invoke: Invoke, workspaceId: string, source: Pick<Source, "id" | "title">, options: { browse?: boolean; quiet?: boolean } = {}) {
   const result = await findPdfRequest(invoke, workspaceId, source.id, { title: source.title, through: "one" });
   if (result.status === "attached") libraryChanged();
-  const opened = result.status === "browser" && !!result.url && options.browse === true;
-  if (opened) await browseForPdf(result.url!, workspaceId, source).catch(() => undefined);
+  const browse = result.status === "browser" && !!result.url && options.browse === true;
   if (!options.quiet) {
-    const open = result.status === "browser" && result.url && !opened ? { label: "Open page", run: () => void browseForPdf(result.url!, workspaceId, source) } : undefined;
-    needsExtension(result) ? toast(`${findPdfMessage(result, opened)} ${EXTENSION_HINT}`, undefined, extensionAction) : toast(findPdfMessage(result, opened), undefined, open);
+    const open = result.status === "browser" && result.url && !browse ? { label: "Open page", run: () => void browseForPdf(result.url!, workspaceId, source) } : undefined;
+    needsExtension(result) ? toast(`${findPdfMessage(result)} ${EXTENSION_HINT}`, undefined, extensionAction) : toast(findPdfMessage(result), undefined, open);
   }
+  if (browse) await browseForPdf(result.url!, workspaceId, source).catch(() => undefined);
   return result;
 }
 

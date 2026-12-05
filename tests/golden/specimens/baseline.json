@@ -568,18 +568,6 @@
       "sha256": "5ee274d65ac44d8bfe552dc8f8b98a86b8aeb0143b805ba4c466d0b8770ba6b9"
     },
     {
-      "file": "web-signin-card-light.png",
-      "width": 1200,
-      "height": 900,
-      "sha256": "faff759df932d21e1f6811049e4f89ed71b189795446eaa78ec6c1cc11849bf6"
-    },
-    {
-      "file": "web-signin-card-dark.png",
-      "width": 1200,
-      "height": 900,
-      "sha256": "f08eb63e8e3e46fb63e6761c059da641ba09684e613a79547540f422a6978b21"
-    },
-    {
       "file": "app-sheet-endnote-light.png",
       "width": 1200,
       "height": 900,

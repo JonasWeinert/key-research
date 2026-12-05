@@ -31,78 +31,46 @@ export interface WebBarState {
   };
   /** Find PDF opened this tab on a publisher's page: the banner below the bar (FindPdfBanner). */
   findPdf?: FindPdfBannerState;
-  /** Passkey sign-ins (main/browser/sign-in.ts): the card over the page (SignInCard), a page
-   * waiting for one, a sign-in page (the sign-in window is at hand), a sign-in handed to
-   * another browser, or one just brought back. */
+  /** Sign-ins (main/browser/sign-in.ts): a linked project's sign-in brought over from the
+   * person's browser (and what came of it), or a page that needs a sign-in, which opens in that
+   * browser through the extension and comes back to Key. */
   signin?: {
-    card?: {
-      stage: "offer" | "open" | "failed" | "arrival" | "where" | "loop" | "passkey" | "passkey-busy";
-      site: string;
-      way: "window" | "handoff";
-      browser: string;
-      problem?: string;
-      host?: string;
-      auto?: boolean;
-      entries?: Array<{ url: string; label: string }>;
-      failed?: string[];
-    };
-    waiting?: { site: string; kind: "get" | "create"; browser?: string; way?: "window" | "handoff" };
-    offer?: { browser: string };
     handoff?: { browser: string; site: string };
     imported?: { browser: string; sites: number; names?: string[] };
+    bring?: { browser: string; site: string };
+    notSignedIn?: { browser: string; site: string };
+    signedOutHere?: { browser: string; site: string };
+    capture?: { browser: string; site: string; state: "offer" | "busy" | "failed"; problem?: string };
   };
 }
-type SignInOp =
-  | "signin-stop"
-  | "signin-window"
-  | "signin-done"
-  | "signin-focus"
-  | "signin-not-now"
-  | "signin-get-browser"
-  | "signin-browser"
-  | "signin-import"
-  | "signin-cancel"
-  | "signin-dismiss"
-  | "signin-here"
-  | "signin-key-instead"
-  | "signin-pick"
-  | "signin-keep"
-  | "signin-passkey-continue"
-  | "signin-passkey-cancel"
-  | "signin-passkey-show";
+type SignInOp = "signin-import" | "signin-bring" | "signin-in-browser" | "signin-cancel" | "signin-dismiss" | "signin-capture";
 export type WebPageOp = "reload" | "add-article" | "open-article" | "proxy-undo" | "proxy-off" | "proxy-remember" | "proxy-not-now" | "proxy-dismiss" | "proxy-use" | SignInOp;
 
-/** A sign-in that needs a passkey Key's browser cannot offer: what is happening and the way on. */
+/** A sign-in: brought over for a linked project, or done in the person's browser. */
 function SignInNotice({ signin, onPage }: { signin: NonNullable<WebBarState["signin"]>; onPage?(op: WebPageOp): void }) {
   const close = (op: SignInOp) => (
     <button type="button" className="key-web-proxy-close" aria-label="Dismiss" onClick={() => onPage?.(op)}>
       <Icon name="close" size={10} />
     </button>
   );
-  // A passkey request answered by the browser's passkey window (the page stays shown).
-  const passkey = signin.card?.stage === "passkey" || signin.card?.stage === "passkey-busy" ? signin.card : undefined;
-  if (passkey)
+  const capture = signin.capture;
+  if (capture)
     return (
-      <span className="key-web-proxy key-web-signin" role="status" data-passkey={passkey.stage} title={hintText("browser.signin.passkey")}>
+      <span className="key-web-proxy key-web-signin" role="status" data-capture={capture.state} title={capture.problem ?? hintText("browser.signin.capture")}>
         <Icon name="key" size={12} />
         <span className="key-web-proxy-text">
-          {passkey.stage === "passkey" ? `${passkey.site} asks for your passkey` : `Use the passkey window to continue…`}
+          {capture.state === "busy"
+            ? `Waiting for ${capture.browser} — sign in there if it asks`
+            : capture.state === "failed"
+              ? capture.problem ?? `Nothing came back from ${capture.browser}`
+              : `${capture.site || "This site"} wants you signed in`}
         </span>
-        {passkey.stage === "passkey" ? (
-          <button type="button" data-primary onClick={() => onPage?.("signin-passkey-continue")} title={`Open ${passkey.browser}’s passkey window: phone (QR code), security key or a saved passkey`}>
-            Use passkey
-          </button>
-        ) : (
-          <button type="button" data-primary onClick={() => onPage?.("signin-passkey-show")} title={`Bring ${passkey.browser}’s passkey window to the front`}>
-            Show window
+        {capture.state !== "busy" && (
+          <button type="button" data-primary onClick={() => onPage?.("signin-capture")} title={`Open this page in ${capture.browser}, where you are signed in; Key shows what it gets there`}>
+            {capture.state === "failed" ? "Try again" : `Open in ${capture.browser}`}
           </button>
         )}
-        <button type="button" onClick={() => onPage?.("signin-window")} title={`Sign in to the whole site in a ${passkey.browser} window instead, then bring the sign-in over`}>
-          Use a {passkey.browser} window
-        </button>
-        <button type="button" onClick={() => onPage?.("signin-passkey-cancel")}>
-          Cancel
-        </button>
+        {capture.state === "failed" && close("signin-dismiss")}
       </span>
     );
   if (signin.handoff)
@@ -128,36 +96,39 @@ function SignInNotice({ signin, onPage }: { signin: NonNullable<WebBarState["sig
       </span>
     );
   }
-  if (signin.offer && !signin.waiting)
+  if (signin.signedOutHere)
     return (
-      <span className="key-web-proxy key-web-signin" data-quiet data-offer-window title={hintText("browser.signin.offer")}>
-        <button type="button" onClick={() => onPage?.("signin-window")}>
+      <span className="key-web-proxy key-web-signin" role="status" data-signed-out-here title={hintText("browser.signin.signedOutHere")}>
+        <Icon name="check" size={12} />
+        <span className="key-web-proxy-text">
+          Signed out of {signin.signedOutHere.site} in Key — still signed in in {signin.signedOutHere.browser}
+        </span>
+        {close("signin-dismiss")}
+      </span>
+    );
+  if (signin.notSignedIn)
+    return (
+      <span className="key-web-proxy key-web-signin" role="status" data-not-signed-in title={hintText("browser.signin.notSignedIn")}>
+        <Icon name="key" size={12} />
+        <span className="key-web-proxy-text">
+          Not signed in to {signin.notSignedIn.site} in {signin.notSignedIn.browser}
+        </span>
+        <button type="button" data-primary onClick={() => onPage?.("signin-in-browser")} title={`Open ${signin.notSignedIn.site} in ${signin.notSignedIn.browser} to sign in; Key then brings the sign-in over`}>
+          Sign in in {signin.notSignedIn.browser}…
+        </button>
+        {close("signin-dismiss")}
+      </span>
+    );
+  if (signin.bring)
+    return (
+      <span className="key-web-proxy key-web-signin" data-quiet data-bring title={hintText("browser.signin.bring")}>
+        <button type="button" onClick={() => onPage?.("signin-bring")}>
           <Icon name="key" size={11} />
-          Sign in with passkey…
+          Use your {signin.bring.browser} sign-in…
         </button>
       </span>
     );
-  const waiting = signin.waiting;
-  if (!waiting) return null;
-  const window = waiting.way !== "handoff";
-  return (
-    <span className="key-web-proxy key-web-signin" role="status" data-waiting title={hintText("browser.signin.waiting")}>
-      <Icon name="key" size={12} />
-      <span className="key-web-proxy-text">{waiting.kind === "create" ? "This site wants to save a passkey" : `${waiting.site || "This site"} is waiting for a passkey`}</span>
-      <FirstUseTip help="tip.passkey" anchor=".key-web-signin[data-waiting]" />
-      <button
-        type="button"
-        data-primary
-        onClick={() => onPage?.(window ? "signin-window" : "signin-browser")}
-        title={window ? `Sign in in a small ${waiting.browser ?? "Chrome"} window, where your phone and saved passkeys work` : `Open this sign-in in ${waiting.browser ?? "your browser"}, where your phone and saved passkeys work`}
-      >
-        {window ? `Sign in with ${waiting.browser ?? "Chrome"}…` : `Continue in ${waiting.browser ?? "browser"}`}
-      </button>
-      <button type="button" onClick={() => onPage?.("signin-stop")} title="Stop waiting: the site then offers its other ways to sign in">
-        Stop waiting
-      </button>
-    </span>
-  );
+  return null;
 }
 
 const DIRECT_TEXT: Record<NonNullable<NonNullable<WebBarState["proxy"]>["direct"]>["why"], (name: string) => string> = {

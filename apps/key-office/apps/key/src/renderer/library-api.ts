@@ -420,9 +420,7 @@ export interface AppSettings {
   openAtLaunch?: "workspaces" | "restore" | "last";
   /** Which sources open in reading mode (the view last used for each kind; off by default). */
   readingMode?: { pdf: boolean; web: boolean };
-  /** Say in the browser bar when a page waits for a passkey (on by default). */
-  signInNotice?: boolean;
-  /** The browser passkey sign-ins are finished in. */
+  /** The browser a linked project's sign-in is copied from. */
   signInBrowser?: "default" | "chrome" | "edge" | "brave" | "arc" | "vivaldi" | "chromium" | "firefox" | "safari";
   /** Institutional access: the institution, and the browser route for PDFs and its pace. */
   access?: import("../shared/access").AccessSetting;

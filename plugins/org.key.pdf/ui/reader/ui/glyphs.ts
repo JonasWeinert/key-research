@@ -216,6 +216,7 @@ export const glyphs = {
   institution: { s: poly([[2.25, 5.5], [8, 2.25], [13.75, 5.5]], 0.6) + "M2.25 5.5H13.75M4.25 7.5V11.5M6.75 7.5V11.5M9.25 7.5V11.5M11.75 7.5V11.5M2.25 13.5H13.75" },
   relations: { s: REL.map(([c, r]) => ci(c[0], c[1], r)).join("") + REL.slice(1).map(([c, r]) => seg(REL[0][0], REL[0][1] + 0.6, c, r + 0.6)).join("") },
   zotero: { s: rr(2.25, 2.25, 11.5, 11.5, 2.5) + "M5.5 5.25H10.5L5.5 10.75H10.5" },
+  leaf: { s: "M3.25 12.75C3.25 7 6.5 3.25 12.75 3.25C12.75 9.25 9 12.75 3.25 12.75ZM3.25 12.75 8.75 7.25" },
   // Marks and states
   star: { s: STAR, on: { s: STAR, f: STAR } },
   bookmark: { s: BOOKMARK, on: { s: BOOKMARK, f: BOOKMARK } },

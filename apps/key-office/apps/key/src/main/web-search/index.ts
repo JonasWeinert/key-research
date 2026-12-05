@@ -45,6 +45,9 @@ export class WebSearch {
       /** Whether the browser of that name saves PDFs to disk instead of showing them: what Key
        * fetched through it is then in the person's Downloads folder too, and they are told. */
       savesPdfs?(browser: string): Promise<boolean>;
+      /** Opens an address in the person's default browser (no browser with Key's extension is
+       * connected, so Key cannot capture from there). */
+      openExternal?(url: string): void;
     },
   ) {}
 
@@ -81,12 +84,36 @@ export class WebSearch {
   private notFetched(fetched: Exclude<BrowserRouteResult, { status: "fetched" }>) {
     return { reason: fetched.reason, browser: fetched.browser, message: this.deps.accessRoute?.()?.message(fetched) ?? "" };
   }
+  /** `page`: the person asked to open the article's page (Find PDF's "Open page", a review's
+   * record page). It goes to the browser route at once, as one article the person is there for:
+   * their own browser opens it, and Key captures the PDF, or the page, from there. */
+  private static pageOf(page: unknown) {
+    return typeof page === "string" && /^https?:\/\//i.test(page) ? page : undefined;
+  }
+  /** No browser with Key's extension is connected (or the route is off): the page opens in the
+   * person's default browser, and the answer says how Key could capture from there. */
+  private outside(result: Record<string, unknown>, fetched: BrowserRouteResult | undefined, page: string) {
+    const unconnected = !!fetched && fetched.status !== "fetched" && (fetched.reason === "not-connected" || fetched.reason === "off");
+    if (fetched && !unconnected) return result;
+    this.deps.openExternal?.(page);
+    return {
+      ...result,
+      openedOutside: true,
+      browserRoute: {
+        reason: unconnected ? (fetched as { reason: string }).reason : "off",
+        message: "Opened in your browser. Connect Key’s browser extension (Settings › Browser) and Key captures the PDF from there.",
+      },
+    };
+  }
 
   /** Find PDF for a library source: attached by the host, or fetched through the browser and
    * attached here. What is left opens in Key's browser as before. */
-  private async findPdf(args: { id?: string; title?: string; through?: "one" | "many" }, workspaceId: string) {
-    const { title, through, ...rest } = args;
-    let result = await this.deps.invoke("web_find_pdf", batch(rest, through), workspaceId);
+  private async findPdf(args: { id?: string; title?: string; through?: "one" | "many"; page?: string }, workspaceId: string) {
+    const { title, page: asked, ...others } = args;
+    const page = WebSearch.pageOf(asked);
+    const { through: given, ...rest } = others;
+    const through = page ? "one" : given;
+    let result = page ? { status: "browser", url: page } : await this.deps.invoke("web_find_pdf", batch(rest, through), workspaceId);
     const fetched = typeof rest.id === "string" && this.deps.attachPdf ? await this.throughBrowser(result, workspaceId, through, title) : undefined;
     if (fetched?.status === "fetched") {
       await this.deps.attachPdf!(workspaceId, rest.id!, fetched.path, typeof title === "string" ? title : "");
@@ -94,24 +121,27 @@ export class WebSearch {
       result = { ...result, status: "attached", via: "browser", browser: fetched.browser, ...(alsoSaved ? { alsoInDownloads: true } : {}) };
     } else if (fetched) {
       // The page the browser showed is saved with the source; said only when it was.
-      const page = "page" in fetched ? fetched.page : undefined;
-      const saved = page && typeof rest.id === "string" && this.deps.keepPage ? await this.deps.keepPage(workspaceId, rest.id, page, typeof title === "string" ? title : "").catch(() => false) : false;
+      const shown = "page" in fetched ? fetched.page : undefined;
+      const saved = shown && typeof rest.id === "string" && this.deps.keepPage ? await this.deps.keepPage(workspaceId, rest.id, shown, typeof title === "string" ? title : "").catch(() => false) : false;
       result = { ...result, ...(saved ? { savedPage: true } : {}), browserRoute: this.notFetched(saved ? fetched : { ...fetched, page: undefined }) };
       if (saved) this.deps.emit("library-changed");
     }
     if (result?.status === "attached") this.deps.emit("library-changed");
-    return result;
+    return page ? this.outside(result, fetched, page) : result;
   }
 
   /** Find PDF for bare metadata (a review's record): downloaded by the host, or fetched through
    * the browser, either way a file in a temporary folder of its own that the caller takes. */
-  private async findPdfFor(args: { through?: "one" | "many" } & Record<string, unknown>, workspaceId: string) {
-    const { through, ...rest } = args;
-    const result = await this.deps.invoke("web_find_pdf_for", batch(rest, through), workspaceId);
+  private async findPdfFor(args: { through?: "one" | "many"; page?: unknown } & Record<string, unknown>, workspaceId: string) {
+    const { through: given, page: asked, ...rest } = args;
+    const page = WebSearch.pageOf(asked);
+    const through = page ? "one" : given;
+    const result = page ? { status: "browser", url: page } : await this.deps.invoke("web_find_pdf_for", batch(rest, through), workspaceId);
     const fetched = await this.throughBrowser(result, workspaceId, through, rest.title);
     if (fetched?.status === "fetched") return { ...result, status: "downloaded", path: fetched.path, mime: "application/pdf", via: "browser", browser: fetched.browser, url: fetched.from || result.url };
-    // A review's record keeps no page here: the review's own browser saves one when asked.
-    return fetched ? { ...result, browserRoute: this.notFetched({ ...fetched, page: undefined }) } : result;
+    // A review's record keeps no page: what the browser showed is left in it.
+    const answer = fetched ? { ...result, browserRoute: this.notFetched({ ...fetched, page: undefined }) } : result;
+    return page ? this.outside(answer, fetched, page) : answer;
   }
 
   /** Adds a work (looked up by its DOI first, when it has one) as the search page does. */

@@ -83,7 +83,7 @@ export const shellUi = {
   revealPath: async (path: string) => void (await run("os.file.reveal", { path })),
   /** A link, as the legacy open-url verb's payload: placement "split"/"here" beside fromViewId. */
   openUrl: ({ placement, fromViewId, ...link }: Omit<UiActionParams["os.url.open"], "windowId" | "placement"> & { placement?: string; fromViewId?: string }) =>
-    run("os.url.open", { ...defined(link), ...(link.pdfFor ? { pdfFor: defined(link.pdfFor) } : {}), ...placementOf(placement, fromViewId) }),
+    run("os.url.open", { ...defined(link), ...(link.link ? { link: defined(link.link) } : {}), ...placementOf(placement, fromViewId) }),
   // The shell's remaining verbs (shared/actions-ui-verbs.ts), each answering what its verb answered.
   panelTab: (viewId: string, tab: string) => run("ui.panel.tab", { viewId, tab }),
   panelPopOut: (viewId: string) => run("ui.panel.popOut", { viewId }),
@@ -92,12 +92,6 @@ export const shellUi = {
   webPanel: async (viewId: string, tab: string) => (await run<"ui.web.panel", { panel: string | false }>("ui.web.panel", { viewId, tab })).panel,
   webPage: (viewId: string, op: string, url?: string) => run("ui.web.page", defined({ viewId, op, url })),
   findPdfBanner: (viewId: string, op: string, url?: string, at?: { x: number; y: number }) => run("ui.web.findPdf", defined({ viewId, op, url, ...at })),
-  browserOpen: <T,>(url: string, review: UiActionParams["ui.browser.open"]["review"]) => run<"ui.browser.open", T>("ui.browser.open", { url, review: defined(review) }),
-  browserBounds: <T,>(id: string, rect: UiActionParams["ui.browser.bounds"]["rect"]) => run<"ui.browser.bounds", T>("ui.browser.bounds", { id, rect }),
-  browserClose: <T,>(id: string) => run<"ui.browser.close", T>("ui.browser.close", { id }),
-  browserNavigate: <T,>(id: string, url: string) => run<"ui.browser.navigate", T>("ui.browser.navigate", { id, url }),
-  browserReject: <T,>(id: string, why?: string) => run<"ui.browser.reject", T>("ui.browser.reject", defined({ id, why })),
-  browserHistory: (id: string, step: -1 | 1) => run("ui.browser.history", { id, step }),
   splitPane: (viewId: string, edge?: "left" | "right") => run("ui.pane.split", defined({ viewId, edge })),
   closePane: (viewId: string) => run("ui.pane.close", { viewId }),
   /** A document tab, from the legacy open-document payload (placement "split"/"here" beside fromViewId). */

@@ -5,7 +5,7 @@ import { sendNavigationKey } from "../../../apps/key-office/apps/key/src/rendere
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ContextMenu } from "../../../apps/key-office/apps/key/src/renderer/DatabaseView";
 import { Icon, type IconName } from "../../../apps/key-office/apps/key/src/renderer/icons";
-import { openItemAt, toast } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
+import { openItemAt, shellContext, toast } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
 import { EmptyState } from "../../../apps/key-office/apps/key/src/renderer/explain";
 import { itemAttrs, itemMenuEntries, selectItems, showMenu, type MenuEntry } from "../../../apps/key-office/apps/key/src/renderer/item-ui";
 import { bridge, type Invoke, type Note } from "../../../apps/key-office/apps/key/src/renderer/library-api";
@@ -17,6 +17,7 @@ import { describeCount, sendToNote } from "../../../apps/key-office/apps/key/src
 import { seam, useSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
 import type { DatabasePages } from "../../org.key.databases/ui/api";
 import type { CanvasItems } from "../../org.key.canvas/ui/api";
+import type { WebLink, WebLinksSeam } from "../../org.key.web/ui/api";
 import { hasItemDrag, readItemDrag, setItemDrag } from "./item-links";
 import { sidebarClick } from "../../../apps/key-office/apps/key/src/renderer/sidebar-intent";
 import type { SidebarContext } from "../../../apps/key-office/apps/key/src/renderer/contributions/sidebar";
@@ -45,8 +46,9 @@ import {
 /** A note, canvas, page or document listed in the Workspace section. */
 export interface WorkspaceEntry {
   key: string;
-  /** "file": a document filed into one of the section's folders (`file:<linked file id>`). */
-  kind: "note" | "canvas" | "record" | "file";
+  /** "file": a document filed into one of the section's folders (`file:<linked file id>`).
+   *  "weblink": a linked web project, such as an Overleaf project (org.key.web's). */
+  kind: "note" | "canvas" | "record" | "file" | "weblink";
   id: string;
   title: string;
   icon: IconName;
@@ -55,6 +57,8 @@ export interface WorkspaceEntry {
   updatedAt?: number;
   /** What a drag into another app carries. */
   text?: string;
+  /** A linked web project's address. */
+  url?: string;
 }
 type Filter = "all" | WorkspaceEntry["type"];
 type Sort = "manual" | "title" | "kind" | "edited";
@@ -83,6 +87,12 @@ const CANVAS_ITEMS = "org.key.canvas.items";
 /** Linked folders and their files (org.key.files): the sidebar lists them while it is on. */
 const FILES_ITEMS = "org.key.files.items";
 const canvasItems = () => seam<CanvasItems>(CANVAS_ITEMS);
+/** Linked web projects (org.key.web): listed while it is on, opened as browser tabs. */
+const WEB_LINKS = "org.key.web.links";
+const webLinks = () => seam<WebLinksSeam>(WEB_LINKS);
+/** Linked web projects are no item kind of links, mentions or the inspector: they stay out of
+ *  the shared selection, item drags and the common item menu. */
+const isItem = (entry: WorkspaceEntry) => entry.kind !== "weblink";
 const isFileKey = (key: string) => key.startsWith("file:");
 const fileEntry = (file: Pick<LinkedFile, "id" | "name">): WorkspaceEntry => ({
   key: `file:${file.id}`,
@@ -130,6 +140,21 @@ export default function WorkspaceSection({
   onNewNote?: () => Promise<{ id: string } | undefined>;
 }) {
   const [layout, setLayout] = useState<SidebarLayout>(emptyLayout);
+  /** A linked web project row's project (org.key.web's). */
+  const weblink = (id: string): WebLink | undefined => {
+    const entry = entries.find((e) => e.kind === "weblink" && e.id === id);
+    return entry?.url ? { id, service: "overleaf", url: entry.url, title: entry.title, addedAt: 0 } : undefined;
+  };
+  const weblinkMenu = (entry: WorkspaceEntry): MenuEntry[] => {
+    const link = weblink(entry.id);
+    const links = webLinks();
+    if (!link || !links || !workspaceId) return [];
+    return [
+      { label: "Open in New Group", icon: "split", run: () => void links.open(workspaceId, link, { beside: true, fromViewId: shellContext().viewId }) },
+      { label: "Open in Default Browser", icon: "external", run: () => void links.openInBrowser(link) },
+      { label: "Copy Link", icon: "link", run: () => void navigator.clipboard.writeText(link.url) },
+    ];
+  };
   const [view, setView] = useState<{ filter: Filter; sort: Sort }>(() => {
     try {
       return { filter: "all", sort: "manual", ...JSON.parse(localStorage.getItem("key.sidebar.workspace.view") || "{}") };
@@ -346,8 +371,8 @@ export default function WorkspaceSection({
       e.dataTransfer.setData(NODE_DRAG_TYPE, key);
       e.dataTransfer.effectAllowed = "copyMove";
       const entry = byKey.get(key);
-      if (entry) {
-        setItemDrag(e.dataTransfer, [{ kind: entry.kind, id: entry.id, title: entry.title }]);
+      if (entry && isItem(entry)) {
+        setItemDrag(e.dataTransfer, [{ kind: entry.kind as "note", id: entry.id, title: entry.title }]);
         if (entry.text) e.dataTransfer.setData("text/plain", entry.text);
       }
     },
@@ -427,7 +452,7 @@ export default function WorkspaceSection({
     if (toldSelection.current === selected) return;
     const items = selected.flatMap((k) => {
       const entry = byKey.get(k);
-      return entry ? [{ kind: entry.kind, id: entry.id, title: entry.title }] : [];
+      return entry && isItem(entry) ? [{ kind: entry.kind as "note", id: entry.id, title: entry.title }] : [];
     });
     if (!items.length) return;
     toldSelection.current = selected;
@@ -442,7 +467,10 @@ export default function WorkspaceSection({
   };
 
   const openEntry = (entry: WorkspaceEntry, how: { keepFocus?: boolean; beside?: boolean; focusContent?: boolean } = {}) => {
-    if (how.beside) openItemAt({ kind: entry.kind, id: entry.id }, "split", entry.title, workspaceId, invoke);
+    if (how.beside && entry.kind === "weblink") {
+      const link = weblink(entry.id);
+      if (link && workspaceId) void webLinks()?.open(workspaceId, link, { beside: true, fromViewId: shellContext().viewId });
+    } else if (how.beside) openItemAt({ kind: entry.kind as "note", id: entry.id }, "split", entry.title, workspaceId, invoke);
     else if (entry.kind === "file" && workspaceId) {
       // A filed document opens through Files, or straight in its editor while Files is off.
       const linked = seam<FilesItems>(FILES_ITEMS), path = files.get(entry.id)?.absPath;
@@ -460,7 +488,7 @@ export default function WorkspaceSection({
     if (entry) openEntry(entry, how);
   };
 
-  const canRename = (key: string) => (isLinkedKey(key) ? !!linkedRows.current?.canRename(key) : isFolder(key) || ["note", "canvas", "file"].includes(byKey.get(key)?.kind ?? ""));
+  const canRename = (key: string) => (isLinkedKey(key) ? !!linkedRows.current?.canRename(key) : isFolder(key) || ["note", "canvas", "file", "weblink"].includes(byKey.get(key)?.kind ?? ""));
   const startRename = (key: string | undefined) => {
     if (!key) return;
     if (canRename(key)) setRenaming(key);
@@ -479,6 +507,8 @@ export default function WorkspaceSection({
       notesChanged();
     } else if (entry.kind === "canvas") {
       await canvasItems()?.rename(workspaceId, entry.id, next);
+    } else if (entry.kind === "weblink") {
+      await webLinks()?.rename(workspaceId, entry.id, next);
     } else if (entry.kind === "file") {
       const file = files.get(entry.id);
       if (!file) return;
@@ -504,6 +534,7 @@ export default function WorkspaceSection({
     const notes = own.filter((k) => byKey.get(k)?.kind === "note").map((k) => byKey.get(k)!);
     const canvases = own.filter((k) => byKey.get(k)?.kind === "canvas").map((k) => byKey.get(k)!);
     const pages = own.filter((k) => byKey.get(k)?.kind === "record");
+    const links = own.filter((k) => byKey.get(k)?.kind === "weblink").map((k) => byKey.get(k)!);
     if (pages.length && pages.length === own.length) return toast(pages.length === 1 ? "Delete a page from the page itself" : "Delete pages from the pages themselves");
     if (folders.length || filedDocs.length) {
       const before = layout;
@@ -515,11 +546,15 @@ export default function WorkspaceSection({
     }
     // Canvases are org.key.canvas's (its seam); it answers how to save them again.
     const restoreCanvases = canvases.length ? await canvasItems()?.remove(workspaceId, canvases.map((c) => c.id)) : undefined;
+    // Linked web projects leave the workspace (the project itself stays where it lives).
+    const restoreLinks = links.length ? await webLinks()?.remove(workspaceId, links.map((l) => l.id)) : undefined;
     for (const n of notes) await libraryAction("note.delete", { id: n.id, workspaceId });
     if (notes.length) notesChanged();
-    const gone = [...notes, ...canvases];
+    if (links.length && !notes.length && !canvases.length) toast(links.length === 1 ? `Removed “${links[0].title}” (the project stays on its site)` : `Removed ${links.length} linked projects`, () => void restoreLinks?.());
+    const gone = [...notes, ...canvases, ...(notes.length || canvases.length ? links : [])];
     if (gone.length)
       toast(gone.length === 1 ? `Deleted “${gone[0].title}”` : `Deleted ${gone.length} items`, async () => {
+        await restoreLinks?.();
         // Deleting a note is a step of the library's journal; a canvas is saved again as it was.
         for (let i = 0; i < notes.length; i++) await libraryAction("history.undo", { workspaceId });
         await restoreCanvases?.();
@@ -562,7 +597,7 @@ export default function WorkspaceSection({
           if (folder !== ROOT) fileInto(folder, [`file:${found.id}`], after);
         }
         made++;
-      } else if (entry || isFolder(key)) toast(isFolder(key) ? "Folders can’t be duplicated yet" : "Pages can’t be duplicated yet");
+      } else if (entry || isFolder(key)) toast(isFolder(key) ? "Folders can’t be duplicated yet" : entry?.kind === "weblink" ? "Linked projects can’t be duplicated" : "Pages can’t be duplicated yet");
     }
     if (made) {
       notesChanged();
@@ -753,15 +788,16 @@ export default function WorkspaceSection({
         ]
       : [
           ...(entry && canRename(key) ? [{ label: "Rename", icon: "pen" as const, shortcut: SHORTCUTS.rename, run: () => setRenaming(key) }] : []),
-          ...(entry && entry.kind !== "record" ? [{ label: "Duplicate", icon: "copy" as const, shortcut: SHORTCUTS.duplicate, run: () => void duplicate(keys) }] : []),
+          ...(entry && entry.kind !== "record" && entry.kind !== "weblink" ? [{ label: "Duplicate", icon: "copy" as const, shortcut: SHORTCUTS.duplicate, run: () => void duplicate(keys) }] : []),
+          ...(entry?.kind === "weblink" ? weblinkMenu(entry) : []),
           ...(entry?.kind === "file"
             ? [{ label: "Remove from folder", icon: "close" as const, shortcut: SHORTCUTS.trash, run: () => void trash(keys) }]
             : entry && entry.kind !== "record"
-              ? [{ label: keys.length > 1 ? `Delete ${keys.length} items` : "Delete", icon: "trash" as const, shortcut: SHORTCUTS.trash, run: () => void trash(keys) }]
+              ? [{ label: keys.length > 1 ? `Delete ${keys.length} items` : entry.kind === "weblink" ? "Remove from workspace" : "Delete", icon: "trash" as const, shortcut: SHORTCUTS.trash, run: () => void trash(keys) }]
               : []),
         ];
-    if (isFolder(key)) return showMenu({ ...point, entries: own });
-    const items = keys.flatMap((k) => (byKey.get(k) ? [{ item: { kind: byKey.get(k)!.kind, id: byKey.get(k)!.id }, title: byKey.get(k)!.title }] : []));
+    if (isFolder(key) || (entry && !isItem(entry))) return showMenu({ ...point, entries: own });
+    const items = keys.flatMap((k) => { const e = byKey.get(k); return e && isItem(e) ? [{ item: { kind: e.kind as "note", id: e.id }, title: e.title }] : []; });
     // The common menu's own delete is replaced by the row's (with its shortcut and Undo).
     const common = itemMenuEntries(items, own).filter((m) => m === "-" || !(m.icon === "trash" && !own.includes(m)));
     showMenu({ ...point, entries: common.filter((m, i, all) => m !== "-" || (i > 0 && all[i - 1] !== "-" && i < all.length - 1)) });
@@ -833,7 +869,7 @@ export default function WorkspaceSection({
     }
     const entry = byKey.get(key);
     if (!entry) return null;
-    const fallback = entry.kind === "record" || entry.kind === "file" ? undefined : itemDrop(entry);
+    const fallback = entry.kind === "record" || entry.kind === "file" || entry.kind === "weblink" ? undefined : itemDrop(entry);
     return (
       <div key={key} role="treeitem" aria-level={depth + 1} {...host.rowProps(key, entry.title)}>
         {renaming === key ? (
@@ -868,7 +904,7 @@ export default function WorkspaceSection({
               rowMenu(key, { x: e.clientX, y: e.clientY });
             }}
             {...(fallback ?? {})}
-            {...itemAttrs({ kind: entry.kind, id: entry.id, title: entry.title })}
+            {...(isItem(entry) ? itemAttrs({ kind: entry.kind as "note", id: entry.id, title: entry.title }) : {})}
             {...dragProps(key, depth)}
             {...dropProps(key, fallback)}
           >
@@ -1036,6 +1072,17 @@ export function WorkspaceSidebar({ cx }: { cx: SidebarContext }) {
   const databasesOn = !!useSeam<DatabasePages>("org.key.databases.page");
   // New and Open document: Office's (org.key.office), while it is on.
   const officeOn = !!useSeam<object>("org.key.office.documents");
+  // Linked web projects (an Overleaf project): org.key.web's, listed and linked while it is on.
+  const linksSeam = useSeam<WebLinksSeam>(WEB_LINKS);
+  const [links, setLinks] = useState<WebLink[]>([]);
+  const [linkSheet, setLinkSheet] = useState(false);
+  useEffect(() => {
+    if (!workspaceId || !linksSeam) return setLinks([]);
+    const load = () => void linksSeam.list(workspaceId).then(setLinks).catch(() => setLinks([]));
+    load();
+    window.addEventListener("key:web-links-changed", load);
+    return () => window.removeEventListener("key:web-links-changed", load);
+  }, [workspaceId, refreshKey, linksSeam]);
   const [canvases, setCanvases] = useState<{ id: string; title: string; updatedAt?: number }[]>([]);
   useEffect(() => {
     if (!workspaceId || !canvasSeam) return setCanvases([]);
@@ -1117,8 +1164,10 @@ export function WorkspaceSidebar({ cx }: { cx: SidebarContext }) {
     ...records
       .filter((r) => r.kind !== "source")
       .map((r): WorkspaceEntry => ({ key: `record:${r.id}`, kind: "record", id: r.id, title: r.title || "Untitled", icon: recordIcon(r), type: r.properties?.editor ? "document" : "page" })),
+    ...links.map((l): WorkspaceEntry => ({ key: `weblink:${l.id}`, kind: "weblink", id: l.id, title: l.title, icon: "leaf", type: "document", url: l.url, updatedAt: l.addedAt })),
   ];
-  const currentKey = content?.noteId ? `note:${content.noteId}` : content?.canvasId ? `canvas:${content.canvasId}` : content?.record?.id ? `record:${content.record.id}` : undefined;
+  // A linked web project's browser tab names its link (main: OwnedView.link).
+  const currentKey = content?.noteId ? `note:${content.noteId}` : content?.canvasId ? `canvas:${content.canvasId}` : content?.section === "weblink" && content.record?.id ? `weblink:${content.record.id}` : content?.record?.id ? `record:${content.record.id}` : undefined;
   return (
     <WorkspaceSection
       invoke={invoke}
@@ -1127,7 +1176,9 @@ export function WorkspaceSidebar({ cx }: { cx: SidebarContext }) {
       entries={entries}
       currentKey={currentKey}
       onOpen={(entry) =>
-        sidebarClick({ kind: entry.kind as "note" | "canvas" | "record", id: entry.id, title: entry.title }, () => {
+        entry.kind === "weblink"
+          ? void (workspaceId && linksSeam && links.find((l) => l.id === entry.id) && linksSeam.open(workspaceId, links.find((l) => l.id === entry.id)!).catch(fail))
+          : sidebarClick({ kind: entry.kind as "note" | "canvas" | "record", id: entry.id, title: entry.title }, () => {
           if (entry.kind === "note") openNote(entry);
           else if (entry.kind === "canvas") openCanvas(entry);
           else {
@@ -1138,7 +1189,7 @@ export function WorkspaceSidebar({ cx }: { cx: SidebarContext }) {
       }
       itemDrop={(entry) => dropTarget({ kind: entry.kind as "note" | "canvas", id: entry.id, title: entry.title })}
       onNewNote={notesOn ? () => newNote().catch((e) => void fail(e)) : undefined}
-      dormant={notesOn && canvasSeam ? undefined : (key) => (!notesOn && key.startsWith("note:")) || (!canvasSeam && key.startsWith("canvas:"))}
+      dormant={notesOn && canvasSeam && linksSeam ? undefined : (key) => (!notesOn && key.startsWith("note:")) || (!canvasSeam && key.startsWith("canvas:")) || (!linksSeam && key.startsWith("weblink:"))}
       createMenu={
         <>
           <button disabled={!workspaceId} aria-label="Create item" title="New note, canvas, page, database or document" aria-expanded={createMenu} onClick={() => setCreateMenu(!createMenu)}>
@@ -1168,6 +1219,17 @@ export function WorkspaceSidebar({ cx }: { cx: SidebarContext }) {
                 >
                   <Icon name="link" />
                   Link a folder…
+                </button>
+              )}
+              {linksSeam && (
+                <button
+                  onClick={() => {
+                    setCreateMenu(false);
+                    setLinkSheet(true);
+                  }}
+                >
+                  <Icon name="leaf" />
+                  Link an Overleaf project…
                 </button>
               )}
               {officeOn && (
@@ -1204,6 +1266,7 @@ export function WorkspaceSidebar({ cx }: { cx: SidebarContext }) {
               )}
             </div>
           )}
+          {linkSheet && linksSeam && workspaceId && <linksSeam.LinkSheet workspaceId={workspaceId} onClose={() => setLinkSheet(false)} />}
         </>
       }
     />

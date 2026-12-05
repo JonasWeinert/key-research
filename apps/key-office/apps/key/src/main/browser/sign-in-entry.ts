@@ -37,6 +37,30 @@ export function isProxyLogin(url: string) {
   return /\/login\/?$|\/redirector\//i.test(u.pathname) || /(^|\.)(ezproxy|idm\.oclc\.org)/i.test(u.hostname);
 }
 
+/** A sign-out address (`/logout`, `/Logout`, `/sign_out`, `logout.srf`, OAuth `…/oauth2/v2.0/logout`). */
+const LOGOUT_PATH = /(?:^|\/)(?:log-?out|log_out|sign-?out|sign_out|log-?off)(?:\.srf|\.aspx|\.php)?\/?$/i;
+export function isLogoutUrl(url: string) {
+  const u = parse(url);
+  return !!u && LOGOUT_PATH.test(u.pathname);
+}
+
+/** Sites whose terms treat a sign-in carried over from another browser as getting round their
+ * block on sign-ins in embedded browsers (Google: "bypassing our systems or protective
+ * measures"): Key never offers to bring their cookies over. */
+const NO_CARRY_OVER = /(^|\.)(google\.[a-z.]+|youtube\.com|gmail\.com)$/i;
+export function mayCarryOverSignIn(host: string) {
+  return !NO_CARRY_OVER.test(host);
+}
+
+/** A site's own sign-in form (`/login`, `/users/sign_in`, …), as opposed to a sign-in service:
+ * where "Use your sign-in from <browser>" makes sense, because the person is signed in to the
+ * same site there already. */
+const SITE_LOGIN_PATH = /^\/(?:(?:users?|accounts?|auth|session)\/)?(?:log-?in|sign-?in|sign_in)\/?$/i;
+export function isSiteLoginUrl(url: string) {
+  const u = parse(url);
+  return !!u && SITE_LOGIN_PATH.test(u.pathname) && !isProxyLogin(url) && !isIdentityUrl(url);
+}
+
 /** Whether a page is a sign-in service's (identity provider's), by host or by path. */
 export function isIdentityUrl(url: string, known: Iterable<string> = []) {
   const u = parse(url);

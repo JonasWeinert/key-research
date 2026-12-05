@@ -104,4 +104,35 @@ describe("Find PDF through the browser", () => {
     expect(record.browserRoute.message).not.toMatch(/saved the page/);
     expect(keepPage).toHaveBeenCalledTimes(2);
   });
+
+  it("opens a page the person asked for in their own browser at once, and captures from there", async () => {
+    for (const command of ["web_find_pdf", "web_find_pdf_for"]) {
+      const { search, invoke, fetch, attachPdf } = setup({ status: "notFound" }, got);
+      const result = await search.handle(command, { id: "s1", doi: "10.1016/x", title: "A paper", through: "many", page: "https://publisher.example/a" }, "w");
+      // No open-access lookup first, and as one article the person is there for.
+      expect(invoke).not.toHaveBeenCalled();
+      expect(fetch).toHaveBeenCalledWith("w", "https://publisher.example/a", { interactive: true, title: "A paper" });
+      expect(result).toMatchObject(command === "web_find_pdf" ? { status: "attached", via: "browser" } : { status: "downloaded", path: "/tmp/job/Article.pdf" });
+      expect(attachPdf).toHaveBeenCalledTimes(command === "web_find_pdf" ? 1 : 0);
+    }
+  });
+
+  it("opens the page in the default browser when none with Key's extension is connected, and says how Key could capture", async () => {
+    const none: BrowserRouteResult = { status: "skipped", reason: "not-connected", detail: "No browser is connected" };
+    for (const command of ["web_find_pdf", "web_find_pdf_for"])
+      for (const route of [true, false]) {
+        const openExternal = vi.fn();
+        const fetch = vi.fn(async () => none);
+        const search = new WebSearch({ invoke: vi.fn(), emit: vi.fn(), anyWorkspace: () => "w", accessRoute: () => (route ? ({ available: () => false, fetch, message: browserRouteMessage } as unknown as AccessRouteSeam) : undefined), attachPdf: vi.fn(), openExternal });
+        const result = await search.handle(command, { id: "s1", title: "A paper", page: "https://publisher.example/a" }, "w");
+        expect(openExternal).toHaveBeenCalledWith("https://publisher.example/a");
+        expect(result).toMatchObject({ status: "browser", openedOutside: true, browserRoute: { message: expect.stringMatching(/browser extension/) } });
+      }
+    // A browser that brought nothing is no reason to open another.
+    const failed: BrowserRouteResult = { status: "failed", reason: "timeout", detail: "", browser: "Firefox" };
+    const openExternal = vi.fn();
+    const search = new WebSearch({ invoke: vi.fn(), emit: vi.fn(), anyWorkspace: () => "w", accessRoute: () => ({ available: () => true, fetch: async () => failed, message: browserRouteMessage }) as unknown as AccessRouteSeam, attachPdf: vi.fn(), openExternal });
+    expect(await search.handle("web_find_pdf_for", { title: "A paper", page: "https://publisher.example/a" }, "w")).toMatchObject({ browserRoute: { reason: "timeout" } });
+    expect(openExternal).not.toHaveBeenCalled();
+  });
 });

@@ -48,9 +48,10 @@ describe("browser URLs", () => {
     expect(navigable("file:///tmp/x")).toBe(false);
     expect(hostLabel("https://www.plos.org/a")).toBe("plos.org");
   });
-  it("looks like Chrome to sites", () => {
+  it("names Key to sites, not Chrome (Chromium's engine tokens stay, Electron's go)", () => {
     const ua = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Key/0.1.0 Chrome/140.0.0.0 Electron/43.3.0 Safari/537.36";
-    expect(browserUserAgent(ua)).toBe("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36");
+    expect(browserUserAgent(ua)).toBe("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Key/0.1.0");
+    expect(browserUserAgent(ua, "Key", "2.0.0")).toMatch(/ Key\/2\.0\.0$/);
   });
   it("recognises PDFs and names them", () => {
     expect(looksLikePdf("application/pdf", "x")).toBe(true);

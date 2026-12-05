@@ -14,7 +14,8 @@ import { GlobalDialog } from "../../../apps/key-office/apps/key/src/renderer/Glo
 import { plural, type CsvRow, type DroppedFile, type FullTextRow, type MatchProposal, type ReviewApi } from "./review-api";
 import { Btn, errorText } from "./review-ui";
 import type { StageProps } from "./ReviewPage";
-import { onFullTextChanged, requestBrowse } from "./review-browser";
+import { fetchFullText, onFullTextChanged } from "./review-fulltext-fetch";
+import { openKeySettings } from "../../../apps/key-office/apps/key/src/renderer/settings-catalog";
 
 /** Attaches files to records: each file's path on disk goes to the host, which keeps a copy. */
 export async function attachFiles(api: ReviewApi, viewer: string, items: { record: string; file?: File; path?: string; name?: string }[], origin: string) {
@@ -72,13 +73,26 @@ export function FullTexts(props: StageProps & { onOpen: (id: string) => void }) 
   useEffect(reload, [reload]);
   useEffect(() => onFullTextChanged(reload), [reload]);
   const stopRef = useRef(false);
-  // Pages the bulk run ended on (no tabs opened): each opens in the record's browser.
+  // Pages the bulk run ended on: each opens in the person's own browser (Key's extension), where
+  // they sign in if asked; Key captures the PDF there and the record opens on it.
   const [pages, setPages] = useState<Record<string, string>>({});
+  const [opening, setOpening] = useState("");
   const pageOf = (r: FullTextRow) => pages[r.id] ?? (r.doi ? `https://doi.org/${r.doi}` : "");
-  const openPage = (r: FullTextRow) => {
-    const list = (data?.rows ?? []).filter((x) => x.state === "need" && pageOf(x)).map((x) => ({ id: x.id, url: pageOf(x) }));
-    requestBrowse({ recordId: r.id, url: pageOf(r), fromList: true }, props.onOpen, list);
-    props.onOpen(r.id);
+  const openPage = async (r: FullTextRow) => {
+    setOpening(r.id);
+    notify("Opening the page in your browser. Key takes the PDF from there once you are signed in.");
+    try {
+      const outcome = await fetchFullText({ api, invoke: props.invoke, workspaceId: props.workspaceId, viewer }, { id: r.id, title: r.title, doi: r.doi }, { page: pageOf(r) });
+      if (outcome.attached) {
+        notify(outcome.text, "ok", { label: "Open the record", run: () => props.onOpen(r.id) });
+        onChanged();
+      } else notify(outcome.text, outcome.openedOutside ? undefined : "error", outcome.openedOutside ? { label: "Set up…", run: () => openKeySettings("access") } : undefined);
+      reload();
+    } catch (e) {
+      notify(errorText(e), "error");
+    } finally {
+      setOpening("");
+    }
   };
 
   const dropped = async (files: File[]) => {
@@ -216,8 +230,8 @@ export function FullTexts(props: StageProps & { onOpen: (id: string) => void }) 
               </td>
               <td className="kx-rv-row-actions">
                 {r.state === "need" && pageOf(r) && (
-                  <Btn small quiet icon="globe" onClick={() => openPage(r)} title="Opens the record with Key's browser on its page; the PDF you open there is attached to it">
-                    Open page
+                  <Btn small quiet icon="globe" disabled={!!opening} onClick={() => void openPage(r)} title="Opens the record's page in your browser, where you sign in if asked; Key takes the PDF from there and keeps it with the record">
+                    {opening === r.id ? "Waiting for the PDF…" : "Open page"}
                   </Btn>
                 )}
                 {r.state === "have" && (

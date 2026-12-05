@@ -12,7 +12,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { net, powerMonitor, type OnHeadersReceivedListenerDetails, type WebContents } from "electron";
-import { browserSession, observeResponses } from "./profile";
+import { browserSession, observeResponses, onBeforeRequest } from "./profile";
 import { isIdentityUrl } from "./sign-in-entry";
 import { classifyPage, classifyProbe, classifyResponse, pageFacts, PAGE_ACCESS_SCRIPT, sameSite, signInPage, type AccessVerdict } from "./access";
 import { choose, decide, learn, mayProbe, newNetwork, type Decision, type DecisionWhy, type LearnedNetwork, type ProxyMode, type Route } from "./access-state";
@@ -171,18 +171,17 @@ export class ProxyService {
         powerMonitor.on("unlock-screen", listener);
       },
     );
-    const ses = browserSession();
-    ses.webRequest.onBeforeRequest({ urls: ["http://*/*", "https://*/*"] }, (details, callback) => {
-      if (details.resourceType !== "mainFrame" || details.method !== "GET" || details.webContentsId === undefined) return callback({});
+    onBeforeRequest((details) => {
+      if (details.resourceType !== "mainFrame" || details.method !== "GET" || details.webContentsId === undefined) return undefined;
       const tab = this.tabs.get(details.webContentsId);
-      if (!tab) return callback({});
+      if (!tab) return undefined;
       let redirectURL: string | undefined;
       try {
         redirectURL = this.redirectFor(tab, details.url);
       } catch {
         /* never in the way of a page */
       }
-      callback(redirectURL ? { redirectURL } : {});
+      return redirectURL ? { redirectURL } : undefined;
     });
     observeResponses((details) => {
       try {

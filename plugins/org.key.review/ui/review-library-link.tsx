@@ -12,7 +12,7 @@ import { GlobalDialog } from "../../../apps/key-office/apps/key/src/renderer/Glo
 import type { RecordView } from "./review-api";
 import { Btn, errorText } from "./review-ui";
 import type { StageProps } from "./ReviewPage";
-import { fullTextChanged } from "./review-browser";
+import { fullTextChanged } from "./review-fulltext-fetch";
 import { DiffChip, LinkDiffSheet, linkApi, useLinkChanges } from "./review-link-sync";
 
 type Conflict = { recordId: string; sourceId: string; libraryMime?: string };

@@ -1,0 +1,21 @@
+/* "Link an Overleaf project…" (WebLinkSheet.tsx) on the shared sheet frame (.key-property-editor). */
+.key-global-drawer.key-global-sheet:has(.kx-web-link-sheet) {
+  --kx-modal-width: 480px;
+}
+.kx-web-link-sheet .key-property-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 8px;
+}
+.kx-web-link-sheet .key-property-body > label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--kx-text-2);
+  font-size: var(--kx-font-size-small);
+  font-weight: 500;
+}
+.kx-web-link-sheet .key-property-body > .kx-inline-error {
+  margin: 0;
+}

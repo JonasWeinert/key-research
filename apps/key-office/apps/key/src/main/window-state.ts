@@ -21,7 +21,7 @@ export type SavedView =
   | { type: "pdf"; workspaceId: string; hash: string; title: string }
   | { type: "office"; kind: string; path: string; workspaceId?: string }
   /** A browser tab, and a PDF opened from the browser (kept for a while, not in a library). */
-  | { type: "web"; url: string; title: string }
+  | { type: "web"; url: string; title: string; link?: { workspaceId: string; recordId: string } }
   | { type: "web-pdf"; url: string; hash: string; title: string }
   /** A plugin's contributed view in a tab (section "view"), with what it showed (an agent thread). */
   | { type: "view"; view: string; key?: string; title: string; workspaceId?: string };

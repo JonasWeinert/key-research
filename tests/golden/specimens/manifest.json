@@ -661,20 +661,6 @@
       "height": 900
     },
     {
-      "surface": "web-signin-card",
-      "theme": "light",
-      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/web-signin-card-light.png",
-      "width": 1200,
-      "height": 900
-    },
-    {
-      "surface": "web-signin-card",
-      "theme": "dark",
-      "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/web-signin-card-dark.png",
-      "width": 1200,
-      "height": 900
-    },
-    {
       "surface": "app-sheet-endnote",
       "theme": "light",
       "path": "/private/tmp/claude-501/s/730856857414/scratchpad/golden/app-sheet-endnote-light.png",

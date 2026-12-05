@@ -405,7 +405,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
       if (result?.source) setSource(result.source);
       const find = pdfFinder();
       if (!find) return setFinding("");
-      setFinding(!result || result.status === "attached" ? "" : find.findPdfMessage(result, !!state.opened));
+      setFinding(!result || result.status === "attached" ? "" : find.findPdfMessage(result));
       // The PDF is here; that the browser also saved a copy to Downloads is worth a notice.
       if (result?.status === "attached" && result.alsoInDownloads) toast(find.findPdfMessage(result));
       setOfferExtension(find.needsExtension(result));
@@ -928,7 +928,16 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
             <span role="status">{finding === "busy" || inRun ? finder?.findingPdfLabel(accessBrowser) : finding || (isSavedPage ? "The saved page is the full text. No PDF yet." : "No PDF yet.")}</span>
             <Explain help="findpdf.where" />
             {landingPage && finding !== "busy" && (
-              <button className="kx-page-action" onClick={() => void finder?.browseForPdf(landingPage, workspaceId, source)}>
+              <button
+                className="kx-page-action"
+                title="Opens the page in your browser, where Key takes the PDF once you are signed in"
+                onClick={async () => {
+                  setFinding("busy");
+                  const result = await finder?.browseForPdf(landingPage, workspaceId, source).catch(() => undefined);
+                  setFinding(!result || result.status === "attached" ? "" : result.browserRoute?.message || finder?.findPdfMessage(result) || "");
+                  if (result?.status === "attached" || result?.savedPage) void loadSource();
+                }}
+              >
                 <Icon name="globe" size={12} /> Open page
               </button>
             )}

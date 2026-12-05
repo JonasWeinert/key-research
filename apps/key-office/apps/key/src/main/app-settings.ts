@@ -53,9 +53,7 @@ export interface AppSettings {
   openAtLaunch: OpenAtLaunch
   /** Which sources open in reading mode: the view last used for each kind (off by default). */
   readingMode: ReadingModeSetting
-  /** Say in the browser bar when a page waits for a passkey Key's browser cannot offer. */
-  signInNotice: boolean
-  /** The browser passkey sign-ins are finished in: the system's default, or one Key can read. */
+  /** The browser a linked project's sign-in is copied from: the system's default, or one Key can read. */
   signInBrowser: SignInBrowser
   /** First-use tips: which were seen, and whether they show at all (kept here, not in a
    *  view's storage, so every view agrees and clearing a profile's storage keeps them). */
@@ -91,7 +89,7 @@ export interface WebProviderSetting {
   /** A self-hosted engine's address (SearXNG). */
   baseUrl?: string
 }
-const DEFAULTS: AppSettings = { keyboard: DEFAULT_KEYBOARD, webEngines: { order: [], fallback: 'next', scholarly: false }, theme: 'system', onboarded: false, layoutModel: true, modelsAutoDownload: true, modelsOwnSourcesOnly: false, zoteroSync: false, openalex: true, openalexMailto: '', openalexApiKey: '', webProviders: {}, addFromSource: 'ask', citationStyle: 'apa', citationLocale: 'en-US', citationHost: '', findPdfOnAdd: false, openAtLaunch: 'workspaces', signInNotice: true, signInBrowser: 'default', tips: { seen: [], off: false }, readingMode: { pdf: false, web: false }, spelling: DEFAULT_SPELLING, access: DEFAULT_ACCESS }
+const DEFAULTS: AppSettings = { keyboard: DEFAULT_KEYBOARD, webEngines: { order: [], fallback: 'next', scholarly: false }, theme: 'system', onboarded: false, layoutModel: true, modelsAutoDownload: true, modelsOwnSourcesOnly: false, zoteroSync: false, openalex: true, openalexMailto: '', openalexApiKey: '', webProviders: {}, addFromSource: 'ask', citationStyle: 'apa', citationLocale: 'en-US', citationHost: '', findPdfOnAdd: false, openAtLaunch: 'workspaces', signInBrowser: 'default', tips: { seen: [], off: false }, readingMode: { pdf: false, web: false }, spelling: DEFAULT_SPELLING, access: DEFAULT_ACCESS }
 
 export class AppSettingsStore {
   private value: AppSettings = { ...DEFAULTS }
@@ -139,7 +137,6 @@ function sanitize(input: AppSettings): AppSettings {
     citationHost: citationHostSetting(input.citationHost),
     citationStyle: typeof input.citationStyle === 'string' && /^[A-Za-z0-9._-]{1,200}$/.test(input.citationStyle) ? input.citationStyle : 'apa',
     openAtLaunch: (['workspaces', 'restore', 'last'] as const).includes(input.openAtLaunch) ? input.openAtLaunch : 'workspaces',
-    signInNotice: input.signInNotice !== false,
     signInBrowser: SIGN_IN_BROWSERS.includes(input.signInBrowser) ? input.signInBrowser : 'default',
     citationLocale: typeof input.citationLocale === 'string' && /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,2}$/.test(input.citationLocale) ? input.citationLocale : 'en-US',
     tips: tips(input.tips),

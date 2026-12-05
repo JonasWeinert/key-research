@@ -44,14 +44,12 @@ describe("native OS services (os.*)", () => {
     expect(await actions.run("os.file.open", { windowId: 3, path: "/a.csv" })).toEqual(snapshot);
     expect(await actions.run("os.file.reveal", { windowId: 3, path: "/a.csv" })).toEqual(snapshot);
     expect(await actions.run("os.url.open", { windowId: 3, url: "https://x.example", placement: { mode: "split", fromViewId: "v" } })).toEqual(snapshot);
-    await actions.run("os.url.open", { windowId: 3, url: "https://x.example/p", pdfFor: { workspaceId: "w", sourceId: "s", title: "T" } });
     expect(await actions.run("os.share.show", { windowId: 3, document: { viewId: "v", format: "pdf" }, x: 1, y: 2 })).toEqual({ shared: true, filePaths: ["/x.pdf"] });
     expect(events).toEqual([
       ["openDialog", ADD_SOURCES_DIALOG], ["saveDialog", { title: "Export", defaultPath: "x.bib", kinds: [{ name: "Bibliography", extensions: ["bib"] }] }],
       ["zoteroPlugin", "wake"], ["zoteroPlugin", undefined],
       ["openWith", "/a.csv", undefined], ["openWith", "/a.csv", "finder"], ["openPath", "/a.csv"], ["revealPath", "/a.csv"],
       ["open-url", { url: "https://x.example", placement: "split", fromViewId: "v" }],
-      ["open-url", { url: "https://x.example/p", pdfFor: { workspaceId: "w", sourceId: "s", title: "T" } }],
       ["share-sheet", { document: { viewId: "v", format: "pdf" }, x: 1, y: 2 }],
     ]);
   });
@@ -87,7 +85,7 @@ describe("native OS services (os.*)", () => {
       ["os.file.open", { path: "/a" }],
       ["os.file.reveal", { windowId: 3 }],
       ["os.url.open", { windowId: 3, url: "https://x.example", placement: "split" }],
-      ["os.url.open", { windowId: 3, url: "https://x.example", pdfFor: { workspaceId: "w" } }],
+      ["os.url.open", { windowId: 3, url: "https://x.example", pdfFor: { sourceId: "s" } }],
       ["os.share.show", { windowId: 3, paths: "/a" }],
     ] as const) expect(await failure(actions.run(name, params as unknown as Record<string, unknown>)), `${name} ${JSON.stringify(params)}`).toMatchObject({ code: "invalid_params" });
     expect(await failure(actions.run("os.file.reveal", { windowId: 9, path: "/a" }))).toMatchObject({ code: "target_unavailable" });
@@ -114,7 +112,7 @@ describe("the shell's last tab verbs (ui.*)", () => {
       "document-recovery": { copies: [] }, "print-document": { printed: true }, "workspace-add-files": { added: [], unsupported: [], failed: [] },
       "clipboard-files": { files: ["/a"], text: "" }, "file-rename": "/w/b.md", "files-duplicate": ["/w/a copy.md"], "files-trash": ["/w/a.md"],
       "share-info": null, "share-save": { path: "/n.md" }, "share-print": { printed: false }, "share-office-export": { path: "/d (Zotero).docx" },
-      "full-screen-state": true, "embedded-browser-open": { id: "b", state: {} },
+      "full-screen-state": true,
     };
     const { actions, events, snapshot } = fixture(replies);
     const run = (name: string, params: Record<string, unknown>) => actions.run(name, { windowId: 3, ...params });
@@ -122,8 +120,6 @@ describe("the shell's last tab verbs (ui.*)", () => {
     await run("ui.panel.resize", { viewId: "v", ratio: 0.4, done: true });
     expect(await run("ui.web.panel", { viewId: "v", tab: "highlights" })).toEqual({ panel: "highlights" });
     await run("ui.web.findPdf", { viewId: "v", op: "open", url: "https://p", x: 1, y: 2 });
-    expect(await run("ui.browser.open", { url: "https://p", review: { workspaceId: "w", reviewId: "r", recordId: "c" } })).toEqual({ id: "b", state: {} });
-    await run("ui.browser.history", { id: "b", step: -1 });
     await run("ui.pane.split", { viewId: "v", edge: "right" });
     await run("ui.document.open", { workspaceId: "w", path: "/d.docx", placement: { mode: "here", fromViewId: "v" } });
     expect(await run("ui.document.save", { viewId: "v", saveAs: true })).toEqual({ saved: true, path: "/d.docx" });
@@ -140,7 +136,6 @@ describe("the shell's last tab verbs (ui.*)", () => {
     expect(events).toEqual([
       ["panel-tab", { viewId: "v", tab: "notes" }], ["panel-resize", { viewId: "v", ratio: 0.4, done: true }], ["web-panel", { viewId: "v", tab: "highlights" }],
       ["find-pdf-banner", { viewId: "v", op: "open", url: "https://p", x: 1, y: 2 }],
-      ["embedded-browser-open", { url: "https://p", review: { workspaceId: "w", reviewId: "r", recordId: "c" } }], ["history", { viewId: "b", step: -1 }],
       ["split", { viewId: "v", edge: "right" }], ["open-document", { workspaceId: "w", path: "/d.docx", placement: "here", fromViewId: "v" }],
       ["save-document", { viewId: "v", saveAs: true }], ["autosave-document", { viewId: "v" }], ["print-document", { viewId: "v", layout: "handouts", perPage: 6 }],
       ["workspace-add-files", { workspaceId: "w", paths: ["/a.docx"], tracked: "ask" }], ["clipboard-files", {}],

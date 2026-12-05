@@ -21,7 +21,9 @@ import { shortAuthors, snippetOf } from "./web-hits";
 import { openWebPage, openWebSearchHit } from "./web-page-open";
 import { SavePageOffer, saveSourceWebPage } from "./source-web-page";
 import { WebPdfControl } from "./WebPdfControl";
-import type { WebReaderSeam, WebSearchSeam } from "./api";
+import { webLinks } from "./web-links";
+import { WebLinkSheet } from "./WebLinkSheet";
+import type { WebLinksSeam, WebReaderSeam, WebSearchSeam } from "./api";
 
 const OWNER = "org.key.web";
 
@@ -74,3 +76,4 @@ contributeSettingsPage(OWNER, "app", 2, { id: "web", label: "Web & browser", ico
 
 provideSeam<WebSearchSeam>(OWNER, "org.key.web.search", { useWebSearch, useWebAdd, webTokenNote, openWebLink, errorText, WebPill, WebResults, WebPreview, WebAddButton, EnginePicker, copyCitation, snippetOf, shortAuthors });
 provideSeam<WebReaderSeam>(OWNER, "org.key.web.reader", { openWebPage, openWebSearchHit, SavePageOffer, saveSourceWebPage, WebPdfControl });
+provideSeam<WebLinksSeam>(OWNER, "org.key.web.links", { ...webLinks, LinkSheet: WebLinkSheet });
