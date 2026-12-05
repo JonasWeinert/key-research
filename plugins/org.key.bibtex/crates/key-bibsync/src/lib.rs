@@ -76,11 +76,18 @@ impl BibTex {
             key_store::priority::set_thread_class(key_store::priority::Class::Background);
             let mut seen = String::new();
             let mut changed_at: Option<Instant> = None;
+            let mut stamp = None;
             while !stopped.load(Ordering::SeqCst) {
                 std::thread::sleep(POLL);
                 if stopped.load(Ordering::SeqCst) {
                     break;
                 }
+                // Nothing written since the last look and nothing waiting to settle: no scan.
+                let Ok(written) = store.write_stamp() else { continue };
+                if stamp == Some(written) && changed_at.is_none() {
+                    continue;
+                }
+                stamp = Some(written);
                 let Ok(now) = store.library_fingerprint() else { continue };
                 if now != seen {
                     seen = now;

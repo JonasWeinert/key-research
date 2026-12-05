@@ -605,6 +605,17 @@ impl Store {
         Ok(out)
     }
 
+    /// A cheap stamp that moves whenever anything was written to the database: by this process
+    /// (its one writer's change count) or by another (SQLite's `data_version` on that
+    /// connection). Watchers poll this and read [`Store::library_fingerprint`], which scans
+    /// every source, only when it moved: polling the fingerprint itself cost about 1 % of a core
+    /// per watcher on an idle 10,000-source library.
+    pub fn write_stamp(&self) -> Result<(i64, i64)> {
+        self.db()?
+            .query_row("SELECT total_changes(), data_version FROM pragma_data_version", [], |r| Ok((r.get(0)?, r.get(1)?)))
+            .map_err(e)
+    }
+
     /// Changes whenever a source, a collection, a note or a key changes: what the
     /// auto-exporter watches.
     pub fn library_fingerprint(&self) -> Result<String> {
@@ -680,5 +691,26 @@ mod tests {
         let found = store.sources_for_citation_keys(&["Roe2020".into(), "missing".into(), "doe2024".into()]).unwrap();
         assert_eq!(found, vec![Some(b), None, Some(a)]);
         assert!(store.sources_for_citation_keys(&vec![String::new(); 5001]).is_err());
+    }
+
+    #[test]
+    fn the_write_stamp_moves_with_any_write_here_or_from_another_connection() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = crate::Store::open(dir.path()).unwrap();
+        let input = |title: &str| serde_json::from_value::<crate::SourceInput>(serde_json::json!({"kind": "reference", "title": title})).unwrap();
+        let quiet = store.write_stamp().unwrap();
+        assert_eq!(store.write_stamp().unwrap(), quiet, "reading changes nothing");
+        let _ = store.library_fingerprint().unwrap();
+        assert_eq!(store.write_stamp().unwrap(), quiet);
+        let id = store.insert_source(input("One")).unwrap().id;
+        let after_insert = store.write_stamp().unwrap();
+        assert_ne!(after_insert, quiet);
+        store.set_citation_key(&id, "doe2024", true).unwrap();
+        let after_key = store.write_stamp().unwrap();
+        assert_ne!(after_key, after_insert);
+        // Another process writing the same database (a second connection here).
+        let other = rusqlite::Connection::open(dir.path().join("key.db")).unwrap();
+        other.execute("INSERT INTO meta(key, value) VALUES ('elsewhere', '1')", []).unwrap();
+        assert_ne!(store.write_stamp().unwrap(), after_key);
     }
 }
