@@ -55,6 +55,8 @@ Rules for every item:
 | S8 | Search across all workspaces |
 | S9 | A proper menu bar built around research and knowledge work: Library, Source, Annotate, Cite and Tools menus, plus Insert and Format for the editor in front, instead of everything under File, Edit, View and Go |
 | S10 | A source opened from another source (a citation in the reader, a note's or document's reference list) opens beside it in a split |
+| S11 | Shortcut settings: shortcuts that have keys listed first, then the rest, with search over both |
+| S12 | Choose what the sidebar and the bottom bar show, in what order, and pin quick actions there from any feature or plugin, user-installed ones included (Reviews, Database search, New Word document, New note, Performance overview, …) |
 
 ### Library and metadata
 | ID | Feature |
@@ -69,7 +71,7 @@ Rules for every item:
 | L8 | Import a nested folder as collections |
 | L9 | Web clipper for social posts (X, LinkedIn, Reddit, Instagram) and first-class legal sources (CanLII, then BAILII, AustLII, Justia, EUR-Lex) |
 | L10 | Litmaps-style discovery: citation network and its visualisation, your own attributes on the map, and subscribing to a map or reading list |
-| L11 | In a narrow library tab, a source's details open as a sheet from the bottom instead of from the side |
+| L11 | In a narrow library tab, clicking a source expands its details inline, under it, in every view (list, table, grid), instead of floating them over the list |
 
 ### Databases
 | ID | Feature |
@@ -215,6 +217,8 @@ Rules for every item:
 | S9 | Move the menu template out of `shell-main.ts:3312-3527` into `main/menubar/` (one file per top-level menu). Widen `MainMenuSlot` (`app-plugins.ts:94`, today `file.open` and `file.share`) into menu-bar contributions: manifests declare `menus` entries with `menu: "menubar/<menu>/<group>"`, `order` and `when`, like the renderer's `contributeMenu` (`contributions/menus.ts:58`). The shell owns the skeleton (Key, File, Edit, View, Go, Window, Help); Library, Source, Annotate, Cite and Tools belong to their plugins and disappear when the plugin is off; Insert, Format and Table come from the editor of the tab in front. Entries are command ids projected through `projectCommandMenus` (`command-menu.ts:19`), so the palette, the keymap and the menu stay one list. The renderer sends the focused context (tab kind, selection kinds, editor) and the menu rebuilds on change, with enabled and checked states. New action `ui.menubar.get` returns the tree with ids, states and shortcuts, for the API, CLI, MCP and screen readers. Fix the ⌘⇧S clash (Save As and Send To, `:3366`, `:3500`): Send To moves to ⌥⌘S; the keymap check fails on any clash. A test lists every current menu entry and checks it is still reachable | — |
 
 | S10 | Opening from a source passes `placement: "split"` to `openItemAt` (`item-actions.ts:248`, which already takes `"split"`): the reader's citation hover and reference links, the note's and document's bibliography and citation card (V8). It fills the group beside the current one when there is one (`focusGroupBeside`, `shell-main.ts`) and splits right only when there is none, so repeated opens don't keep splitting. ⌥-click opens in a tab instead. S2 turns it into the "opened from a source" link context's setting, with split as its default | — |
+| S11 | `shortcutRows` (`commands/KeyboardSettings.tsx:17-20`) sorts into two groups with headings, "Assigned" (anything with an effective key, defaults included) and "Not assigned", each by category then title. The search field (`:58`) already matches ids, titles, categories and keys; it filters both groups, and also matches the menu path once S9 lands. A row that gets or loses its key stays in place until the search changes, so it doesn't jump away while you edit it | — |
+| S12 | **Layout.** The sidebar's sections (`panels` at `sidebar`, `contributions/sidebar.tsx`) and the bottom bar's items (`statusItems`, `contributions/status.tsx`, ranked in `shared/status-items.ts`) get a user layout: order, shown or hidden, per section and item, kept as a setting in the kernel (app-wide, with a per-workspace override) and read by both. The default is today's layout, so nothing changes until the user edits it; a hidden item stays listed in the editor, and a plugin turned off keeps its place for when it comes back. **Quick actions.** A new manifest contribution `quickActions` (`{id, title, icon, command, params?}`) in key-plugin-api, checked like other contributions. Built-in plugins declare theirs: Reviews and New review (`org.key.review`), Database search (`org.key.literature`), New Word document and New presentation (`org.key.office`), New note (`org.key.notes`), New database, Inbox, All highlights, Performance overview (the activity view, `contributions/activity.tsx`). User-installed plugins declare the same and get the same treatment. Any palette command can be pinned too. **Editing.** "Customise Sidebar…" and "Customise Bottom Bar…" from their right-click menus, the View menu (S9) and Settings › Appearance: one sheet with the current layout and a list of every available section, item and quick action, by plugin, with search; drag or ⌥↑/↓ to reorder, a checkbox to show. "Pin to sidebar" and "Pin to bottom bar" in the palette and on right-click menus of commands. **Exposure.** Actions `ui.layout.get`, `ui.layout.set`, `ui.quickActions.list`, `ui.pin.add`, `ui.pin.remove`. A pinned action runs through the command registry, so its plugin's permissions and `when` apply | F10 |
 #### 2.4.1 Menu bar design (S9)
 The menu bar follows the research flow: collect (Library), read (Source, Annotate), think (Go to Ideas and Notes), write (Cite, Insert, Format). Menus that do not apply to the tab in front stay in place with their entries disabled, except Insert, Format and Table, which appear only with an editor. Entries marked *(item)* arrive with that item; until then they are left out.
 
@@ -223,7 +227,7 @@ The menu bar follows the research flow: collect (Library), read (Source, Annotat
 | Key | About Key; Settings… ⌘,; Workspace Settings… ⌥⌘,; Plugins…; Keyboard Shortcuts; Services; Hide, Hide Others, Show All; Quit |
 | File | New ▸ (Note ⌘N, Idea, Document, Presentation, Database, Canvas, Review project); New Tab ⌘T; New Window ⇧⌘N; Open… ⌘O; Open Recent ▸; Workspace ▸ (Switch… ⇧⌘O, Switch to, Open in New Window, New Workspace…, All Workspaces…); Import ▸ (Files…, Folder as Collections *(L8)*, From Zotero, EndNote, BibTeX, RIS…, By Identifier…); Save ⌘S; Save As… ⇧⌘S; Save Page to Library ⌘D; Export ▸ (PDF with Annotations *(R15)*, Notes, Bibliography, plugins' exports); Share…; Print… ⌥⌘P; Move Tab to New Window; Close Tab ⌘W, Close Other Tabs, Close Group ⌥⌘W, Close Window ⇧⌘W |
 | Edit | Undo, Redo; Cut, Copy, Paste, Paste and Match Style, Delete, Select All; Copy Link ⌘L; Copy Reference ⇧⌘C; Copy In-Text Citation ⇧⌘A *(V7 pastes them as citations)*; Find ▸ (Find… ⌘F, Find Next, Find Previous, Find and Replace…, Search Everything… ⇧⌘F, Look Up Selection *(S3)*); Spelling and Grammar ▸; Substitutions ▸ (autocorrect); Speech ▸; Emoji & Symbols |
-| View | Sidebar; Inspector ⇧⌘I; Outline / Annotations rail; Tab Bar; Split Right ⌘\\, Focus Group ▸, Move Tab to Group ▸, Equalize Group Widths; Page Layout ▸ (Single Page, Two Pages *(R11)*, Fit Width, Fit Height *(R2)*); Reading Mode; Actual Size, Zoom In, Zoom Out; Theme ▸; Enter Full Screen; Developer ▸ (Reload, Developer Tools; shown when developer mode is on) |
+| View | Sidebar; Customise Sidebar…, Customise Bottom Bar… *(S12)*; Inspector ⇧⌘I; Outline / Annotations rail; Tab Bar; Split Right ⌘\\, Focus Group ▸, Move Tab to Group ▸, Equalize Group Widths; Page Layout ▸ (Single Page, Two Pages *(R11)*, Fit Width, Fit Height *(R2)*); Reading Mode; Actual Size, Zoom In, Zoom Out; Theme ▸; Enter Full Screen; Developer ▸ (Reload, Developer Tools; shown when developer mode is on) |
 | Go | Back ⌘[, Forward ⌘]; Open Quickly… ⌘P; Commands… ⌘K; Library, Inbox, Reading Lists *(L3)*, Notes, Ideas *(I1)*, All Highlights ⇧⌘H, Reviews, Tasks *(B2)*; Recent ▸; Previous Tab, Next Tab, Show All Tabs ⌃⇥, Go to Tab ▸; Reopen Closed Tab ⇧⌘T |
 | Library | Add by Identifier…; New Collection, New Smart Collection; Add to Collection… *(S4)*; Add to Reading List *(L3)*; Find Available PDFs; Retrieve Metadata; Merge Duplicates…; Metadata Rules… *(L5)*; Abbreviations… *(L6)*; Discover Related *(L10)*; Feeds ▸; Sync ▸ (Zotero, BibTeX files) |
 | Source | Open, Open Beside, Open in New Tab *(S2 placement)*; Quick Look Space; Show in Finder; Mark as Read, Reading Progress ▸; Tags…; Rename File from Metadata; Split into Chapters *(L7)*; History… *(L4)*; Transcribe *(M1)*; Recognise Text (OCR) *(R18)*; Reload from Disk *(R16)*; Move to Trash |
@@ -249,7 +253,7 @@ Shortcut changes: Send To ⇧⌘S → ⌥⌘S (clash with Save As); Print ⌥⌘
 | L8 | `library.import.files` / `projectFolders.scan` gets `mirrorFolders: true` | — |
 | L9 | One WASM extractor package per site, modelled on Springer (`plugins/wasm/springer`, `plugins/packages/org.key.springer/manifest.json`). Generic `og:`/`twitter:` hints in `web_meta/platforms.rs:9`. Legal lookup: a `metadata.lookup` provider for neutral citations ("2019 SCC 65") in `org.key.metadata` | F1, L1 |
 | L10 | `library.source.network {seeds, depth, direction, limit}` through `web.openalex`, using the review's chasing logic (`port/chasing.rs`) and `source_cites`/`graph.rs:956`, with one shared OpenAlex graph client. A graph view in a new `org.key.discovery` plugin: year × citations or a force layout, nodes in or out of the library, colour, size and filter by user properties and tags (`library.property.*`), and actions to add an item to the library, a review or a reading list. "Watch this map" → a feeds subscription on `cites:<ids>` plus a new `related` feed kind (OpenAlex `related_works`), optionally feeding a reading list | F1 (Rust); Rust merged, F10 (view); L3 (reading-list feed) |
-| L11 | `ReferenceLibrary.tsx:249` already switches to an overlay when the list and details don't fit side by side. In that case show `ItemDetail` (`item-detail.tsx:45`) in a bottom sheet instead: a drag handle with a half and a full height, swipe or Esc to close, focus held in the sheet and returned to the row, arrow keys in the list still change the item shown. The sheet is a shared component in the accessibility kit (F10's dialog parts), reused by the Inbox and search pages, which have the same side panel | — |
+| L11 | `ReferenceLibrary.tsx:249` decides `overlay` when the list and the details don't fit side by side; there, the details expand inline instead of floating. One shared `InlineDetail` wraps `ItemDetail` (`item-detail.tsx:45`) with a new `size: "inline"` (a compact header, the same sections, Open / Open Beside / Copy reference). **List and table** (`LibraryTable.tsx:223`, on `motion/table/Table.tsx`, fixed `rowHeight` 60/40): the table learns one variable-height expansion row under the open row, spanning every column, measured and kept in the virtual list's offsets so scrolling stays smooth. **Grid:** the expansion opens as a full-width band after the line of cards that holds the item, with a notch pointing at the card, and moves when the window's width reflows the cards. One item is open at a time; a click on another moves the expansion, a second click or Esc closes it. Keyboard: Space opens and closes, ↑/↓ move the selection and the open expansion follows, focus stays in the list and Tab enters the expansion. The row carries `aria-expanded` and `aria-controls`; the expansion is a labelled region. Wide tabs keep today's side panel. The Inbox and search pages use the same component, since they have the same side panel | — |
 | B1 | The container record and a table switcher; the relation editor offers "table in this container"; unique key columns. Keep one snapshot per open table; repair the workspace record and the database through the idle sweep | F11 |
 | B2 | The task role from F11; a global index as plugin records with JSON-path indexes (done, due, assignee), updated in `apply` and the row hooks; a built-in "Tasks" view. Later, note checkboxes (the `note.save` hook, `operation_hooks.rs:44`) and review assignments feed the same index | F11 |
 | B3 | Types at schema level that databases adopt (field → column mapping); a standalone view record (`workspace_records`, a new kind) whose source is "all rows of type T"; the host builds a combined snapshot and reuses the `ViewSpec` code unchanged (`views.rs:324,471`); edits go back to each row's own `database.apply` | F11 |
@@ -326,6 +330,7 @@ F4b → R13
 F9 → S2 · S8
 S9 → each later item adds its menu entries
 F9 + F10 → S7
+F10 → S12
 F10 → X1
 
 F7 → V1 (files) ; V4 → V1 (Word desktop, LibreOffice)
@@ -336,7 +341,7 @@ B2 → B4
 R0 → R21 (PDF reader host)
 ```
 
-No dependencies (they fill gaps in their slot): S1, S4, S5, S6, L3, L8, V2, V3, V5, V6, V7, V8, S9, S10, L11, R21 (all but the PDF reader host).
+No dependencies (they fill gaps in their slot): S1, S4, S5, S6, L3, L8, V2, V3, V5, V6, V7, V8, S9, S10, S11, L11, R21 (all but the PDF reader host).
 
 ### 2.8 Shared files and their owners
 | File | Items | Owner |
@@ -348,6 +353,7 @@ No dependencies (they fill gaps in their slot): S1, S4, S5, S6, L3, L8, V2, V3, 
 | annotation code (`crates/key-store/src/lib.rs`, then `org.key.annotations`) | F2, F3, F12, R8, R10, R15 | annotations |
 | databases code (moving in F13) | F13, F11, B1–B4 | databases |
 | `SourcePage.tsx` | L4, S4 | history |
+| `motion/table/Table.tsx` | L11 (expansion row), X1 (real size and position for screen readers) | library lands L11 first; X1 builds on it |
 | `item-actions.ts`, `quote-clipboard.ts`, `cite-clipboard.ts` | V7 | office |
 | note editor (`plugins/org.key.notes/ui/note-editor`) | R21, V7 (`CitePaste`), V8 (`citation-card.ts`) | views; V7 and V8 hand their note-editor edits to views |
 | `WebPageReader.tsx`, `SelectionMenu.tsx`, `reader-model.ts` | F3, F4b, R4, R5, R21 | annotations for F3, then reader-marks |
@@ -362,7 +368,7 @@ One agent per slot, each in its own worktree with its own `CARGO_TARGET_DIR`. A 
 | reader-marks | selection, tools, overlays, panels | F4b → R4 → R5 → R6 → R7 → R21 (PDF reader, reading mode, web reader) → R13 → R12 → R14 → X1 (reader part) |
 | library | registry, key-cite, key-biblio, `org.key.metadata`, `org.key.rules` | F1 → L1 → L2 → L7 → L5 → L6 → L8 → L11 → S8 (Rust and workspaces part) |
 | history | journal, history UI, `SourcePage.tsx`, `org.key.reading`, `org.key.automations`, `org.key.learn` | F6 → L4 → L3 → S4 → A1 → K1 |
-| shell | `shell-main.ts`, `main/menubar/`, tab model and strip, settings catalogue | F5a → S9 → S10 → F4a → F9 → S1 → S2 → S3 → S5 → S6 → S7 → S8 (UI) → the shell parts of F5b and R16 |
+| shell | `shell-main.ts`, `main/menubar/`, tab model and strip, settings catalogue | F5a → S9 → S10 → S11 → F4a → F9 → S1 → S2 → S3 → S5 → S6 → S7 → S12 → S8 (UI) → the shell parts of F5b and R16 |
 | views | accessibility kit, `org.key.ideas`, `org.key.discovery` | F10 → R21 (`CommentEditor`, office and media hosts) → R8 (UI) → R9 and I1 → L10 → X1 (shell part) |
 | databases | `org.key.databases`, plugin tables in the kernel | F13 → F11 → B1 → B2 → B3 → B4 |
 | office | `org.key.review`, `org.key.office`, `org.key.api`, `integrations/`, `packages/clients` | F7 → V7 → V8 → V1 (files) → V2 → V6 → V4 → V1 (Word desktop, LibreOffice) → V5 → V3 |
@@ -383,6 +389,6 @@ If the machine can't run every slot at once, combine slots in this order: clippe
 | Checkpoint | When | Extra check |
 |---|---|---|
 | C1 | R0 and F1–F13 have merged | the reader works exactly as before R0; old annotation payloads read correctly as v2; the database probe is as fast as before F13 |
-| C2 | R1–R7, R21, S1–S6, S9, S10, L1–L4, L11, B1, V1 (files), V2, V7 and V8 have merged | the forum's most frequent complaints can be checked off by hand in a release build |
-| C3 | R8–R13, S7, S8, L5–L9, B2–B4, V3–V6 and I1 have merged | the add-ins round-trip Zotero-format fields; rules and templates undo in one step |
+| C2 | R1–R7, R21, S1–S6, S9–S11, L1–L4, L11, B1, V1 (files), V2, V7 and V8 have merged | the forum's most frequent complaints can be checked off by hand in a release build |
+| C3 | R8–R13, S7, S8, S12, L5–L9, B2–B4, V3–V6 and I1 have merged | the add-ins round-trip Zotero-format fields; rules and templates undo in one step |
 | C4 | everything has merged | accessibility check with VoiceOver and NVDA, then the outside audit |
