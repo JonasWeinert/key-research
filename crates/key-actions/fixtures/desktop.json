@@ -4286,6 +4286,102 @@
       "target": "desktop"
     },
     {
+      "name": "plugin.uninstall",
+      "title": "Uninstall a plugin",
+      "description": "Uninstall an explicit installed (third-party) plugin: the kernel turns it off with the plugins that need it, unloads it and forgets its package pin, settings, workspace grants, site grants, permissions and secrets. Its data in every workspace follows data: keep (dormant, still exported and synced, reattached on reinstall), exportThenDelete (a JSON file in the library's Plugin data folder, then deleted, undoably) or delete (undoable from history). Key's own plugins are switched off instead. Returns what was done.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "enum": [
+              "keep",
+              "exportThenDelete",
+              "delete"
+            ],
+            "type": "string"
+          },
+          "plugin": {
+            "description": "The plugin id, for example org.key.feeds",
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "plugin",
+          "data"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "data": {
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "params": {
+                "type": "object"
+              }
+            },
+            "type": "object"
+          },
+          "name": {
+            "type": "string"
+          },
+          "plugin": {
+            "type": "string"
+          },
+          "turnedOff": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "workspaces": {
+            "items": {
+              "properties": {
+                "error": {
+                  "type": "string"
+                },
+                "ok": {
+                  "type": "boolean"
+                },
+                "workspaceId": {
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "plugin",
+          "name",
+          "turnedOff",
+          "data"
+        ],
+        "type": "object"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
       "name": "plugin.data.declare",
       "title": "Declare plugin data",
       "description": "Record the plugin's data declaration (its manifest's data section: version, item fields, collections, indexes, queryable fields) and build its JSON-path indexes. The kernel calls it when the plugin is enabled; a dormant plugin's data is reattached. A plugin calling it acts on its own data and leaves plugin out (the kernel names it). An API, MCP, CLI or agent client names the plugin; its grant must cover that plugin's namespace. Field and record data are the plugin's own JSON.",

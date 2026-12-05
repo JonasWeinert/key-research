@@ -52,6 +52,14 @@ export interface ActionHosts {
   kernel?: () => KernelClient;
   /** Runs one plugin's hook listener in its runtime (K5 workers, K8 WASM, main's own). */
   hooks?: { run(pluginId: string, hook: string, value: unknown): Promise<HookResult> };
+  /** Every workspace Key knows: where `plugin.uninstall`'s data step runs. */
+  workspaces?(): Promise<string[]>;
+}
+/** The kernel's answer to `plugin.uninstall`, with how its data step went in each workspace. */
+export interface Uninstalled {
+  plugin: string; name: string; turnedOff: string[];
+  data: { action: string; params: Record<string, unknown> };
+  workspaces?: { workspaceId: string; ok: boolean; error?: string }[];
 }
 /** What a call carries to the kernel beyond its caller, name and parameters. */
 export type DecideExtra = Omit<KernelCall, "caller" | "action" | "params">;
@@ -264,14 +272,18 @@ export class ActionCatalogueService {
       // The scheduler's ledger is the kernel's (crates/key-kernel/src/ledger.rs): its actions run
       // there, not in a workspace host. A database's residency still runs in its host, which
       // reports it to the kernel.
-      if (decision.owner === "org.key.kernel" && name.startsWith("scheduler.") && name !== "scheduler.residency.set") {
-        try { return await this.kernel().scheduler.action<T>(name, params, caller); }
+      // Uninstalling a plugin is the kernel's too; main then runs the data step it names
+      // (keep, export then delete, or delete) in every workspace.
+      if (decision.owner === "org.key.kernel" && ((name.startsWith("scheduler.") && name !== "scheduler.residency.set") || name === "plugin.uninstall")) {
+        let result: T;
+        try { result = await this.kernel().scheduler.action<T>(name, params, caller); }
         catch (error) {
           // The kernel checks the closed input as the host did, and answers its code.
           const coded = /^(invalid_params|unknown_action|not_found): ([\s\S]*)$/.exec(error instanceof Error ? error.message : String(error));
           if (coded) return fail(name, coded[1] as ActionErrorCode, coded[2]);
           throw error;
         }
+        return name === "plugin.uninstall" ? await this.uninstallData(result as Uninstalled) as T : result;
       }
       if (name.startsWith("workspace.") && decision.route !== "desktop") return fail(name, "unknown_action", "No such workspace action");
       // Desktop edits must not start or depend on the Office engines for discovery.
@@ -294,6 +306,20 @@ export class ActionCatalogueService {
       if (error instanceof ActionRunError) throw error;
       return fail(name, "execution_failed", error instanceof Error ? error.message : String(error));
     }
+  }
+  /** `plugin.uninstall`'s data step, in each workspace in turn (an uninstall is rare; one at a
+   *  time keeps the hosts it starts few). A workspace that fails is reported, not retried. */
+  private async uninstallData(done: Uninstalled): Promise<Uninstalled> {
+    const workspaces: NonNullable<Uninstalled["workspaces"]> = [];
+    for (const workspaceId of await this.hosts.workspaces?.() ?? []) {
+      try {
+        await this.run(done.data.action, { ...done.data.params, workspaceId }, { background: true });
+        workspaces.push({ workspaceId, ok: true });
+      } catch (error) {
+        workspaces.push({ workspaceId, ok: false, error: error instanceof Error ? error.message : String(error) });
+      }
+    }
+    return { ...done, workspaces };
   }
   private async runDesktop<T>(name: string, params: Record<string, unknown>, options?: ActionTransportOptions, caller?: Caller): Promise<T> {
     const workspaceId = actionWorkspace(name, params.workspaceId);

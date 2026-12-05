@@ -123,6 +123,8 @@ export interface HookStepped { value: unknown; next?: string; done?: HookOutcome
 export type PluginState = "declared" | "enabled" | "active" | "idle" | "disabled";
 export interface PluginInfo {
   id: string; name: string; version: string;
+  /** The manifest's description and publisher name (older kernels leave them out). */
+  description?: string; publisher?: string;
   layer: "kernel" | "shell" | "core" | "app" | "user";
   state: PluginState; alwaysOn: boolean; requires: string[]; requiredBy: string[]; effects: number;
 }

@@ -45,6 +45,10 @@ pub struct PluginInfo {
     pub id: String,
     pub name: String,
     pub version: String,
+    /// The manifest's description and publisher name: what Settings › Plugins shows for an
+    /// installed plugin the shell has no copy of.
+    pub description: String,
+    pub publisher: String,
     pub layer: Layer,
     pub state: PluginState,
     pub always_on: bool,
@@ -289,6 +293,8 @@ impl Registry {
             id: id.to_string(),
             name: e.manifest.name.clone(),
             version: e.manifest.version.clone(),
+            description: e.manifest.description.clone(),
+            publisher: e.manifest.publisher.name.clone(),
             layer: e.manifest.layer,
             state: e.state,
             always_on: always_on(e.manifest.layer),
@@ -319,6 +325,14 @@ impl Registry {
         if let Some(e) = self.plugins.get_mut(id) {
             e.state = state;
         }
+    }
+
+    /// An uninstalled plugin leaves the registry: its manifest, state and load order.
+    pub(crate) fn remove(&mut self, id: &str) -> Option<Manifest> {
+        let entry = self.plugins.remove(id)?;
+        self.order.retain(|o| o != id);
+        self.roots.remove(id);
+        Some(entry.manifest)
     }
 
     pub(crate) fn take_effects(&mut self, id: &str) -> Vec<Effect> {

@@ -280,6 +280,8 @@ else
         },
         // The shell's ui.* actions (main/actions-ui.ts).
         ui: shell.ui,
+        // Where an uninstalled plugin's data step runs.
+        workspaces: async () => (await registry.known()).map((w) => w.id),
       });
       if (testMode) (globalThis as { __keyShows?: () => unknown }).__keyShows = () => office()?.shows.list() ?? [];
       // Third-party JS plugins: off unless the developer flag names packages (plugin-runtime/).

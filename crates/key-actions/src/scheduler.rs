@@ -1,6 +1,7 @@
 //! The sealed `kernel.scheduler` (plugins.md §2.9, §2.10): the activity monitor's rows and the
 //! user's controls over a plugin's background work. Owned by the kernel; plugins may call the
 //! read, never provide any of these. Granting a resident slot and raising limits ask first.
+//! `plugin.uninstall` runs in the kernel too: the plugin lifecycle's last step.
 use crate::desktop::{Definition, input, spec};
 use serde_json::{Value, json};
 
@@ -10,6 +11,7 @@ input!(Resume, resume, "scheduler_resume", { pub plugin: String, });
 input!(Unload, unload, "scheduler_unload", { pub plugin: String, });
 input!(LimitsSet, limits, "scheduler_limits", { pub plugin: String, pub call_ms: u32, pub memory_mb: u32, });
 input!(JobRun, job_run, "scheduler_job_run", { pub job: String, });
+input!(Uninstall, uninstall, "kernel_plugin_uninstall", { pub plugin: String, pub data: DataChoice, });
 input!(ResidentSet, resident, "scheduler_resident", { pub plugin: String, pub granted: bool, pub budget: Option<Budget>, });
 
 #[derive(Debug, serde::Deserialize)]
@@ -19,6 +21,15 @@ pub struct Budget {
     pub cpu_ms_per_hour: u64,
     pub memory_mb: u32,
     pub wakeups_per_hour: u32,
+}
+
+/// What an uninstall does with the plugin's data in each workspace.
+#[derive(Debug, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum DataChoice {
+    Keep,
+    ExportThenDelete,
+    Delete,
 }
 
 fn plugin() -> Value {
@@ -137,6 +148,24 @@ pub(crate) fn definitions() -> Vec<Definition> {
             ),
             command: "scheduler_job_run",
             prepare: job_run,
+        },
+        Definition {
+            spec: spec(
+                "plugin.uninstall",
+                "Uninstall a plugin",
+                "Uninstall an explicit installed (third-party) plugin: the kernel turns it off with the plugins that need it, unloads it and forgets its package pin, settings, workspace grants, site grants, permissions and secrets. Its data in every workspace follows data: keep (dormant, still exported and synced, reattached on reinstall), exportThenDelete (a JSON file in the library's Plugin data folder, then deleted, undoably) or delete (undoable from history). Key's own plugins are switched off instead. Returns what was done.",
+                true,
+                json!({"plugin":plugin(),"data":{"type":"string","enum":["keep","exportThenDelete","delete"]}}),
+                &["plugin", "data"],
+                json!({"type":"object","properties":{
+                    "plugin":{"type":"string"},"name":{"type":"string"},
+                    "turnedOff":{"type":"array","items":{"type":"string"}},
+                    "data":{"type":"object","properties":{"action":{"type":"string"},"params":{"type":"object"}}},
+                    "workspaces":{"type":"array","items":{"type":"object","properties":{"workspaceId":{"type":"string"},"ok":{"type":"boolean"},"error":{"type":"string"}}}}
+                },"required":["plugin","name","turnedOff","data"]}),
+            ),
+            command: "kernel_plugin_uninstall",
+            prepare: uninstall,
         },
     ]
 }
