@@ -50,6 +50,46 @@ use std::path::PathBuf;
 /// The kernel's protocol version (`kernel.status`).
 pub const PROTOCOL_VERSION: u32 = 1;
 
+/// What happens to an uninstalled plugin's data in each workspace (K4's uninstall sheet).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum DataChoice {
+    /// It stays dormant: still exported and synced, and reattached on reinstall.
+    Keep,
+    /// A JSON file in the library's Plugin data folder, then deleted (undoable).
+    ExportThenDelete,
+    /// Deleted (undoable from history until compacted).
+    Delete,
+}
+
+impl DataChoice {
+    fn label(self) -> &'static str {
+        match self {
+            DataChoice::Keep => "keep",
+            DataChoice::ExportThenDelete => "exportThenDelete",
+            DataChoice::Delete => "delete",
+        }
+    }
+}
+
+/// The plugin data action main runs in every workspace after an uninstall.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct DataStep {
+    pub action: String,
+    pub params: Value,
+}
+
+/// An uninstall's answer.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Uninstalled {
+    pub plugin: String,
+    pub name: String,
+    /// Plugins turned off with it because they need it.
+    pub turned_off: Vec<String>,
+    pub data: DataStep,
+}
+
 /// Something main should hear about (an id-0 event frame from the host).
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct KernelEvent {
@@ -486,6 +526,40 @@ impl Kernel {
         self.turn_off(id);
         off.push(id.into());
         Ok(off)
+    }
+
+    /// Uninstalls an installed (user-layer) plugin: it is turned off with what needs it, unloaded
+    /// from the ledger, and what the kernel keeps for it goes (its package pin, settings values,
+    /// workspace grants and site grants); then it leaves the registry. Key's own plugins are
+    /// switched off, never uninstalled. Its data in each workspace is the person's choice
+    /// ([`DataChoice`]): the answer names the plugin data action main runs in every workspace.
+    pub fn uninstall(&mut self, id: &str, data: DataChoice) -> Result<Uninstalled, String> {
+        let m = self.registry.manifest(id).ok_or_else(|| format!("not_found: No plugin {id} is installed"))?;
+        if m.layer != Layer::User {
+            return Err(format!("invalid_params: {} is part of Key: switch it off in Settings › Plugins instead", m.name));
+        }
+        let name = m.name.clone();
+        let mut turned_off = self.disable(id)?;
+        turned_off.retain(|o| o != id);
+        self.scheduler.unregister(id);
+        self.package_pins.forget(id)?;
+        self.settings.forget(id)?;
+        self.workspace_grants.forget(id);
+        if self.site_grants().contains_key(id) {
+            self.revoke_site(id, None);
+        }
+        self.callers.remove(&Caller::Plugin { plugin_id: id.into() }.to_string());
+        if self.permissions.plugin_grant(id).is_some() {
+            self.permissions.set_plugin_grant(id, permissions::PluginGrant::default())?;
+        }
+        self.registry.remove(id);
+        self.audit.append("lifecycle", "kernel", id, None, "uninstalled", Some(format!("data: {}", data.label())));
+        let (action, params) = match data {
+            DataChoice::Keep => ("plugin.data.uninstall", json!({"plugin": id, "choice": "keep"})),
+            DataChoice::ExportThenDelete => ("plugin.data.uninstall", json!({"plugin": id, "choice": "exportThenDelete"})),
+            DataChoice::Delete => ("plugin.data.delete", json!({"plugin": id})),
+        };
+        Ok(Uninstalled { plugin: id.into(), name, turned_off, data: DataStep { action: action.into(), params } })
     }
 
     /// An instance started serving (on its first trigger).

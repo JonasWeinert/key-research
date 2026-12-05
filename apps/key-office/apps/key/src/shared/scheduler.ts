@@ -34,8 +34,17 @@ export type SchedulerControl =
   | { kind: "pause" | "resume" | "unload"; plugin: string }
   | ({ kind: "limits"; plugin: string } & SchedulerLimits)
   | { kind: "resident"; plugin: string; granted: boolean; budget?: ResidentBudget | null };
+/** What an uninstall does with the plugin's data in each workspace (K4's uninstall sheet). */
+export type UninstallData = "keep" | "exportThenDelete" | "delete";
+/** The kernel's `plugin.uninstall` answer, with how the data step went in each workspace. */
+export interface UninstallResult {
+  plugin: string; name: string; turnedOff: string[];
+  workspaces?: { workspaceId: string; ok: boolean; error?: string }[];
+}
 export interface SchedulerBridge {
   /** The kernel's ledger, the only one. */
   activity(): Promise<SchedulerActivity>;
   control(request: SchedulerControl): Promise<SchedulerActivity>;
+  /** `plugin.uninstall`: an installed plugin leaves Key; its data follows `data`. */
+  uninstall?(plugin: string, data: UninstallData): Promise<UninstallResult>;
 }

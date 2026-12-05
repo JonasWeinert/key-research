@@ -281,6 +281,22 @@ tr[aria-selected="true"] .kx-activity-flag {
 .kx-activity-limit-controls label:nth-of-type(2) {
   margin-right: auto;
 }
+/* A resident slot's budget has three fields; its buttons follow the last. */
+.kx-activity-resident .kx-activity-limit-controls label:nth-of-type(2) {
+  margin-right: 0;
+}
+.kx-activity-resident .kx-activity-limit-controls label:nth-of-type(3) {
+  margin-right: auto;
+}
+/* An uninstall finished (K4's sheet): said once above the table. */
+.kx-activity-done {
+  margin: 0;
+  padding: var(--kx-space-2) var(--kx-space-3);
+  border-radius: var(--kx-radius-md);
+  background: var(--kx-accent-soft);
+  color: var(--kx-text);
+  font-size: var(--kx-font-size-small);
+}
 .kx-activity-limits,
 .kx-activity-resident {
   display: flex;
@@ -305,14 +321,16 @@ tr[aria-selected="true"] .kx-activity-flag {
   font-size: var(--kx-font-size-caption);
   color: var(--kx-text-2);
 }
-.kx-activity-limits label {
+.kx-activity-limits label,
+.kx-activity-resident label {
   display: inline-flex;
   align-items: center;
   gap: var(--kx-space-1);
   font-size: var(--kx-font-size-small);
   color: var(--kx-text-2);
 }
-.kx-activity-limits input {
+.kx-activity-limits input,
+.kx-activity-resident input {
   width: 64px;
   height: var(--kx-control-h-sm);
   padding: 0 var(--kx-space-1_5);
@@ -325,7 +343,8 @@ tr[aria-selected="true"] .kx-activity-flag {
   text-align: right;
   color: var(--kx-text);
 }
-.kx-activity-limits input:focus-visible {
+.kx-activity-limits input:focus-visible,
+.kx-activity-resident input:focus-visible {
   outline: 3px solid var(--kx-accent-soft);
 }
 .kx-activity-limits {

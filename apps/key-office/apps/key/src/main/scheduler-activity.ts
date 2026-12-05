@@ -4,7 +4,7 @@
 // monitor reads it alone, through the typed `scheduler.*` catalogue actions main routes to the
 // kernel. A pause, a limit or a resident grant applies to the plugin everywhere.
 import type { IpcMain } from "electron";
-import type { SchedulerActivity, SchedulerControl } from "../shared/scheduler";
+import type { SchedulerActivity, SchedulerControl, UninstallData, UninstallResult } from "../shared/scheduler";
 import { withWorkerRows, type RendererUsage } from "./plugin-runtime/worker-usage";
 
 export interface SchedulerActivityDeps {
@@ -41,7 +41,17 @@ export async function control(deps: SchedulerActivityDeps, request: SchedulerCon
   return listActivity(deps);
 }
 
+const UNINSTALL_DATA: readonly UninstallData[] = ["keep", "exportThenDelete", "delete"];
+/** `plugin.uninstall` through the catalogue: the kernel decides and does it, main runs the data
+ *  step in every workspace (main/actions.ts). */
+export async function uninstall(deps: SchedulerActivityDeps, plugin: unknown, data: unknown): Promise<UninstallResult> {
+  if (typeof plugin !== "string" || !plugin || !UNINSTALL_DATA.includes(data as UninstallData)) throw Error("Name a plugin and what happens to its data");
+  const { plugin: id, name, turnedOff, workspaces } = (await deps.run("plugin.uninstall", { plugin, data })) as UninstallResult;
+  return { plugin: id, name, turnedOff, ...(workspaces ? { workspaces } : {}) };
+}
+
 export function registerSchedulerActivity(ipc: Pick<IpcMain, "handle">, guard: (sender: number) => void, deps: SchedulerActivityDeps) {
   ipc.handle("key:scheduler-activity", (event) => { guard(event.sender.id); return listActivity(deps); });
   ipc.handle("key:scheduler-control", (event, request: SchedulerControl) => { guard(event.sender.id); return control(deps, request); });
+  ipc.handle("key:plugin-uninstall", (event, plugin: unknown, data: unknown) => { guard(event.sender.id); return uninstall(deps, plugin, data); });
 }

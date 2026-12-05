@@ -1,12 +1,15 @@
 // Settings › Plugins › Activity: the sealed scheduler's ledger, modelled on macOS Activity
 // Monitor (plugins.md §2.10). A sortable table of every plugin's CPU, memory, network, AI
 // tokens, wake-ups, resident time and state, live; the selected plugin's details below, with
-// Pause, Raise limits, Unload and Uninstall. Numbers come from every running workspace host.
+// Pause, Raise limits, a resident slot's budget, Unload and Uninstall (K4's sheet, for an
+// installed plugin). Numbers come from every running workspace host.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { SectionHeader, Toolbar } from "@key/design-system";
 import { Icon } from "./icons";
 import { bridge } from "./library-api";
-import type { ActivityRow, PluginState, SchedulerActivity, SchedulerBridge, SchedulerControl } from "../shared/scheduler";
+import { PluginUninstallSheet, uninstallSummary } from "./PluginUninstallSheet";
+import { kernelPlugins } from "./contributions/lifecycle";
+import type { ActivityRow, PluginState, ResidentBudget, SchedulerActivity, SchedulerBridge, SchedulerControl } from "../shared/scheduler";
 import "./plugin-activity.css";
 
 const STATE_RANK: Record<PluginState, number> = { active: 0, resident: 1, paused: 2, idle: 3, unloaded: 4 };
@@ -72,12 +75,52 @@ function reason(row: ActivityRow): string {
 
 const schedulerBridge = () => (bridge() as { scheduler?: SchedulerBridge }).scheduler;
 
+/** The kernel's default resident budget (key-scheduler `ResidentBudget::default`). */
+export const DEFAULT_RESIDENT_BUDGET: ResidentBudget = { cpuMsPerHour: 60_000, memoryMb: 64, wakeupsPerHour: 60 };
+type BudgetDraft = { cpuSecs: string; memoryMb: string; wakeups: string };
+const draftOf = (b: ResidentBudget): BudgetDraft => ({ cpuSecs: String(Math.round(b.cpuMsPerHour / 1000)), memoryMb: String(b.memoryMb), wakeups: String(b.wakeupsPerHour) });
+/** A draft as a budget, when every field is a whole number in range (memory at least 1 MB). */
+export function budgetOf(d: BudgetDraft): ResidentBudget | undefined {
+  const cpu = Number(d.cpuSecs), memory = Number(d.memoryMb), wakeups = Number(d.wakeups);
+  if (![cpu, memory, wakeups].every((n) => Number.isInteger(n) && n >= 0) || memory < 1) return undefined;
+  return { cpuMsPerHour: cpu * 1000, memoryMb: memory, wakeupsPerHour: wakeups };
+}
+const sameBudget = (a: ResidentBudget | null | undefined, b: ResidentBudget | undefined) => !!a && !!b && a.cpuMsPerHour === b.cpuMsPerHour && a.memoryMb === b.memoryMb && a.wakeupsPerHour === b.wakeupsPerHour;
+
+/** A resident slot: allow it with a budget (CPU, memory and wake-ups an hour), change the budget, or revoke it. */
+function ResidentSlot({ row, onControl }: { row: ActivityRow; onControl: (request: SchedulerControl) => void }) {
+  const granted = row.residentGrant;
+  const [draft, setDraft] = useState<BudgetDraft>(() => draftOf(granted ?? DEFAULT_RESIDENT_BUDGET));
+  useEffect(() => setDraft(draftOf(granted ?? DEFAULT_RESIDENT_BUDGET)), [row.plugin, granted?.cpuMsPerHour, granted?.memoryMb, granted?.wakeupsPerHour]);
+  const budget = budgetOf(draft);
+  return (
+    <div className="kx-activity-resident">
+      <div className="kx-activity-limits-text"><strong>Resident slot</strong><span>{row.residentRequested}. {granted ? "It stays loaded, within the budget below, and still pauses under pressure." : "It asked to stay loaded; until you allow it, it loads only when used. Set the budget it may use each hour."}</span></div>
+      <div className="kx-activity-limit-controls" role="group" aria-label="Resident budget">
+        <label>CPU<input type="number" min={0} step={10} value={draft.cpuSecs} onChange={(e) => setDraft({ ...draft, cpuSecs: e.target.value })} /><span>s/h</span></label>
+        <label>Memory<input type="number" min={1} step={16} value={draft.memoryMb} onChange={(e) => setDraft({ ...draft, memoryMb: e.target.value })} /><span>MB</span></label>
+        <label>Wake-ups<input type="number" min={0} step={10} value={draft.wakeups} onChange={(e) => setDraft({ ...draft, wakeups: e.target.value })} /><span>/h</span></label>
+        {granted ? (
+          <>
+            <button className="kx-settings-button" disabled={!budget || sameBudget(granted, budget)} onClick={() => budget && onControl({ kind: "resident", plugin: row.plugin, granted: true, budget })}>Apply</button>
+            <button className="kx-settings-button" onClick={() => onControl({ kind: "resident", plugin: row.plugin, granted: false })}>Revoke</button>
+          </>
+        ) : (
+          <button className="kx-settings-button" disabled={!budget} onClick={() => budget && onControl({ kind: "resident", plugin: row.plugin, granted: true, budget })}>Allow</button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export default function PluginActivity({ api = schedulerBridge(), interval = 2000 }: { api?: SchedulerBridge; interval?: number }) {
   const [activity, setActivity] = useState<SchedulerActivity>();
   const [error, setError] = useState<string>();
   const [sort, setSort] = useState<{ key: string; descending: boolean }>({ key: "cpu", descending: true });
   const [selected, setSelected] = useState<string>();
   const [limits, setLimits] = useState<{ callMs: string; memoryMb: string }>();
+  const [uninstalling, setUninstalling] = useState<{ id: string; name: string }>();
+  const [done, setDone] = useState("");
   const refresh = useCallback(() => api?.activity().then((next) => { setActivity(next); setError(undefined); }, (cause) => setError(String(cause?.message ?? cause))), [api]);
   useEffect(() => {
     void refresh();
@@ -120,6 +163,7 @@ export default function PluginActivity({ api = schedulerBridge(), interval = 200
           <div><dt>Memory</dt><dd>{activity.signals.memory === "normal" ? "Normal" : activity.signals.memory === "warning" ? "Tight" : "Low"}</dd></div>
         </dl>}
       </div>
+      {done && <p className="kx-activity-done" role="status">{done}</p>}
       {error && <div className="kx-activity-error" role="alert"><Icon name="warning" /><span>{error}</span><button className="kx-settings-button" onClick={() => void refresh()}>Retry</button></div>}
       <SectionHeader title="Plugins" count={rows.length} actions={over ? <span className="kx-activity-over-count"><Icon name="warning" />{over} over budget</span> : undefined} />
       <Toolbar
@@ -128,7 +172,7 @@ export default function PluginActivity({ api = schedulerBridge(), interval = 200
           <button className="kx-settings-button" disabled={!row || isRenderer} onClick={() => row && void control({ kind: row.pausedBy === "user" ? "resume" : "pause", plugin: row.plugin })}><Icon name={row?.pausedBy === "user" ? "play" : "pause"} />{row?.pausedBy === "user" ? "Resume" : "Pause"}</button>
           <button className="kx-settings-button" disabled={!row || isRenderer || row.state === "unloaded" || row.queued + row.running > 0} onClick={() => row && void control({ kind: "unload", plugin: row.plugin })}>Unload now</button>
         </>}
-        trailing={<button className="kx-settings-button" disabled={!row || builtIn} title={builtIn ? "Built into Key: turn it off in Plugins instead" : undefined}>Uninstall…</button>}
+        trailing={<button className="kx-settings-button" disabled={!row || builtIn || isRenderer || !api.uninstall} title={builtIn ? "Built into Key: turn it off in Plugins instead" : undefined} onClick={() => row && setUninstalling({ id: row.plugin, name: row.name })}>Uninstall…</button>}
       />
       <div className="kx-activity-table-wrap">
         <table className="kx-activity-table" aria-label="Plugin activity">
@@ -195,14 +239,22 @@ export default function PluginActivity({ api = schedulerBridge(), interval = 200
             <button className="kx-settings-button" disabled={row.limits.callMs === row.defaultLimits.callMs && row.limits.memoryMb === row.defaultLimits.memoryMb} onClick={() => void control({ kind: "limits", plugin: row.plugin, ...row.defaultLimits })}>Reset</button>
             </div>
           </div>
-          {row.residentRequested && (
-            <div className="kx-activity-resident">
-              <div className="kx-activity-limits-text"><strong>Resident slot</strong><span>{row.residentRequested}. {row.residentGrant ? "It stays loaded, within its own budget, and still pauses under pressure." : "It asked to stay loaded; until you allow it, it loads only when used."}</span></div>
-              <button className="kx-settings-button" onClick={() => void control({ kind: "resident", plugin: row.plugin, granted: !row.residentGrant })}>{row.residentGrant ? "Revoke" : "Allow"}</button>
-            </div>
-          )}
+          {row.residentRequested && <ResidentSlot row={row} onControl={(request) => void control(request)} />}
         </section>
       )}
+      <PluginUninstallSheet
+        api={api}
+        plugin={uninstalling}
+        open={!!uninstalling}
+        onClose={() => setUninstalling(undefined)}
+        onDone={(result) => {
+          setUninstalling(undefined);
+          setSelected(undefined);
+          setDone(uninstallSummary(result));
+          void kernelPlugins.list().catch(() => undefined);
+          void refresh();
+        }}
+      />
     </div>
   );
 }

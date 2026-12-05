@@ -58,7 +58,7 @@ impl Kernel {
         self.choices_path.as_ref().and_then(|p| p.parent()).map(|d| d.join("site-grants.json"))
     }
 
-    fn site_grants(&self) -> SiteGrants {
+    pub(crate) fn site_grants(&self) -> SiteGrants {
         self.site_grants_path().and_then(|p| std::fs::read_to_string(p).ok()).and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_else(|| self.memory_site_grants.clone())
     }
 

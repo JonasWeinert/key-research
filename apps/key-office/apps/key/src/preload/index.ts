@@ -68,6 +68,7 @@ contextBridge.exposeInMainWorld("key", {
   scheduler: {
     activity: () => ipcRenderer.invoke("key:scheduler-activity"),
     control: (request: unknown) => ipcRenderer.invoke("key:scheduler-control", request),
+    uninstall: (plugin: string, data: string) => ipcRenderer.invoke("key:plugin-uninstall", plugin, data),
   },
   // Plugin themes (main/themes.ts): what every window applies, the list and the choice.
   theme: {

@@ -12,7 +12,8 @@ import { Group, Row } from "./Settings";
 import { settingsPages } from "./settings-catalog";
 import type { Permission } from "@key/plugin-api";
 import { ownedSources, pluginManifests, type PluginManifest } from "./contributions/plugin-manifests";
-import { dependenciesOf, dependentsOf, isPluginEnabled, isSwitchable, kernelPlugins, pluginsRevision, subscribePlugins } from "./contributions/lifecycle";
+import { dependenciesOf, dependentsOf, installedPlugins, isPluginEnabled, isSwitchable, kernelPlugins, pluginsRevision, subscribePlugins } from "./contributions/lifecycle";
+import { PLUGIN_UNINSTALLED } from "./PluginUninstallSheet";
 import { menus } from "./contributions/menus";
 import { views } from "./contributions/views";
 import { panels } from "./contributions/panels";
@@ -26,7 +27,9 @@ import { PluginSecrets } from "./PluginSecrets";
 import "./plugins-settings.css";
 
 const LAYER_LABEL: Record<string, string> = { core: "Core plugin", app: "App plugin", user: "Installed plugin" };
-const nameOf = (id: string) => pluginManifests.find((m) => m.id === id)?.name ?? id;
+/** Key's own plugins, then the installed ones the kernel knows (third-party packages). */
+const allPlugins = (): PluginManifest[] => [...pluginManifests, ...installedPlugins()];
+const nameOf = (id: string) => allPlugins().find((m) => m.id === id)?.name ?? id;
 const list = (names: string[]) => (names.length < 3 ? names.join(" and ") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
 
 /** What a plugin adds to Key, by contribution point, from the points themselves. */
@@ -80,7 +83,7 @@ export default function PluginsSettings() {
   usePlugins();
   const [selected, setSelectedState] = useState<string | undefined>(() => {
     const id = readSelected();
-    return pluginManifests.some((m) => m.id === id) ? id : undefined;
+    return allPlugins().some((m) => m.id === id) ? id : undefined;
   });
   const setSelected = (id: string | undefined) => {
     setSelectedState(id);
@@ -90,6 +93,16 @@ export default function PluginsSettings() {
     } catch { /* private mode */ }
   };
   const [note, setNote] = useState<{ id: string; text: string }>();
+  // An uninstall finished (the plugin page's sheet): back to the list, which says so.
+  const [uninstalled, setUninstalled] = useState("");
+  useEffect(() => {
+    const done = (e: Event) => {
+      setSelected(undefined);
+      setUninstalled((e as CustomEvent<{ text: string }>).detail.text);
+    };
+    window.addEventListener(PLUGIN_UNINSTALLED, done);
+    return () => window.removeEventListener(PLUGIN_UNINSTALLED, done);
+  }, []);
   // The kernel decides every switch; while it is down nothing can change.
   const [kernelDown, setKernelDown] = useState(false);
   useEffect(() => {
@@ -123,7 +136,7 @@ export default function PluginsSettings() {
     if (tab !== "plugins" && !extra.some((c) => c.native.section === tab)) setTab("plugins");
   }, [tab, extra.length]);
 
-  const shown = pluginManifests.find((m) => m.id === selected);
+  const shown = allPlugins().find((m) => m.id === selected);
   if (shown) return <PluginDetail plugin={shown} onBack={() => setSelected(undefined)} onToggle={(on) => toggle(shown, on)} note={note?.id === shown.id ? note.text : undefined} failure={failure} />;
 
   const page = extra.find((c) => c.native.section === tab);
@@ -141,11 +154,12 @@ export default function PluginsSettings() {
           <p className="kx-plugins-intro">Plugins add Key's views, sidebar rows, status items and settings. Plugins with a switch can be turned off: what they add leaves Key until you switch them on again, and what they keep stays.</p>
           {kernelDown && <p className="kx-plugins-failure" role="alert">Key's kernel is not running, so plugins cannot be switched until it restarts.</p>}
           {failure && <p className="kx-plugins-failure" role="alert">{failure}</p>}
+          {uninstalled && <p className="kx-plugins-done" role="status">{uninstalled}</p>}
           {(["core", "app", "user"] as const).map((layer) => {
-            const group = pluginManifests.filter((m) => m.layer === layer);
+            const group = allPlugins().filter((m) => m.layer === layer);
             if (!group.length) return null;
             return (
-              <Group key={layer} title={layer === "core" ? "Core" : layer === "app" ? "App" : "Installed"} footer={layer === "core" ? "Core plugins are what Key's own views are made of. Those without a switch always run." : undefined}>
+              <Group key={layer} title={layer === "core" ? "Core" : layer === "app" ? "App" : "Installed"} footer={layer === "core" ? "Core plugins are what Key's own views are made of." : layer === "user" ? "Installed plugins start off. Uninstall one from its page." : undefined}>
                 {group.map((m) => (
                   <PluginRow key={m.id} plugin={m} onOpen={() => setSelected(m.id)} onToggle={(on) => toggle(m, on)} note={note?.id === m.id ? note.text : undefined} />
                 ))}
@@ -202,7 +216,7 @@ function PluginDetail({ plugin, onBack, onToggle, note, failure }: { plugin: Plu
   const added = contributions(plugin.id);
   const switchable = isSwitchable(plugin);
   const state: ReactNode = !switchable
-    ? "Always on: this core plugin has no switch yet."
+    ? "Always on: it is part of Key."
     : enabled
       ? neededBy.filter(isPluginEnabled).length
         ? `Turning it off also turns off ${list(neededBy.filter(isPluginEnabled).map(nameOf))}.`
@@ -254,8 +268,8 @@ function PluginDetail({ plugin, onBack, onToggle, note, failure }: { plugin: Plu
           {neededBy.map((id) => <Row key={id} label={nameOf(id)} detail={`Needs ${plugin.name}.`} />)}
         </Group>
       )}
-      {/* Sections other plugins add to every plugin's page (K2's uninstall: keep its data
-          dormant, export then delete, or delete). */}
+      {/* Sections other plugins add to every plugin's page (K4's uninstall sheet for an installed
+          plugin: keep its data dormant, export then delete, or delete; plugins/uninstall.tsx). */}
       {settingsPages
         .all()
         .filter((c) => c.native.window === "plugin" && c.native.render)

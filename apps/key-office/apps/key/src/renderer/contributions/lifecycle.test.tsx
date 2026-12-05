@@ -4,7 +4,7 @@
 // reload; what needs it goes with it; the kernel and the shell cannot be switched off.
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, beforeAll, expect, it } from "vitest";
+import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { kernelPlugins, isPluginEnabled, resetPluginsForTest } from "./lifecycle";
 import { views } from "./views";
 import { sidebar } from "./sidebar";
@@ -138,6 +138,55 @@ it("asks the kernel through main when the window has it, and takes its word for 
     await kernelPlugins.list();
     expect(isPluginEnabled("org.key.cli")).toBe(true);
   } finally {
+    delete (window as unknown as { key?: unknown }).key;
+  }
+});
+
+it("lists an installed plugin the kernel knows, switches it, and uninstalls it from its page (K4)", async () => {
+  let installed = true, on = false;
+  const uninstall = vi.fn(async (plugin: string, data: string) => { installed = false; return { plugin, name: "Reading Log", turnedOff: [], workspaces: [{ workspaceId: "w1", ok: true }], data }; });
+  (window as unknown as { key: unknown }).key = {
+    kernelPlugins: async () => ({ plugins: [
+      ...pluginManifests.map((m) => ({ id: m.id, name: m.name, version: m.version, layer: m.layer, state: "enabled", alwaysOn: false, requires: [], requiredBy: [], effects: 0 })),
+      ...(installed ? [{ id: "org.example.log", name: "Reading Log", version: "0.1.0", description: "Logs reading time.", publisher: "Example", layer: "user", state: on ? "enabled" : "disabled", alwaysOn: false, requires: [], requiredBy: [], effects: 0 }] : []),
+    ] }),
+    setKernelPlugin: async (id: string, value: boolean) => { if (id === "org.example.log") on = value; return value ? { enabled: [id] } : { disabled: [id] }; },
+    scheduler: { activity: vi.fn(), control: vi.fn(), uninstall },
+  };
+  const { default: PluginsSettings } = await import("../PluginsSettings");
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  try {
+    await kernelPlugins.list();
+    await act(async () => root.render(<PluginsSettings />));
+    const back = host.querySelector<HTMLButtonElement>(".kx-plugins-back");
+    if (back) await act(async () => back.click());
+    // Installed plugins start off; the person switches them on through the kernel.
+    const toggle = host.querySelector<HTMLInputElement>('input[aria-label="Reading Log on"]')!;
+    expect(toggle.checked).toBe(false);
+    await act(async () => toggle.click());
+    expect(on).toBe(true);
+    await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="Reading Log: details"]')!.click());
+    expect(host.textContent).toContain("Logs reading time.");
+    expect(host.textContent).not.toContain("no switch yet");
+    const open = [...host.querySelectorAll("button")].find((b) => b.textContent === "Uninstall…")!;
+    await act(async () => open.click());
+    const sheet = document.querySelector<HTMLFormElement>(".kx-uninstall-sheet")!;
+    expect([...sheet.querySelectorAll("strong")].map((s) => s.textContent)).toEqual(["Keep its data", "Export, then delete", "Delete its data"]);
+    await act(async () => sheet.querySelector<HTMLInputElement>('input[value="delete"]')!.click());
+    await act(async () => sheet.requestSubmit());
+    expect(uninstall).toHaveBeenCalledWith("org.example.log", "delete");
+    await act(async () => { await kernelPlugins.list(); });
+    // Back on the list, which says so; the plugin is gone.
+    expect(host.textContent).toContain("Reading Log was uninstalled.");
+    expect(host.querySelector('button[aria-label="Reading Log: details"]')).toBeNull();
+    // Key's own plugins have no Uninstall section.
+    await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="Feeds: details"]')!.click());
+    expect([...host.querySelectorAll("button")].some((b) => b.textContent === "Uninstall…")).toBe(false);
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
     delete (window as unknown as { key?: unknown }).key;
   }
 });

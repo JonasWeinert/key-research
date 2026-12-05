@@ -1,0 +1,51 @@
+/* K4's uninstall sheet (PluginUninstallSheet.tsx): a form sheet over the Settings window, so its
+   scrim and frame sit one level above the window's own. Three data choices as a radio list. */
+.kx-uninstall-layer > .key-global-drawer-scrim { z-index: 1100; }
+.kx-uninstall-layer > .key-global-drawer { z-index: 1101; }
+.key-global-drawer.key-modal:has(.kx-uninstall-sheet) { --kx-modal-width: 460px; }
+.kx-uninstall-choices {
+  display: grid;
+  gap: var(--kx-space-0_5);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.kx-uninstall-choices legend {
+  margin: 0 0 var(--kx-space-2);
+  padding: 0;
+  font-weight: var(--kx-weight-semibold);
+}
+.kx-uninstall-choices label {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--kx-space-2);
+  padding: var(--kx-space-2);
+  border-radius: var(--kx-radius-md);
+}
+.kx-uninstall-choices label:hover,
+.kx-uninstall-choices label[data-checked] {
+  background: var(--kx-fill);
+}
+.kx-uninstall-choices input {
+  flex: none;
+  margin: 2px 0 0;
+  accent-color: var(--kx-accent);
+}
+.kx-uninstall-choices span {
+  display: grid;
+  gap: var(--kx-space-0_5);
+}
+.kx-uninstall-choices small {
+  color: var(--kx-text-2);
+  font-size: var(--kx-font-size-caption);
+  line-height: 1.4;
+}
+.kx-uninstall-error {
+  margin: var(--kx-space-3) 0 0;
+  padding: var(--kx-space-2) var(--kx-space-3);
+  border-radius: var(--kx-radius-md);
+  background: color-mix(in srgb, var(--kx-red) 10%, transparent);
+  color: var(--kx-red);
+  font-size: var(--kx-font-size-small);
+}

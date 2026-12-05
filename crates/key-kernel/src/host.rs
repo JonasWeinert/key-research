@@ -810,6 +810,16 @@ impl Host {
                         let job = r.params.get("job").and_then(Value::as_str).unwrap_or_default().to_string();
                         return Ok(json!({"queued": k.run_job_now(plugin_id, &job)?}));
                     }
+                    // The lifecycle's last step (K4's uninstall sheet): main runs the answer's
+                    // data step in every workspace.
+                    "plugin.uninstall" => {
+                        let data: crate::DataChoice = serde_json::from_value(r.params.get("data").cloned().unwrap_or_default()).map_err(|e| format!("invalid_params: {e}"))?;
+                        let done = k.uninstall(&plugin, data)?;
+                        if let Some(store) = self.secrets.as_mut() {
+                            self.kernel.plugin_secret_delete(store, &plugin, None)?;
+                        }
+                        return serde_json::to_value(done).map_err(|e| e.to_string());
+                    }
                     "scheduler.residency.set" => {
                         let target = r.params.get("databaseId").or_else(|| r.params.get("target")).and_then(Value::as_str).unwrap_or_default().to_string();
                         let state = r.params.get("state").and_then(Value::as_str).unwrap_or("putAway").to_string();

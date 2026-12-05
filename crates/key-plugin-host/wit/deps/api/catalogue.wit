@@ -4558,6 +4558,20 @@ interface %note {
     %save: func(params: %save-params) -> result<json, action-error>;
 }
 
+interface %plugin {
+    use types.{json, action-error};
+
+    record %uninstall-params {
+        %plugin: string,
+        %data: string,
+        %workspace-id: string,
+    }
+
+    /// Uninstall an explicit installed (third-party) plugin: the kernel turns it off with the plugins that need it, unloads it and forgets its package pin, settings, workspace grants, site grants, permissions and secrets. Its data in every workspace follows data: keep (dormant, still exported and synced, reattached on reinstall), exportThenDelete (a JSON file in the library's Plugin data folder, then deleted, undoably) or delete (undoable from history). Key's own plugins are switched off instead. Returns what was done.
+    /// Mutates.
+    %uninstall: func(params: %uninstall-params) -> result<json, action-error>;
+}
+
 interface %plugin-data {
     use types.{json, action-error};
 
@@ -7401,6 +7415,7 @@ world catalogue {
     import %metadata-work;
     import %models;
     import %note;
+    import %plugin;
     import %plugin-data;
     import %plugin-data-cache;
     import %plugin-data-field;
