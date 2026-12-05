@@ -1130,9 +1130,11 @@ Open:
   (`plugin_data_commands::upgrader`, `NoUpgrader` today: an old record fails with a clear message).
 - The host prelude's declarations are stamped by main for the kernel's lifecycle without a
   per-call kernel decision (the prelude is synchronous); calls after start go through `runAs`.
-- K4: the uninstall sheet (Keep / Export, then delete / Delete) in Settings › Plugins, a plugin
+- K4: the uninstall sheet (Keep / Export, then delete / Delete) in Settings › Plugins, ~~a plugin
   field column type in the library table (`plugin.data.columns`, `plugin.data.columnValues`,
-  sort `plugin:<key>`) and an inspector section for queryable fields (writes with `undoable`).
+  sort `plugin:<key>`) and an inspector section for queryable fields (writes with `undoable`)~~:
+  the column and the inspector section are done (dd78c1da, 4d7108e7, 4962986b; see "WP3 library
+  plugin fields").
 - B1 databases: a plugin-field column type in `databases/column_types.rs` (database views run on
   snapshots, not on the library filter SQL).
 - Search: free-text search does not read plugin fields (only the field syntax `replication:failed`
@@ -1182,7 +1184,7 @@ Done in K4b (`wave/k4b-shell`):
 
 Open:
 - ~~`hosts` has no key-plugin-api shape yet~~: `HostContribution`/`HostSlot` in key-plugin-api, the schema and `@key/plugin-api` (K8). The shell's `hosts.tsx` can import the TS type.
-- Audit item 1, the rest: `List`/`ListRow`, `SectionHeader` and `FieldRow` are not yet adopted in the library rows, inspector sections, "Linked from", the tag manager rows, the launcher list or settings rows. Their rows are richer than `ListRow` (two-line clamps, top-aligned icons, 58px library rows), so each needs a decision on extending the primitive or keeping a modifier. Done: the files and terminal toolbars (`Toolbar`) and one rule for `.kx-inspector-actions`.
+- Audit item 1, the rest: library rows and inspector sections done (dd78c1da, see "WP3 library plugin fields"). `List`/`ListRow`, `SectionHeader` and `FieldRow` are not yet adopted in the "Linked from", the tag manager rows, the launcher list or settings rows. Their rows are richer than `ListRow` (two-line clamps, top-aligned icons, 58px library rows), so each needs a decision on extending the primitive or keeping a modifier. Done: the files and terminal toolbars (`Toolbar`) and one rule for `.kx-inspector-actions`.
 - Audit item 11, the rest: specimens for the review screens and the launcher (the launcher is its own window, `main/launcher.ts`).
 - `app-settings` and the Settings › Plugins shots differ from the f85c22c3 baseline by K10's new Appearance row; recapture the baseline after K10.
 - Core plugins have no switch yet (Settings › Plugins shows them as always on); K7 decides when they can be switched off. (K7)
@@ -1722,3 +1724,13 @@ Un-parked 2026-12-04. Most of the plan was already on main; this branch checked 
 - Zotero two-way sync plugin, EndNote, .bib and the reference-manager plan (memory `reference-manager-sync-plan`).
 - Citation portability plan (memory `citation-portability-plan`): un-parked 2026-12-04, see "Citation portability" above.
 - Phone passkey (memory `phone-passkey-set-aside`).
+
+## WP3 library plugin fields
+
+| Item | State |
+|---|---|
+| Plugin fields as library table columns: each queryable field is a hidden column in the Columns picker (puzzle icon), a sort (`plugin:<key>`) and a group (not multiselect). Shown columns read their values with `plugin.data.columnValues` for the rows on screen plus 20 either side, in pages of 200, once per row and key, 60 ms after scrolling settles; each cell subscribes to its own value, so a page arriving re-renders only those cells (`plugins/org.key.library/ui/plugin-fields.tsx`) | done (dd78c1da) |
+| Inspector section for a source's plugin fields: each plugin's fields under its name (manifest name, else its id), read-only unless the field declares `editable: true` (new `QueryableField.editable`, key-plugin-api, key-store, schema, TS). Edits write `plugin.data.field.set`/`delete` with `undoable` and update the table's cells | done (dd78c1da, 4d7108e7, 4962986b) |
+| Audit item 1 for the library: the library list rows (`SourceRow`) are the kit's `ListRow` (the library's height, gutter and colours set through the kit's variables in reference-library.css; the theme specimen and the ux harness follow). Library list and shell-library specimens are pixel-identical to the goldens; the row is one extra function component, the virtualised list is unchanged | done (dd78c1da) |
+| Audit item 1 for the inspector: the Details facts are the kit's `FieldRow` (pixel-identical), "Links to" rows are `ListRow` (three-line title kept), the plugin fields section is `FieldRow`. Not changed: the Notes and Highlights rows (multi-line previews with a heading and a two-line excerpt, or a coloured quote with a page number: `ListRow` is one title line plus one detail line) and the editable field rows of the source page/inspector (`kx-field-row` is a `<label>` wrapping its input, with up to six grid children shared by the source page, item page and selection panel; `FieldRow` has two cells and no label wrapper, so click-to-focus and those layouts would change) | done (dd78c1da), rest kept with reason |
+| Golden `source-inspector` recaptured (new plugin fields section in the specimen) | done (ef0c4928) |
