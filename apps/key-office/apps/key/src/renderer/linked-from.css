@@ -16,7 +16,13 @@
   background: var(--key-ui-hover);
 }
 .kx-linked-from .kx-linked-from-row .kui-row-leading {
+  min-height: 0;
+  margin-top: 2px;
   color: var(--kx-text-3);
+}
+.kx-linked-from .kx-linked-from-row .kui-row-leading svg {
+  width: 13px;
+  height: 13px;
 }
 .kx-linked-from .kx-linked-from-row :is(.kui-row-title, .kui-row-detail) {
   white-space: normal;

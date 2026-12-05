@@ -1022,3 +1022,12 @@
 .kx-tm-icon:disabled {
   opacity: 0.35;
 }
+/* The row's icons keep their own sizes (the kit draws leading icons at 16px). */
+.kx-tm-list .kx-tm-row .kx-tm-disclosure svg {
+  width: 10px;
+  height: 10px;
+}
+.kx-tm-list .kx-tm-row .kx-tm-dot svg {
+  width: 12px;
+  height: 12px;
+}

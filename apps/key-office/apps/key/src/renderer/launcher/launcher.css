@@ -225,7 +225,7 @@ html.kx-vibrancy .kx-launcher-side {
   white-space: nowrap;
 }
 /* The workspace list is the kit's List and ListRow. main.tsx loads the kit's styles; the list
-   is a key-ui-root on the window's own background and type. The launcher keeps its larger
+   is a key-ui-root on the window's own background and type. The launcher keeps its 68px
    rows, the always-visible selection (the search field holds the focus) and the path cut at
    its start. */
 .kx-launcher .kx-launcher-list.kui-list {
@@ -239,7 +239,7 @@ html.kx-vibrancy .kx-launcher-side {
 }
 .kx-launcher .kx-launcher-row.kui-row {
   gap: 12px;
-  min-height: 56px;
+  min-height: 68px;
   padding: 6px 20px;
 }
 .kx-launcher .kx-launcher-row .kui-row-leading {
