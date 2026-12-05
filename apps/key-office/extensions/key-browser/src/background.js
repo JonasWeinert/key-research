@@ -439,6 +439,35 @@ async function keyGroup(windowId, tabId) {
   await api.tabGroups.update(groupId, { title: "Key", color: "grey", collapsed: true });
 }
 
+/** Opens the "Key" group the tab is in. Chrome freezes tabs in a collapsed group, so a page
+ * there may never finish loading; and a tab that needs the person should be in sight. */
+async function openGroup(tabId) {
+  if (!api.tabGroups) return;
+  const tab = await api.tabs.get(tabId).catch(() => undefined);
+  if (tab && tab.groupId !== undefined && tab.groupId >= 0) await api.tabGroups.update(tab.groupId, { collapsed: false }).catch(() => undefined);
+}
+
+// A job's tab that is still loading after this long gets its group opened; after the second,
+// what it shows is read as it stands.
+const STUCK_MS = 12_000;
+const STUCK_READ_MS = 25_000;
+/** Jobs whose tab has not finished loading: their group opened, then their page read anyway. */
+async function unstick() {
+  const all = await jobs();
+  for (const [id, job] of Object.entries(all)) {
+    if (job.child || job.delivering || job.local) continue;
+    const tabId = Number(id);
+    const tab = await api.tabs.get(tabId).catch(() => undefined);
+    if (!tab || tab.status !== "loading") continue;
+    const since = Date.now() - (job.moved ?? job.started ?? Date.now());
+    if (since >= STUCK_MS) await openGroup(tabId);
+    if (since >= STUCK_READ_MS && !job.forced) {
+      await update(tabId, { forced: true });
+      void decide(tabId, tab, true);
+    }
+  }
+}
+
 async function begin(job) {
   // Key has outputs waiting (a review's figure, table or TikZ for the open document).
   if (job.kind === "outbox") return deliverOutbox();
@@ -464,6 +493,7 @@ async function begin(job) {
   await save(all);
   await keyGroup(tab.windowId, tab.id).catch(() => undefined);
   await report(job.id, "opened");
+  for (const ms of [STUCK_MS, STUCK_READ_MS]) setTimeout(() => void unstick().catch(() => undefined), ms + 500);
 }
 
 /** Review outputs from Key's outbox, into the document they are meant for (outbox.js). */
@@ -507,7 +537,7 @@ async function poll() {
   polling = false;
 }
 api.alarms.create("key-poll", { periodInMinutes: 0.5 });
-api.alarms.onAlarm.addListener(() => { void poll(); void expireCaptures(); });
+api.alarms.onAlarm.addListener(() => { void poll(); void expireCaptures(); void unstick().catch(() => undefined); });
 api.runtime.onStartup.addListener(() => void poll());
 api.runtime.onInstalled.addListener(() => void poll());
 void poll();
@@ -670,6 +700,7 @@ async function needsYou(tabId, job, what, host) {
   // A capture after a save does not wait: it saves the page instead, and the person can retry.
   if (job.local) return finish(tabId, what === "check" ? "check" : what === "sign-in" ? "sign-in" : "no-pdf", host);
   await guide(tabId, job, what).catch(() => undefined);
+  await openGroup(tabId);
   return report(job.id, "needs-you", `${what}|${host}`);
 }
 
@@ -687,8 +718,16 @@ async function look(tabId, doi) {
 
 // A page instead of a PDF: its PDF link is followed, or the person is needed, or there is none.
 api.tabs.onUpdated.addListener((tabId, change, tab) => {
+  // Each new address starts the clock on its loading again (unstick).
+  if (change.url) void update(tabId, { moved: Date.now(), forced: false }).catch(() => undefined);
   if (change.status !== "complete") return;
-  void (async () => {
+  void decide(tabId, tab);
+});
+
+/** What to do with the page a job's tab shows: follow its PDF, ask the person, or end. `force`:
+ * the tab never finished loading (unstick), and what it shows is read as it stands. */
+function decide(tabId, tab, force = false) {
+  return (async () => {
     let job = (await jobs())[tabId];
     if (!job || job.delivering) return;
     const host = (() => {
@@ -707,7 +746,7 @@ api.tabs.onUpdated.addListener((tabId, change, tab) => {
       await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
       job = (await jobs())[tabId];
       const now = await api.tabs.get(tabId).catch(() => undefined);
-      if (!job || job.delivering || !now || now.status !== "complete" || now.url !== tab.url) return;
+      if (!job || job.delivering || !now || (!force && now.status !== "complete") || now.url !== tab.url) return;
       seen = await look(tabId, job.doi).catch(() => undefined);
     }
     // A check or a sign-in is the person's to answer, in the tab; what follows it is watched.
@@ -735,7 +774,7 @@ api.tabs.onUpdated.addListener((tabId, change, tab) => {
     if (job.stay) return needsYou(tabId, job, "page", host);
     await finish(tabId, "no-pdf", host);
   })();
-});
+}
 // A tab opened from a waiting job's tab (a PDF link that opens a new tab) belongs to the job.
 api.tabs.onCreated.addListener((tab) => {
   if (tab.openerTabId === undefined) return;
