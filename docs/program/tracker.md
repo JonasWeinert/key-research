@@ -1675,6 +1675,67 @@ The last idle run came after the identify backfill had finished, with 3,000 look
 
 Tests: key-store lib (387 of 391; the 4 others are timing tests that missed under load, 3 pass alone, `smart_query::tests::is_fast` is pure CPU and untouched), key-search crate tests, the new status and fingerprint tests, key-store `changes`/`count`/`vector`/`citation_keys`/`plugin_data` tests, key-bibsync tests.
 
+### Fixes on `wave/perf50-final`, 2026-12-05
+
+The full 50k run on the merged build (`full50k-2`, load average 5) passed 53 of 55. It failed `idle.cpuPct` (6.2, budget 3; the desktop host at 4.5 %, the renderer at 1.1) and `index.vectorsDoneMs` (3,332,705, budget 3,000,000). No 50k run was done on this branch: the machine was loaded by other agents, so the lead's quiet 50k run after the merge decides. The figures below are 10k quick runs, in back-to-back pairs.
+
+| Item | Status |
+|---|---|
+| Backfill pick and count from an index | done (6b70f103, 28a5beea) |
+| Backfill pace at background class | done (2debd865) |
+| Idle stage waits for the backfill | done (64e5ede9) |
+| Idle CPU with everything settled | measured, see below |
+| Vector lane beside the text pass | done (2debd865); 50k to be confirmed by the lead's run |
+
+Identification backfill:
+
+- The candidates were read by joining every ready source to its identification record in `meta` and reading `$.backfill` from its JSON. SQLite used the indexing queue's index (all ready sources). At 50k this took 19 ms for the pick and 80 ms cold for the count. The pick also got slower as the backfill went on, because the done rows stayed in the scan.
+- Sources now have an `identify_backfill` column. It holds the backfill version that looked at the source and is kept with the record (`set_identification`). It is filled from the records once, when the column is added.
+- The partial index `sources_identify_backfill_v<version>` holds only what is left. The pick and the count name it (`INDEXED BY`): without statistics SQLite chose the queue's index. A new `BACKFILL_VERSION` gets a new index, and the old one is dropped.
+- On a copy of the 50k library: the count takes 48 µs and the pick 16 µs, with 2,500 PDFs done (19 ms and about 20 ms before).
+- The pass runs on the indexer thread at background class. Its pause was a fixed 2 s per PDF, which kept 3,000 PDFs going for well over an hour. The pause is now nine times what the last PDF took, between 250 ms and 2 s, so it uses at most about a tenth of a core. Most PDFs were identified on arrival and only need their hash.
+- The suite's idle stage now also waits until `backfill.identify` is 0. If it times out, it notes how many PDFs are left. The lookups the backfill queues (`backfill.lookup`) run one every 4 s at OpenAlex's polite pace, so at 50k they take hours. They are noted, not waited for.
+- Test: key-store `the_identification_backfill_reads_only_what_is_left_from_its_index` (plan, order, count, and migration from records).
+
+Idle CPU:
+
+- 10k, `--only indexing,idle --quick`: the backfill finished before the idle stage (0 left; before this branch 121 were left after the 3-minute wait). Idle CPU was 1.0 % in all: desktop host 0.5, main 0.2, renderer 0.1, GPU 0.1, kernel host 0.1. Load average was 34–111.
+- The renderer's 1.1 % at 50k came from the status changing on every poll while the backfill wrote. With nothing changing, the poll (`status-poll.ts`, every 4 s, re-renders only on a change) cost 0.1 %. It is cheap, so no back-off was added.
+- Expected at 50k: the backfill (about 2,900 PDFs at 0.25–2 s each) finishes during the vector lane, long before the idle stage. The host should then be under 1 %, with the backfill lookups still going one every 4 s.
+
+Vector lane beside the text pass:
+
+- The lane now runs while bulk reading has text left, with one request in flight. After each request it pauses for half the request's time, so it uses about two thirds of the GPU. Once the text is in, it runs at full depth (two requests, no pause), as before.
+- Bulk documents the reader prepares meanwhile are marked indexed inside the lane's loop, so the reader is never held. A document the person opened still stops the lane and goes first. The person reading (`bulk_turn`), pause and hold gate it as before.
+- `KEY_VECTOR_LANE_READING_DEPTH=0` restores the old "text first" behaviour, for measuring.
+- Why the reader slows: it mostly waits on the layout helper, a separate process clamped to utility QoS (71 % of the reader's samples). The lane adds host CPU for JSON and writes (`index.avgCpuPct` 63 → 76–92), and llama-server runs at about 20 %.
+
+10k quick, `--only indexing`, pairs run back to back:
+
+| Run | Load | Lane while reading | pages/s | vectorsDoneMs | Vectors when the text was in |
+|---|---|---|---|---|---|
+| a2 | 9 | held (old) | 45.3 | 223,124 | 512 |
+| b3 | 7 | one request, no pause | 38.3 (−15 %) | 164,850 (−26 %) | 8,960 |
+| a3 | 5 | held (old) | 44.7 | 214,672 | 512 |
+| b4 | 6 | one request, 50 % duty | 41.4 (−7 %) | 185,268 (−14 %) | 6,144 |
+| b5 | 5 → 33 | one request, 2/3 duty (shipped) | 42.0 (−6 %) | 213,803 | 6,144 |
+
+- In b5 the load rose to 33 during the vector phase (88.7 vectors/s against about 112), so its done time is not comparable. Its text rate is.
+- `index.ui.searchP95Ms` stayed at 85–128 and `maxFrameGapMs` at 14 in all runs.
+- 50k estimate for the shipped setting:
+  - The text pass goes from 35.5 to about 33 pages/s, about 1,150 s. That is above the 30 pages/s floor.
+  - The lane builds about 70–80k vectors meanwhile, at about two thirds of 108/s.
+  - The remaining 165–175k take about 1,550–1,650 s at 108/s.
+  - `vectorsDoneMs` should be about 2.7–2.8 million against the 3,000,000 budget, down from 3.33 million.
+- With no pause (b3) the 50k text pass would be about 30 pages/s, at the floor, so the pause stays.
+- This is an estimate. The lead's quiet 50k run confirms it.
+
+Tests:
+
+- key-index, all 32 tests, including the new `the_vector_lane_runs_beside_bulk_reading_and_the_backfill_paces_itself`.
+- key-store lib: 391 of 394. Three timing tests missed at load average 23. Two of them pass alone. `smart_query::tests::is_fast` is pure CPU and untouched.
+- `node --check` on the suite.
+
 ## Decisions on record
 
 - 2026-12-04: every action is exposed to API/MCP/CLI by default; plugins may opt out per action; first-party plugins expose everything; sealed or permission-changing actions ask the person.
