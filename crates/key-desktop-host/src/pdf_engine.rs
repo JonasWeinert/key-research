@@ -20,6 +20,13 @@ impl NativePdfService {
         self.send(request, Vec::new())
     }
 
+    /// Analyses a paper (`Preprocess`) and closes it again: the engine keeps nothing of it.
+    pub(crate) fn analyse(&self, id: String, bytes: Vec<u8>) -> Result<EngineReply, String> {
+        let reply = self.send(EngineRequest::Preprocess { id: id.clone() }, bytes);
+        let _ = self.request(EngineRequest::Close { id });
+        reply
+    }
+
     /// A request with a PDF's bytes (`Preprocess`, `OpenBytes`).
     pub(crate) fn send(&self, request: EngineRequest, bytes: Vec<u8>) -> Result<EngineReply, String> {
         let plugins = self.packages.get().and_then(Weak::upgrade).ok_or("The PDF engine is not ready yet")?;

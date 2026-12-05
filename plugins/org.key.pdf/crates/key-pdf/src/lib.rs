@@ -72,7 +72,7 @@ impl Pdf {
         let lane = Lane::of_current_thread();
         let service = &self.service;
         let reply = match request {
-            EngineRequest::Preprocess { id } => service.request_in(lane, |reply| Request::Preprocess { id, bytes: bytes(), reply })?,
+            EngineRequest::Preprocess { id } => service.request_in(lane, |reply| Request::Preprocess { id, bytes: bytes(), path: None, reply })?,
             EngineRequest::OpenFile { id, path } => service.request_in(lane, |reply| Request::OpenFile { id, path, reply })?,
             EngineRequest::OpenBytes { id } => service.request_in(lane, |reply| Request::OpenBytes { id, bytes: bytes(), reply })?,
             EngineRequest::Text { id, page } => service.request_in(lane, |reply| Request::Text { id, page, reply })?,

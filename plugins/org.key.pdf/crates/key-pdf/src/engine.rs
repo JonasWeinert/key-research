@@ -43,6 +43,10 @@ pub(crate) enum Request {
     Preprocess {
         id: String,
         bytes: Vec<u8>,
+        /// The bytes spooled to a file by the bridge (process.rs), so they cross to the helper
+        /// process as a path rather than as a JSON array several times their size.
+        #[serde(default)]
+        path: Option<PathBuf>,
         #[serde(skip, default = "process::discard_reply")]
         reply: Sender<Result<Reply, String>>,
     },
@@ -386,9 +390,13 @@ pub(crate) fn run_pdfium_owner(requests: impl IntoIterator<Item = Request>) {
     let mut documents: HashMap<String, NativeDocument> = HashMap::new();
     for request in requests {
         match request {
-            Request::Preprocess { id, bytes, reply } => {
+            Request::Preprocess { id, bytes, path, reply } => {
                 let started = Instant::now();
-                let result = open_document(&mut engine, id, bytes).and_then(
+                let source = match path {
+                    Some(path) => PdfiumDocumentSource::file(path),
+                    None => PdfiumDocumentSource::bytes(bytes),
+                };
+                let result = open_document_source(&mut engine, id, source).and_then(
                     |(id, mut document, descriptor)| {
                         document.text_cache_limit = 12;
                         let analysis = analyze_paper(&mut document)?;
@@ -1027,6 +1035,35 @@ mod tests {
         assert!(matches!(newer.join().unwrap(), Ok(Reply::Search(_))));
         drop(service);
         owner.join().unwrap();
+    }
+
+    #[test]
+    fn a_spooled_paper_is_analysed_from_its_file_and_closes_with_nothing_left() {
+        let _pdfium = PDFIUM.lock().unwrap_or_else(|e| e.into_inner());
+        let queue = Arc::new(RequestQueue::default());
+        let owner = thread::spawn({
+            let queue = queue.clone();
+            move || run_pdfium_owner(queue.drain())
+        });
+        let ask = |make: &dyn Fn(Sender<Result<Reply, String>>) -> Request| {
+            let (reply, receiver) = mpsc::channel();
+            assert!(queue.push(Lane::Background, make(reply)));
+            receiver.recv().unwrap()
+        };
+        let analysed = ask(&|reply| Request::Preprocess { id: "paper".into(), bytes: Vec::new(), path: Some(fixture()), reply });
+        let Ok(Reply::Preprocessing(analysis)) = analysed else { panic!("analysed from the file") };
+        assert!(!analysis.document.pages.is_empty());
+        assert!(matches!(ask(&|reply| Request::Text { id: "paper".into(), page: 0, reply }), Ok(Reply::Text(_))));
+        assert!(matches!(ask(&|reply| Request::Close { id: "paper".into(), reply }), Ok(Reply::Closed)));
+        assert!(ask(&|reply| Request::Text { id: "paper".into(), page: 0, reply }).is_err());
+        queue.close();
+        owner.join().unwrap();
+    }
+
+    #[test]
+    fn the_helpers_memory_is_measured_for_its_ceiling() {
+        let bytes = process::footprint_bytes(std::process::id()).expect("footprint");
+        assert!(bytes > 1024 * 1024 && bytes < 64 * 1024 * 1024 * 1024);
     }
 
     #[test]

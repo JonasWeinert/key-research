@@ -565,7 +565,7 @@ fn begin_store_companion_analysis(
             Ok(bytes) if bytes.len() <= 64 * 1024 * 1024 => bytes,
             _ => return store.storage.finish(&hash, generation),
         };
-        let analysis = match native.send(Request::Preprocess { id: format!("analysis:{hash}") }, bytes) {
+        let analysis = match native.analyse(format!("analysis:{hash}"), bytes) {
             Ok(Reply::Preprocessing(analysis)) => analysis,
             _ => return store.storage.finish(&hash, generation),
         };
