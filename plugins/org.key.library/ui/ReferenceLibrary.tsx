@@ -1357,6 +1357,7 @@ const FIELD_LABEL: Record<FieldMatch["field"], string> = {
   tags: "Tags",
   notes: "Notes",
   identifiers: "Identifiers",
+  plugins: "Plugin fields",
 };
 
 function creatorList(creators: Creator[], max: number) {
