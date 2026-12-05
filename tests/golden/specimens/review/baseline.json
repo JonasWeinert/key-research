@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": "c3e8de35234cf96bbebace74dde6520871d062de",
+  "revision": "0cde37478c7e1f2fb100a10b09cb3e931a737b46",
   "shots": [
     {
       "file": "review-analysis-dark.png",
@@ -66,13 +66,13 @@
       "file": "review-extract-dark.png",
       "width": 1440,
       "height": 900,
-      "sha256": "458b9ea8d70de727526d7b48fe47ab5ba2758398bec8acc9246bc360ee20e00d"
+      "sha256": "e13897991215853034db3a55d70562942d2c3f2ec1e5560e0673e5671bdc5c23"
     },
     {
       "file": "review-extract-light.png",
       "width": 1440,
       "height": 900,
-      "sha256": "609812538e2edef55172274907321564a20c50e1519dd9c161361562bd9b6681"
+      "sha256": "37787179064d3485be2805879521e84471ff66a8571937c81da36e38dc9c4317"
     },
     {
       "file": "review-ft-dark.png",
