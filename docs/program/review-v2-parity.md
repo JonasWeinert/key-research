@@ -273,7 +273,7 @@ the suggestion, ⌘↩ and ⌥↓/⌥↑ next and previous study: **v2**. Label 
 | main `index.ts` review section, `review-reveal`, review browser, `review_reader_follow` | **v2** for the reader follow (`review.reader.follow`); review browser pane **v2** (`ui/review-browser.tsx` in the full-text reader, the classic panel (`ui/v2/classic.tsx`, cf0e4add)) |
 | preload `review-changed`, `review-reveal` channels | kept |
 | `action-specimen-model.ts`, `shell-review-specimen.json`, `shell-specimen.tsx` review specimens | **v2**: `shell-review` / `shell-review-screening` on review v2's fixture (ed818c7f) |
-| `scripts/smoke-review*.cjs` (8) | v1; redo with the UI |
+| `scripts/smoke-review*.cjs` (8) | **v2** (d409ceb0, 20d3bc99, 4a1928db, 3f7cb97e, 5b7317fc) |
 | `docs/review-design.md`, `docs/review-sync.md` | superseded by review-v2.md and this map |
 
 ## 7. Known limits (closed on this branch)
