@@ -177,7 +177,8 @@ pub fn library_step(library: &dyn LinkLibrary, root: &Path, reviews: &Reviews, u
             let (Some(review), Some(op)) = (ext.get("reviewId").and_then(Json::as_str), ext.get("op").and_then(Json::as_str)) else { continue };
             let Some(found) = reviews.link_op(review, op)? else { continue };
             let actor = found.actor.clone();
-            step_op(library, root, reviews, review, &found, undo, &actor)?;
+            // Part of the step itself: journaled, the review's writes would drop the redo stack.
+            key_store::unjournaled(|| step_op(library, root, reviews, review, &found, undo, &actor))?;
         }
     }
     Ok(entry)

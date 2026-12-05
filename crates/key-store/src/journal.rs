@@ -656,6 +656,24 @@ fn read_entry(r: &rusqlite::Row) -> rusqlite::Result<(JournalEntry, String)> {
 
 const ENTRY_COLUMNS: &str = "seq, kind, label, count, created_at, payload, undone";
 
+thread_local! {
+    static UNJOURNALED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Runs `f` with this thread's writes kept out of the journal. For the side effects of an undo
+/// or redo itself (a package's own part of a stepped entry): journaling them would drop the
+/// redo stack the step just made.
+pub fn unjournaled<T>(f: impl FnOnce() -> T) -> T {
+    struct Reset(bool);
+    impl Drop for Reset {
+        fn drop(&mut self) {
+            UNJOURNALED.with(|c| c.set(self.0));
+        }
+    }
+    let _reset = Reset(UNJOURNALED.with(|c| c.replace(true)));
+    f()
+}
+
 fn plural(n: usize, one: &str) -> String {
     if n == 1 { format!("1 {one}") } else { format!("{n} {one}s") }
 }
@@ -682,7 +700,7 @@ impl Store {
                 payload.changes.push(Change { id: id.clone(), before, after });
             }
         }
-        let entry = if payload.is_empty() {
+        let entry = if payload.is_empty() || UNJOURNALED.with(|c| c.get()) {
             None
         } else {
             Some(record(&tx, kind, label, payload)?)
@@ -1243,6 +1261,25 @@ mod tests {
         assert!(store.redo().unwrap().is_none());
         store.undo().unwrap().unwrap();
         assert_eq!(store.source(&b).unwrap().unwrap().field("itemType"), Some("document"));
+    }
+
+    #[test]
+    fn writes_made_while_stepping_an_entry_keep_the_redo_stack() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let a = source(&store, "A", &[]);
+        let b = source(&store, "B", &[]);
+        store.edit_sources(&[a.clone()], &edit(json!({"patch": {"publisher": "MIT Press"}})), None).unwrap();
+        store.undo().unwrap().unwrap();
+        // A package's own part of the step (the review's records) writes without a journal entry.
+        let quiet = super::unjournaled(|| store.edit_sources(&[b.clone()], &edit(json!({"patch": {"publisher": "Elsevier"}})), None).unwrap());
+        assert!(quiet.entry.is_none());
+        assert_eq!(store.source(&b).unwrap().unwrap().field("publisher"), Some("Elsevier"));
+        assert!(store.journal_state(10).unwrap().redo.is_some());
+        store.redo().unwrap().unwrap();
+        assert_eq!(store.source(&a).unwrap().unwrap().field("publisher"), Some("MIT Press"));
+        // Outside it, writes are journaled again.
+        assert!(store.edit_sources(&[b.clone()], &edit(json!({"patch": {"publisher": "Wiley"}})), None).unwrap().entry.is_some());
     }
 
     #[test]
