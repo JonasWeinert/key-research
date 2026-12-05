@@ -12,7 +12,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { entityFilter } from "./entity-ui";
 import { showInLibrary } from "./filter-links";
-import { Button } from "@key/design-system";
+import { Button, List, ListRow } from "@key/design-system";
 import { GlobalDrawer } from "../../../apps/key-office/apps/key/src/renderer/GlobalDrawer";
 import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import type { Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
@@ -739,9 +739,10 @@ function TagRow(props: {
       exit="exit"
       transition={moving ? SPRING : { duration: 0 }}
     >
-    <div
+    <ListRow
       className="kx-tm-row"
       role="treeitem"
+      selected={props.selected}
       aria-selected={props.selected}
       aria-expanded={node.children.length ? props.expanded : undefined}
       aria-level={node.depth + 1}
@@ -760,22 +761,38 @@ function TagRow(props: {
       onDragOver={props.onDragOver}
       onDragLeave={(e) => e.currentTarget.removeAttribute("data-drop")}
       onDrop={props.onDrop}
+      leading={
+        <>
+          <button
+            className="kx-tm-disclosure"
+            tabIndex={-1}
+            aria-hidden={!node.children.length}
+            style={{ visibility: node.children.length ? "visible" : "hidden" }}
+            onClick={(e) => {
+              e.stopPropagation();
+              props.onToggle();
+            }}
+          >
+            <Icon name="chevronRight" size={10} />
+          </button>
+          <span className="kx-tm-dot" data-color={node.color || undefined} data-group={node.group || undefined}>
+            {node.group && <Icon name="folder" size={12} />}
+          </span>
+        </>
+      }
+      trailing={
+        <motion.span
+          key={node.total}
+          className="kx-tm-num"
+          initial={moving ? { opacity: 0, y: -5 } : false}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.18, ease: EASE }}
+          title={node.children.length ? `${plural(node.count, "item")} tagged directly, ${node.total.toLocaleString()} with the tags inside` : undefined}
+        >
+          {node.total.toLocaleString()}
+        </motion.span>
+      }
     >
-      <button
-        className="kx-tm-disclosure"
-        tabIndex={-1}
-        aria-hidden={!node.children.length}
-        style={{ visibility: node.children.length ? "visible" : "hidden" }}
-        onClick={(e) => {
-          e.stopPropagation();
-          props.onToggle();
-        }}
-      >
-        <Icon name="chevronRight" size={10} />
-      </button>
-      <span className="kx-tm-dot" data-color={node.color || undefined} data-group={node.group || undefined}>
-        {node.group && <Icon name="folder" size={12} />}
-      </span>
       {props.renaming ? (
         <input
           className="kx-tm-rename"
@@ -797,17 +814,7 @@ function TagRow(props: {
           {node.name}
         </span>
       )}
-      <motion.span
-        key={node.total}
-        className="kx-tm-num"
-        initial={moving ? { opacity: 0, y: -5 } : false}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.18, ease: EASE }}
-        title={node.children.length ? `${plural(node.count, "item")} tagged directly, ${node.total.toLocaleString()} with the tags inside` : undefined}
-      >
-        {node.total.toLocaleString()}
-      </motion.span>
-    </div>
+    </ListRow>
     </motion.div>
   );
 }
@@ -1101,21 +1108,25 @@ function PreviewLines({ change, limit = 8 }: { change: PlannedChange; limit?: nu
 function History({ history, undoable, busy, onUndo }: { history: HistoryEntry[]; undoable?: HistoryEntry; busy: boolean; onUndo: () => void }) {
   if (!history.length) return <div className="kx-tm-empty">Changes you make here are listed so you can take them back.</div>;
   return (
-    <ul className="kx-tm-history">
+    <List as="ul" className="kx-tm-history" separators>
       {history.map((entry) => (
-        <li key={entry.seq} data-undone={entry.undone || undefined}>
-          <span>
-            {entry.label}
-            <small>{entry.undone ? "Undone" : entry.count ? plural(entry.count, "item") : "Tree only"}</small>
-          </span>
-          {entry === undoable && (
-            <button className="kx-tm-button kx-tm-quiet kx-tm-small" disabled={busy} onClick={onUndo} title="Undo (⌘Z)">
-              Undo
-            </button>
-          )}
-        </li>
+        <ListRow
+          as="li"
+          key={entry.seq}
+          data-undone={entry.undone || undefined}
+          detail={entry.undone ? "Undone" : entry.count ? plural(entry.count, "item") : "Tree only"}
+          trailing={
+            entry === undoable && (
+              <button className="kx-tm-button kx-tm-quiet kx-tm-small" disabled={busy} onClick={onUndo} title="Undo (⌘Z)">
+                Undo
+              </button>
+            )
+          }
+        >
+          {entry.label}
+        </ListRow>
       ))}
-    </ul>
+    </List>
   );
 }
 

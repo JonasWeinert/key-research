@@ -4,6 +4,7 @@ import KeyboardSettings from "./commands/KeyboardSettings";
 // Settings, with a search over the sections. Everything here applies to Key on this Mac;
 // what belongs to one workspace is in Workspace Settings (WorkspaceSettings.tsx), which uses
 // the same frame. Sections are listed in settings-catalog.ts. Styles in settings.css.
+import { FieldRow, SectionHeader } from "@key/design-system";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { GlobalDrawer } from "./GlobalDrawer";
 import { Icon, type IconName } from "./icons";
@@ -255,15 +256,20 @@ export default function Settings({
   );
 }
 
-/** A titled, rounded group of rows. */
+/** A titled, rounded group of rows: the kit's SectionHeader over a card of FieldRows. */
 export function Group({ title, footer, children, help, intro }: { title?: string; footer?: ReactNode; children: ReactNode; help?: ExplainId; intro?: HintId }) {
   return (
     <section className="kx-settings-group">
       {title && (
-        <h3>
-          {title}
-          {help && <Explain help={help} />}
-        </h3>
+        <SectionHeader
+          className="kx-settings-group-header"
+          title={
+            <>
+              {title}
+              {help && <Explain help={help} />}
+            </>
+          }
+        />
       )}
       {!title && help && <Explain help={help} label className="kx-settings-group-explain" />}
       {intro && <Hint help={intro} />}
@@ -272,24 +278,31 @@ export function Group({ title, footer, children, help, intro }: { title?: string
     </section>
   );
 }
-/** A setting: its label and a quiet line beneath. A `path` line stays on one line, cut at
- *  the end, with the whole path on hover. */
+/** A setting (the kit's FieldRow): its label and a quiet line beneath, the control at the end.
+ *  A `path` line stays on one line, cut at the end, with the whole path on hover. */
 export function Row({ label, detail, children, path, help }: { label: ReactNode; detail?: ReactNode; children?: ReactNode; path?: boolean; help?: ExplainId }) {
   return (
-    <div className="kx-settings-row">
-      <div>
-        <span>
+    <FieldRow
+      className="kx-settings-row"
+      label={
+        <span className="kx-settings-label">
           {label}
           {help && <Explain help={help} />}
         </span>
-        {detail && (
-          <small className={path ? "kx-settings-path" : undefined} title={path && typeof detail === "string" ? detail : undefined}>
+      }
+      hint={
+        detail &&
+        (path ? (
+          <span className="kx-settings-path" title={typeof detail === "string" ? detail : undefined}>
             {detail}
-          </small>
-        )}
-      </div>
-      {children && <div className="kx-settings-control">{children}</div>}
-    </div>
+          </span>
+        ) : (
+          detail
+        ))
+      }
+    >
+      {children}
+    </FieldRow>
   );
 }
 

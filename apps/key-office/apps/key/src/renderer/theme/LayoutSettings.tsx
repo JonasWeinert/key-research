@@ -168,15 +168,9 @@ export default function LayoutSettings({ api = (window as unknown as { key?: { t
           </div>
         </div>
         {active.modified && (
-          <div className="kx-settings-row">
-            <div>
-              <span>Changed from {active.name}</span>
-              <small>{changed.length ? changed.join(", ").replace(/^./, (c) => c.toUpperCase()) : "Some options"}</small>
-            </div>
-            <div className="kx-settings-control">
-              <Button onClick={() => choose({ reset: true })}>Reset to preset</Button>
-            </div>
-          </div>
+          <Row label={`Changed from ${active.name}`} detail={changed.length ? changed.join(", ").replace(/^./, (c) => c.toUpperCase()) : "Some options"}>
+            <Button onClick={() => choose({ reset: true })}>Reset to preset</Button>
+          </Row>
         )}
         {(error || active.problem) && (
           <div className="kx-settings-row kx-appearance-notice" role="alert">

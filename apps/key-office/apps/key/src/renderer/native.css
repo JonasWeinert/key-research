@@ -502,7 +502,8 @@
 /* The shared design-system vocabulary resolves to the native tokens inside the shell. */
 .key-shell,
 .key-shell .key-ui-root,
-.key-global-drawer.key-ui-root {
+.key-global-drawer.key-ui-root,
+.kx-launcher .key-ui-root {
   --key-ui-font: var(--kx-font);
   --key-ui-text-xs: var(--kx-font-size-caption);
   --key-ui-text-sm: var(--kx-font-size-small);

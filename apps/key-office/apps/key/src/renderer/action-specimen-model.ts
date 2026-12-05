@@ -163,6 +163,8 @@ export function createActionSpecimenHost(options: { sources?: Source[]; counts?:
       case "store_filter_fields": case "store_suggest": case "store_versions": case "store_full_texts": result = []; break;
       case "library_annotations": result = args?.hash === sources[0].id ? specimenHighlights : []; break;
       case "store_index_priority": result = true; break;
+      // A search field warms the shared search server when it gets focus.
+      case "store_index_control": result = true; break;
       case "store_notes": result = args?.sourceId === sources[0].id ? [note] : []; break;
       case "store_note": result = args?.id === note.id ? note : null; break;
       case "store_links": result = { outgoing: [], backlinks: [] }; break;

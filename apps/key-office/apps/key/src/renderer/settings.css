@@ -189,8 +189,16 @@
 .kx-settings-group {
   margin-bottom: 20px;
 }
-.kx-settings-group > h3 {
+/* The kit's SectionHeader over the card: the card's own title size and edge. */
+.kx-settings-group > .kx-settings-group-header.kui-section-header {
+  display: flex;
+  min-height: 0;
   margin: 0 0 6px 2px;
+  padding: 0;
+}
+.kx-settings-group > .kx-settings-group-header.kui-section-header h3 {
+  margin: 0;
+  gap: 4px;
   color: var(--kx-text);
   font-size: var(--kx-font-size-body);
   font-weight: 600;
@@ -254,6 +262,44 @@
 .kx-settings-row-wide .kx-activity-panel {
   margin: 0;
   padding: 0;
+}
+/* Row (the kit's FieldRow) in a settings card: label and detail fill the row, the control sits
+   at the end, as in System Settings. Raw rows (a div per side) keep the rules above. */
+.kx-settings-row.kui-field-row:not(.kx-settings-row-wide) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  padding: 8px 12px;
+}
+.kx-settings-row.kui-field-row > .kui-field-row-label {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+  gap: 1px;
+  color: var(--kx-text);
+}
+.kx-settings-row.kui-field-row .kx-settings-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--kx-font-size-body);
+}
+.kx-settings-row.kui-field-row > .kui-field-row-control {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 6px;
+}
+.kx-settings-row.kui-field-row > .kui-field-row-control:empty {
+  display: none;
+}
+.kx-settings-row .kx-settings-path {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .kx-settings-row-action {
   min-height: 34px;

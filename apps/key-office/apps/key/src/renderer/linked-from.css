@@ -1,40 +1,39 @@
-/* "Linked from" on note and source pages: quiet rows under the content. */
-.kx-linked-from ul {
-  display: grid;
-  gap: 2px;
-  margin: 0;
+/* "Linked from" on note and source pages: the kit's SectionHeader, List and ListRow (top-aligned,
+   two-line rows). Only what a page column needs differs: the header and the rows sit on the
+   page's text edge instead of the list gutter, and the mention's sentence wraps to two lines. */
+.kx-linked-from .kx-linked-from-header.kui-section-header {
+  min-height: 0;
+  margin: 0 0 4px;
   padding: 0;
-  list-style: none;
 }
-.kx-linked-from-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
+.kx-linked-from .kx-linked-from-row.kui-row {
   width: calc(100% + 16px);
   margin: 0 -8px;
   padding: 6px 8px;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--kx-text);
-  font: inherit;
-  text-align: left;
   cursor: pointer;
 }
-.kx-linked-from-row:hover,
-.kx-linked-from-row:focus-visible {
-  background: var(--kx-fill);
-  outline: none;
+.kx-linked-from .kx-linked-from-row.kui-row:focus-visible {
+  background: var(--key-ui-hover);
 }
-.kx-linked-from-row > svg {
-  flex: none;
+.kx-linked-from .kx-linked-from-row .kui-row-leading {
+  min-height: 0;
   margin-top: 2px;
   color: var(--kx-text-3);
 }
-.kx-linked-from-text {
+.kx-linked-from .kx-linked-from-row .kui-row-leading svg {
+  width: 13px;
+  height: 13px;
+}
+.kx-linked-from .kx-linked-from-row :is(.kui-row-title, .kui-row-detail) {
+  white-space: normal;
+}
+.kx-linked-from .kx-linked-from-row .kui-row-text {
+  gap: 2px;
+}
+.kx-linked-from .kx-linked-from-row .kui-row-detail {
   display: grid;
   gap: 2px;
-  min-width: 0;
+  font-size: inherit;
 }
 .kx-linked-from-title {
   font-size: var(--kx-font-size-body);

@@ -261,11 +261,13 @@ export type ListRowProps = ComponentPropsWithoutRef<"div"> & {
   trailing?: ReactNode;
   /** Second line under the title (two-line rows are 44px). */
   detail?: ReactNode;
+  /** "top" pins the leading icon to the first line, for rows whose detail wraps. */
+  align?: "center" | "top";
 };
-export function ListRow({ as: As = "div", selected, leading, trailing, detail, className, children, ...props }: ListRowProps) {
+export function ListRow({ as: As = "div", selected, leading, trailing, detail, align, className, children, ...props }: ListRowProps) {
   const Element = As as "div";
   return (
-    <Element {...props} className={cls("kui-row", className)} data-selected={selected || undefined} data-double={detail ? true : undefined}>
+    <Element {...props} className={cls("kui-row", className)} data-selected={selected || undefined} data-double={detail ? true : undefined} data-align={align === "top" ? "top" : undefined}>
       {leading && <span className="kui-row-leading">{leading}</span>}
       <span className="kui-row-text">
         <span className="kui-row-title">{children}</span>

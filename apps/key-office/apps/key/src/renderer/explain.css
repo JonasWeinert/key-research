@@ -59,7 +59,7 @@
   text-decoration: underline;
   text-underline-offset: 2px;
 }
-.kx-settings-group > h3 {
+.kx-settings-group > .kx-settings-group-header.kui-section-header h3 {
   display: flex;
   align-items: center;
   gap: 4px;

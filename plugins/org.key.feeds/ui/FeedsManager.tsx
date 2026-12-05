@@ -4,6 +4,7 @@
 // item, what went wrong and how to fix it), how often it is checked, pause, "also add to a
 // collection" and remove; OPML in and out; how long items are kept. Shown as a sheet from the
 // Inbox and as Workspace Settings › Feeds & alerts.
+import { FieldRow, SectionHeader } from "@key/design-system";
 import { useCallback, useEffect, useState } from "react";
 import { GlobalDrawer } from "../../../apps/key-office/apps/key/src/renderer/GlobalDrawer";
 import { FEED_KIND_ICON, INTERVALS, KIND_GROUP, KIND_ORDER, feedsChanged, intervalLabel, onFeedsChanged, type Subscription } from "./feeds-ui";
@@ -184,15 +185,20 @@ export function FeedsManager({ workspaceId }: { workspaceId: string }) {
         <Explain help="feeds.what" label="What are feeds and alerts?" />
       </div>
       <section className="kx-settings-group">
-        <h3>Follow something new</h3>
+        <SectionHeader className="kx-settings-group-header" title="Follow something new" />
         <FollowFinder workspaceId={workspaceId} onImportOpml={() => void importOpml()} />
       </section>
       {error && <p className="kx-inline-error">{error}</p>}
       <section className="kx-settings-group">
-        <h3>
-          Following
-          <Explain help="feeds.kinds" />
-        </h3>
+        <SectionHeader
+          className="kx-settings-group-header"
+          title={
+            <>
+              Following
+              <Explain help="feeds.kinds" />
+            </>
+          }
+        />
         {subscriptions && !subscriptions.length && <EmptyState help="empty.feeds" icon="feed" compact />}
         {groups.map((g) => (
           <div key={g.kind} className="kx-feeds-kind-group">
@@ -218,7 +224,7 @@ export function FeedsManager({ workspaceId }: { workspaceId: string }) {
       </section>
       {retention && (
         <section className="kx-settings-group">
-          <h3>Keeping items</h3>
+          <SectionHeader className="kx-settings-group-header" title="Keeping items" />
           <Hint help="feeds.keeping" />
           <div className="kx-settings-rows">
             {(
@@ -228,21 +234,15 @@ export function FeedsManager({ workspaceId }: { workspaceId: string }) {
                 ["dismissedDays", "Dismissed items", "They never come back from the same feed"],
               ] as const
             ).map(([key, label, detail]) => (
-              <div key={key} className="kx-settings-row">
-                <div>
-                  <span>{label}</span>
-                  <small>{detail}</small>
-                </div>
-                <div className="kx-settings-control">
-                  <select className="kx-settings-select" aria-label={label} value={retention[key]} onChange={(e) => keep({ [key]: Number(e.target.value) })}>
-                    {[...new Set([1, 7, 30, 90, 365, 0, retention[key]])].map((d) => (
-                      <option key={d} value={d}>
-                        {d === 0 ? "Keep" : d === 1 ? "1 day" : `${d} days`}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
+              <FieldRow key={key} className="kx-settings-row" label={<span className="kx-settings-label">{label}</span>} hint={detail}>
+                <select className="kx-settings-select" aria-label={label} value={retention[key]} onChange={(e) => keep({ [key]: Number(e.target.value) })}>
+                  {[...new Set([1, 7, 30, 90, 365, 0, retention[key]])].map((d) => (
+                    <option key={d} value={d}>
+                      {d === 0 ? "Keep" : d === 1 ? "1 day" : `${d} days`}
+                    </option>
+                  ))}
+                </select>
+              </FieldRow>
             ))}
           </div>
           <p className="kx-settings-footnote">{hintText("feeds.when")}</p>
