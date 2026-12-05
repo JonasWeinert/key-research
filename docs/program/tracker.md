@@ -1134,9 +1134,9 @@ Open:
   field column type in the library table (`plugin.data.columns`, `plugin.data.columnValues`,
   sort `plugin:<key>`) and an inspector section for queryable fields (writes with `undoable`).
 - B1 databases: a plugin-field column type in `databases/column_types.rs` (database views run on
-  snapshots, not on the library filter SQL).
+  snapshots, not on the library filter SQL). Done (1c572381, 12e1af13): see "WP4 database and search plugin fields".
 - Search: free-text search does not read plugin fields (only the field syntax `replication:failed`
-  does); adding text fields to `sources_fts` needs a declared `searchable` flag.
+  does); adding text fields to `sources_fts` needs a declared `searchable` flag. Done (066bbc1a): see "WP4 database and search plugin fields".
 - Sync: Key has no sync engine yet; scopes `item` and `plugin` are what it must carry, `cache` never.
 - Library backup: there is no library backup feature; the `key.pluginData` bundle
   (`plugin.data.export`) is the format it should include.
@@ -1722,3 +1722,12 @@ Un-parked 2026-12-04. Most of the plan was already on main; this branch checked 
 - Zotero two-way sync plugin, EndNote, .bib and the reference-manager plan (memory `reference-manager-sync-plan`).
 - Citation portability plan (memory `citation-portability-plan`): un-parked 2026-12-04, see "Citation portability" above.
 - Phone passkey (memory `phone-passkey-set-aside`).
+
+## WP4 database and search plugin fields
+
+| Item | State |
+|---|---|
+| `pluginField` database column (config `{key: "<plugin>#<field>"}`): the row's subject's queryable plugin field, read from `plugin_fields` when rows load (like a lookup), sorted, filtered and grouped in Rust, never stored in the row; the `plugin` column type stays as it was | done (1c572381) |
+| Databases UI: "Plugin fields" in the column type menu (`plugin.data.columns`), read-only cell text; no CSS changes | done (12e1af13) |
+| `searchable` flag on queryable fields (key-plugin-api schema, TS types, store declaration) | done (066bbc1a) |
+| Searchable field text in keyword search: new `plugins` column in `sources_fts` and `sources_stem`, written by `refresh_fts`. A write re-indexes only the sources it touched; a declaration change, uninstall, undo or import re-indexes only the sources holding the affected fields. Older libraries gain the column on open (rows copied in SQL) and refill only the sources' stems in the background | done (066bbc1a) |
