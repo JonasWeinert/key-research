@@ -129,7 +129,9 @@ impl WebSearch {
             push(url.to_string(), "source");
         }
         let own = field(source, "url").filter(|u| web_url(u) && !u.to_ascii_lowercase().ends_with(".pdf")).map(String::from);
-        let landing = own.or_else(|| doi.as_ref().map(|d| format!("https://doi.org/{d}"))).or(landing);
+        // The DOI first: it leads to the publisher's own article page, where the proxy and the
+        // PDF's address work; a source's own link is often an index's record (Scopus, PubMed).
+        let landing = doi.as_ref().map(|d| format!("https://doi.org/{d}")).or(own).or(landing);
         (out, landing)
     }
 
@@ -375,6 +377,11 @@ mod tests {
         assert_eq!(found["url"], "https://doi.org/10.1/x");
         assert_eq!(found["tried"][0], json!({ "url": "https://arxiv.org/pdf/2101.00001", "via": "arxiv", "reason": "It needs a login or blocked the download" }));
         assert!(!calls.lock().unwrap().urls.iter().any(|u| u.host_str() == Some("api.unpaywall.org")));
+        // An index's record as the source's own link: the DOI still leads.
+        let indexed = One(Mutex::new(json!({ "id": "s4", "title": "Indexed", "doi": "10.1/y", "url": "https://www.scopus.com/record/display.uri?eid=2-s2.0-1" })), Mutex::default());
+        assert_eq!(web.find_pdf(&indexed, "s4", None).unwrap()["url"], "https://doi.org/10.1/y");
+        let own = One(Mutex::new(json!({ "id": "s5", "title": "Own page", "url": "https://publisher.example/article/5" })), Mutex::default());
+        assert_eq!(web.find_pdf(&own, "s5", None).unwrap()["url"], "https://publisher.example/article/5");
         let nothing = One(Mutex::new(json!({ "id": "s3", "title": "Notes" })), Mutex::default());
         assert_eq!(web.find_pdf(&nothing, "s3", None).unwrap()["status"], "notFound");
     }
