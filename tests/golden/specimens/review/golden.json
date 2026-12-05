@@ -1,0 +1,4 @@
+{
+  "capture": ["scripts/review-specimen.cjs", "--golden", "--out", "{out}"],
+  "cwd": "apps/key-office"
+}
