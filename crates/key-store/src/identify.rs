@@ -736,12 +736,55 @@ pub struct BackfillStatus {
 }
 
 /// PDFs with a file and no identifier that the current backfill has not looked at, and
-/// are not already waiting for a lookup.
-const BACKFILL_CANDIDATES: &str = "FROM sources s LEFT JOIN meta m ON m.key = 'identify:' || s.id
-     WHERE s.kind = 'pdf' AND s.trashed_at IS NULL AND coalesce(s.file_path, '') <> '' AND s.index_status IN ('ready', 'no_text')
-       AND coalesce(nullif(s.doi, ''), nullif(s.pmid, ''), nullif(s.openalex_id, '')) IS NULL
-       AND coalesce(s.enrich_status, '') NOT IN ('requested', 'pending', 'backfill')
-       AND (m.value IS NULL OR NOT json_valid(m.value) OR coalesce(json_extract(m.value, '$.backfill'), 0) < ?1)";
+/// are not already waiting for a lookup. The terms are those of the partial index
+/// `sources_identify_backfill_v<BACKFILL_VERSION>` word for word, so the pick of the next one
+/// and the count read that index alone (it holds only what is left), not every source. Named
+/// outright: without statistics SQLite takes the indexing queue's index, which lists every
+/// ready source.
+pub(crate) fn backfill_candidates() -> String {
+    format!("FROM sources INDEXED BY sources_identify_backfill_v{BACKFILL_VERSION} WHERE {}", backfill_terms())
+}
+
+fn backfill_terms() -> String {
+    format!(
+        "kind = 'pdf' AND trashed_at IS NULL AND coalesce(file_path, '') <> '' AND index_status IN ('ready', 'no_text')
+           AND coalesce(nullif(doi, ''), nullif(pmid, ''), nullif(openalex_id, '')) IS NULL
+           AND coalesce(enrich_status, '') NOT IN ('requested', 'pending', 'backfill')
+           AND identify_backfill < {BACKFILL_VERSION}"
+    )
+}
+
+/// The backfill's own column (the version that last looked at a source, copied from its
+/// identification record where it was kept before) and the partial index of what is left.
+pub(crate) fn ensure_schema(db: &Connection) -> Result<()> {
+    let has: bool = db
+        .query_row("SELECT count(*) > 0 FROM pragma_table_info('sources') WHERE name = 'identify_backfill'", [], |r| r.get(0))
+        .map_err(e)?;
+    let index = format!("sources_identify_backfill_v{BACKFILL_VERSION}");
+    let indexed: bool = db.query_row("SELECT count(*) > 0 FROM sqlite_master WHERE type = 'index' AND name = ?", [&index], |r| r.get(0)).map_err(e)?;
+    if has && indexed {
+        return Ok(());
+    }
+    let tx = db.unchecked_transaction().map_err(e)?;
+    if !has {
+        tx.execute_batch(
+            "ALTER TABLE sources ADD COLUMN identify_backfill INTEGER NOT NULL DEFAULT 0;
+             UPDATE sources SET identify_backfill = (SELECT coalesce(json_extract(m.value, '$.backfill'), 0) FROM meta m WHERE m.key = 'identify:' || sources.id AND json_valid(m.value))
+               WHERE kind = 'pdf' AND EXISTS (SELECT 1 FROM meta m WHERE m.key = 'identify:' || sources.id AND json_valid(m.value) AND json_extract(m.value, '$.backfill') IS NOT NULL);",
+        )
+        .map_err(e)?;
+    }
+    // An older version's index lists what that version had left.
+    let older: Vec<String> = {
+        let mut statement = tx.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND name LIKE 'sources_identify_backfill_v%' AND name <> ?").map_err(e)?;
+        statement.query_map([&index], |r| r.get(0)).map_err(e)?.collect::<std::result::Result<_, _>>().map_err(e)?
+    };
+    for name in older {
+        tx.execute_batch(&format!("DROP INDEX IF EXISTS {name}")).map_err(e)?;
+    }
+    tx.execute_batch(&format!("CREATE INDEX IF NOT EXISTS {index} ON sources(added_at, id) WHERE {}", backfill_terms())).map_err(e)?;
+    tx.commit().map_err(e)
+}
 
 fn record_key(id: &str) -> String {
     format!("identify:{id}")
@@ -824,6 +867,7 @@ impl Store {
             // The record follows the file.
             tx.execute("DELETE FROM meta WHERE key = ?", [record_key(into)]).map_err(e)?;
             tx.execute("UPDATE meta SET key = ?1 WHERE key = ?2", params![record_key(into), record_key(from)]).map_err(e)?;
+            tx.execute("UPDATE sources SET identify_backfill = (SELECT identify_backfill FROM sources WHERE id = ?2) WHERE id = ?1", params![into, from]).map_err(e)?;
             crate::refresh_fts(&tx, into)?;
             tx.commit().map_err(e)?;
         }
@@ -863,7 +907,7 @@ impl Store {
     /// The next older PDF to identify in the background, most recently added first.
     pub fn next_backfill_identification(&self) -> Result<Option<String>> {
         self.read()?
-            .query_row(&format!("SELECT s.id {BACKFILL_CANDIDATES} ORDER BY s.added_at DESC LIMIT 1"), [BACKFILL_VERSION], |r| r.get(0))
+            .query_row(&format!("SELECT id {} ORDER BY added_at DESC LIMIT 1", backfill_candidates()), [], |r| r.get(0))
             .optional()
             .map_err(e)
     }
@@ -872,7 +916,9 @@ impl Store {
     pub fn mark_backfilled(&self, id: &str) -> Result<()> {
         let mut record = self.identification(id)?.unwrap_or_default();
         record.backfill = Some(BACKFILL_VERSION);
-        self.set_identification(id, &record)
+        self.set_identification(id, &record)?;
+        self.db()?.execute("UPDATE sources SET identify_backfill = ?2 WHERE id = ?1", params![id, BACKFILL_VERSION]).map_err(e)?;
+        Ok(())
     }
 
     /// Queues a background lookup: one only taken when nothing else waits. A lookup just
@@ -915,7 +961,7 @@ impl Store {
     pub fn backfill_status(&self) -> Result<BackfillStatus> {
         self.unchanged.get("backfill_status", || {
             let db = self.read()?;
-            let identify = db.query_row(&format!("SELECT count(*) {BACKFILL_CANDIDATES}"), [BACKFILL_VERSION], |r| r.get(0)).map_err(e)?;
+            let identify = db.query_row(&format!("SELECT count(*) {}", backfill_candidates()), [], |r| r.get(0)).map_err(e)?;
             let lookup = db.query_row("SELECT count(*) FROM sources WHERE trashed_at IS NULL AND enrich_status = 'backfill'", [], |r| r.get(0)).map_err(e)?;
             Ok(BackfillStatus { identify, lookup })
         })

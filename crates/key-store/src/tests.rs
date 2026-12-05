@@ -1524,3 +1524,43 @@ fn opening_a_large_library_measured() {
     eprintln!("Store::open again (nothing pending): {:?}", started.elapsed());
     assert_eq!(store.meta("titleLookupBackfillUpTo").unwrap(), None);
 }
+
+/// The identification backfill's pick and count read a partial index of what is left, newest
+/// first; a source it looked at leaves the index; a library from before the column keeps what
+/// its records say was looked at.
+#[test]
+fn the_identification_backfill_reads_only_what_is_left_from_its_index() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    let pdf = |name: &str, added: i64| {
+        let path = dir.path().join(format!("{name}.pdf"));
+        std::fs::write(&path, "%PDF-1.7").unwrap();
+        let s = store.insert_source(input(json!({"kind": "pdf", "title": name, "filePath": path, "indexStatus": "ready"}))).unwrap();
+        store.plugin_tables(|db| db.execute("UPDATE sources SET added_at = ?2 WHERE id = ?1", params![s.id, added]).map(|_| ()).map_err(e)).unwrap();
+        s.id
+    };
+    let (old, newer, newest) = (pdf("old", 1), pdf("newer", 2), pdf("newest", 3));
+    store.insert_source(input(json!({"kind": "reference", "title": "No file"}))).unwrap();
+    let plan: String = store
+        .read()
+        .unwrap()
+        .query_row(&format!("EXPLAIN QUERY PLAN SELECT id {} ORDER BY added_at DESC LIMIT 1", identify::backfill_candidates()), [], |r| r.get(3))
+        .unwrap();
+    assert!(plan.contains("sources_identify_backfill_v"), "{plan}");
+    assert_eq!(store.backfill_status().unwrap().identify, 3);
+    assert_eq!(store.next_backfill_identification().unwrap().as_deref(), Some(newest.as_str()));
+    store.mark_backfilled(&newest).unwrap();
+    assert_eq!(store.next_backfill_identification().unwrap().as_deref(), Some(newer.as_str()));
+    assert_eq!(store.backfill_status().unwrap().identify, 2);
+    // A library from before the column: the records say `newest` was looked at.
+    drop(store);
+    let db = Connection::open(dir.path().join("key.db")).unwrap();
+    db.execute_batch(&format!("DROP INDEX sources_identify_backfill_v{BACKFILL_VERSION}; ALTER TABLE sources DROP COLUMN identify_backfill;")).unwrap();
+    drop(db);
+    let store = Store::open(dir.path()).unwrap();
+    assert_eq!(store.next_backfill_identification().unwrap().as_deref(), Some(newer.as_str()));
+    store.mark_backfilled(&newer).unwrap();
+    store.mark_backfilled(&old).unwrap();
+    assert_eq!(store.next_backfill_identification().unwrap(), None);
+    assert_eq!(store.backfill_status().unwrap().identify, 0);
+}
