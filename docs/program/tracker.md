@@ -1209,11 +1209,8 @@ Open:
 - Audit item 1, the rest (done, b06da412, except the library rows and inspector sections, which are done by the library table work, dd78c1da, see "WP3 library plugin fields"; see "WP6 row components"): `List`/`ListRow`, `SectionHeader` and `FieldRow` are not yet adopted in the library rows, inspector sections, "Linked from", the tag manager rows, the launcher list or settings rows. Their rows are richer than `ListRow` (two-line clamps, top-aligned icons, 58px library rows), so each needs a decision on extending the primitive or keeping a modifier. Done: the files and terminal toolbars (`Toolbar`) and one rule for `.kx-inspector-actions`.
 - Audit item 11, the rest (the launcher part is done, 46c19e2c and 327f192a; see "WP6 row components"): specimens for the review screens and the launcher (the launcher is its own window, `main/launcher.ts`).
 - `app-settings` and the Settings › Plugins shots differ from the f85c22c3 baseline by K10's new Appearance row; recapture the baseline after K10. Done: the golden set at c08b273b (6f36aade) has `app-settings-*` and `settings-plugins-*`.
-- Core plugins have no switch yet (Settings › Plugins shows them as always on); K7 decides when they can be switched off. (K7)
-- ~~Database stylesheets: 469 `check:ui-standards --all` violations remain (db-ux).~~ Done in WP5a: 0 left in the database, literature and fill stylesheets (f93d0bcb, 799f8c85, 8514ac70, f4f93157). See "WP5a ui-standards".
-- `app-settings` and the Settings › Plugins shots differ from the f85c22c3 baseline by K10's new Appearance row; recapture the baseline after K10.
 - Core plugins have no switch yet (Settings › Plugins shows them as always on); K7 decides when they can be switched off. (K7) Done: every core plugin is a package with a switch (`isSwitchable`); the leftover "no switch yet" copy and the "Those without a switch always run" footer went in wave/wp2-lifecycle 9046c128.
-- Database stylesheets: 469 `check:ui-standards --all` violations remain (db-ux). (db-ux)
+- ~~Database stylesheets: 469 `check:ui-standards --all` violations remain (db-ux).~~ Done in WP5a: 0 left in the database, literature and fill stylesheets (f93d0bcb, 799f8c85, 8514ac70, f4f93157). See "WP5a ui-standards".
 - ~~The browser extension's specimen (`extensions/key-browser/test/specimen.mjs`) times out waiting for "Connected to Key" at b3edcf02, so `specimen:baselines` cannot complete.~~ Fixed (47c88bea, c08b273b).
 
 ## Regression hardening (`wave/hardening`)
