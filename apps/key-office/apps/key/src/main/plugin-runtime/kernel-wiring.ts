@@ -3,7 +3,8 @@
 // hands `<pluginId>.*` actions the kernel routes to `plugin` back to the pool; the kernel's
 // ledger hears when a worker starts on demand and tells the pool when to unload an idle one.
 // Facts a plugin's manifest subscribes to wake it (`events.wake`): its unread batch goes to its
-// worker and is acknowledged once its handlers ran (K6).
+// worker and is acknowledged once its handlers ran (K6). Before-hooks its manifest registers run
+// in its worker through the gate's hook runners, beside K8's WASM listeners.
 import { ActionRunError, type ActionErrorCode } from "../../shared/actions";
 import type { FactBatch } from "../../shared/kernel";
 import type { KernelGate } from "../kernel/gate";
@@ -53,13 +54,16 @@ export function eventDrainer(runtime: Pick<PluginRuntime, "deliverEvents">, ledg
 }
 
 /** Wires the runtime to the gate and the ledger; returns what undoes it. */
-export function connectKernel(runtime: PluginRuntime, gate: Pick<KernelGate, "useRuntime">, ledger: LedgerClient, options: { enable?: string[]; tickMs?: number } = {}): () => void {
+export function connectKernel(runtime: PluginRuntime, gate: Pick<KernelGate, "useRuntime"> & Partial<Pick<KernelGate, "useHooks">>, ledger: LedgerClient, options: { enable?: string[]; tickMs?: number } = {}): () => void {
+  const owns = (pluginId: string) => runtime.manifest(pluginId) !== undefined;
   // The executor for the plugins this pool runs (K8's WASM host serves its own).
   gate.useRuntime(async (pluginId, name, params) => {
     const reply = await runtime.runAction(pluginId, name.startsWith(`${pluginId}.`) ? name.slice(pluginId.length + 1) : name, params);
     if (!reply.ok) throw new ActionRunError({ action: name, code: reply.error.code as ActionErrorCode, message: reply.error.message });
     return reply.result;
-  }, (pluginId) => runtime.manifest(pluginId) !== undefined);
+  }, owns);
+  // K6: before-hooks the manifests register run in the plugins' workers, like WASM listeners'.
+  gate.useHooks?.((pluginId, hook, value, budgetMs) => runtime.runHook(pluginId, hook, value, budgetMs), owns);
   // The developer flag is the person's allowance for the packages it names (Q10).
   for (const id of options.enable ?? []) void ledger.enable(id).catch((error) => console.error(`[plugins] ${id} could not be turned on: ${error instanceof Error ? error.message : error}`));
   const drain = eventDrainer(runtime, ledger);

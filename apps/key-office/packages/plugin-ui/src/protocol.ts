@@ -30,7 +30,7 @@ export type FromPlugin =
   /** A surface's value for the shell (a column type's editor committing its cell; `done`
    *  closes the editor). */
   | { t: "ui.value"; surface: string; value: Json; done: boolean }
-  /** Answers `action.run` and `events` (same ids). */
+  /** Answers `action.run`, `events`, `hook` and `upgrade` (same ids). */
   | { t: "action.result"; id: number; ok: true; result: Json } | { t: "action.result"; id: number; ok: false; error: Failure };
 
 /** Main → worker. */
@@ -44,7 +44,17 @@ export type ToPlugin =
   | { t: "action.run"; id: number; name: string; params: Json }
   /** Facts the plugin's manifest subscribes to (K6), in journal order; answered with
    *  `action.result` once its handlers ran (main then acknowledges them to the kernel). */
-  | { t: "events"; id: number; events: PluginEvent[] };
+  | { t: "events"; id: number; events: PluginEvent[] }
+  /** A before-hook the manifest's `hooks` registers (K6): the operation's value; answered with
+   *  `action.result` carrying a `HookAnswer`. */
+  | { t: "hook"; id: number; hook: string; value: Json }
+  /** One step of the plugin's own data upgrade (plugins.md §2.8): `value` as stored at
+   *  `version`; answered with `action.result` carrying it at `version + 1`. */
+  | { t: "upgrade"; id: number; version: number; value: Json };
+
+/** What a hook handler answered: go on with this (possibly rewritten) value, answer instead of
+ *  the operation, or stop it with the reason the person sees. */
+export type HookAnswer = { kind: "next"; value: Json } | { kind: "answer"; value: Json } | { kind: "veto"; reason: string };
 
 /** One fact delivered to a plugin. */
 export interface PluginEvent { seq: number; name: string; workspaceId?: string; data?: Json; at?: string }
