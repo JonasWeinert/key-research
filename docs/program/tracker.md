@@ -85,7 +85,7 @@ Done: `crates/key-kernel` `bus.rs` (facts journaled with cursors in `events.json
 | Facts come from host commands and host events as main sees them; the store journal and `source_input_changes` (`changes.rs`) do not publish to the bus themselves yet, so item-level facts (`item.created` with `item.kind`, `file.attached`, …) have no producer. Move the producers into `key-desktop-host` (after commit). Done: `item_facts.rs` follows the change log (consumer `kernel.facts`) on the host's change generation and sends `item-facts`; the kernel journals `item.created` (`item.kind`), `item.updated` (`fields`), `item.deleted`, `item.trashed`, `file.attached`/`detached`, `note.saved`, `collection.changed`, `tag.changed`, `reading.event` (annotations keep their command facts). Tests: key-desktop-host `the_change_log_becomes_item_facts`, key-kernel `the_hosts_item_facts_are_journaled` | done (wave/events-sched 0c25f8b2) |
 | B2's SSE keeps its own 256-event replay window and ids (its contract); it is fed from the bus. Resuming `/v1/events` from kernel cursors across app restarts, additively: journaled changes carry `cursor:"k<seq>"`; `Last-Event-ID: k<seq>` or `?cursor=k<seq>` replays the workspace's changes from the kernel's journal (the change name is kept in the fact's context), then live events; numeric ids unchanged. Docs: `docs/api/README.md`. Tests: `events.test.ts` (resume case), key-kernel `the_host_serves_the_bus_and_hooks` | done (wave/events-sched bc14ed5d) |
 | Private `action-result` events stay on the API's own stream (they are replies to one client, not events) | decided |
-| Plugin runtimes have no event delivery or hook runner yet. WASM done (K8): `KernelGate.useHooks(run, owns)` composes runners; WASM listeners (world `listener`, export `listeners`) run before-hooks and take their filtered facts on `events.wake` (`events.read` → `events.deliver` → `events.ack`). K5 workers still open | done for WASM (wave/k8-wasm); open (K5) |
+| Plugin runtimes have no event delivery or hook runner yet. WASM done (K8): `KernelGate.useHooks(run, owns)` composes runners; WASM listeners (world `listener`, export `listeners`) run before-hooks and take their filtered facts on `events.wake` (`events.read` → `events.deliver` → `events.ack`). K5 done: `connectKernel` registers the pool as a hook runner (`PluginRuntime.runHook`): only hooks the manifest's `hooks` registers, `PluginDefinition.hooks` with `hook.next/answer/veto`, the hook's budget from `hooks.begin` (an answer later than it is an `error` the kernel judges; a worker still busy past its call budget is stopped). Test: `runtime.test.ts` "plugin runtime hooks and data upgrades" | done for WASM (wave/k8-wasm); done for K5 (wave/wp1-runtimes 18236a91) |
 | Kernel-dispatched hooks other than `action.run` (`item.create`, `export.write`, `metadata.merge`, …) are defined and dispatchable (`hooks.begin`/`step`, `run_hook`) but no operation calls them yet; they come with each area's plugin move. Done at the action boundary of each owning package (`crates/key-kernel/src/operation_hooks.rs`): a decision names the hooks a plugin that is on listens to (`hooks`, with `stage`); main runs `before` hooks over `{action, params}` (rewrites decided again, vetoes stop the call) and `search.rank` over the search's result. Hooks inside a host's own code paths (a source created by an import's worker, not by an action) are not intercepted. Tests: key-kernel `every_operation_hook_runs_at_its_actions` (one case per hook, plus a serial veto), `bus.test.ts` "operation hooks" | done (wave/events-sched 5b4ffb7f) |
 | Scheduled jobs' `when` conditions (K3): a job whose `when` does not hold is held (one its plugin asked to run still runs), evaluated against the Mac's signals, `platform` and kernel-set keys (`Scheduler::job_context`, `set_context`). Test: key-scheduler `a_jobs_when_condition_holds_it_until_it_is_true` | done (wave/events-sched c157b2d0) |
 | `key.events` in the JS worker API (K5) should read through `events.read`/`ack` with the plugin's id | done (wave/modular-closeout, see the `key.events` row above) |
@@ -1128,6 +1128,13 @@ workspace, along with plugins' due manifest jobs.
 Open:
 - K8/K5: register each runtime's `upgrade` export as the host's `Upgrader`
   (`plugin_data_commands::upgrader`, `NoUpgrader` today: an old record fails with a clear message).
+  Done (wave/wp1-runtimes d3abf436, 2f80bbae) as ahead-of-time upgrades through the plugin's
+  runtime, since the workspace host never runs plugin code: `pending_plugin_upgrades` /
+  `apply_plugin_upgrades` (key-store, CAS on version and revision, current schema, quota),
+  host commands `store_plugin_data_upgrade_pending`/`_apply`, WIT world `upgrading` (export
+  `data-upgrade`, `upgrade-record`) in key-plugin-host (`data.upgrade`), JS `upgrade(version,
+  value)`, and `main/plugin-runtime/upgrades.ts`, run before a plugin's first data call per
+  workspace (`KernelGate.useDataUpgrades`), on enable and with `plugin.data.upgrade.step`.
 - The host prelude's declarations are stamped by main for the kernel's lifecycle without a
   per-call kernel decision (the prelude is synchronous); calls after start go through `runAs`.
 - K4: the uninstall sheet (Keep / Export, then delete / Delete) in Settings › Plugins, a plugin
@@ -1722,3 +1729,9 @@ Un-parked 2026-12-04. Most of the plan was already on main; this branch checked 
 - Zotero two-way sync plugin, EndNote, .bib and the reference-manager plan (memory `reference-manager-sync-plan`).
 - Citation portability plan (memory `citation-portability-plan`): un-parked 2026-12-04, see "Citation portability" above.
 - Phone passkey (memory `phone-passkey-set-aside`).
+
+## WP1 runtimes (wave/wp1-runtimes)
+
+- JS worker hooks (K5): done, 18236a91. Workers run the before-hooks their manifest registers, on par with WASM listeners (same `HookResult`, the kernel's budgets and fail-closed judgement). Test: `runtime.test.ts` (hooks, gate runner).
+- Plugin data upgrader (K5, K8): done, d3abf436 and 2f80bbae. Ahead-of-time upgrades through the plugin's runtime; core logic in key-store. Tests: key-store `a_runtime_upgrades_old_values_ahead_of_time`, key-plugin-host `a_plugin_upgrades_its_own_stored_values` (probe rebuilt with `data-upgrade`), `runtime.test.ts` (JS upgrade), `upgrades.test.ts` (paging, failures, gate once per workspace).
+- Not checked in the real app: no shipped plugin has data past version 1 or registers hooks yet.
