@@ -119,6 +119,18 @@ impl ModelDir {
     }
 }
 
+/// Appends a line to the file `KEY_EMBED_TRACE` names (tests and the performance suite: when
+/// servers start and stop, and why).
+pub fn trace(what: &str) {
+    let Some(path) = std::env::var_os("KEY_EMBED_TRACE").filter(|p| !p.is_empty()) else { return };
+    let at = SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
+    let thread = std::thread::current().name().unwrap_or("?").to_string();
+    if let Ok(mut file) = fs::OpenOptions::new().create(true).append(true).open(path) {
+        use std::io::Write;
+        let _ = writeln!(file, "{at} host {} [{thread}] {what}", std::process::id());
+    }
+}
+
 /// Servers this process started; `shutdown` stops them because the host exits without
 /// running destructors.
 static SPAWNED: Mutex<Vec<u32>> = Mutex::new(Vec::new());
@@ -390,6 +402,7 @@ impl Embedder {
         if let Ok(mut pids) = SPAWNED.lock() {
             pids.push(child.id());
         }
+        trace(&format!("bulk server started (pid {pid:?})"));
         *slot = Some(BulkServer { port, child, pid, used: Instant::now() });
         Some(port)
     }
@@ -400,6 +413,7 @@ impl Embedder {
         let Ok(mut slot) = self.bulk.lock() else { return false };
         if slot.as_ref().is_some_and(|s| s.used.elapsed() >= idle) {
             if let Some(server) = slot.take() {
+                trace("bulk server stopped (idle)");
                 server.stop();
                 return true;
             }
@@ -426,6 +440,7 @@ impl Embedder {
             return false;
         }
         let Some(mut child) = slot.take() else { return false };
+        trace(&format!("search server stopped after {} s unused", idle.as_secs()));
         // The server first: killing its watchdog shell outright skips the shell's trap.
         if let Some(pid) = child_of(child.id()) {
             let _ = Command::new("kill").arg(pid.to_string()).status();
@@ -659,6 +674,12 @@ impl Embedder {
         let binary = server_binary().ok_or("llama-server is not bundled with this build")?;
         let port = TcpListener::bind("127.0.0.1:0").and_then(|l| l.local_addr()).map_err(|e| e.to_string())?.port();
         let child = self.launch(&binary, port, "server.log", 8, SHARED_UBATCH, false)?;
+        trace(&format!("search server started (shell {})", child.id()));
+        // A server just started counts as used: its idle time runs from now.
+        if let Ok(mut used) = self.used.lock() {
+            *used = Instant::now();
+        }
+        let _ = fs::write(self.dir.used_file(), b"");
         if let Ok(mut pids) = SPAWNED.lock() {
             pids.push(child.id());
         }

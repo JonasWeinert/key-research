@@ -731,6 +731,7 @@ impl Indexer {
             Err(_) => {
                 // The server may have gone (it exits with the host that started it, and stops
                 // after `key_embed::SEARCH_IDLE` unused): bring it back.
+                key_embed::trace("a query found no search server");
                 self.reconnect(embedder);
                 None
             }
@@ -757,6 +758,7 @@ impl Indexer {
     /// A search field got focus: the search model starts now (if it is not running), so the
     /// query typed next has vectors. Never waits; keyword results do not need it.
     pub fn warm_search_model(&self) {
+        key_embed::trace("warm: a search field got focus");
         if let Some(embedder) = self.embedder() {
             self.reconnect(embedder);
         }
