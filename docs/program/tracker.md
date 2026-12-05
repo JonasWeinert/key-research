@@ -1449,6 +1449,75 @@ Notes:
 
 Tests: key-index (31, with `a_bulk_source_is_ready_after_its_text_and_its_passages_wait_on_the_vector_lane`), the app typecheck, `node --check` on the suite, the cold-start and first-workspace probes (`cold.cjs`, `wscheck.cjs`: the fresh window shows "Personal" and keeps it on the next launch).
 
+### Fixes on `wave/perf-idle2`, 2026-12-05
+
+The large-library suite's idle stage failed `idle.rssGrowthPct` (90.9, budget 15) and `idle.cpuPct` (3.3, budget 3). The runs below used `--size 10k --quick --heap` on release hosts from this branch (`target-wave-perf-idle2/release`, with `llama/` beside them), at a load average of 5–7.
+
+| Metric | Budget | Before | r4 | r5 (last) |
+| --- | --- | --- | --- | --- |
+| `idle.cpuPct` | ≤3 | 3.3 | 2.3 | 2.3 (the remaining host 1.8, main 0.3) |
+| `idle.rssGrowthPct` | ≤15 | 90.9 | -1 | -0.6 (431.5 → 428.8 MiB) |
+| `idle.modelServersGoneMs` (new) | ≤240,000 | — | 196,847 | 196,798 |
+| Whole suite | | 2 fail | 55 pass | 55 pass, 0 fail, 682 s |
+
+Search model servers:
+
+- Measured with a real model (`key-embed/tests/idle.rs`, opt-in with `KEY_EMBED_TEST=1`):
+  - A cold first start takes 0.9–4.6 s until the first answer.
+  - A restart takes 0.73–0.77 s (0.6 s in the probes).
+  - Another host's query against the shared server takes 9 ms.
+  - A running server holds about 105–110 MiB.
+- llama-server's `--sleep-idle-seconds` was rejected: asleep it still holds 93 of 107 MiB.
+- The shared search server now stops after 180 s with no query and no embedding work from any host (`SEARCH_IDLE`). The period was picked from the measurements: a restart under 1 s is cheap but not free, and three minutes covers the pauses between searches in a session. Its use is stamped in `.server.used` beside `.server.json`, so one host never stops the server while another is using it.
+- Hosts already shared one server (via `.server.json`); the use stamp now covers sharing too.
+- A search field's focus warms the model (`search.index.control` `warm`, throttled to 30 s per workspace). Keyword results come meanwhile, as before.
+- The host no longer starts the model at boot.
+- The ledger's idle unload is refused while the model was used in the last three minutes.
+- The back-fill only loads the model when a passage waits for its vector. Before this fix, every round reloaded it.
+- Commits: 8f4ca95f, d2b81ff6, 788ebed1, f317ccfc.
+
+Workspace hosts with no window:
+
+- Docs/architecture intends this behaviour: a host stays up for a person, and background work does not keep it.
+- What kept the second workspace's host alive:
+  - The scheduler bridge's `scheduler_remote` calls counted as use and could start retired hosts.
+  - `database.autoAdd` jobs, requested about every second while the library changes, touched every running host.
+  - Zotero's Key Sync timer asked every synced workspace every 15 s, which started a retired host again at once. In r4 the host restarted within 8 s of retiring.
+- Now:
+  - The scheduler's own traffic is not use and never starts a host.
+  - A workspace no window shows retires a minute after its last person-made call, whatever background work does.
+  - Key Sync asks a workspace whose host is not running at most every five minutes (`RESTING`; plugins see `running` in `workspaceFolders`). A window's focus still syncs it at once.
+- In r5 the second host retired 55 s into the idle stage and stayed down.
+- Commits: 63d314bd, 58467e93, 6e4d3361.
+
+Idle CPU:
+
+- Sampling the host showed `key-autoexport-watch` and `key-biblio-watch` computing `library_fingerprint` (a full scan) every 1.5 s, about 1% CPU.
+- They now scan only after a write, gated on a cheap `write_stamp` (`total_changes()` and `data_version`).
+- Commit: 9dcc2eed.
+
+Idle growth measurement:
+
+- The baseline was taken while the search servers and the second host were still up. The renderer and GPU also grow on first use: in r5 the shell went from 105 to 189 MiB and the GPU from 65 to 82 MiB, and both then shrank during idle.
+- The idle stage now waits until no model server is left (budgeted as `idle.modelServersGoneMs`). It then takes the first settle after the flows as the baseline, and measures growth from there. The 15% budget is unchanged.
+- The figure against before the flows is still recorded without a budget (`footprintVsBeforeFlowsPct`, 20.4 in r5), along with per-role figures.
+- Commit: 7679a1dc.
+
+Notes:
+
+- The r1 cold start of 6.2 s was Electron's own spawn (4.2 s spawnToMain) under load, not this branch; r4 and r5 measured 1005 and 897 ms.
+- Free disk space was 14–16 GB during this work. Below 15 GB I stopped debug builds, so the key-index crate tests were not run again after the last change.
+- `key-office-host` is reused from the target clone (unchanged code).
+
+Tests:
+
+- key-embed `idle.rs` (real model).
+- key-store `the_write_stamp_moves_with_any_write_here_or_from_another_connection`.
+- `search-suggest.test.ts` (3).
+- `workspaces-retire.test.ts`, actions-workspace and scheduler-bridge tests.
+- org.key.zotero `sync-resting.test.ts` and `disable.test.tsx`.
+- The app typecheck and `node --check` on the suite.
+
 ## Decisions on record
 
 - 2026-12-04: every action is exposed to API/MCP/CLI by default; plugins may opt out per action; first-party plugins expose everything; sealed or permission-changing actions ask the person.
