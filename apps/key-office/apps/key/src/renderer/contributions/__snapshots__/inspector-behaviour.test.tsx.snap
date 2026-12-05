@@ -4,6 +4,7 @@ exports[`shows a source's inspector sections in order 1`] = `
 [
   "div.kx-inspector-card: ReferenceMemory, sleep and learningRivera & Chen · 2024 · Journal of LearningOpen BesideSleep supports the consolidation of newly learned material. This specime",
   "section.kx-inspector-section.kx-inspector-facts: AuthorsAna Rivera, Lee ChenYear2024InJournal of LearningDOI10.5555/specimen-memoryTagsmemory, to read",
+  "section.kx-inspector-section.kx-inspector-facts.kx-plugin-fields: org.example.replications",
   "section.kx-inspector-section: Notes 1",
   "section.kx-inspector-section: Highlights 1",
 ]

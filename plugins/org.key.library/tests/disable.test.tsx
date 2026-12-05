@@ -59,7 +59,7 @@ it("loads from the package through the shell's plugin index, with what the shell
   // Its item entries (Rename file…, Delete…, an entity's), once the shell's item-menu.ts's.
   expect(menus.all().filter((c) => c.owner === LIBRARY).map((c) => c.data.action)).toEqual(expect.arrayContaining(["entity.search", "entity.overview", "item.renameFiles", "item.trash"]));
   // Its inspector sections, once the shell's Inspector.tsx's.
-  expect(inspectorSections.all().filter((c) => c.owner === LIBRARY).map((c) => c.data.id).sort()).toEqual(["facts", "linked-from", "links-to", "source-extras"]);
+  expect(inspectorSections.all().filter((c) => c.owner === LIBRARY).map((c) => c.data.id).sort()).toEqual(["facts", "linked-from", "links-to", "plugin-fields", "source-extras"]);
   // Its Workspace Settings parts: General's groups, Indexing's duplicates, Markdown export, Files.
   expect(contributedSettingsSections("workspace", "workspace").map((s) => s.id)).toContain("workspace.workspace.library");
   expect(contributedSettingsSections("workspace", "indexing").map((s) => s.id)).toContain("workspace.indexing.duplicates");
