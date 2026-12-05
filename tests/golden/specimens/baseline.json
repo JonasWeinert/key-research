@@ -523,13 +523,13 @@
       "file": "settings-plugins-light.png",
       "width": 1200,
       "height": 900,
-      "sha256": "c426fcf6895be74dc606fb25d8549ac447ed76927b1b6f0ec7026021dc10aaef"
+      "sha256": "3d2c6ee0a988d67e4c4d967dcfd867b35d83998fb048aaa9c66a24866990bb42"
     },
     {
       "file": "settings-plugins-dark.png",
       "width": 1200,
       "height": 900,
-      "sha256": "c0cea2b5df04aa3fc3b66365784f208239aa179ed5f640b6044cea1ca18378f9"
+      "sha256": "163141ed536cdc90afcb38e4ae04897a128b8812a2a869fe6f7e598aaba34480"
     },
     {
       "file": "settings-plugin-light.png",

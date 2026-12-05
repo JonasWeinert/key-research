@@ -107,7 +107,7 @@ Done: `crates/key-scheduler` (ledger, shares, preemption, idle borrowing on the 
 | Unload reaches compiled-in plugins: `Instance::unload` (key-plugin) lets an instance drop what it rebuilds on demand; Search drops its model while not indexing. The kernel's unload (`plugin.stateChanged` idle) goes to every host as `scheduler_remote {unload}` (`SchedulerBridge.kernelEvent`); a host on its own unloads from its own tick. Jobs already run as actions for every runtime (`PluginData.runJobs`, ed7671f8). Per-instance memory of compiled-in plugins is not measured and cannot be: they share one heap, threads and the store's caches, so no allocation belongs to one plugin; why, and what is measured instead, is in plugins.md §2.9 "Memory of compiled-in plugins". Test: host `an_unloaded_plugin_reaches_its_compiled_in_instance` | done (9bba9e6f); memory: not possible in process (plugins.md) |
 | Per-job next-run times and sub-minute cadence: a job is due a period after its last run or when it asked (`job_done_next`, `scheduler.jobs.done {nextInMs}`; a job's action may answer `{ nextRunInMs }`, 1 s to a week); a job of under a minute waits a grace of one period, not a minute (since wave/followups-2: only jobs that opt in with `grace: "period"`; every other job keeps the minute's grace, fill's 45 s job included, lead's no-behaviour-change rule); `scheduler.jobs.due` answers `nextInMs` and main asks again then (at least every minute) instead of polling each minute; the activity monitor shows each job's cadence, last run and next run (`JobRow.dueAt`, `nextRun`). Tests: key-scheduler `sub_minute_jobs_keep_their_cadence_and_the_ledger_says_when_each_runs_next`, key-kernel `the_kernel_declares_plugin_data_and_schedules_its_idle_jobs`, `plugin-data.test.ts` (5), `PluginActivity.test.tsx` (jobs). Screenshots: `k3-plugin-activity-jobs-{light,dark}` | done (ed7671f8) |
 | Feed polling keeps its own tick, gated by the ledger; it becomes a declared scheduled job when feeds is a package. Jobs' `when` conditions are not evaluated (K6) | job done (wave/p-feeds: `feeds.poll`, manifest `scheduling.jobs`); `when` done (wave/events-sched c157b2d0) |
-| Uninstall in the monitor is disabled for built-in plugins and not wired for installed ones (K7). The page sits in Key Settings as "Plugin activity"; K4 nests it under Settings › Plugins. A resident grant uses the default budget (no budget editor yet) | K4 part done (wave/k4-ui: Activity is a tab of Settings › Plugins); open (K7) |
+| Uninstall in the monitor is disabled for built-in plugins and not wired for installed ones (K7). The page sits in Key Settings as "Plugin activity"; K4 nests it under Settings › Plugins. A resident grant uses the default budget (no budget editor yet) | K4 part done (wave/k4-ui: Activity is a tab of Settings › Plugins); uninstall done (wave/wp2-lifecycle 5224c7f0, e608ffa1: the button opens K4's uninstall sheet, `plugin.uninstall`); budget editor done (e608ffa1) |
 
 ## K10 themes (wave/k10-themes)
 
@@ -1130,7 +1130,8 @@ Open:
   (`plugin_data_commands::upgrader`, `NoUpgrader` today: an old record fails with a clear message).
 - The host prelude's declarations are stamped by main for the kernel's lifecycle without a
   per-call kernel decision (the prelude is synchronous); calls after start go through `runAs`.
-- K4: the uninstall sheet (Keep / Export, then delete / Delete) in Settings › Plugins, a plugin
+- K4: the uninstall sheet (Keep / Export, then delete / Delete) in Settings › Plugins (done:
+  wave/wp2-lifecycle 9046c128, see "WP2 lifecycle"), a plugin
   field column type in the library table (`plugin.data.columns`, `plugin.data.columnValues`,
   sort `plugin:<key>`) and an inspector section for queryable fields (writes with `undoable`).
 - B1 databases: a plugin-field column type in `databases/column_types.rs` (database views run on
@@ -1185,7 +1186,7 @@ Open:
 - Audit item 1, the rest: `List`/`ListRow`, `SectionHeader` and `FieldRow` are not yet adopted in the library rows, inspector sections, "Linked from", the tag manager rows, the launcher list or settings rows. Their rows are richer than `ListRow` (two-line clamps, top-aligned icons, 58px library rows), so each needs a decision on extending the primitive or keeping a modifier. Done: the files and terminal toolbars (`Toolbar`) and one rule for `.kx-inspector-actions`.
 - Audit item 11, the rest: specimens for the review screens and the launcher (the launcher is its own window, `main/launcher.ts`).
 - `app-settings` and the Settings › Plugins shots differ from the f85c22c3 baseline by K10's new Appearance row; recapture the baseline after K10.
-- Core plugins have no switch yet (Settings › Plugins shows them as always on); K7 decides when they can be switched off. (K7)
+- Core plugins have no switch yet (Settings › Plugins shows them as always on); K7 decides when they can be switched off. (K7) Done: every core plugin is a package with a switch (`isSwitchable`); the leftover "no switch yet" copy and the "Those without a switch always run" footer went in wave/wp2-lifecycle 9046c128.
 - Database stylesheets: 469 `check:ui-standards --all` violations remain (db-ux). (db-ux)
 - ~~The browser extension's specimen (`extensions/key-browser/test/specimen.mjs`) times out waiting for "Connected to Key" at b3edcf02, so `specimen:baselines` cannot complete.~~ Fixed (47c88bea, c08b273b).
 
@@ -1722,3 +1723,14 @@ Un-parked 2026-12-04. Most of the plan was already on main; this branch checked 
 - Zotero two-way sync plugin, EndNote, .bib and the reference-manager plan (memory `reference-manager-sync-plan`).
 - Citation portability plan (memory `citation-portability-plan`): un-parked 2026-12-04, see "Citation portability" above.
 - Phone passkey (memory `phone-passkey-set-aside`).
+
+## WP2 lifecycle (`wave/wp2-lifecycle`)
+
+| Item | Status |
+|---|---|
+| Kernel uninstall: `plugin.uninstall {plugin, data}` (typed, kernel-owned, routed to the kernel like `scheduler.*`). The kernel refuses Key's own plugins (switch them off instead); for an installed plugin it turns it off with what needs it, unloads it from the ledger, forgets its package pin, settings, workspace grants, site grants, plugin grant and secrets, and drops it from the registry; its answer names the data step (`plugin.data.uninstall` keep / exportThenDelete, or `plugin.data.delete`), which main runs in every workspace Key knows and reports per workspace. The package folder on disk stays (developer mode). API reference, MCP tools and plugin WIT regenerated. Tests: key-kernel `tests/uninstall.rs` (2), `main/plugin-uninstall.test.ts` (2) | done (5224c7f0) |
+| K4 uninstall sheet in Settings › Plugins: installed plugins the kernel knows are listed under Installed (with a switch; they start off), and each one's page has an Uninstall section in the `plugin` slot (`renderer/plugins/uninstall.tsx`) that opens the sheet (`PluginUninstallSheet.tsx`: SheetHeader/SheetFooter, Keep its data / Export, then delete / Delete its data, Escape closes only the sheet). After it, the list says what happened. Test: `lifecycle.test.tsx` (installed plugin, switch, sheet, uninstall) | done (9046c128) |
+| Activity monitor's Uninstall… opens the same sheet for an installed plugin | done (e608ffa1) |
+| Resident grant budget editor: CPU s/h, memory MB and wake-ups/h, sent as `budget` with Allow, changed with Apply, Revoke as before. Test: `PluginActivity.test.tsx` (budget) | done (e608ffa1) |
+| Leftover "no switch yet" copy in a plugin's page removed (every core plugin has a switch since K7) | done (9046c128) |
+| Golden `settings-plugins-{light,dark}` recaptured for the Core group's new footer (`settings-plugin` unchanged, checked) | done (this branch's ledger/golden commit) |
