@@ -2759,6 +2759,10 @@
             "type": "string"
           },
           "description": "Choices for `select` and `multiselect`; stored values are offered too."
+        },
+        "editable": {
+          "type": "boolean",
+          "description": "The person may change it in the inspector (a `plugin.data.field.set` with `undoable`).\nRead-only there by default: only the plugin writes it."
         }
       },
       "required": [

@@ -621,6 +621,8 @@ export interface QueryableField {
   label: string;
   type: QueryableType;
   options?: string[];
+  /** The person may change it in the inspector; read-only there by default. */
+  editable?: boolean;
 }
 
 export type QueryableType = "text" | "number" | "date" | "checkbox" | "select" | "multiselect" | "url";

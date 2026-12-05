@@ -52,6 +52,10 @@ pub struct QueryableField {
     /// Choices for `select` and `multiselect`; stored values are offered too.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub options: Vec<String>,
+    /// The person may change it in the inspector (a `plugin.data.field.set` with `undoable`).
+    /// Read-only there by default: only the plugin writes it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub editable: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

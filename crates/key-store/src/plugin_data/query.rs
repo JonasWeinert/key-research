@@ -25,6 +25,9 @@ pub struct QueryableField {
     pub kind: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub options: Vec<String>,
+    /// The person may change it in the inspector; otherwise only the plugin writes it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub editable: bool,
 }
 
 /// A queryable field as the UI lists it: the filter key, its plugin and its declaration.
