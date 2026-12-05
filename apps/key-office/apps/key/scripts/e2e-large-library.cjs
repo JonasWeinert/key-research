@@ -1041,19 +1041,28 @@ async function closeAllTabs(shell) {
       let lookupsLeft = null;
       // And the vector lane: passages waiting for vectors are work too.
       let vectorsLeft = null;
+      // And the background identification of older PDFs (`backfill.identify`). The lookups it
+      // queues (`backfill.lookup`) go behind every other one at a polite pace (one every 4 s, so
+      // for hours at 50k): they are noted, not waited for.
+      let backfillLeft = null;
+      let backfillLookupsLeft = null;
       for (;;) {
         const items = (await sourcesByIds(call, pdfIds, { scope: "all" }).catch(() => null))?.items ?? [];
         pdfsLeft = items.filter((x) => /index|pend|queue|process/i.test(String(x.indexStatus ?? ""))).length;
         const status = await call("store_status").catch(() => null);
         lookupsLeft = typeof status?.enrichment === "number" ? status.enrichment : null;
         vectorsLeft = status?.model?.state === "ready" ? status?.activity?.vectorsPending ?? 0 : 0;
-        if ((!pdfsLeft && !lookupsLeft && !vectorsLeft) || Date.now() - waitStart > (QUICK ? 3 : 15) * 60_000) break;
+        backfillLeft = status?.backfill?.identify ?? 0;
+        backfillLookupsLeft = status?.backfill?.lookup ?? 0;
+        if ((!pdfsLeft && !lookupsLeft && !vectorsLeft && !backfillLeft) || Date.now() - waitStart > (QUICK ? 3 : 15) * 60_000) break;
         await delay(2000);
       }
       const waitedForIndexMs = Date.now() - waitStart;
       if (pdfsLeft) result.notes.push(`idle: ${pdfsLeft} PDFs still waited for indexing when the idle stage began`);
       if (lookupsLeft) result.notes.push(`idle: ${lookupsLeft} sources still waited for a metadata lookup when the idle stage began`);
       if (vectorsLeft) result.notes.push(`idle: ${vectorsLeft} passages still waited for vectors when the idle stage began`);
+      if (backfillLeft) result.notes.push(`idle: ${backfillLeft} older PDFs still waited for background identification when the idle stage began`);
+      if (backfillLookupsLeft) result.notes.push(`idle: ${backfillLookupsLeft} background lookups (one every 4 s) still waited when the idle stage began`);
       // The search model's servers stop on their own once unused (key-embed: the bulk server a
       // minute after its last batch, the shared search server three minutes after the last query
       // or batch from any host). Idle means after that: wait for them, and measure how long.
@@ -1097,7 +1106,7 @@ async function closeAllTabs(shell) {
         await delay(5000);
         afterPressure = (await processes(app, mainPid)).processes.map((p) => ({ role: p.role, footprintMiB: p.footprintMiB }));
       }
-      return { waitedForIndexMs, pdfsLeft, lookupsLeft, vectorsLeft, modelServersGoneMs, afterPressure, cpuPct: cpu.totalPct, cpuBy: cpu.processes, footprintBeforeFlowsMiB: baseline.totalFootprintMiB, footprintSettledMiB: settled.totalFootprintMiB, footprintAfterMiB: after.totalFootprintMiB, rssGrowthPct: growth, footprintVsBeforeFlowsPct: vsBeforeFlows, perRole };
+      return { waitedForIndexMs, pdfsLeft, lookupsLeft, vectorsLeft, backfillLeft, backfillLookupsLeft, modelServersGoneMs, afterPressure, cpuPct: cpu.totalPct, cpuBy: cpu.processes, footprintBeforeFlowsMiB: baseline.totalFootprintMiB, footprintSettledMiB: settled.totalFootprintMiB, footprintAfterMiB: after.totalFootprintMiB, rssGrowthPct: growth, footprintVsBeforeFlowsPct: vsBeforeFlows, perRole };
     });
     await close(app);
     app = null;
