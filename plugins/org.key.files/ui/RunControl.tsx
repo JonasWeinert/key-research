@@ -33,14 +33,20 @@ export function useFileRunner(workspaceId: string, id: string, flush: () => Prom
   };
   return { plan, environment, setEnvironment, error, running, run, refresh: () => { clearTimeout(timer.current); void load(true); } };
 }
+/** The run controls on their own, for the editor's toolbar row; their error is shown by the view. */
+export function RunButtons({ runner }: { runner: ReturnType<typeof useFileRunner> }) {
+  if (!runner.plan?.supported) return null;
+  return <span className="kx-run-control">
+    <button data-command-id="files.run" disabled={!runner.environment || runner.running} onClick={() => void runner.run()} aria-label="Run file">▶ Run</button>
+    <label><span className="kx-run-env-label">Environment</span> <select aria-label="Run environment" value={runner.environment} onChange={event => runner.setEnvironment(event.target.value)} disabled={runner.running}>
+      {!runner.environment && <option value="">No interpreter found</option>}{runner.plan.environments.map(env => <option value={env.id} key={env.id}>{env.title}</option>)}
+    </select></label><button disabled={runner.running} onClick={runner.refresh}>Refresh environments</button><span role="status">{runner.running ? "Starting…" : runner.plan.refreshing ? "Refreshing environments…" : ""}</span>
+  </span>;
+}
 export default function RunControl({ runner }: { runner: ReturnType<typeof useFileRunner> }) {
   if (!runner.plan?.supported) return null;
-  return <div className="kx-run-control">
-    <Toolbar className="kx-file-toolbar" aria-label="Run file controls">
-      <button data-command-id="files.run" disabled={!runner.environment || runner.running} onClick={() => void runner.run()} aria-label="Run file">▶ Run</button>
-      <label>Environment <select aria-label="Run environment" value={runner.environment} onChange={event => runner.setEnvironment(event.target.value)} disabled={runner.running}>
-        {!runner.environment && <option value="">No interpreter found</option>}{runner.plan.environments.map(env => <option value={env.id} key={env.id}>{env.title}</option>)}
-      </select></label><button disabled={runner.running} onClick={runner.refresh}>Refresh environments</button><span role="status">{runner.running ? "Starting…" : runner.plan.refreshing ? "Refreshing environments…" : ""}</span>
-    </Toolbar>{runner.error && <FileBanner>{runner.error}</FileBanner>}
+  return <div className="kx-run-control-row">
+    <Toolbar className="kx-file-toolbar" aria-label="Run file controls"><RunButtons runner={runner} /></Toolbar>
+    {runner.error && <FileBanner>{runner.error}</FileBanner>}
   </div>;
 }

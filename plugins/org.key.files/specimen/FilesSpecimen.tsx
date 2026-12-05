@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import ConnectedTextFile from "../ui/ConnectedTextFile";
 import TerminalPane from "../ui/TerminalPane";
 import OpenIn from "../ui/OpenIn";
+import LinkedFileView from "../ui/LinkedFileView";
 import type { Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 import "@key/design-system/styles.css";
 import "../../../apps/key-office/apps/key/src/renderer/native.css";
@@ -31,17 +32,20 @@ const invoke:Invoke=async <T,>(command:string,args:Record<string,unknown>={}) =>
 const ROUTES:Record<string,string>={"library.file.text.read":"file_text_read","library.file.text.save":"file_text_save","library.file.table.read":"file_table_read","library.file.run.plan":"file_run_plan","library.file.run":"file_run","library.terminal.open":"file_terminal_open","library.terminal.input":"file_terminal_input","library.terminal.resize":"file_terminal_resize","library.terminal.poll":"file_terminal_poll","library.terminal.close":"file_terminal_close"};
 // Open in (os.file.openWith, main's): the applications menu, and nothing to answer once one is chosen.
 const openInMenu={apps:[{id:"default",title:"Default app"},{id:"finder",title:"Show in Finder"},{id:"cursor",title:"Cursor"},{id:"code",title:"Visual Studio Code"}],preferred:"cursor"};
-const action=async(name:string,{workspaceId,...args}:Record<string,unknown>)=>{ if(name==="os.file.openWith") return {menu:args.app===undefined?openInMenu:null}; if(!ROUTES[name]) throw Error(`Unexpected specimen action ${name}`); return invoke(ROUTES[name],args,String(workspaceId)); };
+// The file's own tab (LinkedFileView): the file and its folder, and nothing linking to it.
+const tabFile={id:"code",folderId:"folder",path:"src/analysis.ts",name:"analysis.ts",absPath:"/project/src/analysis.ts",size:original.length,mtime:1,kind:"text",missing:false,indexed:true};
+const tabActions:Record<string,unknown>={"library.file.get":tabFile,"library.folder.list":[{id:"folder",path:"/project",name:"Research",tracked:true,indexed:true,missing:false,files:12,indexedFiles:12,pendingFiles:0}],"library.file.prioritize":true,"link.get":{backlinks:[]}};
+const action=async(name:string,{workspaceId,...args}:Record<string,unknown>)=>{ if(name==="os.file.openWith") return {menu:args.app===undefined?openInMenu:null}; if(name in tabActions) return tabActions[name]; if(!ROUTES[name]) throw Error(`Unexpected specimen action ${name}`); return invoke(ROUTES[name],args,String(workspaceId)); };
 Object.assign(window,{key:{on:()=>()=>{},action,actionWindowId:()=>1},fileSpecimen:{saved,conflict:()=>{conflict=true;disk++;},reset:()=>{conflict=false;text=original;}}});
 function Specimen() {
   const [mode,setMode]=useState("code");
   document.documentElement.dataset.theme=new URLSearchParams(location.search).get("theme")==="dark"?"dark":"light";
   const name=mode==="csv"?"results.csv":mode==="large"?"pipeline.log":languages[currentLanguage][0];
   return <main className="kx-files-specimen key-ui-root"><header><span>Workspace / Research / Files</span><OpenIn path={`/project/${name}`} /></header>
-    <nav aria-label="Specimen views">{["code","csv","large"].map(value=><button key={value} aria-pressed={mode===value} onClick={()=>{conflict=false;text=original;if(value==="code")currentLanguage="code";setMode(value);}}>{value==="code"?"Source editor":value==="csv"?"CSV file":"100 MB log"}</button>)}<button onClick={()=>{conflict=true;disk++;}}>Simulate external edit</button></nav>
+    <nav aria-label="Specimen views">{["code","csv","large","tab"].map(value=><button key={value} aria-pressed={mode===value} onClick={()=>{conflict=false;text=original;if(value==="code")currentLanguage="code";setMode(value);}}>{value==="code"?"Source editor":value==="csv"?"CSV file":value==="tab"?"File tab":"100 MB log"}</button>)}<button onClick={()=>{conflict=true;disk++;}}>Simulate external edit</button></nav>
     <label>Language <select aria-label="Specimen language" value={currentLanguage} onChange={event=>{ currentLanguage=event.target.value; text=languages[currentLanguage][1]; conflict=false; setMode(`source-${currentLanguage}`); }}>{Object.entries(languages).map(([id,[name]])=><option value={id} key={id}>{name}</option>)}</select></label>
     <h1>{name}</h1><p className="kx-files-specimen-subtitle">Project files stay in their connected folder.</p>
-    <ConnectedTextFile key={mode} workspaceId="specimen" id={mode==="code"?"code":mode} name={name} onBinary={()=>{throw Error("Unexpected binary file");}} />
+    {mode==="tab" ? <div className="kx-files-specimen-tab"><LinkedFileView invoke={invoke} workspaceId="specimen" fileId="code" /></div> : <ConnectedTextFile key={mode} workspaceId="specimen" id={mode==="code"?"code":mode} name={name} onBinary={()=>{throw Error("Unexpected binary file");}} />}
     <div data-testid="folder-terminal"><TerminalPane workspaceId="specimen" folderId="folder" title="Terminal · Research" /></div>
   </main>;
 }

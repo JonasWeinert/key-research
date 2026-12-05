@@ -1,6 +1,10 @@
 # Connected files and terminal
 
-Text in a connected folder opens in Key's source editor. Markdown also offers its existing
+Text in a connected folder opens in Key's source editor, which fills the file's tab: a slim path
+bar (folder / directory / name, with Terminal, Open in, size, open and reveal), one toolbar row
+(view switch, Run and environment, find and wrap), the editor, a status line, and "Linked from"
+under it when anything links to the file. Binary, missing and office files keep the page layout
+with a preview. Markdown also offers its existing
 citation-aware formatted view; CSV/TSV offer a bounded table preview. File identity stays
 `key://file/<id>` in the linked-folder model, so existing indexing and links keep working.
 

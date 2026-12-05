@@ -27,7 +27,24 @@
 .kx-terminal { display: flex; flex-direction: column; min-height: 280px; height: min(45vh, 560px); border: 1px solid var(--kx-line-strong); border-radius: var(--kx-radius-md); overflow: hidden; background: var(--kx-bg); color: var(--kx-text); margin-top: 12px; }
 .kx-terminal-mount { flex: 1; min-height: 0; padding: 12px; overflow: hidden; }
 .kx-terminal-mount .xterm { height: 100%; }
-.kx-run-control { margin-bottom: 8px; }
+.kx-run-control-row { margin-bottom: 8px; }
 .kx-run-control label { display: flex; gap: 8px; align-items: center; }
 .kx-run-control select { max-width: 260px; padding: 0 8px; background: var(--kx-bg); color: var(--kx-text); border: 1px solid var(--kx-line-strong); border-radius: var(--kx-radius-sm); font: inherit; }
 .kx-terminal-mount .xterm .xterm-viewport { background-color: var(--kx-bg) !important; }
+
+/* In a file's own tab (LinkedFileView, data-layout="editor") the editor fills the pane: no card
+   border, one toolbar row, the status line as a bar and a run terminal docked underneath. */
+.kx-linked-file[data-layout="editor"] .kx-connected-text { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.kx-linked-file[data-layout="editor"] .kx-file-banner { flex: none; margin: 8px 12px 0; }
+.kx-linked-file[data-layout="editor"] :is(.kx-file-editor, .kx-file-alt) { flex: 1 1 auto; height: auto; min-height: 0; border: 0; border-radius: 0; }
+.kx-file-alt { display: flex; flex-direction: column; background: var(--kx-bg); }
+.kx-file-alt-body { flex: 1 1 auto; min-height: 0; overflow: auto; }
+.kx-linked-file[data-layout="editor"] .kx-file-alt-body .kx-file-table { max-height: none; border: 0; border-radius: 0; }
+.kx-file-formatted { max-width: 760px; margin: 0 auto; padding: 24px 32px 96px; }
+.kx-linked-file[data-layout="editor"] .kx-file-status { flex: none; justify-content: space-between; min-height: 24px; padding: 0 12px; border-top: 1px solid var(--kx-line); }
+.kx-file-status .kx-file-paging { padding: 0; }
+.kx-linked-file[data-layout="editor"] .kx-terminal { flex: none; height: min(40%, 420px); min-height: 160px; margin: 0; border: 0; border-top: 1px solid var(--kx-line-strong); border-radius: 0; }
+.kx-file-views { display: inline-flex; gap: 2px; padding-right: 8px; margin-right: 4px; border-right: 1px solid var(--kx-line); }
+.kx-file-toolbar .kx-run-control { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
+.kx-file-toolbar .kx-run-control select { height: var(--kx-control-h); }
+.kx-file-toolbar .kx-run-control [role="status"]:empty { display: none; }

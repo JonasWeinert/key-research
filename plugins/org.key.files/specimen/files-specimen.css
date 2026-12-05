@@ -4,5 +4,7 @@ body { background: var(--kx-bg); }
 .kx-files-specimen nav { display: flex; gap: 8px; margin: 20px 0; }
 .kx-files-specimen > nav button, .kx-files-specimen > label select, .kx-files-specimen > header select { font: inherit; color: var(--kx-text); background: var(--kx-bg); border: 1px solid var(--kx-line-strong); padding: 5px 10px; border-radius: 6px; }
 .kx-files-specimen > nav button[aria-pressed="true"] { background: var(--kx-accent-soft); color: var(--kx-accent-text); }
-.kx-files-specimen h1 { font-size: 28px; letter-spacing: -0.7px; margin-bottom: 4px; }
+.kx-files-specimen > h1 { font-size: 28px; letter-spacing: -0.7px; margin-bottom: 4px; }
 .kx-files-specimen-subtitle { color: var(--kx-text-2); margin-top: 0; margin-bottom: 24px; }
+/* The file's own tab, sized like a workspace pane. */
+.kx-files-specimen-tab { height: 560px; border: 1px solid var(--kx-line-strong); overflow: hidden; }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Compartment, EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { openSearchPanel } from "@codemirror/search";
@@ -9,7 +9,8 @@ import { applyTextChanges } from "./line-endings";
 import "./files.css";
 import { Toolbar } from "@key/design-system";
 
-export default function TextEditor({ name, text, readOnly = false, onChange }: { name: string; text: string; readOnly?: boolean; onChange(text: string): void }) {
+/** `leading` replaces the "Source" label with the view's own controls (view switch, Run). */
+export default function TextEditor({ name, text, readOnly = false, onChange, leading }: { name: string; text: string; readOnly?: boolean; onChange(text: string): void; leading?: ReactNode }) {
   const mount = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const change = useRef(onChange); change.current = onChange;
@@ -32,7 +33,7 @@ export default function TextEditor({ name, text, readOnly = false, onChange }: {
     view.current?.dispatch({ effects: config.current.reconfigure(editorExtensions(name, text, wrap, readOnly)) });
   }, [readOnly, wrap, name]);
   return <section className="kx-file-editor">
-    <Toolbar className="kx-file-toolbar" aria-label="Text editor controls" leading={<span>Source</span>} trailing={<>
+    <Toolbar className="kx-file-toolbar" aria-label="Text editor controls" leading={leading !== undefined ? leading : <span>Source</span>} trailing={<>
       <button data-command-id="files.find" onClick={() => commands.find(c => c.id === "files.find")?.run()}>Find and replace</button>
       <button data-command-id="files.wrap" aria-pressed={wrap} onClick={() => commands.find(c => c.id === "files.wrap")?.run()}>Wrap lines</button>
     </>} />

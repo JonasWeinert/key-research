@@ -71,17 +71,10 @@ export default function LinkedFileView({ invoke, workspaceId, fileId }: { invoke
   if (!file) return <div className="kx-note-page" aria-busy="true" />;
   const shows = fileShowsAs(file);
   const dir = file.path.includes("/") ? file.path.slice(0, file.path.lastIndexOf("/")) : "";
-  return (
-    <article ref={root} className="kx-note-page kx-linked-file" data-kind={shows}>
-      <div className="kx-note-page-inner">
-        <header className="kx-note-page-head">
-          <span className="kx-note-source" title={file.absPath}>
-            <Icon name="folder" size={12} />
-            {folderName || "Linked folder"}
-            {dir && <strong>/ {dir}</strong>}
-          </span>
-          {/* The file's actions: on a narrow page the size line, then Terminal's label, then Open
-              in leave the row for the More menu, so nothing is drawn over anything else. */}
+  const editing = !binary && !file.missing;
+  // The file's actions: on a narrow pane the size line, then Terminal's label, then Open in
+  // leave the row for the More menu, so nothing is drawn over anything else.
+  const tools = (
           <OverflowToolbar label="File actions" className="kx-linked-file-tools">
             {!file.missing && (
               <OverflowItem id="terminal" priority={2} collapse="icon" label="Open terminal here" icon={<Icon name="display" size={13} />}>
@@ -111,10 +104,39 @@ export default function LinkedFileView({ invoke, workspaceId, fileId }: { invoke
               </button>
             </OverflowItem>
           </OverflowToolbar>
+  );
+  const connected = editing && <ConnectedTextFile key={`${workspaceId}:${fileId}`} workspaceId={workspaceId} id={fileId} name={file.name} formatted={/\.(md|markdown|mdown)$/i.test(file.name) ? (text, onChange, readOnly) => <MarkdownFileEditor invoke={invoke} workspaceId={workspaceId} text={text} onChange={onChange} readOnly={readOnly} /> : undefined} onBinary={() => setBinary(true)} />;
+  // Text opens as an editor that fills the tab: a slim path bar with the file's actions, then
+  // the editor, its status line and (when any) what links here. Other files keep the page.
+  if (editing) return (
+    <article ref={root} className="kx-linked-file" data-kind={shows} data-layout="editor">
+      <header className="kx-linked-file-bar">
+        <span className="kx-linked-file-path" title={file.absPath}>
+          <Icon name="folder" size={12} />
+          <span className="kx-linked-file-crumb">{folderName || "Linked folder"}</span>
+          {dir && <><span aria-hidden="true">/</span><span className="kx-linked-file-crumb">{dir}</span></>}
+          <span aria-hidden="true">/</span>
+          <h1 className="kx-linked-file-name">{file.name}</h1>
+        </span>
+        {tools}
+      </header>
+      {connected}
+      <div className="kx-linked-file-backlinks"><LinkedFrom invoke={invoke} workspaceId={workspaceId} item={{ kind: "file", id: file.id }} /></div>
+    </article>
+  );
+  return (
+    <article ref={root} className="kx-note-page kx-linked-file" data-kind={shows} data-layout="page">
+      <div className="kx-note-page-inner">
+        <header className="kx-note-page-head">
+          <span className="kx-note-source" title={file.absPath}>
+            <Icon name="folder" size={12} />
+            {folderName || "Linked folder"}
+            {dir && <strong>/ {dir}</strong>}
+          </span>
+          {tools}
         </header>
         <h1 className="kx-linked-file-title">{file.name}</h1>
         {file.missing && <p className="kx-linked-file-banner">This file is not in its folder any more, or the folder is offline. Links to it come back when it does.</p>}
-        {!binary && !file.missing && <ConnectedTextFile key={`${workspaceId}:${fileId}`} workspaceId={workspaceId} id={fileId} name={file.name} formatted={/\.(md|markdown|mdown)$/i.test(file.name) ? (text, onChange, readOnly) => <MarkdownFileEditor invoke={invoke} workspaceId={workspaceId} text={text} onChange={onChange} readOnly={readOnly} /> : undefined} onBinary={() => setBinary(true)} />}
         {binary && (
           <div className="kx-linked-file-preview">
             {preview ? <img src={preview} alt="" draggable={false} /> : <Icon name={shows === "image" ? "image" : "doc"} size={40} />}

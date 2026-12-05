@@ -7,7 +7,7 @@ import { fileCommands } from "./commands";
 import { registerSurfaceCommands } from "../../../apps/key-office/apps/key/src/renderer/commands/surface-commands";
 import DelimitedTable from "./DelimitedTable";
 import TextEditor from "./TextEditor";
-import RunControl, { useFileRunner } from "./RunControl";
+import { RunButtons, useFileRunner } from "./RunControl";
 import { FileBanner } from "./FileBanner";
 import { Toolbar } from "@key/design-system";
 import { lazyComponent } from "../../../apps/key-office/apps/key/src/renderer/lazy";
@@ -40,22 +40,33 @@ export default function ConnectedTextFile({ workspaceId, id, name, onBinary, for
   }, [controller, workspaceId]);
   useEffect(() => { if (state?.error && /binary|valid UTF|Incomplete text BOM/.test(state.error)) onBinary(); }, [state?.error]);
   const doc = state?.document;
+  // One toolbar row: the view switch and Run on the left, the editor's own tools on the right.
+  const views = doc && (delimiter || (formatted && doc.editable)) ? <span role="group" aria-label="File view" className="kx-file-views">
+    <button aria-pressed={view === "source"} disabled={state.dirty || state.saving} onClick={() => setView("source")}>Source</button>
+    {delimiter && <button aria-pressed={view === "table"} disabled={state.dirty || state.saving} onClick={() => setView("table")}>Table</button>}
+    {formatted && doc.editable && <button aria-pressed={view === "formatted"} disabled={state.dirty || state.saving} onClick={() => setView("formatted")}>Formatted</button>}
+  </span> : null;
+  const controls = (views || runner.plan?.supported) ? <>{views}<RunButtons runner={runner} /></> : null;
   return <div ref={root} className="kx-connected-text">
     {state?.error && <FileBanner action={state.conflict && <button onClick={() => void controller.reload()}>Reload from disk</button>}>{state.error}</FileBanner>}
+    {runner.error && <FileBanner>{runner.error}</FileBanner>}
     {doc && <>
-      <RunControl runner={runner} />
-      {(delimiter || (formatted && doc.editable)) && <Toolbar className="kx-file-toolbar" aria-label="File view">
-        <button aria-pressed={view === "source"} disabled={state.dirty || state.saving} onClick={() => setView("source")}>Source</button>
-        {delimiter && <button aria-pressed={view === "table"} disabled={state.dirty || state.saving} onClick={() => setView("table")}>Table</button>}
-        {formatted && doc.editable && <button aria-pressed={view === "formatted"} disabled={state.dirty || state.saving} onClick={() => setView("formatted")}>Formatted</button>}
-      </Toolbar>}
-      {view === "table" && delimiter ? <DelimitedTable workspaceId={workspaceId} id={id} delimiter={delimiter} version={doc.revision.hash ?? doc.revision.modified} /> : view === "formatted" && formatted ? <div key={state.version}>{formatted(doc.text, (text) => void controller.save(text), state.conflict)}</div> : <TextEditor key={state.version} name={name} text={doc.text} readOnly={!doc.editable || state.conflict} onChange={(text) => void controller.save(text)} />}
-      <div className="kx-file-status" role="status">{!doc.editable ? doc.complete ? "Read-only file" : "Large file · read-only window" : state.saving ? "Saving…" : state.dirty ? "Unsaved changes" : "Saved to disk"} · {doc.encoding.toUpperCase()}</div>
-      {!doc.complete && <nav className="kx-file-paging" aria-label="File windows">
-        <button disabled={!previous.length} onClick={() => { const offsets = [...previous]; const offset = offsets.pop()!; setPrevious(offsets); void controller.load(offset); }}>Previous window</button>
-        <span>Bytes {doc.offset.toLocaleString()}–{doc.nextOffset.toLocaleString()} of {doc.revision.size.toLocaleString()}</span>
-        <button disabled={doc.nextOffset >= doc.revision.size} onClick={() => { setPrevious([...previous, doc.offset]); void controller.load(doc.nextOffset); }}>Next window</button>
-      </nav>}
+      {view === "source" || !(view === "table" ? delimiter : formatted)
+        ? <TextEditor key={state.version} name={name} text={doc.text} readOnly={!doc.editable || state.conflict} onChange={(text) => void controller.save(text)} leading={controls} />
+        : <section className="kx-file-alt">
+          <Toolbar className="kx-file-toolbar" aria-label="File view controls" leading={controls} />
+          <div className="kx-file-alt-body">
+            {view === "table" && delimiter ? <DelimitedTable workspaceId={workspaceId} id={id} delimiter={delimiter} version={doc.revision.hash ?? doc.revision.modified} /> : formatted && <div key={state.version} className="kx-file-formatted">{formatted(doc.text, (text) => void controller.save(text), state.conflict)}</div>}
+          </div>
+        </section>}
+      <div className="kx-file-status" role="status">
+        <span>{!doc.editable ? doc.complete ? "Read-only file" : "Large file · read-only window" : state.saving ? "Saving…" : state.dirty ? "Unsaved changes" : "Saved to disk"} · {doc.encoding.toUpperCase()}</span>
+        {!doc.complete && <nav className="kx-file-paging" aria-label="File windows">
+          <button disabled={!previous.length} onClick={() => { const offsets = [...previous]; const offset = offsets.pop()!; setPrevious(offsets); void controller.load(offset); }}>Previous window</button>
+          <span>Bytes {doc.offset.toLocaleString()}–{doc.nextOffset.toLocaleString()} of {doc.revision.size.toLocaleString()}</span>
+          <button disabled={doc.nextOffset >= doc.revision.size} onClick={() => { setPrevious([...previous, doc.offset]); void controller.load(doc.nextOffset); }}>Next window</button>
+        </nav>}
+      </div>
     </>}
     {run && <TerminalPane key={run.session} workspaceId={workspaceId} session={run.session} ownsSession={false} title={`Run ${name} · ${run.plan.environment.title}`} onClose={closeRun} />}
   </div>;
