@@ -14,6 +14,9 @@ import { reviewActions, spec } from "./fixture";
 // The databases plugin lends its page to the review through its seam (org.key.databases.page),
 // as in the app: its renderer half provides it.
 import "../../org.key.databases/ui/index";
+// The review's explanations (empty states, hints), loaded before its views as the app's plugin
+// index does; without them the empty states draw nothing.
+import "../ui/help";
 import "../../../apps/key-office/apps/key/src/renderer/chrome-tokens.css";
 import "../../../apps/key-office/packages/design-system/src/styles.css";
 import "../../../apps/key-office/apps/key/src/renderer/design-shell.css";

@@ -18,6 +18,13 @@ Format:
 
 The heading starts with the branch name, then the date of the merge.
 
+## wave/wp7-review-specimens (2026-12-05)
+
+- Review screening: a decision key pressed while the next record is still loading is ignored.
+  Before, it decided the record that was loading, unseen.
+- Library: after undoing a review's link change from the library (⌘Z), redo (⇧⌘Z) works again.
+- Developers: the merge gate has a `golden` step; the review screens are in the golden set.
+
 ## wave/hardening (2026-12-04)
 
 - None for people using Key. Developers get the merge gate (`scripts/merge-gate.mjs`), the

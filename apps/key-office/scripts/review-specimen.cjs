@@ -6,6 +6,9 @@
 // them, so the captures show the modes the panels will meet.
 //
 //   node scripts/review-specimen.cjs [--no-build] [--out DIR] [--only overview,tiab] [--quick]
+//   node scripts/review-specimen.cjs --golden --out DIR   the golden set (tests/golden/specimens/review):
+//     Default mode, 1440 wide, light and dark, at 1x, with the clock fixed at the fixture's time,
+//     UTC and en-US, and no tokens from main, so two runs of one commit give the same pixels.
 const { chromium } = require("playwright");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -21,6 +24,9 @@ const dist = option("--dist", path.join(app, "out/review-specimen"));
 const out = option("--out", path.join(require("node:os").tmpdir(), "key-review-shots"));
 const only = option("--only", "")?.split(",").filter(Boolean);
 const HEIGHT = 900;
+const golden = flag("--golden");
+// The fixture's "now" (plugins/org.key.review/specimen/fixture.ts).
+const GOLDEN_NOW = Date.UTC(2026, 10, 28, 15, 30);
 
 const CASES = [
   { id: "overview", stage: "overview" },
@@ -101,14 +107,15 @@ async function main() {
   figures();
   if (!flag("--no-build")) execFileSync(path.join(__dirname, "../node_modules/.bin/vite"), ["build", "--config", "review-specimen.vite.config.ts", "--outDir", dist, "--emptyOutDir", "--logLevel", "error"], { cwd: app, stdio: "inherit" });
   fs.mkdirSync(out, { recursive: true });
-  const extra = modeStyles();
+  const extra = golden ? "" : modeStyles();
   const cachedShell = path.join(process.env.HOME, "Library/Caches/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-mac-arm64/chrome-headless-shell");
   const executablePath = process.env.KEY_CHROMIUM_EXECUTABLE || (fs.existsSync(cachedShell) ? cachedShell : undefined);
   const browser = await chromium.launch({ headless: true, executablePath, args: ["--single-process", "--no-zygote", "--disable-background-networking", "--no-proxy-server"] });
   const failures = [];
   const shots = [];
   try {
-    const page = await browser.newPage({ viewport: { width: 1440, height: HEIGHT }, deviceScaleFactor: 2 });
+    const page = await browser.newPage({ viewport: { width: 1440, height: HEIGHT }, deviceScaleFactor: golden ? 1 : 2, ...(golden ? { timezoneId: "UTC", locale: "en-US", reducedMotion: "reduce" } : {}) });
+    if (golden) await page.clock.setFixedTime(GOLDEN_NOW);
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.route("**/*", async (route) => {
@@ -121,8 +128,8 @@ async function main() {
     });
     const cases = CASES.filter((c) => !only?.length || only.includes(c.id));
     const themes = ["light", "dark"];
-    const modes = flag("--quick") ? ["default"] : ["default", "dense"];
-    const widths = [0, 396];
+    const modes = flag("--quick") || golden ? ["default"] : ["default", "dense"];
+    const widths = golden ? [0] : [0, 396];
     for (const c of cases)
       for (const mode of modes)
         for (const theme of themes)
@@ -132,9 +139,9 @@ async function main() {
             await page.goto(`https://specimen.test/index.html?${qs}`);
             if (extra) await page.addStyleTag({ content: extra });
             await page.waitForTimeout(c.sheet || c.entry === "new" || c.entry === "send" ? 900 : 600);
-            const name = `${c.id}-${mode}-${theme}-${width ? "split" : "1440"}.png`;
+            const name = golden ? `review-${c.id}-${theme}.png` : `${c.id}-${mode}-${theme}-${width ? "split" : "1440"}.png`;
             const file = path.join(out, name);
-            await page.screenshot({ path: file });
+            await page.screenshot({ path: file, ...(golden ? { animations: "disabled", caret: "hide" } : {}) });
             shots.push(file);
             const problems = await page.evaluate(geometry);
             for (const p of problems) failures.push(`${name}: ${p}`);

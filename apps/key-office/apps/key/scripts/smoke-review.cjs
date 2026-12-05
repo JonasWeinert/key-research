@@ -440,7 +440,15 @@ const ris = STUDIES.map(([title, author, year, doi, abstract]) => ["TY  - JOUR",
     // Screen at full text: the PDF is the main panel inside the review tab, the decision beside.
     await page.getByRole("radio", { name: "Screen" }).click();
     await page.locator(".kx-rv-record-title").first().waitFor();
+    // The next record once it has loaded: while it loads, the panel still shows the last one.
+    const settled = () => page.waitForFunction(() => document.querySelector(".kx-rv-done") || (document.querySelector(".kx-rv-single")?.getAttribute("aria-busy") === "false" && document.querySelector(".kx-rv-compact .kx-rv-record-title")));
+    const nextRecord = async (before) => {
+      await page.waitForFunction((b) => document.querySelector(".kx-rv-done") || (document.querySelector(".kx-rv-single")?.getAttribute("aria-busy") === "false" && (document.querySelector(".kx-rv-compact .kx-rv-record-title")?.textContent ?? b) !== b), before);
+      await settled();
+    };
     for (let i = 0; i < 12 && !(await page.locator(".kx-rv-done").count()); i++) {
+      await settled();
+      if (await page.locator(".kx-rv-done").count()) break;
       const title = await page.locator(".kx-rv-compact .kx-rv-record-title").textContent();
       if (/Aquatic/.test(title)) {
         // Its journal page saved as its full text (Key's browser, off screen), shown as saved.
@@ -452,7 +460,7 @@ const ris = STUDIES.map(([title, author, year, doi, abstract]) => ["TY  - JOUR",
         await shot(page, "10d-fulltext-saved-page");
         await page.locator(".kx-rv-decide-head").click();
         await page.keyboard.press("i");
-        await page.waitForFunction((b) => document.querySelector(".kx-rv-compact .kx-rv-record-title")?.textContent !== b || document.querySelector(".kx-rv-done"), title);
+        await nextRecord(title);
       } else if (/Pilates/.test(title)) {
         // The PDF renders in the review layout; a passage selected there shows the population
         // criterion is not met, and the record is excluded from it.
@@ -474,12 +482,12 @@ const ris = STUDIES.map(([title, author, year, doi, abstract]) => ["TY  - JOUR",
         await page.keyboard.press("1");
         await page.locator(".kx-rv-evidence-list li[data-kind=notMet]").waitFor();
         await page.locator(".ksm[data-mode=follow]").getByRole("button", { name: /Exclude and go to next/ }).click();
-        await page.waitForFunction((b) => document.querySelector(".kx-rv-compact .kx-rv-record-title")?.textContent !== b || document.querySelector(".kx-rv-done"), title);
+        await nextRecord(title);
       } else {
         await page.locator(".kx-rv-decide-head").click();
         const before = title;
         await page.keyboard.press("i");
-        await page.waitForFunction((b) => document.querySelector(".kx-rv-compact .kx-rv-record-title")?.textContent !== b || document.querySelector(".kx-rv-done"), before);
+        await nextRecord(before);
       }
       if (await page.locator(".kx-rv-done").count()) break;
     }

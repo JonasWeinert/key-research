@@ -8,6 +8,7 @@
 //
 // Steps: typecheck, layers, ownership, ui-standards, theme-colors, build, rust (every Rust
 // workspace), vitest, ledger (capability ledger: nothing removed without a deprecation),
+// golden (tests/golden/specimens' groups, apps/key-office/scripts/golden-gate.mjs),
 // behaviour-changes (this branch's section in docs/program/behaviour-changes.md), backend and
 // smoke (the core-flows smoke in the real app, test mode). Red tests fail the gate unless
 // tests/quarantine.json lists them (scripts/run-tests.mjs). Each step's log is kept in the
@@ -37,6 +38,8 @@ export const STEPS = [
   ['rust', node, ['scripts/run-tests.mjs', 'cargo', '--all'], repo],
   ['vitest', node, ['scripts/run-tests.mjs', 'vitest'], repo],
   ['ledger', node, ['apps/key-office/scripts/capability-ledger.mjs', '--check'], repo],
+  // Golden screenshots: each group folder in tests/golden/specimens (golden.json + baseline.json).
+  ['golden', node, ['scripts/golden-gate.mjs'], office],
   ['behaviour-changes', null, [], repo, { inline: behaviourChanges }],
   ['backend', node, ['scripts/build-backend.mjs'], electron, { ci: false }],
   ['smoke', node, ['scripts/run-smokes.cjs', 'core-flows', '--jobs', '1'], electron, { ci: false }],

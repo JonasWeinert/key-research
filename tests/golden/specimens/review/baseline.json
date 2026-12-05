@@ -1,0 +1,414 @@
+{
+  "version": 1,
+  "revision": "c3e8de35234cf96bbebace74dde6520871d062de",
+  "shots": [
+    {
+      "file": "review-analysis-dark.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "89ee764653dbbc66367f40527802e3c05f2739eaf877624e1b8f420531ebb4b6"
+    },
+    {
+      "file": "review-analysis-light.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "05fd70a7a2a5d746864000731f8cece84c19f1b135f131a3c6b54e1fe8e8b868"
+    },
+    {
+      "file": "review-certainty-dark.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "ac9d880863f6a379738582a5153e0bbb3e23599312d6b00e7e657d20c2070d2e"
+    },
+    {
+      "file": "review-certainty-light.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "d05ff602e0f329dc68cfca41d6d6eea6d90e2f63574ffe84428bb3cb3d752c5d"
+    },
+    {
+      "file": "review-entry-dark.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "b13ff60bf5713419b4a982627a8376797d2a6cc795f77871d4ed5904bae19861"
+    },
+    {
+      "file": "review-entry-light.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "e7fbe172bd519e4d5dadfacdd77de9dcb3f7ee4206ada7edc46a1d483564349a"
+    },
+    {
+      "file": "review-entry-new-dark.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "bee37c51a166a48bcd773c1e878f5b6a460f24bcaae36fa82a0b06615aa76ac7"
+    },
+    {
+      "file": "review-entry-new-light.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "3dd86b959e05e24661e22ad051299b5f84483d0ec05b1ad7183331bd1ead5d22"
+    },
+    {
+      "file": "review-entry-send-dark.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "1796f866b4d0c948655d57eb33a5709bcc6ac5984df6b62aa32266717ee95587"
+    },
+    {
+      "file": "review-entry-send-light.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "be5058c0dfcfa2a086bced5ce0a8abb244fca7edff917001d0451b9b9cea4d46"
+    },
+    {
+      "file": "review-extract-dark.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "458b9ea8d70de727526d7b48fe47ab5ba2758398bec8acc9246bc360ee20e00d"
+    },
+    {
+      "file": "review-extract-light.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "609812538e2edef55172274907321564a20c50e1519dd9c161361562bd9b6681"
+    },
+    {
+      "file": "review-ft-dark.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "0bc6558779c8d7cec3a85470ba431a48fbad17e518bd0a76d682ceff4ea5372c"
+    },
+    {
+      "file": "review-ft-light.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "84bf0bb9262b7e5e5c2932e4a81cc4427ddf884b724141293a91bbec31eac85d"
+    },
+    {
+      "file": "review-overview-dark.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "2a8ee44641d7fc8bc6284d88415fb93dafd0f62a7e52b0f0475dc5a4e94acc4d"
+    },
+    {
+      "file": "review-overview-light.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "a29a16142dbc6bb242f89b05f3d9342e1250c448861491432a916f97548a2ab8"
+    },
+    {
+      "file": "review-records-dark.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "19cb60dfb87b4db8170f9ea04abd533d8f6db54d17b3f9f07f682418f314b64c"
+    },
+    {
+      "file": "review-records-light.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "395af5ca5b6bbbf16d1f34dcce422ac31926e9e451e541a328ff63a29a090bef"
+    },
+    {
+      "file": "review-rob-dark.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "acecab453624940c0218373e58fecc33009dc00e06ce58dcf3af6a1e99f18193"
+    },
+    {
+      "file": "review-rob-light.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "11cba02b50fedb7053a5fb62cf6cfceef952a2e6bcd7706032aef09648246b63"
+    },
+    {
+      "file": "review-searches-dark.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "b2d7f4c993124a8378ba64e1143b23847f39f571f9b111c63a62c2e9f43eb7ae"
+    },
+    {
+      "file": "review-searches-light.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "23678f53baee0cca66469a69c2ca20922a450286cdba2058b4e15756719f52ff"
+    },
+    {
+      "file": "review-sheet-conflicts-dark.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "f873b041f1a64db6d14342f2043260541c27e7cef8dd632e8bf7ffba9e1a2655"
+    },
+    {
+      "file": "review-sheet-conflicts-light.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "b4ec6871c0d60a19f4fd4bd56870ef09e663d52ce9f0f3ddcebaf11d1353734b"
+    },
+    {
+      "file": "review-sheet-delete-dark.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "84c8ab804f5be411b82d1ea141102ac03b51c394ff9c4c03b740212691f2fbae"
+    },
+    {
+      "file": "review-sheet-delete-light.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "a3fceb5aca95b8c58ad36b3ed4a7343174faf47e56e83bf3409b554794488310"
+    },
+    {
+      "file": "review-sheet-import-dark.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "33cd4d813538f3a4c11cbe4ca286db2a4150330cd411e1c2c7bfdcbc222b2c6a"
+    },
+    {
+      "file": "review-sheet-import-light.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "de6462e503213e6aee191e37ad900da0bfde713a8fec7afc9adbcc9e2a1d94a4"
+    },
+    {
+      "file": "review-sheet-migrate-dark.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "e8c8f8aa80cc8cca0fd268fe350be7d508a1e8df587e9d531a48158cca26da86"
+    },
+    {
+      "file": "review-sheet-migrate-light.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "4189d5f64273eb88177b0fc9fc4e9a1d8795077f4644e799f44ea3fa53aaec86"
+    },
+    {
+      "file": "review-sheet-outputs-dark.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "394a90e0f20ae58e89449809653a3b5ac0b4524a813f820f61e8a012644c11c6"
+    },
+    {
+      "file": "review-sheet-outputs-forest-dark.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "41d860b2cb47fd3250c163a3c326d4d56ad797db8a791c762d16789bf55e020f"
+    },
+    {
+      "file": "review-sheet-outputs-forest-light.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "353b04368bb5dcd102e68090b01db79014f93d0b2afe14c3c29a1aa13238d054"
+    },
+    {
+      "file": "review-sheet-outputs-light.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "321d314c132c7b4758a73f9bbd819fc48db7018b30c5cab73cea49ba4eca74fb"
+    },
+    {
+      "file": "review-sheet-protocol-dark.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "5fdbb8c1e5dd91d0be363793fc42a61c64f1ce0696caee0c39fa747dc93d4eb6"
+    },
+    {
+      "file": "review-sheet-protocol-light.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "9db11d8c9876a0e98549d3ba34048afb8c2b6b60ce04643e4ac0fab4f55585be"
+    },
+    {
+      "file": "review-sheet-record-dark.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "7cb80a03bb35db8a382eb36aace81bf521beccc0569c197ef4467d87aeb4d8cf"
+    },
+    {
+      "file": "review-sheet-record-light.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "aab1ee7169cf34bdb2622864f02d5fb4275ef05e24f5621daab10875aa0fd2bf"
+    },
+    {
+      "file": "review-sheet-settings-dark.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "3ff0ce589e31f4f78db07d115604b29da78cf9c2bf62e5859b6e96eb3fbe94f0"
+    },
+    {
+      "file": "review-sheet-settings-light.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "e3419cbb3e7acc451b3a36af8e1e8c24807ed60a2ccc9f19caaee81b68d85b7f"
+    },
+    {
+      "file": "review-tiab-dark.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "6edec077381801b508bcbe1ecc16e3406a717fdfe507f32ea52a2823a0423962"
+    },
+    {
+      "file": "review-tiab-light.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "4d3343f81fcf4fde2dd27281fbdf14ee7915494d66a996ed0ffb8e3fa6a58777"
+    },
+    {
+      "file": "review-tiab-reviewer-dark.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "439cbf6ced0b63acfdbe0413d799546726661b605019770c21097a7280bc613a"
+    },
+    {
+      "file": "review-tiab-reviewer-light.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "3d88ca7045339f047c69e5fa285d4fb55665f1bf6126a83f338eb38cae554b1f"
+    },
+    {
+      "file": "review-view-chase-dark.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "ff58750ecc79131096349816ebd940cc8a7cac1fc93499eb8b3c6a6edcf88e2c"
+    },
+    {
+      "file": "review-view-chase-light.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "a148be70aa2f47d185d3e9cd55c92c6d01d82982c3bba58e56d617106f50d403"
+    },
+    {
+      "file": "review-view-checklist-dark.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "a02960e9bdb343ded7d115387232d901c9865785c48c22cc674c45a851927f20"
+    },
+    {
+      "file": "review-view-checklist-light.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "5c96de45b19883741af17397c66094ac61537a0a2bc914000b4eef1f934f445f"
+    },
+    {
+      "file": "review-view-conduct-dark.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "a6f0731ac86ce3273c5fb5aa65029c0addcaed43ed6b55c5d28621827ef4c21d"
+    },
+    {
+      "file": "review-view-conduct-light.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "2fb586246084067a2f431dfe9c493f2c9dfbb4573fe993d21ee7370d85e539d2"
+    },
+    {
+      "file": "review-view-extract-tools-dark.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "fc0860bcd7107d6024db45e1c60033b43b4a82870478655a0afbfbfe4fd1e626"
+    },
+    {
+      "file": "review-view-extract-tools-light.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "85c4adb8c3e234aee7d623a2a1d758db6cfa46eb59e00b828d0d6bbe510740ab"
+    },
+    {
+      "file": "review-view-ft-reader-dark.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "7ff58973056e889e112aad7baf78d6319a792b02f218ba185471776beb2304e1"
+    },
+    {
+      "file": "review-view-ft-reader-light.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "3c14be944a1cc13d428db3ba93185645753735c494660b439e7659d588e14fa8"
+    },
+    {
+      "file": "review-view-outcomes-dark.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "e9612bef9361b03145924240b9f2aa66818cdba35dd8151d5556bbb2aeaae0a6"
+    },
+    {
+      "file": "review-view-outcomes-light.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "b31e9682ce59a34a634009eaa7f3aa7ca620cea5f2ca613d50bc41e1fdaa34c5"
+    },
+    {
+      "file": "review-view-reader-dark.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "d7e1f729e7dfd21b7cfe5af7e46435f2a161ae4c9dbea8c5f48ff4763fb1d9c3"
+    },
+    {
+      "file": "review-view-reader-light.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "9e1fb52fdf861c845b541f6d46f7e681d2111d30d52af1880c051747b6f865e9"
+    },
+    {
+      "file": "review-view-rob-assessors-dark.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "079c376369e9a0dfb1f4c24df453d8d6400aa37a65e0cdee159fcf4fc75be247"
+    },
+    {
+      "file": "review-view-rob-assessors-light.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "128ccffffcb759855aa8075c992b130aa1643b71e39e0ce5f781363b2eef7ea0"
+    },
+    {
+      "file": "review-view-search-report-dark.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "a216b6b63ed660f97b4dd9c4c32216878bec056679de666db9473f7da8f837a0"
+    },
+    {
+      "file": "review-view-search-report-light.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "f9341ae6303d47b81fdfe584d30a767b4623b5001f8f500f1329ad8f09a0a0d8"
+    },
+    {
+      "file": "review-view-setup-dark.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "985ac388173f6c8c9b8f11795de2aa8147cc36d894a986b6b62e9cf1872190a8"
+    },
+    {
+      "file": "review-view-setup-light.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "a64941cc43c449a02cdc6e1827423ca39e001e1d5f111502869c26038034f839"
+    },
+    {
+      "file": "review-view-sources-dark.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "d0f98ffce31fe6e82fcbb1d392fce44e4c652badb9dbfc6c4c7a656141ccb226"
+    },
+    {
+      "file": "review-view-sources-light.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "b53f92d35ccb5974e99424e0039a512e32f63c11bb117e40c9f619667cc488e1"
+    },
+    {
+      "file": "review-view-synthesis-dark.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "0c44e58530181aea94c756605e3d9e0d95ad0b245830ab88b97cd430e292a52b"
+    },
+    {
+      "file": "review-view-synthesis-light.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "72aa44ba92c8bd1015d8092029b67f2bdce37dcc87e9caf3f8f9c4ff7eb0a45b"
+    }
+  ]
+}
