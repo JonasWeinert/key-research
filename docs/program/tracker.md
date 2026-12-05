@@ -1186,7 +1186,7 @@ Open:
 - Audit item 11, the rest: specimens for the review screens and the launcher (the launcher is its own window, `main/launcher.ts`).
 - `app-settings` and the Settings › Plugins shots differ from the f85c22c3 baseline by K10's new Appearance row; recapture the baseline after K10.
 - Core plugins have no switch yet (Settings › Plugins shows them as always on); K7 decides when they can be switched off. (K7)
-- Database stylesheets: 469 `check:ui-standards --all` violations remain (db-ux). (db-ux)
+- ~~Database stylesheets: 469 `check:ui-standards --all` violations remain (db-ux).~~ Done in WP5a: 0 left in the database, literature and fill stylesheets (f93d0bcb, 799f8c85, 8514ac70, f4f93157). See "WP5a ui-standards".
 - ~~The browser extension's specimen (`extensions/key-browser/test/specimen.mjs`) times out waiting for "Connected to Key" at b3edcf02, so `specimen:baselines` cannot complete.~~ Fixed (47c88bea, c08b273b).
 
 ## Regression hardening (`wave/hardening`)
@@ -1722,3 +1722,16 @@ Un-parked 2026-12-04. Most of the plan was already on main; this branch checked 
 - Zotero two-way sync plugin, EndNote, .bib and the reference-manager plan (memory `reference-manager-sync-plan`).
 - Citation portability plan (memory `citation-portability-plan`): un-parked 2026-12-04, see "Citation portability" above.
 - Phone passkey (memory `phone-passkey-set-aside`).
+
+## WP5a ui-standards (`wave/wp5a-css`)
+
+`check:ui-standards --all` violations cleared, 448 in all; every value now uses a `--kx-*` token or sits on the 4px grid. No suppressions were added.
+
+- [x] Shell database CSS: formula-builder (68), property-tools (15), database-view (15), formula-display (10). f93d0bcb
+- [x] `plugins/org.key.databases/ui` (89). 799f8c85
+- [x] `plugins/org.key.literature/ui` (171). 8514ac70
+- [x] `plugins/org.key.fill/ui` (80). f4f93157
+
+How values were snapped: font sizes to the nearest `--kx-font-size-*` (half pixels and 14px down, 14px headings up to title3, 24px titles to title1); radii to the nearest `--kx-radius-*`, and capsules (radius half the height) to `--kx-radius-pill`; spacing 3→4, 5→4, 7→6, 9/10→8, 14→12, 18→16, 22→20, 34→32; heights 21→22, 39→40. The specimen baselines are not in the gate, so none were recaptured.
+
+Left in `--all` (other owners): `plugins/org.key.office/ui` 712, `plugins/org.key.pdf/ui` 472, and 3 in the shell (`note-editing.css` 16 and 26, `reference-library.css` 353).
