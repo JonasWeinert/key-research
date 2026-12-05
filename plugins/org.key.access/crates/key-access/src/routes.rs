@@ -1,5 +1,5 @@
 //! The ordered ways to open one article.
-use crate::{AccessOverride, Institution, PlatformRef, Route, RouteKind, Routes, Transport, auth, doi, proxy, registry::platform_for, urls::safe_url};
+use crate::{AccessOverride, Institution, PlatformRef, Route, RouteKind, Routes, Transport, auth, doi, proxy, registry::platform_for, urls::{https, safe_url}};
 
 fn direct(target: &str) -> Route {
     Route { kind: RouteKind::Direct, url: target.into(), label: "Direct publisher / repository link".into(), evidence: "No sign-in; access depends on the network you are on.".into(), login_url: None }
@@ -23,6 +23,7 @@ pub fn routes(transport: &dyn Transport, target_url: &str, institution: Option<&
         },
         None => given.to_string(),
     };
+    let target = https(&target);
     let target = target.as_str();
     let platform = platform_for(target);
     let mut out = Routes { target: target.into(), platform: platform.map(PlatformRef::from), pdf: transport.direct_pdf(target), ..Default::default() };

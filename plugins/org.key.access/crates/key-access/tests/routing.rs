@@ -513,3 +513,17 @@ fn pace_validation() {
     assert_eq!(pace(None, &PaceOverrides { default: Some((f64::INFINITY, 1.0)), ..Default::default() }), (2.0, 3.0));
     assert_eq!(pace(Some("elsevier"), &PaceOverrides { default: None, publishers: [("elsevier".to_string(), (f64::NAN, 1.0))].into() }), (5.0, 7.0));
 }
+
+#[test]
+fn an_old_http_landing_page_is_routed_over_https() {
+    // Older DOIs still point to http landing pages; a proxy given one serves it on its http
+    // host (a dotted name it has no certificate for), which browsers warn about.
+    let hop = "http://archpedi.jamanetwork.com/article.aspx?doi=10.1001/jamapediatrics.2013.2795";
+    let mock = Mock::new(200, handle(hop));
+    let r = routes(&mock, "https://doi.org/10.1001/jamapediatrics.2013.2795", Some(&lse()), None);
+    assert_eq!(r.target, "https://archpedi.jamanetwork.com/article.aspx?doi=10.1001/jamapediatrics.2013.2795");
+    assert!(r.routes.iter().all(|route| !route.url.contains("http://") && !route.url.contains("http%3A")), "{:?}", r.routes);
+    let saved = routes(&offline, "http://example.org/a?b=1", None, Some(&AccessOverride::Ezproxy { login_url: "https://lse.idm.oclc.org/login?url=".into() }));
+    assert_eq!(q(&saved.routes[0].url, "url"), "https://example.org/a?b=1");
+    assert_eq!(key_access::urls::https("http://example.org:8080/a"), "http://example.org:8080/a", "a site on its own port keeps it");
+}

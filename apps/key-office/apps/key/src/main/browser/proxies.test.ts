@@ -66,7 +66,8 @@ describe("library proxies", () => {
     expect(toProxy(p, "https://www.nature.com/articles/x")).toBe("https://lse.idm.oclc.org/login?qurl=https%3A%2F%2Fwww.nature.com%2Farticles%2Fx");
     expect(toProper(p, "https://www-nature-com.lse.idm.oclc.org/articles/x")).toBe("https://www.nature.com/articles/x");
     expect(toProper(p, "https://lse.idm.oclc.org/login?qurl=https%3A%2F%2Fwww.nature.com%2Farticles%2Fx")).toBe("https://www.nature.com/articles/x");
-    expect(toProxy(p, "https://www-nature-com.lse.idm.oclc.org/articles/x")).toBeUndefined();
+    expect(toProxy(p, "https://www-nature-com.lse.idm.oclc.org/articles/x")).toBeUndefined();    // An old http landing page goes over https, or the proxy serves it on its http host.
+    expect(toProxy(p, "http://archpedi.jamanetwork.com/article.aspx?doi=10.1001/x")).toBe("https://lse.idm.oclc.org/login?qurl=https%3A%2F%2Farchpedi.jamanetwork.com%2Farticle.aspx%3Fdoi%3D10.1001%2Fx");
   });
 
   it("handles OpenAthens and library link prefixes", () => {

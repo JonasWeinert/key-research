@@ -199,6 +199,9 @@ export function proxyName(scheme: string) {
 export function toProxy(proxy: LibraryProxy, url: string): string | undefined {
   const target = parse(url);
   if (!target || isProxied(proxy, url)) return undefined;
+  // Over https: an old http landing page sent through EZproxy comes back on the proxy's http
+  // host (a dotted name it holds no certificate for), which browsers warn about.
+  if (target.protocol === "http:" && !target.port) target.protocol = "https:";
   const scheme = proxy.scheme;
   if (scheme.includes("%u")) return scheme.replace(/%u/g, encodeURIComponent(target.toString())).replace(/%a/g, "");
   // A site on a port of its own cannot be named by its host alone.
