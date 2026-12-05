@@ -245,7 +245,9 @@ function SingleRecord(props: StageProps & { stage: Stage; filter: string; focus?
 
   const decide = useCallback(
     async (value: Choice, chosen = reasons, otherText = other) => {
-      if (!view || !current) return;
+      // While the next record loads the panel still shows the last one: a key pressed then
+      // would decide a record the person has not seen, with the last one's reasons.
+      if (!view || !current || view.meta.id !== current) return;
       if (value === "maybe" && !rule.maybe) return notify(`“Maybe” is off for ${STAGE_LABEL[stage].toLowerCase()} (Setup › Rules)`, "error");
       const asked = asks(rule, value);
       if (onChoice(asked, value, reasonsFor.length, chosen, otherText) === "pick") {
