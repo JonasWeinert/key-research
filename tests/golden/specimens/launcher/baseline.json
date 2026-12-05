@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "revision": "46c19e2cb5398a61f051f5ffe0fa0ad3ed389ab3",
+  "capturedAt": "2026-12-05T06:45:02.516Z",
+  "shots": [
+    {
+      "file": "launcher-dark.png",
+      "width": 860,
+      "height": 540,
+      "sha256": "19c544ec8018c8743a391ebde5b8c8a87fc7c2a77d485f2bcc66aa28cbca0c78"
+    },
+    {
+      "file": "launcher-light.png",
+      "width": 860,
+      "height": 540,
+      "sha256": "ba1e39b462a967bef2fdadb7a342fd232e71a1daee5e7eedd88a9e241037eed2"
+    },
+    {
+      "file": "launcher-welcome-dark.png",
+      "width": 860,
+      "height": 540,
+      "sha256": "da437633180dc040894c587ec54d5caf6fc9a34fdd3534168772d54cf62de1fe"
+    },
+    {
+      "file": "launcher-welcome-light.png",
+      "width": 860,
+      "height": 540,
+      "sha256": "8242fcefe33ea5e15a1e9d31b63a685895dff2af88d215fc35266fb3b9430396"
+    }
+  ]
+}
