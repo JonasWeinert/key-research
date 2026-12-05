@@ -228,6 +228,9 @@ export function createActionSpecimenHost(options: { sources?: Source[]; counts?:
       if (name === "ui.overlay.close" || name === "ui.pane.setTitle" || name === "ui.pane.state" || name === "ui.pane.saved") return null as T;
       // No passages wait for a source's note in the specimen.
       if (name === "ui.note.takeAppends") return { appends: [] } as T;
+      // One plugin's queryable field (a hidden library column, a row in the inspector).
+      if (name === "plugin.data.columns") return [{ key: "org.example.replications#state", plugin: "org.example.replications", field: "state", label: "Replication", type: "select", options: ["replicated", "failed", "pending"] }] as T;
+      if (name === "plugin.data.columnValues") return Object.fromEntries((params.ids as string[]).map((id) => [id, { "org.example.replications#state": "replicated" }])) as T;
       if (!commands[name] || params.workspaceId !== specimenWorkspace) {
         unexpected.push(`action:${name}`); throw Error(`Unmocked specimen action: ${name}`);
       }

@@ -208,12 +208,12 @@ export function PluginFieldsSection({ workspaceId, sourceId }: { workspaceId: st
     }
   };
   return (
-    <section className="kx-inspector-section kx-plugin-fields">
+    <section className="kx-inspector-section kx-inspector-facts kx-plugin-fields">
       {byPlugin.map(([plugin, fields]) => (
         <div key={plugin} className="kx-plugin-fields-group">
           <h4>{pluginName(plugin)}</h4>
           {fields.map((c) => (
-            <FieldRow key={c.key} label={c.label}>
+            <FieldRow key={c.key} label={<span title={c.label}>{c.label}</span>}>
               {c.editable ? (
                 <PluginFieldControl column={c} value={values[c.key]} onCommit={(v) => void commit(c, v)} />
               ) : (
