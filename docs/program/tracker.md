@@ -1518,6 +1518,81 @@ Tests:
 - org.key.zotero `sync-resting.test.ts` and `disable.test.tsx`.
 - The app typecheck and `node --check` on the suite.
 
+### Fixes on `wave/perf50-vectors`, 2026-12-05
+
+The full 50k run failed `index.vectorsDoneMs`: 3,772,534 against a budget of 3,000,000. The text pass took 1067 s. The vector lane then built 245,349 vectors at 92.3/s.
+
+Where the time goes (M2 Max, Metal, EmbeddingGemma 2 Q8_0):
+
+- The GPU sets the ceiling. `llama-bench` prompt processing reaches about 12,000 tokens/s (pp512 12.7k, pp128 8.1k, pp2048 9.5k, pp4096 5.7k). The server alone reaches the same rate: GPU utilisation is 96% while a request runs.
+- Suite passages average 76–107 tokens each, including the `title: … | text: …` prefix. The ceiling is therefore about 115–150 vectors/s, depending on the mix.
+- At 50k the old lane ran at roughly 85% of the ceiling. 150/s is not reachable at the 50k mix with this model on this GPU.
+- None of the following is a bottleneck:
+  - Tokenisation.
+  - JSON parsing.
+  - The lane's read query: an index search on `chunks_unembedded`, `id > ?`.
+  - `ubatch` above about 900 tokens (tried 1024, 2048, 4096 and 8192).
+  - Flash attention: off is slower in the server.
+- What the old lane lost:
+  - The bulk server was busy only 77% of the lane's time (bulk-server.log, 10k run). Each 64-passage batch was read, sent, embedded, parsed and written one after the other, so the GPU waited for Key between batches.
+  - 8 slots of short passages filled a GPU job to only 600–900 tokens.
+  - llama.cpp's default CPU threads (one per core, spinning between GPU jobs) used 3–4 times the CPU. Clamped to utility QoS on a busy Mac, they starved each other. At load average 55 the old server ran at 22.9 vectors/s, against 90.1 for the new one (real 10k passages, server only).
+
+What changed:
+
+- The vector lane keeps two requests in flight (`LANE_DEPTH`).
+  - Each request reads its own next 64 passages from past the last one taken (`Store::chunks_without_vectors_after`, on a reader), so no passage is read twice.
+  - The lane thread stores vectors 512 at a time, off the request path.
+  - The gate is unchanged: every request waits for `bulk_turn` (the person reading, user actions). The lane stops when text arrives (`is_busy`), on pause or hold, or when an opened document is ready to embed (that document goes first).
+  - Requests already in flight finish (at most about 0.6 s). A failed write is now logged.
+  - Commits 6791986f, 423f4f52.
+- The bulk server changed (commit f637af86):
+  - It runs 16 slots, each with one physical batch of context. Its total context is the same as before.
+  - Two CPU threads sleep while the GPU works (`--threads 2 --threads-batch 2 --poll 0`).
+  - It keeps nice 10 and the utility clamp. The shared search server is unchanged.
+
+Measurements on real passages from the kept 10k library (the first 3000, 103 tokens on average, server only, two requests in flight):
+
+| Config | Vectors/s | llama-server CPU (s) | RSS (MiB) |
+| --- | --- | --- | --- |
+| Old (8 slots, default threads, one request) | 100.7 | 34.5 | 503 |
+| 8 slots, 2 threads, `--poll 0`, two requests | 109.3 | 12.3 | 504 |
+| 16 slots, 2 threads, `--poll 0`, two requests (new) | 116.7–118.4 | 8.1–9.1 | 553–556 |
+| Old, at load average 55 | 22.9 | 22.6 | 496 |
+| 8 slots, 2 threads, `--poll 0`, two requests, at load average 55 | 90.1 | 11.3 | 500 |
+
+- Busy share of the bulk server during the lane: 77% before, 98% after (lane probe, gaps p90 39 ms).
+- Combining the server gain with the busy share, the lane runs about 1.4–1.5 times faster on a quiet GPU: about 130–140/s at the 50k mix, against 92.3. At the 50k mix that puts `vectorsDoneMs` at about 2.85–2.95 million, under the 3,000,000 budget but with little margin. This is an estimate: no 50k run was done on this branch. The lead runs one combined 50k run after the perf50 merges.
+- Other embedding runs shared the GPU during every lane measurement here:
+  - A long `probe.cjs` on the main build.
+  - `wave/perf50-pdfhelper`'s 50k run.
+- Under that contention:
+  - The 10k quick run (`--only indexing`) gave `index.vectorsPerSec` 74.4 and `index.vectorsDoneMs` 308,158. The baseline (main hosts, lighter contention) gave 76.3 and 303,373. All budgets passed.
+  - llama-server CPU fell from 69.7% to 19.3%.
+  - `index.avgCpuPct` fell from 120.5 to 74.
+  - `index.ui.searchP95Ms` was 233, against 235 before. `maxFrameGapMs` was 14, against 15.
+  - The lane probe (`lane_bench`, 18,801 passages) gave 60.3/s, with the person's queries at p50 111 ms, p95 156 ms and max 204 ms, none past the 400 ms timeout.
+- Memory: the bulk server's RSS went from 503 to 553–557 MiB.
+
+Not done, and why:
+
+- 150 vectors/s at the 50k mix needs about 16,000 tokens/s, past the model's GPU ceiling on this Mac.
+- Other ways to get there:
+  - A smaller or differently quantised model. An F16 copy was slower: 13.9k against 15.8k tokens/s with flash attention off.
+  - Embedding during the text pass, when the GPU is idle. That reverses c8c0da36's "text first" rule, which this item kept.
+  - Skipping repeated passages. Only 5% repeat with their title (17,808 distinct of 18,801 at 10k).
+- Each of these is a product decision for the user or lead.
+- Found, not fixed (the suite, not the app): a search server the suite's host started was left running as an orphan (parent pid 1) after the run. The suite kills the host's process tree, so the watchdog shell dies without its trap.
+
+Tests:
+
+- key-store `note_passages_keep_unchanged_vectors_and_show_in_search` (with the new cursor read).
+- key-index (31).
+- key-embed unit tests, plus `model.rs` with the real model, including the new `the_bulk_server_matches_the_shared_server_with_requests_in_flight`: bulk vectors match the shared server's with two requests in flight, and a 3,000-token passage still gets its vector.
+- Probes:
+  - Server only: scratchpad `probe.py`.
+  - Lane: `cargo run --release --example lane_bench -- <workspace>/.key`.
+
 ## Decisions on record
 
 - 2026-12-04: every action is exposed to API/MCP/CLI by default; plugins may opt out per action; first-party plugins expose everything; sealed or permission-changing actions ask the person.
