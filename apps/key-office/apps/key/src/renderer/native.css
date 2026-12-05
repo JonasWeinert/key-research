@@ -115,6 +115,10 @@
   --kx-kind-preprint: #5b6bd6;
   --kx-kind-dataset: #1f9568;
   --kx-kind-video: #c2407e;
+  /* A video's picture: letterboxed on black like a player, its length on a dark badge (all themes). */
+  --kx-video-backdrop: #000;
+  --kx-video-badge: rgb(0 0 0 / 0.72);
+  --kx-video-badge-text: #fff;
   --kx-kind-note: #77777d;
   --kx-kind-report: #4f7ea8;
   --kx-kind-ink: #ffffff;
@@ -275,6 +279,10 @@
   --kx-kind-preprint: #8e9bff;
   --kx-kind-dataset: #4fd49f;
   --kx-kind-video: #ff7ab5;
+  /* A video's picture (all themes). */
+  --kx-video-backdrop: #000;
+  --kx-video-badge: rgb(0 0 0 / 0.72);
+  --kx-video-badge-text: #fff;
   --kx-kind-note: #a1a1a8;
   --kx-kind-report: #86b2d8;
   --kx-kind-ink: #111114;
@@ -434,6 +442,10 @@
     --kx-kind-preprint: #8e9bff;
     --kx-kind-dataset: #4fd49f;
     --kx-kind-video: #ff7ab5;
+    /* A video's picture: letterboxed on black like a player, its length on a dark badge (all themes). */
+    --kx-video-backdrop: #000;
+    --kx-video-badge: rgb(0 0 0 / 0.72);
+    --kx-video-badge-text: #fff;
     --kx-kind-note: #a1a1a8;
     --kx-kind-report: #86b2d8;
     --kx-kind-ink: #111114;

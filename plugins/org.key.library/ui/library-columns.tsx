@@ -13,7 +13,8 @@ import type { Invoke, ZoteroSyncStatus } from "../../../apps/key-office/apps/key
 import type { ReadingUi } from "../../org.key.reading/ui/api";
 import { useSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
 import type { FillUi } from "../../org.key.fill/ui/api";
-import { useThumbnail } from "../../../apps/key-office/apps/key/src/renderer/thumbnails";
+import { durationLabel, sourceDuration, useSourceThumbnail } from "../../../apps/key-office/apps/key/src/renderer/thumbnails";
+import { RowPicture } from "./row-picture";
 
 /** A source's reading status as the library stores it (`readState`; none is unread), shown as
  *  text; the reading list (org.key.reading) makes it a control while it is on. */
@@ -90,6 +91,7 @@ export function useSourceColumns({
         render: (s) => (
           <span className="kx-cell-title">
             <SourceIcon source={s} size={12} className="kx-row-kind kx-row-kind-small" typeIconName={KIND_ICON[s.kind]} />
+            <RowPicture source={s} />
             <span>{s.title || "Untitled"}</span>
             {zotero && isZoteroSource(s) && <ZoteroMark status={zotero} what="Item" size={10} className="kx-cell-zotero" />}
           </span>
@@ -256,7 +258,8 @@ const coverTone = (id: string) => [...id].reduce((sum, c) => sum + c.charCodeAt(
 
 /** A grid card: the file's first page where Quick Look has one, otherwise a typeset cover. */
 export function SourceCard({ source }: { source: Source }) {
-  const thumbnail = useThumbnail(source.filePath && source.kind !== "web" ? source.filePath : undefined, 360);
+  const thumbnail = useSourceThumbnail(source, 360);
+  const duration = sourceDuration(source);
   const meta = [shortCreators(source.creators), source.year].filter(Boolean).join(" · ");
   return (
     <>
@@ -264,7 +267,8 @@ export function SourceCard({ source }: { source: Source }) {
         <span className="kx-cover-kind">{source.kind === "reference" ? itemTypeLabel(source.itemType) : source.kind === "pdf" ? "PDF" : source.kind[0].toUpperCase() + source.kind.slice(1)}</span>
         <span className="kx-cover-title">{source.title || "Untitled"}</span>
         {!!source.pageCount && <span className="kx-cover-pages">{source.pageCount} pp.</span>}
-        {thumbnail && <img className="kx-cover-thumb" src={thumbnail} alt="" draggable={false} />}
+        {thumbnail && <img className="kx-cover-thumb" data-video={source.kind === "video" || undefined} src={thumbnail} alt="" draggable={false} />}
+        {duration !== undefined && <span className="kx-cover-duration">{durationLabel(duration)}</span>}
       </span>
       <strong title={source.title}>{source.title || "Untitled"}</strong>
       <span>{meta || "No details yet"}</span>

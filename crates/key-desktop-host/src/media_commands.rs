@@ -28,6 +28,36 @@ fn html_arg(args: &Value) -> Result<String> {
     }
     String::from_utf8(bytes).map_err(|e| e.to_string())
 }
+/// The video's picture: saved already, else fetched (from the page's metadata when `page`)
+/// and saved. A fetch that fails is recorded, so it is tried again only after a day.
+fn thumbnail(
+    store: &Store,
+    id: &str,
+    fetch: &impl Fn(&str) -> Result<key_store::media::web_import::Resource>,
+    page: bool,
+) -> Result<Option<std::path::PathBuf>> {
+    use key_store::media::thumbnail::Need;
+    let image = match store.media_thumbnail_need(id, false)? {
+        Need::Saved(path) => return Ok(Some(path)),
+        Need::Nothing => return Ok(None),
+        Need::Image(url) => Some(url),
+        Need::Page(url) if page => fetch(&url)
+            .ok()
+            .filter(|r| r.mime.starts_with("text/html"))
+            .and_then(|r| String::from_utf8(r.bytes).ok())
+            .and_then(|html| key_store::web_meta::extract(&html, &url).ok())
+            .and_then(|x| x.candidate.properties.get("mediaMetadata")?.get("thumbnailUrl")?.as_str().map(String::from)),
+        Need::Page(_) => None,
+    };
+    let saved = image.and_then(|url| {
+        let resource = fetch(&url).ok().filter(|r| r.mime.starts_with("image/"))?;
+        store.save_media_thumbnail(id, &resource.bytes, &url).ok()
+    });
+    if saved.is_none() {
+        store.media_thumbnail_failed(id)?;
+    }
+    Ok(saved)
+}
 #[cfg(test)]
 pub fn dispatch(store: &Store, command: &str, args: &Value) -> Option<Result<Value>> {
     dispatch_with_fetch(store, command, args, &|_| {
@@ -82,6 +112,8 @@ pub fn dispatch_with_fetch(
                         }
                     }
                 }
+                // Its picture, for the library; a failure is retried when it is next shown.
+                let _ = thumbnail(store, &source.id, fetch, false);
                 store.source(&source.id)?.ok_or("Video disappeared")?
             } else {
                 key_store::media::import::public_url(&url)?;
@@ -107,6 +139,12 @@ pub fn dispatch_with_fetch(
                 store.set_membership(&collection, std::slice::from_ref(&source.id), true)?;
             }
             Ok(json!(store.source(&source.id)?))
+        })(),
+        // A hosted video's saved picture, fetched now if it has none yet: {path}, or null.
+        "store_video_thumbnail" => (|| {
+            let id: String = field(args, "id")?;
+            let path = thumbnail(store, &id, fetch, true)?;
+            Ok(path.map_or(Value::Null, |p| json!({"path": p.to_string_lossy()})))
         })(),
         "store_web_clip_import" => (|| {
             let url: String = field(args, "url")?;
@@ -197,6 +235,37 @@ mod tests {
         assert_eq!(source["year"], 2024);
         assert_eq!(source["containerTitle"], "Journal of Fixtures");
         assert!(std::path::Path::new(source["filePath"].as_str().unwrap()).is_file());
+    }
+    #[test]
+    fn saves_a_video_picture_on_import_and_when_asked() {
+        use key_store::media::web_import::Resource;
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path().join("store")).unwrap();
+        let jpeg = b"\xff\xd8\xff\xe0fixture".to_vec();
+        let fetched = std::cell::RefCell::new(Vec::<String>::new());
+        let fetch = |url: &str| {
+            fetched.borrow_mut().push(url.into());
+            match url {
+                "https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg" | "https://i.vimeocdn.com/t.jpg" => Ok(Resource { url: url.into(), mime: "image/jpeg".into(), bytes: jpeg.clone() }),
+                "https://vimeo.com/123" => Ok(Resource { url: url.into(), mime: "text/html".into(), bytes: b"<meta property=og:type content=video.other><meta property=og:image content=https://i.vimeocdn.com/t.jpg>".to_vec() }),
+                _ => Err("offline".into()),
+            }
+        };
+        let none = |_: &str| Err("off".into());
+        let video = dispatch_with_fetch(&store, "store_source_import_url", &json!({"url":"https://youtu.be/abcdefghijk"}), &fetch, &none).unwrap().unwrap();
+        assert_eq!(video["properties"]["mediaThumbnail"]["mime"], "image/jpeg");
+        let got = dispatch_with_fetch(&store, "store_video_thumbnail", &json!({"id":video["id"]}), &fetch, &none).unwrap().unwrap();
+        assert_eq!(std::fs::read(got["path"].as_str().unwrap()).unwrap(), jpeg);
+        // An older Vimeo source without a picture takes the page's preview image when asked.
+        let old = store.import_media_video_url("https://vimeo.com/123", "Old", json!({})).unwrap();
+        let got = dispatch_with_fetch(&store, "store_video_thumbnail", &json!({"id":old.id}), &fetch, &none).unwrap().unwrap();
+        assert!(got["path"].as_str().unwrap().ends_with(".jpg"));
+        // Offline: recorded, and not asked again the same day.
+        let gone = store.import_media_video_url("https://vimeo.com/999", "Gone", json!({})).unwrap();
+        assert!(dispatch_with_fetch(&store, "store_video_thumbnail", &json!({"id":gone.id}), &fetch, &none).unwrap().unwrap().is_null());
+        let before = fetched.borrow().len();
+        assert!(dispatch_with_fetch(&store, "store_video_thumbnail", &json!({"id":gone.id}), &fetch, &none).unwrap().unwrap().is_null());
+        assert_eq!(fetched.borrow().len(), before);
     }
     #[test]
     fn imports_addresses_through_dispatch() {

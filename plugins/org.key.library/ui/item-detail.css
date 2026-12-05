@@ -73,6 +73,14 @@
   box-shadow: none;
   animation: kx-detail-shimmer 1.2s ease-in-out infinite alternate;
 }
+/* A video's picture: 16:9 on black, its length under it. */
+.kx-detail-page[data-video] img,
+.kx-detail-page[data-video] .kx-detail-page-blank {
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  object-position: center;
+  background: var(--kx-video-backdrop);
+}
 .kx-detail-page img {
   animation: kx-detail-fade 160ms var(--kx-ease);
 }

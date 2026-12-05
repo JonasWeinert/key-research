@@ -308,6 +308,35 @@
   object-position: top;
   background: var(--kx-bg-raised);
 }
+/* A video's picture: the frame's middle, letterboxed on black like a player. */
+.kx-cover-thumb[data-video] {
+  object-position: center;
+  background: var(--kx-video-backdrop);
+}
+.kx-cover-duration {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  z-index: 1;
+  padding: 1px 5px;
+  border-radius: var(--kx-radius-xs);
+  background: var(--kx-video-badge);
+  color: var(--kx-video-badge-text);
+  font: 500 var(--kx-font-size-mini)/1.4 var(--kx-font);
+  font-variant-numeric: tabular-nums;
+}
+/* A video's picture in a list row, between its kind icon and its title. */
+.kx-row-picture {
+  flex: none;
+  width: 32px;
+  height: 18px;
+  margin-right: 2px;
+  border-radius: 3px;
+  object-fit: cover;
+  background: var(--kx-video-backdrop);
+  box-shadow: 0 0 0 0.5px var(--kx-separator);
+  vertical-align: middle;
+}
 
 /* ── Menus ─────────────────────────────────────────────── */
 .kx-context-menu {

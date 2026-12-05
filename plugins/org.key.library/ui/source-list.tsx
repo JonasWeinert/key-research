@@ -10,6 +10,7 @@ import { useRetryingLookup } from "@key-reader/pdfjs/use-retrying-lookup";
 import { CreatorLink, TagLink, VenueLink } from "./entity-ui";
 import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { SourceIcon } from "../../../apps/key-office/apps/key/src/renderer/source-icon";
+import { RowPicture } from "./row-picture";
 import { openItemAt } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
 import { setItemDrag } from "./item-links";
 import { itemAttrs } from "../../../apps/key-office/apps/key/src/renderer/item-ui";
@@ -195,7 +196,10 @@ export function SourceListItem({
       >
         <Icon name="chevronRight" size={10} />
         {source && (
-          <SourceIcon source={source} size={13} className="kx-source-item-kind" typeIconName={KIND_ICON[source.kind]} />
+          <>
+            <SourceIcon source={source} size={13} className="kx-source-item-kind" typeIconName={KIND_ICON[source.kind]} />
+            <RowPicture source={source} />
+          </>
         )}
         <span className="kx-work-text">
           {awaiting ? (

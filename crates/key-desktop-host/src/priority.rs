@@ -64,7 +64,7 @@ const FOREGROUND: &[&str] = &[];
 
 /// Network or long work: never interactive, and bounded in flight by the bridge.
 const SLOW_PREFIXES: &[&str] = &[
-    "web_clip_", "store_source_import_url", "store_web_clip_import", "store_web_meta_", "store_model_download", "store_model_import", "web_search", "web_lookup", "web_find_pdf",
+    "web_clip_", "store_source_import_url", "store_video_thumbnail", "store_web_clip_import", "store_web_meta_", "store_model_download", "store_model_import", "web_search", "web_lookup", "web_find_pdf",
     "web_add_identifiers", "web_merge", "workspace_scan_linked_folder", "store_web_page_find", "store_web_references_detect", "scholarly_", "semantic_library", "begin_pdfjs_companion",
     "disposable_", "library_import_file", "store_import_files", "benchmark_", "web_read_page", "store_structure_hint", "web_landing_page", "store_full_text_add", "store_full_text_primary",
     "store_full_text_capture",

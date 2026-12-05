@@ -13,7 +13,7 @@ import { ItemBody, ItemHeader, useItemInfo } from "../../../apps/key-office/apps
 import { shellContext, type ItemInfo } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
 import { creatorName, itemTypeLabel, type Invoke, type Source } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 import type { ItemLink } from "../../../apps/key-office/apps/key/src/renderer/item-link";
-import { useThumbnail } from "../../../apps/key-office/apps/key/src/renderer/thumbnails";
+import { durationLabel, sourceDuration, useSourceThumbnail, useThumbnail } from "../../../apps/key-office/apps/key/src/renderer/thumbnails";
 import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import "./item-detail.css";
 
@@ -49,7 +49,11 @@ export function ItemDetail({ item, info: given, size = "pane", actions, children
   const read = useItemInfo(given ? undefined : invoke, workspaceId, given ? undefined : item);
   const info = given ?? read;
   const path = previewPath(info);
-  const thumb = useThumbnail(path, size === "look" ? 720 : 360);
+  const fileThumb = useThumbnail(path, size === "look" ? 720 : 360);
+  // A hosted video: its saved picture.
+  const video = info?.exists && !info.highlight && info.item.kind === "source" && info.source?.kind === "video" ? info.source : undefined;
+  const picture = useSourceThumbnail(video && !path ? video : undefined, size === "look" ? 720 : 360);
+  const thumb = fileThumb ?? picture;
   if (!info || !invoke || !workspaceId)
     return (
       <div className="kx-detail" data-size={size} aria-busy="true">
@@ -64,10 +68,12 @@ export function ItemDetail({ item, info: given, size = "pane", actions, children
     );
   const source = !info.highlight && info.item.kind === "source" ? info.source : undefined;
   // A source or file: its first page beside what is known of it.
-  const media = path ? (
-    <figure className="kx-detail-page" data-loaded={!!thumb || undefined}>
+  const duration = source && sourceDuration(source);
+  const media = path || picture ? (
+    <figure className="kx-detail-page" data-loaded={!!thumb || undefined} data-video={source?.kind === "video" || undefined}>
       {thumb ? <img src={thumb} alt="" draggable={false} /> : <span className="kx-detail-page-blank" aria-hidden />}
       {!!source?.pageCount && <figcaption>{source.pageCount} pages</figcaption>}
+      {duration !== undefined && <figcaption>{durationLabel(duration)}</figcaption>}
     </figure>
   ) : null;
   return (

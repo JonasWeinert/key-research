@@ -16,6 +16,7 @@ import { useStatusItems } from "../../../apps/key-office/apps/key/src/renderer/s
 import { ModelDownloadCard } from "../../../apps/key-office/apps/key/src/renderer/model-progress";
 import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { SourceIcon } from "../../../apps/key-office/apps/key/src/renderer/source-icon";
+import { RowPicture } from "./row-picture";
 import {
   KIND_ICON,
   KIND_LABEL,
@@ -1282,7 +1283,7 @@ export function SourceRow({
       draggable
       onDragStart={onDragStart}
       {...itemAttrs({ kind: "source", id: source.id, title: source.title || "Untitled" })}
-      leading={<SourceIcon source={source} size={15} typeIconName={KIND_ICON[source.kind]} />}
+      leading={<><SourceIcon source={source} size={15} typeIconName={KIND_ICON[source.kind]} /><RowPicture source={source} /></>}
       detail={
         <>
           {progress && <b className="kx-row-stage">{progress.label}</b>}
@@ -1511,6 +1512,7 @@ const SearchHitRow = memo(function SearchHitRow({
             }}
           >
             <SourceIcon source={source} size={15} typeIconName={KIND_ICON[source.kind]} />
+            <RowPicture source={source} />
             <div className="kx-hit-body">
               <strong className="kx-hit-title">
                 <Highlight text={source.title || "Untitled"} pattern={pattern} />

@@ -2,6 +2,7 @@
 pub mod anchors;
 pub mod captions;
 pub mod import;
+pub mod thumbnail;
 pub mod web_import;
 
 use crate::{Result, Store, e, now_ms};

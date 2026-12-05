@@ -5,7 +5,8 @@
 // serves a site icon from the app's shared, content-addressed icon store (KEY_ICON_DIR); its
 // files never change, so the renderer may cache them for good. Embedded players get what they
 // need to load, and links they open go to the user's browser. `key-media://theme-fonts/<id>`
-// serves a plugin theme's font file (main/themes.ts).
+// serves a plugin theme's font file (main/themes.ts). `key-media://<workspace>/thumb/<id>` serves a
+// hosted video's saved picture, which the host fetches the first time it is asked for.
 import { net, protocol, session } from "electron";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -43,9 +44,19 @@ export function serveNoteMedia(registry: Registry, themeFont?: (id: string) => {
       if (!source || !["image", "video", "audio"].includes(source.kind || "") || !source.filePath) return notFound();
       return net.fetch(pathToFileURL(source.filePath).toString(), { headers: request.headers }).catch(notFound);
     }
+    if (parts.length === 2 && parts[0] === "thumb") {
+      const found = await registry.invoke<{ path?: string } | null>("store_video_thumbnail", { id: parts[1] }, workspace.id).catch(() => null);
+      if (!found?.path) return notFound();
+      const response = await net.fetch(pathToFileURL(found.path).toString()).catch(() => null);
+      if (!response?.ok) return notFound();
+      const type = THUMB_TYPES[found.path.split(".").pop() || ""];
+      return type ? new Response(response.body, { headers: { "content-type": type, "cache-control": "private, max-age=86400" } }) : notFound();
+    }
     return notFound();
   });
 }
+
+const THUMB_TYPES: Record<string, string> = { jpg: "image/jpeg", png: "image/png", gif: "image/gif", webp: "image/webp", avif: "image/avif", bmp: "image/bmp", tiff: "image/tiff", heic: "image/heic" };
 
 async function serveThemeFont(font: { path: string; type: string } | undefined) {
   if (!font) return notFound();
