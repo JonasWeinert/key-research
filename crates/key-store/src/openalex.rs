@@ -333,13 +333,15 @@ impl Store {
 
     /// How many sources wait for a lookup, for the status line.
     pub fn enrichment_queue(&self, auto: bool) -> Result<i64> {
-        self.read()?
-            .query_row(
-                "SELECT count(*) FROM sources WHERE trashed_at IS NULL AND (enrich_status = 'requested' OR (?1 AND enrich_status = 'pending'))",
-                [auto],
-                |r| r.get(0),
-            )
-            .map_err(e)
+        self.unchanged.get(if auto { "enrichment_queue:auto" } else { "enrichment_queue" }, || {
+            self.read()?
+                .query_row(
+                    "SELECT count(*) FROM sources WHERE trashed_at IS NULL AND (enrich_status = 'requested' OR (?1 AND enrich_status = 'pending'))",
+                    [auto],
+                    |r| r.get(0),
+                )
+                .map_err(e)
+        })
     }
 
     /// The library source for an OpenAlex work, by its id or DOI.
