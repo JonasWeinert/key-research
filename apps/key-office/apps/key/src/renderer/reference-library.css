@@ -351,7 +351,7 @@
   white-space: nowrap;
 }
 .kx-tag-popover > div > button small {
-  color: var(--kx-text-3);
+  color: var(--kx-text-2);
   font-variant-numeric: tabular-nums;
 }
 .kx-tag-popover > div > button:hover,
