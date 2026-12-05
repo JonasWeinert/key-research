@@ -9,6 +9,27 @@
   -webkit-font-smoothing: antialiased;
 }
 :where(.key-pdf-window, .key-pdf-reader, .key-pdf-error, .key-pdf-loading) {
+  /* Reader chrome colours that had no token yet (values unchanged); result marks are page content. */
+  --rd-tip-bg: #20221f;
+  --rd-paired-mark: #8d72e8;
+  --rd-pdf-glyph: #d04444;
+  --rd-error-text: #b33d35;
+  --rd-hud-bg: rgba(37,39,36,.9);
+  --rd-hud-shadow: rgba(0,0,0,.18);
+  --rd-comment-quote-bg: rgba(31,99,237,.07);
+  --rd-comment-quote-line: #ddd;
+  --rd-danger-text: #b42318;
+  --rd-floating-bg: rgb(var(--key-floating) / 96%);
+  --rd-popover-bg: #252724;
+  --rd-popover-shadow: rgba(0,0,0,.24);
+  --rd-result-mark-bg: rgb(255 193 56 / 30%);
+  --rd-result-mark-line: rgb(197 121 0 / 75%);
+  --rd-nav-border: #d8d8d8;
+  --rd-nav-bg: #fff;
+  --rd-nav-text: #222;
+  --rd-nav-shadow: #0002;
+  --rd-control-border: #ccc;
+  --rd-label-text: #686868;
   --chrome: rgba(255, 255, 255, 0.92);
   --paper: #fff;
   --canvas: #e6e8ea;
@@ -461,7 +482,7 @@
 .brand { height: 38px; display: flex; align-items: center; gap: 8px; padding-bottom: 8px; font-weight: 650; font-size: var(--kx-font-size-body, 13px); }
 .brand-mark {
   display: grid; place-items: center; width: 24px; height: 24px; border-radius: var(--kx-radius-md, 8px);
-  background: #20221f; color: white; font-family: Georgia, serif; font-size: var(--kx-font-size-title3, 15px);
+  background: var(--rd-tip-bg); color: white; font-family: Georgia, serif; font-size: var(--kx-font-size-title3, 15px);
 }
 .experiment-badge { color: var(--muted); font-size: var(--kx-font-size-mini, 10px); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
 .tab-rail { display: flex; align-items: flex-end; min-width: 0; flex: 1; overflow-x: auto; gap: 2px; }
@@ -475,8 +496,8 @@
   color: #20221f; background: var(--canvas); border-color: var(--line); border-bottom-color: var(--canvas);
   box-shadow: 0 -4px 16px rgba(0,0,0,.03);
 }
-.affine-tab.paired::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 3px; height: 2px; border-radius: var(--kx-radius-hair, 2px); background: #8d72e8; }
-.pdf-glyph { font-size: var(--kx-font-size-mini, 10px); font-weight: 800; color: #d04444; border: 1px solid currentColor; border-radius: var(--kx-radius-xs, 4px); padding: 2px; }
+.affine-tab.paired::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 3px; height: 2px; border-radius: var(--kx-radius-hair, 2px); background: var(--rd-paired-mark); }
+.pdf-glyph { font-size: var(--kx-font-size-mini, 10px); font-weight: 800; color: var(--rd-pdf-glyph); border: 1px solid currentColor; border-radius: var(--kx-radius-xs, 4px); padding: 2px; }
 .tab-title { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: left; font-size: var(--kx-font-size-small, 12px); }
 .tab-close { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; opacity: .45; }
 .tab-close:hover { opacity: 1; background: rgba(0,0,0,.08); }
@@ -3099,7 +3120,7 @@
   font-family: var(--kx-font-mono);
   font-size: .92em;
 }
-.pdfjs-comment-error { margin: -4px 0 0; color: #b33d35; font-size: var(--kx-font-size-small, 12px); }
+.pdfjs-comment-error { margin: -4px 0 0; color: var(--rd-error-text); font-size: var(--kx-font-size-small, 12px); }
 .pdfjs-comment-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .pdfjs-comment-actions button {
   padding: 8px 8px;
@@ -3159,8 +3180,8 @@
 .pane-body { flex: 1; min-height: 0; display: flex; position: relative; }
 .benchmark-status {
   position: absolute; z-index: 90; top: 10px; left: 50%; transform: translateX(-50%);
-  padding: 8px 12px; border-radius: var(--kx-radius-md, 8px); background: rgba(37,39,36,.9); color: white;
-  font-size: var(--kx-font-size-caption, 11px); box-shadow: 0 6px 22px rgba(0,0,0,.18); pointer-events: none;
+  padding: 8px 12px; border-radius: var(--kx-radius-md, 8px); background: var(--rd-hud-bg); color: white;
+  font-size: var(--kx-font-size-caption, 11px); box-shadow: 0 6px 22px var(--rd-hud-shadow); pointer-events: none;
 }
 .viewer-host { flex: 1; min-width: 0; position: relative; overflow: hidden; }
 .pdf-viewport { width: 100%; height: 100%; background: var(--canvas); }
@@ -3192,20 +3213,20 @@
 .result mark { color: inherit; background: #ffe26d; }
 .analysis-summary {
   display: flex; flex-direction: column; gap: 4px; margin: 2px 2px 8px; padding: 12px;
-  border-radius: var(--kx-radius-md, 8px); background: rgba(31,99,237,.07); font-size: var(--kx-font-size-caption, 11px); color: var(--muted);
+  border-radius: var(--kx-radius-md, 8px); background: var(--rd-comment-quote-bg); font-size: var(--kx-font-size-caption, 11px); color: var(--muted);
 }
 .analysis-summary strong { color: inherit; font-size: var(--kx-font-size-small, 12px); }
 .reference-result > span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.35; }
 .panel-empty { padding: 28px 16px; color: var(--muted); text-align: center; line-height: 1.5; }
 .comment-card { position: relative; padding: 12px 12px 12px 16px; margin-bottom: 8px; border: 1px solid var(--line); border-radius: var(--kx-radius-md, 8px); background: white; }
-.comment-card blockquote { margin: 8px 0; color: var(--muted); font-size: var(--kx-font-size-small, 12px); border-left: 2px solid #ddd; padding-left: 8px; }
+.comment-card blockquote { margin: 8px 0; color: var(--muted); font-size: var(--kx-font-size-small, 12px); border-left: 2px solid var(--rd-comment-quote-line); padding-left: 8px; }
 .comment-card p { margin: 8px 0; }
-.comment-card button { border: 0; background: transparent; padding: 0; color: #b42318; cursor: pointer; font-size: var(--kx-font-size-caption, 11px); }
+.comment-card button { border: 0; background: transparent; padding: 0; color: var(--rd-danger-text); cursor: pointer; font-size: var(--kx-font-size-caption, 11px); }
 .comment-swatch { position: absolute; left: 0; top: 10px; bottom: 10px; width: 4px; border-radius: 0 var(--kx-radius-xs, 4px) var(--kx-radius-xs, 4px) 0; }
 
 .selection-actions {
   z-index: 60; display: flex; align-items: center; gap: 2px; padding: 4px;
-  border: 0; border-radius: var(--kx-radius-md, 8px); background: rgb(var(--key-floating) / 96%); color: var(--key-text);
+  border: 0; border-radius: var(--kx-radius-md, 8px); background: var(--rd-floating-bg); color: var(--key-text);
   box-shadow: var(--key-elevation-3); backdrop-filter: blur(20px) saturate(1.4);
 }
 .selection-actions button { border: 0; background: transparent; color: var(--key-text-secondary); cursor: pointer; padding: 4px 8px; border-radius: var(--kx-radius-md, 8px); font-size: var(--kx-font-size-small, 12px); }
@@ -3223,8 +3244,8 @@
 .native-link:hover { outline: 1px solid rgba(31,99,237,.5); background: rgba(31,99,237,.09); }
 .link-preview {
   position: absolute; z-index: 80; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%);
-  width: min(320px, 70vw); padding: 8px 12px; border-radius: var(--kx-radius-md, 8px); background: #252724; color: white;
-  font-size: var(--kx-font-size-caption, 11px); line-height: 1.4; box-shadow: 0 10px 30px rgba(0,0,0,.24); pointer-events: auto;
+  width: min(320px, 70vw); padding: 8px 12px; border-radius: var(--kx-radius-md, 8px); background: var(--rd-popover-bg); color: white;
+  font-size: var(--kx-font-size-caption, 11px); line-height: 1.4; box-shadow: 0 10px 30px var(--rd-popover-shadow); pointer-events: auto;
 }
 
 .empty-state {
@@ -3334,14 +3355,14 @@
 }
 
 /* Library search navigation remains separate from saved annotations. */
-.pdfjs-result-target { position: absolute; pointer-events: none; background: rgb(255 193 56 / 30%); outline: 2px solid rgb(197 121 0 / 75%); border-radius: 2px; } /* ui-standards: allow document content: drawn on the PDF page at page scale */
-.search-navigation-controls, .search-navigation-status { position: fixed; z-index: 80; bottom: 28px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 8px 12px; border: 1px solid var(--border-color, #d8d8d8); border-radius: var(--kx-radius-lg, 12px); background: var(--panel-bg, #fff); color: var(--text-primary, #222); box-shadow: 0 6px 24px #0002; font-size: var(--kx-font-size-small, 12px); }
+.pdfjs-result-target { position: absolute; pointer-events: none; background: var(--rd-result-mark-bg); outline: 2px solid var(--rd-result-mark-line); border-radius: 2px; } /* ui-standards: allow document content: drawn on the PDF page at page scale */
+.search-navigation-controls, .search-navigation-status { position: fixed; z-index: 80; bottom: 28px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 8px 12px; border: 1px solid var(--border-color, var(--rd-nav-border)); border-radius: var(--kx-radius-lg, 12px); background: var(--panel-bg, var(--rd-nav-bg)); color: var(--text-primary, var(--rd-nav-text)); box-shadow: 0 6px 24px var(--rd-nav-shadow); font-size: var(--kx-font-size-small, 12px); }
 .search-navigation-status { bottom: 80px; }
-.search-navigation-controls button, .library-action { border: 1px solid #ccc; border-radius: var(--kx-radius-md, 8px); padding: 4px 8px; background: transparent; color: inherit; cursor: pointer; }
+.search-navigation-controls button, .library-action { border: 1px solid var(--rd-control-border); border-radius: var(--kx-radius-md, 8px); padding: 4px 8px; background: transparent; color: inherit; cursor: pointer; }
 .search-navigation-controls button:disabled { opacity: .4; cursor: default; }
 .global-search-filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin-top: 12px; }
-.global-search-filters label { display: flex; flex-direction: column; gap: 4px; font-size: var(--kx-font-size-caption, 11px); color: #686868; }
-.global-search-filters input, .global-search-filters select { border: 1px solid #ccc; padding: 8px 8px; border-radius: var(--kx-radius-md, 8px); background: transparent; color: inherit; max-width: 180px; }
+.global-search-filters label { display: flex; flex-direction: column; gap: 4px; font-size: var(--kx-font-size-caption, 11px); color: var(--rd-label-text); }
+.global-search-filters input, .global-search-filters select { border: 1px solid var(--rd-control-border); padding: 8px 8px; border-radius: var(--kx-radius-md, 8px); background: transparent; color: inherit; max-width: 180px; }
 .global-search-filters input[type=number] { width: 90px; }
 .library-metadata { margin-top: 8px; font-size: var(--kx-font-size-small, 12px); }
 .library-metadata form { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
