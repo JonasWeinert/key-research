@@ -25,6 +25,18 @@ const SHARED_UBATCH: usize = 8192;
 /// the person's scrolling and drawing never wait long behind one. A rare passage longer than
 /// this goes to the shared server instead (the bulk server answers it with an error).
 const BULK_UBATCH: usize = 2048;
+/// The bulk server's slots: passages it embeds at once. Library passages are short (about
+/// 70–110 tokens on average), so 8 slots filled a GPU job only to 600–900 tokens; with 16 the
+/// lane ran at 118 against 90 vectors/s on the same passages (the model's ceiling on an M2 Max
+/// is about 12,000 tokens/s). Each slot holds one physical batch of tokens (`BULK_UBATCH`),
+/// so the server's context, and its memory, stay the same as 8 slots of 4,096.
+const BULK_SLOTS: usize = 16;
+/// The bulk server's CPU side: two threads that sleep while the GPU works (`--poll 0`). By
+/// default llama.cpp runs a thread per core that spins between GPU jobs: measured with 117- and
+/// 400-token passages, that spent 2–3 times the CPU for the same vectors, and at utility QoS on
+/// a busy Mac (load 50–100) the spinning threads starved each other, so the lane ran at a third
+/// of its speed (8.9 against 27 vectors/s with 400-token passages).
+const BULK_CPU: &[&str] = &["--threads", "2", "--threads-batch", "2", "--poll", "0"];
 /// How long a person's query waits for its vector before searching by keywords alone.
 pub const QUERY_TIMEOUT: Duration = Duration::from_millis(400);
 /// Each of the server's 8 slots holds 4,096 tokens; longer inputs are rejected. Text past
@@ -378,7 +390,7 @@ impl Embedder {
         let ubatch = std::env::var("KEY_EMBED_BULK_UBATCH").ok().and_then(|v| v.parse().ok()).filter(|n| *n >= 256).unwrap_or(BULK_UBATCH);
         // Clamped to utility QoS from the start: its threads would otherwise run at the default
         // QoS, on the performance cores, whatever the indexer's own thread runs at.
-        let child = match self.launch(&binary, port, "bulk-server.log", 8, ubatch, self.lower) {
+        let child = match self.launch(&binary, port, "bulk-server.log", BULK_SLOTS, ubatch, self.lower, BULK_CPU) {
             Ok(child) => child,
             Err(error) => {
                 eprintln!("Key embedding: the bulk server did not start ({error})");
@@ -686,7 +698,7 @@ impl Embedder {
     fn spawn(&self) -> Result<u16> {
         let binary = server_binary().ok_or("llama-server is not bundled with this build")?;
         let port = TcpListener::bind("127.0.0.1:0").and_then(|l| l.local_addr()).map_err(|e| e.to_string())?.port();
-        let child = self.launch(&binary, port, "server.log", 8, SHARED_UBATCH, false)?;
+        let child = self.launch(&binary, port, "server.log", 8, SHARED_UBATCH, false, &[])?;
         trace(&format!("search server started (shell {})", child.id()));
         // A server just started counts as used: its idle time runs from now.
         if let Ok(mut used) = self.used.lock() {
@@ -740,8 +752,9 @@ impl Drop for LaneGuard<'_> {
 
 impl Embedder {
     /// Starts a llama-server on `port` and waits until it answers. `ubatch` is the physical
-    /// batch (one GPU job's tokens at most); `clamp` starts it at utility QoS (macOS).
-    fn launch(&self, binary: &Path, port: u16, log_name: &str, parallel: usize, ubatch: usize, clamp: bool) -> Result<Child> {
+    /// batch (one GPU job's tokens at most, and each slot's context, up to 4,096: a passage must
+    /// fit one batch anyway); `clamp` starts it at utility QoS (macOS).
+    fn launch(&self, binary: &Path, port: u16, log_name: &str, parallel: usize, ubatch: usize, clamp: bool, extra: &[&str]) -> Result<Child> {
         let log_path = self.dir.path().join(log_name);
         let log = fs::File::create(&log_path).map_err(|e| e.to_string())?;
         let mut arguments: Vec<String> = vec!["--model".into(), self.dir.model().to_string_lossy().into_owned()];
@@ -749,7 +762,8 @@ impl Embedder {
         arguments.extend(
             ["--embedding", "--pooling", "mean", "--host", "127.0.0.1", "--port", &port.to_string()]
                 .into_iter()
-                .chain(["--n-gpu-layers", "999", "--ctx-size", &(4096 * parallel.parse::<usize>().unwrap_or(8)).to_string(), "--batch-size", "8192", "--ubatch-size", &ubatch.min(8192).to_string(), "--parallel", &parallel])
+                .chain(["--n-gpu-layers", "999", "--ctx-size", &(ubatch.clamp(256, 4096) * parallel.parse::<usize>().unwrap_or(8)).to_string(), "--batch-size", "8192", "--ubatch-size", &ubatch.min(8192).to_string(), "--parallel", &parallel])
+                .chain(extra.iter().copied())
                 .map(String::from),
         );
         let clamp = taskpolicy().filter(|_| clamp);
