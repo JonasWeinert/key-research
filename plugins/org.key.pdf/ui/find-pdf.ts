@@ -56,6 +56,23 @@ export function watchAccessBrowser(workspaceId: string, changed: (browser: strin
     off();
   };
 }
+/** The connected browser's name now (none after a second and a half without an answer). */
+function accessBrowserOnce(workspaceId: string) {
+  return new Promise<string | undefined>((resolve) => {
+    let stop: (() => void) | undefined;
+    const done = (name: string | undefined) => {
+      resolve(name);
+      queueMicrotask(() => stop?.());
+    };
+    setTimeout(() => done(undefined), 1500);
+    try {
+      stop = watchAccessBrowser(workspaceId, done);
+    } catch {
+      done(undefined);
+    }
+  });
+}
+
 /** What Find PDF is doing, for the line shown while it runs. */
 export const findingPdfLabel = (browser?: string) => (browser ? `Looking for the PDF: open access first, then through ${browser} with your library’s access…` : "Looking for a free, legal (open-access) PDF…");
 
@@ -133,7 +150,40 @@ export interface FindPdfResults {
   savedPages: number;
   notFound: number;
 }
+/** Where one source of a bulk run stands. */
+export type FindPdfRowState = "waiting" | "looking" | "needs-you" | "found" | "page" | "saved" | "none" | "failed" | "skipped";
+export interface FindPdfRow {
+  id: string;
+  title: string;
+  state: FindPdfRowState;
+  /** What happened or is happening, in a few words. */
+  detail?: string;
+  /** The publisher's page it ended on (to open). */
+  url?: string;
+  /** The browser job that waits for the person (to show its tab). */
+  jobId?: string;
+  browser?: string;
+}
+/** A bulk run's progress, kept after it ends until dismissed: shown where it was started
+ * (the selection panel), else in a card under the content, which folds into the status bar. */
+export interface FindPdfProgress {
+  /** A run of its own (a new one replaces the card). */
+  key: number;
+  workspaceId: string;
+  rows: FindPdfRow[];
+  done: number;
+  total: number;
+  found: number;
+  running: boolean;
+  /** Folded into the status bar. */
+  minimised: boolean;
+}
+
 let run: FindPdfRun | undefined;
+let progress: FindPdfProgress | undefined;
+let progressKey = 0;
+/** How many panels show the progress now (the card stays away meanwhile). */
+let shownInPanels = 0;
 let results: FindPdfResults | undefined;
 const listeners = new Set<() => void>();
 const emitAll = () => {
@@ -159,6 +209,62 @@ export function settleFindPdfRow(id: string) {
 }
 export const cancelFindPdfs = () => void (cancelled = true);
 
+export const currentProgress = () => progress;
+/** The run's progress, while there is one to show. */
+export function useFindPdfProgress() {
+  return useSyncExternalStore(subscribe, () => progress);
+}
+/** Whether a panel shows the progress, so the card under the content stays away. */
+export const panelsShowing = () => shownInPanels;
+export function showingInPanel() {
+  shownInPanels++;
+  emitAll();
+  return () => {
+    shownInPanels--;
+    emitAll();
+  };
+}
+export const usePanelsShowing = () => useSyncExternalStore(subscribe, panelsShowing);
+export function minimiseFindPdfProgress(minimised: boolean) {
+  if (!progress) return;
+  progress = { ...progress, minimised };
+  emitAll();
+}
+/** The card and the status bar's item go; a run still going is stopped. */
+export function dismissFindPdfProgress() {
+  if (progress?.running) cancelled = true;
+  progress = undefined;
+  emitAll();
+}
+const patchRow = (id: string, change: Partial<FindPdfRow>) => {
+  if (!progress) return;
+  progress = { ...progress, rows: progress.rows.map((r) => (r.id === id ? { ...r, ...change } : r)) };
+  emitAll();
+};
+const patchProgress = (change: Partial<FindPdfProgress>) => {
+  if (!progress) return;
+  progress = { ...progress, ...change };
+  emitAll();
+};
+/** One finished row: what the result says, in the row's words. */
+function rowOf(result: FindPdfResult | undefined): Partial<FindPdfRow> {
+  if (!result) return { state: "failed", detail: "The search failed" };
+  switch (result.status) {
+    case "attached":
+    case "hasFile":
+      return { state: "found", detail: result.status === "hasFile" ? "Has its file already" : result.via === "browser" ? `Through ${result.browser ?? "your browser"}` : `Open access via ${VIA[result.via ?? ""] ?? "the web"}`, jobId: undefined };
+    case "browser":
+      return {
+        state: result.savedPage ? "saved" : "page",
+        url: result.url,
+        jobId: undefined,
+        detail: result.browserRoute?.message || (result.savedPage ? "Keeps its saved page; the PDF is on the publisher’s page" : "The PDF is on the publisher’s page"),
+      };
+    default:
+      return { state: result.savedPage ? "saved" : "none", detail: result.savedPage ? "Keeps its saved page" : "No PDF found, and nothing more to look by", jobId: undefined };
+  }
+}
+
 /** A source still without a PDF: no file, or a saved web page as its file. */
 export const wantsPdf = (s: Pick<Source, "filePath"> & { kind?: string }) => !s.filePath || s.kind === "web";
 
@@ -177,10 +283,36 @@ export async function findPdfs(invoke: Invoke, workspaceId: string, sources: (Pi
   let browserNote = "";
   let unconnected = false;
   set({ done: 0, total: wanted.length, found, running: true });
+  progress = {
+    key: ++progressKey,
+    workspaceId,
+    rows: wanted.map((s) => ({ id: s.id, title: s.title || "Untitled", state: "waiting" })),
+    done: 0,
+    total: wanted.length,
+    found: 0,
+    running: true,
+    minimised: false,
+  };
+  const mine = progress.key;
+  const ours = () => progress?.key === mine;
+  // The person's browser waits for them (a sign-in, a check, a click): said on the row it is for.
+  let current: string | undefined;
+  const offNeeds = bridge()?.on?.("access-needs-you", (value) => {
+    const need = value as { jobId: string; over?: boolean; what?: "sign-in" | "check" | "page"; host?: string; browser?: { name: string } };
+    if (!current || !ours()) return;
+    if (need.over) return patchRow(current, { state: "looking", detail: "Carrying on…", jobId: undefined });
+    const where = need.host ? ` at ${need.host}` : "";
+    const detail = need.what === "check" ? `The site${where} wants to check that you are human` : need.what === "page" ? `Open the PDF on the page${where}` : `Sign in${where}`;
+    patchRow(current, { state: "needs-you", detail, jobId: need.jobId, browser: need.browser?.name });
+  });
+  const browser = await accessBrowserOnce(workspaceId);
   for (const [i, source] of wanted.entries()) {
     if (cancelled) break;
     set({ done: i, total: wanted.length, found, running: true, current: source.id });
+    current = source.id;
+    if (ours()) patchRow(source.id, { state: "looking", detail: browser ? `Open access, then through ${browser}` : "Looking for an open-access copy" });
     const result = await findPdfRequest(invoke, workspaceId, source.id, { title: source.title, through: "many" }).catch(() => undefined);
+    if (ours()) patchRow(source.id, rowOf(result));
     if (result?.browserRoute?.message && (result.browserRoute.reason === "needs-you" || result.browserRoute.reason === "refused")) browserNote = result.browserRoute.message;
     if (needsExtension(result)) unconnected = true;
     if (result?.status === "attached") found++;
@@ -188,8 +320,15 @@ export async function findPdfs(invoke: Invoke, workspaceId: string, sources: (Pi
     if (result?.status === "browser" && result.url) pages.push({ id: source.id, title: source.title || "Untitled", url: result.url, savedPage: result.savedPage });
     if (result?.status === "notFound" && !result.savedPage) notFound++;
     set({ done: i + 1, total: wanted.length, found, running: true });
+    if (ours()) patchProgress({ done: i + 1, found });
   }
+  current = undefined;
+  offNeeds?.();
   set(undefined);
+  if (ours()) {
+    progress = { ...progress!, running: false, rows: progress!.rows.map((r) => (r.state === "waiting" || r.state === "looking" ? { ...r, state: "skipped", detail: "Stopped before this one" } : r)) };
+    emitAll();
+  }
   results = { workspaceId, found, total: wanted.length, pages, savedPages, notFound };
   emitAll();
   if (found) libraryChanged();

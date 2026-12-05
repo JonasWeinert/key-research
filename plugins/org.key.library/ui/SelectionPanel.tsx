@@ -168,17 +168,13 @@ function LibrarySelection({
       .catch((e) => say(errorText(e), "error"));
   }
 
-  // Find PDFs reports its progress here while it runs for this panel.
+  // Find PDFs shows its progress in the panel (the finder's progress view) while it runs.
   const findingHere = useRef(false);
-  useEffect(() => {
-    if (findingHere.current && pdfRun?.running) setNotice({ text: `Finding PDFs ${pdfRun.done} of ${pdfRun.total} · ${pdfRun.found} found`, tone: "busy", stop: finder?.cancelFindPdfs });
-  }, [pdfRun]); // eslint-disable-line react-hooks/exhaustive-deps
   const findPdfsHere = async () => {
     findingHere.current = true;
     try {
       const result = await finder?.findPdfs(invoke, workspaceId, loaded);
-      if (result) say(`Found ${plural(result.found, "PDF")} for ${plural(result.total, "source")}`);
-      else setNotice(undefined);
+      setNotice(undefined);
     } catch (e) {
       say(errorText(e), "error");
     } finally {
@@ -400,6 +396,7 @@ function LibrarySelection({
                 />}
                 {actionButtons("metadata")}
               </div>
+              {finder && <finder.FindPdfProgressView workspaceId={workspaceId} />}
               {finder && <finder.FindPdfResultsList invoke={invoke} workspaceId={workspaceId} />}
               <h3>AI</h3>
               <div className="kx-selection-buttons">

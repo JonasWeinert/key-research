@@ -114,3 +114,109 @@
   gap: 8px;
   min-width: 0;
 }
+/* A bulk run's progress (find-pdf-progress.tsx): in the selection panel, and in a card under
+   the content when that panel goes (the window's content tray; native views end above it). */
+.kx-find-progress {
+  margin-top: 8px;
+  padding: 8px 8px 6px 12px;
+  border: 0.5px solid var(--kx-line);
+  border-radius: var(--kx-radius-md);
+  background: var(--kx-fill);
+  font-size: var(--kx-font-size-small);
+  line-height: 1.35;
+}
+.kx-find-progress-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.kx-find-progress-head > span {
+  flex: 1;
+  min-width: 0;
+  color: var(--kx-text);
+  font-weight: 600;
+}
+.kx-find-progress-bar {
+  height: 4px;
+  margin: 6px 0;
+  border-radius: var(--kx-radius-pill, var(--kx-radius-sm));
+  background: var(--kx-line);
+  overflow: hidden;
+}
+.kx-find-progress-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--kx-accent);
+  transition: width 0.25s ease;
+}
+.kx-find-progress-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 220px;
+  overflow-y: auto;
+}
+.kx-find-progress-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  color: var(--kx-text-2);
+}
+.kx-find-progress-row > svg {
+  flex: none;
+  color: var(--kx-text-3);
+}
+.kx-find-progress-row[data-state="found"] > svg {
+  color: var(--kx-accent);
+}
+.kx-find-progress-row[data-state="needs-you"] > svg,
+.kx-find-progress-row[data-state="failed"] > svg {
+  color: var(--kx-amber-text);
+}
+.kx-find-progress-row[data-state="looking"] > svg {
+  animation: kx-find-progress-spin 1.2s linear infinite;
+}
+@keyframes kx-find-progress-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kx-find-progress-row[data-state="looking"] > svg {
+    animation: none;
+  }
+}
+.kx-find-progress-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.kx-find-progress-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--kx-text);
+}
+.kx-find-progress-text > small {
+  color: var(--kx-text-3);
+}
+.kx-find-progress-row[data-state="waiting"],
+.kx-find-progress-row[data-state="skipped"] {
+  opacity: 0.6;
+}
+.kx-find-progress-tray {
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 12px 8px;
+  background: var(--kx-bg);
+}
+.kx-find-progress-card {
+  width: min(520px, 100%);
+  margin-top: 8px;
+  background: var(--kx-bg-raised);
+  box-shadow: var(--kx-shadow-pop);
+}

@@ -7,6 +7,8 @@ import { shellUi } from "../../../apps/key-office/apps/key/src/renderer/actions-
 import { provideSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
 import * as find from "./find-pdf";
 import { FindPdfResultsList } from "./find-pdf-results";
+import { FindPdfProgressCard, FindPdfProgressView, useFindPdfStatus } from "./find-pdf-progress";
+import { contributeStatusItem } from "../../../apps/key-office/apps/key/src/renderer/contributions/status";
 import { PDF_FIND, PDF_READING, type PdfFinder, type PdfReading } from "./api";
 import { WEB_BAR_HEIGHT } from "../../../apps/key-office/apps/key/src/shared/browser-layout";
 import type { WebBarState } from "../../org.key.web/ui/BrowserBar";
@@ -51,7 +53,12 @@ provideSeam<PdfFinder>(OWNER, PDF_FIND, {
   currentRun: find.currentRun,
   watchAccessBrowser: find.watchAccessBrowser,
   FindPdfResultsList,
+  FindPdfProgressView,
 });
+// A bulk Find PDFs run once no panel shows it: a card under the content, minimised into the
+// status bar's item (a click opens the card again).
+contributeHost(OWNER, { id: "find-pdf-progress", slot: "content.tray", order: 10 }, { render: () => <FindPdfProgressCard /> });
+contributeStatusItem(OWNER, { id: "find-pdfs", order: 350 }, { use: useFindPdfStatus });
 
 // The Find PDF banner and reading mode, for a full text shown inside another view.
 // The reader's stylesheets load with the first view that shows it, not with the package.

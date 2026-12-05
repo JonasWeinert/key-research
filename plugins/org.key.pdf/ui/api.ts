@@ -1,6 +1,7 @@
 // What org.key.pdf offers other plugins' UI and the shell, as types (`import type` only: no
 // runtime dependency). The services themselves are seams the package provides in index.tsx.
 import type { FindPdfResultsList } from "./find-pdf-results";
+import type { FindPdfProgressView } from "./find-pdf-progress";
 import type * as find from "./find-pdf";
 import type { FindPdfBanner } from "./FindPdfBanner";
 import type ReadingMode from "./ReadingMode";
@@ -40,6 +41,8 @@ export interface PdfFinder {
   watchAccessBrowser(workspaceId: string, changed: (browser: string | undefined) => void): () => void;
   /** What the last bulk run left: the sources whose publisher's page it landed on. */
   FindPdfResultsList: typeof FindPdfResultsList;
+  /** A bulk run's progress where it was started (the selection panel). */
+  FindPdfProgressView: typeof FindPdfProgressView;
 }
 
 /** `org.key.pdf.reading`: the Find PDF banner and reading mode, for a full text shown inside

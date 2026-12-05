@@ -72,9 +72,6 @@ export function InboxSelection({ invoke, workspaceId, ids, loaded, onTriage, onD
       .then((r) => setFindAfter(!!r.effective?.findPdfOnAdd))
       .catch(() => {});
   }, [invoke, workspaceId]);
-  useEffect(() => {
-    if (findingHere.current && pdfRun?.running) setNotice({ text: `Finding PDFs ${pdfRun.done} of ${pdfRun.total} · ${pdfRun.found} found`, tone: "busy", stop: finder?.cancelFindPdfs });
-  }, [pdfRun]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const n = ids.length;
   const total = overview?.total ?? n;
@@ -179,8 +176,7 @@ export function InboxSelection({ invoke, workspaceId, ids, loaded, onTriage, onD
     findingHere.current = true;
     try {
       const result = await pdfFinder()?.findPdfs(invoke, workspaceId, sources.map((s) => ({ ...s, filePath: undefined })));
-      if (result) say(`Found ${plural(result.found, "PDF")} for ${plural(result.total, "work")}`);
-      else setNotice(undefined);
+      setNotice(undefined);
     } catch (e) {
       say(errorText(e), "error");
     } finally {
@@ -307,6 +303,7 @@ export function InboxSelection({ invoke, workspaceId, ids, loaded, onTriage, onD
             onClick={() => void findPdfsHere()}
           />}
         </div>
+        {finder && <finder.FindPdfProgressView workspaceId={workspaceId} />}
         {finder && <label className="kx-selection-check">
           <input type="checkbox" checked={findAfter} onChange={(e) => setFindAfter(e.target.checked)} />
           Find PDFs after adding

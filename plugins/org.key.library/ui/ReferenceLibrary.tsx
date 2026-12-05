@@ -2,7 +2,6 @@ import { shellUi } from "../../../apps/key-office/apps/key/src/renderer/actions-
 import { libraryAction, patchSource } from "../../../apps/key-office/apps/key/src/renderer/actions-library";
 import type { MediaSources } from "../../org.key.media/ui/api";
 import { useNavigation } from "../../../apps/key-office/apps/key/src/renderer/commands/useNavigation";
-import { pdfFinder, useFindPdfRun } from "../../../apps/key-office/apps/key/src/renderer/pdf-finder";
 import { openFile } from "../../../apps/key-office/apps/key/src/renderer/open-file";
 import { CreatorLink, TagLink, VenueLink } from "./entity-ui";
 import { ChipRow, OverflowItem, OverflowTabs, OverflowToolbar } from "@key/design-system/overflow";
@@ -422,7 +421,6 @@ export default function ReferenceLibrary({
   // The window's status bar shows the count, the selection and (when nothing is being
   // indexed; the bar's own work item covers that) how much is searchable.
   const matching = search?.result?.hits.length ?? 0;
-  const pdfRun = useFindPdfRun();
   const duplicateCount = hygiene.duplicates?.count ?? 0;
   const flagged = hygiene.retractions?.unseen ?? 0;
   useStatusItems(viewId, [
@@ -440,14 +438,11 @@ export default function ReferenceLibrary({
       priority: 60,
     },
     ...(selected.size > 1 ? [{ id: "selected", label: `${selected.size.toLocaleString()} selected`, text: true, priority: 55 }] : []),
-    ...(pdfRun
-      ? [{ id: "find-pdfs", label: `Finding PDFs ${pdfRun.done}/${pdfRun.total}`, progress: pdfRun.total ? pdfRun.done / pdfRun.total : 0, priority: 70, title: `${pdfRun.found} found so far. Click to stop.` }]
-      : []),
+    // A Find PDFs run shows in its panel, its card or the bar's own item (org.key.pdf).
     ...(status && !isActive(activity) && !activity?.paused
       ? [{ id: "searchable", label: `${status.counts.ready.toLocaleString()} searchable`, icon: "search", text: true, priority: 30, title: "Sources searchable by their full text" }]
       : []),
   ], (id) => {
-    if (id === "find-pdfs") pdfFinder()?.cancelFindPdfs();
     if (id === "duplicates") setScope("duplicates");
     if (id === "retractions") {
       setScope("retracted");

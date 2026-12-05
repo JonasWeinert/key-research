@@ -1057,6 +1057,9 @@ export default function App() {
           )}
         </div>
       </div>
+      {/* Plugins' cards under the content (a bulk run's progress): the panes, and the native
+          views laid out in them, end above. */}
+      <ContributedHosts slot="content.tray" cx={hostCx} />
       {L.panels === "bottom" && panelsEl}
       {drawerEl}
       </div>

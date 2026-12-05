@@ -60,6 +60,8 @@ export interface WebChromeContext {
 interface HostContexts {
   "app.start": AppHostContext;
   "app.end": AppHostContext;
+  /** Under the content panes, in the centre column: native views end above what is here. */
+  "content.tray": AppHostContext;
   "sidebar.footer": AppHostContext;
   "pane.dock": DockContext;
   "web.chrome": WebChromeContext;
@@ -92,7 +94,7 @@ const bindingOf = <S extends HostSlot>(binding: HostBinding<never>) => binding a
 export const hostWhenContext = (cx: { workspaceId?: string }): WhenContext => ({ "workspace.open": !!cx.workspaceId });
 
 /** Every host in an app-level slot, in order. */
-export function ContributedHosts({ slot, cx }: { slot: "app.start" | "app.end" | "sidebar.footer"; cx: AppHostContext }) {
+export function ContributedHosts({ slot, cx }: { slot: "app.start" | "app.end" | "content.tray" | "sidebar.footer"; cx: AppHostContext }) {
   useContributionPoint(hosts);
   return (
     <>
