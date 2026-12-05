@@ -1518,6 +1518,51 @@ Tests:
 - org.key.zotero `sync-resting.test.ts` and `disable.test.tsx`.
 - The app typecheck and `node --check` on the suite.
 
+### Fixes on `wave/perf50-search`, 2026-12-05
+
+The full 50k run on the merged build failed `search.keywordP50Ms` (821, budget 800), `index.ui.searchP95Ms` (818, budget 800) and `idle.cpuPct` (6.9, budget 3; one desktop host at 6.4%). Hybrid p50 was 1189 (budget 1900).
+
+Keyword search (`store_search`):
+
+- Profiled on a seeded 50k library (47,000 sources, 300k passages). The suite's queries are words that match 40–70% of all passages in the generated text (`randomised` alone: 131k).
+- What cost the time:
+  - Each keyword list (the phrase, the words as written, the stems) filtered every match by scope before ranking. The scope was an `IN (SELECT id FROM sources …)` list of all 47,000 eligible sources, built per query and probed once per match (about 110 ms a list at 30k matches).
+  - A snippet was made for every passage of the 300 candidates of each list, and for stem-only passages one more query each.
+  - The metadata ranking filtered every matching source the same way, then read each candidate's fields with one query each.
+- Now:
+  - Each list ranks in the full-text index alone, takes its best 1,200 and only those are checked against the scope (one id lookup each). When fewer than 300 pass and the index has more, the list filters every match, so results are the same.
+  - Snippets are made only for the passages shown (60 hits × 3).
+  - The metadata ranking reads the fields in the same query.
+  - Result quality, filters, scopes, snippets and phrase marks are unchanged. New test: `search_filters_past_a_window_of_better_matches_outside_the_scope`.
+- What is left is FTS5's bm25 itself: it scores every match (about 1 µs per match and list). Ranking in parallel parts by passage id was tried and dropped: on this machine three threads were slower than one.
+- Hybrid adds the brute-force vector scan (sqlite-vec, about 280 ms at 123k vectors). Checking neighbours with a per-row lookup instead of the keyword list made no difference, so it stays.
+- Commit: ec82b809.
+
+Idle CPU:
+
+- Sampling the idle host showed the status bar's `store_status` poll (every 4 s at idle, 0.9 s while busy): the library counts (about 100 ms at 50k), the vector count (a scan of every passage, 50–100 ms), the backfill and lookup queue counts. That is about 4% of a core at 50k and a fifth of it at 10k.
+- These answers are now kept until the database changes (`unchanged.rs`): `PRAGMA data_version` on a connection of its own moves with every commit from any other connection or process. A poll with nothing written costs about 2 ms.
+- New test: `status_counts_are_kept_until_the_database_changes`.
+- Commit: 1cc429f5.
+- At 50k the identification backfill and the lookups write every few seconds for hours, so the database version kept moving and the counts were read again on almost every poll. Two more fixes:
+  - The library counts now follow the source change log (`get_following`): they are kept while the log gains only kinds they do not count. Titles, identifiers and lookup fields are not counted. A gap in the log (pruned rows) or more than 20,000 changes reads them again.
+  - The vector count reads all passages minus the waiting ones, both from indexes, instead of every passage's row (about 75 ms to 10 ms).
+  - New test: `status_counts_follow_only_the_changes_they_count`. Commit: b9db58cd.
+- The next sample showed the key watcher and the auto-export watcher. Each reads `library_fingerprint` after any write, and that scanned every source. Its source part now comes from two new indexes, `sources_updated` and the partial `sources_trashed`. The text is the same, so stamps that exports keep still match.
+  - New test: `the_fingerprint_reads_the_same_text_as_one_scan_of_the_sources`. Commit: 8b6792ee.
+
+Measured on the kept 50k library (47,000 sources, 245,989 vectors) through the app, 5 queries, ms. The search model was warmed first, because a query does not wait for it to start.
+
+| | main host (99e1e8b8) | this branch |
+|---|---|---|
+| keyword | 782 817 65 1299 1284 (p50 817), load 4.7 | 411 358 3 559 522 (p50 411), load 26; 408 368 3 578 522, load 3.9 |
+| hybrid | 1069 956 542 1657 1450 (p50 1069), load 4.7 | 733 714 336 901 863 (p50 733), load 26; 790 714 353 900 889, load 3.9 |
+| idle, desktop host, 120 s | 6.7 % (identify backfill running), load 3.5 | 3.6–3.8 % with b9db58cd (backfill running), load 3.6–4.5; 0.8 % with 8b6792ee, load 4.0 |
+
+The last idle run came after the identify backfill had finished, with 3,000 lookups still queued, so not all of its drop is from the fingerprint fix. In the run before it, the fingerprint was about 1.6 % of a core. What the sample still shows is the backfill status count while it runs, and the backfill's own pick of the next source (about 20 ms each, `next_backfill_identification`).
+
+Tests: key-store lib (387 of 391; the 4 others are timing tests that missed under load, 3 pass alone, `smart_query::tests::is_fast` is pure CPU and untouched), key-search crate tests, the new status and fingerprint tests, key-store `changes`/`count`/`vector`/`citation_keys`/`plugin_data` tests, key-bibsync tests.
+
 ## Decisions on record
 
 - 2026-12-04: every action is exposed to API/MCP/CLI by default; plugins may opt out per action; first-party plugins expose everything; sealed or permission-changing actions ask the person.

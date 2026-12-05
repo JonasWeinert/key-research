@@ -46,4 +46,19 @@ fn main() {
         let found = store.search(&query, None).unwrap();
         println!("search {text:>26}: {} hits, {} passages in {} ms", found.hits.len(), found.keyword_passages, started.elapsed().as_millis());
     }
+    // Hybrid, with a stored passage's vector standing in for the query's.
+    let db = rusqlite::Connection::open(std::path::Path::new(&dir).join("key.db")).expect("open key.db");
+    let Ok(blob) = db.query_row("SELECT embedding FROM chunk_vectors LIMIT 1 OFFSET 1000", [], |r| r.get::<_, Vec<u8>>(0)) else { return };
+    let vector: Vec<f32> = blob.chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect();
+    for text in ["income inequality", "moraine glacier", "klbdoc5p1", "randomised trial outcome", "coastal fisheries policy"] {
+        let query = key_store::SearchQuery {
+            text: text.into(),
+            mode: Some("hybrid".into()),
+            passages_per_source: Some(3),
+            filter: key_store::ListQuery { limit: Some(60), scope: Some("all".into()), ..Default::default() },
+        };
+        let started = Instant::now();
+        let found = store.search(&query, Some(&vector)).unwrap();
+        println!("hybrid {text:>26}: {} hits, {} + {} passages in {} ms", found.hits.len(), found.keyword_passages, found.semantic_passages, started.elapsed().as_millis());
+    }
 }
