@@ -1099,15 +1099,7 @@ impl Indexer {
                     // The vector lane, once bulk reading has nothing left (text first): passages
                     // without vectors get theirs one batch at a time, so a newly prepared document
                     // is never kept waiting, and the lane stops as soon as there is text to read.
-                    while !self.is_stopped() && !self.paused.load(Ordering::SeqCst) && !self.is_held() && !self.is_busy() && self.backfill_vectors() {
-                        if let Ok(prepared) = receiver.try_recv() {
-                            let id = prepared.id.clone();
-                            if let Err(error) = self.embed(prepared) {
-                                let _ = self.store.set_index_status(&id, "failed", Some(&error), 0, 0);
-                            }
-                            self.finish(id);
-                        }
-                    }
+                    while self.lane_open() && self.backfill_vectors(&receiver) {}
                 }
                 Err(mpsc::RecvTimeoutError::Disconnected) => return,
             }
@@ -1138,27 +1130,131 @@ impl Indexer {
         }
     }
 
-    /// The vector lane: embeds one batch of passages without vectors (bulk-indexed sources, or
-    /// any indexed before the model was ready), at background class through the bulk server.
-    fn backfill_vectors(&self) -> bool {
+    /// Whether the vector lane may go on: not stopped, paused or held, and no text to read.
+    fn lane_open(&self) -> bool {
+        !self.is_stopped() && !self.paused.load(Ordering::SeqCst) && !self.is_held() && !self.is_busy()
+    }
+
+    /// The vector lane: passages without vectors (bulk-indexed sources, or any indexed before
+    /// the model was ready) get theirs at background class through the bulk server, in one
+    /// pass over what waits. `LANE_DEPTH` requests are in flight, so the model never sits idle
+    /// while a batch is read, a reply is parsed or vectors are stored: each request reads its
+    /// own next batch (past the last one taken, so nothing is read twice) and the vectors are
+    /// written by this thread, `LANE_WRITE` to a transaction. Every request still waits for
+    /// its turn (`bulk_turn`), and no new one starts once the lane must stop: when text arrives
+    /// (`is_busy`), on pause or hold, or when a document the person opened is ready to embed
+    /// (it goes first). Answers whether it should run again at once.
+    fn backfill_vectors(&self, receiver: &mpsc::Receiver<Prepared>) -> bool {
         // Nothing waits for a vector: the model is not asked for (it may have stopped unused).
-        let Ok(rows) = self.store.chunks_without_vectors(64) else { return false };
-        if rows.is_empty() {
+        let Ok(first) = self.store.chunks_without_vectors_after(0, LANE_BATCH) else { return false };
+        if first.is_empty() {
             return false;
         }
         // Not up yet: its loading started, and the next quiet round asks again.
         let Some(embedder) = self.embedder() else { return false };
-        let items: Vec<(&str, &str)> = rows.iter().map(|(_, title, text)| (title.as_str(), text.as_str())).collect();
-        match embedder.embed_bulk_gated(&items, &bulk_turn) {
-            Ok(vectors) => {
-                let pairs: Vec<(i64, Vec<f32>)> = rows.iter().map(|(id, _, _)| *id).zip(vectors).collect();
-                self.store.set_chunk_vectors(&pairs).is_ok()
-            }
-            Err(error) => {
-                eprintln!("Key embedding: {error}");
-                false
-            }
+        struct Shared {
+            /// The next batch to embed (the first is read above) and the last passage taken.
+            next: Option<Vec<(i64, String, String)>>,
+            after: i64,
+            failed: bool,
         }
+        let after = first.last().map_or(0, |(id, _, _)| *id);
+        let shared = Mutex::new(Shared { next: Some(first), after, failed: false });
+        let halt = AtomicBool::new(false);
+        let (results, done) = mpsc::channel::<Vec<(i64, Vec<f32>)>>();
+        let mut pending: Vec<(i64, Vec<f32>)> = Vec::new();
+        let mut written = 0usize;
+        let mut prepared: Option<Prepared> = None;
+        let write = |pending: &mut Vec<(i64, Vec<f32>)>| -> bool {
+            if pending.is_empty() {
+                return true;
+            }
+            let result = self.store.set_chunk_vectors(pending);
+            pending.clear();
+            if let Err(error) = &result {
+                eprintln!("Key embedding: storing vectors: {error}");
+            }
+            result.is_ok()
+        };
+        let take = || -> Option<Vec<(i64, String, String)>> {
+            let mut shared = shared.lock().ok()?;
+            if shared.failed || halt.load(Ordering::SeqCst) {
+                return None;
+            }
+            if let Some(rows) = shared.next.take() {
+                return Some(rows);
+            }
+            let rows = self.store.chunks_without_vectors_after(shared.after, LANE_BATCH).ok().filter(|rows| !rows.is_empty())?;
+            shared.after = rows.last().map_or(shared.after, |(id, _, _)| *id);
+            Some(rows)
+        };
+        thread::scope(|scope| {
+            for _ in 0..LANE_DEPTH {
+                let (results, take, shared, halt, embedder) = (results.clone(), &take, &shared, &halt, &embedder);
+                scope.spawn(move || {
+                    priority::set_thread_class(Class::Background);
+                    let mut meter = meter::ThreadMeter::start();
+                    while let Some(rows) = take() {
+                        let items: Vec<(&str, &str)> = rows.iter().map(|(_, title, text)| (title.as_str(), text.as_str())).collect();
+                        match embedder.embed_bulk_gated(&items, &bulk_turn) {
+                            Ok(vectors) => {
+                                if results.send(rows.iter().map(|(id, _, _)| *id).zip(vectors).collect()).is_err() {
+                                    break;
+                                }
+                            }
+                            Err(error) => {
+                                eprintln!("Key embedding: {error}");
+                                if let Ok(mut shared) = shared.lock() {
+                                    shared.failed = true;
+                                }
+                                halt.store(true, Ordering::SeqCst);
+                                break;
+                            }
+                        }
+                        meter.book();
+                    }
+                });
+            }
+            drop(results);
+            loop {
+                match done.recv_timeout(Duration::from_millis(250)) {
+                    Ok(vectors) => {
+                        written += vectors.len();
+                        pending.extend(vectors);
+                        if pending.len() >= LANE_WRITE && !write(&mut pending) {
+                            halt.store(true, Ordering::SeqCst);
+                        }
+                    }
+                    Err(mpsc::RecvTimeoutError::Timeout) => {}
+                    Err(mpsc::RecvTimeoutError::Disconnected) => break,
+                }
+                if !halt.load(Ordering::SeqCst) && !self.lane_open() {
+                    halt.store(true, Ordering::SeqCst);
+                }
+                // A document the person opened: the lane winds down (the requests in flight
+                // finish) and it is embedded next.
+                if prepared.is_none() {
+                    if let Ok(next) = receiver.try_recv() {
+                        prepared = Some(next);
+                        halt.store(true, Ordering::SeqCst);
+                    }
+                }
+            }
+        });
+        let stored = write(&mut pending);
+        let opened = prepared.is_some();
+        if let Some(prepared) = prepared {
+            let id = prepared.id.clone();
+            if let Err(error) = self.embed(prepared) {
+                let _ = self.store.set_index_status(&id, "failed", Some(&error), 0, 0);
+            }
+            self.finish(id);
+        }
+        let failed = shared.lock().map_or(true, |s| s.failed);
+        if written > 0 || failed {
+            key_embed::trace(&format!("vector lane: {written} vectors{}", if failed { ", stopped on an error" } else { "" }));
+        }
+        stored && !failed && (written > 0 || opened)
     }
 
     /// Indexes one source synchronously (both stages).
@@ -1605,6 +1701,12 @@ const STEM_BATCH: usize = 2000;
 /// How long a document is left alone before it is read: an open document autosaves every few
 /// seconds while it is edited, and is read once the writing pauses.
 const DOCUMENT_SETTLE: Duration = Duration::from_secs(20);
+/// The vector lane's passages per request to the bulk server, requests in flight (one is
+/// embedded while the next is read and sent, so the model never waits on Key) and vectors per
+/// write transaction (`backfill_vectors`).
+const LANE_BATCH: usize = 64;
+const LANE_DEPTH: usize = 2;
+const LANE_WRITE: usize = 512;
 /// Between two older PDFs identified in the background (cut short by new work).
 const BACKFILL_PAUSE: Duration = Duration::from_secs(2);
 

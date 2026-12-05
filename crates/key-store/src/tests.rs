@@ -330,6 +330,10 @@ fn note_passages_keep_unchanged_vectors_and_show_in_search() {
     let waiting = store.chunks_without_vectors(10).unwrap();
     let titles: Vec<(&str, &str)> = waiting.iter().map(|(_, title, text)| (title.as_str(), text.as_str())).collect();
     assert_eq!(titles, vec![("Nets", "Larval habitats shrank near rivers."), ("Nets", "Bed nets cut transmission."), ("Ideas", "Chapter plan for malaria work.")]);
+    // The vector lane reads on past the batch it took last, in passage order.
+    let after = store.chunks_without_vectors_after(waiting[0].0, 10).unwrap();
+    assert_eq!(after.iter().map(|(id, _, _)| *id).collect::<Vec<_>>(), waiting[1..].iter().map(|(id, _, _)| *id).collect::<Vec<_>>());
+    assert!(store.chunks_without_vectors_after(waiting[2].0, 10).unwrap().is_empty());
     store.set_chunk_vectors(&waiting.iter().enumerate().map(|(i, (id, _, _))| (*id, unit(i))).collect::<Vec<_>>()).unwrap();
 
     // An edit re-embeds only the passage that changed.

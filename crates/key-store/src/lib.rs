@@ -1766,14 +1766,21 @@ impl Store {
     /// Passages waiting for their vector, with the title they are embedded under: the
     /// source's, or for a note its own title, else its source's.
     pub fn chunks_without_vectors(&self, limit: usize) -> Result<Vec<(i64, String, String)>> {
-        let db = self.db()?;
+        self.chunks_without_vectors_after(0, limit)
+    }
+
+    /// The same, from past passage `after` on: the vector lane reads the next batch while the
+    /// one before is still being embedded, so it never reads a passage twice. On a reader, so
+    /// the lane's reads never wait behind its own writes or the indexer's.
+    pub fn chunks_without_vectors_after(&self, after: i64, limit: usize) -> Result<Vec<(i64, String, String)>> {
+        let db = self.read()?;
         let mut statement = db
-            .prepare(&format!(
-                "SELECT c.id, coalesce(s.title, nullif(n.title, ''), ns.title, lf.name, ''), c.text {AWAITING_VECTOR} ORDER BY c.id LIMIT ?2"
+            .prepare_cached(&format!(
+                "SELECT c.id, coalesce(s.title, nullif(n.title, ''), ns.title, lf.name, ''), c.text {AWAITING_VECTOR} AND c.id > ?3 ORDER BY c.id LIMIT ?2"
             ))
             .map_err(e)?;
         statement
-            .query_map(params![now_ms() - NOTE_SETTLE_MS, limit as i64], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .query_map(params![now_ms() - NOTE_SETTLE_MS, limit as i64, after], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
             .map_err(e)?
             .collect::<std::result::Result<Vec<_>, _>>()
             .map_err(e)
