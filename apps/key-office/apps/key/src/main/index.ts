@@ -35,6 +35,7 @@ import { legacySettingsFile, startPluginHost } from "./plugin-runtime/ipc";
 import { kernelSettingsStore, migratePluginSettings } from "./plugin-runtime/services";
 import { ConfirmSheet } from "./kernel/confirm-sheet";
 import { connectKernel, gateBridge } from "./plugin-runtime/kernel-wiring";
+import { PluginDataUpgrades, type UpgradeRuntime } from "./plugin-runtime/upgrades";
 import { pluginGate } from "./kernel/plugin-gate";
 import { servicesProvider } from "./services-provider";
 import { WasmPluginHost, extractorSocket, packageFolders } from "./plugin-runtime/wasm-host";
@@ -202,7 +203,10 @@ else
       });
       if (kernelClient.available()) await schedulerBridge.start();
       // Plugin data: declarations ahead of everything in each host, and the ledger's due jobs.
-      pluginData = new PluginDataLifecycle({ kernel, actions: () => actionCatalogue, running: () => registry?.running() ?? [] });
+      // Plugins' own upgrade functions take their old data to the current version (K5, K8).
+      const upgradeRuntimes: UpgradeRuntime[] = [];
+      const dataUpgrades = new PluginDataUpgrades({ invoke: (workspaceId, command, args) => registry.invoke(command, args, workspaceId), runtimes: () => upgradeRuntimes });
+      pluginData = new PluginDataLifecycle({ kernel, actions: () => actionCatalogue, running: () => registry?.running() ?? [], upgrades: dataUpgrades });
       if (kernelClient.available()) pluginData.start();
       // Plugin settings live in the kernel's store; main's old file moves there once (what the
       // kernel does not know yet stays in it for the next start).
@@ -314,6 +318,7 @@ else
         window: () => BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0],
         pluginName, workspaceName, confirm: confirmSheet.ask,
       });
+      runtimeGate.useDataUpgrades((pluginId, workspaceId) => dataUpgrades.ensure(pluginId, workspaceId));
       // The developer flag's packages: JS ones run in the worker pool, WASM ones in the plugin
       // host once the kernel pinned their digests (K7, plugin-runtime/dev-loader.ts).
       const devLoaded = await Promise.allSettled(devFolders.map((folder) => loadDevPackage(folder)));
@@ -336,6 +341,7 @@ else
         log: (pluginId, level, message) => console.log(`[plugin ${pluginId}] ${level}: ${message}`),
         crashed: (pluginId, message, quarantined) => notify("error", quarantined ? `${pluginId} stopped after crashing repeatedly.` : `${pluginId} stopped with an error.`, message),
       });
+      upgradeRuntimes.push(wasmHost);
       if (wasmHost.available()) void wasmHost.start().then(({ plugins, issues }) => {
         wasmManifests = plugins.map((p) => p.manifest as BrowserManifest); for (const issue of issues) console.error(`[plugins] ${issue}`);
         // The developer flag is the person's allowance for the packages it names (Q10).
@@ -365,6 +371,8 @@ else
           wasm: wasmSurfaces,
         }, plugins);
         connectKernel(pluginHost.runtime, gate, ledger, { enable: plugins.map((p) => p.manifest.id) });
+        const runtime = pluginHost.runtime;
+        upgradeRuntimes.push({ owns: (id) => runtime.manifest(id) !== undefined, upgradeRecord: (id, version, value) => runtime.upgradeRecord(id, version, value) });
         if (testMode) (globalThis as { __keyPlugins?: unknown }).__keyPlugins = pluginHost;
       } else wasmSurfaceIpc(wasmSurfaces);
       // App settings (app-settings.json), for the shell and the services it starts.
