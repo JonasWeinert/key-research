@@ -710,6 +710,8 @@ impl Store {
              CREATE INDEX IF NOT EXISTS sources_trashed ON sources(trashed_at) WHERE trashed_at IS NOT NULL;",
         )
         .map_err(e)?;
+        // The identification backfill's pick and count from a partial index of what is left.
+        identify::ensure_schema(&conn)?;
         full_text::ensure_schema(&conn)?;
         plugin_data::searchable::ensure_schema(&conn)?;
         databases::ensure_row_search_trigger(&conn)?;

@@ -28,6 +28,9 @@ fn main() {
     let started = Instant::now();
     let backfill = store.backfill_status().unwrap();
     println!("backfill_status: {}+{} in {:.0?}", backfill.identify, backfill.lookup, started.elapsed());
+    let started = Instant::now();
+    let next = store.next_backfill_identification().unwrap();
+    println!("next_backfill_identification: {} in {:.0?}", next.is_some(), started.elapsed());
     for typed in ["mo", "moh", "palma", "health", "2021", "covid"] {
         let started = Instant::now();
         let found = store.suggest(typed, &key_store::ListQuery::default(), 5).unwrap();
