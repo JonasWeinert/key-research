@@ -1722,3 +1722,17 @@ Un-parked 2026-12-04. Most of the plan was already on main; this branch checked 
 - Zotero two-way sync plugin, EndNote, .bib and the reference-manager plan (memory `reference-manager-sync-plan`).
 - Citation portability plan (memory `citation-portability-plan`): un-parked 2026-12-04, see "Citation portability" above.
 - Phone passkey (memory `phone-passkey-set-aside`).
+
+## WP5b ui-standards (`wave/wp5b-css`)
+
+`check:ui-standards --all` in the Office and PDF plugin packages, which joined the scan when their UI moved into `plugins/`.
+
+| Package | Before | After | Commits |
+|---|---|---|---|
+| `plugins/org.key.office/ui` | 712 | 0 | ce6913f5, a67e33e8, cbef207c |
+| `plugins/org.key.pdf/ui` | 472 | 0 | e82d336a |
+
+- Chrome: raw font sizes and radii now use `--kx-font-size-*` and `--kx-radius-*`. The reader's files keep the old value as a fallback, because the reader also runs in its own window. Off-grid spacing is snapped to the 4px grid and odd heights to even ones. One button that looked disabled now uses `--kx-text-2`. The citation modal's title was sized by the window and now uses `--kx-font-size-title1`.
+- Not re-themed. These are marked `ui-standards: allow` with a reason (CLAUDE.md rule 3): document type samples in galleries and dialogs (style, theme, font, bullet, symbol and list previews, the drop cap, the reference card), marks drawn on the PDF page (highlights, search and link overlays, passage flash, margin markers, host marks), the DOCX canvas's search hits, and the offsets that centre the canvas handles.
+- Rounded rows kept on purpose, each marked allow with a reason: source-list panes, inset listboxes in sheets, the selection-menu popover, and three buttons whose class ends in `-item` or `-row`.
+- Checks: the DOCX dev harness sweep before and after (backstage, ribbon, dialogs, panes; 276 shots each). No new layout or fail rows; the image changes are the snapped values only. The ribbon body keeps its height. DOCX page and PPTX slide pixels are identical before and after. The golden specimens `pdf-toolbar` and `document-off` match, so nothing was recaptured. `test:ui-standards` passes.
