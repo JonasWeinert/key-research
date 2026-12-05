@@ -38,6 +38,7 @@ it("sorts, flags over-budget plugins, pauses and raises limits through the sched
       if (request.kind === "limits") rows = rows.map((r) => (r.plugin === request.plugin ? { ...r, limits: { callMs: request.callMs, memoryMb: request.memoryMb } } : r));
       return answer();
     }),
+    uninstall: vi.fn(async () => ({ plugin: "x.graph", name: "Citation Graph", turnedOff: [] })),
   };
   await act(async () => root.render(<PluginActivity api={api} interval={60_000} />));
   const names = () => [...host.querySelectorAll("tbody tr")].map((tr) => tr.querySelector(".kx-activity-plugin")!.textContent);
@@ -67,6 +68,58 @@ it("sorts, flags over-budget plugins, pauses and raises limits through the sched
   // An installed plugin can be uninstalled.
   await act(async () => (host.querySelectorAll("tbody tr")[0] as HTMLElement).click());
   expect(button("Uninstall…").disabled).toBe(false);
+});
+
+it("uninstalls an installed plugin through the sheet, with the data choice", async () => {
+  host = document.createElement("div"); document.body.append(host); root = createRoot(host);
+  let rows = [row("x.graph", "Citation Graph", { layer: "user", sandboxed: true })];
+  const api: SchedulerBridge = {
+    activity: vi.fn(async () => activity(structuredClone(rows))),
+    control: vi.fn(async () => activity(structuredClone(rows))),
+    uninstall: vi.fn(async (plugin) => { rows = rows.filter((r) => r.plugin !== plugin); return { plugin, name: "Citation Graph", turnedOff: [], workspaces: [{ workspaceId: "w1", ok: true }] }; }),
+  };
+  await act(async () => root.render(<PluginActivity api={api} interval={60_000} />));
+  await act(async () => (host.querySelector("tbody tr") as HTMLElement).click());
+  const button = (label: string, within: ParentNode = document) => [...within.querySelectorAll("button")].find((b) => b.textContent?.trim() === label) as HTMLButtonElement;
+  await act(async () => button("Uninstall…").click());
+  const sheet = document.querySelector<HTMLFormElement>(".kx-uninstall-sheet")!;
+  expect(sheet.textContent).toContain("Uninstall “Citation Graph”?");
+  // Keep is the default; the person picks Export, then delete.
+  expect(sheet.querySelector<HTMLInputElement>('input[value="keep"]')!.checked).toBe(true);
+  await act(async () => sheet.querySelector<HTMLInputElement>('input[value="exportThenDelete"]')!.click());
+  await act(async () => button("Uninstall", sheet).click());
+  expect(api.uninstall).toHaveBeenCalledWith("x.graph", "exportThenDelete");
+  expect(host.textContent).toContain("Citation Graph was uninstalled.");
+  expect(host.querySelectorAll("tbody tr")).toHaveLength(0);
+});
+
+it("allows a resident slot with the budget the person sets, and changes it", async () => {
+  host = document.createElement("div"); document.body.append(host); root = createRoot(host);
+  let rows = [row("x.sync", "Sync", { layer: "user", residentRequested: "Keeps the sync connection open" })];
+  const api: SchedulerBridge = {
+    activity: vi.fn(async () => activity(structuredClone(rows))),
+    control: vi.fn(async (request) => {
+      if (request.kind === "resident") rows = rows.map((r) => ({ ...r, residentGrant: request.granted ? request.budget ?? null : null }));
+      return activity(structuredClone(rows));
+    }),
+  };
+  await act(async () => root.render(<PluginActivity api={api} interval={60_000} />));
+  await act(async () => (host.querySelector("tbody tr") as HTMLElement).click());
+  const fields = () => host.querySelectorAll<HTMLInputElement>(".kx-activity-resident input");
+  const set = (input: HTMLInputElement, value: string) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value); input.dispatchEvent(new Event("input", { bubbles: true })); };
+  const button = (label: string) => [...host.querySelectorAll(".kx-activity-resident button")].find((b) => b.textContent?.trim() === label) as HTMLButtonElement;
+  expect([...fields()].map((f) => f.value)).toEqual(["60", "64", "60"]);
+  await act(async () => set(fields()[1], "0"));
+  expect(button("Allow").disabled).toBe(true);
+  await act(async () => set(fields()[1], "128"));
+  await act(async () => button("Allow").click());
+  expect(api.control).toHaveBeenLastCalledWith({ kind: "resident", plugin: "x.sync", granted: true, budget: { cpuMsPerHour: 60_000, memoryMb: 128, wakeupsPerHour: 60 } });
+  expect(button("Apply").disabled).toBe(true);
+  await act(async () => set(fields()[0], "120"));
+  await act(async () => button("Apply").click());
+  expect(api.control).toHaveBeenLastCalledWith({ kind: "resident", plugin: "x.sync", granted: true, budget: { cpuMsPerHour: 120_000, memoryMb: 128, wakeupsPerHour: 60 } });
+  await act(async () => button("Revoke").click());
+  expect(api.control).toHaveBeenLastCalledWith({ kind: "resident", plugin: "x.sync", granted: false });
 });
 
 it("shows each scheduled job's cadence, last run and next run", async () => {
