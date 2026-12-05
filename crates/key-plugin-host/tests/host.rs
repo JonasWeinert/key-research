@@ -266,6 +266,14 @@ fn logs_reach_main_as_the_plugin() {
 }
 
 #[test]
+fn a_plugin_upgrades_its_own_stored_values() {
+    let (host, _main, _root) = host_granted();
+    assert_eq!(host.upgrade_record(P, 1, &json!({"doi": "10.1/x"})).unwrap(), json!({"doi": "10.1/x", "v2": true}));
+    let e = host.upgrade_record(P, 1, &json!({"refuse": true})).unwrap_err();
+    assert_eq!((e.code.as_str(), e.message.as_str()), ("execution_failed", "probe refused to upgrade"));
+}
+
+#[test]
 fn listeners_run_before_hooks_and_take_filtered_facts() {
     let (host, _main, _root) = host_granted();
     let value = json!({"action": "library.source.get", "params": {"id": "s1"}});

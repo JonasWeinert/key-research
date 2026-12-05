@@ -20,6 +20,11 @@ export class KernelGate {
   ) {}
   /** A call from `caller`; `gesture` marks a click or keystroke, `workspaceId` the workspace it acts in. */
   async reply(caller: Caller, action: string, params: Record<string, unknown>, options: { gesture?: boolean; workspaceId?: string } = {}): Promise<ActionReply> {
+    // A plugin's own data is upgraded through its runtime before it first reads it in a workspace.
+    if (caller.kind === "plugin" && this.upgrades && action.startsWith("plugin.data.")) {
+      const workspace = options.workspaceId ?? (typeof params.workspaceId === "string" ? params.workspaceId : undefined);
+      if (workspace) await this.upgrades(caller.pluginId, workspace);
+    }
     const transport = options.gesture === undefined ? undefined : { gesture: options.gesture };
     const extra = options.workspaceId ? { workspaceId: options.workspaceId } : {};
     if (!this.ask) return this.catalogue.replyAs(caller, action, params, transport, extra);
@@ -43,7 +48,8 @@ export class KernelGate {
     // The caller goes along: a plugin's own data calls run as it (`$plugin`) once approved.
     return this.catalogue.reply(decision.action, params, transport, decision, caller);
   }
-  /** Where plugins' hook listeners run (`action.run` interceptors before a call; K6). */
+  /** Where plugins' hook listeners run (`action.run` interceptors and operation hooks before a
+   *  call; K6). With `owns`, it is one of several (K5's JS workers, K8's WASM host). */
   useHooks(run: HookRun, owns?: (pluginId: string) => boolean): void {
     if (!owns) {
       this.catalogue.useHooks({ run });
@@ -51,13 +57,16 @@ export class KernelGate {
     }
     this.hookRunners.push({ owns, run });
     this.catalogue.useHooks({
-      run: (pluginId, hook, value) => {
+      run: (pluginId, hook, value, budgetMs) => {
         const runner = this.hookRunners.find((r) => r.owns(pluginId));
-        return runner ? runner.run(pluginId, hook, value) : Promise.resolve({ kind: "error" as const, message: `No runtime runs ${pluginId}` });
+        return runner ? runner.run(pluginId, hook, value, budgetMs) : Promise.resolve({ kind: "error" as const, message: `No runtime runs ${pluginId}` });
       },
     });
   }
-  private hookRunners: { owns(pluginId: string): boolean; run: HookRun }[] = [];
+  private upgrades?: (pluginId: string, workspaceId: string) => Promise<void>;
+  /** What runs before a plugin's data calls in a workspace (plugin-runtime/upgrades.ts `ensure`). */
+  useDataUpgrades(ensure: (pluginId: string, workspaceId: string) => Promise<void>): void { this.upgrades = ensure; }
+  private hookRunners:{ owns(pluginId: string): boolean; run: HookRun }[] = [];
   private runtimes: { owns(pluginId: string): boolean; run: RuntimeRun }[] = [];
   /** The executor for actions the kernel routes to a plugin's own runtime. With `owns`, it is
    *  one of several (K5's JS workers, K8's WASM host), each serving the plugins it owns. */

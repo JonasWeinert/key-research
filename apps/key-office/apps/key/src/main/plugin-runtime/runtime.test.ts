@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import { MessageChannel, type MessagePort } from "node:worker_threads";
 import { createElement, useState } from "react";
 import type { Manifest } from "@key/plugin-api";
-import { runPlugin, type PluginDefinition } from "../../../../../packages/plugin-ui/src/runtime";
+import { hook, runPlugin, type PluginDefinition } from "../../../../../packages/plugin-ui/src/runtime";
+import { connectKernel } from "./kernel-wiring";
 import { Button, Text } from "../../../../../packages/plugin-ui/src/components";
 import { applyPatches } from "../../../../../packages/plugin-ui/src/diff";
 import type { Node } from "../../../../../packages/plugin-ui/src/kit";
@@ -154,5 +155,68 @@ describe("plugin runtime and the ledger", () => {
     expect(runtime.idle("com.example.shown")).toBe(false);
     expect(runtime.running("com.example.shown")).toBe(true);
     expect(await runtime.runAction("com.example.hidden", "go", {})).toEqual({ ok: true, result: 1 });
+  });
+});
+
+describe("plugin runtime hooks and data upgrades", () => {
+  const hooked = (id: string, hooks: string[]): Manifest => ({ ...manifest(id), hooks: hooks.map((h) => ({ hook: h, mode: "serial" as const, priority: 0 })) });
+
+  it("runs the before-hooks a manifest registers in the worker, like WASM listeners", async () => {
+    const { runtime, pool } = setup({
+      "com.example.guard": {
+        hooks: {
+          "action.run": (value) => {
+            const v = value as { params: Record<string, unknown> };
+            if (v.params.forbid) return hook.veto("guard vetoed action.run");
+            if (v.params.answer) return hook.answer({ answeredBy: "guard" });
+            if (v.params.keep) return undefined;
+            if (v.params.hang) return new Promise(() => {});
+            if (v.params.throw) throw new Error("guard broke");
+            return { ...v, params: { ...v.params, seenByGuard: true } };
+          },
+        },
+      },
+    });
+    runtime.register({ manifest: hooked("com.example.guard", ["action.run", "item.create"]), tier: "directory", bundle: "" });
+    const value = { action: "library.source.get", params: { id: "s1" } };
+    expect(await runtime.runHook("com.example.guard", "action.run", value)).toEqual({ kind: "next", value: { action: "library.source.get", params: { id: "s1", seenByGuard: true } } });
+    expect(await runtime.runHook("com.example.guard", "action.run", { params: { forbid: true } })).toEqual({ kind: "veto", reason: "guard vetoed action.run" });
+    expect(await runtime.runHook("com.example.guard", "action.run", { params: { answer: true } })).toEqual({ kind: "answer", value: { answeredBy: "guard" } });
+    expect(await runtime.runHook("com.example.guard", "action.run", { params: { keep: true } })).toEqual({ kind: "next", value: { params: { keep: true } } });
+    expect(await runtime.runHook("com.example.guard", "action.run", { params: { throw: true } })).toEqual({ kind: "error", message: "guard broke" });
+    // Registered without a handler: passes the value on. Not registered: refused unrun.
+    expect(await runtime.runHook("com.example.guard", "item.create", { a: 1 })).toEqual({ kind: "next", value: { a: 1 } });
+    expect((await runtime.runHook("com.example.guard", "export.write", {})).kind).toBe("error");
+    // Past the hook's budget the kernel hears an error; past the call budget the worker stops.
+    const late = await runtime.runHook("com.example.guard", "action.run", { params: { hang: true } }, 50);
+    expect(late).toEqual({ kind: "error", message: "guard's action.run hook ran longer than 50 ms" });
+    expect(runtime.running("com.example.guard")).toBe(true);
+    await tick(320);
+    expect(runtime.running("com.example.guard")).toBe(false);
+    expect(pool.rendererOf("com.example.guard")).toBeUndefined();
+  });
+
+  it("is the gate's hook runner for its own plugins", async () => {
+    const { runtime } = setup({ "com.example.guard": { hooks: { "action.run": () => hook.veto("no") } } });
+    runtime.register({ manifest: hooked("com.example.guard", ["action.run"]), tier: "directory", bundle: "" });
+    const runners: { run: (id: string, hook: string, value: unknown, budgetMs?: number) => Promise<unknown>; owns?: (id: string) => boolean }[] = [];
+    const ledger = { enable: async () => [], activate: async () => {}, activity: async () => ({}), onEvent: () => () => {} };
+    const stop = connectKernel(runtime, { useRuntime: () => {}, useHooks: (run, owns) => void runners.push({ run, owns }) }, ledger);
+    expect(runners[0].owns!("com.example.guard")).toBe(true);
+    expect(runners[0].owns!("com.example.wasm")).toBe(false);
+    expect(await runners[0].run("com.example.guard", "action.run", { params: {} }, 1000)).toEqual({ kind: "veto", reason: "no" });
+    stop();
+  });
+
+  it("runs the plugin's upgrade function one step at a time", async () => {
+    const { runtime } = setup({
+      "com.example.up": { upgrade: (version, value) => { if ((value as { refuse?: boolean }).refuse) throw new Error("cannot"); return { ...(value as object), [`v${version + 1}`]: true }; } },
+      "com.example.none": {},
+    });
+    runtime.register({ manifest: manifest("com.example.up"), tier: "directory", bundle: "" });
+    runtime.register({ manifest: manifest("com.example.none"), tier: "directory", bundle: "" });
+    expect(await runtime.upgradeRecord("com.example.up", 1, { doi: "x" })).toEqual({ doi: "x", v2: true });
+    await expect(runtime.upgradeRecord("com.example.up", 1, { refuse: true })).rejects.toThrow("cannot");
+    await expect(runtime.upgradeRecord("com.example.none", 1, {})).rejects.toThrow("no upgrade function");
   });
 });

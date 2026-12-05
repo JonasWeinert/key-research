@@ -4,7 +4,7 @@
 // decides (plugins.md §3.3). Hooks and state run here, in the worker.
 import { createContext, createElement, useContext, type ComponentType } from "react";
 import type { Json } from "./kit";
-import { PROTOCOL_VERSION, type Failure, type FromPlugin, type HostChannel, type PluginEvent, type ToPlugin } from "./protocol";
+import { PROTOCOL_VERSION, type Failure, type FromPlugin, type HookAnswer, type HostChannel, type PluginEvent, type ToPlugin } from "./protocol";
 import { createSurface, type Surface } from "./reconciler";
 
 export class KeyError extends Error {
@@ -72,7 +72,34 @@ export interface PluginDefinition {
   actions?: Record<string, (params: never, key: KeyApi) => unknown>;
   /** Handlers for subscribed facts, by name (`*` takes every fact); `key.events.on` adds more. */
   events?: Record<string, (event: PluginEvent, key: KeyApi) => unknown>;
+  /** Before-hooks the manifest's `hooks` registers (K6), by hook id. A handler gets the
+   *  operation's value and returns `hook.next(value)`, `hook.answer(value)` or
+   *  `hook.veto(reason)`; returning nothing goes on with the value unchanged, any other value
+   *  goes on with that value. A throw is the listener's error (a fail-closed hook vetoes). */
+  hooks?: Record<string, (value: Json, key: KeyApi) => unknown>;
+  /** The plugin's own data upgrade (its manifest's `data.version` past 1; plugins.md §2.8): a
+   *  value as stored at `version`, returned at `version + 1`. Key runs it once per step on
+   *  each old value ahead of the plugin's own reads and checks the answer against the schema. */
+  upgrade?(version: number, value: Json, key: KeyApi): Json | Promise<Json>;
   activate?(key: KeyApi): void | Promise<void>;
+}
+
+const ANSWER = Symbol("hook answer");
+type Answered = HookAnswer & { [ANSWER]: true };
+/** A hook handler's answers. */
+export const hook = Object.freeze({
+  next: (value: Json): HookAnswer => ({ kind: "next", value, [ANSWER]: true }) as Answered,
+  answer: (value: Json): HookAnswer => ({ kind: "answer", value, [ANSWER]: true }) as Answered,
+  veto: (reason: string): HookAnswer => ({ kind: "veto", reason: String(reason), [ANSWER]: true }) as Answered,
+});
+/** What a hook handler returned, as the answer that crosses the port. */
+function hookAnswer(returned: unknown, value: Json): HookAnswer {
+  if (returned === undefined) return { kind: "next", value };
+  if (returned && typeof returned === "object" && (returned as Answered)[ANSWER]) {
+    const a = returned as Answered;
+    return a.kind === "veto" ? { kind: "veto", reason: a.reason } : { kind: a.kind, value: a.value };
+  }
+  return { kind: "next", value: returned as Json };
 }
 
 const SurfaceContext = createContext<((value: Json, done: boolean) => void) | null>(null);
@@ -252,6 +279,23 @@ export function runPlugin(definition: PluginDefinition, channel: HostChannel): v
           post({ t: "action.result", id: message.id, ok: true, result: null });
         } catch (error) { post({ t: "action.result", id: message.id, ok: false, error: failure(error) }); }
         return;
+      case "hook": {
+        // A hook the plugin has no handler for passes the value on unchanged.
+        const handler = definition.hooks?.[message.hook];
+        try {
+          const answer = handler ? hookAnswer(await handler(message.value, key), message.value) : { kind: "next" as const, value: message.value };
+          post({ t: "action.result", id: message.id, ok: true, result: answer as Json });
+        } catch (error) { post({ t: "action.result", id: message.id, ok: false, error: failure(error) }); }
+        return;
+      }
+      case "upgrade": {
+        if (!definition.upgrade) { post({ t: "action.result", id: message.id, ok: false, error: { code: "unknown_action", message: "This plugin has no upgrade function" } }); return; }
+        try {
+          const value = await definition.upgrade(message.version, message.value, key);
+          post({ t: "action.result", id: message.id, ok: true, result: (value ?? null) as Json });
+        } catch (error) { post({ t: "action.result", id: message.id, ok: false, error: failure(error) }); }
+        return;
+      }
     }
   };
   channel.listen((message) => void handle(message));

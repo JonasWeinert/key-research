@@ -39,7 +39,12 @@ export interface PluginDataDeps {
   actions(): ActionCatalogueService | undefined;
   /** Workspaces whose host is running now. */
   running(): string[];
+  /** Upgrades through the plugins' runtimes (plugin-runtime/upgrades.ts): after a plugin declares
+   *  its data, and with the kernel's idle job `plugin.data.upgrade.step`. */
+  upgrades?: { forget(pluginId?: string): void; run(pluginId: string, workspaceId: string): Promise<unknown> };
 }
+
+const UPGRADE_JOB = "plugin.data.upgrade.step";
 
 export class PluginDataLifecycle {
   private declarations: PluginDataDeclaration[] = [];
@@ -68,8 +73,19 @@ export class PluginDataLifecycle {
     const declaration = this.declarations.find((d) => d.plugin === event.id);
     const actions = this.deps.actions();
     if (!declaration || !actions) return;
-    await Promise.all(this.deps.running().map((workspaceId) =>
-      actions.runAs({ kind: "plugin", pluginId: declaration.plugin }, "plugin.data.declare", { workspaceId, data: declaration.data }, { background: true }).catch(() => undefined)));
+    this.deps.upgrades?.forget(declaration.plugin);
+    await Promise.all(this.deps.running().map(async (workspaceId) => {
+      await actions.runAs({ kind: "plugin", pluginId: declaration.plugin }, "plugin.data.declare", { workspaceId, data: declaration.data }, { background: true }).catch(() => undefined);
+      if (Number(declaration.data.version) > 1) await this.deps.upgrades?.run(declaration.plugin, workspaceId).catch(() => undefined);
+    }));
+  }
+
+  /** Every declared plugin's old values through its runtime, in each running workspace. */
+  private async upgradeAll(): Promise<void> {
+    const upgrades = this.deps.upgrades;
+    if (!upgrades) return;
+    for (const workspaceId of this.deps.running())
+      for (const d of this.declarations) if (Number(d.data.version) > 1) await upgrades.run(d.plugin, workspaceId).catch(() => undefined);
   }
 
   /** Runs the jobs that are due now. */
@@ -88,6 +104,8 @@ export class PluginDataLifecycle {
       ).then(([ok, pace]) => this.deps.kernel().jobDone(job.plugin, job.job, ok, pace).catch(() => undefined)).finally(() => this.wake());
     }
     for (const job of jobs.filter((j) => j.scope !== "app")) {
+      // The kernel's upgrade job: first through the plugins' own runtimes (their upgrade functions).
+      if (job.plugin === KERNEL && job.action === UPGRADE_JOB) await this.upgradeAll();
       const caller = callerOf(job);
       let ok = true;
       let pace: number | undefined;

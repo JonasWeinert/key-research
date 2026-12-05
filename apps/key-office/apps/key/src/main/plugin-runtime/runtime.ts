@@ -7,6 +7,7 @@
 // A crashed renderer's plugins re-activate on demand: surfaces still mounted are mounted again.
 import type { Manifest } from "@key/plugin-api";
 import type { FromPlugin, Patch, PluginEvent, ToPlugin } from "../../../../../packages/plugin-ui/src/protocol";
+import type { HookResult } from "../../shared/kernel";
 import { pluginCaller, type KernelBridge, type KernelReply } from "./kernel-bridge";
 import type { RendererPool, Tier } from "./pool";
 import { serviceCall, type PluginSettingsStore, type ServiceDeps } from "./services";
@@ -180,9 +181,11 @@ export class PluginRuntime {
     for (const [id, surface] of [...this.surfaces]) if (surface.sink === sink) this.unmount(id);
   }
 
-  /** Runs one of the plugin's own actions in its worker. */
-  async runAction(pluginId: string, name: string, params: unknown): Promise<KernelReply> {
-    const action = `${pluginId}.${name}`;
+  /** One request to the plugin's worker, answered with `action.result`: starts the worker on
+   *  demand; past the call budget the worker is stopped (an overrun counts as a crash). With
+   *  `answerWithinMs` (a hook's budget), the caller hears an error at that point while the
+   *  worker keeps the rest of the call budget before it is stopped. */
+  private async request(pluginId: string, action: string, what: string, message: (id: number) => ToPlugin, answerWithinMs?: number): Promise<KernelReply> {
     try {
       await this.activate(pluginId);
     } catch (error) {
@@ -192,37 +195,57 @@ export class PluginRuntime {
     if (!connection) return { ok: false, error: { action, code: "target_unavailable", message: "The plugin stopped" } };
     const id = ++this.seq;
     return new Promise<KernelReply>((resolve) => {
+      let answered = false;
+      const answer = (reply: KernelReply) => { if (!answered) { answered = true; clearTimeout(early); resolve(reply); } };
+      const early = answerWithinMs !== undefined && answerWithinMs < this.budget
+        ? setTimeout(() => answer({ ok: false, error: { action, code: "execution_failed", message: `${what} ran longer than ${answerWithinMs} ms` } }), answerWithinMs)
+        : undefined;
       const timer = setTimeout(() => {
         connection.pending.delete(id);
-        resolve({ ok: false, error: { action, code: "execution_failed", message: `${action} ran longer than ${this.budget} ms; the plugin was stopped` } });
+        answer({ ok: false, error: { action, code: "execution_failed", message: `${what} ran longer than ${this.budget} ms; the plugin was stopped` } });
         this.overrun(pluginId);
       }, this.budget);
-      connection.pending.set(id, { resolve, timer });
-      connection.port.post({ t: "action.run", id, name, params } as ToPlugin);
+      connection.pending.set(id, { resolve: answer, timer });
+      connection.port.post(message(id));
     });
+  }
+
+  /** Runs one of the plugin's own actions in its worker. */
+  runAction(pluginId: string, name: string, params: unknown): Promise<KernelReply> {
+    const action = `${pluginId}.${name}`;
+    return this.request(pluginId, action, action, (id) => ({ t: "action.run", id, name, params } as ToPlugin));
   }
 
   /** Delivers facts the plugin subscribes to (K6) to its worker, starting it on demand; resolves
    *  once its handlers ran (the caller then acknowledges them to the kernel). */
-  async deliverEvents(pluginId: string, events: PluginEvent[]): Promise<KernelReply> {
-    const action = `${pluginId}.events`;
-    try {
-      await this.activate(pluginId);
-    } catch (error) {
-      return { ok: false, error: { action, code: "target_unavailable", message: (error as Error).message } };
-    }
-    const connection = this.connections.get(pluginId);
-    if (!connection) return { ok: false, error: { action, code: "target_unavailable", message: "The plugin stopped" } };
-    const id = ++this.seq;
-    return new Promise<KernelReply>((resolve) => {
-      const timer = setTimeout(() => {
-        connection.pending.delete(id);
-        resolve({ ok: false, error: { action, code: "execution_failed", message: `${pluginId}'s event handlers ran longer than ${this.budget} ms; the plugin was stopped` } });
-        this.overrun(pluginId);
-      }, this.budget);
-      connection.pending.set(id, { resolve, timer });
-      connection.port.post({ t: "events", id, events } as ToPlugin);
-    });
+  deliverEvents(pluginId: string, events: PluginEvent[]): Promise<KernelReply> {
+    return this.request(pluginId, `${pluginId}.events`, `${pluginId}'s event handlers`, (id) => ({ t: "events", id, events } as ToPlugin));
+  }
+
+  /** A before-hook in the plugin's worker (K6), as the kernel's `HookResult`, on par with K8's
+   *  WASM listeners: only hooks its manifest registers; a hook without a handler passes the
+   *  value on; an error, a refusal to start or an answer later than `budgetMs` (the hook's
+   *  budget, from `hooks.begin`) is `error`, which the kernel judges (skipped, or a veto for a
+   *  fail-closed hook). The worker keeps the rest of its call budget before it is stopped. */
+  async runHook(pluginId: string, hook: string, value: unknown, budgetMs?: number): Promise<HookResult> {
+    const manifest = this.manifest(pluginId);
+    if (!manifest) return { kind: "error", message: `No plugin ${pluginId}` };
+    if (!(manifest.hooks ?? []).some((h) => h.hook === hook)) return { kind: "error", message: `${manifest.name} does not register the hook ${hook}` };
+    if (this.off.has(pluginId)) return { kind: "error", message: `${manifest.name} is turned off` };
+    const reply = await this.request(pluginId, `${pluginId}.hooks`, `${manifest.name}'s ${hook} hook`, (id) => ({ t: "hook", id, hook, value: (value ?? null) as never } as ToPlugin), budgetMs);
+    if (!reply.ok) return { kind: "error", message: reply.error.message };
+    const answer = reply.result as { kind?: unknown; value?: unknown; reason?: unknown } | null;
+    if (answer?.kind === "next" || answer?.kind === "answer") return { kind: answer.kind, value: answer.value ?? null };
+    if (answer?.kind === "veto") return { kind: "veto", reason: String(answer.reason ?? "") };
+    return { kind: "error", message: `${manifest.name} answered the ${hook} hook with something that is not a hook answer` };
+  }
+
+  /** One step of the plugin's own data upgrade in its worker: `value` as stored at `version`,
+   *  at `version + 1` (plugin-runtime/upgrades.ts writes it back through the store). */
+  async upgradeRecord(pluginId: string, version: number, value: unknown): Promise<unknown> {
+    const reply = await this.request(pluginId, `${pluginId}.upgrade`, `${pluginId}'s data upgrade`, (id) => ({ t: "upgrade", id, version, value: (value ?? null) as never } as ToPlugin));
+    if (!reply.ok) throw new Error(reply.error.message);
+    return reply.result;
   }
 
   private received(connection: Connection, message: FromPlugin, ready: () => void) {

@@ -51,7 +51,8 @@ export interface ActionHosts {
   /** The kernel that decides every call; the process kernel by default. */
   kernel?: () => KernelClient;
   /** Runs one plugin's hook listener in its runtime (K5 workers, K8 WASM, main's own). */
-  hooks?: { run(pluginId: string, hook: string, value: unknown): Promise<HookResult> };
+  /** `budgetMs`: the hook's budget per listener (`hooks.begin`), for a runner that can stop waiting. */
+  hooks?: { run(pluginId: string, hook: string, value: unknown, budgetMs?: number): Promise<HookResult> };
 }
 /** What a call carries to the kernel beyond its caller, name and parameters. */
 export type DecideExtra = Omit<KernelCall, "caller" | "action" | "params">;
@@ -166,7 +167,7 @@ export class ActionCatalogueService {
     while (next) {
       const started = Date.now();
       let result: HookResult;
-      try { result = this.hosts.hooks ? await this.hosts.hooks.run(next, hook, value) : { kind: "error", message: "The plugin's runtime is not running" }; }
+      try { result = this.hosts.hooks ? await this.hosts.hooks.run(next, hook, value, begun.budgetMs) : { kind: "error", message: "The plugin's runtime is not running" }; }
       catch (error) { result = { kind: "error", message: error instanceof Error ? error.message : String(error) }; }
       const stepped = await this.kernel().hooks.step(run, next, result, Date.now() - started);
       value = stepped.value;

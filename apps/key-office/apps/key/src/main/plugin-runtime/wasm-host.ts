@@ -194,6 +194,13 @@ export class WasmPluginHost {
     return reply.ok ? (reply.result as HookResult) : { kind: "error", message: reply.message };
   }
 
+  /** One step of the plugin's own data upgrade (its `data-upgrade` export; upgrades.ts). */
+  async upgradeRecord(pluginId: string, version: number, value: unknown): Promise<unknown> {
+    const reply = await this.invoke<Reply>("data.upgrade", { pluginId, version, record: value ?? null });
+    if (!reply.ok) throw new ActionRunError({ action: `${pluginId}.upgrade`, code: (reply.code as ActionErrorCode) ?? "execution_failed", message: reply.message });
+    return reply.result;
+  }
+
   private draining = new Map<string, Promise<void>>();
   /** Hands a woken plugin its unread facts, acknowledging each batch it took. */
   drain(pluginId: string): Promise<void> {

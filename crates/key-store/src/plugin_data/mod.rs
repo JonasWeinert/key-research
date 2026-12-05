@@ -389,7 +389,63 @@ pub struct PluginDataUsage {
 pub struct UpgradeProgress {
     pub upgraded: u64,
     pub failed: u64,
+    /// Values changed since they were read for an ahead-of-time upgrade (left for the next round).
+    #[serde(default)]
+    pub stale: u64,
     pub remaining: u64,
+}
+
+/// Which table a pending upgrade's row is in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum UpgradeTable {
+    Field,
+    Record,
+}
+
+/// Where the next page of pending upgrades starts: past these rows of each table.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct UpgradeCursor {
+    pub field: i64,
+    pub record: i64,
+}
+
+/// One stored value at an older version, as its runtime gets it to upgrade.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PendingUpgrade {
+    pub table: UpgradeTable,
+    pub row: i64,
+    /// The version it was written at; the runtime upgrades it one step at a time to `version`.
+    pub v: u32,
+    pub revision: u64,
+    pub data: Json,
+}
+
+/// A page of a plugin's values to upgrade, the version they go to and what is left after it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PendingUpgrades {
+    pub plugin: String,
+    pub version: u32,
+    pub records: Vec<PendingUpgrade>,
+    pub next: UpgradeCursor,
+    pub remaining: u64,
+}
+
+/// What the runtime made of one pending value: the value at the current version, or why not.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpgradedValue {
+    pub table: UpgradeTable,
+    pub row: i64,
+    pub v: u32,
+    pub revision: u64,
+    #[serde(default)]
+    pub data: Option<Json>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
 }
 
 /// The uninstall sheet's three choices (key-plugin-api `UninstallChoice`).
@@ -1151,6 +1207,105 @@ impl Store {
                 )
                 .map_err(e)? as u64;
         }
+        tx.commit().map_err(e)?;
+        Ok(progress)
+    }
+
+    /// Up to `limit` of one plugin's values still at an older data version, for its runtime to
+    /// upgrade ahead of time (K5 workers, K8 components): each comes with its row, version and
+    /// revision, and goes back through `apply_plugin_upgrades`. `after` resumes past the rows a
+    /// previous page returned (rows the runtime failed stay behind it).
+    pub fn pending_plugin_upgrades(&self, plugin: &PluginId, limit: usize, after: UpgradeCursor) -> Result<PendingUpgrades> {
+        let db = self.read()?;
+        let declaration = writable(&db, plugin)?;
+        let version = declaration.version;
+        let mut records = Vec::new();
+        let mut next = after;
+        for (table, kind, from) in [("plugin_fields", UpgradeTable::Field, after.field), ("plugin_records", UpgradeTable::Record, after.record)] {
+            let room = limit.saturating_sub(records.len());
+            if room == 0 {
+                break;
+            }
+            let mut statement =
+                db.prepare(&format!("SELECT rowid, v, revision, data FROM {table} WHERE plugin_id = ?1 AND v < ?2 AND rowid > ?3 ORDER BY rowid LIMIT ?4")).map_err(e)?;
+            let rows = statement
+                .query_map(params![plugin.as_str(), version, from, room as i64], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, u32>(1)?, r.get::<_, i64>(2)?, r.get::<_, String>(3)?)))
+                .map_err(e)?;
+            for row in rows {
+                let (row, v, revision, data) = row.map_err(e)?;
+                match kind {
+                    UpgradeTable::Field => next.field = row,
+                    UpgradeTable::Record => next.record = row,
+                }
+                records.push(PendingUpgrade { table: kind, row, v, revision: revision as u64, data: serde_json::from_str(&data).map_err(e)? });
+            }
+        }
+        let remaining: i64 = db
+            .query_row(
+                "SELECT (SELECT count(*) FROM plugin_fields WHERE plugin_id = ?1 AND v < ?2 AND rowid > ?3) + (SELECT count(*) FROM plugin_records WHERE plugin_id = ?1 AND v < ?2 AND rowid > ?4)",
+                params![plugin.as_str(), version, next.field, next.record],
+                |r| r.get(0),
+            )
+            .map_err(e)?;
+        Ok(PendingUpgrades { plugin: plugin.to_string(), version, records, next, remaining: remaining as u64 })
+    }
+
+    /// Writes back what the plugin's runtime made of `pending_plugin_upgrades` (not journaled:
+    /// an upgrade is not an edit). Each value is stored at `version` only if the row is still
+    /// at the version and revision it was read at, the plugin's current version is still
+    /// `version`, and the value passes the current schema and size limit; a value changed since
+    /// counts as `stale`, any other refusal as `failed`, and both stay as they were.
+    pub fn apply_plugin_upgrades(&self, plugin: &PluginId, version: u32, upgraded: &[UpgradedValue]) -> Result<UpgradeProgress> {
+        let db = self.db()?;
+        let tx = db.unchecked_transaction().map_err(e)?;
+        let declaration = writable(&tx, plugin)?;
+        if declaration.version != version {
+            return Err(format!("{plugin}'s data is now at version {}, not {version}; upgrade again", declaration.version));
+        }
+        let mut progress = UpgradeProgress::default();
+        let now = now_ms();
+        for value in upgraded {
+            let Some(data) = value.data.as_ref().filter(|_| value.error.is_none()) else {
+                progress.failed += 1;
+                continue;
+            };
+            let (table, name_column) = match value.table {
+                UpgradeTable::Field => ("plugin_fields", "field"),
+                UpgradeTable::Record => ("plugin_records", "collection"),
+            };
+            let name: Option<String> = tx
+                .query_row(
+                    &format!("SELECT {name_column} FROM {table} WHERE rowid = ?1 AND plugin_id = ?2 AND v = ?3 AND revision = ?4"),
+                    params![value.row, plugin.as_str(), value.v, value.revision as i64],
+                    |r| r.get(0),
+                )
+                .optional()
+                .map_err(e)?;
+            let Some(name) = name else {
+                progress.stale += 1;
+                continue;
+            };
+            let schema = match value.table {
+                UpgradeTable::Field => declaration.field_schema(&name),
+                UpgradeTable::Record => declaration.collections.iter().find(|c| c.name == name).map(|c| c.schema.clone()),
+            };
+            let checked = schema.ok_or_else(|| format!("{name} is no longer declared")).and_then(|schema| check_schema(&schema, data, &name)).and_then(|()| check_size(data, &name));
+            match checked {
+                Ok(text) => {
+                    tx.execute(&format!("UPDATE {table} SET v = ?2, data = ?3, revision = revision + 1, updated_at = ?4 WHERE rowid = ?1"), params![value.row, version, text, now]).map_err(e)?;
+                    progress.upgraded += 1;
+                }
+                Err(_) => progress.failed += 1,
+            }
+        }
+        check_quota(&tx, plugin, &declaration)?;
+        progress.remaining = tx
+            .query_row(
+                "SELECT (SELECT count(*) FROM plugin_fields WHERE plugin_id = ?1 AND v < ?2) + (SELECT count(*) FROM plugin_records WHERE plugin_id = ?1 AND v < ?2)",
+                params![plugin.as_str(), version],
+                |r| r.get::<_, i64>(0),
+            )
+            .map_err(e)? as u64;
         tx.commit().map_err(e)?;
         Ok(progress)
     }

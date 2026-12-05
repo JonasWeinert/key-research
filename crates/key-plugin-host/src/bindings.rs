@@ -51,3 +51,19 @@ pub mod ui_plugin {
         },
     });
 }
+
+/// A plugin's `data-upgrade` export (plugin data past version 1), loaded the same way.
+pub mod upgrading {
+    wasmtime::component::bindgen!({
+        path: "wit",
+        world: "key:plugin/upgrading",
+        with: {
+            "key:plugin/secrets": super::plugin::key::plugin::secrets,
+            "key:plugin/net": super::plugin::key::plugin::net,
+            "key:plugin/log": super::plugin::key::plugin::log,
+            "key:plugin/data": super::plugin::key::plugin::data,
+            "key:api/types": super::plugin::key::api::types,
+            "key:api/actions": super::plugin::key::api::actions,
+        },
+    });
+}
