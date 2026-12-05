@@ -621,7 +621,10 @@ impl Store {
     pub fn library_fingerprint(&self) -> Result<String> {
         let db = self.read()?;
         db.query_row(
-            "SELECT (SELECT count(*) || ':' || coalesce(max(updated_at), 0) || ':' || coalesce(sum(trashed_at IS NOT NULL), 0) FROM sources)
+            // Each part read from an index (`sources_updated`, `sources_trashed`); the text is
+            // the same as when it was one scan, so stamps kept by exports still match.
+            "SELECT (SELECT count(*) FROM sources) || ':' || coalesce((SELECT max(updated_at) FROM sources), 0)
+              || ':' || (SELECT count(*) FROM sources WHERE trashed_at IS NOT NULL)
               || '/' || (SELECT count(*) || ':' || coalesce(sum(rowid), 0) FROM source_collections)
               || '/' || (SELECT count(*) || ':' || coalesce(group_concat(id || name || coalesce(parent_id, ''), ''), '') FROM collections)
               || '/' || (SELECT count(*) || ':' || coalesce(max(updated_at), 0) FROM notes)
@@ -691,6 +694,26 @@ mod tests {
         let found = store.sources_for_citation_keys(&["Roe2020".into(), "missing".into(), "doe2024".into()]).unwrap();
         assert_eq!(found, vec![Some(b), None, Some(a)]);
         assert!(store.sources_for_citation_keys(&vec![String::new(); 5001]).is_err());
+    }
+
+    #[test]
+    fn the_fingerprint_reads_the_same_text_as_one_scan_of_the_sources() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = crate::Store::open(dir.path()).unwrap();
+        let input = |title: &str| serde_json::from_value::<crate::SourceInput>(serde_json::json!({"kind": "reference", "title": title})).unwrap();
+        let other = rusqlite::Connection::open(dir.path().join("key.db")).unwrap();
+        let scanned = || -> String {
+            other
+                .query_row("SELECT count(*) || ':' || coalesce(max(updated_at), 0) || ':' || coalesce(sum(trashed_at IS NOT NULL), 0) FROM sources", [], |r| r.get(0))
+                .unwrap()
+        };
+        let sources_part = || store.library_fingerprint().unwrap().split('/').next().unwrap().to_string();
+        assert_eq!((sources_part(), scanned()), ("0:0:0".to_string(), "0:0:0".to_string()));
+        let a = store.insert_source(input("One")).unwrap().id;
+        store.insert_source(input("Two")).unwrap();
+        store.trash(std::slice::from_ref(&a), true).unwrap();
+        assert_eq!(sources_part(), scanned());
+        assert!(sources_part().starts_with("2:") && sources_part().ends_with(":1"));
     }
 
     #[test]

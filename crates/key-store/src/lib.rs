@@ -701,6 +701,15 @@ impl Store {
         // The lookup queue's order (`next_enrichment`) the same way, newest first per status,
         // with what it filters on: sources waiting to retry are passed over in the index alone.
         conn.execute_batch("CREATE INDEX IF NOT EXISTS sources_enrich_waiting ON sources(enrich_status, added_at, trashed_at, enrich_after)").map_err(e)?;
+        // The library fingerprint's latest edit and trashed count (`library_fingerprint`, which
+        // the key and export watchers read after each write) from indexes, where they read
+        // every source: at 50,000 sources and a backfill writing every few seconds, over 1 % of
+        // a core.
+        conn.execute_batch(
+            "CREATE INDEX IF NOT EXISTS sources_updated ON sources(updated_at);
+             CREATE INDEX IF NOT EXISTS sources_trashed ON sources(trashed_at) WHERE trashed_at IS NOT NULL;",
+        )
+        .map_err(e)?;
         full_text::ensure_schema(&conn)?;
         databases::ensure_row_search_trigger(&conn)?;
         graph::ensure_people_index(&conn)?;
