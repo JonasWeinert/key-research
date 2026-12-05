@@ -195,7 +195,9 @@ else
       // Workspace hosts take background slots from the kernel's ledger and report to it.
       schedulerBridge = new SchedulerBridge({
         kernel,
-        toHost: (workspaceId, args) => registry.invoke("scheduler_remote", args, workspaceId),
+        // Only to a running host: the ledger's answer to a host that retired meanwhile must not
+        // start it again (what it held went back when it stopped).
+        toHost: (workspaceId, args) => (registry.isRunning(workspaceId) ? registry.invoke("scheduler_remote", args, workspaceId) : Promise.resolve(null)),
         running: () => registry?.running() ?? [],
       });
       if (kernelClient.available()) await schedulerBridge.start();

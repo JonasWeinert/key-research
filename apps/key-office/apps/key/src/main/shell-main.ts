@@ -4022,7 +4022,7 @@ async function start(services: KernelServices): Promise<unknown> {
     },
     appVersion: app.getVersion(),
     workspaces: async () => (await registry.known()).filter((workspace) => !registry.isHidden(workspace.id)).map(({ id, name }) => ({ id, name })),
-    workspaceFolders: async () => (await registry.known()).map(({ id, root }) => ({ id, root })),
+    workspaceFolders: async () => (await registry.known()).map(({ id, root }) => ({ id, root, running: registry.isRunning(id) })),
     workspaceParent: () => workspaceParent,
     ask: async (workspaceId, prompt) => {
       const shells = liveShells().filter((shell) => !shell.window.isDestroyed());

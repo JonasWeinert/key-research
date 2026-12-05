@@ -16,8 +16,12 @@ import { installPlugin, installStatus, openZotero, restartZotero, settleInstall 
 const FIRST = 15_000;
 /** Without a Zotero workspace (no host to ask) the timer looks rarely; setting one up wakes it. */
 const IDLE = 5 * 60_000;
+/** A workspace whose host has retired (no window shows it, nothing used it) is asked at most this
+ *  often by the timer, so background sync does not start its host again every few seconds; a
+ *  window's focus or a wake still asks at once. Its host retires again after its idle minute. */
+export const RESTING = 5 * 60_000;
 
-type Workspace = { id: string; root: string };
+type Workspace = { id: string; root: string; running?: boolean };
 
 /** A conflict as key-zotero's report lists it. */
 export interface ZoteroConflict { title: string; what: string; detail: string; key?: string; name?: string }
@@ -84,6 +88,8 @@ export function startZoteroPluginSync(deps: ZoteroSyncDeps) {
    * is not left to the next timer). */
   let current: Promise<void> | undefined;
   let lastRun = 0;
+  /** When the timer last asked each workspace (for the resting pace). */
+  const asked = new Map<string, number>();
 
   const tick = (force = false): Promise<void> => {
     if (running) return current ?? Promise.resolve();
@@ -105,6 +111,13 @@ export function startZoteroPluginSync(deps: ZoteroSyncDeps) {
       deps.syncing?.(true);
       try {
         for (const workspace of workspaces) {
+          // A resting host (not running) is not woken by the timer before its resting pace.
+          const since = Date.now() - (asked.get(workspace.id) ?? 0);
+          if (!force && workspace.running === false && since < RESTING) {
+            next = Math.min(next, RESTING - since);
+            continue;
+          }
+          asked.set(workspace.id, Date.now());
           // Conflicts the person settled since: applied by this run.
           const settled = (await deps.conflicts?.take(workspace.id).catch(() => [])) ?? [];
           const choices = settled.flatMap((s) => (typeof s.data?.key === "string" && typeof s.data?.name === "string" ? [{ key: s.data.key, name: s.data.name, choice: s.choice }] : []));

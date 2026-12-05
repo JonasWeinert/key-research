@@ -25,8 +25,9 @@ export interface MainPluginContext {
   appVersion: string;
   /** The registered workspaces that aren't hidden, with their names. */
   workspaces(): Promise<{ id: string; name: string }[]>;
-  /** Every registered workspace with its folder (hidden ones too); never creates one. */
-  workspaceFolders(): Promise<{ id: string; root: string }[]>;
+  /** Every registered workspace with its folder (hidden ones too) and whether its host is
+   *  running now; never creates one or starts a host. */
+  workspaceFolders(): Promise<{ id: string; root: string; running?: boolean }[]>;
   /** The folder new workspaces are made in. */
   workspaceParent(): string;
   /** A native question sheet with several buttons and a checkbox, on the workspace's window (or
