@@ -1718,7 +1718,8 @@ fn hydrate_subject_lookups(
     schema: &Schema,
     rows: &mut [SnapshotRow],
 ) -> Result<(), String> {
-    if !schema.columns.iter().any(|column| column.kind == "lookup") {
+    // Lookups and plugin field columns are read from the row's subject.
+    if !schema.columns.iter().any(|column| key_store::databases::subject_derived(&column.kind)) {
         return Ok(());
     }
     store.hydrate_database_lookups(schema, rows)?;

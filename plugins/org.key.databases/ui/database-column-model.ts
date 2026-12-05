@@ -28,6 +28,7 @@ export function columnViewState(view: Record<string, unknown> | undefined): Data
 export const COLUMN_TYPE_LABELS: Record<string, string> = {
   title: "Title", text: "Text", number: "Number", date: "Date", checkbox: "Checkbox", select: "Select",
   multiSelect: "Multiple select", url: "URL", relation: "Relation", lookup: "Lookup", createdAt: "Created time", updatedAt: "Updated time", formula: "Formula", rollup: "Rollup",
+  pluginField: "Plugin field",
 };
 export function columnTypeIcon(type: string): import("../../../apps/key-office/apps/key/src/renderer/icons").IconName {
   if (type === "number") return "hash";
@@ -39,6 +40,7 @@ export function columnTypeIcon(type: string): import("../../../apps/key-office/a
   if (type === "lookup") return "search";
   if (type === "formula") return "function";
   if (type === "rollup") return "relations";
+  if (type === "pluginField") return "puzzle";
   return "text";
 }
 export function columnOfType(id: string, type: string): DatabaseColumn {

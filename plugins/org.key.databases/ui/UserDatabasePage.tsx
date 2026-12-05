@@ -33,6 +33,7 @@ import { ItemPeek, ItemViewDrawer } from "./DatabaseItemView";
 import type { DatabaseFilter } from "../../../apps/key-office/apps/key/src/renderer/database-client";
 import { DatabaseOptionsSheet } from "./DatabaseOptionsSheet";
 import { DatabaseColumnTypeMenu } from "./DatabaseColumnTypeMenu";
+import { loadPluginFields, pluginFieldColumn } from "./database-plugin-fields";
 import FormulaBuilder from "../../../apps/key-office/apps/key/src/renderer/FormulaBuilder";
 import { GlobalDrawer } from "../../../apps/key-office/apps/key/src/renderer/GlobalDrawer";
 import { DatabaseRollupSheet } from "./DatabaseRollupSheet";
@@ -102,6 +103,8 @@ export default function UserDatabasePage(
   >();
   const [columnEditor, setColumnEditor] = useState<StoredColumn>();
   const [columnPicker, setColumnPicker] = useState<{ x: number; y: number; column?: StoredColumn }>();
+  // The column picker's "Plugin fields": the installed plugins' queryable fields.
+  const pluginFields = useMemo(() => () => loadPluginFields(workspaceId), [workspaceId]);
   const [computedEditor, setComputedEditor] = useState<{ column: StoredColumn; creating: boolean }>();
   const formulaDatabase = useMemo(() => computedEditor && client?.schema ? { id: record.id, columnId: computedEditor.creating ? undefined : computedEditor.column.id, columns: client.schema.columns } : undefined, [computedEditor, client?.schema, record.id]);
   const [lookupPicker, setLookupPicker] = useState<{ x: number; y: number; column: StoredColumn }>();
@@ -667,6 +670,19 @@ export default function UserDatabasePage(
           x={columnPicker.x}
           y={columnPicker.y}
           onClose={() => setColumnPicker(undefined)}
+          pluginFields={pluginFields}
+          onChoosePluginField={(field) =>
+            void rowAction(async () => {
+              // A plugin's queryable field on each row's item: read-only, filled by the store.
+              if (columnPicker.column) {
+                const column = columnPicker.column;
+                const views = column.type === "pluginField" ? [] : viewsWithoutColumn(column.id, false);
+                await client.apply([...views.map((view) => ({ type: "updateView" as const, view })), { type: "updateColumn", column: { ...column, type: "pluginField", config: { key: field.key } } }]);
+              } else {
+                const column = pluginFieldColumn(`c_${crypto.randomUUID()}`, field);
+                await client.apply([{ type: "addColumn", column }]);
+              }
+            })}
           onChoose={(type, pluginConfig) =>
             void rowAction(async () => {
               // A plugin's column type: a `plugin` column whose config names it and its value shape.
@@ -822,7 +838,7 @@ export default function UserDatabasePage(
                       }
                       const id = rowMenu.id;
                       const cells = Object.fromEntries(
-                        columnList.filter((column) => !["lookup", "createdAt", "updatedAt", "formula", "rollup"].includes(column.type)).map(
+                        columnList.filter((column) => !["lookup", "pluginField", "createdAt", "updatedAt", "formula", "rollup"].includes(column.type)).map(
                           (column) => [column.id, source.row.cells[column.id] ?? null],
                         ),
                       );

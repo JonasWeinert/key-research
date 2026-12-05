@@ -1,6 +1,7 @@
 import { relationItems, relationMore } from "./database-relation-model";
 import type { DatabaseColumn, DatabaseRow, ResolvedDatabaseRef } from "../../../apps/key-office/apps/key/src/renderer/database-client";
 import { pluginCellText } from "../../../apps/key-office/apps/key/src/renderer/contributions/column-types";
+import { pluginFieldText } from "./database-plugin-fields";
 
 export interface CellPosition { row: number; column: number }
 /** Grid movement never sorts or filters the host's row order. */
@@ -19,7 +20,7 @@ export function moveCell(position: CellPosition, key: string, shift: boolean, ro
   return { row: Math.max(0, Math.min(rows - 1, row)), column: Math.max(0, Math.min(columns - 1, column)) };
 }
 export function cellEditable(column: DatabaseColumn, row: DatabaseRow): boolean {
-  return !["lookup", "createdAt", "updatedAt", "formula", "rollup"].includes(column.type) && !(column.type === "title" && row.subject != null);
+  return !["lookup", "pluginField", "createdAt", "updatedAt", "formula", "rollup"].includes(column.type) && !(column.type === "title" && row.subject != null);
 }
 export interface CellOption { id: string; name: string; color?: string }
 export function cellOptions(column: DatabaseColumn): CellOption[] {
@@ -119,6 +120,7 @@ export function displayCell(column: DatabaseColumn, row: DatabaseRow, refs: Reso
   if (column.type === "checkbox") return value ? "Checked" : "Unchecked";
   if (column.type === "relation") return [...relationItems(value).map(label), ...(relationMore(value) ? [`+${relationMore(value)} more`] : [])].join(", ");
   if (column.type === "plugin") return pluginCellText(value, column.config);
+  if (column.type === "pluginField") return pluginFieldText(value);
   return typeof value === "string" ? value : JSON.stringify(value);
 }
 
