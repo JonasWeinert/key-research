@@ -26,6 +26,7 @@ mod relations;
 mod search;
 pub mod stem;
 mod tag_ops;
+mod unchanged;
 pub mod duplicates;
 pub mod cleanup;
 mod journal;
@@ -553,6 +554,8 @@ pub struct Store {
     formula_first: Arc<Mutex<Vec<String>>>,
     /// What the last tag analysis found, so the next one redoes only what changed.
     tag_analysis: Arc<Mutex<tag_analysis::AnalysisCache>>,
+    /// Status answers kept until the database changes (unchanged.rs).
+    unchanged: Arc<unchanged::Unchanged>,
 }
 
 /// Read-only connections: a user's list or search never waits for one background query.
@@ -698,6 +701,15 @@ impl Store {
         // The lookup queue's order (`next_enrichment`) the same way, newest first per status,
         // with what it filters on: sources waiting to retry are passed over in the index alone.
         conn.execute_batch("CREATE INDEX IF NOT EXISTS sources_enrich_waiting ON sources(enrich_status, added_at, trashed_at, enrich_after)").map_err(e)?;
+        // The library fingerprint's latest edit and trashed count (`library_fingerprint`, which
+        // the key and export watchers read after each write) from indexes, where they read
+        // every source: at 50,000 sources and a backfill writing every few seconds, over 1 % of
+        // a core.
+        conn.execute_batch(
+            "CREATE INDEX IF NOT EXISTS sources_updated ON sources(updated_at);
+             CREATE INDEX IF NOT EXISTS sources_trashed ON sources(trashed_at) WHERE trashed_at IS NOT NULL;",
+        )
+        .map_err(e)?;
         full_text::ensure_schema(&conn)?;
         databases::ensure_row_search_trigger(&conn)?;
         graph::ensure_people_index(&conn)?;
@@ -730,7 +742,8 @@ impl Store {
                 Ok(reader)
             })
             .collect::<Result<Vec<_>>>()?;
-        Ok(Self { root, conn: Arc::new(priority::PriorityPool::single(conn)), reader: Arc::new(priority::PriorityPool::new(readers)), duplicates: Default::default(), formula_first: Default::default(), tag_analysis: Default::default() })
+        let unchanged = Arc::new(unchanged::Unchanged::open(&root.join("key.db"))?);
+        Ok(Self { root, conn: Arc::new(priority::PriorityPool::single(conn)), reader: Arc::new(priority::PriorityPool::new(readers)), duplicates: Default::default(), formula_first: Default::default(), tag_analysis: Default::default(), unchanged })
     }
 
     pub fn root(&self) -> &Path {
@@ -1034,7 +1047,8 @@ impl Store {
             None => Vec::new(),
         };
         let next = query.offset + items.len();
-        let counts = counts(&db, query)?;
+        // The whole library's counts (what the status bar polls) are kept until a change they count.
+        let counts = if counts_whole_library(query) { self.unchanged.get_following("counts", COUNTED_CHANGES, || counts(&db, query))? } else { counts(&db, query)? };
         Ok(SourcePage {
             items,
             total,
@@ -1821,7 +1835,13 @@ impl Store {
     }
 
     pub fn vector_count(&self) -> Result<i64> {
-        self.read()?.query_row("SELECT count(*) FROM chunks WHERE embedded = 1", [], |r| r.get(0)).map_err(e)
+        // All passages less those waiting (`embedded` is 0 or 1): both counted in an index,
+        // where counting the embedded ones read every passage's row.
+        self.unchanged.get("vector_count", || {
+            self.read()?
+                .query_row("SELECT (SELECT count(*) FROM chunks) - (SELECT count(*) FROM chunks WHERE embedded = 0)", [], |r| r.get(0))
+                .map_err(e)
+        })
     }
 
     pub fn passage(&self, chunk_id: i64) -> Result<Option<Passage>> {
@@ -2371,6 +2391,24 @@ fn where_clause(query: &ListQuery) -> (String, Vec<Value>) {
 
 /// Queued to read: in progress, or marked unread by hand (reading.rs).
 const TO_READ: &str = "(s.read_state = 'reading' OR (coalesce(nullif(s.read_state, ''), 'unread') = 'unread' AND EXISTS (SELECT 1 FROM source_reading r WHERE r.source_id = s.id AND r.manual = 1)))";
+
+/// The source change log's kinds (changes.rs) for everything `counts` reads of the whole
+/// library: sources added or removed, trashed, merged, starred, filed, their index status
+/// (`text`), retraction, read state and reading.
+const COUNTED_CHANGES: &[&str] = &["added", "removed", "trashed", "merged", "starred", "collections", "text", "retracted", "retractionDismissed", "readState", "reading"];
+
+/// Whether `counts` describes the whole library: nothing narrows it but the scope, which counts ignore.
+fn counts_whole_library(query: &ListQuery) -> bool {
+    query.collection_id.is_none()
+        && query.tag.is_none()
+        && query.kind.is_none()
+        && query.item_type.is_none()
+        && query.ids.is_none()
+        && query.text.is_none()
+        && query.filters.is_empty()
+        && query.year_from.is_none()
+        && query.year_to.is_none()
+}
 
 fn counts(db: &Connection, query: &ListQuery) -> Result<Counts> {
     // Counts describe the current collection/tag/text filter, independent of scope.

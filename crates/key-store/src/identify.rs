@@ -913,10 +913,12 @@ impl Store {
     }
 
     pub fn backfill_status(&self) -> Result<BackfillStatus> {
-        let db = self.read()?;
-        let identify = db.query_row(&format!("SELECT count(*) {BACKFILL_CANDIDATES}"), [BACKFILL_VERSION], |r| r.get(0)).map_err(e)?;
-        let lookup = db.query_row("SELECT count(*) FROM sources WHERE trashed_at IS NULL AND enrich_status = 'backfill'", [], |r| r.get(0)).map_err(e)?;
-        Ok(BackfillStatus { identify, lookup })
+        self.unchanged.get("backfill_status", || {
+            let db = self.read()?;
+            let identify = db.query_row(&format!("SELECT count(*) {BACKFILL_CANDIDATES}"), [BACKFILL_VERSION], |r| r.get(0)).map_err(e)?;
+            let lookup = db.query_row("SELECT count(*) FROM sources WHERE trashed_at IS NULL AND enrich_status = 'backfill'", [], |r| r.get(0)).map_err(e)?;
+            Ok(BackfillStatus { identify, lookup })
+        })
     }
 
     /// Gives a source the title of the work it was identified as, when its title is still

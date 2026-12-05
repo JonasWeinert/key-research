@@ -278,6 +278,94 @@ fn hybrid_search_works_with_filters() {
 }
 
 #[test]
+fn search_filters_past_a_window_of_better_matches_outside_the_scope() {
+    // More strong matches than the keyword lists look at first (1,200) are in the trash; the
+    // weaker ones in the library must still be found, with marked snippets made for them.
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    let trashed = store.insert_source(input(json!({"kind": "pdf", "title": "Old copy"}))).unwrap();
+    let passages: Vec<ChunkInput> =
+        (0..1300).map(|i| ChunkInput { page: Some(i), text: format!("glacier glacier moraine {i}"), ..Default::default() }).collect();
+    store.replace_chunks(&trashed.id, &passages).unwrap();
+    store.trash(std::slice::from_ref(&trashed.id), true).unwrap();
+    let kept = store.insert_source(input(json!({"kind": "pdf", "title": "Field notes"}))).unwrap();
+    let text = "Notes from a long walk past a single glacier on a wet day, with much else besides in them.";
+    store.replace_chunks(&kept.id, &[ChunkInput { page: Some(3), text: text.into(), ..Default::default() }]).unwrap();
+
+    for query in ["glacier", "glaciers", "\"single glacier\""] {
+        let found = store.search(&SearchQuery { text: query.into(), mode: Some("keyword".into()), ..Default::default() }, None).unwrap();
+        assert_eq!(found.hits.len(), 1, "{query}");
+        assert_eq!(found.hits[0].source_id, kept.id, "{query}");
+        assert!(found.hits[0].passages[0].snippet.contains("glacier]]"), "{query}: {}", found.hits[0].passages[0].snippet);
+    }
+    // In the trash it is the other way round, and the window alone has enough.
+    let trash = store
+        .search(&serde_json::from_value(json!({"text": "glacier", "mode": "keyword", "scope": "trashed"})).unwrap(), None)
+        .unwrap();
+    assert_eq!(trash.hits.len(), 1);
+    assert_eq!(trash.hits[0].source_id, trashed.id);
+    assert_eq!(trash.hits[0].passages.len(), 3);
+}
+
+#[test]
+fn status_counts_are_kept_until_the_database_changes() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    let whole = ListQuery { limit: Some(0), ..Default::default() };
+    assert_eq!(store.list_sources(&whole).unwrap().counts.all, 0);
+    assert_eq!(store.vector_count().unwrap(), 0);
+    let a = store.insert_source(input(json!({"kind": "pdf", "title": "Nets"}))).unwrap();
+    assert_eq!(store.list_sources(&whole).unwrap().counts.all, 1);
+    store.replace_chunks(&a.id, &[ChunkInput { text: "Bed nets.".into(), embedding: Some(unit(1)), ..Default::default() }]).unwrap();
+    assert_eq!(store.vector_count().unwrap(), 1);
+    // A write from another connection (another process) counts too.
+    let other = rusqlite::Connection::open(dir.path().join("key.db")).unwrap();
+    other.execute("UPDATE chunks SET embedded = 0", []).unwrap();
+    assert_eq!(store.vector_count().unwrap(), 0);
+    store.trash(std::slice::from_ref(&a.id), true).unwrap();
+    let counts = store.list_sources(&whole).unwrap().counts;
+    assert_eq!((counts.all, counts.trashed), (0, 1));
+    // A narrowed list counts its own sources, never the kept whole-library answer.
+    assert_eq!(store.list_sources(&ListQuery { limit: Some(0), kind: Some("note".into()), ..Default::default() }).unwrap().counts.trashed, 0);
+}
+
+#[test]
+fn status_counts_follow_only_the_changes_they_count() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    let whole = ListQuery { limit: Some(0), ..Default::default() };
+    let counts = || store.list_sources(&whole).unwrap().counts;
+    let a = store.insert_source(input(json!({"kind": "pdf", "title": "Nets"}))).unwrap();
+    assert_eq!((counts().all, counts().unfiled, counts().starred), (1, 1, 0));
+    let other = rusqlite::Connection::open(dir.path().join("key.db")).unwrap();
+    crate::find::register_database_subject_titles(&other).unwrap();
+    crate::duplicates::register(&other).unwrap();
+    crate::formula::register(&other).unwrap();
+    // Counted values written straight to the table, past the store, are logged and counted.
+    other.execute("UPDATE sources SET starred = 1", []).unwrap();
+    assert_eq!(counts().starred, 1);
+    // Changes nothing counts keep the answer: shown by a counted change logged under another
+    // kind, which the kept answer then misses.
+    other.execute("UPDATE sources SET doi = '10.1/x', title = 'Bed nets'", []).unwrap();
+    let seq: i64 = other.query_row("SELECT seq FROM sqlite_sequence WHERE name = 'source_input_changes'", [], |r| r.get(0)).unwrap();
+    other.execute("UPDATE sources SET starred = 0", []).unwrap();
+    other.execute("UPDATE source_input_changes SET kind = 'title' WHERE seq > ?1", [seq]).unwrap();
+    assert_eq!(counts().starred, 1);
+    // A gap in the log (pruned rows) reads them again.
+    other.execute("INSERT INTO source_input_changes(source_id, kind) VALUES ('x', 'title')", []).unwrap();
+    other.execute("DELETE FROM source_input_changes WHERE seq > ?1", [seq]).unwrap();
+    assert_eq!(counts().starred, 0);
+    // Filing, and a collection removed with its members filed in it.
+    let collection = store.create_collection("Malaria", None, None).unwrap();
+    store.set_membership(&collection.id, std::slice::from_ref(&a.id), true).unwrap();
+    assert_eq!(counts().unfiled, 0);
+    store.delete_collection(&collection.id).unwrap();
+    assert_eq!(counts().unfiled, 1);
+    store.trash(std::slice::from_ref(&a.id), true).unwrap();
+    assert_eq!((counts().all, counts().trashed), (0, 1));
+}
+
+#[test]
 fn standalone_and_source_notes_stay_searchable() {
     let dir = tempfile::tempdir().unwrap();
     let store = Store::open(dir.path()).unwrap();

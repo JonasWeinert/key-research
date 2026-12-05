@@ -129,9 +129,23 @@ enum Owner {
 struct Candidate {
     owner: Owner,
     score: f64,
-    snippet: Option<String>,
+    snippet: Snippet,
     /// A keyword passage whose embedding isn't computed yet (a just-added source).
     unembedded: bool,
+}
+
+/// How a passage's snippet is made, once it is known to be shown: the snippets of a few
+/// shown passages cost far less than one for every passage a common word matches.
+#[derive(Clone, Copy, PartialEq)]
+enum Snippet {
+    /// Matched the quoted phrases: marked by them.
+    Phrase,
+    /// Matched the words as written: marked by them, or by stems when that marks nothing.
+    Words,
+    /// Matched by its stems only: marked from its text.
+    Stems,
+    /// Found by meaning only: an excerpt.
+    Related,
 }
 
 fn owner(source_id: Option<String>, note_id: Option<String>, file_id: Option<String>) -> Owner {
@@ -165,12 +179,20 @@ pub(crate) fn run(db: &Connection, query: &SearchQuery, vector: Option<&[f32]>) 
     let mut filter = query.filter.clone();
     filter.text = None;
     let (clause, values) = where_clause(&filter);
-    let eligible = format!("SELECT s.id FROM sources s {clause}");
-    // Passages of eligible sources and their notes, and of standalone notes when they count.
+    // Passages of eligible sources and their notes, and of standalone notes when they count. A
+    // passage's source is checked by its id (a lookup each), never by listing every eligible one.
     let whole = whole_library(&filter);
     let standalone = if whole { format!("OR (c.note_id IS NOT NULL AND n.source_id IS NULL) OR c.file_id IN ({INDEXED_FILES})") } else { String::new() };
-    let owned = format!("(coalesce(c.source_id, n.source_id) IN ({eligible}) {standalone})");
+    let owned = format!("(EXISTS (SELECT 1 FROM sources s {clause} AND s.id = coalesce(c.source_id, n.source_id)) {standalone})");
     let limit = filter.limit.unwrap_or(50).min(500);
+    // A keyword list's passages, given the index's ranked matches as `m` (id, rank).
+    let passages_from = |m: &str| {
+        format!(
+            "SELECT c.id, coalesce(c.source_id, n.source_id), c.note_id, c.file_id, c.embedded
+             FROM {m} m JOIN chunks c ON c.id = m.id LEFT JOIN notes n ON n.id = c.note_id
+             WHERE {owned} ORDER BY m.rank LIMIT {CANDIDATES}"
+        )
+    };
     let mut chunks: HashMap<i64, Candidate> = HashMap::new();
     let mut keyword_passages = 0;
     let mut semantic_passages = 0;
@@ -178,90 +200,57 @@ pub(crate) fn run(db: &Connection, query: &SearchQuery, vector: Option<&[f32]>) 
     // the rest (a phrase broken across a line or a hyphen, or said another way).
     let phrases = fts_phrases(&query.text);
 
-    if mode != "semantic" {
-        if let Some(phrase) = &phrases {
-            let mut args: Vec<Value> = vec![Value::Text(phrase.clone())];
-            args.extend(values.iter().cloned());
-            let mut statement = db
-                .prepare(&format!(
-                    "SELECT c.id, coalesce(c.source_id, n.source_id), c.note_id, snippet(chunks_fts, 0, '[[', ']]', '…', 28), c.file_id, c.embedded
-                     FROM chunks_fts JOIN chunks c ON c.id = chunks_fts.rowid LEFT JOIN notes n ON n.id = c.note_id
-                     WHERE chunks_fts MATCH ?1 AND {owned}
-                     ORDER BY bm25(chunks_fts) LIMIT {CANDIDATES}"
-                ))
-                .map_err(e)?;
-            let rows = statement
-                .query_map(params_from_iter(args.iter()), |r| {
-                    Ok((r.get::<_, i64>(0)?, owner(r.get(1)?, r.get(2)?, r.get(4)?), r.get::<_, String>(3)?, r.get::<_, bool>(5)?))
-                })
-                .map_err(e)?;
-            for (rank, row) in rows.enumerate() {
-                let (id, owner, snippet, embedded) = row.map_err(e)?;
-                // Above any passage that has the words only.
-                chunks.insert(id, Candidate { owner, score: PHRASE_LIFT + 1.0 / (RRF_K + rank as f64 + 1.0), snippet: Some(snippet), unembedded: !embedded });
-            }
-        }
-        // Two keyword lists fused: the words as written (which also takes the last word as a
-        // prefix while typing) and their stems ("predicting" finds "prediction"). A passage with
-        // the words as written has both credits, so a stem shared by other words ("medics",
-        // "medical") does not outrank the word itself.
-        let mut found: HashMap<i64, (f64, Owner, Option<String>, bool)> = HashMap::new();
-        if let Some(phrase) = fts_any(&query.text) {
-            let mut args: Vec<Value> = vec![Value::Text(phrase)];
-            args.extend(values.iter().cloned());
-            let mut statement = db
-                .prepare(&format!(
-                    "SELECT c.id, coalesce(c.source_id, n.source_id), c.note_id, snippet(chunks_fts, 0, '[[', ']]', '…', 28), c.file_id, c.embedded
-                     FROM chunks_fts JOIN chunks c ON c.id = chunks_fts.rowid LEFT JOIN notes n ON n.id = c.note_id
-                     WHERE chunks_fts MATCH ?1 AND {owned}
-                     ORDER BY bm25(chunks_fts) LIMIT {CANDIDATES}"
-                ))
-                .map_err(e)?;
-            let rows = statement
-                .query_map(params_from_iter(args.iter()), |r| {
-                    Ok((r.get::<_, i64>(0)?, owner(r.get(1)?, r.get(2)?, r.get(4)?), r.get::<_, String>(3)?, r.get::<_, bool>(5)?))
-                })
-                .map_err(e)?;
-            for (rank, row) in rows.enumerate() {
-                let (id, owner, snippet, embedded) = row.map_err(e)?;
-                found.insert(id, (1.0 / (RRF_K + rank as f64 + 1.0), owner, Some(snippet), embedded));
-            }
-        }
-        if let Some(stems) = crate::stem::query(&query.text) {
-            let mut args: Vec<Value> = vec![Value::Text(stems)];
-            args.extend(values.iter().cloned());
-            let mut statement = db
-                .prepare(&format!(
-                    "SELECT c.id, coalesce(c.source_id, n.source_id), c.note_id, c.file_id, c.embedded
-                     FROM chunks_stem JOIN chunks c ON c.id = chunks_stem.rowid LEFT JOIN notes n ON n.id = c.note_id
-                     WHERE chunks_stem MATCH ?1 AND {owned}
-                     ORDER BY bm25(chunks_stem) LIMIT {CANDIDATES}"
-                ))
-                .map_err(e)?;
-            let rows = statement
-                .query_map(params_from_iter(args.iter()), |r| Ok((r.get::<_, i64>(0)?, owner(r.get(1)?, r.get(2)?, r.get(3)?), r.get::<_, bool>(4)?)))
-                .map_err(e)?;
-            for (rank, row) in rows.enumerate() {
-                let (id, owner, embedded) = row.map_err(e)?;
-                let score = STEM_WEIGHT / (RRF_K + rank as f64 + 1.0);
-                found.entry(id).and_modify(|f| f.0 += score).or_insert((score, owner, None, embedded));
-            }
-        }
-        for (id, (score, owner, snippet, embedded)) in found {
-            keyword_passages += 1;
-            // Found by its stems only: marked here, from its text.
-            let snippet = match snippet.filter(|s| s.contains("[[")) {
-                Some(snippet) => snippet,
-                None => {
-                    let text: String = db.query_row("SELECT text FROM chunks WHERE id = ?", [id], |r| r.get(0)).map_err(e)?;
-                    crate::stem::snippet(&text, &query.text)
-                }
-            };
-            chunks
-                .entry(id)
-                .and_modify(|c| c.score += score)
-                .or_insert(Candidate { owner, score, snippet: Some(snippet), unembedded: !embedded });
-        }
+    // The keyword lists: quoted phrases, the words as written and their stems.
+    let passages = |table: &str, fts: Option<String>| -> Result<Vec<(i64, Owner, bool)>> {
+        let Some(fts) = fts.filter(|_| mode != "semantic") else { return Ok(Vec::new()) };
+        let mut args: Vec<Value> = vec![Value::Text(fts)];
+        args.extend(values.iter().cloned());
+        top_matches(db, table, &format!("bm25({table})"), &passages_from, &args, |r| {
+            Ok((r.get::<_, i64>(0)?, owner(r.get(1)?, r.get(2)?, r.get(3)?), r.get::<_, bool>(4)?))
+        })
+    };
+    let phrase_rows = passages("chunks_fts", phrases.clone())?;
+    let word_rows = passages("chunks_fts", fts_any(&query.text))?;
+    let stem_rows = passages("chunks_stem", crate::stem::query(&query.text))?;
+    // Title, author, journal, tag and note matches lift a source even without passages: the
+    // fields as written (the last word a prefix from two letters, so results follow typing)
+    // and as stems. A source's fields come as one text, for how much of the query they have.
+    let metadata_phrase = fts_any_prefix(&query.text, 2);
+    let sources = |table: &str, fts: Option<String>| -> Result<Vec<(String, String, Option<String>, String)>> {
+        let Some(fts) = fts else { return Ok(Vec::new()) };
+        let mut args: Vec<Value> = vec![Value::Text(fts)];
+        args.extend(values.iter().cloned());
+        let sources_from = |m: &str| {
+            format!(
+                "SELECT s.id, s.title, s.short_title, coalesce(concat_ws(' ', f.title, f.creators, f.container, f.abstract, f.tags, f.notes, f.identifiers), '')
+                 FROM {m} m JOIN sources s ON s.rowid = m.id LEFT JOIN sources_fts f ON f.rowid = s.rowid {clause} ORDER BY m.rank LIMIT {CANDIDATES}"
+            )
+        };
+        let rank = format!("bm25({table}, 10.0, 6.0, 3.0, 2.0, 4.0, 1.0, 8.0)");
+        top_matches(db, table, &rank, &sources_from, &args, |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
+    };
+    let word_sources = sources("sources_fts", metadata_phrase.clone())?;
+    let stem_sources = sources("sources_stem", crate::stem::query(&query.text))?;
+
+    for (rank, (id, owner, embedded)) in phrase_rows.into_iter().enumerate() {
+        // Above any passage that has the words only.
+        chunks.insert(id, Candidate { owner, score: PHRASE_LIFT + 1.0 / (RRF_K + rank as f64 + 1.0), snippet: Snippet::Phrase, unembedded: !embedded });
+    }
+    // Two keyword lists fused: the words as written (which also takes the last word as a
+    // prefix while typing) and their stems ("predicting" finds "prediction"). A passage with
+    // the words as written has both credits, so a stem shared by other words ("medics",
+    // "medical") does not outrank the word itself.
+    let mut found: HashMap<i64, (f64, Owner, Snippet, bool)> = HashMap::new();
+    for (rank, (id, owner, embedded)) in word_rows.into_iter().enumerate() {
+        found.insert(id, (1.0 / (RRF_K + rank as f64 + 1.0), owner, Snippet::Words, embedded));
+    }
+    for (rank, (id, owner, embedded)) in stem_rows.into_iter().enumerate() {
+        let score = STEM_WEIGHT / (RRF_K + rank as f64 + 1.0);
+        found.entry(id).and_modify(|f| f.0 += score).or_insert((score, owner, Snippet::Stems, embedded));
+    }
+    for (id, (score, owner, snippet, embedded)) in found {
+        keyword_passages += 1;
+        chunks.entry(id).and_modify(|c| c.score += score).or_insert(Candidate { owner, score, snippet, unembedded: !embedded });
     }
 
     if mode != "keyword" {
@@ -294,7 +283,7 @@ pub(crate) fn run(db: &Connection, query: &SearchQuery, vector: Option<&[f32]>) 
                 chunks
                     .entry(id)
                     .and_modify(|c| c.score += rrf)
-                    .or_insert(Candidate { owner, score: rrf, snippet: None, unembedded: false });
+                    .or_insert(Candidate { owner, score: rrf, snippet: Snippet::Related, unembedded: false });
             }
             // A passage with no embedding yet can't be found by meaning; rather than lose to
             // passages that get both credits, it counts its keyword rank for meaning too.
@@ -305,45 +294,19 @@ pub(crate) fn run(db: &Connection, query: &SearchQuery, vector: Option<&[f32]>) 
     }
 
     crate::cancel::check()?;
-    // Title, author, journal, tag and note matches lift a source even without passages.
-    // The last word matches as a prefix from two letters, so results follow typing.
-    let metadata_phrase = fts_any_prefix(&query.text, 2);
     let mut metadata: HashMap<String, f64> = HashMap::new();
     // Titles that are the query, or nearly: these rank above everything else.
     let mut title_matches: HashMap<String, f64> = HashMap::new();
     let wanted = normalized(&query.text);
     // The fields as written (with the typing prefix) and as stems; a source keeps its better rank.
-    let metadata_stems = crate::stem::query(&query.text);
-    let mut fields_text = db
-        .prepare("SELECT concat_ws(' ', title, creators, container, abstract, tags, notes, identifiers) FROM sources_fts WHERE rowid = (SELECT rowid FROM sources WHERE id = ?)")
-        .map_err(e)?;
-    for (table, phrase) in [("sources_fts", metadata_phrase.clone()), ("sources_stem", metadata_stems)] {
-        let Some(phrase) = phrase else { continue };
-        let mut args: Vec<Value> = vec![Value::Text(phrase)];
-        args.extend(values.iter().cloned());
-        let mut statement = db
-            .prepare(&format!(
-                "SELECT s.id, s.title, s.short_title FROM {table} JOIN sources s ON s.rowid = {table}.rowid
-                 WHERE {table} MATCH ?1 AND s.id IN ({eligible})
-                 ORDER BY bm25({table}, 10.0, 6.0, 3.0, 2.0, 4.0, 1.0, 8.0) LIMIT {CANDIDATES}"
-            ))
-            .map_err(e)?;
-        let rows = statement
-            .query_map(params_from_iter(args.iter()), |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, Option<String>>(2)?)))
-            .map_err(e)?;
-        for (rank, row) in rows.enumerate() {
-            let (id, title, short_title) = row.map_err(e)?;
+    for rows in [word_sources, stem_sources] {
+        for (rank, (id, title, short_title, fields)) in rows.into_iter().enumerate() {
             let closeness = std::iter::once(title).chain(short_title).map(|t| title_closeness(&wanted, &normalized(&t))).fold(0.0, f64::max);
             if closeness > 0.0 {
                 title_matches.insert(id.clone(), closeness);
             }
             // Scaled by how much of the query the fields have (squared): a title or an author
             // that is the query lifts fully, an abstract sharing one word of a sentence barely.
-            let fields: String = fields_text
-                .query_row([&id], |r| r.get(0))
-                .optional()
-                .map_err(e)?
-                .unwrap_or_default();
             let lift = 2.0 / (RRF_K + rank as f64 + 1.0) * crate::stem::coverage(&fields, &query.text).powi(2);
             metadata.entry(id).and_modify(|m| *m = f64::max(*m, lift)).or_insert(lift);
         }
@@ -412,6 +375,25 @@ pub(crate) fn run(db: &Connection, query: &SearchQuery, vector: Option<&[f32]>) 
                     AND ((c.file_id IS NOT NULL AND h.file_id = c.file_id) OR (c.file_id IS NULL AND h.source_id = c.source_id)) LIMIT 1) END, c.kind
                   FROM chunks c WHERE c.id = ?")
         .map_err(e)?;
+    // Snippets marked by the keyword index, made for shown passages only.
+    let mut marked = db.prepare("SELECT snippet(chunks_fts, 0, '[[', ']]', '…', 28) FROM chunks_fts WHERE chunks_fts MATCH ?1 AND rowid = ?2").map_err(e)?;
+    let words = if mode != "semantic" { fts_any(&query.text) } else { None };
+    let mut snippet_of = |id: i64, how: Snippet, text: &str| -> Result<String> {
+        let fts = match how {
+            Snippet::Phrase => phrases.as_deref(),
+            Snippet::Words => words.as_deref(),
+            Snippet::Stems => None,
+            Snippet::Related => return Ok(excerpt(text, 220)),
+        };
+        if let Some(fts) = fts {
+            let snippet: Option<String> = marked.query_row(rusqlite::params![fts, id], |r| r.get(0)).optional().map_err(e)?;
+            if let Some(snippet) = snippet.filter(|s| how == Snippet::Phrase || s.contains("[[")) {
+                return Ok(snippet);
+            }
+        }
+        // Found by its stems only (or the words marked nothing): marked here, from its text.
+        Ok(crate::stem::snippet(text, &query.text))
+    };
     // The best passages of one hit; `skip_abstract` when the abstract already shows as a field.
     let mut passages_of = |owner: &Owner, skip_abstract: bool| -> Result<Vec<SearchPassage>> {
         let mut list = by_owner.remove(owner).unwrap_or_default();
@@ -429,8 +411,8 @@ pub(crate) fn run(db: &Connection, query: &SearchQuery, vector: Option<&[f32]>) 
             if skip_abstract && note_id.is_none() && page.is_none() && start_seconds.is_none() && kind.is_none() {
                 continue;
             }
-            let related = candidate.snippet.is_none();
-            let snippet = candidate.snippet.unwrap_or_else(|| excerpt(&text, 220));
+            let related = candidate.snippet == Snippet::Related;
+            let snippet = snippet_of(id, candidate.snippet, &text)?;
             passages.push(SearchPassage { id: id.to_string(), page, start_seconds, snippet, text, score: candidate.score, related, note_id, anchor, heading });
         }
         Ok(passages)
@@ -516,6 +498,40 @@ pub(crate) fn run(db: &Connection, query: &SearchQuery, vector: Option<&[f32]>) 
         file_hits.push(FileHit { file_id: file_id.clone(), name, path, score, name_match: file_names.contains_key(file_id), passages: passages_of(&owner, false)? });
     }
     Ok(SearchResult { hits, notes: note_hits, files: file_hits, semantic: vector.is_some() && mode != "keyword", keyword_passages, semantic_passages })
+}
+
+/// How far down a full-text index's own ranking a keyword list looks before it filters the
+/// matches by scope. A common word matches a large part of a big library; ranking them in the
+/// index alone and filtering only its best ones costs a fraction of filtering every match.
+const WINDOW: usize = CANDIDATES * 4;
+/// The `CANDIDATES` best matches of `table` for `args[0]` (its MATCH, `?1`) that `select`
+/// keeps, best first. `select` is given the index's ranked matches as a table expression with
+/// `id` and `rank` (`rank_sql` ascending, as bm25) and filters and orders them by `m.rank`.
+/// It first takes the index's best `WINDOW`; when fewer than `CANDIDATES` of those pass and
+/// the index has more, it filters every match, so the result is the same either way.
+fn top_matches<T>(
+    db: &Connection,
+    table: &str,
+    rank_sql: &str,
+    select: &dyn Fn(&str) -> String,
+    args: &[Value],
+    map: impl Fn(&rusqlite::Row) -> rusqlite::Result<T>,
+) -> Result<Vec<T>> {
+    let matches = format!("FROM {table} WHERE {table} MATCH ?1");
+    let ranked = format!("SELECT rowid AS id, {rank_sql} AS rank {matches}");
+    let run = |from: String| -> Result<Vec<T>> {
+        let mut statement = db.prepare(&select(&from)).map_err(e)?;
+        let rows = statement.query_map(params_from_iter(args.iter()), &map).map_err(e)?;
+        rows.collect::<rusqlite::Result<Vec<T>>>().map_err(e)
+    };
+    let found = run(format!("({ranked} ORDER BY rank LIMIT {WINDOW})"))?;
+    if found.len() >= CANDIDATES {
+        return Ok(found);
+    }
+    let more: bool = db
+        .query_row(&format!("SELECT count(*) > {WINDOW} FROM (SELECT 1 {matches} LIMIT {})", WINDOW + 1), [&args[0]], |r| r.get(0))
+        .map_err(e)?;
+    if more { run(format!("({ranked})")) } else { Ok(found) }
 }
 
 /// Lowercase words, without punctuation or diacritics' marks, joined by single spaces.
