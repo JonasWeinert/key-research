@@ -689,6 +689,78 @@ body { display: flex; flex-direction: column; overflow: hidden; }
 .tip kbd { font: 500 11px var(--kx-font); padding: 1px 5px; border-radius: 4px; background: var(--kx-fill); }
 .helpbtn { height: 24px; padding: 0 10px; border-radius: 6px; border: 0; background: var(--kx-fill); color: var(--kx-text); display: inline-flex; align-items: center; gap: 6px; }
 .status .hint { color: var(--kx-text-3); }
+/* v2: follows in the app sidebar, chips, title menu; smarter follow */
+.sb-scroll { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -10px; padding: 0 10px; }
+.sb-row .disc { width: 12px; margin-left: -4px; margin-right: -4px; display: grid; place-items: center; }
+.sb-row .disc svg { color: var(--kx-text-3); }
+.sb-row .plus { margin-left: auto; display: none; color: var(--kx-text-2); }
+.sb-row .plus svg { color: var(--kx-text-2); }
+.sb-row:hover .plus { display: grid; }
+.sb-row:hover .plus + .n { margin-left: 6px; }
+.sb-row[data-act] { cursor: default; }
+.sb-row:hover:not(.sel) { background: var(--kx-fill); }
+.sb-sub { height: 26px; padding-left: 30px; font-size: 12.5px; gap: 7px; }
+.sb-sub svg { color: var(--kx-text-2); width: 14px; height: 14px; }
+.sb-sub.dim .t { color: var(--kx-text-2); }
+.sb-sub .warn, .fchip .warn { width: 6px; height: 6px; border-radius: 50%; background: var(--kx-amber); margin-left: auto; flex: none; }
+.sb-sub.sel svg { color: var(--kx-accent-text); }
+.fchips { display: flex; gap: 6px; padding: 0 20px 10px; overflow-x: auto; scrollbar-width: none; flex: none; align-items: center; mask-image: linear-gradient(90deg, #000 94%, transparent); }
+.fchips::-webkit-scrollbar { display: none; }
+.fchip { height: 26px; display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; border-radius: 13px; background: var(--kx-fill); white-space: nowrap; font-size: 12.5px; flex: none; }
+.fchip svg { width: 13px; height: 13px; color: var(--kx-text-2); }
+.fchip small { font-size: 11px; color: var(--kx-text-2); font-variant-numeric: tabular-nums; }
+.fchip:hover { background: var(--kx-fill-2); }
+.fchip.on { background: var(--kx-accent-soft); color: var(--kx-accent-text); box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--kx-accent) 50%, transparent); }
+.fchip.on svg, .fchip.on small { color: var(--kx-accent-text); }
+.fchip.add { background: transparent; color: var(--kx-accent-text); }
+.fchip.add svg { color: var(--kx-accent-text); }
+.fchip .warn { margin-left: 0; }
+.fsep { width: .5px; height: 16px; background: var(--kx-line-strong); flex: none; margin: 0 2px; }
+.ttlbtn { display: inline-flex; align-items: center; gap: 4px; border-radius: 6px; padding: 0 4px 0 2px; margin-left: -2px; cursor: default; }
+.ttlbtn svg { color: var(--kx-text-2); margin-top: 2px; }
+.ttlbtn:hover { background: var(--kx-fill); }
+.crumbl:hover { color: var(--kx-accent-text); }
+.menu .mh { padding-top: 8px; }
+.menu small.w { color: var(--kx-amber); }
+.fpop.wide { width: 760px; grid-template-columns: 360px minmax(0, 1fr); max-height: calc(100% - 70px); }
+.fpop-l { display: flex; flex-direction: column; min-height: 0; }
+.fres-list { overflow-y: auto; min-height: 0; flex: 1; margin-top: 4px; }
+.fpop-foot { border-top: .5px solid var(--kx-line); margin: 6px -10px -10px; padding: 8px 14px; font-size: 12px; color: var(--kx-text-2); }
+.fpop-foot span { display: inline-flex; gap: 6px; align-items: center; }
+.fpop-foot span:hover { color: var(--kx-accent-text); }
+.aschips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.aschip { height: 22px; padding: 0 8px; border-radius: 11px; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; background: var(--kx-fill); color: var(--kx-text); }
+.aschip small { font-size: 10.5px; color: var(--kx-text-2); }
+.aschip:hover { background: var(--kx-fill-2); }
+.aschip.on { background: var(--kx-accent); color: var(--kx-accent-ink); }
+.aschip.on small { color: inherit; opacity: .8; }
+.aschip.off { color: var(--kx-text-3); pointer-events: none; }
+.fpop-r { min-height: 0; overflow-y: auto; }
+.pvh .kindl { font-size: 11px; font-weight: 600; color: var(--kx-accent-text); }
+.pvh h5 { margin: 2px 0 2px; font-size: 14px; font-weight: 600; }
+.pvh h5 small { font-weight: 500; color: var(--kx-text-2); font-size: 12px; }
+.vol { display: flex; align-items: flex-end; gap: 12px; margin: 12px 0 8px; padding: 10px 12px; border-radius: 8px; background: var(--kx-bg-raised); box-shadow: var(--kx-shadow-sm); }
+.vol > div { flex: 1; min-width: 0; }
+.vol b { display: block; font: 600 17px var(--kx-font-display); font-variant-numeric: tabular-nums; }
+.vol span { font-size: 11.5px; color: var(--kx-text-2); }
+.vol .bars { display: flex; gap: 2px; align-items: flex-end; height: 30px; }
+.vol .bars i { width: 5px; border-radius: 1px; background: var(--kx-accent); opacity: .55; }
+.vol .bars i:last-child { opacity: 1; }
+.pv em { font-style: normal; color: var(--kx-accent-text); }
+.narrow { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 4px 0 6px; font-size: 12px; color: var(--kx-text-2); }
+.narrow > span:first-child:not(.nchip) { margin-right: 2px; }
+.nchip { height: 22px; padding: 0 8px; border-radius: 11px; display: inline-flex; align-items: center; gap: 4px; background: var(--kx-bg-raised); box-shadow: var(--kx-shadow-sm); color: var(--kx-text); }
+.nchip:hover { background: var(--kx-accent-soft); }
+.nchip.on { background: var(--kx-accent-soft); color: var(--kx-accent-text); box-shadow: none; }
+.nchip svg { width: 10px; height: 10px; }
+.tune { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 12px; }
+.tune .tl { color: var(--kx-text-2); }
+.seg.sm button { height: 22px; padding: 0 8px; font-size: 11.5px; }
+.tune.ck { cursor: default; }
+.box { width: 14px; height: 14px; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--kx-line-strong); display: grid; place-items: center; background: var(--kx-bg-raised); }
+.box.on { background: var(--kx-accent); color: var(--kx-accent-ink); box-shadow: none; }
+.box svg { width: 11px; height: 11px; stroke-width: 2; }
+.hintk { font-size: 11px; color: var(--kx-text-3); }
 
 </style>
 </head>
@@ -698,11 +770,16 @@ body { display: flex; flex-direction: column; overflow: hidden; }
   <span class="lbl">Stage</span>
   <div class="seg" role="group" aria-label="Stage" id="stagenav">
     <button type="button" data-s="1" title="No follows yet">Day one</button>
-    <button type="button" data-s="2" title="Two follows, a few items">First items</button>
-    <button type="button" data-s="3" title="Busy: Best first and Review">Busy</button>
-    <button type="button" data-s="4" title="Many follows: the rail and Brief">Many follows</button>
+    <button type="button" data-s="2" title="Three follows, a few items">A few items</button>
+    <button type="button" data-s="3" title="Eight follows, a busy week">Busy</button>
   </div>
-  <span class="lbl" style="margin-left:6px">Try j/k, a, s, e, x, r, / and ⌘Z. Press ? for every key. Everything is local and resets with Stage.</span>
+  <span class="lbl" style="margin-left:6px">Follows in</span>
+  <div class="seg" role="group" aria-label="Where follows live" id="navnav">
+    <button type="button" data-n="sidebar" title="Nested under Inbox in Key's sidebar">Sidebar</button>
+    <button type="button" data-n="chips" title="A row of chips above the list">Chips</button>
+    <button type="button" data-n="menu" title="The title opens a menu">Title menu</button>
+  </div>
+  <span class="lbl" style="margin-left:6px">Press ? for keys.</span>
   <span class="spring" style="flex:1"></span>
   <a href="index.html#rec">Options page</a>
   <div class="seg" role="group" aria-label="Theme" id="themenav">
@@ -829,14 +906,16 @@ const SEARCH_RESULTS = [
 let S;
 function reset(stage = 3) {
   const clone = (a) => a.map((x) => ({ ...x, fits: x.fits.map((f) => [...f]) }));
+  let nav = S?.nav; if (!nav) { try { nav = localStorage.getItem("inbox-proto-nav"); } catch {} }
+  const few = ["jle", "citing", "kessler"];
   S = {
-    stage, view: "new", follow: null, sort: stage >= 3 ? "best" : "newest", mode: "list", q: "", cursor: null, picked: new Set(), anchor: null,
-    rail: stage >= 4, menu: null, pop: null, toast: null, lastDest: null, review: null, showFold: false, tip: false, offered: new Set(), addsBy: {}, paused: new Set(),
-    follows: FOLLOWS0.map((f) => ({ ...f })).filter((f) => stage >= 4 || ["jle", "citing"].includes(f.id)),
+    stage, nav: nav || "sidebar", open: true, view: "new", follow: null, sort: "best", mode: "list", q: "", cursor: null, picked: new Set(), anchor: null,
+    menu: null, pop: null, toast: null, lastDest: null, review: null, showFold: false, tip: false, offered: new Set(), addsBy: {}, paused: new Set(),
+    follows: FOLLOWS0.map((f) => ({ ...f })).filter((f) => stage >= 3 || few.includes(f.id)),
     items: [...clone(ITEMS0).map((x) => ({ ...x, state: "new" })), ...clone(LATER0).map((x) => ({ ...x, state: "later", read: true })), ...clone(DONE0).map((x) => ({ ...x, read: true }))],
   };
   if (stage === 1) { S.follows = []; S.items = []; }
-  if (stage === 2) S.items = S.items.filter((x) => ["jle", "citing"].includes(x.f) && x.state !== "later");
+  if (stage === 2) S.items = S.items.filter((x) => (few.includes(x.f) || x.f === "saved") && x.id !== 4);
 }
 const followOf = (id) => S.follows.find((f) => f.id === id);
 const fTitle = (id) => (id === "saved" ? "Saved by you" : followOf(id)?.title ?? FOLLOWS0.find((f) => f.id === id)?.title ?? "");
@@ -875,64 +954,62 @@ const current = () => { const xs = visible(); return xs.find((x) => x.id === S.c
 
 /* ---------- Rendering ---------- */
 const root = () => document.getElementById("app");
+const GROUP_ORDER = ["Journals", "People", "Alerts", "Feeds"];
+const followsSorted = () => GROUP_ORDER.flatMap((g) => S.follows.filter((f) => KIND_GROUP[f.kind] === g));
+const nNew = (id) => countNew((x) => x.f === id || x.also === id);
 function sidebar() {
   const n = countNew((x) => !x.read);
-  const r = (icon, label, c = "", sel) => `<div class="sb-row${sel ? " sel" : ""}">${I(icon)}<span class="t">${label}</span>${c !== "" ? `<span class="n">${c}</span>` : ""}</div>`;
+  const r = (icon, label, c = "", sel, act = "") => `<div class="sb-row${sel ? " sel" : ""}" ${act}>${I(icon)}<span class="t">${label}</span>${c !== "" ? `<span class="n">${c}</span>` : ""}</div>`;
+  const lib = `<div class="sb-row"><span class="disc">${I("chev", "s12")}</span>${I("books")}<span class="t">Library</span><span class="n">${214 + S.items.filter((x) => x.state === "added" && x.id !== 50).length}</span></div>`;
+  let inbox;
+  if (S.nav === "sidebar") {
+    const kids = S.open && (S.follows.length || S.items.length);
+    const sub = (id, icon, label, c, warn, dim) => `<div class="sb-row sb-sub${S.follow === id ? " sel" : ""}${dim ? " dim" : ""}" data-act="follow" data-id="${id}" title="${esc(warn ?? label)}">${I(icon)}<span class="t">${esc(label)}</span>${warn ? `<span class="warn"></span>` : c ? `<span class="n">${c}</span>` : ""}</div>`;
+    inbox = `<div class="sb-row${!S.follow ? " sel" : ""}" data-act="follow" data-id=""><span class="disc" data-act="sbopen" title="${S.open ? "Hide" : "Show"} what you follow">${I(S.open ? "chevd" : "chev", "s12")}</span>${I("inbox")}<span class="t">Inbox</span>${S.follows.length ? `<span class="plus" data-act="followpop" title="Follow something">${I("plus", "s12")}</span>` : ""}<span class="n">${n || ""}</span></div>`;
+    if (kids) inbox += sub("fits", "star", "Fits your library", countNew((x) => x.score >= 6)) + followsSorted().map((f) => sub(f.id, FOLLOW_ICON[f.kind], f.title, nNew(f.id), f.warn, !nNew(f.id) && !f.warn)).join("");
+  } else inbox = r("inbox", "Inbox", n || "", true, 'data-act="follow" data-id=""');
   return `<aside class="sb"><div class="sb-top">${lights}</div>
     <div class="ws" style="padding:0 6px 8px"><span class="ws-tile">${I("books", "s12")}</span>Research</div>
     <div class="sb-search">${I("search", "s14")}<span>Search</span><kbd>⌘⇧F</kbd></div>
-    ${r("books", "Library", 214 + S.items.filter((x) => x.state === "added" && x.id !== 50).length)}${r("inbox", "Inbox", n || "", true)}
-    <div class="sb-group">Thesis</div>${r("note", "Reading notes")}${r("note", "Ch. 2 · Related work")}${r("map", "Research map")}
+    <div class="sb-scroll">${lib}${inbox}
+    <div class="sb-group">Thesis</div>${r("note", "Reading notes")}${r("note", "Ch. 2 · Related work")}${r("map", "Research map")}</div>
     <div class="sb-foot">${r("gear", "Settings")}</div></aside>`;
 }
 function tabs() {
   return `<div class="tabs"><div class="tab on">${I("inbox")}<span>Inbox</span><span class="x">${I("close", "s12")}</span></div><div class="tab">${I("note")}<span>Ch. 2 · Related work</span></div><span class="ib sm">${I("plus", "s14")}</span><span class="spring"></span><span class="ib">${I("share")}</span><span class="ib">${I("split")}</span><span class="ib">${I("panel")}</span></div>`;
 }
-function rail() {
-  const row = (id, icon, label, n, extra = "") => `<div class="rr${S.follow === id ? " sel" : ""}${extra}" data-act="follow" data-id="${id ?? ""}">${I(icon)}<span class="t">${esc(label)}</span>${n ? `<span class="n">${n}</span>` : ""}</div>`;
-  const seen = new Set();
-  let html = `<nav class="rail">
-    <div class="rg" style="padding-top:2px">Inbox<button data-act="rail" title="Hide the follows">${I("panel", "s14")}</button></div>
-    ${row(null, "inbox", "All new", countNew())}${row("fits", "star", "Fits your library", countNew((x) => x.score >= 6))}`;
-  html += `<div class="rr${S.view === "later" && !S.follow ? " sel" : ""}" data-act="view" data-v="later">${I("clock")}<span class="t">Later</span><span class="n">${S.items.filter((x) => x.state === "later").length || ""}</span></div>`;
-  for (const g of ["Journals", "People", "Alerts", "Feeds"]) {
-    const fs = S.follows.filter((f) => KIND_GROUP[f.kind] === g);
-    if (!fs.length) continue;
-    html += `<div class="rg">${g}</div>`;
-    for (const f of fs) {
-      const n = countNew((x) => x.f === f.id || x.also === f.id);
-      html += `<div class="rr${S.follow === f.id ? " sel" : ""}${n || f.warn ? "" : " dim"}" data-act="follow" data-id="${f.id}" title="${esc(f.warn ?? "")}">${I(FOLLOW_ICON[f.kind])}<span class="t">${esc(f.title)}</span>${f.warn ? `<span class="warn"></span>` : n ? `<span class="n">${n}</span>` : ""}</div>`;
-    }
-  }
-  return html + `<div class="rr add" data-act="followpop">${I("plus")}<span class="t">Follow…</span></div></nav>`;
+function chipsRow() {
+  const chip = (id, icon, label, c, warn) => `<span class="fchip${S.follow === id || (!S.follow && id === "") ? " on" : ""}" data-act="follow" data-id="${id}" title="${esc(warn ?? label)}">${I(icon)}<span>${esc(label)}</span>${warn ? `<i class="warn"></i>` : c ? `<small>${c}</small>` : ""}</span>`;
+  return `<div class="fchips">${chip("", "inbox", "Everything", countNew())}${chip("fits", "star", "Fits your library", countNew((x) => x.score >= 6))}<span class="fsep"></span>${followsSorted().map((f) => chip(f.id, FOLLOW_ICON[f.kind], f.title, nNew(f.id), f.warn)).join("")}<span class="fchip add" data-act="followpop">${I("plus")}<span>Follow</span></span></div>`;
 }
 function headBar() {
-  const xs = visible();
   const f = S.follow && S.follow !== "fits" ? followOf(S.follow) : null;
-  const newCount = S.items.filter((x) => x.state === "new" && (!S.follow || (S.follow === "fits" ? x.score >= 6 : x.f === S.follow || x.also === S.follow))).length;
-  const review = S.stage >= 3 && newCount > 0 ? `<span class="btn" data-act="review" title="Review one at a time (r)">${I("play", "s14")}Review ${newCount}</span>` : "";
-  const brief = S.stage >= 4 ? `<div class="seg"><button aria-pressed="${S.mode === "list"}" data-act="mode" data-m="list">${I("list", "s14")}List</button><button aria-pressed="${S.mode === "brief"}" data-act="mode" data-m="brief">${I("brief", "s14")}Brief</button></div>` : "";
-  const search = `<div class="field" style="width:220px">${I("search", "s14")}<input id="q" placeholder="Search the Inbox" value="${esc(S.q)}"></div>`;
+  const scopeNew = S.items.filter((x) => x.state === "new" && (!S.follow || (S.follow === "fits" ? x.score >= 6 : x.f === S.follow || x.also === S.follow))).length;
+  const review = `<span class="btn${scopeNew ? "" : " off"}" data-act="review" title="Review one at a time (r)">${I("play", "s14")}Review${scopeNew ? ` ${scopeNew}` : ""}</span>`;
+  const brief = `<div class="seg"><button aria-pressed="${S.mode === "list"}" data-act="mode" data-m="list" title="List">${I("list", "s14")}List</button><button aria-pressed="${S.mode === "brief"}" data-act="mode" data-m="brief" title="Brief: grouped by what you follow">${I("brief", "s14")}Brief</button></div>`;
+  const search = `<div class="field" style="width:200px">${I("search", "s14")}<input id="q" placeholder="Search the Inbox" value="${esc(S.q)}"></div>`;
+  const menuNav = S.nav === "menu";
+  const titleBtn = (label) => (menuNav ? `<span class="ttlbtn" data-act="menu" data-m="follows" title="Show what you follow">${esc(label)}${I("chevd", "s14")}</span>` : esc(label));
+  const crumb = menuNav && (f || S.follow === "fits") ? `<div class="crumb"><span class="crumbl" data-act="follow" data-id="">Inbox</span> ›</div>` : `<div class="crumb">Research</div>`;
   let head;
   if (f) {
     const spark = [3, 5, 2, 6, 4, 7, 3, 5].map((h, i) => `<i class="${i % 3 === 1 && f.kept ? "a" : ""}" style="height:${h * 2 + 2}px"></i>`).join("");
     head = `<div class="fh">
-      <div class="fh-t"><span class="tile">${I(FOLLOW_ICON[f.kind])}</span><div><h2>${esc(f.title)}</h2><small>${esc(f.sub ?? (f.kind === "venue" ? "New issues and online-first articles" : f.kind === "person" ? "New work by this person" : f.kind === "feed" ? "A feed address" : "A search alert"))} · ${S.paused.has(f.id) ? "paused" : "checked 2 h ago"}</small></div><span class="spring"></span>${S.rail ? "" : search}${brief}${review}<span class="ib" data-act="followmenu" title="More">${I("dots")}</span></div>
+      <div class="fh-t"><span class="tile">${I(FOLLOW_ICON[f.kind])}</span><div>${menuNav ? crumb : ""}<h2>${titleBtn(f.title)}</h2><small>${esc(f.sub ?? (f.kind === "venue" ? "New issues and online-first articles" : f.kind === "person" ? "New work by this person" : f.kind === "feed" ? "A feed address" : f.kind === "topic" ? "A topic, any journal" : "A search alert"))} · ${S.paused.has(f.id) ? "paused" : "checked 2 h ago"}</small></div><span class="spring"></span>${search}${brief}${review}<span class="ib" data-act="followmenu" title="More">${I("dots")}</span></div>
       <div class="fh-s"><span class="pill" data-act="menu" data-m="every"><small>Checks</small>${f.every}${I("chevd")}</span><span class="pill${f.dest ? " on" : ""}" data-act="menu" data-m="dest-follow"><small>Items go to</small>${f.dest ? `Inbox and ${esc(f.dest)}` : "Inbox only"}${I("chevd")}</span><span class="pill" data-act="pause">${I(S.paused.has(f.id) ? "play" : "pause")}${S.paused.has(f.id) ? "Resume" : "Pause"}</span>
         <div class="stat"><span class="spark">${spark}</span><span>Last 30 days: <b>${f.arrived}</b> arrived · <b>${f.kept}</b> kept</span></div></div>
       ${f.warn ? `<div class="warnbar">${I("info", "s14")}<span style="flex:1">${esc(f.warn)}</span><span class="btn sm" data-act="retry">Try again</span></div>` : ""}
     </div>`;
   } else {
-    const sub = S.follow === "fits" ? "Items that cite, share authors with or match your sources" : S.items.length ? `${countNew()} new since Tuesday` : "";
-    head = `<div class="ix-head"><div><div class="crumb">Research</div><h2>${S.follow === "fits" ? "Fits your library" : "Inbox"}<small>${sub}</small></h2></div><span class="spring"></span>
-      ${S.items.length ? search : ""}${brief}${review}<span class="ib" data-act="menu" data-m="more" title="More">${I("dots")}</span></div>`;
+    const sub = S.follow === "fits" ? "Cites, shares authors with or matches your sources" : S.items.length ? `${countNew()} new since Tuesday` : "";
+    head = `<div class="ix-head"><div>${crumb}<h2>${titleBtn(S.follow === "fits" ? "Fits your library" : "Inbox")}<small>${sub}</small></h2></div><span class="spring"></span>
+      ${S.items.length ? search + brief + review : ""}<span class="ib" data-act="menu" data-m="more" title="More">${I("dots")}</span></div>`;
   }
   if (!S.items.length) return head;
   const later = S.items.filter((x) => x.state === "later").length;
   const tabsSeg = `<div class="seg"><button aria-pressed="${S.view === "new"}" data-act="view" data-v="new">New <kbd>${countNew() || ""}</kbd></button><button aria-pressed="${S.view === "later"}" data-act="view" data-v="later">Later <kbd>${later || ""}</kbd></button><button aria-pressed="${S.view === "done"}" data-act="view" data-v="done">Done</button></div>`;
-  const filt = !S.rail ? `<span class="dd" data-act="menu" data-m="follows">${I("filter", "s14")}<b>${S.follow ? esc(S.follow === "fits" ? "Fits your library" : fTitle(S.follow)) : "All follows"}</b>${I("chevd", "s12")}</span>` : "";
   const sort = S.mode === "list" ? `<span class="dd" data-act="menu" data-m="sort">${I("sort", "s14")}<b>${S.sort === "best" ? "Best first" : "Newest"}</b>${I("chevd", "s12")}</span>` : "";
-  return head + `<div class="ix-bar"${f ? ' style="padding-top:8px"' : ""}>${tabsSeg}${S.picked.size ? `<span class="dd"><b>${S.picked.size} selected</b></span><span class="dd" data-act="clearpick">Clear</span>` : ""}<span class="spring"></span>${filt}${sort}</div>`;
+  return head + (S.nav === "chips" ? chipsRow() : "") + `<div class="ix-bar"${f || S.nav === "chips" ? ' style="padding-top:8px"' : ""}>${tabsSeg}${S.picked.size ? `<span class="dd"><b>${S.picked.size} selected</b></span><span class="dd" data-act="clearpick">Clear</span>` : ""}<span class="spring"></span>${sort}</div>`;
 }
 function row(x, cur) {
   const fit = x.fits[0];
@@ -973,12 +1050,12 @@ function pane() {
     <div class="ixp-s">
       <div class="kind">${badge(x.k)}${KIND_LABEL[x.k]} · ${when(x.at).replace(/^(\d+) h$/, "$1 h ago")}${x.read ? "" : ` · <span style="color:var(--kx-accent-text)">unread</span>`}</div>
       <h1>${esc(x.t)}</h1><div class="au">${esc(x.au)}</div><div class="ve">${esc(x.ve)}</div>
-      <div class="why">${I(fIcon(x.f), "s14")}<div>${whyText(x)}</div>${f ? `<span class="mng" data-act="follow" data-id="${f.id}">${S.rail ? "Show" : "Manage"}</span>` : ""}</div>
+      <div class="why">${I(fIcon(x.f), "s14")}<div>${whyText(x)}</div>${f ? `<span class="mng" data-act="follow" data-id="${f.id}">Show</span>` : ""}</div>
       ${x.fits.length ? `<div class="fits"><h5>Fits your library</h5>${x.fits.map(([ic, txt, cites]) => `<div class="fitrow">${I(ic, "s14")}<div>${esc(txt)}${cites ? `<div class="cites">${cites.map((c) => `<span class="cite" title="Open ${c} in your library">${c}</span>`).join("")}</div>` : ""}</div></div>`).join("")}</div>` : `<div class="fits"><h5>Fits your library</h5><div style="font-size:12px;color:var(--kx-text-2)">Nothing in your library cites, shares an author with or matches this.</div></div>`}
       <div class="absec"><h5>Abstract</h5>${ab}</div>
       <div class="avail">${x.pdf ? `<span>${I("pdf")}${x.pdf}</span><span>${I("check2")}Find PDF will fetch it when added</span>` : `<span>${I("pdf")}No PDF found yet. Find PDF will look when added.</span>`}</div>
     </div>
-    <div class="keyline"><span><kbd>j</kbd> <kbd>k</kbd> next</span><span><kbd>a</kbd> add</span><span><kbd>s</kbd> later</span><span><kbd>e</kbd> done</span><span><kbd>u</kbd> unread</span><span><kbd>x</kbd> select</span>${S.stage >= 3 ? `<span><kbd>r</kbd> review</span>` : ""}</div>
+    <div class="keyline"><span><kbd>j</kbd> <kbd>k</kbd> next</span><span><kbd>a</kbd> add</span><span><kbd>s</kbd> later</span><span><kbd>e</kbd> done</span><span><kbd>u</kbd> unread</span><span><kbd>x</kbd> select</span><span><kbd>r</kbd> review</span></div>
   </div>`;
 }
 function listView() {
@@ -1049,36 +1126,114 @@ function menus() {
   }
   if (m.kind === "every") body = INTERVALS.map((v) => item("every", v, `data-v="${v}"`, followOf(S.follow)?.every === v)).join("");
   if (m.kind === "follows") {
-    body = item("follow", "All follows", 'data-id=""', !S.follow, "inbox") + item("follow", `Fits your library <small>${countNew((x) => x.score >= 6)}</small>`, 'data-id="fits"', S.follow === "fits", "star") + `<hr>` + S.follows.map((f) => item("follow", `${esc(f.title)} <small>${countNew((x) => x.f === f.id || x.also === f.id) || ""}</small>`, `data-id="${f.id}"`, S.follow === f.id, FOLLOW_ICON[f.kind])).join("") + `<hr>` + item("followpop", "Follow something…", "", false, "plus") + (S.stage >= 4 ? item("rail", "Show follows beside the list", "", false, "panel") : "");
+    body = item("follow", `Everything <small>${countNew() || ""}</small>`, 'data-id=""', !S.follow, "inbox") + item("follow", `Fits your library <small>${countNew((x) => x.score >= 6) || ""}</small>`, 'data-id="fits"', S.follow === "fits", "star") + GROUP_ORDER.map((g) => { const fs = S.follows.filter((f) => KIND_GROUP[f.kind] === g); return fs.length ? `<div class="mh">${g}</div>` + fs.map((f) => item("follow", `${esc(f.title)}${f.warn ? ` <small class="w">●</small>` : ` <small>${nNew(f.id) || ""}</small>`}`, `data-id="${f.id}"`, S.follow === f.id, FOLLOW_ICON[f.kind])).join("") : ""; }).join("") + `<hr>` + item("followpop", "Follow something…", "", false, "plus");
   }
-  if (m.kind === "more") body = item("check", "Check now", "", false, "retry") + item("markall", "Mark all read", "", false, "check") + `<hr>` + item("followpop", "Follow something…", "", false, "plus") + (S.stage >= 4 ? item("rail", S.rail ? "Hide follows" : "Show follows", "", false, "panel") : "") + item("toast", "Import OPML…", 'data-t="Import OPML: this would open a file picker"', false, "share") + item("toast", "Inbox settings…", 'data-t="Settings › Inbox: how long items are kept, notifications"', false, "gear");
+  if (m.kind === "more") body = item("check", "Check now", "", false, "retry") + item("markall", "Mark all read", "", false, "check") + `<hr>` + item("followpop", "Follow something…", "", false, "plus") + item("toast", "Import OPML…", 'data-t="Import OPML: this would open a file picker"', false, "share") + item("toast", "Inbox settings…", 'data-t="Settings › Inbox: how long items are kept, notifications"', false, "gear");
   if (m.kind === "item") body = item("unread", "Mark unread <small>u</small>", "", false, "readHalf") + item("toast", "Copy reference", 'data-t="Copied the reference"', false, "quote") + item("toast", "Copy BibTeX", 'data-t="Copied BibTeX"', false, "copy") + item("pick", "Select <small>x</small>", "", false, "check2") + `<hr>` + item("toast", "Ask the agent about it…", 'data-t="Would open the agent with this item as context"', false, "sparkle");
   if (m.kind === "followmenu") body = item("toast", "Rename…", 'data-t="Rename the follow"', false, "pen") + item("check", "Check now", "", false, "retry") + item("toast", "Export as OPML", 'data-t="Exported 1 follow"', false, "share") + `<hr>` + item("unfollow", "Unfollow", "", false, "close");
   return `<div class="menu" style="left:${m.x}px;top:${m.y}px">${body}</div>`;
 }
+/* ---------- Following: anything you type, as any kind ---------- */
+const hash = (s) => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
+const cap = (s) => s.replace(/(^|\s)(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
+const PEOPLE = [["Scott Carrell", "", 64, "4 of your sources"], ["Maria Kessler", "University of Mannheim", 23, "3 of your sources"], ["Lena Ortiz", "Stanford University", 17, "1 of your sources"], ["Bruce Sacerdote", "", 58, "2 of your sources"], ["Charles Manski", "", 210, "3 of your sources"], ["Caroline Hoxby", "", 96, "1 of your sources"], ["Daniel Weiss", "University of Toronto", 31], ["Hannah Becker", "ETH Zurich", 12]];
+const FIRST = ["Anna", "David", "Mei", "Jonas", "Sara", "Omar", "Elena", "Tom", "Priya", "Lukas", "Nadia", "Kenji"];
+const LAST = ["Larsen", "Okafor", "Silva", "Novak", "Haddad", "Berg", "Moreau", "Tanaka", "Quinn", "Rossi"];
+const AFF = ["University of Oslo", "London School of Economics", "University of Toronto", "ETH Zurich", "University of Melbourne", "Seoul National University", "Universidad de Chile", "University of Amsterdam"];
+const JOURNALS = [["Journal of Labor Economics", "University of Chicago Press", 5, "14 of your sources"], ["Review of Economic Studies", "Oxford University Press", 3, "6 of your sources"], ["Economics of Education Review", "Elsevier", 6, "5 of your sources"], ["Journal of Public Economics", "Elsevier", 9, "3 of your sources"], ["American Economic Review", "American Economic Association", 8], ["Quarterly Journal of Economics", "Oxford University Press", 3, "2 of your sources"], ["Econometrica", "Econometric Society", 2, "1 of your sources"], ["Journal of Human Resources", "University of Wisconsin Press", 3], ["Sociology of Education", "SAGE", 2], ["Journal of Peer Learning", "University of Wollongong", 1], ["Educational Researcher", "SAGE", 4], ["Journal of Sleep Research", "Wiley", 12], ["Nature Human Behaviour", "Springer Nature", 6], ["Labour Economics", "Elsevier", 7], ["Journal of Economic Behavior & Organization", "Elsevier", 14]];
+const LIBWORKS = [{ c: "Sacerdote 2001", t: "Peer effects with random assignment", r: 2 }, { c: "Zimmerman 2003", t: "Peer effects in academic outcomes", r: 1.5 }, { c: "Manski 1993", t: "Identification of endogenous social effects: the reflection problem", r: 6 }, { c: "Hoxby 2000", t: "Peer influences on academic achievement", r: 3 }, { c: "Carrell 2009", t: "Does your cohort matter? Measuring peer effects in college achievement", r: 2 }];
+const AS = [["any", "Anything"], ["person", "Person"], ["journal", "Journal"], ["topic", "Topic"], ["words", "Words"], ["citations", "Citations"]];
+const AS_LABEL = { person: "Person", journal: "Journal", topic: "Topic", words: "Search alert", citations: "Citation alert", feed: "Feed" };
+const AS_KIND = { person: "person", journal: "venue", topic: "topic", words: "alert", citations: "citing", feed: "feed" };
+const NARROW = ["random assignment", "education", "field experiment", "children", "workplace", "networks"];
+function candidates(qRaw) {
+  const q = qRaw.trim(), lq = q.toLowerCase(), h = hash(lq);
+  if (!q) return SUGGEST.map((s) => ({ ...s, as: { venue: "journal", citing: "citations", person: "person", alert: "words" }[s.kind], q: s.title.replace(/[“”]/g, ""), base: { jle: 5, citing: 3, kessler: 0.3, alert: 2 }[s.id], lib: s.sub, known: true }));
+  const out = [];
+  if (/^(https?:\/\/|www\.)|\.(org|com|net|edu|io)(\/|$)/.test(lq)) out.push({ id: "url:" + lq, as: "feed", q, title: q.replace(/^https?:\/\//, ""), sub: "A feed found at this address", base: 2 + (h % 9) });
+  const dir = PEOPLE.filter((p) => p[0].toLowerCase().includes(lq));
+  const nameLike = /^[\p{L}'.\- ]+$/u.test(q) && q.split(/\s+/).length <= 3 && q.length > 1;
+  const people = dir.length ? dir : nameLike ? (q.includes(" ") ? [[cap(q), AFF[h % 8], 20 + (h % 180)], [cap(q), AFF[(h >>> 3) % 8], 5 + (h % 40)]] : [[`${FIRST[h % 12]} ${cap(q)}`, AFF[h % 8], 30 + (h % 150)], [`${FIRST[(h >>> 4) % 12]} ${cap(q)}`, AFF[(h >>> 5) % 8], 8 + (h % 60)]]) : [];
+  people.slice(0, 3).forEach((p, i) => out.push({ id: `person:${p[0]}:${i}`, as: "person", guess: !dir.length && !/^\p{Lu}/u.test(q), q: p[0], title: p[0], sub: [p[1], `${p[2]} works`, p[3]].filter(Boolean).join(" · "), base: Math.max(0.15, p[2] / 140), lib: p[3] }));
+  JOURNALS.filter((j) => j[0].toLowerCase().includes(lq)).slice(0, 3).forEach((j) => out.push({ id: "journal:" + j[0], as: "journal", q: j[0], title: j[0], sub: [j[1], j[3]].filter(Boolean).join(" · "), base: j[2], lib: j[3] }));
+  out.push({ id: "topic:" + lq, as: "topic", q, title: q.charAt(0).toUpperCase() + q.slice(1), sub: "Topic · new works on it, any journal", base: 3 + (h % 22) });
+  out.push({ id: "words:" + lq, as: "words", q, title: `“${q}”`, sub: "Search alert · these words", base: 6 + (h % 55) });
+  LIBWORKS.filter((w) => (w.t + " " + w.c).toLowerCase().includes(lq)).slice(0, 2).forEach((w) => out.push({ id: "cite:" + w.c, as: "citations", q, title: `Citing ${w.c}`, sub: `“${w.t}” · in your library`, base: w.r, lib: "in your library" }));
+  COLLECTIONS.filter((c) => c.toLowerCase().includes(lq)).forEach((c) => out.push({ id: "citecol:" + c, as: "citations", q, title: `Citing sources in ${c}`, sub: "Citation alert · a collection of yours", base: 3, lib: "your collection" }));
+  // Typed like a name (capitalised, or someone known): people first. Otherwise people come last.
+  const nameFirst = dir.length || /^\p{Lu}/u.test(q);
+  if (!nameFirst) { const ppl = out.filter((r) => r.as === "person"); out.splice(0, out.length, ...out.filter((r) => r.as !== "person"), ...ppl); }
+  if (!out.some((r) => r.as === "citations")) out.push({ id: "citeq:" + lq, as: "citations", q, title: `Citing works about “${q}”`, sub: "Citation alert · pick works from a search", base: 1 + (h % 6) });
+  return nameFirst ? out : [...out.filter((r) => r.as !== "person"), ...out.filter((r) => r.as === "person")];
+}
+function optsOf(r) { S.pop.opts[r.id] ??= { scope: "abs", narrow: [], strict: false, fits: false, articles: false }; return S.pop.opts[r.id]; }
+function rateOf(r) {
+  const o = optsOf(r);
+  let x = r.base;
+  if (r.as === "words") x *= { title: 0.3, abs: 1, full: 2.8 }[o.scope];
+  x *= Math.pow(0.35, o.narrow.length);
+  if (o.strict) x *= 0.6;
+  if (o.articles) x *= 0.75;
+  if (o.fits) x *= 0.18;
+  return x;
+}
+const rateText = (x) => (x >= 1 ? `≈ ${Math.round(x)} a week` : `≈ ${Math.max(1, Math.round(x * 4.3))} a month`);
+const fitShare = (r) => (optsOf(r).fits ? 1 : r.lib ? 0.4 : /peer|class|school|educ|random|social|network/i.test(r.q) ? 0.25 : 0.05);
+const NOUN = ["achievement", "earnings", "attention", "school choice", "mobility", "trust", "productivity", "health"];
+const PLACE = ["Norway", "Chilean schools", "four universities", "Indian villages", "online courses", "a national lottery", "German firms", "US hospitals"];
+const POOL = ["Class composition and learning: evidence from rotating groups", "Information frictions in school choice", "Team incentives and worker effort", "Social learning in technology adoption", "Mentors, networks and early-career earnings", "Gender composition and course choice", "Tracking, peers and long-run outcomes", "Neighbourhood effects revisited"];
+function samples(r, n = 3) {
+  const h = hash(r.id), o = optsOf(r), qq = [r.q, ...o.narrow].join(" ");
+  const au = (i) => (r.as === "person" ? `${r.title}${(h >>> i) % 2 ? `, ${FIRST[(h >>> (i + 2)) % 12]} ${LAST[(h >>> i) % 10]}` : ""}` : `${FIRST[(h >>> i) % 12]} ${LAST[(h >>> (i + 3)) % 10]}${(h >>> i) % 3 ? ` et al.` : ""}`);
+  const ven = (i) => (r.as === "journal" ? r.title : JOURNALS[(h >>> (i * 2)) % JOURNALS.length][0]);
+  let ts;
+  if (r.known || r.as === "citations" && r.lib) ts = ITEMS0.filter((x) => x.f === r.id || x.also === r.id).concat(ITEMS0.slice(0, 4)).slice(0, n).map((x) => [x.t, x.au.split(",")[0] + (x.au.includes(",") ? " et al." : ""), x.ve.split(" · ")[0]]);
+  else if (["topic", "words", "citations"].includes(r.as)) {
+    const c = qq.trim().charAt(0).toUpperCase() + qq.trim().slice(1).toLowerCase();
+    ts = [`${c} and ${NOUN[h % 8]}: evidence from ${PLACE[(h >>> 3) % 8]}`, `Rethinking ${qq.trim().toLowerCase()}: what a decade of data shows`, `${c} in ${PLACE[(h >>> 6) % 8]}: a randomised trial`].map((t, i) => [t, au(i), ven(i)]);
+  } else ts = [0, 1, 2].map((i) => [POOL[(h + i * 3) % POOL.length], au(i), ven(i)]);
+  const k = Math.round(n * Math.min(1, fitShare(r) * 1.6));
+  return ts.map((t, i) => ({ t: t[0], au: t[1], ve: t[2], fit: i < k ? LIBWORKS[(h >>> i) % 5].c : null }));
+}
 function followPop() {
   if (!S.pop) return "";
-  const q = S.pop.q.trim().toLowerCase();
-  const res = q ? SEARCH_RESULTS.filter((r) => (r.title + " " + r.sub).toLowerCase().includes(q) || r.kind === "alert" || r.kind === "topic") : [];
-  const sug = SUGGEST.filter((s) => !q || s.title.toLowerCase().includes(q)).map((s) => ({ ...s, pv: s.id === "jle" ? [1, 5, 8] : s.id === "citing" ? [2, 4] : s.id === "kessler" ? [3] : [1, 7], more: 2, fit: 2 }));
-  const rows = [...(q ? res.map((r) => ({ ...r, title: r.kind === "alert" && r.id === "alert-pe" ? `“${S.pop.q.trim()}” anywhere` : r.kind === "topic" && !r.title.toLowerCase().includes(q) ? S.pop.q.trim().replace(/^./, (c) => c.toUpperCase()) : r.title })) : []), ...sug.filter((s) => !res.some((r) => r.id === s.id))];
-  S.pop.rows = rows;
-  const sel = Math.min(S.pop.sel, rows.length - 1);
-  const fr = (r, i) => { const following = S.follows.some((f) => f.id === r.id); return `<div class="fres${i === sel ? " on" : ""}" data-act="popsel" data-i="${i}"><span class="tile">${I(FOLLOW_ICON[r.kind])}</span><div><b>${esc(r.title)}</b><small>${esc(r.sub)}</small></div><span class="rate">${following ? "Following" : r.rate}</span></div>`; };
-  const nRes = q ? rows.length - sug.filter((s) => !res.some((r) => r.id === s.id)).length : 0;
+  const P = S.pop;
+  const all = candidates(P.q);
+  const rows = !P.q.trim() ? all : P.as === "any" ? all.filter((r) => !r.guess) : all.filter((r) => r.as === P.as);
+  P.rows = rows;
+  const sel = Math.max(0, Math.min(P.sel, rows.length - 1));
   const cur = rows[sel];
-  const following = cur && S.follows.some((f) => f.id === cur.id);
-  const pv = cur ? `<h5>${esc(cur.title)}</h5><div class="sub">Last week it would have brought ${cur.pv.length + cur.more} ${cur.pv.length + cur.more === 1 ? "work" : "works"}. ${cur.fit ? `${cur.fit} fit your library.` : "None fit your library."}</div>
-    ${cur.pv.map((id) => { const x = ITEMS0.find((y) => y.id === id); return `<div class="pv">${esc(x.t)}<span>${esc(x.au.split(",")[0])}${x.au.includes(",") ? " et al." : ""} · ${esc(x.ve.split(" · ")[0])}${x.fits[0] ? " · " + esc(x.fits[0][1].toLowerCase()) : ""}</span></div>`; }).join("")}
-    ${cur.more ? `<div class="pv" style="color:var(--kx-text-2);border:0">${cur.pv.length ? `and ${cur.more} more` : `${cur.more} works, none in your field of view`}</div>` : ""}
-    <div class="opts"><span class="pill"><small>Checks</small>Daily${I("chevd")}</span><span class="pill"><small>Items go to</small>Inbox only${I("chevd")}</span></div>
-    <div class="go"><span class="spring"></span>${following ? `<span class="btn off">${I("check", "s14")}Following</span>` : `<span class="btn primary" data-act="dofollow">Follow <kbd>↩</kbd></span>`}</div>` : `<div class="empty-pv">Type a journal, a person, a topic or any words. You can also paste a feed's address.</div>`;
-  return `<div class="fpop" style="left:${S.pop.x}px;top:${S.pop.y}px">
-    <div class="fpop-l"><div class="field">${I("search", "s14")}<input id="fq" placeholder="Follow a journal, person, topic or search…" value="${esc(S.pop.q)}" autocomplete="off"></div>
-      ${q && nRes ? `<div class="mh">Best matches</div>` : ""}${rows.slice(0, nRes).map(fr).join("")}
-      ${rows.length > nRes ? `<div class="mh">Suggested from your library</div>` : ""}${rows.slice(nRes).map((r, j) => fr(r, nRes + j)).join("")}
-      <div class="mh">Other ways</div><div class="fres" data-act="toast" data-t="Import OPML: this would open a file picker"><span class="tile">${I("rss")}</span><div><b>Paste a journal's or blog's address</b><small>Or an arXiv listing · Import OPML…</small></div><span></span></div>
-    </div><div class="fpop-r">${pv}</div></div>`;
+  const following = (r) => S.follows.some((f) => f.id === r.id || f.key === r.id);
+  const fr = (r, i) => `<div class="fres${i === sel ? " on" : ""}" data-act="popsel" data-i="${i}"><span class="tile">${I(FOLLOW_ICON[AS_KIND[r.as]])}</span><div><b>${esc(r.title)}</b><small>${esc(r.sub)}</small></div><span class="rate">${following(r) ? "Following" : rateText(rateOf(r)).replace("≈ ", "~")}</span></div>`;
+  const chips = P.q.trim() ? `<div class="aschips">${AS.map(([k, l]) => { const n = k === "any" ? all.filter((r) => !r.guess).length : all.filter((r) => r.as === k).length; return `<span class="aschip${P.as === k ? " on" : ""}${n ? "" : " off"}" data-act="as" data-v="${k}">${l}${k !== "any" && n > 1 ? ` <small>${n}</small>` : ""}</span>`; }).join("")}</div>` : "";
+  let right = `<div class="empty-pv">Type anything: a person's name, a journal, a topic, some words, a paper you have, or a feed's address. Then choose what to follow it as.</div>`;
+  if (cur) {
+    const o = optsOf(cur), x = rateOf(cur), h = hash(cur.id);
+    const bars = Array.from({ length: 12 }, (_, i) => Math.max(1, x * (0.55 + (((h >>> i) & 7) / 9)))).map((v, i, a) => `<i style="height:${Math.round((v / Math.max(...a)) * 26) + 2}px"></i>`).join("");
+    const lastWeek = Math.max(cur.base < 1 ? 0 : 1, Math.round(x * (0.8 + ((h & 3) / 6))));
+    const fits = Math.round(lastWeek * fitShare(cur));
+    const ss = samples(cur);
+    let tune = "";
+    if (cur.as === "words") tune = `<div class="tune"><span class="tl">Look in</span><div class="seg sm">${[["title", "Titles"], ["abs", "Titles & abstracts"], ["full", "Full text"]].map(([k, l]) => `<button aria-pressed="${o.scope === k}" data-act="opt" data-k="scope" data-v="${k}">${l}</button>`).join("")}</div></div>`;
+    if (cur.as === "person") tune = `<label class="tune ck" data-act="opt" data-k="strict"><span class="box${o.strict ? " on" : ""}">${o.strict ? I("check", "s12") : ""}</span>Only as first or last author</label>`;
+    if (cur.as === "journal") tune = `<label class="tune ck" data-act="opt" data-k="articles"><span class="box${o.articles ? " on" : ""}">${o.articles ? I("check", "s12") : ""}</span>Research articles only, no editorials or reviews</label>`;
+    if (["topic", "words", "journal", "feed"].includes(cur.as)) tune += `<label class="tune ck" data-act="opt" data-k="fits"><span class="box${o.fits ? " on" : ""}">${o.fits ? I("check", "s12") : ""}</span>Only what fits my library</label>`;
+    const nar = ["topic", "words"].includes(cur.as) && x >= 12 && !o.fits ? `<div class="narrow"><span>That's a lot. Narrow it:</span>${NARROW.filter((w) => !cur.q.toLowerCase().includes(w) && !o.narrow.includes(w)).slice(0, 3).map((w) => `<span class="nchip" data-act="narrow" data-v="${w}">+ ${w}</span>`).join("")}</div>` : "";
+    const narrowed = o.narrow.length ? `<div class="narrow">${o.narrow.map((w) => `<span class="nchip on" data-act="unnarrow" data-v="${w}">and “${w}” ${I("close", "s12")}</span>`).join("")}</div>` : "";
+    right = `<div class="pvh"><span class="kindl">${AS_LABEL[cur.as]}</span><h5>${esc(cur.title)}${o.narrow.length ? ` <small>+ ${o.narrow.length}</small>` : ""}</h5><div class="sub">${esc(cur.sub)}</div></div>
+      <div class="vol"><div><b>${rateText(x)}</b><span>Last week: ${lastWeek} ${lastWeek === 1 ? "work" : "works"}${lastWeek ? ` · ${fits} fit your library` : ""}</span></div><span class="bars" title="The last 12 weeks">${bars}</span></div>
+      ${narrowed}${nar}
+      <div class="pvlist">${ss.map((s) => `<div class="pv">${esc(s.t)}<span>${esc(s.au)} · ${esc(s.ve)}${s.fit ? ` · <em>cites ${esc(s.fit)}</em>` : ""}</span></div>`).join("")}</div>
+      ${tune}
+      <div class="opts"><span class="pill"><small>Checks</small>${x > 20 ? "Daily" : x >= 1 ? "Every few days" : "Weekly"}${I("chevd")}</span><span class="pill"><small>Items go to</small>Inbox only${I("chevd")}</span></div>
+      <div class="go"><span class="hintk">${P.as === "any" ? "⇥ to change what it follows as" : ""}</span><span class="spring"></span>${following(cur) ? `<span class="btn off">${I("check", "s14")}Following</span>` : `<span class="btn primary" data-act="dofollow">Follow ${esc(AS_LABEL[cur.as].toLowerCase())} <kbd>↩</kbd></span>`}</div>`;
+  }
+  const head = P.q.trim() ? "" : `<div class="mh">Suggested from your library</div>`;
+  return `<div class="fpop wide" style="left:${P.x}px;top:${P.y}px">
+    <div class="fpop-l"><div class="field">${I("search", "s14")}<input id="fq" placeholder="Follow a person, journal, topic, words…" value="${esc(P.q)}" autocomplete="off" spellcheck="false"></div>${chips}
+      <div class="fres-list">${head}${rows.map(fr).join("")}${P.q.trim() && !rows.length ? `<div class="empty-pv" style="padding:10px 8px">No ${AS.find((a) => a[0] === P.as)[1].toLowerCase()} matches. Try Anything.</div>` : ""}</div>
+      <div class="fpop-foot"><span data-act="toast" data-t="Import OPML: this would open a file picker">${I("share", "s12")}Import from another reader (OPML)</span></div>
+    </div><div class="fpop-r">${right}</div></div>`;
 }
 function render() {
   const focusQ = document.activeElement?.id;
@@ -1088,15 +1243,15 @@ function render() {
   if (!S.items.length && S.stage === 1) content = `<div class="ix-c">${headBar()}${emptyView()}</div>`;
   else if (S.mode === "review" && S.review) content = reviewView();
   else content = `<div class="ix-c">${headBar()}${S.mode === "brief" ? briefView() : listView()}</div>`;
-  const railOn = S.rail && S.stage >= 4 && S.mode !== "review";
   const status = `<div class="status"><span>${I("folder", "s12")}Research</span><span class="spring"></span><span class="hint">${S.mode === "review" ? "a add · s later · e done · ⌘Z undo · esc back" : "Press ? for keys"}</span><span>${I("retry", "s12")}Checked 2 h ago</span><span>${countNew()} new · ${S.items.filter((x) => x.state === "later").length} for later</span></div>`;
-  root().innerHTML = `<div class="win ix">${sidebar()}<div class="mc">${tabs()}<div class="body">${railOn ? `<div class="split" style="grid-template-columns:232px minmax(0,1fr)">${rail()}${content}</div>` : content}${menus()}${followPop()}${S.tip ? tipHtml() : ""}${S.toast ? `<div class="toast">${S.toast.text}${S.toast.undo ? `<a data-act="undo">Undo</a>` : ""}</div>` : ""}</div></div>${status}</div>`;
+  root().innerHTML = `<div class="win ix">${sidebar()}<div class="mc">${tabs()}<div class="body">${content}${menus()}${followPop()}${S.tip ? tipHtml() : ""}${S.toast ? `<div class="toast">${S.toast.text}${S.toast.undo ? `<a data-act="undo">Undo</a>` : ""}</div>` : ""}</div></div>${status}</div>`;
   const list = document.getElementById("list");
   if (list && listScroll != null) list.scrollTop = listScroll;
   list?.querySelector(".ixr.sel")?.scrollIntoView({ block: "nearest" });
   if (focusQ === "q" || focusQ === "fq") { const el = document.getElementById(focusQ); if (el) { el.focus(); el.setSelectionRange(caret, caret); } }
   else if (S.pop) document.getElementById("fq")?.focus();
   document.querySelectorAll("#stagenav button").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.s) === S.stage)));
+  document.querySelectorAll("#navnav button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.n === S.nav)));
 }
 function tipHtml() {
   const k = [["j k ↑↓", "Move"], ["a", "Add to library"], ["⌥a", "Add elsewhere…"], ["s", "Later (again: back to New)"], ["e  ⌫", "Done"], ["u", "Unread"], ["x  ⌘-click", "Select"], ["⌘A", "Select all"], ["r", "Review one at a time"], ["/", "Search the Inbox"], ["⌘Z", "Undo"], ["esc", "Clear, close, leave Review"]];
@@ -1172,26 +1327,33 @@ function openMenu(kind, anchor) {
   S.menu = { kind, x: Math.min(r.left - win.left, win.width - w - 8), y: r.bottom - win.top + 4 };
   render();
 }
-function openFollowPop(anchor) {
+function openFollowPop() {
   const win = document.querySelector(".body").getBoundingClientRect();
-  const r = (anchor ?? document.querySelector(".rr.add") ?? document.querySelector('[data-m="more"]')).getBoundingClientRect();
-  const x = Math.max(8, Math.min(r.left - win.left, win.width - 650));
-  let y = r.bottom - win.top + 6;
-  if (y + 470 > win.height) y = Math.max(8, r.top - win.top - 476);
   S.menu = null;
-  S.pop = { q: "", sel: 0, x, y, rows: [] };
+  S.pop = { q: "", sel: 0, as: "any", x: Math.max(12, (win.width - 760) / 2), y: 56, rows: [], opts: {} };
   render();
 }
+let seedId = 1000;
 function follow(r) {
-  if (S.follows.some((f) => f.id === r.id)) return toast(`Already following ${esc(r.title)}`);
-  const base = FOLLOWS0.find((f) => f.id === r.id) ?? { id: r.id, kind: r.kind, title: r.title, every: "Daily", dest: null, arrived: 0, kept: 0 };
-  S.follows.push({ ...base });
-  let n = 0;
-  const seed = ITEMS0.filter((x) => (x.f === r.id || x.also === r.id) && !S.items.some((y) => y.id === x.id));
-  for (const x of seed) { S.items.push({ ...x, fits: x.fits.map((f) => [...f]), state: "new" }); n++; }
-  if (S.stage === 1 && S.items.length) S.stage = 2;
+  if (S.follows.some((f) => f.id === r.id || f.key === r.id)) return toast(`Already following ${esc(r.title)}`);
+  const known = FOLLOWS0.find((f) => f.id === r.id);
+  if (known) {
+    S.follows.push({ ...known });
+    let n = 0;
+    for (const x of ITEMS0.filter((x) => (x.f === r.id || x.also === r.id) && !S.items.some((y) => y.id === x.id))) { S.items.push({ ...x, fits: x.fits.map((f) => [...f]), state: "new" }); n++; }
+    S.pop = null;
+    return toast(`Following ${esc(r.title)}${n ? ` · ${n} new ${n === 1 ? "item" : "items"}` : ""}`);
+  }
+  const o = optsOf(r), x = rateOf(r);
+  const id = "u" + hash(r.id + o.narrow.join());
+  const title = r.title + (o.narrow.length ? ` + ${o.narrow.join(" + ")}` : "");
+  S.follows.push({ id, key: r.id, kind: AS_KIND[r.as], title, sub: r.sub, every: x > 20 ? "Daily" : "Weekly", dest: null, arrived: Math.round(x * 4.3), kept: 0 });
+  const ss = samples(r).slice(0, Math.max(1, Math.min(3, Math.round(x))));
+  ss.forEach((s, i) => S.items.push({ id: seedId++, k: i % 2 ? "pdf" : "article", t: s.t, au: s.au, ve: `${s.ve} · 2026`, f: id, at: now - (1 + i * 5) * H, score: s.fit ? 7 : 2, fits: s.fit ? [["quote", `Cites ${s.fit}`, [s.fit]]] : [], ab: "", state: "new" }));
+  if (S.stage === 1) S.stage = 2;
   S.pop = null;
-  toast(`Following ${esc(r.title)}${n ? ` · ${n} new ${n === 1 ? "item" : "items"}` : " · new items will arrive here"}`);
+  S.follow = id; S.view = "new"; S.cursor = null;
+  toast(`Following ${esc(title)} · ${ss.length} from the last week to start`);
 }
 function startReview(scope) {
   const xs = scope === "fits" ? S.items.filter((x) => x.state === "new" && x.score >= 6).sort((a, b) => b.score - a.score) : (S.mode === "brief" ? S.items.filter((x) => x.state === "new") : visible().filter((x) => x.state === "new"));
@@ -1223,8 +1385,12 @@ document.addEventListener("click", (e) => {
     case "done": act("done", item ? [item] : targets()); break;
     case "undo": undo(); break;
     case "view": S.view = el.dataset.v; S.picked.clear(); S.cursor = null; if (S.view !== "new" && S.mode === "brief") S.mode = "list"; if (el.closest(".rail")) S.follow = null; break;
-    case "follow": S.follow = id || null; S.view = "new"; S.cursor = null; S.picked.clear(); break;
-    case "rail": S.rail = !S.rail; break;
+    case "follow": if (S.mode === "review") endReview(); S.follow = id || null; S.view = "new"; S.cursor = null; S.picked.clear(); break;
+    case "sbopen": S.open = !S.open; break;
+    case "as": S.pop.as = el.dataset.v; S.pop.sel = 0; document.getElementById("fq")?.focus(); break;
+    case "opt": { const r = S.pop.rows[Math.min(S.pop.sel, S.pop.rows.length - 1)]; const o = optsOf(r); if (el.dataset.k === "scope") o.scope = el.dataset.v; else o[el.dataset.k] = !o[el.dataset.k]; e.preventDefault(); break; }
+    case "narrow": optsOf(S.pop.rows[Math.min(S.pop.sel, S.pop.rows.length - 1)]).narrow.push(el.dataset.v); break;
+    case "unnarrow": { const o = optsOf(S.pop.rows[Math.min(S.pop.sel, S.pop.rows.length - 1)]); o.narrow = o.narrow.filter((w) => w !== el.dataset.v); break; }
     case "mode": S.mode = el.dataset.m; if (S.mode === "brief") S.view = "new"; break;
     case "menu": S.pendingAdd = null; openMenu(el.dataset.m, el); return;
     case "followmenu": openMenu("followmenu", el); return;
@@ -1265,6 +1431,7 @@ document.addEventListener("keydown", (e) => {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") { S.pop.sel = Math.max(0, Math.min(S.pop.rows.length - 1, S.pop.sel + (e.key === "ArrowDown" ? 1 : -1))); render(); e.preventDefault(); }
     else if (e.key === "Enter") { const r = S.pop.rows[Math.min(S.pop.sel, S.pop.rows.length - 1)]; if (r) follow(r); render(); e.preventDefault(); }
     else if (e.key === "Escape") { S.pop = null; render(); }
+    else if (e.key === "Tab" && S.pop.q.trim()) { const ks = AS.map((a) => a[0]); S.pop.as = ks[(ks.indexOf(S.pop.as) + (e.shiftKey ? ks.length - 1 : 1)) % ks.length]; S.pop.sel = 0; render(); e.preventDefault(); }
     return;
   }
   if (t.id === "q") { if (e.key === "Escape" || e.key === "Enter") { t.blur(); if (e.key === "Escape") { S.q = ""; render(); } } return; }
@@ -1293,7 +1460,7 @@ document.addEventListener("keydown", (e) => {
     u: () => { const ts = targets(); const r = ts.some((x) => !x.read); ts.forEach((x) => (x.read = r)); },
     x: () => { if (c) { S.picked.has(c.id) ? S.picked.delete(c.id) : S.picked.add(c.id); } },
     o: () => toast("Opened its page beside the Inbox"), " ": () => toast("Quick Look"),
-    r: () => S.stage >= 3 && startReview(), "/": () => document.getElementById("q")?.focus(),
+    r: () => startReview(), "/": () => document.getElementById("q")?.focus(),
     "?": () => (S.tip = !S.tip), Escape: () => { S.pop = null; S.picked.clear(); },
   };
   if (keys[e.key]) { keys[e.key](); if (e.key !== "/") e.preventDefault(); render(); }
@@ -1316,7 +1483,8 @@ document.querySelectorAll("#themenav button").forEach((b) => b.addEventListener(
 document.querySelectorAll("#stagenav button").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); reset(Number(b.dataset.s)); undoStack.length = 0; render(); }));
 let saved = "light"; try { saved = localStorage.getItem("agent-options-theme") || "light"; } catch {}
 setTheme(saved === "both" ? "light" : saved);
-const st = Number(new URLSearchParams(location.search).get("stage")) || 4;
+const st = Number(new URLSearchParams(location.search).get("stage")) || 3;
+document.querySelectorAll("#navnav button").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); S.nav = b.dataset.n; try { localStorage.setItem("inbox-proto-nav", S.nav); } catch {} S.menu = null; render(); }));
 reset(st);
 render();
 observe.observe(root(), { childList: true });
