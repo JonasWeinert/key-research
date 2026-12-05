@@ -330,6 +330,42 @@ fn status_counts_are_kept_until_the_database_changes() {
 }
 
 #[test]
+fn status_counts_follow_only_the_changes_they_count() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    let whole = ListQuery { limit: Some(0), ..Default::default() };
+    let counts = || store.list_sources(&whole).unwrap().counts;
+    let a = store.insert_source(input(json!({"kind": "pdf", "title": "Nets"}))).unwrap();
+    assert_eq!((counts().all, counts().unfiled, counts().starred), (1, 1, 0));
+    let other = rusqlite::Connection::open(dir.path().join("key.db")).unwrap();
+    crate::find::register_database_subject_titles(&other).unwrap();
+    crate::duplicates::register(&other).unwrap();
+    crate::formula::register(&other).unwrap();
+    // Counted values written straight to the table, past the store, are logged and counted.
+    other.execute("UPDATE sources SET starred = 1", []).unwrap();
+    assert_eq!(counts().starred, 1);
+    // Changes nothing counts keep the answer: shown by a counted change logged under another
+    // kind, which the kept answer then misses.
+    other.execute("UPDATE sources SET doi = '10.1/x', title = 'Bed nets'", []).unwrap();
+    let seq: i64 = other.query_row("SELECT seq FROM sqlite_sequence WHERE name = 'source_input_changes'", [], |r| r.get(0)).unwrap();
+    other.execute("UPDATE sources SET starred = 0", []).unwrap();
+    other.execute("UPDATE source_input_changes SET kind = 'title' WHERE seq > ?1", [seq]).unwrap();
+    assert_eq!(counts().starred, 1);
+    // A gap in the log (pruned rows) reads them again.
+    other.execute("INSERT INTO source_input_changes(source_id, kind) VALUES ('x', 'title')", []).unwrap();
+    other.execute("DELETE FROM source_input_changes WHERE seq > ?1", [seq]).unwrap();
+    assert_eq!(counts().starred, 0);
+    // Filing, and a collection removed with its members filed in it.
+    let collection = store.create_collection("Malaria", None, None).unwrap();
+    store.set_membership(&collection.id, std::slice::from_ref(&a.id), true).unwrap();
+    assert_eq!(counts().unfiled, 0);
+    store.delete_collection(&collection.id).unwrap();
+    assert_eq!(counts().unfiled, 1);
+    store.trash(std::slice::from_ref(&a.id), true).unwrap();
+    assert_eq!((counts().all, counts().trashed), (0, 1));
+}
+
+#[test]
 fn standalone_and_source_notes_stay_searchable() {
     let dir = tempfile::tempdir().unwrap();
     let store = Store::open(dir.path()).unwrap();
