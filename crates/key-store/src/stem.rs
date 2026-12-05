@@ -182,10 +182,10 @@ pub(crate) fn refresh_source(db: &Connection, id: &str) -> Result<()> {
     db.execute("DELETE FROM sources_stem WHERE rowid = (SELECT rowid FROM sources WHERE id = ?)", [id]).map_err(e)?;
     let row = db
         .query_row(
-            "SELECT f.rowid, f.title, f.creators, f.container, f.abstract, f.tags, f.notes, f.identifiers, s.language
+            "SELECT f.rowid, f.title, f.creators, f.container, f.abstract, f.tags, f.notes, f.identifiers, f.plugins, s.language
              FROM sources s JOIN sources_fts f ON f.rowid = s.rowid WHERE s.id = ?",
             [id],
-            |r| Ok((r.get::<_, i64>(0)?, [r.get::<_, Option<String>>(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?], r.get::<_, Option<String>>(8)?)),
+            |r| Ok((r.get::<_, i64>(0)?, [r.get::<_, Option<String>>(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?], r.get::<_, Option<String>>(9)?)),
         )
         .optional()
         .map_err(e)?;
@@ -193,9 +193,9 @@ pub(crate) fn refresh_source(db: &Connection, id: &str) -> Result<()> {
     let fields = fields.map(Option::unwrap_or_default);
     let language = language(declared.as_deref(), &format!("{} {}", fields[0], fields[3]));
     let stemmed: Vec<String> = fields.iter().map(|f| stems(f, language)).collect();
-    db.prepare_cached("INSERT INTO sources_stem(rowid, title, creators, container, abstract, tags, notes, identifiers) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)")
+    db.prepare_cached("INSERT INTO sources_stem(rowid, title, creators, container, abstract, tags, notes, identifiers, plugins) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)")
         .map_err(e)?
-        .execute(params![rowid, stemmed[0], stemmed[1], stemmed[2], stemmed[3], stemmed[4], stemmed[5], stemmed[6]])
+        .execute(params![rowid, stemmed[0], stemmed[1], stemmed[2], stemmed[3], stemmed[4], stemmed[5], stemmed[6], stemmed[7]])
         .map(|_| ())
         .map_err(e)
 }
@@ -213,6 +213,9 @@ pub(crate) enum Phase {
     Start,
     /// Sources' stems are refilled past this source row id ("VERSION:s:ROWID").
     Sources(i64),
+    /// Only the sources' stems are refilled past this row id, the passages' are current
+    /// ("VERSION:o:ROWID"): the sources' table gained a column.
+    SourcesOnly(i64),
     /// Passages' stems are refilled past this chunk id ("VERSION:ID").
     Chunks(i64),
 }
@@ -225,9 +228,12 @@ pub(crate) fn phase(db: &Connection) -> Result<Phase> {
     let Some(rest) = state.as_deref().and_then(|s| s.split_once(':')).filter(|(v, _)| *v == VERSION).map(|(_, rest)| rest) else {
         return Ok(Phase::Start);
     };
-    Ok(match rest.strip_prefix("s:") {
-        Some(rowid) => Phase::Sources(rowid.parse().unwrap_or(0)),
-        None => Phase::Chunks(rest.parse().unwrap_or(0)),
+    Ok(if let Some(rowid) = rest.strip_prefix("s:") {
+        Phase::Sources(rowid.parse().unwrap_or(0))
+    } else if let Some(rowid) = rest.strip_prefix("o:") {
+        Phase::SourcesOnly(rowid.parse().unwrap_or(0))
+    } else {
+        Phase::Chunks(rest.parse().unwrap_or(0))
     })
 }
 
@@ -236,9 +242,20 @@ fn set_phase(db: &Connection, phase: Phase) -> Result<()> {
         Phase::Done => VERSION.to_string(),
         Phase::Start => return Ok(()),
         Phase::Sources(rowid) => format!("{VERSION}:s:{rowid}"),
+        Phase::SourcesOnly(rowid) => format!("{VERSION}:o:{rowid}"),
         Phase::Chunks(id) => format!("{VERSION}:{id}"),
     };
     db.execute("INSERT OR REPLACE INTO meta(key, value) VALUES (?1, ?2)", params![META, value]).map(|_| ()).map_err(e)
+}
+
+/// The sources' stems table was rebuilt (empty): refill the sources' stems in the background,
+/// keeping the passages' where they are. A rebuild under way starts its sources again.
+pub(crate) fn restem_sources(db: &Connection) -> Result<()> {
+    match phase(db)? {
+        Phase::Start => Ok(()),
+        Phase::Done | Phase::SourcesOnly(_) => set_phase(db, Phase::SourcesOnly(0)),
+        Phase::Sources(_) | Phase::Chunks(_) => set_phase(db, Phase::Sources(0)),
+    }
 }
 
 /// A new version: the old stems go at once (FTS5's `delete-all`, not row by row) and the
@@ -250,19 +267,19 @@ pub(crate) fn start(db: &Connection) -> Result<()> {
     tx.commit().map_err(e)
 }
 
-type SourceFields = ([Option<String>; 7], Option<String>);
+type SourceFields = ([Option<String>; 8], Option<String>);
 
 /// What one source's stems were worked out from, and the stems.
 pub(crate) struct SourceStems {
     rowid: i64,
     read: SourceFields,
-    stems: [String; 7],
+    stems: [String; 8],
 }
 
-const SOURCE_COLUMNS: &str = "f.title, f.creators, f.container, f.abstract, f.tags, f.notes, f.identifiers, s.language";
+const SOURCE_COLUMNS: &str = "f.title, f.creators, f.container, f.abstract, f.tags, f.notes, f.identifiers, f.plugins, s.language";
 
 fn source_fields(r: &rusqlite::Row) -> rusqlite::Result<SourceFields> {
-    Ok(([r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?], r.get(7)?))
+    Ok(([r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?], r.get(8)?))
 }
 
 /// Up to `limit` sources after `after` (by row id), read on a reader and stemmed outside any
@@ -272,7 +289,7 @@ pub(crate) fn stem_sources(reader: &Connection, after: i64, limit: usize) -> Res
         let mut statement = reader
             .prepare(&format!("SELECT {SOURCE_COLUMNS}, s.rowid FROM sources s JOIN sources_fts f ON f.rowid = s.rowid WHERE s.rowid > ?1 ORDER BY s.rowid LIMIT ?2"))
             .map_err(e)?;
-        let rows = statement.query_map(params![after, limit as i64], |r| Ok((r.get(8)?, source_fields(r)?))).map_err(e)?;
+        let rows = statement.query_map(params![after, limit as i64], |r| Ok((r.get(9)?, source_fields(r)?))).map_err(e)?;
         rows.collect::<std::result::Result<_, _>>().map_err(e)?
     };
     Ok(rows
@@ -288,7 +305,7 @@ pub(crate) fn stem_sources(reader: &Connection, after: i64, limit: usize) -> Res
 /// Writes sources' stems worked out by `stem_sources`, each only if the source still reads as
 /// it did (an edit since wrote its own, `refresh_source`), and moves the cursor; `done` goes
 /// on to the passages.
-pub(crate) fn write_sources(db: &Connection, rows: &[SourceStems], done: bool, after: i64) -> Result<()> {
+pub(crate) fn write_sources(db: &Connection, rows: &[SourceStems], done: bool, after: i64, only: bool) -> Result<()> {
     let tx = db.unchecked_transaction().map_err(e)?;
     for row in rows {
         let now = tx
@@ -300,12 +317,18 @@ pub(crate) fn write_sources(db: &Connection, rows: &[SourceStems], done: bool, a
         }
         tx.execute("DELETE FROM sources_stem WHERE rowid = ?", [row.rowid]).map_err(e)?;
         let s = &row.stems;
-        tx.prepare_cached("INSERT INTO sources_stem(rowid, title, creators, container, abstract, tags, notes, identifiers) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)")
+        tx.prepare_cached("INSERT INTO sources_stem(rowid, title, creators, container, abstract, tags, notes, identifiers, plugins) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)")
             .map_err(e)?
-            .execute(params![row.rowid, s[0], s[1], s[2], s[3], s[4], s[5], s[6]])
+            .execute(params![row.rowid, s[0], s[1], s[2], s[3], s[4], s[5], s[6], s[7]])
             .map_err(e)?;
     }
-    let next = if done { Phase::Chunks(0) } else { Phase::Sources(rows.last().map(|r| r.rowid).unwrap_or(after)) };
+    let last = rows.last().map(|r| r.rowid).unwrap_or(after);
+    let next = match (done, only) {
+        (true, true) => Phase::Done,
+        (true, false) => Phase::Chunks(0),
+        (false, true) => Phase::SourcesOnly(last),
+        (false, false) => Phase::Sources(last),
+    };
     set_phase(&tx, next)?;
     tx.commit().map_err(e)
 }

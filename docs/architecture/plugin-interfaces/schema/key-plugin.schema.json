@@ -2759,6 +2759,10 @@
             "type": "string"
           },
           "description": "Choices for `select` and `multiselect`; stored values are offered too."
+        },
+        "searchable": {
+          "type": "boolean",
+          "description": "Feed the field's text into the library's keyword search, so a search for its words\nfinds the item. Off by default."
         }
       },
       "required": [

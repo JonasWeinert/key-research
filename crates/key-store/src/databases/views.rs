@@ -684,7 +684,7 @@ impl Store {
             for column in schema
                 .columns
                 .iter()
-                .filter(|column| column.kind == "lookup")
+                .filter(|column| subject_derived(&column.kind))
             {
                 row.cells.remove(&column.id);
             }
@@ -915,7 +915,7 @@ impl TableSnapshot {
             .schema
             .columns
             .iter()
-            .filter(|column| matches!(column.kind.as_str(), "lookup" | "rollup"))
+            .filter(|column| subject_derived(&column.kind) || column.kind == "rollup")
             .map(|column| column.id.as_str())
             .collect();
         !ids.is_empty()
@@ -1064,7 +1064,7 @@ impl TableSnapshot {
             .columns
             .iter()
             .enumerate()
-            .filter_map(|(i, c)| matches!(c.kind.as_str(), "lookup" | "rollup").then_some(i))
+            .filter_map(|(i, c)| (subject_derived(&c.kind) || c.kind == "rollup").then_some(i))
             .collect::<Vec<_>>();
         let mut saved = Vec::with_capacity(self.rows.len() * indices.len());
         let mut result = Ok(());
@@ -1777,7 +1777,7 @@ impl TableSnapshot {
             .schema
             .columns
             .iter()
-            .filter(|c| c.kind == "lookup")
+            .filter(|c| subject_derived(&c.kind))
         {
             if let Some(value) = row.cells.get(&col.id) {
                 cells.insert(col.id.clone(), value.clone());

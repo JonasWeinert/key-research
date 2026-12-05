@@ -1145,9 +1145,9 @@ Open:
   field column type in the library table (`plugin.data.columns`, `plugin.data.columnValues`,
   sort `plugin:<key>`) and an inspector section for queryable fields (writes with `undoable`).
 - B1 databases: a plugin-field column type in `databases/column_types.rs` (database views run on
-  snapshots, not on the library filter SQL).
+  snapshots, not on the library filter SQL). Done (1c572381, 12e1af13): see "WP4 database and search plugin fields".
 - Search: free-text search does not read plugin fields (only the field syntax `replication:failed`
-  does); adding text fields to `sources_fts` needs a declared `searchable` flag.
+  does); adding text fields to `sources_fts` needs a declared `searchable` flag. Done (066bbc1a): see "WP4 database and search plugin fields".
 - Sync (blocked: roadmap Y1–Y3): Key has no sync engine yet; scopes `item` and `plugin` are what it must carry, `cache` never.
 - Library backup (blocked: no backup feature yet): there is no library backup feature; the `key.pluginData` bundle
   (`plugin.data.export`) is the format it should include.
@@ -1747,3 +1747,12 @@ Un-parked 2026-12-04. Most of the plan was already on main; this branch checked 
 How values were snapped: font sizes to the nearest `--kx-font-size-*` (half pixels and 14px down, 14px headings up to title3, 24px titles to title1); radii to the nearest `--kx-radius-*`, and capsules (radius half the height) to `--kx-radius-pill`; spacing 3→4, 5→4, 7→6, 9/10→8, 14→12, 18→16, 22→20, 34→32; heights 21→22, 39→40. The specimen baselines are not in the gate, so none were recaptured.
 
 Left in `--all` (other owners): `plugins/org.key.office/ui` 712, `plugins/org.key.pdf/ui` 472, and 3 in the shell (`note-editing.css` 16 and 26, `reference-library.css` 353).
+
+## WP4 database and search plugin fields
+
+| Item | State |
+|---|---|
+| `pluginField` database column (config `{key: "<plugin>#<field>"}`): the row's subject's queryable plugin field, read from `plugin_fields` when rows load (like a lookup), sorted, filtered and grouped in Rust, never stored in the row; the `plugin` column type stays as it was | done (1c572381) |
+| Databases UI: "Plugin fields" in the column type menu (`plugin.data.columns`), read-only cell text; no CSS changes | done (12e1af13) |
+| `searchable` flag on queryable fields (key-plugin-api schema, TS types, store declaration) | done (066bbc1a) |
+| Searchable field text in keyword search: new `plugins` column in `sources_fts` and `sources_stem`, written by `refresh_fts`. A write re-indexes only the sources it touched; a declaration change, uninstall, undo or import re-indexes only the sources holding the affected fields. Older libraries gain the column on open (rows copied in SQL) and refill only the sources' stems in the background | done (066bbc1a) |

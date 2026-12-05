@@ -56,6 +56,9 @@ impl Schema {
             {
                 return Err("Invalid database column".into());
             }
+            if c.kind == "pluginField" && c.config.get("key").and_then(Json::as_str).and_then(crate::plugin_data::query::split_key).is_none() {
+                return Err("A plugin field column needs a plugin field".into());
+            }
         }
         if !self
             .columns

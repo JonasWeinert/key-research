@@ -52,6 +52,10 @@ pub struct QueryableField {
     /// Choices for `select` and `multiselect`; stored values are offered too.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub options: Vec<String>,
+    /// Feed the field's text into the library's keyword search, so a search for its words
+    /// finds the item. Off by default.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub searchable: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

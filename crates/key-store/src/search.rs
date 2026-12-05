@@ -19,7 +19,7 @@ const STEM_WEIGHT: f64 = 0.5;
 /// How many of a hit's passages count towards its breadth credit.
 const BREADTH_PASSAGES: usize = 10;
 /// sources_fts columns shown as field matches, by index. The title is always on screen.
-const FIELDS: [(usize, &str); 6] = [(1, "creators"), (2, "container"), (3, "abstract"), (4, "tags"), (5, "notes"), (6, "identifiers")];
+const FIELDS: [(usize, &str); 7] = [(1, "creators"), (2, "container"), (3, "abstract"), (4, "tags"), (5, "notes"), (6, "identifiers"), (7, "plugins")];
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -59,7 +59,7 @@ pub struct SearchPassage {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FieldMatch {
-    /// creators | container | abstract | tags | notes | identifiers
+    /// creators | container | abstract | tags | notes | identifiers | plugins (searchable plugin fields)
     pub field: String,
     /// The matching stretch with matches wrapped in `[[` `]]`.
     pub snippet: String,
@@ -222,11 +222,11 @@ pub(crate) fn run(db: &Connection, query: &SearchQuery, vector: Option<&[f32]>) 
         args.extend(values.iter().cloned());
         let sources_from = |m: &str| {
             format!(
-                "SELECT s.id, s.title, s.short_title, coalesce(concat_ws(' ', f.title, f.creators, f.container, f.abstract, f.tags, f.notes, f.identifiers), '')
+                "SELECT s.id, s.title, s.short_title, coalesce(concat_ws(' ', f.title, f.creators, f.container, f.abstract, f.tags, f.notes, f.identifiers, f.plugins), '')
                  FROM {m} m JOIN sources s ON s.rowid = m.id LEFT JOIN sources_fts f ON f.rowid = s.rowid {clause} ORDER BY m.rank LIMIT {CANDIDATES}"
             )
         };
-        let rank = format!("bm25({table}, 10.0, 6.0, 3.0, 2.0, 4.0, 1.0, 8.0)");
+        let rank = format!("bm25({table}, 10.0, 6.0, 3.0, 2.0, 4.0, 1.0, 8.0, 3.0)");
         top_matches(db, table, &rank, &sources_from, &args, |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
     };
     let word_sources = sources("sources_fts", metadata_phrase.clone())?;

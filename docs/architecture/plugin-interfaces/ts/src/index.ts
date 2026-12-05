@@ -621,6 +621,8 @@ export interface QueryableField {
   label: string;
   type: QueryableType;
   options?: string[];
+  /** Feed the field's text into the library's keyword search. Off by default. */
+  searchable?: boolean;
 }
 
 export type QueryableType = "text" | "number" | "date" | "checkbox" | "select" | "multiselect" | "url";

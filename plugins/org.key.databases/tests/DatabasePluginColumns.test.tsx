@@ -6,7 +6,8 @@ import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DatabaseCell } from "../ui/DatabaseCell";
 import { DatabaseColumnTypeMenu } from "../ui/DatabaseColumnTypeMenu";
-import { displayCell } from "../ui/database-cell-model";
+import { cellEditable, displayCell } from "../ui/database-cell-model";
+import { pluginFieldColumn, pluginFieldText } from "../ui/database-plugin-fields";
 import { columnTypeFor, columnTypes, contributeColumnType, pluginColumnConfig, pluginCellText, type ColumnEditorContext } from "../../../apps/key-office/apps/key/src/renderer/contributions/column-types";
 import type { DatabaseColumn, DatabaseRow } from "../../../apps/key-office/apps/key/src/renderer/database-client";
 import type { Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
@@ -110,5 +111,22 @@ describe("plugin column types", () => {
     undo.push(contributeColumnType(PLUGIN, type, { cell: () => "drawn" }));
     await renderCell();
     expect(host.querySelector(".key-db-plugin-cell")?.getAttribute("aria-label")).toBe("Replication: 3, read only");
+  });
+
+  it("lists plugins' queryable fields and shows a plugin field column read-only", async () => {
+    const field = { key: `${PLUGIN}#score`, plugin: PLUGIN, field: "score", label: "Replication score", type: "number" };
+    const chooseField = vi.fn();
+    await act(async () => root.render(<DatabaseColumnTypeMenu x={10} y={10} onChoose={() => {}} onChoosePluginField={chooseField} pluginFields={async () => [field]} onClose={() => {}} />));
+    const menu = document.querySelector('[role="menu"]')!;
+    expect([...menu.querySelectorAll(".kx-menu-heading")].map((h) => h.textContent)).toEqual(["Plugin fields"]);
+    await act(async () => { ([...menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].at(-1))!.click(); });
+    expect(chooseField).toHaveBeenCalledWith(field);
+    expect(pluginFieldColumn("p", field)).toEqual({ id: "p", name: "Replication score", type: "pluginField", config: { key: `${PLUGIN}#score` } });
+    const shown: DatabaseColumn = pluginFieldColumn("p", field);
+    const subjectRow: DatabaseRow = { ...row, subject: { kind: "source", id: "s1" }, cells: { p: ["a", "b"] } };
+    expect(displayCell(shown, subjectRow)).toBe("a, b");
+    expect(cellEditable(shown, subjectRow)).toBe(false);
+    expect(pluginFieldText(true)).toBe("Checked");
+    expect(pluginFieldText(4)).toBe("4");
   });
 });
