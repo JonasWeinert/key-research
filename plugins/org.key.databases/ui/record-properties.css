@@ -12,12 +12,12 @@
   margin-bottom: 12px;
 }
 .key-record-properties h3 {
-  font-size: 14px;
+  font-size: var(--kx-font-size-title3);
   margin: 0 0 4px;
 }
 .key-record-properties header p,
 .key-record-property-empty {
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
   color: var(--muted-foreground, #777);
   margin: 0;
 }
@@ -31,14 +31,14 @@
   border-top: 1px solid var(--border, #ececec);
 }
 .key-record-property-row > label {
-  font-size: 13px;
+  font-size: var(--kx-font-size-body);
   overflow-wrap: anywhere;
 }
 .key-record-property-row small {
   display: block;
-  font-size: 11px;
+  font-size: var(--kx-font-size-caption);
   color: var(--muted-foreground, #777);
-  margin-top: 3px;
+  margin-top: 4px;
 }
 .key-record-properties .key-record-property-value input:not([type="checkbox"]),
 .key-record-properties select,
@@ -46,12 +46,12 @@
   width: 100%;
   min-width: 0;
   border: 1px solid var(--border, #ddd);
-  border-radius: 6px;
-  padding: 7px 9px;
+  border-radius: var(--kx-radius-sm);
+  padding: 6px 8px;
   background: var(--background, #fff);
   color: inherit;
   font: inherit;
-  font-size: 13px;
+  font-size: var(--kx-font-size-body);
 }
 .key-record-properties input[type="checkbox"] {
   width: 16px;
@@ -63,27 +63,27 @@
   display: grid;
   grid-template-columns: 1fr 130px auto;
   gap: 8px;
-  padding: 8px 0 14px;
+  padding: 8px 0 12px;
 }
 .key-record-properties button {
   white-space: nowrap;
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
 }
 .key-record-property-clear {
   border: 0;
   background: transparent;
   color: var(--muted-foreground, #777);
-  font-size: 18px !important;
-  padding: 3px;
+  font-size: var(--kx-font-size-title2) !important;
+  padding: 4px;
 }
 .key-record-property-clear:hover {
   background: var(--kx-fill);
-  border-radius: 4px;
+  border-radius: var(--kx-radius-xs);
 }
 .key-record-property-value pre {
   max-height: 200px;
   overflow: auto;
-  font-size: 11px;
+  font-size: var(--kx-font-size-caption);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -94,11 +94,11 @@
   align-items: center;
 }
 .key-record-formula code {
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
   overflow-wrap: anywhere;
 }
 .key-record-formula output {
-  font-size: 13px;
+  font-size: var(--kx-font-size-body);
   font-weight: 500;
 }
 .key-record-formula small {
@@ -132,12 +132,12 @@
 }
 .key-record-properties button {
   font-family: inherit;
-  padding: 6px 9px;
+  padding: 6px 8px;
   border: 1px solid var(--border, #e5e5e5);
-  border-radius: 5px;
+  border-radius: var(--kx-radius-sm);
   background: transparent;
   color: inherit;
   cursor: pointer;
 }
 .key-record-properties button:hover { background: var(--surface-subtle, #f5f5f5); }
-.key-record-properties .key-record-property-clear { border: 0; padding: 3px; }
+.key-record-properties .key-record-property-clear { border: 0; padding: 4px; }
