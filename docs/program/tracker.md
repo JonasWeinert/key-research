@@ -1518,6 +1518,43 @@ Tests:
 - org.key.zotero `sync-resting.test.ts` and `disable.test.tsx`.
 - The app typecheck and `node --check` on the suite.
 
+### Fixes on `wave/perf50-pdfhelper`, 2026-12-05
+
+The full 50k run on the merged build failed `index.peakHostRssMiB` (4707, budget 1600) and `index.peakFootprintMiB` (5224, budget 3600). One process caused both: the interactive PDF helper grew about 4.5 MiB a second through the indexing phase. Its pdfsDone also stopped at 2,000 of 3,103.
+
+| Metric | Budget | Before | After (`--size 50k --only indexing --heap`) |
+| --- | --- | --- | --- |
+| Interactive PDF helper, peak RSS | — | 4707 MiB | 36.9 MiB (footprint 16.4) |
+| `index.peakHostRssMiB` | ≤1600 | 4706.9 | 517.1 (llama-server) |
+| `index.peakFootprintMiB` | ≤3600 | 5224.4 | 1993.2 (one sample at the phase's start, then 600–675) |
+| `pdfsDone` / `pagesDone` | | 2000 / 23722 | 3103 / 37836 |
+| `index.pagesPerSec` | ≥15 | 22.2 (of 2,000 PDFs) | 20 (of all 3,103) |
+
+The helper leak:
+
+- The reference worker analyses every imported PDF (`Preprocess`, id `references:<id>`), and so does the reader's companion (`analysis:<hash>`). The helper kept each analysed document open: its PDFium handle, its bytes and twelve cached text pages. Nobody closed them, and the bridge's four-document bound counted only `OpenFile`.
+- Now `pdf_engine.analyse` closes the paper after its analysis. The bridge also counts analysed papers against its resident bound.
+- A paper's bytes reach the helper as a spooled temporary file, not as a JSON array several times their size.
+- The helper has a memory ceiling: past a 640 MiB footprint (`proc_pid_rusage`) it restarts between requests, at most once a minute. Open documents reopen from their paths on their next request, as after a crash.
+- The reader path is unchanged: PDF.js still draws, renders and finds use the same queue and lanes, and the four resident documents stay open.
+- Commit: 26aa8076.
+
+Suite:
+
+- `store_sources` answers at most 2,000 sources per call (key-store's query cap). The indexing, scroll, lookup and idle flows now ask for their ids in pages of 2,000 (`sourcesByIds`).
+- Commit: 55a04417.
+
+Notes:
+
+- `index.ui.searchP95Ms` still fails (1739, budget 800). Two other agents ran 50k runs at the same time, so timings are noisy. Search latency is `wave/perf50-search`'s item.
+- The vector lane had 65,189 passages left after the 90-minute limit, also under the shared load. That is `wave/perf50-vectors`'s item.
+- The app was the main checkout's build (`KEY_BENCH_APP`); `key-office-host` and `llama/` were copied from `target/backend/release`.
+
+Tests:
+
+- key-pdf: `a_spooled_paper_is_analysed_from_its_file_and_closes_with_nothing_left`, `the_helpers_memory_is_measured_for_its_ceiling`, and the crate's other unit tests (7 pass).
+- `node --check` on the suite, and the 50k indexing run above.
+
 ## Decisions on record
 
 - 2026-12-04: every action is exposed to API/MCP/CLI by default; plugins may opt out per action; first-party plugins expose everything; sealed or permission-changing actions ask the person.
