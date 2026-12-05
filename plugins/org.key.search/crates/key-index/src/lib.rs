@@ -4,7 +4,7 @@
 // and embedded with EmbeddingGemma 2 when the model is available. A source counts as indexed
 // and is keyword-searchable once its text is in; vectors come after, on a lane of their own:
 // at once for what the person opened or selected, else from the back-fill at background
-// class, in batches, whenever bulk reading pauses (and once the model arrives).
+// class, in batches, beside bulk reading (one request in flight while text is read).
 //
 // Scheduling: documents are read one after another (more while the Mac lends capacity). What the
 // user is working with goes first (opened in the reader, then selected, then on
@@ -52,7 +52,7 @@ use std::{
     io::Read,
     path::Path,
     sync::{
-        Arc, Condvar, Mutex,
+        Arc, Condvar, Mutex, OnceLock,
         atomic::{AtomicBool, Ordering},
         mpsc,
     },
@@ -851,10 +851,12 @@ impl Indexer {
                         embedder.stop_bulk_server_if_idle(Duration::from_secs(60));
                         embedder.stop_server_if_idle(key_embed::SEARCH_IDLE);
                     }
-                    // Idle: older PDFs are identified in the background, one at a time with
-                    // a pause between, so anything new or wanted goes first.
+                    // Idle: older PDFs are identified in the background (this thread is at
+                    // background class), one at a time with a pause between, so anything new
+                    // or wanted goes first.
+                    let started = Instant::now();
                     if !held && self.backfill_identify(pdf.as_ref()) {
-                        self.wait(BACKFILL_PAUSE);
+                        self.wait(backfill_pause(started.elapsed()));
                         continue;
                     }
                 }
@@ -1088,21 +1090,16 @@ impl Indexer {
         loop {
             meter.book();
             match receiver.recv_timeout(Duration::from_secs(3)) {
-                Ok(prepared) => {
-                    let id = prepared.id.clone();
-                    if let Err(error) = self.embed(prepared) {
-                        let _ = self.store.set_index_status(&id, "failed", Some(&error), 0, 0);
-                    }
-                    self.finish(id);
-                }
-                Err(mpsc::RecvTimeoutError::Timeout) => {
-                    // The vector lane, once bulk reading has nothing left (text first): passages
-                    // without vectors get theirs one batch at a time, so a newly prepared document
-                    // is never kept waiting, and the lane stops as soon as there is text to read.
-                    while self.lane_open() && self.backfill_vectors(&receiver) {}
-                }
+                Ok(prepared) => self.embed_prepared(prepared),
+                Err(mpsc::RecvTimeoutError::Timeout) => {}
                 Err(mpsc::RecvTimeoutError::Disconnected) => return,
             }
+            // The vector lane: passages without vectors get theirs in batches. It runs beside
+            // bulk reading too (one request in flight while text is read, so the reader keeps
+            // its pace and the GPU does not sit idle through it); documents the reader prepares
+            // meanwhile are taken in turn, and one the person opened stops the lane and goes
+            // first.
+            while self.lane_open() && self.backfill_vectors(&receiver) {}
             if self.is_stopped() {
                 return;
             }
@@ -1130,9 +1127,18 @@ impl Indexer {
         }
     }
 
-    /// Whether the vector lane may go on: not stopped, paused or held, and no text to read.
+    fn embed_prepared(&self, prepared: Prepared) {
+        let id = prepared.id.clone();
+        if let Err(error) = self.embed(prepared) {
+            let _ = self.store.set_index_status(&id, "failed", Some(&error), 0, 0);
+        }
+        self.finish(id);
+    }
+
+    /// Whether the vector lane may go on: not stopped, paused or held. Text still to read
+    /// (`is_busy`) narrows it to one request in flight (`lane_depth_reading`).
     fn lane_open(&self) -> bool {
-        !self.is_stopped() && !self.paused.load(Ordering::SeqCst) && !self.is_held() && !self.is_busy()
+        !self.is_stopped() && !self.paused.load(Ordering::SeqCst) && !self.is_held() && (lane_depth_reading() > 0 || !self.is_busy())
     }
 
     /// The vector lane: passages without vectors (bulk-indexed sources, or any indexed before
@@ -1141,8 +1147,8 @@ impl Indexer {
     /// while a batch is read, a reply is parsed or vectors are stored: each request reads its
     /// own next batch (past the last one taken, so nothing is read twice) and the vectors are
     /// written by this thread, `LANE_WRITE` to a transaction. Every request still waits for
-    /// its turn (`bulk_turn`), and no new one starts once the lane must stop: when text arrives
-    /// (`is_busy`), on pause or hold, or when a document the person opened is ready to embed
+    /// its turn (`bulk_turn`); while text is read only one is in flight (`lane_depth_reading`),
+    /// and no new one starts once the lane must stop: on pause or hold, or when a document the person opened is ready to embed
     /// (it goes first). Answers whether it should run again at once.
     fn backfill_vectors(&self, receiver: &mpsc::Receiver<Prepared>) -> bool {
         // Nothing waits for a vector: the model is not asked for (it may have stopped unused).
@@ -1189,14 +1195,22 @@ impl Indexer {
             Some(rows)
         };
         thread::scope(|scope| {
-            for _ in 0..LANE_DEPTH {
+            for lane in 0..LANE_DEPTH {
                 let (results, take, shared, halt, embedder) = (results.clone(), &take, &shared, &halt, &embedder);
                 scope.spawn(move || {
                     priority::set_thread_class(Class::Background);
                     let mut meter = meter::ThreadMeter::start();
-                    while let Some(rows) = take() {
+                    loop {
+                        // While text is read, only the first request runs.
+                        while lane >= lane_depth_reading() && self.is_busy() && !halt.load(Ordering::SeqCst) {
+                            thread::sleep(Duration::from_millis(250));
+                        }
+                        let Some(rows) = take() else { break };
                         let items: Vec<(&str, &str)> = rows.iter().map(|(_, title, text)| (title.as_str(), text.as_str())).collect();
-                        match embedder.embed_bulk_gated(&items, &bulk_turn) {
+                        let sent = Instant::now();
+                        let embedded = embedder.embed_bulk_gated(&items, &bulk_turn);
+                        let took = sent.elapsed();
+                        match embedded {
                             Ok(vectors) => {
                                 if results.send(rows.iter().map(|(id, _, _)| *id).zip(vectors).collect()).is_err() {
                                     break;
@@ -1211,13 +1225,23 @@ impl Indexer {
                                 break;
                             }
                         }
+                        // While text is read, a pause half as long as the request after each one:
+                        // the lane takes about two thirds of the GPU's time and the reader keeps its pace.
+                        if self.is_busy() {
+                            let until = Instant::now() + (took / 2).min(Duration::from_secs(1));
+                            while Instant::now() < until && !halt.load(Ordering::SeqCst) {
+                                thread::sleep(Duration::from_millis(20).min(until.saturating_duration_since(Instant::now())));
+                            }
+                        }
                         meter.book();
                     }
                 });
             }
             drop(results);
             loop {
-                match done.recv_timeout(Duration::from_millis(250)) {
+                // Short while text is read: the reader's hand-off holds two documents.
+                let tick = if self.is_busy() { 40 } else { 250 };
+                match done.recv_timeout(Duration::from_millis(tick)) {
                     Ok(vectors) => {
                         written += vectors.len();
                         pending.extend(vectors);
@@ -1231,10 +1255,14 @@ impl Indexer {
                 if !halt.load(Ordering::SeqCst) && !self.lane_open() {
                     halt.store(true, Ordering::SeqCst);
                 }
-                // A document the person opened: the lane winds down (the requests in flight
-                // finish) and it is embedded next.
-                if prepared.is_none() {
-                    if let Ok(next) = receiver.try_recv() {
+                // Documents the reader prepared: one read in bulk is marked indexed here (its
+                // passages join this lane's queue). One the person opened: the lane winds down
+                // (the requests in flight finish) and it is embedded next.
+                while prepared.is_none() {
+                    let Ok(next) = receiver.try_recv() else { break };
+                    if self.current_class(&next.id) > Class::Foreground {
+                        self.embed_prepared(next);
+                    } else {
                         prepared = Some(next);
                         halt.store(true, Ordering::SeqCst);
                     }
@@ -1550,7 +1578,7 @@ impl Indexer {
     /// passages are saved (stage one) the source is ready and keyword-searchable. Vectors follow
     /// on their own lane: at once, at its class, for what the person opened or selected; for
     /// everything else from the vector back-fill (`backfill_vectors`), at background class and
-    /// in batches, once bulk reading pauses. Hybrid search goes by keywords for a source
+    /// in batches, beside bulk reading. Hybrid search goes by keywords for a source
     /// without vectors yet.
     fn embed(&self, prepared: Prepared) -> Result<()> {
         let result = self.embed_inner(prepared);
@@ -1706,9 +1734,21 @@ const DOCUMENT_SETTLE: Duration = Duration::from_secs(20);
 /// write transaction (`backfill_vectors`).
 const LANE_BATCH: usize = 64;
 const LANE_DEPTH: usize = 2;
+/// Requests in flight while bulk reading still has text to read: one, so the GPU works through
+/// the text pass while the reader keeps its pace. `KEY_VECTOR_LANE_READING_DEPTH=0` holds the
+/// lane until the text is in (for measuring the difference).
+fn lane_depth_reading() -> usize {
+    static DEPTH: OnceLock<usize> = OnceLock::new();
+    *DEPTH.get_or_init(|| std::env::var("KEY_VECTOR_LANE_READING_DEPTH").ok().and_then(|v| v.parse().ok()).unwrap_or(1).min(LANE_DEPTH))
+}
 const LANE_WRITE: usize = 512;
-/// Between two older PDFs identified in the background (cut short by new work).
-const BACKFILL_PAUSE: Duration = Duration::from_secs(2);
+/// Between two older PDFs identified in the background (cut short by new work): nine times
+/// as long as the last one took, so the pass holds at most a tenth of a core, within 250 ms
+/// and 2 s. Most PDFs were identified on arrival and only need their file's hash; at a fixed
+/// 2 s, 3,000 of them kept the pass (and its writes) going for well over an hour.
+fn backfill_pause(took: Duration) -> Duration {
+    (took * 9).clamp(Duration::from_millis(250), Duration::from_secs(2))
+}
 
 /// A linked file's passages: Markdown by blocks like a note, text as paragraphs, PDFs by page,
 /// documents by heading.
@@ -2084,6 +2124,26 @@ mod tests {
         store.set_chunk_vectors(&[(own[0].0, vec![0.5; key_store::EMBEDDING_DIMENSIONS])]).unwrap();
         assert_eq!(store.source_chunks_without_vectors(&source.id, 100).unwrap().len(), own.len() - 1);
         assert_eq!(store.chunks_without_vectors(10).unwrap().len(), own.len() - 1);
+    }
+
+    /// The vector lane runs beside bulk reading (one request in flight while text is read) and
+    /// stops on pause or hold; the identification backfill's pause follows what a PDF cost.
+    #[test]
+    fn the_vector_lane_runs_beside_bulk_reading_and_the_backfill_paces_itself() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path().join(".key")).unwrap();
+        let indexer = idle(&store, dir.path());
+        indexer.busy.store(true, Ordering::SeqCst);
+        assert_eq!(lane_depth_reading(), 1);
+        assert!(indexer.lane_open(), "text still to read no longer holds the lane");
+        indexer.set_held(true);
+        assert!(!indexer.lane_open());
+        indexer.set_held(false);
+        indexer.paused.store(true, Ordering::SeqCst);
+        assert!(!indexer.lane_open());
+        assert_eq!(backfill_pause(Duration::from_millis(3)), Duration::from_millis(250));
+        assert_eq!(backfill_pause(Duration::from_millis(100)), Duration::from_millis(900));
+        assert_eq!(backfill_pause(Duration::from_secs(1)), Duration::from_secs(2));
     }
 
     #[test]
