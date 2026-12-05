@@ -27,7 +27,9 @@ export type InstallState =
   | "pending"
   | "installed"
   /** Installed but switched off in Zotero → Tools → Plugins. */
-  | "disabled";
+  | "disabled"
+  /** Zotero switched it off: this Zotero is newer than the plugin says it supports. */
+  | "incompatible";
 
 export interface InstallStatus {
   state: InstallState;
@@ -90,7 +92,7 @@ export const newer = (a: string, b: string) => {
   return false;
 };
 
-const registered =(profile: string): { version?: string; active?: boolean; userDisabled?: boolean; path?: string } | undefined => {
+const registered = (profile: string): { version?: string; active?: boolean; userDisabled?: boolean; appDisabled?: boolean; path?: string } | undefined => {
   try {
     const db = JSON.parse(readFileSync(join(profile, "extensions.json"), "utf8"));
     return (db.addons ?? []).find((a: { id: string }) => a.id === PLUGIN_ID);
@@ -115,6 +117,7 @@ export function installStatus(bundle: string | null): InstallStatus {
   else if (bundledVersion && newer(bundledVersion, fileVersion)) state = "outdated";
   else if (!entry || entry.version !== fileVersion) state = "pending";
   else if (entry.userDisabled) state = "disabled";
+  else if (entry.appDisabled) state = "incompatible";
   else state = "installed";
   return { state, running, profile, installedVersion, bundledVersion };
 }
@@ -165,7 +168,7 @@ export function settleInstall(bundle: string | null): InstallStatus {
   try {
     if (status.profile && !status.running) {
       if (status.state === "pending") prepareProfile(status.profile);
-      else if (status.state === "installed" || status.state === "disabled") restoreProfile(status.profile);
+      else if (status.state === "installed" || status.state === "disabled" || status.state === "incompatible") restoreProfile(status.profile);
     }
   } catch (e) {
     console.warn("Key Sync install:", e);

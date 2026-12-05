@@ -569,7 +569,7 @@ export interface ZoteroItem {
 export type ZoteroConnection = "ok" | "not-running" | "plugin-missing" | "unpaired" | "error" | "off" | "paused";
 /** Key Sync in Zotero's profile, as Key's installer sees it. */
 export interface ZoteroInstall {
-  state: "no-zotero" | "not-installed" | "outdated" | "pending" | "installed" | "disabled";
+  state: "no-zotero" | "not-installed" | "outdated" | "pending" | "installed" | "disabled" | "incompatible";
   running: boolean;
   profile: string | null;
   installedVersion: string | null;

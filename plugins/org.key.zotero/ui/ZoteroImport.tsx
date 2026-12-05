@@ -765,6 +765,9 @@ function PluginInstall({ probe, onCheck }: { probe?: ZoteroProbe; onCheck: () =>
     title = "Turn on Key Sync in Zotero";
     detail = "The plugin is installed but switched off. In Zotero, choose Tools → Plugins and enable Key Sync.";
     if (!running) primary = { action: "open", label: "Open Zotero" };
+  } else if (s === "incompatible") {
+    title = "This Zotero is newer than Key Sync supports";
+    detail = `Zotero switched Key Sync ${install.installedVersion ?? ""} off after an update. A Key update brings a Key Sync that works with it; restarting Zotero will not help.`;
   } else if (running) {
     title = "Zotero is starting Key Sync…";
     detail = "Key Sync is installed. If this does not change, restart Zotero.";

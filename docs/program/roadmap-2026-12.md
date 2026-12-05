@@ -39,6 +39,7 @@ Rules for every item:
 | R18 | OCR, including non-Latin scripts |
 | R19 | EPUB reader |
 | R20 | e-ink tablets: KOReader import, send to device, reMarkable later |
+| R21 | One comment editor everywhere: comments in the PDF and web readers, reading mode, media, and the document and presentation views use the note editor with a smaller toolbar and every note feature (formatting, links, citations, quotes, mentions, slash menu) |
 
 ### Tabs, navigation and search
 | ID | Feature |
@@ -83,6 +84,7 @@ Rules for every item:
 | V4 | Word and LibreOffice add-ins that Key installs, like the Zotero plugin |
 | V5 | Plain-text citation scan (RTF/ODF Scan) |
 | V6 | Python, R and JS packages wrapping the API, with tutorials |
+| V7 | Copy reference, Copy in-text citation and Cite, from global search and everywhere a source appears, paste into anything in Key (notes, documents, presentations, comments, database text) as a live citation with its link, and outside Key as a formatted citation |
 
 ### Media, automation, ideas, learning, accessibility
 | ID | Feature |
@@ -192,6 +194,7 @@ Rules for every item:
 | R18 | An engine on the `ocr.engine` seam (`seam.rs:104`): macOS Vision first, tesseract as fallback through F8. The output feeds the same `NativeTextPage` character sequence that annotations anchor to, and the search chunks. Triggered by analysis status `no_text` | F8, F12 |
 | R19 | New plugin `org.key.epub`: a Rust crate unzips the book and parses OPF and spine into sanitised HTML per chapter, a table of contents and chunks; the UI reuses `WebPageReader` and `ReadingMode`, with quote and CFI anchors contributed to `annotation.anchor` | F2, F4b |
 | R20 | First: KOReader highlight import (a local file) and a "send to device" folder target (Boox and Kindle through a sync folder). The reMarkable cloud comes later, behind a plugin | F2, F12 |
+| R21 | Export a `CommentEditor` from `plugins/org.key.notes/ui/note-editor` (beside `LazyNoteEditor.tsx`): the same TipTap extensions, schema and `serializeNote`, with a `variant: "comment"` preset (a compact `BubbleToolbar`, no block gutter, a reduced slash menu, ⌘↩ to save, Esc to cancel). A comment is stored as note Markdown; the old comment dialect (`**`, `_`, `` ` ``, read by `reader/ui/MarkdownEditor.tsx`) is a subset of it, so existing comments read unchanged. Replace the textareas in `ReadingMode.tsx:1468`, `WebPageReader.tsx:1033`, `MediaAnnotations.tsx:37`, office-kit `panes/threads.tsx:72,133` (Word and PowerPoint panes) and the pptx comment dialog (`dialogs/format/comment.tsx:52`), then `MarkdownEditor` in the PDF reader (`PdfJsBenchmarkApp.tsx:3993-4030`, after R0). Word comments: `review.editComment`/`review.reply`/`review.newComment` take rich content (runs, hyperlinks, citation fields) in `docx/src/host.rs`. PowerPoint comments are plain text in the file: the rich comment is kept as a plugin record keyed by the comment, and the file gets the text with citations formatted | — (R0 for the PDF reader part) |
 
 ### 2.4 Tabs, navigation and search
 | ID | Places to change | Depends on |
@@ -228,6 +231,7 @@ Rules for every item:
 | V4 | A shared "external app add-in installer" taken out of `plugins/org.key.zotero/main/install.ts` (detect, copy, register, polite restart, the same states). `integrations/word-key-cite/` (Office.js task pane, sideloaded into `~/Library/Containers/com.microsoft.Word/Data/Documents/wef/`) and `integrations/libreoffice-key-cite/` (`.oxt`, Python UNO, `unopkg add`). Bundled through `package.json` `extraResources` (next to `:160`). Pairing in `org.key.api/main/pairing.ts` generalised for add-ins, with tokens limited to `office.citation.*`, `library.source.search` and review outputs. Fields in Zotero format (`ADDIN ZOTERO_ITEM CSL_CITATION`) so `roundtrip.rs` reads them unchanged; for ODT, Zotero's ReferenceMark naming plus a reader in `roundtrip.rs`. Each add-in is an F7 provider | F7 |
 | V5 | `office.citation.scan` in key-office: find patterns such as (Author, Year) or [n], match them against the library, and offer conversion to live fields one at a time | — |
 | V6 | An OpenAPI emitter in `apps/key-office/scripts/api-reference.mjs` from `docs/api/catalogue.json`. Thin generated clients in `packages/clients/{python,r,js}`: auth and pairing, workspace, `run(name, **params)`, SSE events, typed wrappers per namespace. Tutorials in `docs/api/tutorials/` (search → DataFrame, export highlights, review data → R). A CI check regenerates the clients whenever the catalogue changes | — |
+| V7 | A new `renderer/cite-clipboard.ts` beside `quote-clipboard.ts`, the same three forms: a custom type `application/x-key-cite+json` (`{v, workspaceId, items: [{sourceId, locator?}], mode: "reference" \| "in-text"}`), HTML carrying the same data in a `data-key-cite` attribute, and the formatted text, HTML and RTF written today. `copyCitation`, `copyInTextCitation` and `copyItemLink` (`item-actions.ts:315-385`) add the payload; the existing "Copy references" action in `org.key.citations` returns it, so the API, CLI and MCP get the same result. Every place that lists sources gets the `item/context` menu and ⌘⇧C/⌘⇧A, global search first (`SearchPopup`, `SearchPage`). Paste: a `CitePaste` extension next to `QuotePaste` (`note-editor/quotePaste.ts`) inserts through `placeCitation` (`citations.ts`), and comments get it through R21; DOCX and PPTX paste (`docx/src/host.rs:1265`, `pptx/src/input.rs`) read the payload and run `office.citation.insert`; database text cells insert a citation link. Outside Key nothing changes: the formatted citation pastes as today | — |
 | M1 | The NeMo-Speech.cpp release archive (macOS arm64 Metal and CPU, Linux) and its GGUF models (Nemotron 3.5 ASR, Parakeet TDT v3) in `key-models/manifest.json` (and `used_by()` `:128`). A new seam `media.transcribe` in key-plugin-api; provider crate `plugins/org.key.transcribe/crates/key-transcribe` runs `nemo-speech transcribe --json` through `process.run` → `Vec<Cue>` → `attach_transcript` (`via: "nemo-speech"`), so search indexing works unchanged. Actions `media.transcribe {source, language?, model?}`, `media.transcribe.models`, `media.transcribe.cancel`. A "Transcribe" action on media without captions; YouTube without usable captions falls back to downloading the audio (tracker `:986`). Check language coverage, a Windows archive and each model's licence first | F8 |
 | M2 | Plugins call the `media.transcribe` seam. Plugins bringing their own engine get a `localService` permission (loopback ports, opt-in) decided in `net.decide`, with a per-plugin flag in `key-safe-http/src/client.rs:320` (`LocalhostDenied` today). Real sideloading: an install sheet in `PluginsSettings.tsx` and `plugins.install` (today dev only, `dev-loader.ts:1-7`). Example `plugins/examples/local-transcriber` | M1 |
 | A1 | New plugin `org.key.automations`: rules `{trigger: event+filter, row created/updated, schedule, cron; conditions; actions: catalogue action + parameter template}` as plugin records. It subscribes to `EVENTS` (`key-plugin-api/src/hook.rs:106`); one manifest job checks due schedules (the feeds `next_at` pattern), with a wall-clock "next due" for cron. `database.changed` must carry row IDs and changed columns. Actions run through the kernel (permissions, audit, journal). Afterwards, fold `database.autoAddRules` into it without losing the feature | F6 |
@@ -298,9 +302,10 @@ F7 → V4
 F8 → M1 → M2
 F11 → B1 · B2 · B3
 B2 → B4
+R0 → R21 (PDF reader host)
 ```
 
-No dependencies (they fill gaps in their slot): S1, S4, S5, S6, L3, L8, V2, V3, V5, V6.
+No dependencies (they fill gaps in their slot): S1, S4, S5, S6, L3, L8, V2, V3, V5, V6, V7, R21 (all but the PDF reader host).
 
 ### 2.8 Shared files and their owners
 | File | Items | Owner |
@@ -312,7 +317,9 @@ No dependencies (they fill gaps in their slot): S1, S4, S5, S6, L3, L8, V2, V3, 
 | annotation code (`crates/key-store/src/lib.rs`, then `org.key.annotations`) | F2, F3, F12, R8, R10, R15 | annotations |
 | databases code (moving in F13) | F13, F11, B1–B4 | databases |
 | `SourcePage.tsx` | L4, S4 | history |
-| `WebPageReader.tsx`, `SelectionMenu.tsx`, `reader-model.ts` | F3, F4b, R4, R5 | annotations for F3, then reader-marks |
+| `item-actions.ts`, `quote-clipboard.ts`, `cite-clipboard.ts` | V7 | office |
+| note editor (`plugins/org.key.notes/ui/note-editor`) | R21, V7 (`CitePaste`) | views; V7 hands its paste extension to views |
+| `WebPageReader.tsx`, `SelectionMenu.tsx`, `reader-model.ts` | F3, F4b, R4, R5, R21 | annotations for F3, then reader-marks |
 
 ### 2.9 Slots
 One agent per slot, each in its own worktree with its own `CARGO_TARGET_DIR`. A slot works down its queue and takes the next item whose dependencies have merged. When that item is still blocked, it takes an item with no dependencies (§2.7) that lies inside its own files.
@@ -321,13 +328,13 @@ One agent per slot, each in its own worktree with its own `CARGO_TARGET_DIR`. A 
 |---|---|---|
 | annotations | `org.key.annotations`, key-pdf anchoring, key-pdfium export | F2+F3 → F12 → R8 (Rust) → R10 → R15 → OCR anchoring for R18 |
 | reader-view | reader layout and view-state modules | R0 → F5b → R1 → R2 → R3 → R11 → R16 → R17 |
-| reader-marks | selection, tools, overlays, panels | F4b → R4 → R5 → R6 → R7 → R13 → R12 → R14 → X1 (reader part) |
+| reader-marks | selection, tools, overlays, panels | F4b → R4 → R5 → R6 → R7 → R21 (PDF reader, reading mode, web reader) → R13 → R12 → R14 → X1 (reader part) |
 | library | registry, key-cite, key-biblio, `org.key.metadata`, `org.key.rules` | F1 → L1 → L2 → L7 → L5 → L6 → L8 → S8 (Rust and workspaces part) |
 | history | journal, history UI, `SourcePage.tsx`, `org.key.reading`, `org.key.automations`, `org.key.learn` | F6 → L4 → L3 → S4 → A1 → K1 |
 | shell | `shell-main.ts`, tab model and strip, settings catalogue | F5a → F4a → F9 → S1 → S2 → S3 → S5 → S6 → S7 → S8 (UI) → the shell parts of F5b and R16 |
-| views | accessibility kit, `org.key.ideas`, `org.key.discovery` | F10 → R8 (UI) → R9 and I1 → L10 → X1 (shell part) |
+| views | accessibility kit, `org.key.ideas`, `org.key.discovery` | F10 → R21 (`CommentEditor`, office and media hosts) → R8 (UI) → R9 and I1 → L10 → X1 (shell part) |
 | databases | `org.key.databases`, plugin tables in the kernel | F13 → F11 → B1 → B2 → B3 → B4 |
-| office | `org.key.review`, `org.key.office`, `org.key.api`, `integrations/`, `packages/clients` | F7 → V1 (files) → V2 → V6 → V4 → V1 (Word desktop, LibreOffice) → V5 → V3 |
+| office | `org.key.review`, `org.key.office`, `org.key.api`, `integrations/`, `packages/clients` | F7 → V7 → V1 (files) → V2 → V6 → V4 → V1 (Word desktop, LibreOffice) → V5 → V3 |
 | media | key-models, `org.key.transcribe`, `org.key.epub`, key-safe-http | F8 → M1 → M2 → R18 → R19 → R20 |
 | clippers | one WASM package per site | after L1: one short-lived agent per site, all in parallel |
 
@@ -345,6 +352,6 @@ If the machine can't run every slot at once, combine slots in this order: clippe
 | Checkpoint | When | Extra check |
 |---|---|---|
 | C1 | R0 and F1–F13 have merged | the reader works exactly as before R0; old annotation payloads read correctly as v2; the database probe is as fast as before F13 |
-| C2 | R1–R7, S1–S6, L1–L4, B1, V1 (files) and V2 have merged | the forum's most frequent complaints can be checked off by hand in a release build |
+| C2 | R1–R7, R21, S1–S6, L1–L4, B1, V1 (files), V2 and V7 have merged | the forum's most frequent complaints can be checked off by hand in a release build |
 | C3 | R8–R13, S7, S8, L5–L9, B2–B4, V3–V6 and I1 have merged | the add-ins round-trip Zotero-format fields; rules and templates undo in one step |
 | C4 | everything has merged | accessibility check with VoiceOver and NVDA, then the outside audit |

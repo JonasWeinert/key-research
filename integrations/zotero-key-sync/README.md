@@ -1,7 +1,7 @@
 # Key Sync for Zotero
 
 A Zotero plugin that keeps Key in step with a Zotero library, instead of a one-time import.
-It targets Zotero 7, 8 and 9 (reading tested on Zotero 9.0.6). It reads from Zotero, and from
+It targets Zotero 7 to 10 (reading tested on Zotero 9.0.6, loading and the handshake on 10.0.10). It reads from Zotero, and from
 1.1.0 also writes the changes Key sends when the user turns on **Send changes back to Zotero**
 in Key: fields, creators, tags and collection filing of existing items. **Let Key change items
 in this library** in Zotero → Settings → Key Sync switches that off on Zotero's side. The write

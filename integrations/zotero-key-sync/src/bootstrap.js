@@ -1,4 +1,4 @@
-/* Key Sync for Zotero 7 and 8: a bootstrapped plugin. See key-sync.js. */
+/* Key Sync for Zotero 7 to 10: a bootstrapped plugin. See key-sync.js. */
 /* global Zotero, Services */
 var KeySync;
 var KeySyncCore;
