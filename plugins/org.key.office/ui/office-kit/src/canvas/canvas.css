@@ -124,7 +124,7 @@
 .kdx-hit {
   background: color-mix(in srgb, var(--kx-amber) 40%, transparent);
   mix-blend-mode: multiply;
-  border-radius: var(--kx-radius-hair);
+  border-radius: 1px; /* ui-standards: allow document content: a search hit marked on the page */
 }
 .kdx-hit.kdx-hit-current {
   background: color-mix(in srgb, var(--kx-amber) 70%, transparent);
