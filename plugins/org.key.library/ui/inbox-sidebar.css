@@ -1,0 +1,18 @@
+/* The sidebar's Inbox row and the follows nested under it (InboxSidebar.tsx). */
+.key-sidebar .kx-inbox-follow .kx-tree-label > svg {
+  color: var(--kx-text-2);
+}
+.key-sidebar .kx-inbox-follow[data-current="true"] .kx-tree-label > svg {
+  color: var(--kx-accent-text);
+}
+.key-sidebar .kx-inbox-follow[data-quiet] .kx-tree-label > span {
+  color: var(--kx-text-2);
+}
+.kx-inbox-follow-warn {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin: 0 4px 0 auto;
+  border-radius: 50%;
+  background: var(--kx-amber);
+}

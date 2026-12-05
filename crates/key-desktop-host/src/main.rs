@@ -214,12 +214,14 @@ fn run() -> Result<(), String> {
             let meter = key_scheduler::live::Meter::start();
             // Network bytes the command sends are booked to its plugin (key-safe-http `meter`).
             let account = backend::scheduler_host::plugin_for_command(&command).unwrap_or(key_safe_http::meter::UNATTRIBUTED);
+            // Library writes an agent thread's call makes are journaled as that thread's.
+            let actor = headers.get(actions::ACTOR_HEADER).and_then(|v| v.to_str().ok()).map(String::from);
             let result = key_store::priority::with_class(class, || {
-                key_safe_http::with_account(account, || {
+                key_store::journal::as_actor(actor.as_deref(), || key_safe_http::with_account(account, || {
                     tokio::task::block_in_place(|| {
                         key_store::cancel::run(&token, || tokio::runtime::Handle::current().block_on(host.dispatch(&envelope.command, &envelope.args, &binary, &headers)))
                     })
-                })
+                }))
             });
             // A query a newer one replaced stopped part way ("interrupted"): say why.
             let result = if token.is_cancelled() && result.is_err() { Err(key_store::cancel::SUPERSEDED.into()) } else { result };

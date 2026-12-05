@@ -38,8 +38,9 @@ describe("setup and new threads", () => {
     await key(search, "ArrowDown");
     await key(search, "Enter");
     expect(host.querySelector(".kx-agent-model-button")?.textContent).toContain("gpt-test");
-    await click(host.querySelector('[aria-label^="Permissions"]'));
-    await click([...document.querySelectorAll('[role="option"]')].find((o) => o.textContent?.startsWith("Full access")));
+    // Permissions sit in the same quiet menu as the agent and model.
+    await click(host.querySelector(".kx-agent-model-button"));
+    await click([...document.querySelectorAll('[role="radio"]')].find((o) => o.textContent === "Full access"));
     await type(field(host), "Summarise my notes");
     await key(field(host), "Enter");
     await settle();
@@ -118,7 +119,7 @@ describe("approvals", () => {
     { type: "approval.requested", requestId: "r1", kind: "fileChange", title: "Edit notes.md", detail: "Fix the heading.", cwd: "/w" },
   ];
 
-  it("pins one card above the composer with the diff, focuses Allow once, and answers with Return", async () => {
+  it("pins one card above the composer with the diff, focuses the named action, and answers with Return", async () => {
     const api = fakeApi(entries, { running: true });
     const { host } = await mount(api, "window");
     await openThread(host, "window");
@@ -127,23 +128,27 @@ describe("approvals", () => {
     expect(cards[0].closest(".kx-agent-dock-approval")).toBeTruthy();
     expect(cards[0].getAttribute("aria-label")).toBe("Edit notes.md?");
     expect(cards[0].querySelector(".kx-agent-diff-line.is-add")?.textContent).toContain("new");
-    expect(document.activeElement?.textContent).toBe("Allow once");
+    expect(document.activeElement?.textContent).toBe("Edit notes.md");
     await key(cards[0], "Enter");
-    expect(api.respond).toHaveBeenCalledWith("t1", "r1", "allow", { scope: "once" });
+    expect(api.respond).toHaveBeenCalledWith("t1", "r1", "allowOnce", {});
     await api.emit({ type: "approval.resolved", requestId: "r1", decision: "allow" });
     expect(host.querySelector(".kx-agent-approval")).toBeNull();
     await api.emit({ type: "tool.completed", itemId: "e", status: "completed", output: "" });
-    expect(host.querySelector(".kx-agent-tool")?.textContent).toContain("Allowed");
+    await api.emit({ type: "turn.completed", status: "completed", error: null });
+    await click(host.querySelector(".kx-agent-trace-summary"));
+    expect(host.querySelector(".kx-agent-trace-group.is-changed")?.textContent).toContain("You allowed");
   });
 
-  it("allows for the thread, or declines with Esc and a note", async () => {
+  it("allows for the thread from the scope menu, or declines with Esc and a note", async () => {
     const api = fakeApi(entries, { running: true });
     const { host } = await mount(api, "panel");
     await openThread(host, "panel");
     await key(host.querySelector(".kx-agent-approval")!, "Escape");
     expect(api.respond).toHaveBeenLastCalledWith("t1", "r1", "deny", {});
-    await click(button(host, "Allow for thread"));
-    expect(api.respond).toHaveBeenLastCalledWith("t1", "r1", "allow", { scope: "thread" });
+    await click(button(host, "Just this time"));
+    await click([...document.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]')].find((b) => b.textContent?.includes("For this thread")));
+    await click(button(host, "Edit notes.md"));
+    expect(api.respond).toHaveBeenLastCalledWith("t1", "r1", "allowThread", {});
     await click(button(host, "Add a note…"));
     await type(host.querySelector<HTMLTextAreaElement>('[aria-label="Note to the agent"]')!, "Use the template instead");
     await click(button(host, "Decline with note"));
@@ -157,7 +162,8 @@ describe("approvals", () => {
     const card = host.querySelector(".kx-agent-approval")!;
     expect(card.textContent).toContain("This can’t be undone.");
     expect(card.querySelector("dl")?.textContent).toBe("idc1");
-    expect(button(card, "Allow for thread")).toBeUndefined();
+    expect(button(card, "Just this time")).toBeUndefined();
+    expect(card.querySelector(".kx-agent-button.is-danger")?.textContent).toBe("Delete collection");
   });
 });
 
@@ -168,10 +174,10 @@ describe("threads", () => {
     { id: "t3", title: "Old work", provider: "claude" as const, updatedAt: Date.now() - 3 * 86_400_000, workspaceId: "w", archived: true },
   ];
 
-  it("groups by recency with live status, searches, renames, archives and deletes", async () => {
+  it("sorts by state (Needs you, Running, then by date) with live status, searches, renames, archives and deletes", async () => {
     const api = fakeApi([{ type: "thread", provider: "codex", access: "ask", model: null }], { threads });
     const { host } = await mount(api, "window");
-    expect([...host.querySelectorAll(".kx-agent-section")].map((s) => s.textContent)).toEqual(["Today", "Previous 7 days"]);
+    expect([...host.querySelectorAll(".kx-agent-section")].map((s) => s.textContent)).toEqual(["Needs you", "Running"]);
     expect(host.querySelector('[data-thread="t1"] .kx-agent-status.is-waiting')).toBeTruthy();
     expect(host.querySelector('[data-thread="t2"]')?.textContent).toContain("Running");
     expect(host.querySelector('[data-thread="t3"]')).toBeNull();
@@ -221,8 +227,9 @@ describe("recorded sessions, replayed", () => {
     await key(field(host), "Enter");
     for (const event of events.slice(1, 12)) await api.emit(event);
     expect(host.querySelector(".kx-agent-assistant.is-streaming")).toBeTruthy();
-    expect(host.querySelector(".kx-agent-working")).toBeTruthy();
-    expect(host.querySelector(".kx-agent-tool")?.textContent).toContain("Searched your library for “peer effects” — 12 sources");
+    expect(host.querySelector(".kx-agent-live")).toBeTruthy();
+    await click(host.querySelector(".kx-agent-trace-summary"));
+    expect(host.querySelector(".kx-agent-trace-group.is-looked")?.textContent).toContain("Searched your library for “peer effects” — 12 sources");
     for (const event of events.slice(12)) await api.emit(event);
     expect(host.querySelector(".kx-agent-assistant.is-streaming")).toBeNull();
     expect(host.querySelector(".kx-agent-assistant table")).toBeTruthy();
@@ -252,8 +259,12 @@ describe("recorded sessions, replayed", () => {
     const api = fakeApi(FIXTURES.long.entries);
     const { host } = await mount(api, "window");
     await openThread(host, "window");
+    // The thread wrote a note, so the work pane opens on the draft; Files has the line diff.
+    expect(host.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe("Draft");
+    expect(host.querySelector(".kx-desk-ins")).toBeTruthy();
+    await click([...host.querySelectorAll('[role="tab"]')].find((t) => t.textContent?.startsWith("Files")));
     expect(host.querySelector(".kx-agent-diff-stat")?.textContent).toBe("+4−2");
-    await click(host.querySelector('[role="tab"]:nth-child(2)'));
+    await click([...host.querySelectorAll('[role="tab"]')].find((t) => t.textContent === "Terminal"));
     const terminal = host.querySelector(".kx-agent-terminal")!;
     expect(terminal.textContent).toContain("pandoc chapters/related-work.md");
     expect(terminal.querySelector(".fg-yellow")?.textContent).toBe("[WARNING]");
@@ -309,12 +320,71 @@ describe("provider lists, edit and resend, revert, thread rules", () => {
     await key(field(host), "Enter");
     expect(api.edit).toHaveBeenCalledWith("t1", 0, "First, again");
     expect(api.send).not.toHaveBeenCalled();
-    // Revert one file from the changes pane: asks, then reverts.
+    // Revert one file from the Files tab: asks, then reverts.
+    await click([...host.querySelectorAll('[role="tab"]')].find((t) => t.textContent?.startsWith("Files")));
     await click(byLabel(host, "Revert file"));
     await click(button(host, "Revert file?"));
     expect(api.revertFile).toHaveBeenCalledWith("t1", "s-1");
     // The thread's rule is a chip; removing it has the agent ask again.
     await click(byLabel(host, "Ask again: File edits"));
     expect(api.revokeRule).toHaveBeenCalledWith("t1", "fileChange");
+  });
+});
+
+describe("the desk state", () => {
+  it("moves what only this window kept to the thread, then saves changes with the thread", async () => {
+    const { useDeskState } = await import("../ui/AgentDesk");
+    localStorage.setItem("key.agent.desk.accepted.t9", JSON.stringify(["d:1"]));
+    const saved: Record<string, unknown>[] = [];
+    const agent = {
+      selected: "t9",
+      desk: vi.fn(async () => ({ accepted: [], checked: [], edits: {} })),
+      saveDesk: vi.fn(async (_id: string, patch: Record<string, unknown>) => { saved.push(patch); return undefined; }),
+    };
+    let update: ((patch: { checked: string[] }) => void) | undefined;
+    function Probe() {
+      const [desk, set] = useDeskState(agent as never);
+      update = set;
+      return <span data-desk>{JSON.stringify(desk)}</span>;
+    }
+    const host = await render(<Probe />);
+    expect(agent.desk).toHaveBeenCalledWith("t9");
+    expect(saved[0]).toEqual({ accepted: ["d:1"], checked: [], edits: {} });
+    await act(async () => update!({ checked: ["row"] }));
+    expect(saved[1]).toEqual({ checked: ["row"] });
+    expect(JSON.parse(host.querySelector("[data-desk]")!.textContent!)).toMatchObject({ accepted: ["d:1"], checked: ["row"] });
+    expect(JSON.parse(localStorage.getItem("key.agent.desk.checked.t9")!)).toEqual(["row"]);
+  });
+
+  it("takes the thread's saved state over the window's cache", async () => {
+    const { useDeskState } = await import("../ui/AgentDesk");
+    localStorage.setItem("key.agent.desk.accepted.t8", JSON.stringify(["old"]));
+    const agent = { selected: "t8", desk: vi.fn(async () => ({ accepted: ["new"], checked: [], edits: { c: "v" } })), saveDesk: vi.fn(async () => undefined) };
+    function Probe() { const [desk] = useDeskState(agent as never); return <span data-desk>{JSON.stringify(desk)}</span>; }
+    const host = await render(<Probe />);
+    expect(agent.saveDesk).not.toHaveBeenCalled();
+    expect(JSON.parse(host.querySelector("[data-desk]")!.textContent!)).toEqual({ accepted: ["new"], checked: [], edits: { c: "v" } });
+  });
+});
+
+describe("the ask bar", () => {
+  it("shows its field in the title band only when chosen, and opens the answers strip on Return", async () => {
+    const { AgentAskField, agentShown, hideAgent } = await import("../ui/AgentPlacements");
+    const { setPlacementChoice } = await import("../ui/agent-prefs");
+    vi.stubGlobal("keyAgent", fakeApi());
+    const host = await render(<AgentAskField />);
+    expect(host.querySelector(".kx-agent-askfield")).toBeNull();
+    await act(async () => setPlacementChoice("ask"));
+    const field = host.querySelector<HTMLInputElement>(".kx-agent-askfield input")!;
+    expect(field).not.toBeNull();
+    await type(field, "Which sources disagree?");
+    await key(field, "Enter");
+    expect(agentShown()).toBe(true);
+    expect(field.value).toBe("");
+    await act(async () => hideAgent());
+    expect(agentShown()).toBe(false);
+    await act(async () => setPlacementChoice("auto"));
+    vi.unstubAllGlobals();
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   });
 });

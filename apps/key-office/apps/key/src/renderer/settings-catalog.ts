@@ -5,7 +5,7 @@
 //                                 the secret store or the browser profile.
 //   Workspace Settings (⌥⌘,)   — one workspace, stored in that workspace's own library.
 import type { useWorkspaceSettings } from "./WorkspaceSettings";
-import { createElement, type ReactNode } from "react";
+import { createElement, Fragment, type ReactNode } from "react";
 import type { IconName } from "./icons";
 import type { AppInfo, AppSettings, Invoke, WorkspaceSummary } from "./library-api";
 import type { SettingsPage } from "@key/plugin-api";
@@ -95,6 +95,10 @@ page("org.key.shell", "app", 1, { id: "spelling", label: "Spelling & AutoCorrect
 page("org.key.search", "app", 1, { id: "search", label: "Search & indexing", icon: "search", keywords: "model models embedding download hugging face layout analysis pdf model folder" });
 page("org.key.metadata", "app", 2, { id: "privacy", label: "Privacy & network", icon: "lock", keywords: "privacy network leaves mac openalex crossref automatic lookups metadata default contact email" });
 page("org.key.shell", "app", 2, { id: "services", label: "Services & API keys", icon: "key", keywords: "api key keychain serpapi openalex google scholar usage integrations" });
+// AI & agents: the shell's page, its sections the agent's (org.key.agent) and Key's own AI's
+// (org.key.ai); it hides only while both are off.
+page("org.key.shell", "app", 2, { id: "ai", label: "AI & agents", icon: "sparkle", after: "services", keywords: "ai assistant agent agents codex claude code acp provider openai ollama lm studio endpoint model threads permissions instructions never share placement shortcut" }, (cx) =>
+  createElement(Fragment, null, ...contributedSettingsSections("app", "ai").map(({ id, render }) => createElement(Fragment, { key: id }, render(cx)))), true);
 page("org.key.shell", "app", 3, { id: "plugins", label: "Plugins", icon: "puzzle", keywords: "plugins extensions add-ons switch off disable enable core app permissions activity monitor cpu memory network tokens wake-ups resident background scheduler pause limits idle battery energy" }, () => createElement(PluginsSettings));
 page("org.key.shell", "app", 3, { id: "about", label: "About Key", icon: "info", keywords: "version data folder electron licences licenses acknowledgements" });
 page("org.key.shell", "workspace", 0, { id: "workspace", label: "General", icon: "folder", keywords: "name rename icon colour color location folder finder adding sources collections tags organise remove danger" });
@@ -107,7 +111,7 @@ page("org.key.library", "workspace", 2, { id: "citations", label: "Citations & e
 // Packages add their own pages (plugins/<id>/ui): the library's "Markdown export" and "Files" (after
 // Citations & export), org.key.citations' "Citations" (after Workspaces),
 // org.key.feeds's "Feeds & alerts", org.key.web's
-// "Web & browser" (after Privacy & network), org.key.ai's "AI assistant" (after Services & API keys).
+// "Web & browser" (after Privacy & network).
 
 /** A settings window's sidebar, in groups, from its page contributions. */
 export function settingsGroups<Id extends string>(window: SettingsPageBinding["window"]): SectionInfo<Id>[][] {

@@ -81,7 +81,7 @@ describe("Markdown answers", () => {
     );
     const links = [...host.querySelectorAll("a")];
     expect(links.map((a) => a.getAttribute("href"))).toEqual(["key://source/s3", "key://note/n1", "https://example.org"]);
-    expect(links[0].className).toBe("kx-agent-keylink");
+    expect(links[0].className).toBe("kx-agent-cite");
     await click(links[0]);
     expect(open).toHaveBeenCalledWith("key://source/s3");
     expect(host.querySelector("script")).toBeNull();

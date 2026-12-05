@@ -1,176 +1,6 @@
-/* The Inbox (InboxPage.tsx), the library's. Feeds' manager and Follow toggles are feeds' own
-   (plugins/org.key.feeds/ui/feeds.css). */
+/* The Inbox (InboxPage.tsx), the library's: its frame, title and the selection panel. The list,
+   reading pane, Brief and Review are in inbox-page.css. Feeds' own parts are feeds' (feeds.css). */
 
-.kx-inbox {
-  height: 100%;
-  overflow-y: auto;
-  padding: 28px clamp(16px, 5cqi, 56px) 48px;
-  box-sizing: border-box;
-}
-.kx-inbox > * {
-  max-width: 860px;
-  margin-left: auto;
-  margin-right: auto;
-}
-.kx-inbox-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 20px;
-  margin-bottom: 12px;
-}
-.kx-inbox-title h1 {
-  display: inline;
-  margin: 0 12px 0 0;
-  font-family: var(--kx-font-display);
-  font-size: var(--kx-font-size-large);
-}
-.kx-inbox-count {
-  color: var(--kx-text-3);
-  font-size: var(--kx-font-size-body);
-}
-.kx-inbox-title {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.kx-inbox-tools {
-  flex: 1 1 auto;
-  justify-content: flex-end;
-  gap: 6px;
-}
-.kx-inbox-bar {
-  gap: 8px 12px;
-  margin-bottom: 8px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--kx-line);
-}
-.kx-inbox-bar > [data-ovf-item="views"] {
-  flex: 0 1 260px;
-}
-.kx-inbox-bar > .kx-inbox-keys-item {
-  margin-left: auto;
-}
-.kx-inbox-filter {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  max-width: 280px;
-  padding: 4px 8px;
-  border: 0.5px solid var(--kx-line-strong);
-  border-radius: var(--kx-radius-sm);
-  background: transparent;
-  color: var(--kx-text-2);
-  font: var(--kx-font-size-small) var(--kx-font);
-}
-.kx-inbox-filter span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.kx-inbox-filter:hover:not(:disabled) {
-  background: var(--kx-fill);
-}
-.kx-inbox-filter:disabled {
-  opacity: 0.5;
-}
-.kx-inbox-keys {
-  margin-left: auto;
-  color: var(--kx-text-3);
-  font-size: var(--kx-font-size-caption);
-  white-space: nowrap;
-}
-.kx-inbox-keys kbd {
-  display: inline-block;
-  min-width: 14px;
-  margin: 0 1px;
-  padding: 0 4px;
-  border: 0.5px solid var(--kx-line-strong);
-  border-radius: var(--kx-radius-xs);
-  background: var(--kx-bg-raised);
-  color: var(--kx-text-2);
-  font: var(--kx-font-size-caption)/15px var(--kx-font);
-  text-align: center;
-}
-.kx-inbox-list {
-  outline: none;
-}
-.kx-inbox-list > li[data-selected="true"] > .kx-work-head {
-  background: var(--kx-fill);
-  box-shadow: inset 2px 0 0 var(--kx-accent);
-}
-.kx-inbox-list:focus-visible > li[data-selected="true"] > .kx-work-head {
-  background: var(--kx-accent-soft);
-}
-.kx-inbox-aside {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 6px;
-  max-width: 34%;
-  margin-top: 2px;
-  color: var(--kx-text-3);
-}
-.kx-inbox-aside small {
-  overflow: hidden;
-  font-size: var(--kx-font-size-caption);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.kx-inbox-dot {
-  flex: none;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--kx-accent);
-}
-.kx-inbox-menu-title {
-  overflow: hidden;
-  max-width: 260px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.kx-inbox-more {
-  color: var(--kx-text-3);
-  font-size: var(--kx-font-size-small);
-  text-align: center;
-}
-
-/* Grouping, selection and "why is this here" */
-.kx-inbox-group {
-  margin: 12px 0 4px;
-  padding: 0 4px;
-  color: var(--kx-text-2);
-  font-size: var(--kx-font-size-caption);
-  font-weight: 600;
-  list-style: none;
-}
-.kx-inbox-group:first-child {
-  margin-top: 4px;
-}
-.kx-inbox-list > li[data-picked] > .kx-work-head {
-  background: var(--kx-accent-soft);
-}
-.kx-inbox-why {
-  display: flex;
-  flex-basis: 100%;
-  order: 10;
-  align-items: flex-start;
-  gap: 4px;
-  margin: 4px 0 0;
-  color: var(--kx-text-3);
-  font-size: var(--kx-font-size-caption);
-  line-height: 1.4;
-}
-.kx-inbox-why svg {
-  flex: none;
-  margin-top: 2px;
-}
-
-/* Two or more picked: the selection panel beside the list, the library's details panel width;
-   too narrow for both, it floats over the list. */
 .kx-inbox-shell {
   position: relative;
   display: flex;
@@ -182,14 +12,53 @@
   flex: 1 1 0;
   min-width: 0;
 }
+.kx-inbox-head {
+  display: flex;
+  align-items: center;
+  gap: 8px 12px;
+}
+.kx-inbox-title {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.kx-inbox-title h1 {
+  display: inline;
+  margin: 0 12px 0 0;
+  font: var(--kx-weight-bold) var(--kx-font-size-title1) / 1.25 var(--kx-font-display);
+}
+.kx-inbox-count {
+  color: var(--kx-text-2);
+  font-size: var(--kx-font-size-body);
+}
+.kx-inbox-tools {
+  flex: 0 1 auto;
+  justify-content: flex-end;
+  gap: 4px;
+}
+.kx-inbox-menu-title {
+  overflow: hidden;
+  max-width: 260px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kx-inbox-more {
+  padding: 12px;
+  color: var(--kx-text-3);
+  font-size: var(--kx-font-size-small);
+  text-align: center;
+}
+
+/* Two or more picked: the selection panel in the reading pane's place; in a narrow pane it
+   floats over the list at the library's details panel width. */
 .kx-inbox-side {
   display: flex;
-  flex: 0 0 var(--kx-inspector-width, 440px);
   flex-direction: column;
-  width: var(--kx-inspector-width, 440px);
   min-width: 0;
   min-height: 0;
-  border-left: 1px solid var(--kx-line);
+  height: 100%;
   background: var(--kx-bg-sunken);
 }
 .kx-inbox-shell[data-overlay] > .kx-inbox-side {
@@ -197,13 +66,6 @@
   inset: 0 0 0 auto;
   z-index: 35;
   width: min(var(--kx-inspector-width, 440px), 85%);
+  border-left: 0.5px solid var(--kx-line);
   box-shadow: var(--kx-shadow-pop);
-}
-/* A narrow pane: the title on its line, the actions under it. */
-[data-pane-tier="narrow"] .kx-inbox-head {
-  flex-direction: column;
-  align-items: stretch;
-}
-[data-pane-tier="narrow"] .kx-inbox-tools {
-  justify-content: flex-start;
 }

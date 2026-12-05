@@ -49,7 +49,7 @@ export interface UiActionParams {
   "ui.pane.focus": { windowId: number; viewId: string };
   "ui.selection.set": { windowId: number; viewId: string; ids: string[] };
   "ui.reveal": { windowId: number; viewId: string; anchor: UiRevealAnchor };
-  "ui.pane.setTitle": { windowId: number; viewId: string; title: string; icon?: string };
+  "ui.pane.setTitle": { windowId: number; viewId: string; title: string; icon?: string; key?: string };
   "ui.sidebar.setWidth": { windowId: number; width: number | null };
   "ui.inspector.setWidth": { windowId: number; width: number };
   "ui.content.setFrame": { windowId: number; x: number; y: number; width: number; height: number; strip: number; inset: number; radius: number; titleBar?: number };
@@ -130,7 +130,9 @@ export type UiShellContent =
   | { section: "webpage"; sourceId: string; title?: string }
   | { section: "source"; sourceId: string; title?: string }
   | { section: "person" | "venue" | "topic" | "tag"; entityId: string; title?: string }
-  | { section: "review"; entityId: string; title?: string; recordId?: string; stage?: string; page?: number; quote?: string; markId?: string };
+  | { section: "review"; entityId: string; title?: string; recordId?: string; stage?: string; page?: number; quote?: string; markId?: string }
+  /** A plugin's contributed view (contributions/views.tsx) in a tab; `key` names what it shows (one tab per key). */
+  | { section: "view"; view: string; key?: string; title?: string };
 export type UiActionName = keyof UiActionParams;
 export interface RendererActionRequest { requestId: string; action: string; params: Record<string, unknown> }
 export interface RendererActionBridge {
@@ -185,6 +187,7 @@ const specs: { [K in UiActionName]: { title: string; description: string; params
     object({ section: literal("person", "venue", "topic", "tag"), entityId: id, title: text }, ["section", "entityId"]),
     object({ section: literal("review"), entityId: id, title: text, recordId: id, stage: text, page: { type: "integer", minimum: 0, maximum: Number.MAX_SAFE_INTEGER }, quote: text, markId: id }, ["section", "entityId"]),
     object({ section: literal("record"), recordId: id }),
+    object({ section: literal("view"), view: id, key: id, title: text }, ["section", "view"]),
   ] }, groupId: id, placement }, ["windowId", "target"]), result: tabOpened, target: "main" },
   "ui.tab.activate": { title: "Activate a tab", description: "Activates a tab belonging to the named window. Never falls back to the focused tab.", params: object({ windowId, tabId: id }), result: windowState, target: "main" },
   "ui.tab.close": { title: "Close a tab", description: "Closes the named window's tab through its existing save/unsaved-change checks. Returns whether the user allowed it to close.", params: object({ windowId, tabId: id }), result: object({ closed: { enum: [true, false] } }), target: "main" },
@@ -203,7 +206,7 @@ const specs: { [K in UiActionName]: { title: string; description: string; params
     object({ kind: literal("text"), text: { ...id, maxLength: 4000 } }),
     object({ kind: literal("heading"), anchor: { ...id, pattern: "^heading:.+" } }),
   ] } }), result: { oneOf: [object({ queued: { enum: [true] } }), object({ found: { enum: [true, false] } })] }, target: "renderer" },
-  "ui.pane.setTitle": { title: "Set a pane title", description: "Sets the tab title the named note, source, web page, canvas, entity or review pane shows (its content's own name), cut to 200 characters; blank uses Untitled note, Untitled canvas or Untitled. An optional icon is a site icon from the shared icon store (key-media://icons/<sha256>[-64].png, with an optional #dark or #light); omitting it clears the icon. Hidden and docked panes may be titled.", params: object({ windowId, viewId: id, title: text, icon: { type: "string", pattern: "^key-media://icons/[0-9a-f]{64}(-64)?\\.png(#(dark|light))?$" } }, ["windowId", "viewId", "title"]), result: windowState, target: "main" },
+  "ui.pane.setTitle": { title: "Set a pane title", description: "Sets the tab title the named note, source, web page, canvas, entity or review pane shows (its content's own name), cut to 200 characters; blank uses Untitled note, Untitled canvas or Untitled. An optional icon is a site icon from the shared icon store (key-media://icons/<sha256>[-64].png, with an optional #dark or #light); omitting it clears the icon. Hidden and docked panes may be titled. A plugin view's tab (section view) may also name what it now shows (key: an agent thread's id), so the tab reopens on it.", params: object({ windowId, viewId: id, title: text, icon: { type: "string", pattern: "^key-media://icons/[0-9a-f]{64}(-64)?\\.png(#(dark|light))?$" }, key: id }, ["windowId", "viewId", "title"]), result: windowState, target: "main" },
   "ui.sidebar.setWidth": { title: "Set the sidebar width", description: "Lays the named window's native views out beside a sidebar of this width, clamped to 0–360; null uses the default 240.", params: object({ windowId, width: { anyOf: [{ type: "number" }, { type: "null" }] } }), result: windowState, target: "main" },
   "ui.inspector.setWidth": { title: "Set the inspector width", description: "Lays the named window's native views out beside an inspector of this width, clamped to 0–480 (0: closed).", params: object({ windowId, width: { type: "number" } }), result: windowState, target: "main" },
   "ui.content.setFrame": { title: "Set the content frame", description: "Lays the named window's native views out in this rectangle (window points: the editor groups with their strips), each group's content below a strip of `strip` points, inset by `inset` and rounded by `radius`, as the window's layout (Settings › Appearance › Layout) places it; `titleBar` (the title band's height) centres the window's traffic lights in it. Replaces the sidebar and inspector widths while set.", params: object({ windowId, x: { type: "number", minimum: 0, maximum: 100000 }, y: { type: "number", minimum: 0, maximum: 100000 }, width: { type: "number", minimum: 0, maximum: 100000 }, height: { type: "number", minimum: 0, maximum: 100000 }, strip: { type: "number", minimum: 0, maximum: 80 }, inset: { type: "number", minimum: 0, maximum: 32 }, radius: { type: "number", minimum: 0, maximum: 32 }, titleBar: { type: "number", minimum: 24, maximum: 64 } }, ["windowId", "x", "y", "width", "height", "strip", "inset", "radius"]), result: windowState, target: "main" },

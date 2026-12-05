@@ -2293,7 +2293,7 @@
       {
         "name": "library.inbox.items",
         "title": "List Inbox items",
-        "description": "A page of Inbox items, newest first, each with its work, whether it is read, saved, dismissed or in the library, and what delivered it or where the user saved it from. Narrow by view, by a sender (a feed or alert, subscriptionId), by a sender's kind or to what the user saved; keep lists items read while shown so they stay in the unread view.",
+        "description": "A page of Inbox items, newest first, each with its work, whether it is read, saved, dismissed or in the library, and what delivered it or where the user saved it from. Narrow by view, by a sender (a feed or alert, subscriptionId), by a sender's kind or to what the user saved; keep lists items read while shown so they stay in the unread view. Each item has fit {score, cites, authors, topics} (how it fits the library, null when it does not); sort \"best\" puts what fits first, and subscriptionId \"fits\" lists only what fits.",
         "mutates": false,
         "params": {
           "additionalProperties": false,
@@ -2338,6 +2338,14 @@
             },
             "savedByYou": {
               "type": "boolean"
+            },
+            "sort": {
+              "description": "newest (default) or best: what fits the library first, by fit score, then newest",
+              "enum": [
+                "newest",
+                "best",
+                null
+              ]
             },
             "workspaceId": {
               "description": "The explicit workspace id; never the aggregate all scope",

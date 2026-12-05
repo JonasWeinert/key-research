@@ -1,0 +1,78 @@
+/* Settings › AI & agents, the agent's section (AgentSettings.tsx). */
+.kx-agent-settings-title {
+  margin: 0 0 var(--kx-space-1);
+  font-size: var(--kx-font-size-title3);
+  font-weight: var(--kx-weight-semibold);
+  color: var(--kx-text);
+}
+.kx-agent-settings-intro {
+  margin: 0 0 var(--kx-space-4);
+  color: var(--kx-text-2);
+  font-size: var(--kx-font-size-small);
+}
+.kx-agent-settings-field,
+.kx-agent-settings-text {
+  width: 260px;
+  min-height: var(--kx-control-h);
+  padding: 0 var(--kx-space-2);
+  border: 0.5px solid var(--kx-field-border);
+  border-radius: var(--kx-radius-sm);
+  background: var(--kx-field-bg);
+  color: var(--kx-text);
+  font: inherit;
+  font-size: var(--kx-font-size-body);
+}
+.kx-agent-settings-field.is-short {
+  width: 120px;
+}
+.kx-agent-settings-text {
+  padding: var(--kx-space-2);
+  resize: vertical;
+  line-height: 1.4;
+}
+.kx-agent-settings-field::placeholder,
+.kx-agent-settings-text::placeholder {
+  color: var(--kx-field-placeholder);
+}
+.kx-agent-settings-field:focus,
+.kx-agent-settings-text:focus {
+  outline: none;
+  border-color: var(--kx-field-focus);
+  box-shadow: 0 0 0 var(--kx-focus-width) var(--kx-accent-soft);
+}
+.kx-agent-settings-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--kx-space-1);
+  max-width: 320px;
+}
+.kx-agent-settings-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 22px;
+  padding: 0 2px 0 var(--kx-space-2);
+  border-radius: var(--kx-radius-pill);
+  background: var(--kx-fill);
+  color: var(--kx-text);
+  font-size: var(--kx-font-size-small);
+}
+.kx-agent-settings-chip button {
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: var(--kx-radius-pill);
+  background: transparent;
+  color: var(--kx-text-3);
+  font: inherit;
+  line-height: 1;
+}
+.kx-agent-settings-chip button:hover {
+  background: var(--kx-fill-2);
+  color: var(--kx-text);
+}
+.kx-agent-settings-danger {
+  color: var(--kx-red-text);
+}

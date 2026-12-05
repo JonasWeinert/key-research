@@ -903,6 +903,8 @@ export default function App() {
           const trailing = (
             <div className="key-chrome-layout-controls">
               {/* Share, for whatever the group shows (docs/share.md): the same place on every tab. */}
+              {/* Plugins' parts of the title band (the agent's ask field), once per window. */}
+              {last && <ContributedHosts slot="app.title" cx={hostCx} />}
               <ShareButton view={tabs.tabs.find((t) => t.id === group.activeTabId)?.views[0]} focused={focused} />
               <button
                 title={withShortcut("Split right", "split")}
@@ -950,6 +952,9 @@ export default function App() {
       <div className="kx-work">
       {dockEls("left")}
       <div className="kx-center">
+      {/* Plugins' strips under the title band (the ask field's answers): the panes, and the
+          native views laid out in them, start below, so nothing draws over a native page. */}
+      <ContributedHosts slot="content.top" cx={hostCx} />
       <div className="key-shell-body key-ui-root">
         <div className="key-content-panes" ref={panesRef}>
           {/* On a card (floating tabs, an inset): each group's content sits on its own. */}

@@ -4,6 +4,11 @@
 //     manager, the review sheets, the bibliography sheets, the Zotero sheet). `app.start` sits
 //     under the shell's own sheets (Settings, the palette), `app.end` above them.
 //   - `sidebar.footer`: a quiet line above the sidebar's Settings row (model downloads).
+//   - `app.title`: the title band, at the trailing end of the last group's strip, before its
+//     layout controls (the agent's ask field). Keep it compact: the tabs share the band.
+//   - `content.top`: a strip between the title band and the content panes, the width of the
+//     content column. What is here pushes the panes, and the native views laid out in them,
+//     down, so nothing has to draw over a PDF or web page (the ask field's answers).
 //   - `pane.dock`: the frame around a reader's docked details-and-notes panel. The first host
 //     whose `accepts` takes the reader draws it (a web page's, else the PDF reader's).
 //   - `web.chrome`: what sits over a browser tab's native page (its bar, the Find PDF banner,
@@ -60,6 +65,10 @@ export interface WebChromeContext {
 interface HostContexts {
   "app.start": AppHostContext;
   "app.end": AppHostContext;
+  /** In the title band, before the last group's layout controls. */
+  "app.title": AppHostContext;
+  /** Above the content panes, in the centre column: native views start below what is here. */
+  "content.top": AppHostContext;
   /** Under the content panes, in the centre column: native views end above what is here. */
   "content.tray": AppHostContext;
   "sidebar.footer": AppHostContext;
@@ -94,7 +103,7 @@ const bindingOf = <S extends HostSlot>(binding: HostBinding<never>) => binding a
 export const hostWhenContext = (cx: { workspaceId?: string }): WhenContext => ({ "workspace.open": !!cx.workspaceId });
 
 /** Every host in an app-level slot, in order. */
-export function ContributedHosts({ slot, cx }: { slot: "app.start" | "app.end" | "content.tray" | "sidebar.footer"; cx: AppHostContext }) {
+export function ContributedHosts({ slot, cx }: { slot: "app.start" | "app.end" | "app.title" | "content.top" | "content.tray" | "sidebar.footer"; cx: AppHostContext }) {
   useContributionPoint(hosts);
   return (
     <>

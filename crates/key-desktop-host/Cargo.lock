@@ -1894,6 +1894,7 @@ dependencies = [
  "key-safe-http",
  "key-store",
  "quick-xml",
+ "regex",
  "serde",
  "serde_json",
  "unicode-normalization",

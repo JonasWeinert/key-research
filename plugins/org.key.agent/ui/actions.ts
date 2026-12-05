@@ -8,9 +8,19 @@ import type { AgentApi } from "./useAgent";
 type Bridge = ReturnType<typeof bridge> & { pathForFile?(file: File): string };
 
 /** The agent's API in a Key window. */
+/** One API object per bridge, so components' effects keyed on it run once, not every render. */
+const built = new WeakMap<object, AgentApi>();
 export function agentActions(): AgentApi | undefined {
   const key = bridge() as Bridge | undefined;
   if (!key?.action) return undefined;
+  const known = built.get(key);
+  if (known) return known;
+  const api = makeActions(key);
+  built.set(key, api);
+  return api;
+}
+
+function makeActions(key: Bridge): AgentApi {
   // Closed schemas: absent fields are left out rather than sent as undefined.
   const run = <T,>(name: string, params: Record<string, unknown> = {}) =>
     key.action<T>(`agent.${name}`, JSON.parse(JSON.stringify(params)), { gesture: true, priority: "interactive" });
@@ -21,7 +31,15 @@ export function agentActions(): AgentApi | undefined {
     create: (options) => run("create", { ...options }),
     send: (id, message) => run("send", { id, message }),
     interrupt: (id) => run("interrupt", { id }),
-    respond: (id, requestId, decision, options) => run("respond", { id, requestId, decision, ...(options?.scope ? { scope: options.scope } : {}), ...(typeof options?.note === "string" ? { note: options.note } : {}) }),
+    respond: (id, requestId, decision, options) => run("respond", {
+      id, requestId, decision, ...(options?.scope ? { scope: options.scope } : {}), ...(typeof options?.note === "string" ? { note: options.note } : {}),
+      ...(options?.keep ? { keep: options.keep } : {}),
+    }),
+    permissions: (workspaceId) => run("permissions", workspaceId ? { workspaceId } : {}),
+    setPermission: (workspaceId, change) => run("setPermission", { workspaceId, ...change }),
+    revokeGrant: (grantId) => run("revokeGrant", { grantId }),
+    // The library's own actions (its journal: list and undo by actor), as the person.
+    library: (name, params) => key.action(name, JSON.parse(JSON.stringify(params)), { gesture: true, priority: "interactive" }),
     rename: (id, title) => run("rename", { id, title }),
     archive: (id, archived) => run("archive", { id, archived }),
     remove: (id) => run("delete", { id }),
@@ -31,6 +49,8 @@ export function agentActions(): AgentApi | undefined {
     edit: (id, index, message) => run("edit", { id, index, message }),
     revertFile: (id, snapshot) => run("revertFile", { id, snapshot }),
     revokeRule: (id, rule) => run("revokeRule", { id, rule }),
+    desk: (id) => run("desk", { id }),
+    setDesk: (id, patch) => run("setDesk", { id, ...patch }),
     context: (id, revision, context) => run("context", { id, revision, context }),
     installHelp: (url) => run("installHelp", { url }),
     openWindow: (workspaceId, threadId) => run("openWindow", { workspaceId, threadId }),

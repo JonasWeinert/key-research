@@ -1,0 +1,172 @@
+/* Where the agent lives (AgentPlacements.tsx, AgentSurfaces.tsx): the inspector tab and bottom
+   dock fill their frame; the ask bar (B) is a field in the title band whose answers open in a
+   strip under the band, pushing the content down; the floating card (C) sits over the
+   content's corner and collapses to a capsule. --kx-* tokens only. */
+.kx-agent-dock[data-surface="inspector"],
+.kx-agent-dock[data-surface="bottom"] {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.kx-agent-dock[data-surface="inspector"] > .kx-agent-panel,
+.kx-agent-dock[data-surface="bottom"] > .kx-agent-panel {
+  flex: 1;
+  min-height: 0;
+  border: 0;
+}
+.kx-agent-tab {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.kx-agent-tab > * {
+  flex: 1;
+  min-height: 0;
+}
+
+.kx-agent-askfield {
+  display: flex;
+  align-items: center;
+  gap: var(--kx-space-1);
+  width: clamp(120px, 22vw, 260px);
+  height: 26px;
+  margin-right: var(--kx-space-1);
+  padding: 0 var(--kx-space-2);
+  border-radius: var(--kx-radius-sm);
+  background: var(--kx-fill);
+  color: var(--kx-text-2);
+  -webkit-app-region: no-drag;
+}
+.kx-agent-askfield[data-open],
+.kx-agent-askfield:focus-within {
+  background: var(--kx-bg-raised);
+  box-shadow: 0 0 0 var(--kx-focus-width) var(--kx-field-focus);
+  color: var(--kx-text);
+}
+.kx-agent-askfield > svg {
+  flex: none;
+  color: var(--kx-accent-text);
+}
+.kx-agent-askfield input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--kx-text);
+  font: inherit;
+  font-size: var(--kx-font-size-small);
+}
+.kx-agent-askfield input::placeholder {
+  color: var(--kx-text-3);
+}
+.kx-agent-askfield kbd {
+  flex: none;
+  color: var(--kx-text-3);
+  font: inherit;
+  font-size: var(--kx-font-size-caption);
+}
+/* The answers: docked under the title band (the shell's content.top strip), above the sashes
+   between groups, so the content and its native views move down rather than being covered. */
+.kx-agent-askstrip {
+  position: relative;
+  z-index: 60;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  height: min(420px, 45vh);
+  min-height: 0;
+  border-bottom: 0.5px solid var(--kx-line-strong);
+  background: var(--kx-bg-raised);
+}
+.kx-agent-askstrip > .kx-agent-panel {
+  flex: 1;
+  min-height: 0;
+  border: 0;
+  background: transparent;
+}
+.kx-agent-float {
+  position: fixed;
+  z-index: 890;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 0.5px solid var(--kx-line-strong);
+  border-radius: var(--kx-radius-lg);
+  background: var(--kx-bg-raised);
+  box-shadow: var(--kx-shadow-pop);
+}
+.kx-agent-float.is-floating {
+  width: 380px;
+  height: min(540px, calc(100vh - 120px));
+}
+.kx-agent-float > .kx-agent-panel {
+  flex: 1;
+  min-height: 0;
+  border: 0;
+  background: transparent;
+}
+.kx-agent-float-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--kx-space-1);
+  height: 32px;
+  padding: 0 var(--kx-space-1) 0 var(--kx-space-3);
+  border-bottom: 0.5px solid var(--kx-line);
+  color: var(--kx-text-2);
+  font-size: var(--kx-font-size-caption);
+  font-weight: var(--kx-weight-semibold);
+  user-select: none;
+}
+.kx-agent-float.is-floating .kx-agent-float-bar {
+  cursor: grab;
+}
+.kx-agent-float-title {
+  white-space: nowrap;
+}
+.kx-agent-float-button {
+  height: var(--kx-control-h-sm);
+  padding: 0 var(--kx-space-2);
+  border: 0;
+  border-radius: var(--kx-radius-sm);
+  background: transparent;
+  color: var(--kx-accent-text);
+  font: inherit;
+  font-weight: var(--kx-weight-medium);
+}
+.kx-agent-float-button:hover {
+  background: var(--kx-fill);
+}
+.kx-agent-capsule {
+  position: fixed;
+  z-index: 890;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--kx-space-2);
+  height: 30px;
+  padding: 0 var(--kx-space-3);
+  border: 0.5px solid var(--kx-line-strong);
+  border-radius: var(--kx-radius-pill);
+  background: var(--kx-bg-raised);
+  box-shadow: var(--kx-shadow-lift);
+  color: var(--kx-text);
+  font: inherit;
+  font-size: var(--kx-font-size-small);
+}
+.kx-agent-capsule-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: var(--kx-radius-pill);
+  background: var(--kx-green);
+}
+.kx-agent-capsule-dot[data-tone="waiting"] {
+  background: var(--kx-amber);
+}
+.kx-agent-float-button:focus-visible,
+.kx-agent-capsule:focus-visible {
+  outline: var(--kx-focus-width) solid var(--kx-field-focus);
+  outline-offset: var(--kx-focus-offset);
+}

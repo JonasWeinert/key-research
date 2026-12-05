@@ -10,7 +10,7 @@ import { activityItems } from "../../../apps/key-office/apps/key/src/renderer/co
 import { menus } from "../../../apps/key-office/apps/key/src/renderer/contributions/menus";
 import { panels } from "../../../apps/key-office/apps/key/src/renderer/contributions/panels";
 import { views } from "../../../apps/key-office/apps/key/src/renderer/contributions/views";
-import { settingsPages } from "../../../apps/key-office/apps/key/src/renderer/settings-catalog";
+import { settingsPages, settingsSectionsPoint } from "../../../apps/key-office/apps/key/src/renderer/settings-catalog";
 vi.hoisted(() => { (globalThis as { key?: object }).key = { on: () => () => {}, action: async () => null, invoke: async () => null }; });
 // As the shell does: every plugin's renderer half, the packages' with them. Imported statically,
 // so loading them (slow under load) happens while the file is collected, under no hook's timeout.
@@ -24,8 +24,8 @@ const AGENT = "org.key.agent";
 afterEach(resetPluginsForTest);
 
 const owned = (point: { all(): readonly { owner: string; data: object }[] }) => point.all().filter((c) => c.owner === AGENT).map((c) => (c.data as { id?: string; action?: string }).id ?? (c.data as { action: string }).action);
-const surfaces = () => ({ panels: owned(panels), views: owned(views), menus: owned(menus), settings: owned(settingsPages), activity: owned(activityItems) });
-const ON = { panels: ["agent"], views: ["agent"], menus: ["agent.panel.toggle"], settings: ["app.agent"], activity: ["agent"] };
+const surfaces = () => ({ panels: owned(panels), views: owned(views), menus: owned(menus), settings: owned(settingsSectionsPoint), activity: owned(activityItems) });
+const ON = { panels: ["agent", "agent.bottom"], views: ["agent"], menus: ["agent.panel.toggle", "agent.thread.newTab"], settings: ["app.ai.agent"], activity: ["agent"] };
 
 it("loads from the package through the shell's plugin index", async () => {
   expect(Object.keys(pluginModules).some((file) => file.endsWith("plugins/org.key.agent/ui/index.tsx"))).toBe(true);

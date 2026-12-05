@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // The activity bar's contribution point: first-party items in order, the person's order and
 // hidden items, keyboard order changes, and a switched-off plugin's items gone at once.
+import { isPanelOpen } from "./panels";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
@@ -67,8 +68,12 @@ it("draws the bar, runs items, moves them by keyboard, and drops a switched-off 
   expect(library.tabIndex).toBe(0);
   await act(async () => host.querySelector<HTMLButtonElement>('[data-activity-id="org.key.library/inbox"]')!.click());
   expect(context.openContent).toHaveBeenCalledWith({ section: "inbox", workspaceId: "w" });
+  // The agent opens where Settings › AI & agents puts it: here, the inspector's Agent tab.
+  localStorage.setItem("key.agent.placement", "inspector");
   await act(async () => host.querySelector<HTMLButtonElement>('[data-activity-id="org.key.agent/agent"]')!.click());
-  expect(context.togglePanel).toHaveBeenCalledWith("agent");
+  await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+  expect(isPanelOpen("agent")).toBe(true);
+  localStorage.removeItem("key.agent.placement");
   await act(async () => { library.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", altKey: true, bubbles: true })); });
   expect(orders.at(-1)?.slice(0, 2)).toEqual(["org.key.search/search", "org.key.library/library"]);
 

@@ -1,14 +1,15 @@
 // The thread: messages grouped by turn, the agent's answers as Markdown, its thinking folded
 // away, and its tool calls as calm rows. The view follows the newest text until the user
 // scrolls up; then it stays put and offers a way back. Long threads are virtualised.
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { AgentIcon } from "./AgentIcon";
-import { groupable } from "./labels";
+import { describe, groupable } from "./labels";
 import { CopyButton, LinkContext, Markdown, type LinkOpener } from "./markdown";
 import { duration, type ApprovalItem, type AssistantItem, type Conversation as Model, type Item, type NoticeItem, type ReasoningItem, type ToolItem, type UserItem } from "./model";
-import { ToolGroup, ToolRow } from "./ToolRows";
+import { LiveStrip, ToolGroup, ToolRow, Trace } from "./ToolRows";
+import { undoCalls } from "./Changes";
 
 /** One row of the thread as drawn: a message, a tool row or a folded group of them, a line. */
 export type Block =
@@ -19,7 +20,62 @@ export type Block =
   | { key: string; kind: "group"; items: ToolItem[] }
   | { key: string; kind: "decision"; item: ApprovalItem }
   | { key: string; kind: "rule"; label: string }
-  | { key: string; kind: "notice"; item: NoticeItem; last: boolean };
+  | { key: string; kind: "notice"; item: NoticeItem; last: boolean }
+  /** A turn's steps as one trace line, grouped by purpose. */
+  | { key: string; kind: "trace"; items: ToolItem[]; reasoning: ReasoningItem[]; running: boolean }
+  /** What the turn changed in Key, with Undo. */
+  | { key: string; kind: "result"; items: ToolItem[] };
+
+/** A finished call of Key's that changed something: the turn's result card lists it. */
+export const isChange = (item: Item): item is ToolItem =>
+  item.kind === "tool" && Boolean(item.call?.ok) && (item.call?.mutates === true || item.decision === "allow" || item.decision === "auto");
+
+/** The thread's items as blocks, each turn's steps folded into one trace (the redesign). The
+ *  answered questions show on their steps; pending ones are drawn above the composer. */
+export function toTraceBlocks(items: Item[], running = false): Block[] {
+  const blocks: Block[] = [];
+  const lastUser = items.findLastIndex((i) => i.kind === "user");
+  const lastAssistant = items.findLastIndex((i) => i.kind === "assistant");
+  const lastNotice = items.findLastIndex((i) => i.kind === "notice");
+  const lastTurn = items.at(-1)?.turn ?? 0;
+  const steps = new Map<number, { tools: ToolItem[]; reasoning: ReasoningItem[]; last: number }>();
+  items.forEach((item, index) => {
+    if (item.kind !== "tool" && item.kind !== "reasoning") return;
+    const turn = steps.get(item.turn) ?? { tools: [], reasoning: [], last: index };
+    if (item.kind === "tool") turn.tools.push(item);
+    else turn.reasoning.push(item);
+    turn.last = index;
+    steps.set(item.turn, turn);
+  });
+  const lastOfTurn = new Map<number, number>();
+  items.forEach((item, index) => lastOfTurn.set(item.turn, index));
+  const placed = new Set<number>();
+  items.forEach((item, index) => {
+    if (item.kind === "tool" || item.kind === "reasoning") {
+      if (!placed.has(item.turn)) {
+        placed.add(item.turn);
+        const turn = steps.get(item.turn)!;
+        // A turn that only thought shows its reasoning as before.
+        if (turn.tools.length) blocks.push({ key: `x:${item.id}`, kind: "trace", items: turn.tools, reasoning: turn.reasoning, running: running && item.turn === lastTurn });
+        else for (const r of turn.reasoning) if (r.text.trim()) blocks.push({ key: `r:${r.id}`, kind: "reasoning", item: r });
+      }
+    } else if (!(item.kind === "approval" && (item.state === "pending" || item.toolId))) {
+      switch (item.kind) {
+        case "user": blocks.push({ key: `u:${item.id}`, kind: "user", item, first: !blocks.length, last: index === lastUser }); break;
+        case "assistant": if (item.text) blocks.push({ key: `a:${item.id}`, kind: "assistant", item, last: index === lastAssistant }); break;
+        case "approval": blocks.push({ key: `d:${item.id}`, kind: "decision", item }); break;
+        case "rule": blocks.push({ key: `l:${item.id}`, kind: "rule", label: item.label }); break;
+        case "notice": blocks.push({ key: `n:${item.id}`, kind: "notice", item, last: index === lastNotice }); break;
+      }
+    }
+    // The turn's changes close it, once it is over.
+    if (lastOfTurn.get(item.turn) === index && !(running && item.turn === lastTurn)) {
+      const changes = (steps.get(item.turn)?.tools ?? []).filter(isChange);
+      if (changes.length) blocks.push({ key: `c:${changes[0].id}`, kind: "result", items: changes });
+    }
+  });
+  return blocks;
+}
 
 /** The thread's items as blocks. Pending questions are drawn above the composer, not here;
  *  answered ones show on their tool row, or as a line when they have none. */
@@ -58,19 +114,19 @@ function same(a: Block, b: Block): boolean {
   const x = a as Record<string, unknown>;
   const y = b as Record<string, unknown>;
   for (const key of Object.keys(x)) {
-    if (key === "items") {
-      const p = x.items as Item[];
-      const q = y.items as Item[];
+    if (Array.isArray(x[key])) {
+      const p = x[key] as Item[];
+      const q = y[key] as Item[];
       if (p.length !== q.length || p.some((item, i) => item !== q[i])) return false;
     } else if (x[key] !== y[key]) return false;
   }
   return true;
 }
-function useStableBlocks(items: Item[]): Block[] {
+function useStableBlocks(items: Item[], running: boolean): Block[] {
   const cache = useRef(new Map<string, Block>());
   return useMemo(() => {
     const next = new Map<string, Block>();
-    const blocks = toBlocks(items).map((block) => {
+    const blocks = toTraceBlocks(items, running).map((block) => {
       const old = cache.current.get(block.key);
       const kept = old && same(old, block) ? old : block;
       next.set(block.key, kept);
@@ -78,14 +134,45 @@ function useStableBlocks(items: Item[]): Block[] {
     });
     cache.current = next;
     return blocks;
-  }, [items]);
+  }, [items, running]);
 }
 
 const timeOf = (at: number) => new Date(at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 const dateOf = (at: number) => new Date(at).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
 /** `rewinds`: editing any message rewinds the thread to it (else only the last one is offered). */
-export type ThreadActions = { onRetry?: () => void; onEdit?: (text: string, id: string) => void; running: boolean; rewinds?: boolean };
+export type ThreadActions = {
+  onRetry?: () => void; onEdit?: (text: string, id: string) => void; running: boolean; rewinds?: boolean;
+  /** Stops the running turn (the live strip's Stop). */
+  onStop?: () => void;
+};
+
+/** The thread's journal actors and the changes undone here, for result cards and ⌘Z. */
+type UndoState = { actors: Model["actors"]; undone: Set<string>; undo: (items: ToolItem[]) => Promise<void> };
+const UndoContext = createContext<UndoState>({ actors: [], undone: new Set(), undo: async () => undefined });
+
+function ResultCard({ items }: { items: ToolItem[] }) {
+  const { undone, undo } = useContext(UndoContext);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const done = items.every((i) => undone.has(i.id));
+  const words = items.map((i) => describe(i).text);
+  return (
+    <div className={`kx-agent-result${done ? " is-undone" : ""}`}>
+      <span className="kx-agent-result-mark"><Icon name={done ? "retry" : "check"} size={12} /></span>
+      <div className="kx-agent-result-text">
+        <span className="kx-agent-result-words">{done ? `Undone: ${words.join(", ")}` : words.join(", ")}</span>
+        {problem && <span className="kx-agent-result-problem">{problem}</span>}
+      </div>
+      {!done && (
+        <button type="button" className="kx-agent-button is-small" disabled={busy} title="Undo (⌘Z)"
+          onClick={() => { setBusy(true); setProblem(null); undo(items).catch((e: Error) => setProblem(e.message)).finally(() => setBusy(false)); }}>
+          Undo
+        </button>
+      )}
+    </div>
+  );
+}
 
 const UserMessage = memo(function UserMessage({ item, last, actions }: { item: UserItem; last: boolean; actions: ThreadActions }) {
   // The text the user wrote; "Attached:" lines become a quiet footnote.
@@ -171,6 +258,8 @@ const BlockView = memo(function BlockView({ block, actions }: { block: Block; ac
     case "decision": return <Decision item={block.item} />;
     case "rule": return <div className="kx-agent-line"><Icon name="check" size={12} /><span>Allowed for this thread:</span><span className="kx-agent-line-target">{block.label}</span></div>;
     case "notice": return <Notice item={block.item} last={block.last} actions={actions} />;
+    case "trace": return <Trace items={block.items} reasoning={block.reasoning} running={block.running} />;
+    case "result": return <ResultCard items={block.items} />;
   }
 });
 
@@ -178,7 +267,7 @@ const BlockView = memo(function BlockView({ block, actions }: { block: Block; ac
 const spacing = (block: Block, prev: Block | undefined) => {
   if (!prev) return "is-first";
   if (block.kind === "user") return "is-turn";
-  const quiet = (b: Block) => b.kind === "tool" || b.kind === "group" || b.kind === "reasoning" || b.kind === "decision" || b.kind === "rule";
+  const quiet = (b: Block) => b.kind === "tool" || b.kind === "group" || b.kind === "reasoning" || b.kind === "decision" || b.kind === "rule" || b.kind === "trace";
   return quiet(block) && quiet(prev) ? "is-tight" : "";
 };
 
@@ -199,7 +288,24 @@ function Working({ since }: { since: number | null }) {
 export function Conversation({ model, actions, onOpenLink, empty, waiting }: {
   model: Model; actions: ThreadActions; onOpenLink: LinkOpener; empty?: ReactNode; waiting?: boolean;
 }) {
-  const blocks = useStableBlocks(model.items);
+  const blocks = useStableBlocks(model.items, model.running);
+  // Undo of the agent's library changes: the result cards' button, and ⌘Z in the thread.
+  const [undone, setUndone] = useState<Set<string>>(() => new Set());
+  const undo = useCallback(async (items: ToolItem[]) => {
+    await undoCalls(model.actors ?? [], items);
+    setUndone((all) => new Set([...all, ...items.map((i) => i.id)]));
+  }, [model.actors]);
+  const undoState = useMemo<UndoState>(() => ({ actors: model.actors, undone, undo }), [model.actors, undone, undo]);
+  const onUndoKey = (e: KeyboardEvent) => {
+    if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.key.toLowerCase() !== "z") return;
+    const target = e.target as HTMLElement;
+    if (target.closest("textarea, input, [contenteditable=true]")) return;
+    const last = blocks.findLast((b): b is Extract<Block, { kind: "result" }> => b.kind === "result" && !b.items.every((i) => undone.has(i.id)));
+    if (!last) return;
+    e.preventDefault();
+    void undo(last.items).catch(() => undefined);
+  };
+  const turnSteps = useMemo(() => model.items.filter((i): i is ToolItem => i.kind === "tool" && i.turn === model.turn), [model.items, model.turn]);
   const scroller = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
@@ -259,7 +365,8 @@ export function Conversation({ model, actions, onOpenLink, empty, waiting }: {
   const rows = virtual ? virtualizer.getVirtualItems() : null;
   return (
     <LinkContext.Provider value={onOpenLink}>
-      <div className="kx-agent-stage">
+      <UndoContext.Provider value={undoState}>
+      <div className="kx-agent-stage" onKeyDown={onUndoKey}>
         <div className="kx-agent-scroll" ref={scroller} onScroll={onScroll}
           onWheel={(e) => intent(e.deltaY < 0)}
           onKeyDown={(e) => intent(e.key === "ArrowUp" || e.key === "PageUp" || e.key === "Home")}>
@@ -279,7 +386,9 @@ export function Conversation({ model, actions, onOpenLink, empty, waiting }: {
             ) : blocks.map((block, i) => (
               <div key={block.key} className={`kx-agent-block ${spacing(block, blocks[i - 1])}`}><BlockView block={block} actions={actions} /></div>
             ))}
-            {model.running && !waiting && <Working since={model.turnStartedAt} />}
+            {model.running && !waiting && (turnSteps.length || actions.onStop
+              ? <LiveStrip items={turnSteps} since={model.turnStartedAt} onStop={actions.onStop} />
+              : <Working since={model.turnStartedAt} />)}
           </div>
         </div>
         {away && (
@@ -289,6 +398,7 @@ export function Conversation({ model, actions, onOpenLink, empty, waiting }: {
           </button>
         )}
       </div>
+      </UndoContext.Provider>
     </LinkContext.Provider>
   );
 }

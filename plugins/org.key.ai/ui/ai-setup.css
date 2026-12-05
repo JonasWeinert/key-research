@@ -124,3 +124,19 @@
 .kx-ai-model input {
   width: 200px;
 }
+
+/* Settings › AI & agents: the heading of Key's own AI section. */
+.kx-ai-section {
+  margin-top: var(--kx-space-8);
+}
+.kx-ai-section-title {
+  margin: 0 0 var(--kx-space-1);
+  font-size: var(--kx-font-size-title3);
+  font-weight: var(--kx-weight-semibold);
+  color: var(--kx-text);
+}
+.kx-ai-section-intro {
+  margin: 0 0 var(--kx-space-4);
+  color: var(--kx-text-2);
+  font-size: var(--kx-font-size-small);
+}

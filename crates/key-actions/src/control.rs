@@ -11,6 +11,35 @@ use serde_json::{Value, json};
 pub struct Journal {
     pub workspace_id: WorkspaceId,
     pub limit: Option<usize>,
+    #[serde(default)]
+    pub actor: Option<String>,
+}
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct UndoEntry {
+    pub workspace_id: WorkspaceId,
+    pub seq: i64,
+}
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct UndoActor {
+    pub workspace_id: WorkspaceId,
+    pub actor: String,
+}
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Provenance {
+    pub workspace_id: WorkspaceId,
+    pub id: String,
+}
+pub fn provenance(p: Provenance) -> PreparedCall {
+    PreparedCall::new(p.workspace_id, "store_agent_provenance", json!({"id":p.id}))
+}
+pub fn undo_entry(p: UndoEntry) -> PreparedCall {
+    PreparedCall::new(p.workspace_id, "store_undo_entry", json!({"seq":p.seq}))
+}
+pub fn undo_actor(p: UndoActor) -> PreparedCall {
+    PreparedCall::new(p.workspace_id, "store_undo_actor", json!({"actor":p.actor}))
 }
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -35,6 +64,9 @@ pub fn journal(p: Journal) -> PreparedCall {
     let mut args = json!({});
     if let Some(limit) = p.limit {
         args["limit"] = json!(limit);
+    }
+    if let Some(actor) = p.actor {
+        args["actor"] = json!(actor);
     }
     PreparedCall::new(p.workspace_id, "store_journal", args)
 }
@@ -84,14 +116,53 @@ pub(crate) fn definitions() -> Vec<Definition> {
             spec: spec(
                 "history.list",
                 "Library edit history",
-                "Read the existing workspace journal; limit defaults to 20.",
+                "Read the existing workspace journal; limit defaults to 20 (at most 200; with actor, 1000: an agent thread's entries are kept 30 days or the latest 1000). With actor (\"agent:<threadId>\"), only the entries that agent thread made. Each entry says its actor (null: the person).",
                 false,
-                json!({"limit":{"type":["integer","null"],"minimum":0}}),
+                json!({"limit":{"type":["integer","null"],"minimum":0},"actor":{"type":["string","null"]}}),
                 &[],
                 json!({"type":"object"}),
             ),
             command: "store_journal",
             prepare: |p| typed(p, journal),
+        },
+        Definition {
+            spec: spec(
+                "history.undoEntry",
+                "Undo one library edit",
+                "Undo one journal entry out of order (by seq); later edits keep theirs.",
+                true,
+                json!({"seq":{"type":"integer"}}),
+                &["seq"],
+                json!({"type":"object","properties":{"entry":{"type":["object","null"]},"state":{"type":"object"}},"required":["entry","state"]}),
+            ),
+            command: "store_undo_entry",
+            prepare: |p| typed(p, undo_entry),
+        },
+        Definition {
+            spec: spec(
+                "history.undoActor",
+                "Undo an agent's library edits",
+                "Undo every journal entry an actor (\"agent:<threadId>\") made that is not undone, newest first. Entries with changes outside the library are skipped and listed.",
+                true,
+                json!({"actor":{"type":"string","pattern":"^agent:[A-Za-z0-9_.:-]{1,122}$"}}),
+                &["actor"],
+                json!({"type":"object","properties":{"undone":{"type":"array"},"skipped":{"type":"array"},"state":{"type":"object"}},"required":["undone","skipped","state"]}),
+            ),
+            command: "store_undo_actor",
+            prepare: |p| typed(p, undo_actor),
+        },
+        Definition {
+            spec: spec(
+                "library.source.provenance",
+                "Agent provenance of a source",
+                "Which of a source's tags and fields an agent thread set and the person has not touched since: fields and tags map to {actor, seq, at}; changes lists each actor's live journal entries on the source (seqs newest first, for history.undoEntry).",
+                false,
+                json!({"id":{"type":"string"}}),
+                &["id"],
+                json!({"type":"object","properties":{"fields":{"type":"object"},"tags":{"type":"object"},"changes":{"type":"array"}},"required":["fields","tags","changes"]}),
+            ),
+            command: "store_agent_provenance",
+            prepare: |p| typed(p, provenance),
         },
         Definition {
             spec: spec(

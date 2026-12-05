@@ -16,7 +16,7 @@ import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { isPluginEnabled, kernelPlugins, resetPluginsForTest } from "../../../apps/key-office/apps/key/src/renderer/contributions/lifecycle";
 import { seam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
 import { hosts } from "../../../apps/key-office/apps/key/src/renderer/contributions/hosts";
-import { settingsSections } from "../../../apps/key-office/apps/key/src/renderer/settings-catalog";
+import { contributedSettingsSections, settingsSections } from "../../../apps/key-office/apps/key/src/renderer/settings-catalog";
 import type { AiHostSeam } from "../main/plugin";
 
 vi.mock("electron", () => ({ app: { getPath: () => "/tmp" }, net: { isOnline: () => true }, powerMonitor: { isOnBatteryPower: () => false, on: vi.fn(), off: vi.fn() } }));
@@ -40,7 +40,7 @@ afterEach(resetPluginsForTest);
 
 const AI = "org.key.ai";
 const surfaces = () => ({
-  settings: settingsSections("app").some((s) => s.id === "ai"),
+  settings: contributedSettingsSections("app", "ai").some((s) => s.id === "app.ai.key-ai"),
   assist: !!seam("org.key.ai.assist"),
   // The sidebar's model line is search's (the kernel's model store), whichever way AI is.
   modelLine: hosts.all().some((c) => c.data.id === "model-progress" && c.owner === "org.key.search"),
@@ -68,13 +68,14 @@ it("loads from the package through the shell's plugin index", async () => {
 it("hides every AI surface while it is off and brings them back, in place", async () => {
   const order = () => settingsSections("app").map((s) => s.id);
   const before = order();
-  // Right after Services & API keys, where the shell listed it, and the agent's page after it.
-  expect(before.slice(before.indexOf("services"), before.indexOf("services") + 3)).toEqual(["services", "ai", "agent"]);
+  // AI & agents, right after Services & API keys: one page for Key's own AI and the agent.
+  expect(before.slice(before.indexOf("services"), before.indexOf("services") + 2)).toEqual(["services", "ai"]);
+  expect(before).not.toContain("agent");
   await kernelPlugins.setEnabled({ pluginId: AI, enabled: false });
   expect(isPluginEnabled(AI)).toBe(false);
   expect(surfaces()).toEqual({ settings: false, assist: false, modelLine: true });
-  // The rest of Settings stays, the agent's page included.
-  expect(order()).toEqual(before.filter((id) => id !== "ai"));
+  // The rest of Settings stays, the page included: the agent's section is still on it.
+  expect(order()).toEqual(before);
   await kernelPlugins.setEnabled({ pluginId: AI, enabled: true });
   expect(surfaces()).toEqual(ON);
   expect(order()).toEqual(before);

@@ -1,0 +1,540 @@
+/* A follow's header (follow-header.tsx) and the Follow field (follow-field.tsx), from the
+   approved Inbox design (docs/design/inbox-options/prototype.html). */
+
+/* Pills: a label and a value, a native select laid over them. */
+.kx-follow-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--kx-radius-sm);
+  background: var(--kx-fill);
+  color: var(--kx-text);
+  font: var(--kx-font-size-small) var(--kx-font);
+  white-space: nowrap;
+}
+.kx-follow-pill:hover {
+  background: var(--kx-fill-2);
+}
+.kx-follow-pill[data-on] {
+  background: var(--kx-accent-soft);
+  color: var(--kx-accent-text);
+}
+.kx-follow-pill > small {
+  color: var(--kx-text-2);
+  font-size: var(--kx-font-size-small);
+}
+.kx-follow-pill > svg {
+  color: var(--kx-text-2);
+}
+.kx-follow-pill > select {
+  appearance: none;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.kx-follow-pill > select:focus-visible {
+  outline: none;
+}
+.kx-follow-pill:focus-within {
+  box-shadow: 0 0 0 var(--kx-focus-width, 2px) var(--kx-accent-soft);
+}
+
+/* The header. */
+.kx-follow-head {
+  flex: none;
+  padding: 14px 20px 12px;
+  border-bottom: 0.5px solid var(--kx-line);
+}
+.kx-follow-head[aria-busy] {
+  min-height: 92px;
+}
+.kx-follow-head-gone {
+  margin: 0;
+  color: var(--kx-text-2);
+  font-size: var(--kx-font-size-small);
+}
+.kx-follow-head-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.kx-follow-tile {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--kx-radius-md);
+  background: var(--kx-accent-soft);
+  color: var(--kx-accent-text);
+}
+.kx-follow-head[data-paused] .kx-follow-tile {
+  background: var(--kx-fill);
+  color: var(--kx-text-2);
+}
+.kx-follow-head-name {
+  min-width: 0;
+}
+.kx-follow-head-name h2 {
+  margin: 0;
+  overflow: hidden;
+  font: var(--kx-weight-bold, 700) var(--kx-font-size-title2) / 1.2 var(--kx-font-display);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kx-follow-head-name small {
+  display: block;
+  margin-top: 2px;
+  color: var(--kx-text-2);
+  font-size: var(--kx-font-size-small);
+}
+.kx-follow-rename {
+  width: min(420px, 100%);
+  height: var(--kx-control-h);
+  padding: 0 6px;
+  border: 0.5px solid var(--kx-accent);
+  border-radius: var(--kx-radius-sm);
+  background: var(--kx-field-bg);
+  color: var(--kx-text);
+  font: var(--kx-weight-semibold, 600) var(--kx-font-size-title3) var(--kx-font-display);
+}
+.kx-follow-spring {
+  flex: 1;
+}
+.kx-follow-icon-button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--kx-radius-sm);
+  background: transparent;
+  color: var(--kx-text-2);
+}
+.kx-follow-icon-button:hover {
+  background: var(--kx-fill);
+  color: var(--kx-text);
+}
+.kx-follow-head-settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+}
+.kx-follow-record {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  margin-left: auto;
+  color: var(--kx-text-2);
+  font-size: var(--kx-font-size-small);
+}
+.kx-follow-record b {
+  color: var(--kx-text);
+  font-weight: var(--kx-weight-semibold, 600);
+  font-variant-numeric: tabular-nums;
+}
+.kx-follow-spark {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 18px;
+}
+.kx-follow-spark > i {
+  width: 4px;
+  border-radius: var(--kx-radius-hair);
+  background: var(--kx-fill-2);
+}
+.kx-follow-spark > i[data-kept] {
+  background: var(--kx-accent);
+  opacity: 0.7;
+}
+.kx-follow-warn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 7px 10px;
+  border-radius: var(--kx-radius-sm);
+  background: color-mix(in srgb, var(--kx-amber) 12%, transparent);
+  color: var(--kx-amber-text);
+  font-size: var(--kx-font-size-small);
+}
+.kx-follow-warn > span {
+  flex: 1;
+  min-width: 0;
+}
+.kx-follow-warn > svg {
+  flex: none;
+}
+
+/* The Follow field: results on the left, the selected one's preview on the right. */
+.key-global-drawer.key-modal:has(.kx-followfield-sheet) {
+  --kx-modal-width: 1000px;
+  --kx-modal-min-height: 640px;
+}
+.kx-followfield-sheet {
+  padding: 0;
+  overflow: hidden;
+}
+.kx-followfield {
+  display: grid;
+  grid-template-columns: minmax(320px, 440px) minmax(0, 1fr);
+  height: min(720px, calc(100vh - 112px));
+  min-height: 0;
+}
+.kx-followfield[data-inline] {
+  height: 520px;
+  border-radius: var(--kx-radius-lg);
+  background: var(--kx-bg-raised);
+  box-shadow: var(--kx-shadow-card);
+  overflow: hidden;
+}
+.kx-followfield-left {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 10px;
+  border-right: 0.5px solid var(--kx-line);
+}
+.kx-followfield-input {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 8px;
+  border: 0.5px solid var(--kx-field-border);
+  border-radius: var(--kx-radius-sm);
+  background: var(--kx-field-bg);
+  color: var(--kx-text-2);
+}
+.kx-followfield-input:focus-within {
+  border-color: var(--kx-accent);
+  box-shadow: 0 0 0 3px var(--kx-accent-soft);
+}
+.kx-followfield-input > input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--kx-text);
+  font: var(--kx-font-size-body) var(--kx-font);
+}
+.kx-followfield-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 8px;
+}
+.kx-followfield-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--kx-radius-pill);
+  background: var(--kx-fill);
+  color: var(--kx-text);
+  font: var(--kx-font-size-small) var(--kx-font);
+}
+.kx-followfield-chip:hover:not(:disabled) {
+  background: var(--kx-fill-2);
+}
+.kx-followfield-chip[aria-checked="true"] {
+  background: var(--kx-accent);
+  color: var(--kx-on-accent);
+}
+.kx-followfield-chip:disabled {
+  color: var(--kx-text-3);
+}
+.kx-followfield-chip > small {
+  font-size: var(--kx-font-size-mini);
+  opacity: 0.75;
+}
+.kx-followfield-results {
+  flex: 1;
+  min-height: 0;
+  margin-top: 4px;
+  overflow-y: auto;
+}
+.kx-followfield-results > h4 {
+  margin: 0;
+  padding: 10px 8px 3px;
+  color: var(--kx-text-2);
+  font-size: var(--kx-font-size-caption);
+  font-weight: var(--kx-weight-semibold, 600);
+}
+.kx-followfield-result {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: var(--kx-radius-sm);
+}
+.kx-followfield-result:hover:not([aria-selected="true"]) {
+  background: var(--kx-fill);
+}
+.kx-followfield-result[aria-selected="true"] {
+  background: var(--kx-accent-soft);
+}
+.kx-followfield-tile {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--kx-radius-sm);
+  background: var(--kx-fill);
+  color: var(--kx-text-2);
+}
+.kx-followfield-result[aria-selected="true"] .kx-followfield-tile {
+  background: var(--kx-accent);
+  color: var(--kx-on-accent);
+}
+.kx-followfield-text {
+  min-width: 0;
+}
+.kx-followfield-text > b,
+.kx-followfield-text > small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kx-followfield-text > b {
+  font-weight: var(--kx-weight-medium, 500);
+}
+.kx-followfield-text > small {
+  color: var(--kx-text-2);
+  font-size: var(--kx-font-size-caption);
+}
+.kx-followfield-rate {
+  color: var(--kx-text-2);
+  font-size: var(--kx-font-size-caption);
+  white-space: nowrap;
+}
+.kx-followfield-none,
+.kx-followfield-hint {
+  padding: 10px 8px;
+  color: var(--kx-text-2);
+  font-size: var(--kx-font-size-small);
+}
+.kx-followfield-foot {
+  margin: 6px -10px -10px;
+  padding: 8px 14px;
+  border-top: 0.5px solid var(--kx-line);
+}
+.kx-followfield-foot > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--kx-text-2);
+  font: var(--kx-font-size-small) var(--kx-font);
+}
+.kx-followfield-foot > button:hover {
+  color: var(--kx-accent-text);
+}
+.kx-followfield-right {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 20px 24px;
+  overflow-y: auto;
+  background: var(--kx-bg-sunken);
+}
+.kx-followfield-right > .kx-sheet-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+.kx-followfield-kind {
+  color: var(--kx-accent-text);
+  font-size: var(--kx-font-size-caption);
+  font-weight: var(--kx-weight-semibold, 600);
+}
+.kx-followfield-head {
+  padding-right: 24px;
+}
+.kx-followfield-head > h3 {
+  margin: 2px 0;
+  font-size: var(--kx-font-size-title3);
+  font-weight: var(--kx-weight-semibold, 600);
+}
+.kx-followfield-head > h3 small {
+  color: var(--kx-text-2);
+  font-size: var(--kx-font-size-small);
+  font-weight: var(--kx-weight-medium, 500);
+}
+.kx-followfield-head > small {
+  color: var(--kx-text-2);
+  font-size: var(--kx-font-size-small);
+}
+.kx-followfield-volume {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  margin: 12px 0 8px;
+  padding: 10px 12px;
+  border-radius: var(--kx-radius-md);
+  background: var(--kx-bg-raised);
+  box-shadow: var(--kx-shadow-sm);
+}
+.kx-followfield-volume > div {
+  flex: 1;
+  min-width: 0;
+}
+.kx-followfield-volume b {
+  display: block;
+  font: var(--kx-weight-semibold, 600) var(--kx-font-size-title2) var(--kx-font-display);
+  font-variant-numeric: tabular-nums;
+}
+.kx-followfield-volume span {
+  color: var(--kx-text-2);
+  font-size: var(--kx-font-size-caption);
+}
+.kx-followfield-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 30px;
+}
+.kx-followfield-bars > i {
+  width: 5px;
+  border-radius: var(--kx-radius-hair);
+  background: var(--kx-accent);
+  opacity: 0.55;
+}
+.kx-followfield-bars > i:last-child {
+  opacity: 1;
+}
+.kx-followfield-narrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 4px 0 6px;
+  color: var(--kx-text-2);
+  font-size: var(--kx-font-size-small);
+}
+.kx-followfield-narrow > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px;
+  border: 0.5px dashed var(--kx-line-strong);
+  border-radius: var(--kx-radius-pill);
+  background: transparent;
+  color: var(--kx-text);
+  font: var(--kx-font-size-small) var(--kx-font);
+}
+.kx-followfield-narrow > button[data-on] {
+  border-style: solid;
+  border-color: transparent;
+  background: var(--kx-accent-soft);
+  color: var(--kx-accent-text);
+}
+.kx-followfield-samples {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kx-followfield-samples > li {
+  padding: 7px 0;
+  border-bottom: 0.5px solid var(--kx-line);
+  font-size: var(--kx-font-size-small);
+}
+.kx-followfield-samples > li > span {
+  display: block;
+  margin-top: 1px;
+  color: var(--kx-text-2);
+  font-size: var(--kx-font-size-caption);
+}
+.kx-followfield-tune {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+}
+.kx-followfield-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--kx-font-size-small);
+}
+.kx-followfield-check > input {
+  accent-color: var(--kx-accent);
+}
+.kx-followfield-seg {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  font-size: var(--kx-font-size-small);
+}
+.kx-followfield-seg > span {
+  margin-right: 6px;
+  color: var(--kx-text-2);
+}
+.kx-followfield-seg > button {
+  height: 22px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--kx-radius-sm);
+  background: var(--kx-fill);
+  color: var(--kx-text);
+  font: var(--kx-font-size-small) var(--kx-font);
+}
+.kx-followfield-seg > button[aria-checked="true"] {
+  background: var(--kx-bg-raised);
+  box-shadow: var(--kx-shadow-sm);
+  font-weight: var(--kx-weight-medium, 500);
+}
+.kx-followfield-opts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+.kx-followfield-go {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 12px;
+}
+.kx-followfield-hintkey {
+  flex: 1;
+  color: var(--kx-text-3);
+  font-size: var(--kx-font-size-caption);
+}
+.kx-followfield-go kbd {
+  margin-left: 4px;
+  font: inherit;
+  opacity: 0.75;
+}
+@media (max-width: 760px) {
+  .kx-followfield {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .kx-followfield-left {
+    border-right: 0;
+    border-bottom: 0.5px solid var(--kx-line);
+  }
+}

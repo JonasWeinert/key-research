@@ -185,6 +185,9 @@ type OwnedView = {
     dir?: string;
     /** A person, venue or topic of the library's metadata graph. */
     entityId?: string;
+    /** A plugin's contributed view in a tab (section "view"): its id and what it shows. */
+    view?: string;
+    key?: string;
     /** A document (section "document"): its file, none until an untitled one is saved. */
     path?: string;
     /** The document's id in the office host, once its editor opened it (renderer/office). */
@@ -677,9 +680,18 @@ async function openSourcePageVerb(w: ShellWindow, p: any) {
   if (!p.workspaceId || !p.sourceId) throw Error("Choose a source");
   await withPlacement(p.read ? {} : p, () => openSourcePage(w, p));
 }
-function setContentTitle(w: ShellWindow, viewId: string, title: unknown, icon?: unknown) {
+function setContentTitle(w: ShellWindow, viewId: string, title: unknown, icon?: unknown, key?: unknown) {
   const view = views.get(viewId);
-  if (!["note", "source", "webpage", "canvas", ...ENTITY_SECTIONS].includes(view?.content?.section ?? "")) throw Error("Not a note, source or canvas page");
+  if (!["note", "source", "webpage", "canvas", "view", ...ENTITY_SECTIONS].includes(view?.content?.section ?? "")) throw Error("Not a note, source or canvas page");
+  // A plugin view's tab names what it now shows (a new agent thread once it exists), so it is
+  // saved and reopened on it; content another tab already shows keeps its own owner.
+  if (view!.content!.section === "view" && typeof key === "string" && key && key !== view!.content!.key) {
+    const contentKeyNow = contentKey("view", view!.content!.workspaceId, undefined, `${view!.content!.view}:${key}`);
+    if (![...views.values()].some((v) => v !== view && v.contentKey === contentKeyNow)) {
+      view!.content!.key = key;
+      view!.contentKey = contentKeyNow;
+    }
+  }
   view!.title = String(title || (view!.content!.section === "note" ? "Untitled note" : view!.content!.section === "canvas" ? "Untitled canvas" : "Untitled")).slice(0, 200);
   // A source's site icon, from the shared icon store only.
   if (icon === undefined || /^key-media:\/\/icons\/[0-9a-f]{64}(-64)?\.png(#(dark|light))?$/.test(String(icon))) view!.icon = icon as string | undefined;
@@ -952,7 +964,7 @@ function uiHost(w: ShellWindow): UiWindowHost {
     openSource: async ({ placement, ...source }) => {
       await openSourcePageVerb(w, { ...source, ...(placement ? { placement: placement.mode, fromViewId: placement.fromViewId } : {}) });
     },
-    setTitle: (viewId, title, icon) => setContentTitle(w, viewId, title, icon),
+    setTitle: (viewId, title, icon, key) => setContentTitle(w, viewId, title, icon, key),
     sidebarWidth: width => setSidebarWidth(w, width),
     inspectorWidth: width => setInspectorWidth(w, width),
     contentFrame: frame => setContentFrame(w, frame),
@@ -2817,6 +2829,8 @@ function savedView(id: string): SavedView | undefined {
   if (c.section === "document") return c.path ? { type: "office", kind: "document", path: c.path, workspaceId: c.workspaceId } : undefined;
   // A record that was never saved has nothing to reopen.
   if (c.section === "record" && !c.record?.id) return undefined;
+  // A plugin's view in a tab reopens on what it showed (its key: an agent thread's id).
+  if (c.section === "view") return c.view ? { type: "view", view: c.view, ...(c.key ? { key: c.key } : {}), title: v.title, ...(c.workspaceId ? { workspaceId: c.workspaceId } : {}) } : undefined;
   if (!["sources", "records", "record", "note", "source", "webpage", "canvas", "search", "inbox", "databases", "file", ...ENTITY_SECTIONS].includes(c.section)) return undefined;
   return {
     type: "content",
@@ -2960,8 +2974,10 @@ async function openContent(w: ShellWindow, p: any, explicit?: { groupId: string 
       existing ? { windowId: owner?.window.id ?? -1, groupId: found?.group.id ?? "" } : undefined);
   };
   guard();
-  if (!["sources", "records", "record", "note", "canvas", "highlights", "search", "inbox", "databases", "file", "terminal", "webpage", ...ENTITY_SECTIONS].includes(p.section))
+  if (!["sources", "records", "record", "note", "canvas", "highlights", "search", "inbox", "databases", "file", "terminal", "webpage", "view", ...ENTITY_SECTIONS].includes(p.section))
     throw Error("Invalid content view");
+  if (p.section === "view" && (typeof p.view !== "string" || !p.view || (p.key !== undefined && typeof p.key !== "string")))
+    throw Error("Choose a view");
   if (p.section === "webpage" && (typeof p.sourceId !== "string" || !p.sourceId))
     throw Error("Choose a saved page");
   if (ENTITY_SECTIONS.includes(p.section) && (typeof p.entityId !== "string" || !p.entityId))
@@ -2982,7 +2998,7 @@ async function openContent(w: ShellWindow, p: any, explicit?: { groupId: string 
     p.section,
     p.workspaceId,
     p.projectId,
-    p.section === "record" ? p.record?.id || randomUUID() : p.section === "note" ? p.noteId : p.section === "canvas" ? p.canvasId : p.section === "file" ? p.fileId : p.section === "terminal" ? `${p.folderId}:${p.dir ?? ""}` : p.section === "webpage" ? p.sourceId : ENTITY_SECTIONS.includes(p.section) ? p.entityId : null,
+    p.section === "record" ? p.record?.id || randomUUID() : p.section === "note" ? p.noteId : p.section === "canvas" ? p.canvasId : p.section === "file" ? p.fileId : p.section === "terminal" ? `${p.folderId}:${p.dir ?? ""}` : p.section === "view" ? `${p.view}:${p.key || randomUUID()}` : p.section === "webpage" ? p.sourceId : ENTITY_SECTIONS.includes(p.section) ? p.entityId : null,
   );
   const revealRow = (view: OwnedView) => {
     const reveal = databaseRowReveal(view.content?.record, p.reveal, randomUUID);
@@ -3019,8 +3035,8 @@ async function openContent(w: ShellWindow, p: any, explicit?: { groupId: string 
         ? p.record?.title || `Untitled ${p.record?.kind || "page"}`
         : p.section === "note"
           ? String(p.title || "Untitled note").slice(0, 200)
-          : p.section === "canvas" || p.section === "file" || p.section === "terminal" || p.section === "webpage" || ENTITY_SECTIONS.includes(p.section)
-            ? String(p.title || (p.section === "terminal" ? "Terminal" : p.section === "file" ? "File" : p.section === "canvas" ? "Untitled canvas" : p.section === "person" ? "Person" : p.section === "venue" ? "Journal" : p.section === "tag" ? "Tag" : p.section === "review" ? "Systematic review" : "Topic")).slice(0, 200)
+          : p.section === "canvas" || p.section === "file" || p.section === "terminal" || p.section === "webpage" || p.section === "view" || ENTITY_SECTIONS.includes(p.section)
+            ? String(p.title || (p.section === "view" ? "Untitled" : p.section === "terminal" ? "Terminal" : p.section === "file" ? "File" : p.section === "canvas" ? "Untitled canvas" : p.section === "person" ? "Person" : p.section === "venue" ? "Journal" : p.section === "tag" ? "Tag" : p.section === "review" ? "Systematic review" : "Topic")).slice(0, 200)
             : p.section === "highlights"
               ? "Highlights"
               : p.section === "inbox"
@@ -3044,6 +3060,8 @@ async function openContent(w: ShellWindow, p: any, explicit?: { groupId: string 
       fileId: p.section === "file" ? p.fileId : undefined,
       folderId: p.section === "terminal" ? p.folderId : undefined,
       dir: p.section === "terminal" ? p.dir ?? "" : undefined,
+      view: p.section === "view" ? p.view : undefined,
+      key: p.section === "view" ? p.key : undefined,
       sourceId: p.section === "webpage" ? p.sourceId : undefined,
       entityId: ENTITY_SECTIONS.includes(p.section) ? p.entityId : undefined,
     },
@@ -3090,6 +3108,23 @@ async function restoredView(saved: SavedView): Promise<OwnedView | undefined> {
       const record: OwnedView = { id, kind: "pdf", title: saved.title || info.title, workspaceId: saved.workspaceId, source: info, lastUsed: Date.now() };
       views.set(id, record);
       return record;
+    }
+    if (saved.type === "view") {
+      if (typeof saved.view !== "string" || !saved.view) return undefined;
+      const viewKey = typeof saved.key === "string" && saved.key ? saved.key : undefined;
+      const key = contentKey("view", saved.workspaceId, undefined, `${saved.view}:${viewKey || randomUUID()}`);
+      if ([...views.values()].some((v) => v.contentKey === key)) return undefined;
+      const view: OwnedView = {
+        id: randomUUID(),
+        kind: "home",
+        title: String(saved.title || "Untitled").slice(0, 200),
+        workspaceId: saved.workspaceId,
+        lastUsed: Date.now(),
+        contentKey: key,
+        content: { section: "view", workspaceId: saved.workspaceId, view: saved.view, key: viewKey },
+      };
+      views.set(view.id, view);
+      return view;
     }
     const { section, workspaceId, projectId } = saved;
     let record: any;

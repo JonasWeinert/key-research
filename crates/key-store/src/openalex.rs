@@ -46,7 +46,7 @@ pub fn abstract_text(index: &Json) -> Option<String> {
 }
 
 /// D2, F18, S1802 and T13607 from OpenAlex's topic URLs.
-fn topic_id(url: &str) -> String {
+pub(crate) fn topic_id(url: &str) -> String {
     let url = url.trim_end_matches('/');
     let id = short_id(url);
     if url.contains("/domains/") {

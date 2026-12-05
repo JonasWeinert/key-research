@@ -16,6 +16,8 @@ export type ThreadStatus = "running" | "waiting" | "idle" | "failed";
 export type ThreadSummary = {
   id: string; title: string; provider: ProviderId | null; updatedAt: number | null; workspaceId: string;
   model?: string | null; status?: ThreadStatus; archived?: boolean; preview?: string | null;
+  /** The journal actors its Key tools wrote as ("agent:<clientId>"). */
+  actors?: string[];
 };
 export type Entry = { type: string; [key: string]: unknown };
 export type Event = Entry & { sessionId?: string };
@@ -24,7 +26,13 @@ export type Event = Entry & { sessionId?: string };
 export type KeyCall = {
   name: string; title: string | null; input: Record<string, unknown>; ok: boolean; count: number | null;
   itemTitle: string | null; error: string | null; output: string | null; startedAt: number; endedAt: number;
+  /** The action changes something (journaled under the thread's actor when it is the library's). */
+  mutates?: boolean;
 };
+/** How a step was allowed: by the person, a thread or workspace grant, or Settings. */
+export type Via = "you" | "thread" | "workspace" | "settings" | "never";
+/** One of the items a question lists, by its title. */
+export type ApprovalListed = { id: string; title: string };
 
 type Base = { id: string; at: number; turn: number };
 export type UserItem = Base & { kind: "user"; text: string; note?: boolean };
@@ -35,6 +43,8 @@ export type ToolItem = Base & {
   endedAt: number | null; call: KeyCall | null;
   /** How the user answered the question this call raised, if it raised one. */
   decision: "allow" | "deny" | "auto" | null;
+  /** Who or what allowed it, when it asked. */
+  via?: Via | null;
 };
 export type ApprovalItem = Base & {
   kind: "approval"; tool: ToolKind; title: string; detail: string | null; cwd: string | null;
@@ -42,6 +52,17 @@ export type ApprovalItem = Base & {
   action: string | null; input: Record<string, unknown> | null; destructive: boolean;
   /** The tool row this question is about, when there is one. */
   toolId: string | null;
+  /** The real items it touches, for the card's checkboxes. */
+  items?: ApprovalListed[] | null;
+  /** Why it asks (again): a revoke of the grant that would have answered it. */
+  reason?: string | null;
+  /** The kind of action, as Settings lists it ("library", "notes", "files", …). */
+  permission?: string | null;
+  via?: Via | null;
+  /** The answer's reach: "allowOnce" | "allowThread" | "allowWorkspace" | "deny". */
+  scope?: string | null;
+  /** The listed items the person kept. */
+  keep?: string[] | null;
 };
 export type NoticeItem = Base & { kind: "notice"; tone: "error" | "info"; text: string };
 export type RuleItem = Base & { kind: "rule"; label: string };
@@ -56,6 +77,8 @@ export type CommandInfo = { name: string; description: string | null; hint: stri
 export type ProviderLists = { models: ModelInfo[] | null; commands: CommandInfo[] };
 /** An "allow for this thread" rule in force. */
 export type Rule = { rule: string; label: string };
+/** The API caller a session's Key tools ran as: its library writes are journaled as `actor`. */
+export type Actor = { actor: string; workspaceId: string };
 export type Conversation = {
   items: Item[]; diffs: Diff[]; running: boolean; provider: ProviderId | null; access: Access | null;
   model: string | null; nativeId: string | null; turn: number;
@@ -65,9 +88,11 @@ export type Conversation = {
   snapshots: Record<string, Snapshot>;
   rules: Rule[];
   lists: ProviderLists | null;
+  /** The thread's journal actors, oldest first (one per start of its agent). */
+  actors?: Actor[];
 };
 
-export const EMPTY: Conversation = { items: [], diffs: [], running: false, provider: null, access: null, model: null, nativeId: null, turn: 0, turnStartedAt: null, snapshots: {}, rules: [], lists: null };
+export const EMPTY: Conversation = { items: [], diffs: [], running: false, provider: null, access: null, model: null, nativeId: null, turn: 0, turnStartedAt: null, snapshots: {}, rules: [], lists: null, actors: [] };
 
 /** Paths compare by their file name: the runtime reports absolute paths, Codex relative ones. */
 export const snapshotKey = (itemId: string, path: string) => `${itemId}\u0000${path.replace(/^.*\//, "")}`;
@@ -154,7 +179,7 @@ export function apply(state: Conversation, event: Event, now = Date.now()): Conv
       if (asked >= 0) {
         const approval = items[asked] as ApprovalItem;
         items = replace(items, asked, { ...approval, toolId: fresh.id });
-        if (approval.state !== "pending") items = setDecision(items, fresh.id, approval.auto ? "auto" : approval.state);
+        if (approval.state !== "pending") items = setDecision(items, fresh.id, approval.auto ? "auto" : approval.state, approval.via ?? null);
       }
       return { ...state, items };
     }
@@ -181,6 +206,7 @@ export function apply(state: Conversation, event: Event, now = Date.now()): Conv
         name: str(event.name), title: nullable(event.title), input: (event.input as Record<string, unknown>) ?? {}, ok: event.ok !== false,
         count: typeof event.count === "number" ? event.count : null, itemTitle: nullable(event.itemTitle), error: nullable(event.error),
         output: nullable(event.output), startedAt: typeof event.startedAt === "number" ? event.startedAt : at, endedAt: typeof event.endedAt === "number" ? event.endedAt : at,
+        ...(event.mutates === true ? { mutates: true } : {}),
       };
       // The provider's row for this call: the oldest in the turn for this tool with no call yet.
       const key = toolKey(call.name);
@@ -208,6 +234,8 @@ export function apply(state: Conversation, event: Event, now = Date.now()): Conv
         kind: "approval", id, at, turn, tool, title, detail: nullable(event.detail), cwd: nullable(event.cwd), state: "pending", auto: false,
         action: nullable(event.action), input: (event.input as Record<string, unknown>) ?? null, destructive: event.destructive === true,
         toolId: row >= 0 ? state.items[row].id : null,
+        items: Array.isArray(event.items) ? (event.items as ApprovalListed[]) : null,
+        reason: nullable(event.reason), permission: nullable(event.permission),
       };
       return { ...state, items: [...state.items, approval] };
     }
@@ -216,12 +244,23 @@ export function apply(state: Conversation, event: Event, now = Date.now()): Conv
       if (index < 0) return state;
       const approval = state.items[index] as ApprovalItem;
       const decision = event.decision === "allow" ? "allow" : "deny";
-      let items = replace(state.items, index, { ...approval, state: decision, auto: event.auto === true });
-      if (approval.toolId) items = setDecision(items, approval.toolId, event.auto === true ? "auto" : decision);
+      const via = (nullable(event.via) ?? (event.auto === true ? "thread" : "you")) as Via;
+      let items = replace(state.items, index, {
+        ...approval, state: decision, auto: event.auto === true, via, scope: nullable(event.scope),
+        keep: Array.isArray(event.keep) ? (event.keep as string[]) : null,
+      });
+      if (approval.toolId) items = setDecision(items, approval.toolId, event.auto === true ? "auto" : decision, via);
       return { ...state, items };
+    }
+    case "tools.client": {
+      const actor = { actor: str(event.actor), workspaceId: str(event.workspaceId) };
+      if (!actor.actor || (state.actors ?? []).some((a) => a.actor === actor.actor)) return state;
+      return { ...state, actors: [...(state.actors ?? []), actor] };
     }
     case "approval.rule": {
       const rule = { rule: str(event.rule) || str(event.label), label: str(event.label) };
+      // "Always in the workspace" is the workspace's (Settings), not a rule of this thread.
+      if (event.scope === "workspace") return { ...state, items: [...state.items, { kind: "rule", id: nextId("r"), at, turn, label: `${rule.label} (always in this workspace)` }] };
       return {
         ...state, rules: [...state.rules.filter((r) => r.rule !== rule.rule), rule],
         items: [...state.items, { kind: "rule", id: nextId("r"), at, turn, label: rule.label }],
@@ -297,9 +336,9 @@ function findQuestion(items: Item[], tool: ToolKind, title: string, turn: number
   }
   return -1;
 }
-function setDecision(items: Item[], toolId: string, decision: ToolItem["decision"]): Item[] {
+function setDecision(items: Item[], toolId: string, decision: ToolItem["decision"], via: Via | null = null): Item[] {
   const index = find(items, "tool", toolId);
-  return index < 0 ? items : replace(items, index, { ...(items[index] as ToolItem), decision });
+  return index < 0 ? items : replace(items, index, { ...(items[index] as ToolItem), decision, via });
 }
 
 /** Applies several events at once (a frame's worth while streaming). */

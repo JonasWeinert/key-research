@@ -49,6 +49,14 @@ CREATE TABLE IF NOT EXISTS inbox_item_keys (
   at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS inbox_item_keys_item ON inbox_item_keys(item_id);
+-- What a delivered item cites, who wrote it and its topics (OpenAlex ids), for Fits your
+-- library (inbox_fit.rs). JSON arrays.
+CREATE TABLE IF NOT EXISTS inbox_item_signals (
+  item_id TEXT PRIMARY KEY,
+  refs TEXT,
+  authors TEXT,
+  topics TEXT
+);
 ";
 
 fn table_exists(db: &Connection, name: &str) -> Result<bool> {
@@ -114,6 +122,46 @@ pub struct SenderCounts {
     pub total: i64,
     /// When it last brought something new.
     pub last_item_at: Option<i64>,
+    /// What it brought in the last 30 days and what of that was kept (added to the library).
+    pub recent: RecentRecord,
+}
+
+/// Days a sender's recent record covers, in bins of three days.
+pub const RECENT_DAYS: i64 = 30;
+const RECENT_BINS: usize = 10;
+
+/// A sender's last 30 days: how many items arrived and how many were kept (added to the
+/// library), overall and in ten three-day bins, oldest first.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct RecentRecord {
+    pub arrived: i64,
+    pub kept: i64,
+    pub bins: Vec<RecentBin>,
+}
+
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct RecentBin {
+    pub arrived: i64,
+    pub kept: i64,
+}
+
+impl RecentRecord {
+    fn empty() -> Self {
+        RecentRecord { arrived: 0, kept: 0, bins: vec![RecentBin::default(); RECENT_BINS] }
+    }
+
+    fn count(&mut self, found_at: i64, kept: bool, since: i64) {
+        let span = RECENT_DAYS * 86_400_000 / RECENT_BINS as i64;
+        let bin = &mut self.bins[(((found_at - since).max(0)) / span).min(RECENT_BINS as i64 - 1) as usize];
+        self.arrived += 1;
+        bin.arrived += 1;
+        if kept {
+            self.kept += 1;
+            bin.kept += 1;
+        }
+    }
 }
 
 #[derive(Clone, Debug, Serialize, PartialEq)]
@@ -139,6 +187,8 @@ pub struct InboxItem {
     /// { kind, label, query?, sourceId?, url?, at }. None for what feeds brought.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub origin: Option<Json>,
+    /// How it fits the library (inbox_fit.rs); null when nothing does.
+    pub fit: Option<crate::inbox_fit::Fit>,
 }
 
 /// What saving a work to the Inbox did.
@@ -222,7 +272,13 @@ pub struct ItemQuery {
     /// Only what the user saved themselves (not brought by a feed).
     #[serde(default)]
     pub saved_by_you: bool,
+    /// newest (default) | best: what fits the library first (by fit score), then newest.
+    #[serde(default)]
+    pub sort: Option<String>,
 }
+
+/// The `subscriptionId` that lists what fits the library, from any sender.
+pub const FITS: &str = "fits";
 
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -349,6 +405,7 @@ impl Store {
         tx.execute("DELETE FROM inbox_senders WHERE id = ?1", [id]).map_err(e)?;
         let orphan = "SELECT id FROM inbox_items WHERE id IN (SELECT item_id FROM inbox_stopping) AND saved = 0 AND origin IS NULL AND source_id IS NULL AND NOT EXISTS (SELECT 1 FROM inbox_item_senders x WHERE x.item_id = inbox_items.id)";
         tx.execute(&format!("DELETE FROM inbox_item_keys WHERE item_id IN ({orphan})"), []).map_err(e)?;
+        tx.execute(&format!("DELETE FROM inbox_item_signals WHERE item_id IN ({orphan})"), []).map_err(e)?;
         tx.execute(&format!("DELETE FROM inbox_items WHERE id IN ({orphan})"), []).map_err(e)?;
         tx.execute("DELETE FROM inbox_stopping", []).map_err(e)?;
         tx.commit().map_err(e)
@@ -366,8 +423,27 @@ impl Store {
                  FROM inbox_senders s WHERE s.plugin = ?1",
             )
             .map_err(e)?;
-        let rows = statement.query_map([plugin], |r| Ok((r.get::<_, String>(0)?, SenderCounts { unread: r.get(1)?, total: r.get(2)?, last_item_at: r.get(3)? }))).map_err(e)?;
-        rows.collect::<std::result::Result<_, _>>().map_err(e)
+        let rows = statement
+            .query_map([plugin], |r| Ok((r.get::<_, String>(0)?, SenderCounts { unread: r.get(1)?, total: r.get(2)?, last_item_at: r.get(3)?, recent: RecentRecord::empty() })))
+            .map_err(e)?;
+        let mut counts: HashMap<String, SenderCounts> = rows.collect::<std::result::Result<_, _>>().map_err(e)?;
+        // The last 30 days: arrived and kept (became a library source), in three-day bins.
+        let since = now_ms() - RECENT_DAYS * 86_400_000;
+        let mut statement = db
+            .prepare(
+                "SELECT x.sender_id, i.found_at, i.source_id IS NOT NULL
+                 FROM inbox_item_senders x JOIN inbox_items i ON i.id = x.item_id JOIN inbox_senders s ON s.id = x.sender_id
+                 WHERE s.plugin = ?1 AND i.found_at >= ?2",
+            )
+            .map_err(e)?;
+        let rows = statement.query_map(params![plugin, since], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get::<_, bool>(2)?))).map_err(e)?;
+        for row in rows {
+            let (sender, found_at, kept) = row.map_err(e)?;
+            if let Some(c) = counts.get_mut(&sender) {
+                c.recent.count(found_at, kept, since);
+            }
+        }
+        Ok(counts)
     }
 
     /// The library seam for whatever delivers: stores the works a sender found; those already
@@ -378,6 +454,8 @@ impl Store {
         let now = now_ms();
         let mut added = Vec::new();
         for work in works.iter().take(500) {
+            let (work, signals) = crate::inbox_fit::take_signals(work);
+            let work = &work;
             let Some(title) = text(work, "title") else { continue };
             let keys = work_keys(work);
             if keys.is_empty() {
@@ -416,6 +494,9 @@ impl Store {
                 tx.execute("INSERT INTO inbox_item_keys(key, item_id, at) VALUES (?1, ?2, ?3) ON CONFLICT(key) DO UPDATE SET item_id = coalesce(item_id, excluded.item_id)", params![key, item_id, now]).map_err(e)?;
             }
             tx.execute("INSERT OR IGNORE INTO inbox_item_senders(item_id, sender_id) VALUES (?1, ?2)", params![item_id, sender_id]).map_err(e)?;
+            if let Some(signals) = &signals {
+                crate::inbox_fit::store_signals(&tx, &item_id, signals)?;
+            }
         }
         tx.commit().map_err(e)?;
         Ok(added)
@@ -435,7 +516,7 @@ impl Store {
             conditions[0] = format!("(i.read = 0 OR i.id IN ({})) AND i.dismissed_at IS NULL", vec!["?"; keep.len()].join(","));
             values.extend(keep.into_iter().map(|id| Value::Text(id.clone())));
         }
-        if let Some(id) = &query.subscription_id {
+        if let Some(id) = query.subscription_id.as_ref().filter(|id| id.as_str() != FITS) {
             conditions.push("EXISTS (SELECT 1 FROM inbox_item_senders x WHERE x.item_id = i.id AND x.sender_id = ?)".into());
             values.push(Value::Text(id.clone()));
         }
@@ -449,25 +530,31 @@ impl Store {
         (format!("WHERE {}", conditions.join(" AND ")), values)
     }
 
-    /// A page of items, newest first, each with what the library knows of it.
+    /// A page of items, newest first (or what fits the library first, `sort: "best"`), each
+    /// with what the library knows of it and how it fits (`subscriptionId: "fits"`: only what fits).
     pub fn inbox_items(&self, query: &ItemQuery) -> Result<ItemPage> {
         let limit = query.limit.unwrap_or(100).clamp(1, 500);
+        let fits_only = query.subscription_id.as_deref() == Some(FITS);
+        let best = query.sort.as_deref() == Some("best");
+        // Ranked or narrowed by fit: every matching item is scored, then paged here.
+        let whole = fits_only || best;
         let (clause, values) = Self::item_conditions(query);
-        let (mut items, total, unread, saved) = {
+        let library = self.fit_library()?;
+        let (mut items, mut total, unread, saved) = {
             let db = self.inbox_db()?;
             let total: i64 = db.query_row(&format!("SELECT count(*) FROM inbox_items i {clause}"), params_from_iter(values.iter()), |r| r.get(0)).map_err(e)?;
+            let page = if whole { "LIMIT 5000".to_string() } else { format!("LIMIT {limit} OFFSET {}", query.offset) };
             let sql = format!(
                 "SELECT i.id, i.work, i.published, i.found_at, i.read, i.saved, i.dismissed_at, i.source_id,
                    (SELECT group_concat(s.title, char(31)) FROM inbox_item_senders x JOIN inbox_senders s ON s.id = x.sender_id WHERE x.item_id = i.id),
                    (SELECT group_concat(x.sender_id, char(31)) FROM inbox_item_senders x WHERE x.item_id = i.id),
                    i.origin
                  FROM inbox_items i {clause}
-                 ORDER BY coalesce(i.published, '') = '' , i.found_at DESC, i.published DESC, i.rowid DESC LIMIT {limit} OFFSET {}",
-                query.offset
+                 ORDER BY coalesce(i.published, '') = '' , i.found_at DESC, i.published DESC, i.rowid DESC {page}"
             );
             let mut statement = db.prepare(&sql).map_err(e)?;
             let split = |v: Option<String>| v.map(|v| v.split('\u{1f}').map(String::from).collect::<Vec<_>>()).unwrap_or_default();
-            let items = statement
+            let mut items = statement
                 .query_map(params_from_iter(values.iter()), |r| {
                     let source_id: Option<String> = r.get(7)?;
                     Ok(InboxItem {
@@ -484,6 +571,7 @@ impl Store {
                         subscriptions: split(r.get(8)?),
                         subscription_ids: split(r.get(9)?),
                         origin: r.get::<_, Option<String>>(10)?.and_then(|o| serde_json::from_str(&o).ok()),
+                        fit: None,
                     })
                 })
                 .map_err(e)?
@@ -491,8 +579,31 @@ impl Store {
                 .map_err(e)?;
             let unread: i64 = db.query_row("SELECT count(*) FROM inbox_items WHERE read = 0 AND dismissed_at IS NULL", [], |r| r.get(0)).map_err(e)?;
             let saved: i64 = db.query_row("SELECT count(*) FROM inbox_items WHERE saved = 1 AND dismissed_at IS NULL", [], |r| r.get(0)).map_err(e)?;
+            if !library.is_empty() {
+                let ids: Vec<String> = items.iter().map(|i| i.id.clone()).collect();
+                let signals = crate::inbox_fit::signals_for(&db, &ids)?;
+                for item in items.iter_mut() {
+                    item.fit = library.fit(&item.work, signals.get(&item.id));
+                }
+            }
             (items, total as usize, unread, saved)
         };
+        if whole {
+            if fits_only {
+                items.retain(|i| i.fit.is_some());
+            }
+            if best {
+                // Stable: equal scores (and no fit) stay newest first.
+                items.sort_by(|a, b| {
+                    let score = |i: &InboxItem| i.fit.as_ref().map_or(0.0, |f| f.score);
+                    score(b).total_cmp(&score(a))
+                });
+            }
+            if fits_only {
+                total = items.len();
+            }
+            items = items.into_iter().skip(query.offset).take(limit).collect();
+        }
         // "In library": the identifier matcher, certain matches only.
         let queries: Vec<MatchQuery> = items.iter().map(|i| match_query(&i.id, &i.work)).collect();
         for hit in self.match_identifiers(&queries)?.into_iter().filter(|h| h.certain) {
@@ -602,6 +713,7 @@ impl Store {
         for id in &doomed {
             tx.execute("UPDATE inbox_item_keys SET item_id = NULL WHERE item_id = ?1", [id]).map_err(e)?;
             tx.execute("DELETE FROM inbox_item_senders WHERE item_id = ?1", [id]).map_err(e)?;
+            tx.execute("DELETE FROM inbox_item_signals WHERE item_id = ?1", [id]).map_err(e)?;
             tx.execute("DELETE FROM inbox_items WHERE id = ?1", [id]).map_err(e)?;
         }
         tx.execute("DELETE FROM inbox_item_keys WHERE item_id IS NULL AND at < ?1", [now - SEEN_DAYS * day]).map_err(e)?;
@@ -959,6 +1071,44 @@ mod tests {
         assert_eq!(store.auto_add_inbox_items(&ids, &collection.id).unwrap(), 0, "only once");
         let picks = store.followable_in_library(5).unwrap();
         assert!(picks["journals"].as_array().unwrap().is_empty(), "one source is not enough to suggest");
+    }
+
+    #[test]
+    fn items_say_how_they_fit_the_library_and_rank_by_it() {
+        let (_dir, store) = store();
+        let s = sender(&store, "s", "openalex");
+        let mut fields = Map::new();
+        fields.insert("title".into(), json!("Sleep and memory consolidation"));
+        fields.insert("openalexId".into(), json!("W100"));
+        let cited = store.insert_source(crate::SourceInput { kind: "reference".into(), fields, creators: vec![creator_of("Ada Lovelace")], ..Default::default() }).unwrap();
+        let works = vec![
+            json!({ "title": "Nothing in common with anything", "doi": "10.1/none" }),
+            json!({ "title": "Spindles and recall in older adults", "doi": "10.1/cites", "signals": { "refs": ["https://openalex.org/W100", "https://openalex.org/W999"], "authorIds": [], "topics": [] } }),
+            json!({ "title": "A work by a person the library has", "doi": "10.1/author", "authors": ["Lovelace, Ada"] }),
+        ];
+        store.deliver_to_inbox(&s, &works).unwrap();
+        let page = store.inbox_items(&ItemQuery::default()).unwrap();
+        let by_title = |t: &str| page.items.iter().find(|i| i.work["title"] == t).unwrap().clone();
+        let citing = by_title("Spindles and recall in older adults");
+        let fit = citing.fit.as_ref().unwrap();
+        assert_eq!((fit.cites.len(), fit.cites[0].id.as_str(), fit.cites[0].title.as_str()), (1, cited.id.as_str(), "Sleep and memory consolidation"));
+        assert!(citing.work.get("signals").is_none(), "signals are kept apart from the work");
+        assert_eq!(by_title("A work by a person the library has").fit.unwrap().authors, ["Ada Lovelace"]);
+        assert!(by_title("Nothing in common with anything").fit.is_none());
+        let best = store.inbox_items(&ItemQuery { sort: Some("best".into()), ..Default::default() }).unwrap();
+        assert_eq!((best.total, best.items[0].work["title"].as_str()), (3, Some("Spindles and recall in older adults")));
+        assert!(best.items[2].fit.is_none());
+        let fits = store.inbox_items(&ItemQuery { subscription_id: Some(FITS.into()), limit: Some(1), ..Default::default() }).unwrap();
+        assert_eq!((fits.total, fits.items.len(), fits.next_offset), (2, 1, Some(1)));
+        // The library side is kept between listings and read again once the library changes.
+        assert!(std::sync::Arc::ptr_eq(&store.fit_library().unwrap(), &store.fit_library().unwrap()));
+        store.set_inbox_items(&[citing.id.clone()], Some(true), None, None).unwrap();
+        let kept = store.fit_library().unwrap();
+        assert!(std::sync::Arc::ptr_eq(&kept, &store.fit_library().unwrap()), "an Inbox change keeps it");
+        store.trash(&[cited.id.clone()], true).unwrap();
+        assert!(!std::sync::Arc::ptr_eq(&kept, &store.fit_library().unwrap()));
+        let after = store.inbox_items(&ItemQuery::default()).unwrap();
+        assert!(after.items.iter().find(|i| i.id == citing.id).unwrap().fit.as_ref().is_none_or(|f| f.cites.is_empty()), "a trashed source is no longer cited");
     }
 
     /// A workspace from before the split: feeds' and the Inbox's rows shared tables. Opening it

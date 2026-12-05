@@ -6,7 +6,7 @@
 // sender (key-store inbox.rs), registered when it is saved and removed when it goes, and what
 // it found is delivered through `Store::deliver_to_inbox`. Workspaces from before the split
 // keep their table (`feed_subscriptions`) and its rows as they were.
-use key_store::inbox::Sender;
+use key_store::inbox::{RecentRecord, Sender};
 use key_store::rusqlite::{Connection, OptionalExtension, params};
 use key_store::{Result, Store, new_id, now_ms};
 use serde::{Deserialize, Serialize};
@@ -30,6 +30,28 @@ CREATE TABLE IF NOT EXISTS feed_subscriptions (
   etag TEXT,
   last_modified TEXT,
   cursor TEXT
+);
+-- A journal follow that checks the journal's own feed (journal_feeds.rs): the feed, where it
+-- came from, when it was last validated, and the person's choice (mode 'openalex': never look).
+CREATE TABLE IF NOT EXISTS journal_feeds (
+  subscription_id TEXT PRIMARY KEY,
+  feed_url TEXT,
+  feed_source TEXT,
+  checked_at INTEGER,
+  mode TEXT,
+  list_version TEXT,
+  source_name TEXT,
+  failures INTEGER NOT NULL DEFAULT 0
+);
+-- The journal feeds list (journal-feeds.json, the last good copy) and its fetch state.
+CREATE TABLE IF NOT EXISTS journal_feed_list (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  body TEXT,
+  etag TEXT,
+  last_modified TEXT,
+  fetched_at INTEGER,
+  checked_at INTEGER,
+  error TEXT
 );
 ";
 
@@ -74,6 +96,37 @@ pub struct Subscription {
     /// When it last brought something new.
     #[serde(default)]
     pub last_item_at: Option<i64>,
+    /// The last 30 days: what arrived and what was kept (added to the library).
+    #[serde(default)]
+    pub recent: RecentRecord,
+    /// A journal follow's own feed, when it checks that instead of OpenAlex.
+    #[serde(flatten)]
+    pub journal_feed: JournalFeed,
+}
+
+/// Where a journal follow's items come from (journal_feeds.rs): its feed (`feedUrl`, found by
+/// `feedSource` "publisher:<id>" | "wikidata" | "journal", validated at `feedCheckedAt`), or
+/// OpenAlex. `feedMode` "openalex" is the person's choice not to use a feed.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct JournalFeed {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub feed_url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub feed_source: Option<String>,
+    /// The publisher rule's name, for "Checks the journal's feed · Elsevier".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub feed_source_name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub feed_checked_at: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub feed_mode: Option<String>,
+    /// The list version it was last looked up with (not sent).
+    #[serde(skip)]
+    pub list_version: Option<String>,
+    /// Feed checks failed in a row (three fall back to OpenAlex; not sent).
+    #[serde(skip)]
+    pub failures: i64,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -121,11 +174,14 @@ pub fn identity(kind: &str, config: &Map<String, Json>) -> String {
         "openalex" => format!("openalex:{}|{}", pick("query").unwrap_or_default(), pick("filters").unwrap_or_default()),
         "pubmed" => format!("pubmed:{}", pick("query").unwrap_or_default()),
         "citing" => format!("citing:{}|{}", pick("collectionId").unwrap_or_default(), pick("sourceId").unwrap_or_default()),
+        // A topic narrowed by words is a different follow from the topic.
+        "topic" if pick("query").is_some_and(|q| !q.is_empty()) => format!("topic:{}|{}", pick("openalexId").unwrap_or_default(), pick("query").unwrap_or_default()),
         other => format!("{other}:{}", pick("openalexId").or_else(|| pick("orcid")).or_else(|| pick("issn")).unwrap_or_default()),
     }
 }
 
-const COLUMNS: &str = "id, kind, title, config, interval_minutes, paused, created_at, checked_at, next_at, failures, last_error, etag, last_modified, cursor";
+const COLUMNS: &str = "s.id, s.kind, s.title, s.config, s.interval_minutes, s.paused, s.created_at, s.checked_at, s.next_at, s.failures, s.last_error, s.etag, s.last_modified, s.cursor,
+  j.feed_url, j.feed_source, j.checked_at, j.mode, j.list_version, j.source_name, coalesce(j.failures, 0) FROM feed_subscriptions s LEFT JOIN journal_feeds j ON j.subscription_id = s.id";
 
 fn read_subscription(r: &key_store::rusqlite::Row) -> key_store::rusqlite::Result<Subscription> {
     Ok(Subscription {
@@ -146,11 +202,21 @@ fn read_subscription(r: &key_store::rusqlite::Row) -> key_store::rusqlite::Resul
         unread: 0,
         total: 0,
         last_item_at: None,
+        recent: RecentRecord::default(),
+        journal_feed: JournalFeed {
+            feed_url: r.get(14)?,
+            feed_source: r.get(15)?,
+            feed_source_name: r.get(19)?,
+            feed_checked_at: r.get(16)?,
+            feed_mode: r.get(17)?,
+            list_version: r.get(18)?,
+            failures: r.get(20)?,
+        },
     })
 }
 
 /// feeds' tables, on the workspace store.
-fn tables<T>(store: &Store, f: impl FnOnce(&Connection) -> Result<T>) -> Result<T> {
+pub(crate) fn tables<T>(store: &Store, f: impl FnOnce(&Connection) -> Result<T>) -> Result<T> {
     store.plugin_tables(|db| {
         ensure_schema(db)?;
         f(db)
@@ -185,24 +251,24 @@ pub trait Subscriptions {
 impl Subscriptions for Store {
     fn feed_subscriptions(&self) -> Result<Vec<Subscription>> {
         let mut list: Vec<Subscription> = tables(self, |db| {
-            let mut statement = db.prepare(&format!("SELECT {COLUMNS} FROM feed_subscriptions ORDER BY created_at")).map_err(e)?;
+            let mut statement = db.prepare(&format!("SELECT {COLUMNS} ORDER BY s.created_at")).map_err(e)?;
             let rows = statement.query_map([], read_subscription).map_err(e)?;
             rows.collect::<std::result::Result<_, _>>().map_err(e)
         })?;
         let counts = self.inbox_sender_counts(PLUGIN)?;
         for s in &mut list {
             if let Some(c) = counts.get(&s.id) {
-                (s.unread, s.total, s.last_item_at) = (c.unread, c.total, c.last_item_at);
+                (s.unread, s.total, s.last_item_at, s.recent) = (c.unread, c.total, c.last_item_at, c.recent.clone());
             }
         }
         Ok(list)
     }
 
     fn feed_subscription(&self, id: &str) -> Result<Option<Subscription>> {
-        let found = tables(self, |db| db.query_row(&format!("SELECT {COLUMNS} FROM feed_subscriptions WHERE id = ?1"), [id], read_subscription).optional().map_err(e))?;
+        let found = tables(self, |db| db.query_row(&format!("SELECT {COLUMNS} WHERE s.id = ?1"), [id], read_subscription).optional().map_err(e))?;
         let Some(mut s) = found else { return Ok(None) };
         if let Some(c) = self.inbox_sender_counts(PLUGIN)?.remove(&s.id) {
-            (s.unread, s.total, s.last_item_at) = (c.unread, c.total, c.last_item_at);
+            (s.unread, s.total, s.last_item_at, s.recent) = (c.unread, c.total, c.last_item_at, c.recent);
         }
         Ok(Some(s))
     }
@@ -261,7 +327,10 @@ impl Subscriptions for Store {
     }
 
     fn delete_feed_subscription(&self, id: &str) -> Result<()> {
-        tables(self, |db| db.execute("DELETE FROM feed_subscriptions WHERE id = ?1", [id]).map_err(e))?;
+        tables(self, |db| {
+            db.execute("DELETE FROM journal_feeds WHERE subscription_id = ?1", [id]).map_err(e)?;
+            db.execute("DELETE FROM feed_subscriptions WHERE id = ?1", [id]).map_err(e)
+        })?;
         self.remove_inbox_sender(id)
     }
 
@@ -335,6 +404,24 @@ mod tests {
         store.delete_feed_subscription(&b.id).unwrap();
         assert_eq!(store.inbox_items(&ItemQuery::default()).unwrap().total, 0);
         assert!(store.inbox_senders(PLUGIN).unwrap().is_empty());
+    }
+
+    /// Each follow says what it brought in the last 30 days and what of that was added to the library.
+    #[test]
+    fn follows_report_what_arrived_and_was_kept_in_30_days() {
+        let (_dir, store) = store();
+        let a = subscribe(&store, "rss", json!({ "url": "https://a.example/feed" }));
+        let b = subscribe(&store, "openalex", json!({ "query": "x" }));
+        let one = json!({ "title": "Graph neural networks for chemistry", "doi": "10.1/abc" });
+        let ids = store.deliver_to_inbox(&a.id, &[one.clone(), json!({ "title": "Another work on graphs", "doi": "10.1/def" })]).unwrap();
+        store.deliver_to_inbox(&b.id, &[one]).unwrap();
+        store.inbox_item_added(&ids[0], "source-1").unwrap();
+        let recent = store.feed_subscription(&a.id).unwrap().unwrap().recent;
+        assert_eq!((recent.arrived, recent.kept, recent.bins.len(), recent.bins[9].arrived, recent.bins[9].kept), (2, 1, 10, 2, 1));
+        let all = store.feed_subscriptions().unwrap();
+        assert_eq!((all[1].recent.arrived, all[1].recent.kept), (1, 1));
+        let json = serde_json::to_value(&all[0]).unwrap();
+        assert_eq!((json["recent"]["arrived"].as_i64(), json["recent"]["bins"].as_array().map(Vec::len)), (Some(2), Some(10)));
     }
 
     /// Unfollowing keeps what the user saved, also when they dismissed it afterwards, and

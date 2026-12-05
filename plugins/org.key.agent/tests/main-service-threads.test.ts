@@ -89,6 +89,19 @@ describe("AgentService threads", () => {
     expect((await service.threads())[0].model).toBe("opus");
   });
 
+  it("saves the desk state with the thread, newest wins, without re-sorting the thread", async () => {
+    const { service, create, core } = boot();
+    const { session } = await create();
+    const id = session.id;
+    expect(await service.desk(id)).toEqual({ accepted: [], checked: [], edits: {} });
+    const before = (await service.threads())[0].updatedAt;
+    await Promise.all([service.setDesk(id, { accepted: ["a:1"] }), service.setDesk(id, { checked: ["row"] })]);
+    await service.setDesk(id, { edits: { "t:0:1": "Fixed", bad: 3 as unknown as string } });
+    expect(await service.desk(id)).toEqual({ accepted: ["a:1"], checked: ["row"], edits: { "t:0:1": "Fixed" } });
+    expect(core.transcripts.get(id)!.filter((e) => e.type === "desk")).toHaveLength(3);
+    expect((await service.threads())[0].updatedAt).toBe(before);
+  });
+
   it("refuses to change settings mid-turn", async () => {
     const { service, create } = boot();
     const { session } = await create();

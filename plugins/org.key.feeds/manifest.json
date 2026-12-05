@@ -396,7 +396,7 @@
       {
         "name": "feeds.opml.export",
         "title": "Export feeds as OPML",
-        "description": "The subscriptions as OPML text, or written to an explicit file path.",
+        "description": "The subscriptions as OPML text, or written to an explicit file path. With ids, only those subscriptions.",
         "mutates": true,
         "params": {
           "type": "object",
@@ -409,6 +409,15 @@
                 "string",
                 "null"
               ]
+            },
+            "ids": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string"
+              }
             }
           },
           "required": [
@@ -594,6 +603,126 @@
         "result": {
           "type": "object"
         }
+      },
+      {
+        "name": "feeds.journalFeeds.refresh",
+        "title": "Refresh the journal feeds list",
+        "description": "Fetch the journal feeds list (journal-feeds.json, a release asset) now, conditionally, and keep the last good copy if it fails or does not validate. When it changed, journal follows still on OpenAlex look for their feed again in the background.",
+        "mutates": true,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "updated": {
+              "type": "boolean"
+            },
+            "version": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "rules": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "journals": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "fetchedAt": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "updated",
+            "version",
+            "rules",
+            "fetchedAt"
+          ]
+        }
+      },
+      {
+        "name": "feeds.journalFeeds.status",
+        "title": "Journal feeds list status",
+        "description": "The journal feeds list kept: its version (date), how many publisher rules and per-journal feeds it has, when it was fetched and last asked for, the last error, and how many journal follows check their own feed.",
+        "mutates": false,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "feeds.journalFeed.use",
+        "title": "Choose where a journal follow checks",
+        "description": "For a journal follow: \"openalex\" checks OpenAlex from now on and never looks for the journal's feed; \"feed\" looks for the journal's own feed now (publisher rules, then Wikidata) and uses it when it validates. Returns the subscription and whether a feed was found.",
+        "mutates": true,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "use": {
+              "enum": [
+                "openalex",
+                "feed"
+              ]
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id",
+            "use"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "subscription": {
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "found": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "subscription",
+            "found"
+          ]
+        }
       }
     ],
     "help": [
@@ -685,6 +814,15 @@
       },
       {
         "command": "feeds_update",
+        "slow": true
+      },
+      {
+        "command": "feeds_journal_feeds_refresh",
+        "class": "background",
+        "slow": true
+      },
+      {
+        "command": "feeds_journal_feed_use",
         "slow": true
       }
     ]

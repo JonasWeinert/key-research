@@ -10,7 +10,9 @@ import { AgentHost } from "./host";
 import { AgentRuntime, runtimeScript } from "./runtime";
 import { AgentService, type AgentCreate } from "./service";
 import { toolsOpener } from "./session-tools";
+import { NeverShareStore } from "./never-share";
 import type { AgentContext } from "./protocol";
+import { PERMISSION_KINDS, PRESETS, PermissionStore, type PermissionKind, type PermissionPreset } from "./permissions";
 
 const text = (value: unknown, name: string) => {
   if (typeof value !== "string" || !value) throw new Error(`${name} is required`);
@@ -26,6 +28,8 @@ const plugin: MainPlugin = {
   async activate(context: MainPluginContext) {
     const repo = resolve(app.getAppPath(), "../../../..");
     let parts: { core: AgentHost; runtime: AgentRuntime; service: AgentService } | undefined;
+    // Settings › AI & agents › Never share: main reads it for every Key tool call.
+    const neverShare = NeverShareStore.at(context.directory);
     const agent = () => {
       if (parts) return parts.service;
       const core = new AgentHost(app.isPackaged ? join(process.resourcesPath, "backend/key-agent-host") : join(repo, "target/backend/debug/key-agent-host"), context.directory);
@@ -33,7 +37,8 @@ const plugin: MainPlugin = {
       // Thread events reach every window (the agent window too) as a live event on the bus.
       const service = new AgentService(core, runtime, (message) => context.events.emit("agent-event", message, "all"));
       service.usage = (tokens) => context.usage?.({ tokens });
-      service.openTools = toolsOpener(() => context.service<ApiSessions>(API_SESSIONS_SEAM), core, service);
+      service.permissions = PermissionStore.at(context.directory);
+      service.openTools = toolsOpener(() => context.service<ApiSessions>(API_SESSIONS_SEAM), core, service, () => neverShare.get());
       parts = { core, runtime, service };
       return service;
     };
@@ -62,12 +67,30 @@ const plugin: MainPlugin = {
       "agent.send": async (p) => agent().send(str(p, "id"), str(p, "message")),
       "agent.interrupt": async (p) => agent().interrupt(str(p, "id")),
       "agent.respond": async (p) => {
-        if (p.decision !== "allow" && p.decision !== "deny") throw new Error("Unknown decision");
-        return agent().respond(str(p, "id"), str(p, "requestId"), p.decision, {
-          scope: p.scope === "thread" ? "thread" : "once",
+        const decisions = ["allow", "deny", "allowOnce", "allowThread", "allowWorkspace"] as const;
+        const decision = decisions.find((d) => d === p.decision);
+        if (!decision) throw new Error("Unknown decision");
+        const keep = Array.isArray(p.keep) && p.keep.every((id) => typeof id === "string") ? (p.keep as string[]).slice(0, 1000) : undefined;
+        return agent().respond(str(p, "id"), str(p, "requestId"), decision, {
+          scope: p.scope === "thread" ? "thread" : p.scope === "workspace" ? "workspace" : "once",
           ...(typeof p.note === "string" ? { note: p.note } : {}),
+          ...(keep ? { keep } : {}),
         });
       },
+      "agent.permissions": async (p) => agent().permissionsView(typeof p.workspaceId === "string" && p.workspaceId ? p.workspaceId : null),
+      "agent.setPermission": async (p) => {
+        const workspaceId = str(p, "workspaceId");
+        if (typeof p.preset === "string") {
+          if (!(p.preset in PRESETS)) throw new Error("Unknown preset");
+          return agent().setPermission(workspaceId, { preset: p.preset as PermissionPreset });
+        }
+        if (!PERMISSION_KINDS.includes(p.kind as PermissionKind)) throw new Error("Unknown kind of action");
+        if (p.level !== "ask" && p.level !== "allow" && p.level !== "never") throw new Error("Unknown level");
+        return agent().setPermission(workspaceId, { kind: p.kind as PermissionKind, level: p.level });
+      },
+      "agent.neverShare": async () => neverShare.get(),
+      "agent.setNeverShare": async (p) => neverShare.set({ tags: p.tags, collections: p.collections }),
+      "agent.revokeGrant": async (p) => agent().revokeGrant(str(p, "grantId")),
       "agent.rename": async (p) => agent().rename(str(p, "id"), str(p, "title")),
       "agent.archive": async (p) => agent().archive(str(p, "id"), p.archived === true),
       "agent.delete": async (p) => agent().delete(str(p, "id")),
@@ -87,6 +110,12 @@ const plugin: MainPlugin = {
       },
       "agent.revertFile": async (p) => agent().revertFile(str(p, "id"), str(p, "snapshot")),
       "agent.revokeRule": async (p) => agent().revokeRule(str(p, "id"), str(p, "rule")),
+      "agent.desk": async (p) => agent().desk(str(p, "id")),
+      "agent.setDesk": async (p) => agent().setDesk(str(p, "id"), {
+        ...(Array.isArray(p.accepted) ? { accepted: p.accepted as string[] } : {}),
+        ...(Array.isArray(p.checked) ? { checked: p.checked as string[] } : {}),
+        ...(p.edits && typeof p.edits === "object" && !Array.isArray(p.edits) ? { edits: p.edits as Record<string, string> } : {}),
+      }),
       // key:// links in a thread open as Key tabs, through the same path as links from other
       // apps; web links open in the user's browser.
       "agent.openLink": async (p) => {

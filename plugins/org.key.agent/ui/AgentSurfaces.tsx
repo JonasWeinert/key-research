@@ -1,14 +1,19 @@
-// The agent where the app shows it: the shell's agent sidebar panel and the agent window
-// (index.html#view/agent, opened by main/plugin.ts); ui/index.tsx contributes both.
+// The agent where the app shows it: the inspector's Agent tab (A) and the bottom panel (E), both
+// AgentSidebar; a thread as a tab (D, AgentTab) and the agent window (AgentWindowPage), both the
+// `agent` view; the ask bar (B) and the floating card (C) are AgentPlacements.tsx. ui/index.tsx
+// contributes each. What the agent sees and is never shown is decided here (useContextChips).
 import { useCallback, useEffect, useMemo, useState } from "react";
 import "./agent.css";
 import { libraryAction } from "../../../apps/key-office/apps/key/src/renderer/actions-library";
+import { shellUi } from "../../../apps/key-office/apps/key/src/renderer/actions-shell";
 import type { IconName } from "../../../apps/key-office/apps/key/src/renderer/icons";
+import type { ViewContext } from "../../../apps/key-office/apps/key/src/renderer/contributions/views";
 import { AgentPanel, AgentWindow } from "./AgentViews";
 import type { ContextChip, MentionSearch } from "./Composer";
+import { neverShare, onPrefsChanged, sees, standingInstructions, usePrefs, workingFolder } from "./agent-prefs";
 import { agentApi, useAgent, type AgentApi, type AgentViewContext, type Attachment } from "./useAgent";
 
-/** The sidebar's width: its default, and the range its edge can be dragged through. */
+/** The old edge column's width (specimens still draw it at the agent-sidebar edge). */
 export const AGENT_SIDEBAR_WIDTH = 380;
 export const AGENT_SIDEBAR_MIN = 300;
 export const AGENT_SIDEBAR_MAX = 720;
@@ -35,41 +40,147 @@ export function keySearch(workspaceId: string): MentionSearch {
   };
 }
 
-/** What the agent sees as chips: the view and the selection, each of which the user can withhold. */
-function useContextChips(context: AgentViewContext) {
+/** The agent's API with Settings › AI & agents applied to new threads: the workspace's working
+ *  folder and the standing instructions (Key's, then the workspace's). */
+export function withSettings(api: AgentApi): AgentApi {
+  return {
+    ...api,
+    create: (options) => {
+      const workspaceId = options.context.workspaceId;
+      const cwd = options.cwd || workingFolder(workspaceId);
+      const instructions = standingInstructions(workspaceId);
+      return api.create({ ...options, ...(cwd ? { cwd } : {}), ...(instructions ? { instructions } : {}) } as Parameters<AgentApi["create"]>[0]);
+    },
+  };
+}
+export function useAgentApi(api: AgentApi) {
+  return useMemo(() => withSettings(api), [api]);
+}
+
+// What each selected item is labelled with, so the never-share list can leave it out. Items that
+// are not sources (notes, cards) carry no tags or collections here and are shared as before.
+type Labels = { tags: string[]; collections: string[] } | null;
+const labelCache = new Map<string, Promise<Labels>>();
+const labelsOf = (workspaceId: string, id: string) => {
+  const key = `${workspaceId}\u0000${id}`;
+  let found = labelCache.get(key);
+  if (!found) {
+    found = libraryAction("library.source.get", { workspaceId, id } as never).then(
+      (source) => (source ? { tags: (source as { tags?: string[] }).tags ?? [], collections: (source as { collections?: string[] }).collections ?? [] } : null),
+      () => null,
+    );
+    labelCache.set(key, found);
+    setTimeout(() => labelCache.delete(key), 60_000);
+  }
+  return found;
+};
+/** Whether an item's labels put it on the never-share list. */
+export function neverShared(labels: Labels, list = neverShare()): boolean {
+  if (!labels) return false;
+  const tags = new Set(list.tags.map((t) => t.toLowerCase()));
+  const collections = new Set(list.collections.flatMap((c) => [c.id, c.name.toLowerCase()]));
+  return labels.tags.some((t) => tags.has(t.replace(/^#/, "").toLowerCase())) || labels.collections.some((c) => collections.has(c) || collections.has(c.toLowerCase()));
+}
+/** The selected ids the never-share list withholds (null while they are being checked). */
+function useWithheld(workspaceId: string, ids: string[]): Set<string> | null {
+  const [state, setState] = useState<{ key: string; withheld: Set<string> } | null>(null);
+  const [revision, setRevision] = useState(0);
+  useEffect(() => onPrefsChanged(() => setRevision((n) => n + 1)), []);
+  const key = `${workspaceId}:${ids.join(",")}:${revision}`;
+  useEffect(() => {
+    const list = neverShare();
+    if (!ids.length || (!list.tags.length && !list.collections.length)) { setState({ key, withheld: new Set() }); return; }
+    let live = true;
+    void Promise.all(ids.map((id) => labelsOf(workspaceId, id))).then((labels) => {
+      if (live) setState({ key, withheld: new Set(ids.filter((_, i) => neverShared(labels[i], list))) });
+    });
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return state?.key === key ? state.withheld : null;
+}
+
+/** What the agent sees as chips: the view and the selection, each of which the user can withhold;
+ *  Settings › AI & agents decides what is shared by default and what is never shared. */
+export function useContextChips(context: AgentViewContext) {
+  usePrefs();
+  const defaults = sees();
   const [hidden, setHidden] = useState<{ view: string | null; selection: string | null }>({ view: null, selection: null });
+  const [noticeHidden, setNoticeHidden] = useState<string | null>(null);
   const viewKey = `${context.view}:${context.activeResourceId ?? ""}`;
-  const selectionKey = context.selection?.resourceIds.join(",") ?? "";
+  const ids = useMemo(() => context.selection?.resourceIds ?? [], [context.selection]);
+  const selectionKey = ids.join(",");
+  const withheld = useWithheld(context.workspaceId, ids);
   // A new view or selection is shown again; withholding applies to what was there.
-  const viewHidden = hidden.view === viewKey;
-  const selectionHidden = hidden.selection === selectionKey;
+  const viewHidden = !defaults.view || hidden.view === viewKey;
+  const selectionHidden = !defaults.selection || hidden.selection === selectionKey;
+  // Until the never-share check answers, nothing selected is shared.
+  const allowed = useMemo(() => (withheld ? ids.filter((id) => !withheld.has(id)) : []), [ids, withheld]);
   const shared: AgentViewContext = useMemo(() => ({
     ...context,
     ...(viewHidden ? { view: "home", documentKind: null, activeResourceId: null } : {}),
-    ...(selectionHidden ? { selection: null } : {}),
-  }), [context, viewHidden, selectionHidden]);
+    selection: selectionHidden || !allowed.length ? null : { resourceIds: allowed, text: context.selection?.text ?? null },
+  }), [context, viewHidden, selectionHidden, allowed]);
   const chips: ContextChip[] = [];
   const view = VIEW_LABEL[context.view];
   if (view && context.view !== "home" && !viewHidden) {
     chips.push({ id: "view", icon: view.icon, label: view.label, title: "The agent sees this view and gets the tools that fit it", onRemove: () => setHidden((h) => ({ ...h, view: viewKey })) });
   }
-  const count = context.selection?.resourceIds.length ?? 0;
-  if (count && !selectionHidden) {
-    chips.push({ id: "selection", icon: "checklist", label: count === 1 ? "1 selected item" : `${count} selected items`, title: "The agent sees what you selected", onRemove: () => setHidden((h) => ({ ...h, selection: selectionKey })) });
+  if (allowed.length && !selectionHidden) {
+    chips.push({ id: "selection", icon: "checklist", label: allowed.length === 1 ? "1 selected item" : `${allowed.length} selected items`, title: "The agent sees what you selected", onRemove: () => setHidden((h) => ({ ...h, selection: selectionKey })) });
+  }
+  const held = withheld?.size ?? 0;
+  if (held && noticeHidden !== selectionKey) {
+    chips.push({ id: "withheld", icon: "lock", label: held === 1 ? "1 item not shared" : `${held} items not shared`, title: "A tag or collection on Settings › AI & agents’ never-share list keeps these from the agent", onRemove: () => setNoticeHidden(selectionKey), removeLabel: "Hide this note" });
   }
   return { shared, chips };
 }
 
-export function AgentSidebar({ api, context, onClose }: { api: AgentApi; context: AgentViewContext; onClose: () => void }) {
+// Which docked surfaces are on screen, so Show agent knows whether to hide or show.
+const mounted = new Set<string>();
+const mountListeners = new Set<() => void>();
+export const agentMounted = () => mounted.size > 0;
+export const onMountChanged = (listener: () => void) => { mountListeners.add(listener); return () => void mountListeners.delete(listener); };
+function useMounted(id: string) {
+  useEffect(() => {
+    mounted.add(id);
+    mountListeners.forEach((l) => l());
+    return () => { mounted.delete(id); mountListeners.forEach((l) => l()); };
+  }, [id]);
+}
+
+/** Opens a thread (or a new one) as a tab of the window: placement D. */
+export function openThreadTab(workspaceId: string, threadId: string | null, title?: string) {
+  return shellUi.openContent({ section: "view", view: "agent", workspaceId, ...(threadId ? { key: threadId } : {}), title: title || "Agent" });
+}
+
+/** The agent docked in the window: the inspector's Agent tab or the bottom panel. */
+export function AgentSidebar({ api, context, onClose, surface = "inspector" }: { api: AgentApi; context: AgentViewContext; onClose: () => void; surface?: string }) {
+  useMounted(surface);
   const { shared, chips } = useContextChips(context);
-  const agent = useAgent(api, shared, { remember: true });
+  const agent = useAgent(useAgentApi(api), shared, { remember: true });
   const search = useMemo(() => keySearch(context.workspaceId), [context.workspaceId]);
-  const openWindow = useCallback(() => void api.openWindow(context.workspaceId, agent.selected), [api, context.workspaceId, agent.selected]);
+  // The thread moves up into a tab (D), the place for long work.
+  const openTab = useCallback(() => void openThreadTab(context.workspaceId, agent.selected, agent.title).catch(() => api.openWindow(context.workspaceId, agent.selected)), [api, context.workspaceId, agent.selected, agent.title]);
   return (
-    <div className="kx-agent-dock">
-      <AgentPanel agent={agent} context={chips} search={search} onClose={onClose} onOpenWindow={openWindow} />
+    <div className="kx-agent-dock" data-surface={surface}>
+      <AgentPanel agent={agent} context={chips} search={search} onClose={onClose} onOpenWindow={openTab} />
     </div>
   );
+}
+
+/** A thread as a tab (placement D): the `agent` view in a main window tab, on the thread its
+ *  tab names (none: a new one). The tab takes the thread's title. */
+export function AgentTab({ api, cx }: { api: AgentApi; cx: ViewContext<{ key?: string }> }) {
+  useMounted(`tab:${cx.viewId}`);
+  const [context] = useState<AgentViewContext>(() => ({ workspaceId: cx.workspaceId, view: "agent", documentKind: null, activeResourceId: null, selection: null }));
+  const agent = useAgent(useAgentApi(api), context);
+  const search = useMemo(() => keySearch(cx.workspaceId), [cx.workspaceId]);
+  const threadId = cx.spec.key;
+  useEffect(() => { if (threadId) void agent.open(threadId).catch(() => undefined); }, [threadId]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The tab takes the thread's title and names the thread, so it is saved and reopens on it.
+  useEffect(() => { if (agent.title || agent.selected) void shellUi.title(cx.viewId, agent.title || "Agent", undefined, agent.selected ?? undefined).catch(() => undefined); }, [cx.viewId, agent.title, agent.selected]);
+  return <div className="kx-agent-tab"><AgentWindow agent={agent} search={search} /></div>;
 }
 
 /** `#view/agent/<workspace>/<thread>` */
@@ -81,7 +192,7 @@ const fromHash = () => {
 function WindowSurface({ api }: { api: AgentApi }) {
   const [{ workspaceId, threadId }] = useState(fromHash);
   const [context] = useState<AgentViewContext>(() => ({ workspaceId, view: "agent", documentKind: null, activeResourceId: null, selection: null }));
-  const agent = useAgent(api, context);
+  const agent = useAgent(useAgentApi(api), context);
   const search = useMemo(() => keySearch(workspaceId), [workspaceId]);
   useEffect(() => { if (threadId) void agent.open(threadId); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return <AgentWindow agent={agent} search={search} />;

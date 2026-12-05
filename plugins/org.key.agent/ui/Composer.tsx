@@ -4,9 +4,9 @@
 // agent and model, the permissions, and Send or Stop.
 import { memo, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Icon, type IconName } from "../../../apps/key-office/apps/key/src/renderer/icons";
-import { ACCESS_LABEL, type Access, type ProviderId, type ProviderStatus, type ThreadSummary } from "./model";
-import { ModelPicker, type PickerValue } from "./ModelPicker";
-import type { ListsByProvider } from "./models";
+import { ACCESS_LABEL, PROVIDER_LABEL, type Access, type ProviderId, type ProviderStatus, type ThreadSummary } from "./model";
+import { PickerList, type PickerValue } from "./ModelPicker";
+import { modelLabel, type ListsByProvider } from "./models";
 import { Popover } from "./Popover";
 import type { Attachment } from "./useAgent";
 
@@ -50,42 +50,38 @@ export function messageWithAttachments(text: string, attachments: Attachment[]):
   return `${text}\n\nAttached:\n${lines.join("\n")}`;
 }
 
-function AccessPicker({ value, onChange, disabled }: { value: Access; onChange: (access: Access) => void; disabled?: boolean }) {
+/** Agent, model and permissions in one quiet menu: the composer leads with context, not settings. */
+function AgentMenu(props: Pick<ComposerProps, "providers" | "threads" | "lists" | "picker" | "inThread" | "access" | "onPick" | "onAccess" | "onSetup"> & { disabled?: boolean }) {
+  const { picker, access, lists } = props;
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLButtonElement>(null);
-  const [active, setActive] = useState<Access>(value);
+  const model = picker.provider ? modelLabel(picker.provider, picker.model, lists?.[picker.provider]) : "Choose an agent";
+  const full = picker.provider ? `${PROVIDER_LABEL[picker.provider]} · ${model} · ${ACCESS_LABEL[access].title}` : "Choose an agent";
   const keys = Object.keys(ACCESS_LABEL) as Access[];
   return (
     <>
-      <button ref={anchor} type="button" className="kx-agent-pill is-quiet" aria-haspopup="dialog" aria-expanded={open}
-        aria-label={`Permissions: ${ACCESS_LABEL[value].title}`} title={ACCESS_LABEL[value].detail} disabled={disabled}
-        onClick={() => { setActive(value); setOpen(!open); }}>
-        <Icon name={value === "full" ? "unlock" : "lock"} size={12} />
-        <span className="kx-agent-pill-text">{ACCESS_LABEL[value].short}</span>
+      <button ref={anchor} type="button" className="kx-agent-pill is-quiet kx-agent-menu-button kx-agent-model-button" aria-haspopup="dialog" aria-expanded={open}
+        aria-label={`Agent, model and permissions: ${full}`} title={full} disabled={props.disabled} onClick={() => setOpen(!open)}>
+        <Icon name={access === "full" ? "unlock" : "sparkle"} size={12} />
+        <span className="kx-agent-pill-text">{model}</span>
+        {access !== "ask" && <span className="kx-agent-pill-provider">· {ACCESS_LABEL[access].short}</span>}
         <Icon name="chevronDown" size={12} className="kx-agent-pill-chevron" />
       </button>
       {open && (
-        <Popover anchor={anchor} onClose={() => setOpen(false)} label="Permissions" width={300}>
-          <div className="kx-agent-picker-list" role="listbox" aria-label="Permissions" tabIndex={0} autoFocus
-            ref={(el) => el?.focus()}
-            aria-activedescendant={`access-${active}`}
-            onKeyDown={(e) => {
-              const i = keys.indexOf(active);
-              if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); setActive(keys[(i + (e.key === "ArrowDown" ? 1 : keys.length - 1)) % keys.length]); }
-              if (e.key === "Enter") { e.preventDefault(); setOpen(false); onChange(active); anchor.current?.focus(); }
-            }}>
-            {keys.map((key) => (
-              <div key={key} id={`access-${key}`} role="option" aria-selected={key === value}
-                className={`kx-agent-picker-option${key === active ? " is-active" : ""}`}
-                onPointerMove={() => setActive(key)} onClick={() => { setOpen(false); onChange(key); anchor.current?.focus(); }}>
-                <span className="kx-agent-picker-check">{key === value && <Icon name="check" size={14} />}</span>
-                <span className="kx-agent-picker-text">
-                  <span className="kx-agent-picker-label">{ACCESS_LABEL[key].title}</span>
-                  <span className="kx-agent-picker-description">{ACCESS_LABEL[key].detail}</span>
-                </span>
-              </div>
-            ))}
+        <Popover anchor={anchor} onClose={() => setOpen(false)} label="Agent, model and permissions" width={340}>
+          <div className="kx-agent-menu-access">
+            <span className="kx-agent-caption">Permissions</span>
+            <div className="kx-agent-segmented" role="radiogroup" aria-label="Permissions">
+              {keys.map((key) => (
+                <button key={key} type="button" role="radio" aria-checked={key === access} className={key === access ? "is-on" : ""} title={ACCESS_LABEL[key].detail}
+                  onClick={() => props.onAccess(key)}>{ACCESS_LABEL[key].short}</button>
+              ))}
+            </div>
+            <p className="kx-agent-picker-description">{ACCESS_LABEL[access].detail}</p>
           </div>
+          <PickerList providers={props.providers} threads={props.threads} lists={lists} value={picker} inThread={props.inThread}
+            onChoose={(choice, newThread) => { setOpen(false); anchor.current?.focus(); props.onPick(choice, newThread); }}
+            onSetup={(p) => { setOpen(false); props.onSetup(p); }} />
         </Popover>
       )}
     </>
@@ -285,8 +281,8 @@ export const Composer = memo(function Composer(props: ComposerProps) {
         }}
       />
       <div className="kx-agent-composer-bar">
-        <ModelPicker providers={props.providers} threads={props.threads} lists={props.lists} value={props.picker} inThread={inThread} onChoose={props.onPick} onSetup={props.onSetup} disabled={running} />
-        <AccessPicker value={props.access} onChange={props.onAccess} disabled={running} />
+        <AgentMenu providers={props.providers} threads={props.threads} lists={props.lists} picker={props.picker} inThread={inThread} access={props.access}
+          onPick={props.onPick} onAccess={props.onAccess} onSetup={props.onSetup} disabled={running} />
         <span className="kx-agent-spring" />
         {running ? (
           <button type="button" className="kx-agent-send is-stop" aria-label="Stop" title="Stop (Esc)" onClick={props.onStop}><Icon name="square" size={10} filled /></button>

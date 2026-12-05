@@ -1,72 +1,84 @@
-// org.key.agent in the renderer (docs/architecture/plugins.md §8): its sidebar panel, its
-// window as a view, its palette command and its page in Key Settings. The shell draws each of
-// them through its contribution points; nothing in the shell names the agent.
+// org.key.agent in the renderer (docs/architecture/plugins.md §8): the inspector's Agent tab (A),
+// the bottom panel (E), a thread as a tab and the agent window (the `agent` view, D), the ask
+// bar (B: a field in the title band, answers in a strip under it), the floating card (C, an
+// app host), the status item, the palette commands and its section of Settings › AI & agents. The shell draws each of them through its contribution
+// points; nothing in the shell names the agent.
 import { contributeActivityItem } from "../../../apps/key-office/apps/key/src/renderer/contributions/activity";
+import { contributeHost } from "../../../apps/key-office/apps/key/src/renderer/contributions/hosts";
 import { contributeMenu, type PaletteContext } from "../../../apps/key-office/apps/key/src/renderer/contributions/menus";
-import { contributePanel, type PanelContext } from "../../../apps/key-office/apps/key/src/renderer/contributions/panels";
+import { contributePanel } from "../../../apps/key-office/apps/key/src/renderer/contributions/panels";
+import { contributeStatusItem } from "../../../apps/key-office/apps/key/src/renderer/contributions/status";
 import { contributeView } from "../../../apps/key-office/apps/key/src/renderer/contributions/views";
-import { contributeSettingsPage } from "../../../apps/key-office/apps/key/src/renderer/settings-catalog";
-import { AGENT_SIDEBAR_MAX, AGENT_SIDEBAR_MIN, AGENT_SIDEBAR_WIDTH, AgentSidebar, AgentWindowPage } from "./AgentSurfaces";
+import { contributeSettingsSection } from "../../../apps/key-office/apps/key/src/renderer/settings-catalog";
+import { AgentSidebar, AgentTab, AgentWindowPage, openThreadTab } from "./AgentSurfaces";
+import { AgentAskField, AgentAskStrip, AgentOverlays, agentShown, BOTTOM_PANEL, INSPECTOR_PANEL, toggleAgent, useAgentStatus } from "./AgentPlacements";
 import { AgentSettings } from "./AgentSettings";
-import { agentApi, type AgentViewContext } from "./useAgent";
+import { agentContext } from "./agent-context";
+import { agentApi } from "./useAgent";
+
+export { agentContext };
 
 const OWNER = "org.key.agent";
+// The window's bridge or a stand-in (specimens).
+const available = () => Boolean((window as unknown as { keyAgent?: unknown; key?: unknown }).keyAgent ?? (window as unknown as { key?: unknown }).key);
 
-/** The tab sections, as the views key-agent-core selects tools for. */
-const VIEW_OF_SECTION: Record<string, string> = {
-  home: "home",
-  sources: "library", records: "library", highlights: "library", search: "library", inbox: "library", review: "library",
-  person: "library", venue: "library", topic: "library", tag: "library",
-  databases: "database", record: "database",
-  source: "source", webpage: "source",
-  note: "note", canvas: "note",
-  document: "document",
-  file: "files",
-  terminal: "terminal",
-};
-
-/** What the agent sees: the focused view, its document and the selection. */
-export function agentContext(cx: Pick<PanelContext, "workspaceId" | "content" | "documentViewId" | "selection">): AgentViewContext {
-  const section = cx.content?.section;
-  const ids = cx.selection.slice(0, 64);
-  return {
-    workspaceId: cx.workspaceId,
-    view: (section && VIEW_OF_SECTION[section]) ?? "home",
-    documentKind: section === "document" ? (/\.(pptx|potx|odp)$/i.test(String(cx.content?.path ?? "")) ? "pptx" : "docx") : null,
-    activeResourceId: cx.documentViewId ?? null,
-    selection: ids.length ? { resourceIds: ids, text: null } : null,
-  };
-}
-
-contributePanel(OWNER, { id: "agent", title: "Agent", icon: "sparkle", location: "agentSidebar", ui: { kind: "native", component: "AgentSidebar" } }, {
-  width: AGENT_SIDEBAR_WIDTH,
-  minWidth: AGENT_SIDEBAR_MIN,
-  maxWidth: AGENT_SIDEBAR_MAX,
-  // The window's bridge or a stand-in (specimens); the workspace is the panel's own.
-  available: () => Boolean((window as unknown as { keyAgent?: unknown; key?: unknown }).keyAgent ?? (window as unknown as { key?: unknown }).key),
+// A: the inspector's Info | Agent tab.
+contributePanel(OWNER, { id: INSPECTOR_PANEL, title: "Agent", icon: "sparkle", location: "inspector", ui: { kind: "native", component: "AgentSidebar" } }, {
+  width: 300,
+  tab: true,
+  available,
   render: (cx) => {
     const api = agentApi();
-    return api ? <AgentSidebar api={api} context={agentContext(cx)} onClose={cx.close} /> : null;
+    return api ? <AgentSidebar api={api} context={agentContext(cx)} onClose={cx.close} surface="inspector" /> : null;
   },
 });
 
-// The agent window: threads, conversation, changes and commands (main opens it as a page).
-contributeView(OWNER, { id: "agent", title: "Agent", icon: "sparkle", ui: { kind: "native", component: "AgentWindow" } }, () => <AgentWindowPage />);
+// E: docked across the bottom of the content, under a reader or editor.
+contributePanel(OWNER, { id: BOTTOM_PANEL, title: "Agent", icon: "sparkle", location: "drawer", ui: { kind: "native", component: "AgentSidebar" } }, {
+  width: 0,
+  available,
+  render: (cx) => {
+    const api = agentApi();
+    return api ? <AgentSidebar api={api} context={agentContext(cx)} onClose={cx.close} surface="bottom" /> : null;
+  },
+});
+
+// D: a thread as a tab (`{ section: "view", view: "agent", key: <thread> }`), and the agent
+// window main opens as a page (`#view/agent/<workspace>/<thread>`).
+contributeView<{ key?: string }>(OWNER, { id: "agent", title: "Agent", icon: "sparkle", ui: { kind: "native", component: "AgentWindow" } }, (cx) => {
+  if (cx.viewId.startsWith("page:")) return <AgentWindowPage />;
+  const api = agentApi();
+  return api ? <AgentTab api={api} cx={cx} /> : null;
+});
+
+// B: the ask field in the title band, and its answers in a strip under it that pushes the
+// content down. C: the floating card, over the window.
+contributeHost(OWNER, { id: "agent-ask", slot: "app.title", order: 40, when: "workspace.open" }, { render: () => <AgentAskField /> });
+contributeHost(OWNER, { id: "agent-ask-answers", slot: "content.top", order: 40, when: "workspace.open" }, { render: () => <AgentAskStrip /> });
+contributeHost(OWNER, { id: "agent-overlays", slot: "app.end", order: 40, when: "workspace.open" }, { render: () => <AgentOverlays /> });
+
+// The status bar: a thread working or waiting for you.
+contributeStatusItem(OWNER, { id: "agent", order: 360, when: "workspace.open" }, { use: useAgentStatus });
 
 contributeMenu<PaletteContext>(OWNER, { menu: "palette", action: "agent.panel.toggle", title: "Show agent", icon: "sparkle", order: 0 }, {
-  label: (cx) => (cx.panelOpen("agent") ? "Hide agent" : "Show agent"),
-  keywords: "agent codex claude acp assistant ai thread",
-  run: (cx) => cx.togglePanel("agent"),
+  label: () => (agentShown() ? "Hide agent" : "Show agent"),
+  keywords: "agent codex claude acp assistant ai thread ask",
+  run: (cx) => toggleAgent(cx.workspaceId),
+});
+contributeMenu<PaletteContext>(OWNER, { menu: "palette", action: "agent.thread.newTab", title: "New agent thread in a tab", icon: "sparkle", order: 1 }, {
+  keywords: "agent thread tab new codex claude",
+  run: (cx) => void (cx.workspaceId && openThreadTab(cx.workspaceId, null).catch(() => undefined)),
 });
 
-contributeSettingsPage(OWNER, "app", 2, { id: "agent", label: "Agent", icon: "sparkle", after: "ai", keywords: "agent codex claude code acp coding agents threads tools permissions approvals mcp" }, () => {
-  // Which agents are installed is app-wide (`scope: "app"` actions): no workspace is named.
+// Settings › AI & agents (the shell's page): the agent's section, before Key's own AI. Which
+// agents are installed is app-wide (`scope: "app"` actions): no workspace is named.
+contributeSettingsSection(OWNER, "app", "ai", "agent", 0, ({ workspaceId, workspaces, onSection }) => {
   const api = agentApi();
-  return api ? <AgentSettings api={api} /> : null;
+  return api ? <AgentSettings api={api} workspaceId={workspaceId} workspaces={workspaces} onSection={onSection} /> : null;
 });
 
-// The activity bar's Agent: opens and closes its panel.
+// The activity bar's Agent: shows and hides it where it lives.
 contributeActivityItem(OWNER, { id: "agent", title: "Agent", icon: "sparkle", order: 700, when: "workspace.open" }, {
-  current: (cx) => cx.panelOpen("agent"),
-  run: (cx) => cx.togglePanel("agent"),
+  current: () => agentShown(),
+  run: (cx) => toggleAgent(cx.workspaceId),
 });

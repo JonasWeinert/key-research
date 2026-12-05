@@ -534,7 +534,7 @@ export interface ContextKey {
 }
 
 /** The places the shell offers for `hosts` contributions. */
-export type HostSlot = "app.start" | "app.end" | "sidebar.footer" | "pane.dock" | "web.chrome";
+export type HostSlot = "app.start" | "app.end" | "app.title" | "content.top" | "content.tray" | "sidebar.footer" | "pane.dock" | "web.chrome";
 
 /** What a plugin mounts at the app level, outside any one view. */
 export interface HostContribution {

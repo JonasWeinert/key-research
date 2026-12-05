@@ -46,7 +46,10 @@ const api = () =>
   ).key;
 
 export interface ContentSpec {
-  section: "home" | "sources" | "records" | "record" | "note" | "source" | "webpage" | "canvas" | "highlights" | "search" | "inbox" | "databases" | "file" | "terminal" | "person" | "venue" | "topic" | "tag" | "review" | "document";
+  section: "home" | "sources" | "records" | "record" | "note" | "source" | "webpage" | "canvas" | "highlights" | "search" | "inbox" | "databases" | "file" | "terminal" | "person" | "venue" | "topic" | "tag" | "review" | "document" | "view";
+  /** Section "view": the contributed view a tab draws, and what it shows. */
+  view?: string;
+  key?: string;
   workspaceId?: string;
   projectId?: string;
   record?: RecordItem;
@@ -145,7 +148,7 @@ export default function WorkspaceContent({
       )}
       {/* Tab content types are view contributions (contributions/views.tsx). */}
       <ContributedView
-        section={section}
+        section={section === "view" ? spec.view ?? "" : section}
         cx={{
           invoke,
           workspaceId,

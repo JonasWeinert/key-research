@@ -16,6 +16,12 @@ use std::collections::{BTreeSet, HashMap};
 
 /// Entries kept for undo; older ones are dropped.
 pub const MAX_ENTRIES: i64 = 200;
+/// An agent thread's entries outlive that: kept while among the latest 1000 entries or
+/// younger than 30 days, so a thread's changes stay undoable (and their provenance shown).
+pub const AGENT_KEEP_ENTRIES: i64 = 1_000;
+pub const AGENT_KEEP_MS: i64 = 30 * 24 * 60 * 60 * 1000;
+/// No entry outlives this many later ones, however young.
+pub const HARD_MAX_ENTRIES: i64 = 5_000;
 /// Edits of the same fields of one source this close together are one entry.
 const COALESCE_MS: i64 = 4_000;
 /// Fields that are not the user's description of a work: never marked as edited by hand.
@@ -128,6 +134,9 @@ pub struct JournalEntry {
     /// Changes outside the library the caller puts back on undo and redo (`journal_external`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub external: Vec<Json>,
+    /// Who made it: `None` for the person, `"agent:<threadId>"` for an agent thread.
+    #[serde(default)]
+    pub actor: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, Serialize)]
@@ -651,13 +660,41 @@ pub(crate) fn edited_fields(db: &Connection, id: &str) -> Result<Vec<String>> {
 fn read_entry(r: &rusqlite::Row) -> rusqlite::Result<(JournalEntry, String)> {
     let payload: String = r.get(5)?;
     let (ids, external) = serde_json::from_str::<Payload>(&payload).map(|p| (p.changes.into_iter().map(|c| c.id).collect(), p.external)).unwrap_or_default();
-    Ok((JournalEntry { seq: r.get(0)?, kind: r.get(1)?, label: r.get(2)?, count: r.get(3)?, created_at: r.get(4)?, ids, undone: r.get(6)?, external }, payload))
+    Ok((JournalEntry { seq: r.get(0)?, kind: r.get(1)?, label: r.get(2)?, count: r.get(3)?, created_at: r.get(4)?, ids, undone: r.get(6)?, external, actor: r.get(7)? }, payload))
 }
 
-const ENTRY_COLUMNS: &str = "seq, kind, label, count, created_at, payload, undone";
+const ENTRY_COLUMNS: &str = "seq, kind, label, count, created_at, payload, undone, actor";
 
 thread_local! {
     static UNJOURNALED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static ACTOR: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Whether `actor` is one the journal records: `agent:<id>`, the id of letters, digits and
+/// `-_.:`, at most 128 characters in all.
+pub fn valid_actor(actor: &str) -> bool {
+    actor.len() <= 128
+        && actor.strip_prefix("agent:").is_some_and(|id| !id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | ':')))
+}
+
+/// Runs `f` with this thread's journal entries attributed to `actor` (`None`: the person).
+/// The host wraps an action call stamped `$actor` by main (an agent thread's tool call).
+pub fn as_actor<T>(actor: Option<&str>, f: impl FnOnce() -> T) -> T {
+    struct Reset(Option<String>);
+    impl Drop for Reset {
+        fn drop(&mut self) {
+            let previous = self.0.take();
+            ACTOR.with(|c| *c.borrow_mut() = previous);
+        }
+    }
+    let actor = actor.filter(|a| valid_actor(a)).map(String::from);
+    let _reset = Reset(ACTOR.with(|c| c.replace(actor)));
+    f()
+}
+
+/// Who this thread's journal entries are attributed to now.
+pub fn current_actor() -> Option<String> {
+    ACTOR.with(|c| c.borrow().clone())
 }
 
 /// Runs `f` with this thread's writes kept out of the journal. For the side effects of an undo
@@ -950,6 +987,43 @@ impl Store {
         Ok(JournalState { undo, redo, entries })
     }
 
+    /// As `journal_state`, with the entries only those `actor` made (`None`: everyone's).
+    pub fn journal_state_for(&self, limit: usize, actor: Option<&str>) -> Result<JournalState> {
+        let Some(actor) = actor else { return self.journal_state(limit) };
+        let mut state = self.journal_state(0)?;
+        let db = self.read()?;
+        let mut statement = db.prepare(&format!("SELECT {ENTRY_COLUMNS} FROM journal WHERE actor = ?1 ORDER BY seq DESC LIMIT ?2")).map_err(e)?;
+        state.entries = statement
+            .query_map(params![actor, limit.min(AGENT_KEEP_ENTRIES as usize) as i64], read_entry)
+            .map_err(e)?
+            .map(|r| r.map(|(e, _)| e))
+            .collect::<std::result::Result<_, _>>()
+            .map_err(e)?;
+        Ok(state)
+    }
+
+    /// Undoes every entry `actor` made that is not undone, newest first, each out of order
+    /// (later edits by others keep theirs). Entries with a part outside the library
+    /// (`external`) are not stepped here: their seqs come back as skipped.
+    pub fn undo_actor(&self, actor: &str) -> Result<(Vec<JournalEntry>, Vec<i64>)> {
+        let pending: Vec<JournalEntry> = {
+            let db = self.read()?;
+            let mut statement = db.prepare(&format!("SELECT {ENTRY_COLUMNS} FROM journal WHERE actor = ?1 AND undone = 0 ORDER BY seq DESC")).map_err(e)?;
+            statement.query_map([actor], read_entry).map_err(e)?.map(|r| r.map(|(e, _)| e)).collect::<std::result::Result<_, _>>().map_err(e)?
+        };
+        let (mut undone, mut skipped) = (Vec::new(), Vec::new());
+        for entry in pending {
+            if !entry.external.is_empty() {
+                skipped.push(entry.seq);
+                continue;
+            }
+            if let Some(done) = self.undo_entry(entry.seq)? {
+                undone.push(JournalEntry { undone: true, ..done });
+            }
+        }
+        Ok((undone, skipped))
+    }
+
     /// The source an id stands for now (itself, or the one it was merged into).
     pub fn resolve_source_id(&self, id: &str) -> Result<String> {
         resolve_source(&*self.read()?, id)
@@ -961,6 +1035,7 @@ impl Store {
 fn record(db: &Connection, kind: &str, label: &str, payload: Payload) -> Result<JournalEntry> {
     db.execute("DELETE FROM journal WHERE undone = 1", []).map_err(e)?;
     let now = now_ms();
+    let actor = current_actor();
     let count = (payload.changes.len() + payload.created.len()).max(payload.moves.iter().map(|m| m.rows.len()).sum::<usize>().min(1)).max(usize::from(!payload.rows.is_empty())) as i64;
     let last = db.query_row(&format!("SELECT {ENTRY_COLUMNS} FROM journal ORDER BY seq DESC LIMIT 1"), [], read_entry).optional().map_err(e)?;
     if let Some((entry, old)) = last {
@@ -968,7 +1043,7 @@ fn record(db: &Connection, kind: &str, label: &str, payload: Payload) -> Result<
         // The same sources, and no field the earlier entry did not change already.
         let ids = |p: &Payload| p.changes.iter().map(|c| c.id.clone()).collect::<Vec<_>>();
         let within = old.changes.len() == payload.changes.len() && old.changes.iter().zip(&payload.changes).all(|(o, n)| o.id == n.id && n.after.keys().all(|k| o.after.contains_key(k)));
-        let quick = kind == "edit" && entry.kind == "edit" && now - entry.created_at < COALESCE_MS && entry.label == label;
+        let quick = kind == "edit" && entry.kind == "edit" && now - entry.created_at < COALESCE_MS && entry.label == label && entry.actor == actor;
         if quick && old.rows.is_empty() && payload.rows.is_empty() && old.moves.is_empty() && payload.moves.is_empty() && old.pairs.is_empty() && payload.pairs.is_empty() && within && ids(&old) == ids(&payload) {
             let changes: Vec<Change> = old
                 .changes
@@ -987,13 +1062,18 @@ fn record(db: &Connection, kind: &str, label: &str, payload: Payload) -> Result<
     }
     let ids: Vec<String> = payload.changes.iter().map(|c| c.id.clone()).collect();
     db.execute(
-        "INSERT INTO journal(kind, label, count, payload, created_at) VALUES (?1, ?2, ?3, ?4, ?5)",
-        params![kind, label, count, serde_json::to_string(&payload).map_err(e)?, now],
+        "INSERT INTO journal(kind, label, count, payload, created_at, actor) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        params![kind, label, count, serde_json::to_string(&payload).map_err(e)?, now, actor],
     )
     .map_err(e)?;
     let seq = db.last_insert_rowid();
-    db.execute("DELETE FROM journal WHERE seq <= ?1", [seq - MAX_ENTRIES]).map_err(e)?;
-    Ok(JournalEntry { seq, kind: kind.into(), label: label.into(), count, created_at: now, ids, undone: false, external: Vec::new() })
+    db.execute(
+        "DELETE FROM journal WHERE seq <= ?1 AND (actor IS NULL OR (seq <= ?2 AND created_at < ?3))",
+        params![seq - MAX_ENTRIES, seq - AGENT_KEEP_ENTRIES, now - AGENT_KEEP_MS],
+    )
+    .map_err(e)?;
+    db.execute("DELETE FROM journal WHERE seq <= ?1", [seq - HARD_MAX_ENTRIES]).map_err(e)?;
+    Ok(JournalEntry { seq, kind: kind.into(), label: label.into(), count, created_at: now, ids, undone: false, external: Vec::new(), actor })
 }
 
 /// The values `formulas` give on source `id` (a failing formula leaves its property alone).
@@ -1216,6 +1296,154 @@ impl Store {
     }
 }
 
+/// A tag or field value an agent thread set and the person has not touched since.
+#[derive(Clone, Debug, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentMark {
+    pub actor: String,
+    pub seq: i64,
+    pub at: i64,
+}
+
+/// One agent thread's journal entries that changed a source and are not undone.
+#[derive(Clone, Debug, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentChanges {
+    pub actor: String,
+    /// Newest first.
+    pub seqs: Vec<i64>,
+    pub at: i64,
+}
+
+/// Which of a source's tags and fields an agent set (`library.source.provenance`).
+#[derive(Clone, Debug, Default, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct SourceProvenance {
+    /// Field keys as the source's (`title`, `year`, `creators`, `properties.<name>`).
+    pub fields: std::collections::BTreeMap<String, AgentMark>,
+    pub tags: std::collections::BTreeMap<String, AgentMark>,
+    /// Newest first.
+    pub changes: Vec<AgentChanges>,
+}
+
+/// Values a mark can stand on: everything `capture` reads that the person describes a work with.
+fn marked_field(key: &str) -> bool {
+    key == "creators" || key == "kind" || editable().any(|(name, _)| *name == key)
+}
+
+fn blank(value: &Json) -> bool {
+    match value {
+        Json::Null => true,
+        Json::String(s) => s.trim().is_empty(),
+        Json::Array(a) => a.is_empty(),
+        Json::Object(o) => o.is_empty(),
+        _ => false,
+    }
+}
+
+impl Store {
+    /// Replays the live journal entries of source `id` (and those merged into it): an agent's
+    /// write marks the tags it added and the fields it set; any later write of that value
+    /// without an actor (the person's) clears the mark, as does undoing the entry. A mark is
+    /// kept only while the value is still the one the agent left.
+    pub fn agent_provenance(&self, id: &str) -> Result<SourceProvenance> {
+        let db = self.read()?;
+        let id = resolve_source(&db, id)?;
+        let ids = with_merged(&db, std::slice::from_ref(&id))?;
+        let mut rows: Vec<(JournalEntry, String)> = Vec::new();
+        {
+            let mut statement = db.prepare(&format!("SELECT {ENTRY_COLUMNS} FROM journal WHERE undone = 0 AND instr(payload, ?1) > 0 ORDER BY seq ASC")).map_err(e)?;
+            for needle in &ids {
+                let quoted = serde_json::to_string(needle).map_err(e)?;
+                rows.extend(statement.query_map([quoted], read_entry).map_err(e)?.collect::<std::result::Result<Vec<_>, _>>().map_err(e)?);
+            }
+        }
+        rows.sort_by_key(|(entry, _)| entry.seq);
+        rows.dedup_by_key(|(entry, _)| entry.seq);
+        let mut out = SourceProvenance::default();
+        // Field marks with the value the agent left.
+        let mut values: HashMap<String, Json> = HashMap::new();
+        let mut changes: Vec<AgentChanges> = Vec::new();
+        for (entry, payload) in rows {
+            let payload: Payload = serde_json::from_str(&payload).unwrap_or_default();
+            let mut touched = false;
+            for change in payload.changes.iter().filter(|c| ids.contains(&c.id)) {
+                touched = true;
+                let mark = entry.actor.as_ref().map(|actor| AgentMark { actor: actor.clone(), seq: entry.seq, at: entry.created_at });
+                for (key, after) in &change.after {
+                    let before = change.before.get(key).unwrap_or(&Json::Null);
+                    match key.as_str() {
+                        "tags" => {
+                            let set = |v: &Json| -> Vec<String> { v.as_array().into_iter().flatten().filter_map(Json::as_str).map(str::to_string).collect() };
+                            let (was, now) = (set(before), set(after));
+                            for tag in now.iter().filter(|t| !was.contains(t)) {
+                                match &mark {
+                                    Some(mark) => out.tags.insert(tag.clone(), mark.clone()),
+                                    None => out.tags.remove(tag),
+                                };
+                            }
+                            for tag in was.iter().filter(|t| !now.contains(t)) {
+                                out.tags.remove(tag);
+                            }
+                        }
+                        "properties" => {
+                            let empty = Map::new();
+                            let (was, now) = (before.as_object().unwrap_or(&empty), after.as_object().unwrap_or(&empty));
+                            let names: BTreeSet<&String> = was.keys().chain(now.keys()).collect();
+                            for name in names.into_iter().filter(|n| was.get(*n) != now.get(*n)) {
+                                let key = format!("properties.{name}");
+                                let value = now.get(name).cloned().unwrap_or(Json::Null);
+                                match &mark {
+                                    Some(mark) if !blank(&value) => {
+                                        out.fields.insert(key.clone(), mark.clone());
+                                        values.insert(key, value);
+                                    }
+                                    _ => {
+                                        out.fields.remove(&key);
+                                    }
+                                }
+                            }
+                        }
+                        key if marked_field(key) => match &mark {
+                            Some(mark) if !blank(after) => {
+                                out.fields.insert(key.into(), mark.clone());
+                                values.insert(key.into(), after.clone());
+                            }
+                            _ => {
+                                out.fields.remove(key);
+                            }
+                        },
+                        _ => {}
+                    }
+                }
+            }
+            if let (true, Some(actor)) = (touched, &entry.actor) {
+                match changes.iter_mut().find(|c| &c.actor == actor) {
+                    Some(c) => {
+                        c.seqs.insert(0, entry.seq);
+                        c.at = entry.created_at;
+                    }
+                    None => changes.push(AgentChanges { actor: actor.clone(), seqs: vec![entry.seq], at: entry.created_at }),
+                }
+            }
+        }
+        // Writes outside the journal (a lookup, sync) may have replaced what the agent left.
+        let state = capture(&db, &id)?.unwrap_or_default();
+        let tags: Vec<String> = state.get("tags").and_then(Json::as_array).into_iter().flatten().filter_map(Json::as_str).map(str::to_string).collect();
+        out.tags.retain(|tag, _| tags.contains(tag));
+        out.fields.retain(|key, _| {
+            let current = match key.strip_prefix("properties.") {
+                Some(name) => state.get("properties").and_then(|p| p.get(name)),
+                None => state.get(key),
+            };
+            current.is_some() && current == values.get(key)
+        });
+        changes.sort_by(|a, b| b.at.cmp(&a.at));
+        out.changes = changes;
+        Ok(out)
+    }
+}
+
 #[cfg(test)]
 
 mod tests {
@@ -1359,6 +1587,30 @@ mod tests {
     }
 
     #[test]
+    fn entries_say_who_made_them_and_an_agents_can_be_undone_together() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let a = source(&store, "Agent target", &[]);
+        let b = source(&store, "Person target", &[]);
+        let actor = "agent:thread-1";
+        super::as_actor(Some(actor), || store.edit_sources(std::slice::from_ref(&a), &edit(json!({"tagsAdd": ["x"]})), None)).unwrap();
+        store.edit_sources(std::slice::from_ref(&b), &edit(json!({"tagsAdd": ["y"]})), None).unwrap();
+        super::as_actor(Some(actor), || store.edit_sources(std::slice::from_ref(&b), &edit(json!({"patch": {"title": "Renamed by the agent"}})), None)).unwrap();
+        assert_eq!(super::current_actor(), None, "the actor ends with the call");
+        let all = store.journal_state(10).unwrap();
+        assert_eq!(all.entries.iter().map(|e| e.actor.as_deref()).collect::<Vec<_>>(), [Some(actor), None, Some(actor)]);
+        assert_eq!(store.journal_state_for(10, Some(actor)).unwrap().entries.len(), 2);
+        assert!(!super::valid_actor("person") && !super::valid_actor("agent:") && super::valid_actor(actor));
+        let (undone, skipped) = store.undo_actor(actor).unwrap();
+        assert_eq!((undone.len(), skipped.len()), (2, 0));
+        let a_now = store.source(&a).unwrap().unwrap();
+        let b_now = store.source(&b).unwrap().unwrap();
+        assert!(a_now.tags.is_empty());
+        assert_eq!((b_now.tags.as_slice(), b_now.fields["title"].as_str()), (&["y".to_string()][..], Some("Person target")), "the person's edit stays");
+        assert!(store.undo_actor(actor).unwrap().0.is_empty());
+    }
+
+    #[test]
     fn collection_membership_is_journaled() {
         let dir = tempfile::tempdir().unwrap();
         let store = Store::open(dir.path()).unwrap();
@@ -1428,5 +1680,47 @@ mod tests {
         let a1 = store.source(&a).unwrap().unwrap();
         assert_eq!((a1.field("volume"), a1.field("publisher")), (None, Some("X")));
         assert!(store.journal_entry(imported.seq).unwrap().unwrap().1);
+    }
+
+    #[test]
+    fn agent_made_tags_and_fields_are_marked_until_the_person_touches_them() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let a = source(&store, "Target", &["mine"]);
+        let actor = "agent:session-1";
+        super::as_actor(Some(actor), || store.edit_sources(std::slice::from_ref(&a), &edit(json!({"tagsAdd": ["peer effects", "ml"], "patch": {"volume": "12", "publisher": "MIT"}})), None)).unwrap();
+        let p = store.agent_provenance(&a).unwrap();
+        assert_eq!(p.tags.keys().map(String::as_str).collect::<Vec<_>>(), ["ml", "peer effects"]);
+        assert!(p.fields.contains_key("volume") && p.fields.contains_key("publisher"), "{p:?}");
+        assert_eq!(p.tags["ml"].actor, actor);
+        assert_eq!((p.changes.len(), p.changes[0].seqs.len()), (1, 1));
+        // The person edits the volume and removes one tag: those are theirs now.
+        store.edit_sources(std::slice::from_ref(&a), &edit(json!({"patch": {"volume": "13"}, "tagsRemove": ["ml"]})), None).unwrap();
+        let p = store.agent_provenance(&a).unwrap();
+        assert_eq!(p.tags.keys().map(String::as_str).collect::<Vec<_>>(), ["peer effects"]);
+        assert_eq!(p.fields.keys().map(String::as_str).collect::<Vec<_>>(), ["publisher"]);
+        // Undoing the agent's entry takes its marks away.
+        store.undo_actor(actor).unwrap();
+        let p = store.agent_provenance(&a).unwrap();
+        assert!(p.tags.is_empty() && p.fields.is_empty() && p.changes.is_empty(), "{p:?}");
+    }
+
+    #[test]
+    fn an_agents_entries_outlive_the_persons_200() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let a = source(&store, "A", &[]);
+        let actor = "agent:session-2";
+        super::as_actor(Some(actor), || store.edit_sources(std::slice::from_ref(&a), &edit(json!({"tagsAdd": ["agent"]})), None)).unwrap();
+        for i in 0..(super::MAX_ENTRIES + 5) {
+            store.edit_sources(std::slice::from_ref(&a), &edit(json!({"patch": {"volume": i.to_string()}, "tagsAdd": [format!("t{i}")]})), None).unwrap();
+        }
+        let db = store.read().unwrap();
+        let (people, agents): (i64, i64) = db.query_row("SELECT count(*) FILTER (WHERE actor IS NULL), count(*) FILTER (WHERE actor IS NOT NULL) FROM journal", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+        drop(db);
+        assert_eq!((people <= super::MAX_ENTRIES, agents), (true, 1));
+        assert!(store.agent_provenance(&a).unwrap().tags.contains_key("agent"));
+        assert_eq!(store.undo_actor(actor).unwrap().0.len(), 1);
+        assert!(!store.source(&a).unwrap().unwrap().tags.contains(&"agent".to_string()));
     }
 }

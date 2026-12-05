@@ -109,12 +109,15 @@ it("leaves the Inbox working without feeds: its row and count, saved works and t
 
   // The sidebar row and its unread count, from the library.
   const row = libraryInboxRow()!;
-  let count = -1;
-  const Count = () => ((count = (row.native as unknown as { item: { useCount(cx: object): number } }).item.useCount({ workspaceId: "w1" })), null);
+  const section = (row.native as unknown as { section: { render(cx: object): React.ReactNode } }).section;
   const host = document.createElement("div");
   const root = createRoot(host);
-  await act(async () => root.render(<Count />));
-  expect(count).toBe(1);
+  const Row = () => <>{section.render({ workspaceId: "w1", content: {}, openContent() {}, fail() {}, refreshKey: 0, height: 0 })}</>;
+  await act(async () => root.render(<Row />));
+  await act(async () => {});
+  expect(host.querySelector(".kx-tree-label small")?.textContent).toBe("1");
+  // Without feeds, nothing is nested under it and there is no +.
+  expect(host.querySelector("[aria-label='Follow something']")).toBeNull();
   expect(asked).toContain("library.inbox.counts");
   await act(async () => root.unmount());
 

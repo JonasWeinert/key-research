@@ -1,7 +1,8 @@
 // The `inspectorSections` contribution point (key-plugin-api `InspectorSection`): the sections
 // under the inspector's card, ordered by `order`, filtered by item kind and when-condition. A
 // first-party section is a native React component (`UiSource::Native`); InspectorSections draws
-// every one that applies.
+// every one that applies. Tabs beside Info (Info | Agent) are panels placed at `inspector` with
+// `tab: true` (contributions/panels.tsx); `showInspectorTab` opens the inspector on one.
 import { Fragment, type ReactNode } from "react";
 import type { InspectorSection } from "@key/plugin-api";
 import type { Invoke } from "../library-api";
@@ -69,4 +70,13 @@ export function DocumentSections({ invoke, workspaceId, documentViewId, fallback
       ))}
     </div>
   );
+}
+
+/** Opens the inspector on a tab panel (`tab: true` at `inspector`), keeping what is selected. */
+export async function showInspectorTab(id: string) {
+  const { setPanelOpenState, panels } = await import("./panels");
+  for (const p of panels.all()) if (p.data.location === "inspector" && p.native.tab && p.data.id !== id) setPanelOpenState(p.data.id, false);
+  setPanelOpenState(id, true);
+  const { selectedItems, showInInspector } = await import("../item-ui");
+  showInInspector(selectedItems());
 }

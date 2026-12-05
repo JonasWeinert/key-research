@@ -110,6 +110,15 @@ pub enum HostSlot {
     // The same, above the shell's own sheets.
     #[serde(rename = "app.end")]
     AppEnd,
+    // In the title band, before the last group's layout controls (the agent's ask field).
+    #[serde(rename = "app.title")]
+    AppTitle,
+    // A strip between the title band and the content panes; it pushes native views down.
+    #[serde(rename = "content.top")]
+    ContentTop,
+    // Under the content panes (a bulk run's progress); native views end above it.
+    #[serde(rename = "content.tray")]
+    ContentTray,
     // A quiet line above the sidebar's Settings row.
     #[serde(rename = "sidebar.footer")]
     SidebarFooter,

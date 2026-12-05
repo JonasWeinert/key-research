@@ -19,6 +19,7 @@ import { CreatorLink, TagLink, VenueLink } from "./entity-ui";
 import { FilterLink, FilterLinks, showInLibrary, sourceFilter } from "./filter-links";
 import { itemLinks, type Link } from "./item-links";
 import { PluginFieldsSection } from "./plugin-fields";
+import { AgentLeaf, AgentProvenance, ProvenanceLines, useAgentProvenance, useFieldMark, useTagMark } from "./agent-provenance";
 
 function SourceExtras({ invoke, workspaceId, sourceId, sourceTitle }: { invoke: Invoke; workspaceId: string; sourceId: string; sourceTitle: string }) {
   const [notes, setNotes] = useState<Note[]>([]);
@@ -135,63 +136,87 @@ function LinksTo({ invoke, workspaceId, item }: { invoke: Invoke; workspaceId: s
   );
 }
 
-// The sections under the card (contributions/inspector.tsx).
+// The sections under the card (contributions/inspector.tsx). A value an agent thread set
+// carries a leaf mark until the person touches it (agent-provenance.tsx).
 function SourceFacts({ info, workspaceId }: InspectorContext) {
   const source = info.source!;
+  const { provenance, titles, reload } = useAgentProvenance(workspaceId, source.id, `${source.updatedAt}:${source.tags.join("\u0000")}`);
   return (
-    <FilterLinks.Provider value={(filter) => showInLibrary(workspaceId, filter)}>
-      <section className="kx-inspector-section kx-inspector-facts">
-        {source.creators.length > 0 && (
-          <FieldRow label="Authors">
-            <span>
-              {source.creators.map((c, i) => (
-                <Fragment key={i}>
-                  {i > 0 && ", "}
-                  <CreatorLink creator={c} />
-                </Fragment>
-              ))}
-            </span>
-          </FieldRow>
-        )}
-        {source.year && (
-          <FieldRow label="Year">
-            <span>
-              <FilterLink filter={sourceFilter.year(source.year)}>{source.year}</FilterLink>
-            </span>
-          </FieldRow>
-        )}
-        {source.containerTitle && (
-          <FieldRow label="In">
-            <span>
-              <VenueLink venueId={source.venueId} title={source.containerTitle} />
-            </span>
-          </FieldRow>
-        )}
-        {source.doi && (
-          <FieldRow label="DOI">
-            <span>
-              <a href={`https://doi.org/${source.doi}`} target="_blank" rel="noreferrer">
-                {source.doi}
-              </a>
-            </span>
-          </FieldRow>
-        )}
-        {source.tags.length > 0 && (
-          <FieldRow label="Tags">
-            <span>
-              {source.tags.map((tag, i) => (
-                <Fragment key={tag}>
-                  {i > 0 && ", "}
-                  <TagLink tag={tag} />
-                </Fragment>
-              ))}
-            </span>
-          </FieldRow>
-        )}
-      </section>
-    </FilterLinks.Provider>
+    <AgentProvenance.Provider value={{ provenance, titles }}>
+      <FilterLinks.Provider value={(filter) => showInLibrary(workspaceId, filter)}>
+        <section className="kx-inspector-section kx-inspector-facts">
+          <Facts source={source} />
+          <ProvenanceLines workspaceId={workspaceId} onUndone={reload} />
+        </section>
+      </FilterLinks.Provider>
+    </AgentProvenance.Provider>
   );
 }
+
+function Facts({ source }: { source: NonNullable<InspectorContext["info"]["source"]> }) {
+  const authors = useFieldMark("creators");
+  const year = useFieldMark("year", "date");
+  const venue = useFieldMark("containerTitle");
+  const doi = useFieldMark("doi");
+  return (
+    <>
+      {source.creators.length > 0 && (
+        <FieldRow label="Authors">
+          <span>
+            {source.creators.map((c, i) => (
+              <Fragment key={i}>
+                {i > 0 && ", "}
+                <CreatorLink creator={c} />
+              </Fragment>
+            ))}
+            <AgentLeaf mark={authors} />
+          </span>
+        </FieldRow>
+      )}
+      {source.year && (
+        <FieldRow label="Year">
+          <span>
+            <FilterLink filter={sourceFilter.year(source.year)}>{source.year}</FilterLink>
+            <AgentLeaf mark={year} />
+          </span>
+        </FieldRow>
+      )}
+      {source.containerTitle && (
+        <FieldRow label="In">
+          <span>
+            <VenueLink venueId={source.venueId} title={source.containerTitle} />
+            <AgentLeaf mark={venue} />
+          </span>
+        </FieldRow>
+      )}
+      {source.doi && (
+        <FieldRow label="DOI">
+          <span>
+            <a href={`https://doi.org/${source.doi}`} target="_blank" rel="noreferrer">
+              {source.doi}
+            </a>
+            <AgentLeaf mark={doi} />
+          </span>
+        </FieldRow>
+      )}
+      {source.tags.length > 0 && (
+        <FieldRow label="Tags">
+          <span>
+            {source.tags.map((tag, i) => (
+              <Fragment key={tag}>
+                {i > 0 && ", "}
+                <TagLink tag={tag} />
+                <TagLeaf tag={tag} />
+              </Fragment>
+            ))}
+          </span>
+        </FieldRow>
+      )}
+    </>
+  );
+}
+
+const TagLeaf = ({ tag }: { tag: string }) => <AgentLeaf mark={useTagMark(tag)} />;
 contributeInspectorSection("org.key.library", { id: "facts", title: "Details", kinds: [], ui: { kind: "native", component: "SourceFacts" }, order: 10, when: "item.isSource && !item.isHighlight" }, (cx) => <SourceFacts {...cx} />);
 /** A note's preview: its title (or its first line, when that is a heading) on a line of its
  *  own, then the text after it. Block boundaries are kept, so a heading never runs into the body. */

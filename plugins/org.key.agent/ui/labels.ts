@@ -168,3 +168,51 @@ export const groupable = (item: ToolItem) => {
   const cls = classify(item);
   return (cls === "read" || cls === "search") && item.status === "completed" && item.decision === null;
 };
+
+/** What a step was for, as the trace groups it: it looked, read, changed, or couldn't. */
+export type Purpose = "looked" | "read" | "changed" | "failed";
+export const PURPOSE_LABEL: Record<Purpose, string> = { looked: "Looked", read: "Read", changed: "Changed", failed: "Couldn’t" };
+
+export function purpose(item: Pick<ToolItem, "tool" | "title" | "call" | "status" | "decision" | "detail">): Purpose {
+  if (item.status === "failed" || item.status === "declined" || (item.call && !item.call.ok) || item.decision === "deny") return "failed";
+  const cls = classify(item);
+  if (cls === "edit" || cls === "run") return "changed";
+  if (cls === "key") {
+    if (item.call?.mutates || item.decision === "allow" || item.decision === "auto") return "changed";
+    const name = (item.call?.name ?? item.title).toLowerCase();
+    return /search|find|list|query|facets|suggest/.test(name) || (item.call && queryOf(item.call.input)) ? "looked" : "read";
+  }
+  if (cls === "read") return "read";
+  return "looked";
+}
+
+/** "pp. 4–9" when a read names pages. */
+export function pagesOf(input: Record<string, unknown> | null | undefined): string | null {
+  if (!input) return null;
+  const from = input.fromPage ?? input.pageStart ?? input.startPage ?? input.from;
+  const to = input.toPage ?? input.pageEnd ?? input.endPage ?? input.to;
+  if (typeof from === "number" && typeof to === "number") return from === to ? `p. ${from}` : `pp. ${from}–${to}`;
+  const pages = input.pages ?? input.pageRange ?? input.page;
+  if (typeof pages === "number") return `p. ${pages}`;
+  if (typeof pages === "string" && pages.trim()) return /[-–,]/.test(pages) ? `pp. ${pages.replace("-", "–")}` : `p. ${pages}`;
+  if (Array.isArray(pages) && pages.length && pages.every((p) => typeof p === "number")) {
+    const sorted = [...(pages as number[])].sort((a, b) => a - b);
+    return sorted.length === 1 ? `p. ${sorted[0]}` : `pp. ${sorted[0]}–${sorted.at(-1)}`;
+  }
+  return null;
+}
+
+/** The query a step ran, if it searched. */
+export const queryOfItem = (item: Pick<ToolItem, "call">) => (item.call ? queryOf(item.call.input) : null);
+
+/** How a change was allowed, in the trace's words. */
+export function allowedBy(item: Pick<ToolItem, "decision" | "via">): string | null {
+  if (item.decision === null) return null;
+  if (item.decision === "deny") return item.via === "never" ? "Settings say never" : "You declined";
+  switch (item.via) {
+    case "thread": return "Allowed for this thread";
+    case "workspace": return "Allowed in this workspace";
+    case "settings": return "Allowed in Settings";
+    default: return item.decision === "auto" ? "Allowed for this thread" : "You allowed";
+  }
+}

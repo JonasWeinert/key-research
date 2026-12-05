@@ -128,9 +128,11 @@ describe.skipIf(agentHostMissing !== null)("Key's tools through MCP", () => {
       expect(existsSync(`${r.transcript}.error`) ? readFileSync(`${r.transcript}.error`, "utf8") : null).toBeNull();
       const answers = readFileSync(`${r.transcript}.mcp`, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line));
       expect(answers.map((a) => a.label)).toEqual(["list", "read", "write approved", "write declined", "destructive approved", "hidden", "other workspace", "dotted name"]);
-      // B1 ran exactly the read, the approved write and the approved destructive write.
+      // B1 ran exactly the read, the approved write and the approved destructive write, and
+      // before each card a read of the items it lists, for their titles.
       expect(calls.map((c) => [c.name, (c.params.edit as { patch?: { title?: string } } | undefined)?.patch?.title ?? null])).toEqual([
-        ["library.source.get", null], ["library.source.update", "Approved"], ["library.source.delete", null], ["library.source.get", null],
+        ["library.source.get", null], ["library.source.get", null], ["library.source.update", "Approved"], ["library.source.get", null],
+        ["library.source.get", null], ["library.source.delete", null], ["library.source.get", null],
       ]);
       // The read left workspaceId out; the session's one workspace was filled in.
       expect(calls[0].params.workspaceId).toBe("w");

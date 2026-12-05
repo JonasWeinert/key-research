@@ -32,7 +32,14 @@ struct Request {
     /// (plugins.md §2.4 change 4), never by a client: actions that run as a plugin need it.
     #[serde(default, rename = "$plugin")]
     plugin: Option<String>,
+    /// Who the call's library writes are attributed to in the journal ("agent:<threadId>"),
+    /// stamped by main for an agent thread's tool calls, never by a client.
+    #[serde(default, rename = "$actor")]
+    actor: Option<String>,
 }
+
+/// The header the request loop reads the journal actor from (set here only, from `$actor`).
+pub const ACTOR_HEADER: &str = "x-key-actor";
 
 /// Pure discovery/preparation for main-owned actions. In particular, this endpoint
 /// cannot normalize a registry mutation into a desktop command and bypass its hooks.
@@ -90,6 +97,8 @@ pub fn catalogue(plugins: &key_plugin::Plugins) -> key_actions::Catalogue {
 }
 
 pub fn normalize(envelope: &mut Envelope, binary: &[u8], plugins: &key_plugin::Plugins) -> Result<Option<String>, ActionError> {
+    // Only a stamped `$actor` sets it, never a header a caller sent.
+    envelope.headers.remove(ACTOR_HEADER);
     if envelope.command != "actions_run" {
         return Ok(None);
     }
@@ -112,6 +121,12 @@ pub fn normalize(envelope: &mut Envelope, binary: &[u8], plugins: &key_plugin::P
         .map(key_actions::plugin_data::PluginCaller::new)
         .transpose()
         .map_err(|message| ActionError::new(name, ErrorCode::InvalidParams, message))?;
+    if let Some(actor) = &request.actor {
+        if !key_store::journal::valid_actor(actor) {
+            return Err(ActionError::new(name, ErrorCode::InvalidParams, "$actor must be agent:<id>"));
+        }
+        envelope.headers.insert(ACTOR_HEADER.into(), actor.clone());
+    }
     // A plugin package's action (its manifest's spec, its own host command), also by a
     // deprecated name (key-actions' alias register).
     match plugins.prepare(key_actions::resolve_alias(&request.action), request.params.clone()) {
@@ -194,6 +209,22 @@ pub(crate) mod tests {
             panic!("expected JSON")
         };
         value
+    }
+
+    #[test]
+    fn a_stamped_actor_rides_as_a_header_and_a_sent_one_is_dropped() {
+        let plugins = library_plugins().1;
+        let mut request = envelope("history.list", json!({"workspaceId":"one","actor":"agent:t1"}));
+        request.args["$actor"] = json!("agent:t1");
+        assert_eq!(normalize(&mut request, &[], &plugins).unwrap().as_deref(), Some("history.list"));
+        assert_eq!((request.command.as_str(), request.headers[ACTOR_HEADER].as_str(), request.args["actor"].as_str()), ("store_journal", "agent:t1", Some("agent:t1")));
+        let mut forged = envelope("history.list", json!({"workspaceId":"one"}));
+        forged.headers.insert(ACTOR_HEADER.into(), "agent:other".into());
+        normalize(&mut forged, &[], &plugins).unwrap();
+        assert!(!forged.headers.contains_key(ACTOR_HEADER));
+        let mut bad = envelope("history.list", json!({"workspaceId":"one"}));
+        bad.args["$actor"] = json!("person");
+        assert!(normalize(&mut bad, &[], &plugins).is_err());
     }
 
     #[test]

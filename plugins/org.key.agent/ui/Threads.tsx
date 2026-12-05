@@ -49,7 +49,37 @@ function RowMenu({ thread, agent, onRename, onDelete }: { thread: ThreadSummary;
   );
 }
 
-function ThreadRow({ thread, agent, selected, now, onKeyDown }: { thread: ThreadSummary; agent: AgentState; selected: boolean; now: number; onKeyDown: (e: KeyboardEvent<HTMLDivElement>) => void }) {
+/** The desk's order: threads that need you, then running ones, then the rest by date. */
+export function stateGroups(threads: ThreadSummary[], now = Date.now()): { label: string; threads: ThreadSummary[] }[] {
+  const waiting = threads.filter((t) => t.status === "waiting");
+  const running = threads.filter((t) => t.status === "running");
+  const rest = threads.filter((t) => t.status !== "waiting" && t.status !== "running");
+  return [
+    ...(waiting.length ? [{ label: "Needs you", threads: waiting }] : []),
+    ...(running.length ? [{ label: "Running", threads: running }] : []),
+    ...recencyGroups(rest, now),
+  ];
+}
+
+/** The collapsed thread list: one status dot per thread, Needs you and Running first. */
+export function ThreadRail({ agent, onExpand }: { agent: AgentState; onExpand: () => void }) {
+  const order = stateGroups(agent.threads.filter((t) => !t.archived)).flatMap((g) => g.threads).slice(0, 24);
+  return (
+    <div className="kx-desk-rail" role="listbox" aria-label="Threads">
+      <button type="button" className="kx-agent-icon" aria-label="Show threads" title="Show threads" onClick={onExpand}><Icon name="sidebar" size={16} /></button>
+      <button type="button" className="kx-agent-icon" aria-label="New thread" title="New thread (⌘N)" onClick={() => void agent.open(null)}><Icon name="plus" size={16} /></button>
+      <span className="kx-desk-rail-rule" />
+      {order.map((thread) => (
+        <button key={thread.id} type="button" role="option" aria-selected={thread.id === agent.selected} title={`${thread.title}${thread.status && thread.status !== "idle" ? ` · ${STATUS_LABEL[thread.status]}` : ""}`}
+          className={`kx-desk-rail-thread${thread.id === agent.selected ? " is-selected" : ""}`} onClick={() => void agent.open(thread.id)}>
+          <span className={`kx-desk-rail-dot is-${thread.status ?? "idle"}`} />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function ThreadRow({ thread, agent, selected, now, onKeyDown, desk }: { thread: ThreadSummary; agent: AgentState; selected: boolean; now: number; onKeyDown: (e: KeyboardEvent<HTMLDivElement>) => void; desk?: boolean }) {
   const [renaming, setRenaming] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [name, setName] = useState(thread.title);
@@ -92,8 +122,10 @@ function ThreadRow({ thread, agent, selected, now, onKeyDown }: { thread: Thread
             }} />
         ) : <span className="kx-agent-thread-title" title={thread.title}>{thread.title}</span>}
         <span className="kx-agent-thread-detail">
-          <span>{thread.status && thread.status !== "idle" ? STATUS_LABEL[thread.status] : thread.provider ? PROVIDER_LABEL[thread.provider] : "Agent"}</span>
+          {/* On the desk the subtitle says what the thread is about, not which agent ran it. */}
+          <span>{thread.status && thread.status !== "idle" ? STATUS_LABEL[thread.status] : desk ? thread.preview || "No messages yet" : thread.provider ? PROVIDER_LABEL[thread.provider] : "Agent"}</span>
         </span>
+        {desk && thread.status === "running" && <span className="kx-desk-progress" role="progressbar" aria-label="Working" />}
       </span>
       <span className="kx-agent-thread-trailing">
         <span className="kx-agent-thread-time">{relativeTime(thread.updatedAt, now)}</span>
@@ -103,14 +135,14 @@ function ThreadRow({ thread, agent, selected, now, onKeyDown }: { thread: Thread
   );
 }
 
-export function ThreadList({ agent, autoFocusSearch }: { agent: AgentState; autoFocusSearch?: boolean }) {
+export function ThreadList({ agent, autoFocusSearch, byState }: { agent: AgentState; autoFocusSearch?: boolean; byState?: boolean }) {
   const [query, setQuery] = useState("");
   const [archived, setArchived] = useState(false);
   const list = useRef<HTMLDivElement>(null);
   const now = Date.now();
   const q = query.trim().toLowerCase();
   const visible = useMemo(() => agent.threads.filter((t) => Boolean(t.archived) === archived && (!q || `${t.title} ${t.preview ?? ""}`.toLowerCase().includes(q))), [agent.threads, archived, q]);
-  const groups = recencyGroups(visible, now);
+  const groups = byState && !archived ? stateGroups(visible, now) : recencyGroups(visible, now);
   const archivedCount = agent.threads.filter((t) => t.archived).length;
   const order = groups.flatMap((g) => g.threads);
   const step = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -146,7 +178,7 @@ export function ThreadList({ agent, autoFocusSearch }: { agent: AgentState; auto
           <div key={group.label} role="group" aria-label={group.label}>
             <div className="kx-agent-section">{group.label}</div>
             {group.threads.map((thread) => (
-              <ThreadRow key={thread.id} thread={thread} agent={agent} selected={thread.id === agent.selected} now={now} onKeyDown={step} />
+              <ThreadRow key={thread.id} thread={thread} agent={agent} selected={thread.id === agent.selected} now={now} onKeyDown={step} desk={byState} />
             ))}
           </div>
         ))}

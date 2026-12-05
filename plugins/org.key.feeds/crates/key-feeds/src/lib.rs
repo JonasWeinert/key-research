@@ -15,6 +15,7 @@
 //
 // Tests and smokes point a feed at a local mock with KEY_FEEDS_ALLOW_LOOPBACK=1 (OpenAlex
 // with KEY_WEB_OPENALEX_URL).
+pub mod journal_feeds;
 pub mod net;
 pub mod parse;
 pub mod subscriptions;
@@ -47,6 +48,7 @@ key_plugin::register! {
         "feeds_subscriptions", "feeds_find", "feeds_subscribe", "feeds_update", "feeds_unsubscribe", "feeds_refresh", "feeds_suggest",
         "feeds_from_library", "feeds_preview", "feeds_arxiv_categories", "feeds_discover", "feeds_opml_export", "feeds_opml_import",
         "feeds_environment", "feeds_retention", "feeds_purge", "feeds_poll",
+        "feeds_journal_feeds_refresh", "feeds_journal_feeds_status", "feeds_journal_feed_use",
     ],
     start: Feeds::start,
     actions: {
@@ -68,6 +70,9 @@ key_plugin::register! {
         "feeds.retention.set" => "feeds_retention",
         "feeds.purge" => "feeds_purge",
         "feeds.poll" => "feeds_poll",
+        "feeds.journalFeeds.refresh" => "feeds_journal_feeds_refresh",
+        "feeds.journalFeeds.status" => "feeds_journal_feeds_status",
+        "feeds.journalFeed.use" => "feeds_journal_feed_use",
     },
 }
 
@@ -101,6 +106,8 @@ struct Inner {
     stopped: AtomicBool,
     checking: Mutex<HashSet<String>>,
     purged_at: Mutex<i64>,
+    /// Previews' weekly counts by query, with when they were asked (suggest.rs).
+    weeks: Mutex<std::collections::HashMap<String, (i64, Vec<i64>)>>,
 }
 
 #[derive(Clone)]
@@ -132,6 +139,50 @@ fn civil(ms: i64) -> String {
     let m = if mp < 10 { mp + 3 } else { mp - 9 };
     let y = yoe + era * 400 + i64::from(m <= 2);
     format!("{y:04}-{m:02}-{d:02}")
+}
+
+/// OpenAlex fields asked besides web search's: the date, and what "Fits your library" compares
+/// (the works it cites, its topics; its authors come with web search's fields).
+const EXTRA_FIELDS: &str = "publication_date,referenced_works,topics";
+
+/// A parsed OpenAlex work with its date and the signals "Fits your library" compares (key-store
+/// inbox_fit.rs takes them off before the work is stored).
+fn delivered_work(raw: &Json, mut value: Json) -> Json {
+    if let Some(date) = raw["publication_date"].as_str() {
+        value["published"] = json!(date);
+    }
+    let refs: Vec<&str> = raw["referenced_works"].as_array().into_iter().flatten().filter_map(Json::as_str).collect();
+    let authors: Vec<&str> = raw["authorships"].as_array().into_iter().flatten().filter_map(|a| a["author"]["id"].as_str()).collect();
+    let topics: Vec<Json> = raw["topics"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|t| Some(json!({ "id": t["id"].as_str()?, "name": t["display_name"].as_str().unwrap_or("") })))
+        .collect();
+    if !refs.is_empty() || !authors.is_empty() || !topics.is_empty() {
+        value[key_store::inbox_fit::SIGNALS_KEY] = json!({ "refs": refs, "authorIds": authors, "topics": topics });
+    }
+    value
+}
+
+/// A person followed "only as first (or last) author": whether this raw work has them there.
+fn author_position_ok(subscription: &Subscription, raw: &Json) -> bool {
+    let Some(position) = config_text(&subscription.config, "position").filter(|p| p == "first" || p == "last") else { return true };
+    if subscription.kind != "author" {
+        return true;
+    }
+    let id = config_text(&subscription.config, "openalexId").map(|i| short(&i));
+    let orcid = config_text(&subscription.config, "orcid").map(|o| o.rsplit('/').next().unwrap_or(&o).to_string());
+    raw["authorships"].as_array().into_iter().flatten().any(|a| {
+        a["author_position"].as_str() == Some(position.as_str())
+            && (id.as_deref().is_some_and(|id| a["author"]["id"].as_str().is_some_and(|x| short(x) == id))
+                || orcid.as_deref().is_some_and(|o| a["author"]["orcid"].as_str().is_some_and(|x| x.ends_with(o))))
+    })
+}
+
+/// Commas, pipes and colons separate OpenAlex filters and values.
+fn plain(text: &str) -> String {
+    text.replace([',', '|', ':'], " ").split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// An OpenAlex id as its short form: "https://openalex.org/A123" → "A123".
@@ -182,6 +233,7 @@ impl Feeds {
                 stopped: AtomicBool::new(false),
                 checking: Default::default(),
                 purged_at: Mutex::new(0),
+                weeks: Default::default(),
             }),
         }
     }
@@ -210,6 +262,8 @@ impl Feeds {
         if self.inner.paused() {
             return json!({ "paused": true, "checked": 0 });
         }
+        // The journal feeds list (at most weekly) and journal follows' feeds (journal_feeds.rs).
+        self.inner.journal_feeds_poll();
         let checked = self.inner.poll_due();
         self.inner.purge();
         json!({ "paused": false, "checked": checked })
@@ -289,7 +343,14 @@ impl Inner {
         let cancel = CancellationToken::active();
         let outcome = self.check(subscription, &cancel);
         let result = match outcome {
-            Ok((items, check)) => {
+            Ok((mut items, check)) => {
+                // "Only what fits my library": the rest is not delivered.
+                if subscription.config.get("onlyFits").and_then(Json::as_bool) == Some(true) {
+                    match self.store.fit_library() {
+                        Ok(library) => items.retain(|work| library.fit_delivered(work).is_some()),
+                        Err(_) => items.clear(),
+                    }
+                }
                 let added = self.store.deliver_to_inbox(&subscription.id, &items);
                 self.store.record_feed_check(&subscription.id, &check)?;
                 // "Also add to a collection": new items after the first check, not its backlog.
@@ -333,6 +394,10 @@ impl Inner {
             let (items, _) = self.pubmed(&query, if first { FIRST_PAGE } else { PAGE }, (!first).then_some(60), cancel)?;
             return Ok((items, Check { ok: true, cursor: Some(civil(key_store::now_ms())), ..Default::default() }));
         }
+        // A journal follow with its own feed checks that (journal_feeds.rs).
+        if let Some(found) = self.journal_feed_check(subscription, cancel)? {
+            return Ok(found);
+        }
         let items = self.openalex_items(subscription, cancel)?;
         Ok((items, Check { ok: true, cursor: Some(civil(key_store::now_ms())), ..Default::default() }))
     }
@@ -351,7 +416,11 @@ impl Inner {
     }
 
     fn get(&self, url: &Url, etag: Option<&str>, modified: Option<&str>, cancel: &CancellationToken) -> Result<Response, Failure> {
-        let mut headers: Vec<(&str, &str)> = vec![("accept", FEED_ACCEPT)];
+        self.get_accepting(url, FEED_ACCEPT, etag, modified, cancel)
+    }
+
+    fn get_accepting(&self, url: &Url, accept: &str, etag: Option<&str>, modified: Option<&str>, cancel: &CancellationToken) -> Result<Response, Failure> {
+        let mut headers: Vec<(&str, &str)> = vec![("accept", accept)];
         if let Some(etag) = etag {
             headers.push(("if-none-match", etag));
         }
@@ -380,10 +449,22 @@ impl Inner {
         match subscription.kind.as_str() {
             "openalex" => {
                 let filters = c.get("filters").cloned().unwrap_or(Json::Null);
-                let query = config_text(c, "query");
-                let parts = self.web.filter_param(&filters)?;
+                let mut query = config_text(c, "query");
+                let mut parts = self.web.filter_param(&filters)?;
                 if query.is_none() && parts.is_empty() {
                     return Err("This search has no words or filters".into());
+                }
+                // The words in titles only, titles and abstracts, or the full text (else
+                // OpenAlex's own search, which covers all three).
+                let field = match config_text(c, "fields").as_deref() {
+                    Some("title") => Some("title.search"),
+                    Some("abstract") => Some("title_and_abstract.search"),
+                    Some("fulltext") => Some("fulltext.search"),
+                    _ => None,
+                };
+                if let (Some(field), Some(words)) = (field, query.as_deref().map(plain).filter(|w| !w.is_empty())) {
+                    parts.push(format!("{field}:{words}"));
+                    query = None;
                 }
                 Ok((query, vec![parts]))
             }
@@ -392,13 +473,25 @@ impl Inner {
                 (_, Some(orcid)) => one(format!("author.orcid:https://orcid.org/{}", orcid.rsplit('/').next().unwrap_or(&orcid))),
                 _ => Err("This author has no OpenAlex id or ORCID yet".into()),
             },
-            "venue" => match (id, config_text(c, "issn")) {
-                (Some(id), _) if id.starts_with('S') => one(format!("primary_location.source.id:{id}")),
-                (_, Some(issn)) => one(format!("primary_location.source.issn:{issn}")),
-                _ => Err("This journal has no OpenAlex id or ISSN yet".into()),
-            },
+            "venue" => {
+                let source = match (id, config_text(c, "issn")) {
+                    (Some(id), _) if id.starts_with('S') => format!("primary_location.source.id:{id}"),
+                    (_, Some(issn)) => format!("primary_location.source.issn:{issn}"),
+                    _ => return Err("This journal has no OpenAlex id or ISSN yet".into()),
+                };
+                // Research articles only: no editorials, letters, errata or reviews.
+                let mut parts = vec![source];
+                if c.get("articlesOnly").and_then(Json::as_bool) == Some(true) {
+                    parts.push("type:article".into());
+                }
+                Ok((None, vec![parts]))
+            }
             "topic" => match id {
-                Some(id) if id.starts_with('T') => one(format!("topics.id:{id}")),
+                // A topic narrowed by words: only its works that say them.
+                Some(id) if id.starts_with('T') => match config_text(c, "query").map(|q| plain(&q)).filter(|q| !q.is_empty()) {
+                    Some(words) => Ok((None, vec![vec![format!("topics.id:{id}"), format!("title_and_abstract.search:{words}")]])),
+                    None => one(format!("topics.id:{id}")),
+                },
                 Some(id) if id.len() > 1 && id[1..].chars().all(|c| c.is_ascii_digit()) => {
                     let level = match &id[..1] {
                         "D" => "domain",
@@ -426,7 +519,7 @@ impl Inner {
         // After the first check, works published since a while before it (late indexing).
         let since = subscription.cursor.as_ref().filter(|_| !first).map(|_| civil(subscription.checked_at.unwrap_or(0) - 60 * 86_400_000));
         let per_page = if first { FIRST_PAGE } else { PAGE }.to_string();
-        let select = format!("{},publication_date", self.web.fields());
+        let select = format!("{},{EXTRA_FIELDS}", self.web.fields());
         let mut items = Vec::new();
         for mut filters in requests {
             if let Some(since) = &since {
@@ -438,12 +531,9 @@ impl Inner {
                 params.push(("search", q));
             }
             let body = self.web.openalex_json("works", &params, cancel).map_err(|e| Failure { message: e.message, retry_after_ms: e.retry_after.map(|d| d.as_millis() as i64) })?;
-            for raw in body["results"].as_array().into_iter().flatten() {
-                let Some(mut value) = self.web.parse_work(raw) else { continue };
-                if let Some(date) = raw["publication_date"].as_str() {
-                    value["published"] = json!(date);
-                }
-                items.push(value);
+            for raw in body["results"].as_array().into_iter().flatten().filter(|raw| author_position_ok(subscription, raw)) {
+                let Some(value) = self.web.parse_work(raw) else { continue };
+                items.push(delivered_work(raw, value));
             }
         }
         Ok(items)
@@ -481,7 +571,12 @@ impl Inner {
             let added = if existing.is_some() {
                 0
             } else {
-                let added = self.store.deliver_to_inbox(&subscription.id, &feed.items)?.len();
+                let mut items = feed.items.clone();
+                if subscription.config.get("onlyFits").and_then(Json::as_bool) == Some(true) {
+                    let library = self.store.fit_library()?;
+                    items.retain(|work| library.fit_delivered(work).is_some());
+                }
+                let added = self.store.deliver_to_inbox(&subscription.id, &items)?.len();
                 let check = Check { ok: true, etag: response.header("etag").map(String::from), last_modified: response.header("last-modified").map(String::from), ..Default::default() };
                 self.store.record_feed_check(&subscription.id, &check)?;
                 added
@@ -566,6 +661,12 @@ pub fn dispatch(feeds: &Feeds, command: &str, args: &Json) -> Option<Result<Json
         "feeds_subscribe" => (|| {
             let input: SubscriptionInput = serde_json::from_value(args.clone()).map_err(|e| e.to_string())?;
             let out = inner.subscribe(SubscriptionInput { id: None, ..input })?;
+            // A journal newly followed: its own feed is looked up in the background.
+            if out["existed"] == false && out["subscription"]["kind"] == "venue" {
+                if let Some(id) = out["subscription"]["id"].as_str() {
+                    feeds.resolve_soon(id);
+                }
+            }
             feeds.wake();
             json_output(out)
         })(),
@@ -596,9 +697,15 @@ pub fn dispatch(feeds: &Feeds, command: &str, args: &Json) -> Option<Result<Json
             }
             json_output(json!({ "added": added, "errors": errors, "checked": subscriptions.len() }))
         })(),
-        // OPML out: as text, or written to a file the user chose.
+        // OPML out: as text, or written to a file the user chose; `ids` limits it to those follows.
         "feeds_opml_export" => (|| {
-            let subscriptions = store.feed_subscriptions()?;
+            let mut subscriptions = store.feed_subscriptions()?;
+            if let Some(ids) = arg::<Option<Vec<String>>>(args, "ids")? {
+                subscriptions.retain(|s| ids.contains(&s.id));
+                if subscriptions.is_empty() {
+                    return Err("That follow is gone".into());
+                }
+            }
             let text = parse::to_opml(&subscriptions);
             match arg::<Option<std::path::PathBuf>>(args, "path")? {
                 Some(path) => {
@@ -643,7 +750,7 @@ pub fn dispatch(feeds: &Feeds, command: &str, args: &Json) -> Option<Result<Json
             None => json_output(store.inbox_retention()?),
         })(),
         "feeds_purge" => store.purge_inbox_items(key_store::now_ms()).and_then(json_output),
-        _ => return None,
+        _ => return journal_feeds::dispatch(feeds, command, args),
     };
     Some(result)
 }

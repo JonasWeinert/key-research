@@ -61,7 +61,8 @@ describe("shell content UI actions", () => {
     const icon = `key-media://icons/${"a".repeat(64)}-64.png#dark`;
     await actions.run("ui.pane.setTitle", { windowId: 3, viewId: "note", title: "Site", icon });
     expect(await failure(actions.run("ui.pane.setTitle", { windowId: 3, viewId: "note", title: "Site", icon: "https://tracker.test/icon.png" }))).toMatchObject({ code: "invalid_params" });
-    expect(events).toEqual([["setTitle", "note", "Renamed", undefined], ["setTitle", "panel", "", undefined], ["setTitle", "note", "Site", icon]]);
+    await actions.run("ui.pane.setTitle", { windowId: 3, viewId: "note", title: "Thread", key: "thread-1" });
+    expect(events).toEqual([["setTitle", "note", "Renamed", undefined, undefined], ["setTitle", "panel", "", undefined, undefined], ["setTitle", "note", "Site", icon, undefined], ["setTitle", "note", "Thread", undefined, "thread-1"]]);
   });
   it("passes layout widths, overlays and focus through unchanged, returning the overlay's frames", async () => {
     const { actions, events, snapshot } = fixture();

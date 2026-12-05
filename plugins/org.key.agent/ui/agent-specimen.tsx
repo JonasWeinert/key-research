@@ -1,6 +1,6 @@
-// Static specimen of the agent in Key's shell, over a mocked window.keyAgent. The sidebar is
-// drawn the way App draws it (the shell's CSS, the `panels` point, EdgePanels beside the
-// inspector) and the window through ContributedPage, as index.html#view/agent opens it.
+// Static specimen of the agent in Key's shell, over a mocked window.keyAgent. The panel is
+// drawn as the inspector's Agent tab (the shell's CSS, the `panels` point's `tab` panel at
+// `inspector`) and the window through ContributedPage, as index.html#view/agent opens it.
 // ?view=window|panel &state=<fixture> &theme=light|dark &panel=<sidebar width>
 // window.__agent.play(events, ms) streams events into the open thread (scripts/agent-specimen.cjs).
 import type { CSSProperties } from "react";
@@ -13,9 +13,10 @@ import "../../../apps/key-office/apps/key/src/renderer/native.css";
 import "../../../apps/key-office/apps/key/src/renderer/chrome.css";
 import "../../../apps/key-office/apps/key/src/renderer/shell.css";
 import "../../../apps/key-office/apps/key/src/renderer/inspector.css";
+import "../../../apps/key-office/apps/key/src/renderer/inspector-tabs.css";
 import "../../../apps/key-office/apps/key/src/renderer/mac-shell.css";
 import "../../../apps/key-office/apps/key/src/renderer/menu.css";
-import { EdgePanels, usePanels } from "../../../apps/key-office/apps/key/src/renderer/contributions/panels";
+import { usePanels } from "../../../apps/key-office/apps/key/src/renderer/contributions/panels";
 import { ContributedPage } from "../../../apps/key-office/apps/key/src/renderer/contributions/views";
 import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { FIXTURES, PROVIDERS, THREADS, streamOf } from "./specimen-fixtures";
@@ -107,9 +108,13 @@ const sources = [
   ["Peer effects in academic outcomes: evidence from a natural experiment", "Zimmerman · 2003"],
 ];
 
-/** The shell around the panel: Key's sidebar, a library tab and the agent edge panel. */
+const PANEL_WIDTH = Number(params.get("panel")) || 360;
+
+/** The shell around the panel: Key's sidebar, a library tab and the inspector on its Agent tab. */
 function Shell() {
-  const edge = usePanels("agentSidebar", { view: "sources" });
+  const inspector = usePanels("inspector", { view: "sources" });
+  const tab = inspector.here.find((p) => p.native.tab);
+  const edge = { width: PANEL_WIDTH };
   return (
     <div className="key-shell" data-sidebar="open" style={{ "--kx-sidebar-width": "232px", height: "100vh" } as CSSProperties}>
       <aside className="key-sidebar key-ui-root">
@@ -129,7 +134,17 @@ function Shell() {
           </List>
         </div>
       </div>
-      <EdgePanels state={edge} right={0} cx={{ workspaceId: "w", content: { section: "sources" }, selection: ["s3", "s4"] }} />
+      <aside className="kx-inspector-panel key-ui-root" aria-label="Inspector" style={{ "--kx-inspector-width": `${PANEL_WIDTH}px` } as CSSProperties}>
+        <div className="kx-inspector-panel-bar">
+          <div className="kx-inspector-tabs" role="tablist" aria-label="Inspector">
+            <button type="button" role="tab" aria-selected={false} className="kx-inspector-tab">Info</button>
+            <button type="button" role="tab" aria-selected className="kx-inspector-tab">Agent</button>
+          </div>
+        </div>
+        <div className="kx-inspector-tab-body" role="tabpanel" aria-label="Agent">
+          {tab?.native.render({ workspaceId: "w", content: { section: "sources" }, selection: ["s3", "s4"], close: () => {} })}
+        </div>
+      </aside>
     </div>
   );
 }

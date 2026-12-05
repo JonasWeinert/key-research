@@ -371,6 +371,41 @@ pub fn feed(text: &str, base: Option<&Url>) -> Option<Feed> {
     Some(Feed { title: feed_title, link: feed_link.map(|l| resolve(base, &l)), items: works })
 }
 
+/// The ISSNs a feed names for itself (`prism:issn`, `prism:eIssn`, an "ISSN" identifier), as
+/// NNNN-NNNX: how a journal feed without DOIs is matched to the journal followed.
+pub fn feed_issns(text: &str) -> Vec<String> {
+    fn walk(node: &Node, out: &mut Vec<String>) {
+        let local = node.local();
+        let named = matches!(local, "issn" | "eissn" | "pissn") || (local == "identifier" && node.content().to_ascii_lowercase().contains("issn"));
+        if named {
+            if let Some(issn) = issn_in(&node.content()) {
+                if !out.contains(&issn) {
+                    out.push(issn);
+                }
+            }
+        }
+        for child in &node.children {
+            walk(child, out);
+        }
+    }
+    let mut out = Vec::new();
+    if let Some(root) = tree(text) {
+        walk(&root, &mut out);
+    }
+    out
+}
+
+/// The first ISSN in a text ("ISSN 1932-6203", "19326203"), as NNNN-NNNX.
+pub fn issn_in(text: &str) -> Option<String> {
+    let chars: Vec<char> = text.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').collect();
+    let compact: String = chars.iter().filter(|c| **c != '-').collect::<String>().to_ascii_uppercase();
+    let bytes = compact.as_bytes();
+    (0..bytes.len().saturating_sub(7)).find_map(|i| {
+        let w = &compact[i..i + 8];
+        (w[..7].chars().all(|c| c.is_ascii_digit()) && w[7..].chars().all(|c| c.is_ascii_digit() || c == 'X')).then(|| format!("{}-{}", &w[..4], &w[4..]))
+    })
+}
+
 fn atom_link(node: &Node) -> Option<String> {
     let links: Vec<&Node> = node.all("link").filter(|l| l.attr("href").is_some()).collect();
     links
@@ -599,6 +634,8 @@ mod tests {
             unread: 0,
             total: 0,
             last_item_at: None,
+            recent: Default::default(),
+            journal_feed: Default::default(),
         };
         let written = to_opml(&[subscription("rss", "Nature & co", json!({ "url": "https://www.nature.com/nature.rss?a=1&b=2" })), subscription("openalex", "Search \"x\"", json!({ "query": "graph neural", "filters": { "yearFrom": 2020 } }))]);
         let back = opml(&written);

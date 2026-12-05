@@ -33,6 +33,9 @@ export interface PanelBinding {
   maxWidth?: number;
   /** Whether it can show at all (its process or bridge is present). */
   available?: () => boolean;
+  /** At `inspector`: a tab of the inspector (its header's Info | <title>) that fills it while
+   *  open, instead of a section stacked under the card. Opening it selects the tab. */
+  tab?: boolean;
   render: (cx: PanelContext) => ReactNode;
 }
 
@@ -51,6 +54,31 @@ const setPanelOpen = (id: string, value: boolean) => {
   openListeners.forEach((listener) => listener());
 };
 const panelOpen = (id: string) => openPanels.get(id) ?? stored(id);
+/** Whether a panel is open, and opening or closing it, from outside the shell's hooks. */
+export const isPanelOpen = panelOpen;
+export const setPanelOpenState = setPanelOpen;
+/** Re-renders when any panel opens or closes. */
+export function usePanelOpenState() {
+  const [, changed] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => { openListeners.add(changed); return () => void openListeners.delete(changed); }, []);
+}
+
+// The window's panel context (its workspace, focused content and selection), as the shell last
+// drew its edge panels: for surfaces that float over the window (hosts) rather than dock.
+let windowContext: Omit<PanelContext, "close"> | undefined;
+const contextListeners = new Set<() => void>();
+const publishContext = (cx: Omit<PanelContext, "close">) => {
+  const same = windowContext && windowContext.workspaceId === cx.workspaceId && windowContext.content === cx.content && windowContext.documentViewId === cx.documentViewId && windowContext.selection.join() === cx.selection.join();
+  if (same) return;
+  windowContext = cx;
+  contextListeners.forEach((listener) => listener());
+};
+export const windowPanelContext = () => windowContext;
+export function useWindowPanelContext() {
+  const [, changed] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => { contextListeners.add(changed); return () => void contextListeners.delete(changed); }, []);
+  return windowContext;
+}
 /** Where a panel is placed (undefined: no such panel). */
 export const panelLocation = (id: string): PanelLocation | undefined => panels.all().find((p) => p.data.id === id)?.data.location;
 const storedWidth = (id: string) => { try { return Number(localStorage.getItem(`key.panel.${id}.width`)) || undefined; } catch { return undefined; } };
@@ -79,6 +107,8 @@ export function usePanels(location: PanelLocation, when: WhenContext) {
   const shown = here.filter((p) => isOpen(p.data.id));
   const widthOf = (panel: (typeof here)[number]) => panelWidth(panel.native, panel.data.id in widths ? widths[panel.data.id] : storedWidth(panel.data.id));
   return {
+    /** Every panel that can show here, open or not. */
+    here,
     shown,
     width: shown.reduce((sum, p) => sum + widthOf(p), 0),
     widthOf,
@@ -102,6 +132,7 @@ export function usePanels(location: PanelLocation, when: WhenContext) {
       } catch { /* private mode */ }
     },
     isOpen,
+    open: (id: string) => set(id, true),
     toggle: (id: string) => set(id, !isOpen(id)),
     close: (id: string) => set(id, false),
   };
@@ -206,6 +237,7 @@ function BottomSash({ state }: { state: ReturnType<typeof usePanels> }) {
  *  `right` points; with one, in the flow of the shell's dock (Settings › Appearance › Layout):
  *  side by side on the left or right, or across the bottom at the dock's height. */
 export function EdgePanels({ state, right = 0, cx, dock }: { state: ReturnType<typeof usePanels>; right?: number; cx: Omit<PanelContext, "close">; dock?: PanelDock }) {
+  useEffect(() => publishContext(cx));
   let offset = right;
   if (dock === "bottom" && state.shown.length)
     return (
@@ -237,10 +269,11 @@ export function EdgePanels({ state, right = 0, cx, dock }: { state: ReturnType<t
 
 /** Open panels stacked in a column (the inspector's `inspector` panels), each under its title. */
 export function StackedPanels({ state, cx }: { state: ReturnType<typeof usePanels>; cx: Omit<PanelContext, "close"> }) {
-  if (!state.shown.length) return null;
+  const stacked = state.shown.filter((panel) => !panel.native.tab);
+  if (!stacked.length) return null;
   return (
     <div className="kx-stacked-panels">
-      {state.shown.map((panel) => (
+      {stacked.map((panel) => (
         <section key={panel.data.id} className="kx-stacked-panel" aria-label={panel.data.title}>
           {panel.native.render({ ...cx, close: () => state.close(panel.data.id) })}
         </section>

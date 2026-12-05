@@ -133,6 +133,8 @@ export function createActionSpecimenHost(options: { sources?: Source[]; counts?:
       case "store_endnote_status": result = { configured: false }; break;
       case "store_endnote_preview": result = { path: args?.path, name: "Thesis", references: 412, files: 236, groups: [{ id: "1", name: "Chapter 2 · Sleep", references: 58 }, { id: "2", name: "Methods", references: 31 }] }; break;
       case "store_bib_links": result = { links: [] }; break;
+      // No agent made anything in the specimen library.
+      case "store_agent_provenance": result = { fields: {}, tags: {}, changes: [] }; break;
       // Workspace Settings › Citations & export: the style, the key pattern and one file kept exported.
       case "store_cite_styles": result = { styles: [
         { id: "apa", title: "American Psychological Association 7th edition", shortTitle: "APA", format: "author-date", class: "in-text", bundled: true, fields: ["psychology", "generic-base"] },
@@ -202,7 +204,7 @@ export function createActionSpecimenHost(options: { sources?: Source[]; counts?:
         "library.collection.delete": "store_collection_delete", "library.collection.reorder": "store_collection_reorder",
         "library.collection.setMembership": "store_membership", "note.get": "store_note", "note.list": "store_notes",
         "note.save": "store_note_save", "annotation.highlight.list": "library_annotations", "library.person.get": "store_person", "library.venue.get": "store_venue", "library.topic.get": "store_topic", "library.tag.get": "store_tag", "note.metadata": "store_note_meta", "note.delete": "store_note_delete",
-        "workspace.uiState.get": "store_ui_get", "workspace.uiState.set": "store_ui_set", "history.undo": "store_undo", "history.redo": "store_redo",
+        "workspace.uiState.get": "store_ui_get", "workspace.uiState.set": "store_ui_set", "history.undo": "store_undo", "history.redo": "store_redo", "library.source.provenance": "store_agent_provenance",
         "library.duplicate.summary": "store_duplicates_summary", "metadata.retraction.list": "store_retractions", "metadata.preview": "store_refresh_metadata", "library.version.list": "store_versions",
         "library.reading.get": "store_reading", "library.relation.list": "store_related",
         // Item 13: files, media, import and citations.
@@ -225,6 +227,10 @@ export function createActionSpecimenHost(options: { sources?: Source[]; counts?:
       };
       // The shell's own window chrome: overlays draw no native frames here; titles change nothing.
       if (name === "ui.overlay.open") return { frames: [] } as T;
+      // Settings › AI & agents: no agents installed, no threads, the balanced permissions.
+      if (name === "agent.providers" || name === "agent.threads") return [] as T;
+      if (name === "agent.neverShare") return { tags: [], collections: [] } as T;
+      if (name === "agent.permissions") return { policy: { library: "allow", notes: "ask", files: "ask", commands: "ask", tools: "ask", permanent: "ask" }, preset: "balanced", grants: [], decisions: [] } as T;
       if (Object.hasOwn(specimenAccess, name) && params.workspaceId === specimenWorkspace) return structuredClone(specimenAccess[name]) as T;
       if (Object.hasOwn(specimenAppAccess, name)) return structuredClone(specimenAppAccess[name]) as T;
       if (name === "ui.overlay.close" || name === "ui.pane.setTitle" || name === "ui.pane.state" || name === "ui.pane.saved") return null as T;

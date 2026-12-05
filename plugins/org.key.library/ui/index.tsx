@@ -8,7 +8,7 @@ import { lazy, useEffect, type ReactNode } from "react";
 import { lazyComponent } from "../../../apps/key-office/apps/key/src/renderer/lazy";
 import { shellUi } from "../../../apps/key-office/apps/key/src/renderer/actions-shell";
 import { contributeView, type ViewContext, type ViewOptions } from "../../../apps/key-office/apps/key/src/renderer/contributions/views";
-import { contributeSidebarItem, contributeSidebarSection } from "../../../apps/key-office/apps/key/src/renderer/contributions/sidebar";
+import { contributeSidebarSection } from "../../../apps/key-office/apps/key/src/renderer/contributions/sidebar";
 import { provideSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
 import { ItemProperties } from "./ItemPage";
 import { PropertySheet, usePropertyDefinitions } from "../../../apps/key-office/apps/key/src/renderer/PropertySheets";
@@ -26,6 +26,7 @@ import { EntryDetails } from "./EntryTools";
 import type { LibrarySource } from "./LibraryHome";
 import CollectionTree from "./CollectionTree";
 import { WorkspaceSidebar } from "./WorkspaceSection";
+import { InboxSidebar } from "./InboxSidebar";
 import { ROW_PX } from "../../../apps/key-office/apps/key/src/renderer/sidebar-budget";
 import { contributeMenu, PALETTE_LEAD, type PaletteContext } from "../../../apps/key-office/apps/key/src/renderer/contributions/menus";
 import { contributeHost, contributeWindowDrop } from "../../../apps/key-office/apps/key/src/renderer/contributions/hosts";
@@ -133,14 +134,9 @@ view("inbox", "Inbox", "inbox", [], ({ invoke, workspaceId, viewId, active }) =>
 // The Inbox's signals, for what delivers into it (org.key.feeds): changed, looked at, open it,
 // its counts.
 provideSeam<InboxSignals>("org.key.library", "org.key.library.inbox", inboxSignals);
-// Its sidebar row, with its quiet unread count: there whether or not anything delivers into it.
-contributeSidebarItem(OWNER, { id: "inbox", title: "Inbox", icon: "inbox", order: 200, when: "workspace.open" }, {
-  hint: "Works you saved for later and new works from what you follow",
-  current: (cx) => cx.content?.section === "inbox",
-  open: (cx) => cx.openContent({ section: "inbox", workspaceId: cx.workspaceId }),
-  useCount: (cx) => useInboxCounts(cx.workspaceId)?.unread ?? 0,
-  countLabel: (count) => `${count} unread`,
-});
+// Its sidebar row, with its quiet unread count, and what it follows nested beneath it (InboxSidebar.tsx):
+// there whether or not anything delivers into it.
+contributeSidebarSection(OWNER, { id: "inbox", title: "Inbox", icon: "inbox", order: 200, when: "workspace.open" }, { render: (cx) => <InboxSidebar cx={cx} /> });
 for (const kind of ["person", "venue", "topic", "tag"] as const)
   view(kind, kind[0].toUpperCase() + kind.slice(1), kind === "tag" ? "tag" : "person", [kind], ({ invoke, workspaceId, viewId, spec }) => spec.entityId && <EntityPage invoke={invoke} workspaceId={workspaceId} kind={kind} id={spec.entityId} viewId={viewId} />);
 

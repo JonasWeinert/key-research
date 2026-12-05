@@ -1,13 +1,14 @@
-// The agent sidebar (one thread, a thread switcher, compact) and the agent window (threads,
-// the conversation, and the thread's changes and commands in resizable panes).
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
+// The agent sidebar (one thread, a thread switcher, compact) and the agent window, which is
+// the research desk in AgentDesk.tsx. The thread itself (conversation, approvals, composer)
+// is the same on every surface.
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import "./agent-desk.css";
+import { AgentDesk } from "./AgentDesk";
 import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
-import { ApprovalCard, type ApprovalAnswer } from "./Approval";
+import { AllowedButton, ApprovalStack } from "./Approval";
 import { Composer, messageWithAttachments, type ContextChip, type MentionSearch, type SlashCommand } from "./Composer";
 import { Conversation, type ThreadActions } from "./Conversation";
-import { PROVIDER_LABEL, pendingApprovals, snapshotFor, userIndex, type Access, type ProviderId, type ProviderStatus } from "./model";
-import { modelLabel } from "./models";
-import { DiffView, TerminalView } from "./Panes";
+import { PROVIDER_LABEL, pendingApprovals, userIndex, type Access, type ProviderId, type ProviderStatus } from "./model";
 import { Popover } from "./Popover";
 import { Setup } from "./Setup";
 import { StatusDot, ThreadList } from "./Threads";
@@ -21,7 +22,7 @@ export type SurfaceProps = {
   search?: MentionSearch;
 };
 
-function ErrorBanner({ agent }: { agent: AgentState }) {
+export function ErrorBanner({ agent }: { agent: AgentState }) {
   if (!agent.error) return null;
   return (
     <div className="kx-agent-banner" role="alert">
@@ -54,20 +55,10 @@ function useChoice(agent: AgentState) {
   };
 }
 
-function ApprovalDock({ agent }: { agent: AgentState }) {
-  const pending = pendingApprovals(agent.conversation);
-  if (!pending.length) return null;
-  const [first] = pending;
-  return (
-    <div className="kx-agent-dock-approval">
-      <ApprovalCard key={first.id} item={first} diffs={agent.conversation.diffs} index={0} count={pending.length}
-        onAnswer={(answer: ApprovalAnswer) => void agent.respond(first.id, answer.decision, { scope: answer.scope, ...(answer.note ? { note: answer.note } : {}) })} />
-    </div>
-  );
-}
-
-function Thread({ agent, context, search, onSetup, commands, compact }: SurfaceProps & {
+export function Thread({ agent, context, search, onSetup, commands, compact, around }: SurfaceProps & {
   onSetup: (provider: ProviderStatus) => void; commands: SlashCommand[]; compact?: boolean;
+  /** Sets the conversation in a layout (the desk's sidenote margins). */
+  around?: (conversation: ReactNode) => ReactNode;
 }) {
   const c = agent.conversation;
   const choice = useChoice(agent);
@@ -78,6 +69,7 @@ function Thread({ agent, context, search, onSetup, commands, compact }: SurfaceP
     running: c.running,
     rewinds: agent.canRewind,
     onRetry: () => void agent.retry(),
+    onStop: () => void agent.interrupt(),
     onEdit: (text: string, id: string) => {
       setDraft((d) => ({ text: text.split(/\n\nAttached:\n/)[0], seq: (d?.seq ?? 0) + 1 }));
       if (agent.canRewind) setEditing(userIndex(c, id));
@@ -121,10 +113,11 @@ function Thread({ agent, context, search, onSetup, commands, compact }: SurfaceP
       <ErrorBanner agent={agent} />
       {agent.providers && !installed ? (
         <div className="kx-agent-scroll"><Setup providers={agent.providers} onHelp={(url) => void agent.installHelp(url)} onCheck={agent.checkProviders} /></div>
-      ) : (
-        <Conversation model={c} actions={actions} onOpenLink={(href) => void agent.openLink(href)} empty={empty} waiting={waiting} />
-      )}
-      <ApprovalDock agent={agent} />
+      ) : (() => {
+        const conversation = <Conversation model={c} actions={actions} onOpenLink={(href) => void agent.openLink(href)} empty={empty} waiting={waiting} />;
+        return around ? around(conversation) : conversation;
+      })()}
+      <ApprovalStack agent={agent} />
       <div className="kx-agent-composer-wrap">
         <Composer
           providers={agent.providers}
@@ -158,7 +151,7 @@ function Thread({ agent, context, search, onSetup, commands, compact }: SurfaceP
   );
 }
 
-function useCommands(agent: AgentState, extra: SlashCommand[] = []): SlashCommand[] {
+export function useCommands(agent: AgentState, extra: SlashCommand[] = []): SlashCommand[] {
   return useMemo(() => {
     const own: SlashCommand[] = [
       { name: "new", description: "Start a new thread", run: () => void agent.open(null) },
@@ -178,7 +171,7 @@ function useCommands(agent: AgentState, extra: SlashCommand[] = []): SlashComman
 }
 
 /** Setting up one agent, over the thread (from the picker's "Set up…"). */
-function SetupSheet({ agent, provider, onClose }: { agent: AgentState; provider: ProviderId; onClose: () => void }) {
+export function SetupSheet({ agent, provider, onClose }: { agent: AgentState; provider: ProviderId; onClose: () => void }) {
   return (
     <div className="kx-agent-sheet-scrim" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } }}>
       <div className="kx-agent-sheet" role="dialog" aria-modal="true" aria-label={`Set up ${PROVIDER_LABEL[provider]}`}>
@@ -225,6 +218,7 @@ export function AgentPanel({ agent, context, search, onClose, onOpenWindow }: Su
       <header className="kx-agent-header">
         <ThreadSwitcher agent={agent} />
         <span className="kx-agent-spring" />
+        {agent.selected && <AllowedButton agent={agent} />}
         <button type="button" className="kx-agent-icon" aria-label="New thread" title="New thread" onClick={() => void agent.open(null)}><Icon name="plus" size={16} /></button>
         {onOpenWindow && <button type="button" className="kx-agent-icon" aria-label="Open in agent window" title="Open in agent window" onClick={onOpenWindow}><Icon name="detach" size={16} /></button>}
         {onClose && <button type="button" className="kx-agent-icon" aria-label="Close agent" title="Close" onClick={onClose}><Icon name="close" size={14} /></button>}
@@ -235,12 +229,8 @@ export function AgentPanel({ agent, context, search, onClose, onOpenWindow }: Su
   );
 }
 
-type Pane = "changes" | "terminal";
-const read = (key: string, fallback: number) => { try { return Number(localStorage.getItem(key)) || fallback; } catch { return fallback; } };
-const write = (key: string, value: string) => { try { localStorage.setItem(key, value); } catch { /* private mode */ } };
-
 /** A vertical sash between two columns: drag, arrow keys, double-click to reset. */
-function Sash({ label, value, min, max, reset, onChange, side }: { label: string; value: number; min: number; max: number; reset: number; onChange: (width: number) => void; side: "left" | "right" }) {
+export function Sash({ label, value, min, max, reset, onChange, side }: { label: string; value: number; min: number; max: number; reset: number; onChange: (width: number) => void; side: "left" | "right" }) {
   const drag = useRef<{ x: number; width: number } | null>(null);
   const clamp = (w: number) => Math.round(Math.min(max, Math.max(min, w)));
   return (
@@ -260,100 +250,7 @@ function Sash({ label, value, min, max, reset, onChange, side }: { label: string
   );
 }
 
-const THREADS = { min: 200, max: 360, reset: 248 };
-const SIDE = { min: 300, max: 720, reset: 400 };
-const MAIN_MIN = 420;
-
-/** The agent window: threads, the conversation, and the thread's changes and commands. */
-export function AgentWindow({ agent, search }: SurfaceProps) {
-  const root = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(1280);
-  const [threadsWidth, setThreadsWidth] = useState(() => read("key.agent.window.threads", THREADS.reset));
-  const [sideWidth, setSideWidth] = useState(() => read("key.agent.window.side", SIDE.reset));
-  const [threadsOpen, setThreadsOpen] = useState(true);
-  const [sideOpen, setSideOpen] = useState(() => { try { return localStorage.getItem("key.agent.window.sideOpen") !== "false"; } catch { return true; } });
-  const [pane, setPane] = useState<Pane>("changes");
-  const [setup, setSetup] = useState<ProviderId | null>(null);
-  const commands = useCommands(agent);
-  const c = agent.conversation;
-
-  useLayoutEffect(() => {
-    const el = root.current;
-    if (!el) return;
-    setWidth(el.clientWidth || 1280);
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(([entry]) => setWidth(Math.round(entry.contentRect.width)));
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-
-  // Narrow windows give the conversation its room: the side pane goes first, then the threads.
-  const showThreads = threadsOpen && width >= threadsWidth + MAIN_MIN + (sideOpen ? 0 : 0) && width >= 720;
-  const fitsSide = width - (showThreads ? threadsWidth : 0) - MAIN_MIN >= SIDE.min;
-  const showSide = sideOpen && fitsSide;
-  const side = showSide ? Math.min(sideWidth, width - (showThreads ? threadsWidth : 0) - MAIN_MIN) : 0;
-  const toggleSide = useCallback(() => setSideOpen((open) => { write("key.agent.window.sideOpen", String(!open)); return !open; }), []);
-
-  useEffect(() => {
-    const keys = (e: KeyboardEvent) => {
-      if (!e.metaKey || e.altKey || e.ctrlKey) return;
-      if (e.key === "n" && !e.shiftKey) { e.preventDefault(); void agent.open(null); requestAnimationFrame(() => root.current?.querySelector<HTMLTextAreaElement>(".kx-agent-composer textarea")?.focus()); }
-      else if (e.key === "\\" && !e.shiftKey) { e.preventDefault(); toggleSide(); }
-      else if (e.key === "f" && e.shiftKey) { e.preventDefault(); setThreadsOpen(true); requestAnimationFrame(() => root.current?.querySelector<HTMLInputElement>(".kx-agent-search input")?.focus()); }
-    };
-    window.addEventListener("keydown", keys);
-    return () => window.removeEventListener("keydown", keys);
-  }, [agent, toggleSide]);
-
-  const current = agent.threads.find((t) => t.id === agent.selected);
-  const columns = `${showThreads ? `${threadsWidth}px ` : ""}minmax(${MAIN_MIN}px, 1fr)${showSide ? ` ${side}px` : ""}`;
-  return (
-    <div ref={root} className={`kx-agent kx-agent-window key-ui-root${showThreads ? "" : " is-threads-hidden"}`} style={{ gridTemplateColumns: columns } as CSSProperties}
-      onKeyDown={(e) => { if (e.key === "Escape" && c.running && !e.defaultPrevented) { e.preventDefault(); void agent.interrupt(); } }}>
-      {showThreads && (
-        <nav className="kx-agent-threads" aria-label="Threads">
-          <header className="kx-agent-header">
-            <span className="kx-agent-spring" />
-            <button type="button" className="kx-agent-icon" aria-label="Hide threads" title="Hide threads" onClick={() => setThreadsOpen(false)}><Icon name="sidebar" size={16} /></button>
-            <button type="button" className="kx-agent-icon" aria-label="New thread" title="New thread (⌘N)" onClick={() => void agent.open(null)}><Icon name="plus" size={16} /></button>
-          </header>
-          <ThreadList agent={agent} />
-          <Sash label="Resize threads" side="left" value={threadsWidth} min={THREADS.min} max={THREADS.max} reset={THREADS.reset}
-            onChange={(w) => { setThreadsWidth(w); write("key.agent.window.threads", String(w)); }} />
-        </nav>
-      )}
-      <main className="kx-agent-main">
-        <header className="kx-agent-header">
-          {!showThreads && <button type="button" className="kx-agent-icon" aria-label="Show threads" title="Show threads" onClick={() => setThreadsOpen(true)}><Icon name="sidebar" size={16} /></button>}
-          <div className="kx-agent-title">
-            <span className="kx-agent-header-title">{agent.selected ? agent.title : "New thread"}</span>
-            {agent.selected && c.provider && <span className="kx-agent-header-meta">{PROVIDER_LABEL[c.provider]} · {modelLabel(c.provider, c.model, agent.lists[c.provider])}</span>}
-          </div>
-          {current?.status && current.status !== "idle" && <span className={`kx-agent-state is-${current.status}`}><StatusDot status={current.status} />{current.status === "running" ? "Running" : current.status === "waiting" ? "Needs your answer" : "Stopped"}</span>}
-          <span className="kx-agent-spring" />
-          <button type="button" className={`kx-agent-icon${showSide ? " is-on" : ""}`} aria-pressed={showSide} aria-label={showSide ? "Hide changes and terminal" : "Show changes and terminal"}
-            title={fitsSide ? "Changes and terminal (⌘\\)" : "Widen the window to show changes and terminal"} disabled={!fitsSide} onClick={toggleSide}>
-            <Icon name="panelRight" size={16} />
-          </button>
-        </header>
-        <Thread agent={agent} search={search} onSetup={(p) => setSetup(p.id)} commands={commands} />
-      </main>
-      {showSide && (
-        <aside className="kx-agent-side" aria-label="Changes and commands">
-          <Sash label="Resize changes and terminal" side="right" value={side} min={SIDE.min} max={SIDE.max} reset={SIDE.reset}
-            onChange={(w) => { setSideWidth(w); write("key.agent.window.side", String(w)); }} />
-          <header className="kx-agent-header">
-            <div className="kx-agent-segmented" role="tablist" aria-label="Pane">
-              <button type="button" role="tab" aria-selected={pane === "changes"} className={pane === "changes" ? "is-on" : ""} onClick={() => setPane("changes")}>
-                Changes{c.diffs.length ? <span className="kx-agent-count">{c.diffs.length}</span> : null}
-              </button>
-              <button type="button" role="tab" aria-selected={pane === "terminal"} className={pane === "terminal" ? "is-on" : ""} onClick={() => setPane("terminal")}>Terminal</button>
-            </div>
-          </header>
-          <div className="kx-agent-pane" role="tabpanel">{pane === "changes" ? <div className="kx-agent-scroll"><DiffView diffs={c.diffs} snapshotOf={(diff) => snapshotFor(c, diff)} onRevert={(snapshot) => void agent.revertFile(snapshot)} /></div> : <TerminalView model={c} />}</div>
-        </aside>
-      )}
-      {setup && <SetupSheet agent={agent} provider={setup} onClose={() => setSetup(null)} />}
-    </div>
-  );
+/** The agent window: the research desk (threads, the conversation, the work pane). */
+export function AgentWindow(props: SurfaceProps) {
+  return <AgentDesk {...props} />;
 }

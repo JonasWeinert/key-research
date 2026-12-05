@@ -39,7 +39,7 @@ export function onInboxSeen(callback: () => void) {
 
 export const openInbox = (workspaceId?: string) => void shellUi.openContent({ section: "inbox", workspaceId });
 
-export type { InboxCounts, InboxItem, InboxItemPage, InboxWork } from "../../../apps/key-office/apps/key/src/renderer/actions-library";
+export type { InboxCounts, InboxFit, InboxItem, InboxItemPage, InboxWork } from "../../../apps/key-office/apps/key/src/renderer/actions-library";
 /** The Inbox's counts, new ones since it was last looked at (the first time, nothing is new). */
 export const inboxCounts = (workspaceId: string) => libraryAction("library.inbox.counts", { workspaceId, since: inboxSeenAt(workspaceId) });
 

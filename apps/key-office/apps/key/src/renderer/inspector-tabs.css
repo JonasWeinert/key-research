@@ -1,0 +1,38 @@
+/* The inspector's tabs (Info | Agent): panels contributed with `tab: true` at `inspector`. */
+.kx-inspector-tabs {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--kx-radius-sm);
+  background: var(--kx-fill);
+}
+.kx-inspector-tab {
+  height: 22px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--kx-radius-xs);
+  background: transparent;
+  color: var(--kx-text-2);
+  font: inherit;
+  font-weight: var(--kx-weight-medium);
+  cursor: default;
+}
+.kx-inspector-tab[aria-selected="true"] {
+  background: var(--kx-bg-raised);
+  color: var(--kx-text);
+  box-shadow: var(--kx-shadow-sm);
+}
+.kx-inspector-tab:focus-visible {
+  outline: var(--kx-focus-width) solid var(--kx-field-focus);
+  outline-offset: var(--kx-focus-offset);
+}
+.kx-inspector-tab-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.kx-inspector-tab-body > * {
+  flex: 1;
+  min-height: 0;
+}

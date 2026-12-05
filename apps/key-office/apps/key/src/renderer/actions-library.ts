@@ -46,6 +46,13 @@ type FillCellId = Id & { property: string };
 type FillSummary = FillRunSummary;
 type FillReview = { accepted: number; rejected: number; changedSince: number; entry: JournalEntry | null };
 export type WorkspaceRecord = Omit<RecordItem, "documentHash"> & { documentHash: string | null; updatedAt: number };
+/** A value an agent thread set: its actor ("agent:<api session id>"), journal entry and time. */
+export type AgentMark = { actor: string; seq: number; at: number };
+/** One thread's live journal entries on a source, newest first. */
+export type AgentChanges = { actor: string; seqs: number[]; at: number };
+/** `fields` keys are the source's (`title`, `creators`, `properties.<name>`). */
+export type SourceAgentProvenance = { fields: Record<string, AgentMark>; tags: Record<string, AgentMark>; changes: AgentChanges[] };
+
 export interface LibraryActionContract {
   "fill.property.apply": [{ hash: string; name: string; value: string | number | boolean; expectedValue: unknown; provenance: unknown }, null];
   "fill.property.copyKnown": [{ hashes: string[]; name: string; input: string }, { filled: number; skipped: number; method: string }];
@@ -195,7 +202,14 @@ export interface LibraryActionContract {
   "note.delete": [Id, null];
   "history.undo": [Empty, HistoryStep];
   "history.redo": [Empty, HistoryStep];
-  "history.list": [{ limit?: number | null }, { undo: JournalEntry | null; redo: JournalEntry | null; entries: JournalEntry[] }];
+  /** `actor`: only the entries that actor made ("agent:<threadId>"). */
+  "history.list": [{ limit?: number | null; actor?: string | null }, { undo: JournalEntry | null; redo: JournalEntry | null; entries: JournalEntry[] }];
+  /** One entry undone out of order; later edits keep theirs. */
+  "history.undoEntry": [{ seq: number }, HistoryStep];
+  /** Every entry an agent thread made, undone newest first; entries with changes outside the library are skipped. */
+  "history.undoActor": [{ actor: string }, { undone: JournalEntry[]; skipped: number[]; state: Record<string, unknown> }];
+  /** Which tags and fields an agent thread set and the person has not touched since (key-store journal.rs). */
+  "library.source.provenance": [Id, SourceAgentProvenance];
   "workspace.uiState.get": [{ key: string }, unknown];
   "workspace.uiState.set": [{ key: string; value: unknown }, boolean];
   "search.index.status": [Empty, LibraryStatus];
@@ -256,6 +270,15 @@ export interface InboxItem {
   subscriptionIds: string[];
   /** Saved by the user from somewhere (not delivered). */
   origin?: { kind: string; label?: string | null; query?: string | null; sourceId?: string | null; url?: string | null; at?: number } | null;
+  /** How it fits the library (computed in the kernel from local data); null when nothing does. */
+  fit?: InboxFit | null;
+}
+/** "Fits your library": score 0..1, the library sources it cites (≤5), people and topics it shares. */
+export interface InboxFit {
+  score: number;
+  cites: { id: string; title: string }[];
+  authors: string[];
+  topics: string[];
 }
 export interface InboxItemPage {
   items: InboxItem[];
@@ -298,7 +321,14 @@ export interface InboxOverview {
   possibleIds: string[];
 }
 /** Which Inbox items: one sender's (a feed or alert), one kind of sender's, or what the user saved. */
-type InboxQuery = { subscriptionId?: string | null; kind?: string | null; savedByYou?: boolean };
+type InboxQuery = {
+  /** A sender's id, or "fits": only what fits the library, from any sender. */
+  subscriptionId?: string | null;
+  kind?: string | null;
+  savedByYou?: boolean;
+  /** newest (default) or best: what fits the library first, by fit score, then newest. */
+  sort?: "newest" | "best" | null;
+};
 /** What an Inbox add did: the items that became sources, and the ones it left and why. */
 export type InboxAdded = { added: { itemId: string; sourceId: string }[]; skipped: { itemId: string; sourceId?: string | null; reason: string }[] };
 export type CanvasSummary = { id: string; title: string; createdAt: number; updatedAt: number };

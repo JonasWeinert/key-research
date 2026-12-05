@@ -58,7 +58,9 @@ pub fn is_loopback(url: &Url) -> bool {
 
 /// Content a feed can come as: RSS, Atom, RDF or plain XML, or the page that links to it
 /// (feed discovery). Some servers send feeds as text/plain.
-const FEED_TYPES: &[&str] = &["application/rss+xml", "application/atom+xml", "application/rdf+xml", "application/xml", "text/xml", "text/html", "application/xhtml+xml", "text/plain", "application/x-rss+xml", "application/feed+json", "application/json"];
+/// Also JSON (Wikidata's SPARQL answers) and the octet stream a GitHub release asset comes as
+/// (the journal feeds list, journal_feeds.rs).
+const FEED_TYPES: &[&str] = &["application/octet-stream", "application/rss+xml", "application/atom+xml", "application/rdf+xml", "application/xml", "text/xml", "text/html", "application/xhtml+xml", "text/plain", "application/x-rss+xml", "application/feed+json", "application/json"];
 
 /// One GET of a feed or a page that may link to one, through the safe client: any public
 /// host over HTTP or HTTPS (many journal feeds are still plain HTTP), following redirects to
@@ -71,7 +73,7 @@ pub fn feed_get(url: &Url, headers: &[(&str, &str)], cancel: &CancellationToken)
         other => SendError::Failed(other.to_string()),
     };
     let host = url.host_str().ok_or_else(|| SendError::Failed("The address has no host".into()))?;
-    let rules = FEED_TYPES.iter().filter_map(|t| ContentTypeRule::exact(*t).ok()).chain(ContentTypeRule::structured_suffix("xml").ok());
+    let rules = FEED_TYPES.iter().filter_map(|t| ContentTypeRule::exact(*t).ok()).chain(ContentTypeRule::structured_suffix("xml").ok()).chain(ContentTypeRule::structured_suffix("json").ok());
     let types = ContentTypePolicy::new(rules, true).map_err(failed)?;
     // One client per feed's hosts, shared by every refresh (connections reused, limits held
     // across refreshes); a busy client queues a request briefly rather than failing it.

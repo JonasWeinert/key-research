@@ -159,10 +159,16 @@
     {
       "name": "history_list",
       "title": "Library edit history",
-      "description": "Read the existing workspace journal; limit defaults to 20.",
+      "description": "Read the existing workspace journal; limit defaults to 20 (at most 200; with actor, 1000: an agent thread's entries are kept 30 days or the latest 1000). With actor (\"agent:<threadId>\"), only the entries that agent thread made. Each entry says its actor (null: the person).",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
+          "actor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "limit": {
             "minimum": 0,
             "type": [
@@ -185,6 +191,261 @@
         "type": "object",
         "properties": {
           "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "history_undoEntry",
+      "title": "Undo one library edit",
+      "description": "Undo one journal entry out of order (by seq); later edits keep theirs.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "seq": {
+            "type": "integer"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "seq"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "properties": {
+              "entry": {
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "state": {
+                "type": "object"
+              }
+            },
+            "required": [
+              "entry",
+              "state"
+            ],
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "history_undoActor",
+      "title": "Undo an agent's library edits",
+      "description": "Undo every journal entry an actor (\"agent:<threadId>\") made that is not undone, newest first. Entries with changes outside the library are skipped and listed.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "actor": {
+            "pattern": "^agent:[A-Za-z0-9_.:-]{1,122}$",
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "actor"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "properties": {
+              "skipped": {
+                "type": "array"
+              },
+              "state": {
+                "type": "object"
+              },
+              "undone": {
+                "type": "array"
+              }
+            },
+            "required": [
+              "undone",
+              "skipped",
+              "state"
+            ],
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "library_source_provenance",
+      "title": "Agent provenance of a source",
+      "description": "Which of a source's tags and fields an agent thread set and the person has not touched since: fields and tags map to {actor, seq, at}; changes lists each actor's live journal entries on the source (seqs newest first, for history.undoEntry).",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "properties": {
+              "changes": {
+                "type": "array"
+              },
+              "fields": {
+                "type": "object"
+              },
+              "tags": {
+                "type": "object"
+              }
+            },
+            "required": [
+              "fields",
+              "tags",
+              "changes"
+            ],
             "type": "object"
           },
           "error": {
@@ -16433,10 +16694,19 @@
     {
       "name": "feeds_opml_export",
       "title": "Export feeds as OPML",
-      "description": "The subscriptions as OPML text, or written to an explicit file path.",
+      "description": "The subscriptions as OPML text, or written to an explicit file path. With ids, only those subscriptions.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "path": {
             "type": [
               "string",
@@ -16859,6 +17129,242 @@
         "type": "object",
         "properties": {
           "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "feeds_journalFeeds_refresh",
+      "title": "Refresh the journal feeds list",
+      "description": "Fetch the journal feeds list (journal-feeds.json, a release asset) now, conditionally, and keep the last good copy if it fails or does not validate. When it changed, journal follows still on OpenAlex look for their feed again in the background.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "properties": {
+              "fetchedAt": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "journals": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "rules": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "updated": {
+                "type": "boolean"
+              },
+              "version": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "updated",
+              "version",
+              "rules",
+              "fetchedAt"
+            ],
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "feeds_journalFeeds_status",
+      "title": "Journal feeds list status",
+      "description": "The journal feeds list kept: its version (date), how many publisher rules and per-journal feeds it has, when it was fetched and last asked for, the last error, and how many journal follows check their own feed.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "feeds_journalFeed_use",
+      "title": "Choose where a journal follow checks",
+      "description": "For a journal follow: \"openalex\" checks OpenAlex from now on and never looks for the journal's feed; \"feed\" looks for the journal's own feed now (publisher rules, then Wikidata) and uses it when it validates. Returns the subscription and whether a feed was found.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "use": {
+            "enum": [
+              "openalex",
+              "feed"
+            ]
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "required": [
+          "id",
+          "use"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "properties": {
+              "found": {
+                "type": "boolean"
+              },
+              "subscription": {
+                "type": [
+                  "object",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "subscription",
+              "found"
+            ],
             "type": "object"
           },
           "error": {
@@ -23564,7 +24070,7 @@
     {
       "name": "library_inbox_items",
       "title": "List Inbox items",
-      "description": "A page of Inbox items, newest first, each with its work, whether it is read, saved, dismissed or in the library, and what delivered it or where the user saved it from. Narrow by view, by a sender (a feed or alert, subscriptionId), by a sender's kind or to what the user saved; keep lists items read while shown so they stay in the unread view.",
+      "description": "A page of Inbox items, newest first, each with its work, whether it is read, saved, dismissed or in the library, and what delivered it or where the user saved it from. Narrow by view, by a sender (a feed or alert, subscriptionId), by a sender's kind or to what the user saved; keep lists items read while shown so they stay in the unread view. Each item has fit {score, cites, authors, topics} (how it fits the library, null when it does not); sort \"best\" puts what fits first, and subscriptionId \"fits\" lists only what fits.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -23594,6 +24100,14 @@
           },
           "savedByYou": {
             "type": "boolean"
+          },
+          "sort": {
+            "description": "newest (default) or best: what fits the library first, by fit score, then newest",
+            "enum": [
+              "newest",
+              "best",
+              null
+            ]
           },
           "subscriptionId": {
             "type": [
@@ -55623,6 +56137,35 @@
                   "recordId"
                 ],
                 "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "section": {
+                    "type": "string",
+                    "enum": [
+                      "view"
+                    ]
+                  },
+                  "view": {
+                    "type": "string",
+                    "pattern": "\\S",
+                    "maxLength": 4096
+                  },
+                  "key": {
+                    "type": "string",
+                    "pattern": "\\S",
+                    "maxLength": 4096
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "section",
+                  "view"
+                ],
+                "additionalProperties": false
               }
             ]
           },
@@ -58947,7 +59490,7 @@
     {
       "name": "ui_pane_setTitle",
       "title": "Set a pane title",
-      "description": "Sets the tab title the named note, source, web page, canvas, entity or review pane shows (its content's own name), cut to 200 characters; blank uses Untitled note, Untitled canvas or Untitled. An optional icon is a site icon from the shared icon store (key-media://icons/<sha256>[-64].png, with an optional #dark or #light); omitting it clears the icon. Hidden and docked panes may be titled.",
+      "description": "Sets the tab title the named note, source, web page, canvas, entity or review pane shows (its content's own name), cut to 200 characters; blank uses Untitled note, Untitled canvas or Untitled. An optional icon is a site icon from the shared icon store (key-media://icons/<sha256>[-64].png, with an optional #dark or #light); omitting it clears the icon. Hidden and docked panes may be titled. A plugin view's tab (section view) may also name what it now shows (key: an agent thread's id), so the tab reopens on it.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -58967,6 +59510,11 @@
           "icon": {
             "type": "string",
             "pattern": "^key-media://icons/[0-9a-f]{64}(-64)?\\.png(#(dark|light))?$"
+          },
+          "key": {
+            "type": "string",
+            "pattern": "\\S",
+            "maxLength": 4096
           }
         },
         "required": [
@@ -73181,6 +73729,10 @@
               "workspaceId",
               "view"
             ]
+          },
+          "instructions": {
+            "type": "string",
+            "maxLength": 20000
           }
         },
         "required": [
@@ -73363,7 +73915,7 @@
     {
       "name": "agent_respond",
       "title": "Answer agent question",
-      "description": "Allow or deny what a thread asks, once or for the rest of the thread, with an optional note.",
+      "description": "Allow or deny what a thread asks: just this time, for the rest of the thread, or always in the workspace, with an optional note and the listed items to keep.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -73378,18 +73930,29 @@
             "type": "string",
             "enum": [
               "allow",
-              "deny"
+              "deny",
+              "allowOnce",
+              "allowThread",
+              "allowWorkspace"
             ]
           },
           "scope": {
             "type": "string",
             "enum": [
               "once",
-              "thread"
+              "thread",
+              "workspace"
             ]
           },
           "note": {
             "type": "string"
+          },
+          "keep": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 1000
           }
         },
         "required": [
@@ -73934,6 +74497,498 @@
         "required": [
           "id",
           "rule"
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "agent_desk",
+      "title": "Read an agent thread's desk state",
+      "description": "What the person decided on the agent window's work pane for a thread: draft changes accepted, evidence rows checked and evidence cells corrected.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "agent_setDesk",
+      "title": "Save an agent thread's desk state",
+      "description": "Save with the thread what the person decided on the work pane; the lists and corrections given replace the saved ones.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "accepted": {
+            "type": "array",
+            "maxItems": 5000,
+            "items": {
+              "type": "string",
+              "maxLength": 2000
+            }
+          },
+          "checked": {
+            "type": "array",
+            "maxItems": 5000,
+            "items": {
+              "type": "string",
+              "maxLength": 2000
+            }
+          },
+          "edits": {
+            "type": "object",
+            "maxProperties": 5000,
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 20000
+            }
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "agent_permissions",
+      "title": "Read agent permissions",
+      "description": "What agents may do in a workspace (Ask, Allow or Never per kind of action), every standing grant across threads and workspaces, and recent decisions.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "agent_setPermission",
+      "title": "Change agent permissions",
+      "description": "Set Ask, Allow or Never for one kind of action in a workspace, or apply a preset.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "library",
+              "notes",
+              "files",
+              "commands",
+              "tools",
+              "permanent"
+            ]
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "ask",
+              "allow",
+              "never"
+            ]
+          },
+          "preset": {
+            "type": "string",
+            "enum": [
+              "careful",
+              "balanced",
+              "trusting"
+            ]
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "agent_neverShare",
+      "title": "Read the agent's never-share list",
+      "description": "Tags and collections whose items agents are never shown: left out of their context and of their library reads, and refused by name.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "agent_setNeverShare",
+      "title": "Change the agent's never-share list",
+      "description": "Replace the tags and collections whose items agents are never shown.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "tags": {
+            "type": "array",
+            "maxItems": 500,
+            "items": {
+              "type": "string"
+            }
+          },
+          "collections": {
+            "type": "array",
+            "maxItems": 500,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ]
+            }
+          }
+        },
+        "required": [
+          "tags",
+          "collections"
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "agent_revokeGrant",
+      "title": "Revoke agent permission",
+      "description": "Withdraw a standing grant (a thread's or a workspace's): the agent asks again and says why.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "grantId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "grantId"
         ]
       },
       "outputSchema": {

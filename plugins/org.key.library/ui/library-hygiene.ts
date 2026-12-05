@@ -15,6 +15,10 @@ export interface JournalEntry {
   count: number;
   createdAt: number;
   ids: string[];
+  /** Undone (and not redone). */
+  undone?: boolean;
+  /** Who made it: null for the person, "agent:<threadId>" for an agent thread. */
+  actor?: string | null;
 }
 export interface Operation {
   affected: number;

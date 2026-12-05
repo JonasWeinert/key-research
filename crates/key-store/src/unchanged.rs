@@ -100,6 +100,14 @@ impl Unchanged {
     }
 }
 
+impl Unchanged {
+    /// Drops a kept answer, so the next call reads it again.
+    pub(crate) fn forget(&self, key: &str) -> Result<()> {
+        self.kept()?.remove(key);
+        Ok(())
+    }
+}
+
 /// Whether every change after `from` up to `to` is still in the log and none is one of `kinds`.
 fn only_other_kinds(db: &Connection, from: i64, to: i64, kinds: &[&str]) -> Result<bool> {
     if from == to {

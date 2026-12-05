@@ -69,11 +69,11 @@ const LIBRARY_FILE_WRITES: &[&str] = &["store_attach_file", "store_full_text_add
 const LIBRARY_WRITES: &[&str] = &[
     "workspace_save_record", "workspace_set_project_membership",
     // The operations journal.
-    "store_undo", "store_redo",
+    "store_undo", "store_redo", "store_undo_entry", "store_undo_actor",
 ];
-const METADATA_WRITES: &[&str] = &["store_undo", "store_redo"];
+const METADATA_WRITES: &[&str] = &["store_undo", "store_redo", "store_undo_entry", "store_undo_actor"];
 /// Backlinks are rewritten by these saves, and titles they show change with renames.
-const LINK_WRITES: &[&str] = &["store_undo", "store_redo", "library_apply_annotations", "library_save_annotations"];
+const LINK_WRITES: &[&str] = &["store_undo", "store_redo", "store_undo_entry", "store_undo_actor", "library_apply_annotations", "library_save_annotations"];
 const ANNOTATION_WRITES: &[&str] = &["library_apply_annotations", "library_save_annotations", "library_import_annotations"];
 
 /// JavaScript truthiness, as the notifications were written.
@@ -184,7 +184,7 @@ pub fn command_notices(command: &str, args: &Value, result: &Value, workspace: &
     let ws = Value::String(workspace.into());
     let w = Some(&ws);
     let mut emit = |channel: &str, payload: Value| out.notices.push(channel_notice(channel, Some(workspace), payload));
-    let undo = command == "store_undo" || command == "store_redo";
+    let undo = matches!(command, "store_undo" | "store_redo" | "store_undo_entry" | "store_undo_actor");
     let is = |list: &[&str]| list.contains(&command);
     // Linked records share their full text with the library: its views follow.
     if is(LIBRARY_FILE_WRITES) {
@@ -221,7 +221,7 @@ pub fn command_notices(command: &str, args: &Value, result: &Value, workspace: &
     }
     // Facts with no renderer channel of their own.
     if undo {
-        out.notices.push(fact_only("history.changed", workspace, json!({"workspaceId": workspace, "direction": if command == "store_undo" { "undo" } else { "redo" }})));
+        out.notices.push(fact_only("history.changed", workspace, json!({"workspaceId": workspace, "direction": if command == "store_redo" { "redo" } else { "undo" }})));
     }
     if command == "store_import_files" {
         out.notices.push(fact_only("library.source.added", workspace, json!({"workspaceId": workspace})));

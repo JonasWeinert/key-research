@@ -29,7 +29,7 @@ mod tag_ops;
 mod unchanged;
 pub mod duplicates;
 pub mod cleanup;
-mod journal;
+pub mod journal;
 mod stamps;
 pub mod refresh;
 mod retractions;
@@ -45,6 +45,7 @@ pub mod media;
 pub mod pdf;
 pub mod html_dom;
 pub mod inbox;
+pub mod inbox_fit;
 pub mod reading;
 pub mod priority;
 pub mod selection;
@@ -126,6 +127,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/023_database_cell_history.sql"),
     include_str!("migrations/024_stemmed_search.sql"),
     include_str!("migrations/025_section_version.sql"),
+    include_str!("migrations/026_journal_actor.sql"),
 ];
 /// A migration's SQL without its `ALTER TABLE t ADD COLUMN c` lines whose column is already
 /// there (SQLite has no `IF NOT EXISTS` for columns): a library whose version was set back

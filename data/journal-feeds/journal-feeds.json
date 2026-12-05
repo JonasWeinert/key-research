@@ -1,0 +1,557 @@
+{
+  "version": 1,
+  "updated": "2026-12-05",
+  "publishers": [
+    {
+      "id": "cell-press",
+      "name": "Cell Press",
+      "match": {
+        "publisher": [
+          "Cell Press"
+        ],
+        "homepage": [
+          "cell.com"
+        ]
+      },
+      "feed": "https://www.cell.com/{code}/inpress.rss",
+      "issn": "any",
+      "code": {
+        "from": "homepage",
+        "pattern": "(?:sciencedirect|cell)\\.com/(?:journal/)?([a-z0-9-]+)"
+      },
+      "identifies": "doi",
+      "verified": "2026-12-05",
+      "example": {
+        "issn": "0092-8674",
+        "feed": "https://www.cell.com/cell/inpress.rss"
+      }
+    },
+    {
+      "id": "elsevier",
+      "name": "Elsevier (ScienceDirect)",
+      "match": {
+        "publisher": [
+          "Elsevier BV",
+          "Elsevier",
+          "Elsevier B.V.",
+          "Elsevier Science",
+          "Pergamon Press",
+          "Academic Press",
+          "Elsevier Masson",
+          "North-Holland"
+        ],
+        "homepage": [
+          "sciencedirect.com",
+          "elsevier.com"
+        ]
+      },
+      "feed": "https://rss.sciencedirect.com/publication/science/{issn_nodash}",
+      "issn": "print",
+      "identifies": "pii",
+      "note": "Items carry no DOI or ISSN; each link has a PII (S + print ISSN without hyphen + ...), e.g. /pii/S0048969726010958, which identifies the journal.",
+      "verified": "2026-12-05",
+      "example": {
+        "issn": "0048-9697",
+        "feed": "https://rss.sciencedirect.com/publication/science/00489697"
+      }
+    },
+    {
+      "id": "nature",
+      "name": "Nature Portfolio (nature.com)",
+      "match": {
+        "publisher": [
+          "Nature Portfolio",
+          "Nature Publishing Group"
+        ],
+        "homepage": [
+          "nature.com"
+        ]
+      },
+      "feed": "https://www.nature.com/{code}.rss",
+      "issn": "any",
+      "code": {
+        "from": "homepage",
+        "pattern": "nature\\.com/([a-z0-9-]+)"
+      },
+      "identifies": "doi",
+      "verified": "2026-12-05",
+      "example": {
+        "issn": "1758-678X",
+        "feed": "https://www.nature.com/nclimate.rss"
+      }
+    },
+    {
+      "id": "springer",
+      "name": "Springer, BMC and SpringerOpen (link.springer.com)",
+      "match": {
+        "publisher": [
+          "Springer Science+Business Media",
+          "Springer Nature",
+          "Springer",
+          "Springer International Publishing",
+          "Springer Berlin Heidelberg",
+          "Springer Nature Switzerland",
+          "BioMed Central",
+          "BMC",
+          "SpringerOpen"
+        ],
+        "homepage": [
+          "springer.com",
+          "springerlink.com",
+          "biomedcentral.com",
+          "springeropen.com"
+        ]
+      },
+      "feed": "https://link.springer.com/search.rss?facet-journal-id={code}",
+      "issn": "any",
+      "code": {
+        "from": "homepage",
+        "pattern": "springer\\.com/(?:journal/)?(\\d{2,6})(?:[/?#]|$)"
+      },
+      "identifies": "doi",
+      "note": "Answers only non-browser User-Agents (browser-like ones get a JavaScript challenge) and redirects once with ?error=cookies_not_supported; follow redirects without cookies.",
+      "verified": "2026-12-05",
+      "example": {
+        "issn": "1471-2458",
+        "feed": "https://link.springer.com/search.rss?facet-journal-id=12889"
+      }
+    },
+    {
+      "id": "wiley",
+      "name": "Wiley",
+      "match": {
+        "publisher": [
+          "Wiley",
+          "John Wiley & Sons",
+          "Wiley-Blackwell",
+          "Blackwell Publishing",
+          "Wiley-VCH"
+        ],
+        "homepage": [
+          "wiley.com"
+        ]
+      },
+      "feed": "https://onlinelibrary.wiley.com/feed/{issn_nodash}/most-recent",
+      "issn": "electronic",
+      "identifies": "doi",
+      "verified": "2026-12-05",
+      "example": {
+        "issn": "1326-5377",
+        "feed": "https://onlinelibrary.wiley.com/feed/13265377/most-recent"
+      }
+    },
+    {
+      "id": "tandf",
+      "name": "Taylor & Francis",
+      "match": {
+        "publisher": [
+          "Taylor & Francis",
+          "Taylor and Francis",
+          "Routledge",
+          "Informa UK Limited",
+          "Psychology Press",
+          "CRC Press"
+        ],
+        "homepage": [
+          "tandfonline.com"
+        ]
+      },
+      "feed": "https://www.tandfonline.com/feed/rss/{code}",
+      "issn": "any",
+      "code": {
+        "from": "homepage",
+        "pattern": "tandfonline\\.com/(?:toc|loi)/([a-z]+\\d*)"
+      },
+      "identifies": "doi",
+      "verified": "2026-12-05",
+      "example": {
+        "issn": "0034-3404",
+        "feed": "https://www.tandfonline.com/feed/rss/cres20"
+      }
+    },
+    {
+      "id": "sage",
+      "name": "SAGE",
+      "match": {
+        "publisher": [
+          "SAGE Publishing",
+          "SAGE Publications",
+          "SAGE"
+        ],
+        "homepage": [
+          "sagepub.com"
+        ]
+      },
+      "feed": "https://journals.sagepub.com/action/showFeed?ui=0&mi=ehikzz&ai=2b4&jc={code}&type=etoc&feed=rss",
+      "issn": "any",
+      "code": {
+        "from": "homepage",
+        "pattern": "sagepub\\.com/home/([a-z0-9]+)"
+      },
+      "identifies": "doi",
+      "verified": "2026-12-05",
+      "example": {
+        "issn": "0022-0574",
+        "feed": "https://journals.sagepub.com/action/showFeed?ui=0&mi=ehikzz&ai=2b4&jc=jex&type=etoc&feed=rss"
+      }
+    },
+    {
+      "id": "plos",
+      "name": "PLOS (journals.plos.org)",
+      "match": {
+        "publisher": [
+          "Public Library of Science",
+          "PLOS"
+        ],
+        "homepage": [
+          "journals.plos.org"
+        ]
+      },
+      "feed": "https://journals.plos.org/{code}/feed/atom",
+      "issn": "any",
+      "code": {
+        "from": "homepage",
+        "pattern": "journals\\.plos\\.org/([a-z]+)"
+      },
+      "identifies": "doi",
+      "verified": "2026-12-05",
+      "example": {
+        "issn": "2767-3200",
+        "feed": "https://journals.plos.org/climate/feed/atom"
+      }
+    },
+    {
+      "id": "plos-legacy",
+      "name": "PLOS (legacy plos*.org homepages)",
+      "match": {
+        "publisher": [
+          "Public Library of Science",
+          "PLOS"
+        ],
+        "homepage": [
+          "plosone.org",
+          "plosbiology.org",
+          "plosmedicine.org",
+          "plosgenetics.org",
+          "plospathogens.org",
+          "plosntds.org",
+          "ploscompbiol.org"
+        ]
+      },
+      "feed": "https://journals.plos.org/{code}/feed/atom",
+      "issn": "any",
+      "code": {
+        "from": "homepage",
+        "pattern": "//(?:www\\.)?(plos[a-z]+)\\.org"
+      },
+      "identifies": "doi",
+      "verified": "2026-12-05",
+      "example": {
+        "issn": "1932-6203",
+        "feed": "https://journals.plos.org/plosone/feed/atom"
+      }
+    },
+    {
+      "id": "frontiers",
+      "name": "Frontiers",
+      "match": {
+        "publisher": [
+          "Frontiers Media",
+          "Frontiers Media SA",
+          "Frontiers"
+        ],
+        "homepage": [
+          "frontiersin.org"
+        ]
+      },
+      "feed": "https://www.frontiersin.org/journals/{code}/rss",
+      "issn": "any",
+      "code": {
+        "from": "homepage",
+        "pattern": "frontiersin\\.org/(?:journals?/)?([a-z0-9-]+)"
+      },
+      "identifies": "doi",
+      "verified": "2026-12-05",
+      "example": {
+        "issn": "1664-1078",
+        "feed": "https://www.frontiersin.org/journals/psychology/rss"
+      }
+    },
+    {
+      "id": "bmj",
+      "name": "BMJ journals",
+      "match": {
+        "publisher": [
+          "BMJ",
+          "BMJ Publishing Group",
+          "BMJ Group"
+        ],
+        "homepage": [
+          "bmj.com",
+          "bmjjournals.com"
+        ]
+      },
+      "feed": "https://{code}.bmj.com/rss/current.xml",
+      "issn": "any",
+      "code": {
+        "from": "homepage",
+        "pattern": "//([A-VX-Za-vx-z][A-Za-z]*|[Ww][A-VX-Za-vx-z][A-Za-z]*|[Ww]{2}[A-VX-Za-vx-z][A-Za-z]*|[Ww]{4,}[A-Za-z]*)\\.bmj(?:journals)?\\.com"
+      },
+      "identifies": "doi",
+      "verified": "2026-12-05",
+      "example": {
+        "issn": "2044-6055",
+        "feed": "https://bmjopen.bmj.com/rss/current.xml"
+      }
+    },
+    {
+      "id": "iop",
+      "name": "IOP Publishing",
+      "match": {
+        "publisher": [
+          "IOP Publishing",
+          "Institute of Physics Publishing",
+          "IOP Publishing Ltd"
+        ],
+        "homepage": [
+          "iop.org",
+          "iopscience.org"
+        ]
+      },
+      "feed": "https://iopscience.iop.org/journal/rss/{issn}",
+      "issn": "any",
+      "identifies": "doi",
+      "verified": "2026-12-05",
+      "example": {
+        "issn": "1748-9326",
+        "feed": "https://iopscience.iop.org/journal/rss/1748-9326"
+      }
+    },
+    {
+      "id": "aps",
+      "name": "American Physical Society",
+      "match": {
+        "publisher": [
+          "American Physical Society"
+        ],
+        "homepage": [
+          "aps.org"
+        ]
+      },
+      "feed": "https://feeds.aps.org/rss/recent/{code}.xml",
+      "issn": "any",
+      "code": {
+        "from": "homepage",
+        "pattern": "journals\\.aps\\.org/([a-z]+)"
+      },
+      "identifies": "doi",
+      "verified": "2026-12-05",
+      "example": {
+        "issn": "0031-9007",
+        "feed": "https://feeds.aps.org/rss/recent/prl.xml"
+      }
+    },
+    {
+      "id": "aaas",
+      "name": "Science / AAAS",
+      "match": {
+        "publisher": [
+          "American Association for the Advancement of Science"
+        ],
+        "homepage": [
+          "science.org"
+        ]
+      },
+      "feed": "https://www.science.org/action/showFeed?type=etoc&feed=rss&jc={code}",
+      "issn": "any",
+      "code": {
+        "from": "homepage",
+        "pattern": "science\\.org/journal/([a-z]+)"
+      },
+      "identifies": "doi",
+      "verified": "2026-12-05",
+      "example": {
+        "issn": "2375-2548",
+        "feed": "https://www.science.org/action/showFeed?type=etoc&feed=rss&jc=sciadv"
+      }
+    },
+    {
+      "id": "jmir",
+      "name": "JMIR Publications",
+      "match": {
+        "publisher": [
+          "JMIR Publications",
+          "JMIR Publications Inc."
+        ],
+        "homepage": [
+          "jmir.org"
+        ]
+      },
+      "feed": "https://{code}.jmir.org/feed/atom",
+      "issn": "any",
+      "code": {
+        "from": "homepage",
+        "pattern": "//([a-z0-9-]+)\\.jmir\\.org"
+      },
+      "identifies": "link",
+      "note": "Items carry no DOI; the link https://<code>.jmir.org/<year>/<issue>/e<NNNNN> maps to DOI 10.2196/<NNNNN>.",
+      "verified": "2026-12-05",
+      "example": {
+        "issn": "2291-5222",
+        "feed": "https://mhealth.jmir.org/feed/atom"
+      }
+    },
+    {
+      "id": "ieee",
+      "name": "IEEE Xplore",
+      "match": {
+        "publisher": [
+          "Institute of Electrical and Electronics Engineers",
+          "IEEE"
+        ],
+        "homepage": [
+          "ieeexplore.ieee.org"
+        ]
+      },
+      "feed": "https://ieeexplore.ieee.org/rss/TOC{code}.XML",
+      "issn": "any",
+      "code": {
+        "from": "homepage",
+        "pattern": "punumber=(\\d+)"
+      },
+      "identifies": "title",
+      "note": "Items carry no DOI and no ISSN (links are ieeexplore.ieee.org/document/<arnumber>); only the channel title names the journal, so DOI-based validation cannot accept these feeds.",
+      "verified": "2026-12-05",
+      "example": {
+        "issn": "0018-9294",
+        "feed": "https://ieeexplore.ieee.org/rss/TOC10.XML"
+      }
+    },
+    {
+      "id": "ojs",
+      "name": "Open Journal Systems (generic)",
+      "match": {
+        "publisher": [],
+        "homepage": [
+          "/index.php/"
+        ]
+      },
+      "feed": "{code}/gateway/plugin/WebFeedGatewayPlugin/atom",
+      "issn": "any",
+      "code": {
+        "from": "homepage",
+        "pattern": "^(https?://[^?#]*?/index\\.php/[^/?#]+)"
+      },
+      "identifies": "issn",
+      "note": "Works where the journal has the Web Feed plugin enabled. Items usually carry no DOI; some feeds include the ISSN.",
+      "verified": "2026-12-05",
+      "example": {
+        "issn": "1918-3003",
+        "feed": "https://jocmr.elmerjournals.com/index.php/jocmr/gateway/plugin/WebFeedGatewayPlugin/atom"
+      }
+    }
+  ],
+  "journals": {
+    "0027-8424": "https://www.pnas.org/action/showFeed?type=etoc&feed=rss&jc=pnas",
+    "0028-4793": "https://www.nejm.org/action/showFeed?jc=nejm&type=etoc&feed=rss",
+    "0034-6861": "https://feeds.aps.org/rss/recent/rmp.xml",
+    "0036-8075": "https://www.science.org/action/showFeed?type=etoc&feed=rss&jc=science",
+    "0098-7484": "https://jamanetwork.com/rss/site_3/67.xml",
+    "0140-6736": "https://www.thelancet.com/rssfeed/lancet_current.xml",
+    "0960-9822": "https://www.cell.com/current-biology/inpress.rss",
+    "0992-7689": "https://angeo.copernicus.org/articles/xml/rss2_0.xml",
+    "1027-5606": "https://hess.copernicus.org/articles/xml/rss2_0.xml",
+    "1091-6490": "https://www.pnas.org/action/showFeed?type=etoc&feed=rss&jc=pnas",
+    "1095-9203": "https://www.science.org/action/showFeed?type=etoc&feed=rss&jc=science",
+    "1097-2765": "https://www.cell.com/molecular-cell/inpress.rss",
+    "1097-4164": "https://www.cell.com/molecular-cell/inpress.rss",
+    "1432-0576": "https://angeo.copernicus.org/articles/xml/rss2_0.xml",
+    "1470-2045": "https://www.thelancet.com/rssfeed/lanonc_current.xml",
+    "1473-3099": "https://www.thelancet.com/rssfeed/laninf_current.xml",
+    "1474-4422": "https://www.thelancet.com/rssfeed/laneur_current.xml",
+    "1474-4457": "https://www.thelancet.com/rssfeed/laninf_current.xml",
+    "1474-4465": "https://www.thelancet.com/rssfeed/laneur_current.xml",
+    "1474-547X": "https://www.thelancet.com/rssfeed/lancet_current.xml",
+    "1474-5488": "https://www.thelancet.com/rssfeed/lanonc_current.xml",
+    "1533-4406": "https://www.nejm.org/action/showFeed?jc=nejm&type=etoc&feed=rss",
+    "1538-3598": "https://jamanetwork.com/rss/site_3/67.xml",
+    "1539-0756": "https://feeds.aps.org/rss/recent/rmp.xml",
+    "1561-8633": "https://nhess.copernicus.org/articles/xml/rss2_0.xml",
+    "1607-7938": "https://hess.copernicus.org/articles/xml/rss2_0.xml",
+    "1680-7316": "https://acp.copernicus.org/articles/xml/rss2_0.xml",
+    "1680-7324": "https://acp.copernicus.org/articles/xml/rss2_0.xml",
+    "1684-9981": "https://nhess.copernicus.org/articles/xml/rss2_0.xml",
+    "1726-4170": "https://bg.copernicus.org/articles/xml/rss2_0.xml",
+    "1726-4189": "https://bg.copernicus.org/articles/xml/rss2_0.xml",
+    "1812-0784": "https://os.copernicus.org/articles/xml/rss2_0.xml",
+    "1812-0792": "https://os.copernicus.org/articles/xml/rss2_0.xml",
+    "1814-9324": "https://cp.copernicus.org/articles/xml/rss2_0.xml",
+    "1814-9332": "https://cp.copernicus.org/articles/xml/rss2_0.xml",
+    "1866-3508": "https://essd.copernicus.org/articles/xml/rss2_0.xml",
+    "1866-3516": "https://essd.copernicus.org/articles/xml/rss2_0.xml",
+    "1867-1381": "https://amt.copernicus.org/articles/xml/rss2_0.xml",
+    "1867-8548": "https://amt.copernicus.org/articles/xml/rss2_0.xml",
+    "1869-9510": "https://se.copernicus.org/articles/xml/rss2_0.xml",
+    "1869-9529": "https://se.copernicus.org/articles/xml/rss2_0.xml",
+    "1879-0445": "https://www.cell.com/current-biology/inpress.rss",
+    "1937-9145": "https://www.science.org/action/showFeed?type=etoc&feed=rss&jc=signaling",
+    "1945-0877": "https://www.science.org/action/showFeed?type=etoc&feed=rss&jc=signaling",
+    "1946-6234": "https://www.science.org/action/showFeed?type=etoc&feed=rss&jc=stm",
+    "1946-6242": "https://www.science.org/action/showFeed?type=etoc&feed=rss&jc=stm",
+    "1991-959X": "https://gmd.copernicus.org/articles/xml/rss2_0.xml",
+    "1991-9603": "https://gmd.copernicus.org/articles/xml/rss2_0.xml",
+    "1994-0416": "https://tc.copernicus.org/articles/xml/rss2_0.xml",
+    "1994-0424": "https://tc.copernicus.org/articles/xml/rss2_0.xml",
+    "2050-084X": "https://elifesciences.org/rss/recent.xml",
+    "2160-3308": "https://feeds.aps.org/rss/recent/prx.xml",
+    "2190-4979": "https://esd.copernicus.org/articles/xml/rss2_0.xml",
+    "2190-4987": "https://esd.copernicus.org/articles/xml/rss2_0.xml",
+    "2213-2600": "https://www.thelancet.com/rssfeed/lanres_current.xml",
+    "2213-2619": "https://www.thelancet.com/rssfeed/lanres_current.xml",
+    "2213-8587": "https://www.thelancet.com/rssfeed/landia_current.xml",
+    "2213-8595": "https://www.thelancet.com/rssfeed/landia_current.xml",
+    "2214-109X": "https://www.thelancet.com/rssfeed/langlo_current.xml",
+    "2215-0366": "https://www.thelancet.com/rssfeed/lanpsy_current.xml",
+    "2215-0374": "https://www.thelancet.com/rssfeed/lanpsy_current.xml",
+    "2352-3018": "https://www.thelancet.com/rssfeed/lanhiv_current.xml",
+    "2352-3026": "https://www.thelancet.com/rssfeed/lanhae_current.xml",
+    "2352-3964": "https://www.thelancet.com/rssfeed/ebiom_current.xml",
+    "2352-4642": "https://www.thelancet.com/rssfeed/lanchi_current.xml",
+    "2352-4650": "https://www.thelancet.com/rssfeed/lanchi_current.xml",
+    "2375-2548": "https://www.science.org/action/showFeed?type=etoc&feed=rss&jc=sciadv",
+    "2405-4704": "https://www.thelancet.com/rssfeed/lanhiv_current.xml",
+    "2451-9294": "https://www.cell.com/chem/inpress.rss",
+    "2451-9308": "https://www.cell.com/chem/inpress.rss",
+    "2451-9960": "https://www.thelancet.com/rssfeed/lanhae_current.xml",
+    "2468-1156": "https://www.thelancet.com/rssfeed/langas_current.xml",
+    "2468-1253": "https://www.thelancet.com/rssfeed/langas_current.xml",
+    "2468-2667": "https://www.thelancet.com/rssfeed/lanpub_current.xml",
+    "2469-9950": "https://feeds.aps.org/rss/recent/prb.xml",
+    "2469-9969": "https://feeds.aps.org/rss/recent/prb.xml",
+    "2469-9985": "https://feeds.aps.org/rss/recent/prc.xml",
+    "2469-9993": "https://feeds.aps.org/rss/recent/prc.xml",
+    "2470-0010": "https://feeds.aps.org/rss/recent/prd.xml",
+    "2470-0029": "https://feeds.aps.org/rss/recent/prd.xml",
+    "2470-0045": "https://feeds.aps.org/rss/recent/pre.xml",
+    "2470-0053": "https://feeds.aps.org/rss/recent/pre.xml",
+    "2470-9468": "https://www.science.org/action/showFeed?type=etoc&feed=rss&jc=sciimmunol",
+    "2470-9476": "https://www.science.org/action/showFeed?type=etoc&feed=rss&jc=scirobotics",
+    "2542-4351": "https://www.cell.com/joule/inpress.rss",
+    "2542-4785": "https://www.cell.com/joule/inpress.rss",
+    "2542-5196": "https://www.thelancet.com/rssfeed/lanplh_current.xml",
+    "2572-116X": "https://www.thelancet.com/rssfeed/langlo_current.xml",
+    "2574-3805": "https://jamanetwork.com/rss/site_214/187.xml",
+    "2589-5370": "https://www.thelancet.com/rssfeed/eclinm_current.xml",
+    "2589-7500": "https://www.thelancet.com/rssfeed/landig_current.xml",
+    "2628-3719": "https://gchron.copernicus.org/articles/xml/rss2_0.xml",
+    "2665-9913": "https://www.thelancet.com/rssfeed/lanrhe_current.xml",
+    "2666-6065": "https://www.thelancet.com/rssfeed/lanwpc_current.xml",
+    "2666-7568": "https://www.thelancet.com/rssfeed/lanhl_current.xml",
+    "2666-7762": "https://www.thelancet.com/rssfeed/lanepe_current.xml",
+    "2667-193X": "https://www.thelancet.com/rssfeed/lanam_current.xml",
+    "2698-4016": "https://wcd.copernicus.org/articles/xml/rss2_0.xml",
+    "2766-5526": "https://www.nejm.org/action/showFeed?jc=evid&type=etoc&feed=rss",
+    "2772-3682": "https://www.thelancet.com/rssfeed/lansea_current.xml",
+    "2836-9386": "https://www.nejm.org/action/showFeed?jc=ai&type=etoc&feed=rss"
+  }
+}

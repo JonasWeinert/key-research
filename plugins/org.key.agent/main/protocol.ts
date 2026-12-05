@@ -19,6 +19,11 @@ export type AgentSession = {
   id: string; title: string; grant: AgentGrant; context: AgentContext; contextRevision: number;
   contextHistory: { revision: number; context: AgentContext }[];
 };
+/** The person's answer to a question: this call, every like call in the thread, every like
+ *  call in the workspace (written to Settings), or no. key-agent-core's own one-shot approval
+ *  (`approvals.resolve`) takes "allowOnce" for every allow: the wider scopes live in main
+ *  (permissions.ts) and answer later questions before they reach the card. */
+export type AgentDecision = "allowOnce" | "allowThread" | "allowWorkspace" | "deny";
 export type AgentApprovalStatus = "pending" | "allowed" | "denied" | "consumed" | "revoked";
 export type AgentApprovalCall = {
   sessionId: string; approvalId: string; contextRevision: number;
@@ -47,7 +52,7 @@ export interface AgentArgs {
   "catalogue.set": { discovery: AgentDiscovery };
   "tools.list": { sessionId: string };
   "approvals.request": AgentApprovalCall;
-  "approvals.resolve": { sessionId: string; approvalId: string; contextRevision: number; decision: "allowOnce" | "deny" };
+  "approvals.resolve": { sessionId: string; approvalId: string; contextRevision: number; decision: Extract<AgentDecision, "allowOnce" | "deny"> };
   "approvals.consume": AgentApprovalCall;
   "transcript.append": { sessionId: string; entries: AgentTranscriptEntry[] };
   "transcript.read": { sessionId: string };

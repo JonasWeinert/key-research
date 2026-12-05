@@ -6,6 +6,7 @@ import { bridge } from "../../../apps/key-office/apps/key/src/renderer/library-a
 import type { Collection } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 import type { ActionTransportOptions } from "../../../apps/key-office/apps/key/src/shared/actions";
 import type { FeedKind, Subscription } from "./feeds-ui";
+import type { JournalFeedsRefresh, JournalFeedsStatus } from "./api";
 
 export interface Retention {
   unreadDays: number;
@@ -27,10 +28,13 @@ export interface FeedsActionContract {
   "feeds.fromLibrary": [Empty, unknown];
   "feeds.preview": [{ kind: FeedKind; config: Config }, unknown];
   "feeds.arxivCategories": [Empty, { code: string; name: string; url: string }[]];
-  "feeds.opml.export": [{ path: string | null }, { count: number; path?: string; text?: string }];
+  "feeds.opml.export": [{ path: string | null; ids?: string[] | null }, { count: number; path?: string; text?: string }];
   "feeds.opml.import": [{ path?: string | null; text?: string | null }, { added: number; existing: number }];
   "feeds.retention.get": [Empty, Retention];
   "feeds.retention.set": [{ set: Retention }, Retention];
+  "feeds.journalFeeds.refresh": [Empty, JournalFeedsRefresh];
+  "feeds.journalFeeds.status": [Empty, JournalFeedsStatus];
+  "feeds.journalFeed.use": [{ id: string; use: "openalex" | "feed" }, { subscription: Subscription | null; found: boolean }];
 }
 
 type Params<K extends keyof FeedsActionContract> = { workspaceId: string } & (FeedsActionContract[K][0] extends Empty ? object : FeedsActionContract[K][0]);

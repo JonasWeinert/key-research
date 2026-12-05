@@ -100,7 +100,7 @@
     {
       "name": "history.list",
       "title": "Library edit history",
-      "description": "Read the existing workspace journal; limit defaults to 20.",
+      "description": "Read the existing workspace journal; limit defaults to 20 (at most 200; with actor, 1000: an agent thread's entries are kept 30 days or the latest 1000). With actor (\"agent:<threadId>\"), only the entries that agent thread made. Each entry says its actor (null: the person).",
       "kinds": [
         "library"
       ],
@@ -108,6 +108,12 @@
       "params": {
         "additionalProperties": false,
         "properties": {
+          "actor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "limit": {
             "minimum": 0,
             "type": [
@@ -130,6 +136,165 @@
         "type": "object"
       },
       "result": {
+        "type": "object"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "history.undoEntry",
+      "title": "Undo one library edit",
+      "description": "Undo one journal entry out of order (by seq); later edits keep theirs.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "seq": {
+            "type": "integer"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "seq"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "entry": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "state": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "entry",
+          "state"
+        ],
+        "type": "object"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "history.undoActor",
+      "title": "Undo an agent's library edits",
+      "description": "Undo every journal entry an actor (\"agent:<threadId>\") made that is not undone, newest first. Entries with changes outside the library are skipped and listed.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "actor": {
+            "pattern": "^agent:[A-Za-z0-9_.:-]{1,122}$",
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "actor"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "skipped": {
+            "type": "array"
+          },
+          "state": {
+            "type": "object"
+          },
+          "undone": {
+            "type": "array"
+          }
+        },
+        "required": [
+          "undone",
+          "skipped",
+          "state"
+        ],
+        "type": "object"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "library.source.provenance",
+      "title": "Agent provenance of a source",
+      "description": "Which of a source's tags and fields an agent thread set and the person has not touched since: fields and tags map to {actor, seq, at}; changes lists each actor's live journal entries on the source (seqs newest first, for history.undoEntry).",
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "changes": {
+            "type": "array"
+          },
+          "fields": {
+            "type": "object"
+          },
+          "tags": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "fields",
+          "tags",
+          "changes"
+        ],
         "type": "object"
       },
       "contexts": [

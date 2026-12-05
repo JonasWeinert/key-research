@@ -11,6 +11,8 @@ import type { FeedsFollow, FeedsInbox } from "./api";
 import { FeedsManager, FeedsSheet } from "./FeedsManager";
 import { FEED_KIND_ICON, FollowButton, KIND_LABEL, follow, inboxStatusItem, openInbox, useFeedCounts, whyHere } from "./feeds-ui";
 import { feedsAction } from "./actions";
+import { FollowHeader } from "./follow-header";
+import { FollowField } from "./follow-field";
 import "./feeds.css";
 
 const OWNER = "org.key.feeds";
@@ -39,4 +41,6 @@ provideSeam<FeedsInbox>(OWNER, "org.key.feeds.inbox", {
   subscriptions: (workspaceId) => feedsAction("feeds.subscription.list", { workspaceId }),
   checkNow: (workspaceId, id) => feedsAction("feeds.refresh", { workspaceId, id }),
   ManageSheet: FeedsSheet,
+  FollowHeader,
+  FollowField,
 });

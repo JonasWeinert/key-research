@@ -27,7 +27,10 @@ export interface AgentCore {
 }
 
 /** Shows the approval in Key's UI and resolves with the user's choice. */
-export type AgentApprovalPrompt = (approval: AgentApproval, signal?: AbortSignal) => Promise<"allowOnce" | "deny">;
+export type AgentApprovalPrompt = (approval: AgentApproval, signal?: AbortSignal) => Promise<"allowOnce" | "deny" | AgentNarrowed>;
+/** Allowed for fewer items than asked: the call runs with `input`, and the agent is told
+ *  which were left out. */
+export type AgentNarrowed = { decision: "allowOnce"; input: Record<string, unknown>; skipped: string[] };
 
 /** The discovery fields key-agent-core reads; B2 may add others. */
 const coreSpec = ({ name, title, description, kinds, mutates, destructive, params, result, contexts, target }: AgentActionSpec): AgentActionSpec =>
@@ -85,7 +88,7 @@ export class AgentToolGate implements AgentCatalogueSource {
     }
     if (!spec.mutates) return this.source.run(clientId, workspaceId, name, input, signal);
 
-    const call = {
+    let call = {
       sessionId,
       approvalId: randomUUID(),
       contextRevision: session.contextRevision,
@@ -93,11 +96,22 @@ export class AgentToolGate implements AgentCatalogueSource {
       arguments: input as Record<string, unknown>,
     };
     const approval = await this.core.invoke("approvals.request", call);
-    let decision: "allowOnce" | "deny";
+    let answer: "allowOnce" | "deny" | AgentNarrowed;
     try {
-      decision = await this.prompt(approval, signal);
+      answer = await this.prompt(approval, signal);
     } catch {
-      decision = "deny";
+      answer = "deny";
+    }
+    let decision: "allowOnce" | "deny" = typeof answer === "string" ? answer : "allowOnce";
+    let skipped: string[] = [];
+    if (typeof answer === "object") {
+      // The person unticked some items: the core approves the narrower call instead (its
+      // one-shot approval checks the exact arguments).
+      await this.core.invoke("approvals.resolve", { sessionId, approvalId: call.approvalId, contextRevision: call.contextRevision, decision: "deny" }).catch(() => undefined);
+      call = { ...call, approvalId: randomUUID(), arguments: answer.input };
+      input = answer.input;
+      skipped = answer.skipped;
+      decision = await this.core.invoke("approvals.request", call).then(() => "allowOnce" as const, () => "deny" as const);
     }
     // The core refuses a decision for a revision the context has since moved past.
     const resolved = await this.core
@@ -115,7 +129,11 @@ export class AgentToolGate implements AgentCatalogueSource {
     const key = callKey(name, input);
     this.approved.add(key);
     try {
-      return await this.source.run(clientId, workspaceId, name, input, signal);
+      const reply = await this.source.run(clientId, workspaceId, name, input, signal);
+      if (!skipped.length || !reply.ok) return reply;
+      const note = `The person left these out, so they were not changed: ${skipped.join(", ")}`;
+      const result = reply.result && typeof reply.result === "object" && !Array.isArray(reply.result) ? { ...(reply.result as Record<string, unknown>), keyNote: note } : { result: reply.result, keyNote: note };
+      return { ok: true, result };
     } finally {
       this.approved.delete(key);
     }

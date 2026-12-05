@@ -99,7 +99,7 @@ mod tests {
         assert_eq!(out["added"], 3);
         let q = Recorded::query(&urls.lock().unwrap()[0]);
         assert_eq!((q["filter"].as_str(), q["sort"].as_str(), q["per-page"].as_str()), ("author.id:A5001", "publication_date:desc", "25"));
-        assert!(q["select"].ends_with(",publication_date"));
+        assert!(q["select"].split(",").any(|f| f == "publication_date"));
         assert!(q.contains_key("mailto"), "the polite pool");
         // A second check asks only for recent works; the same works are not repeated.
         let id = out["subscription"]["id"].clone();
@@ -147,6 +147,11 @@ mod tests {
         call(&feeds, "feeds_subscribe", json!({ "kind": "rss", "config": { "url": "https://journal.example.org/rss.xml" } }));
         feeds.store().save_feed_subscription(&SubscriptionInput { kind: "author".into(), title: Some("Ada".into()), config: json!({ "orcid": "0000-0001" }).as_object().cloned(), ..Default::default() }).unwrap();
         let text = call(&feeds, "feeds_opml_export", json!({}))["text"].as_str().unwrap().to_string();
+        // One follow's OPML: only it.
+        let ada = feeds.store().feed_subscriptions().unwrap().into_iter().find(|s| s.kind == "author").unwrap();
+        let one = call(&feeds, "feeds_opml_export", json!({ "ids": [ada.id] }));
+        assert_eq!(one["count"], 1);
+        assert!(one["text"].as_str().unwrap().contains("Ada") && !one["text"].as_str().unwrap().contains("journal.example.org"));
         for s in feeds.store().feed_subscriptions().unwrap() {
             call(&feeds, "feeds_unsubscribe", json!({ "id": s.id }));
         }

@@ -1762,6 +1762,30 @@ impl Host {
                 result
             });
         }
+        // One entry out of order, or every entry an agent thread made (key-store journal.rs).
+        if command == "store_undo_entry" || command == "store_undo_actor" {
+            return tokio::task::block_in_place(|| {
+                let result = (|| {
+                    let store = &self.library.store;
+                    let out = if command == "store_undo_entry" {
+                        let entry = store.undo_entry(arg::<i64>(args, "seq")?)?;
+                        serde_json::json!({ "entry": entry, "state": store.journal_state(1)? })
+                    } else {
+                        let actor: String = arg(args, "actor")?;
+                        if !key_store::journal::valid_actor(&actor) {
+                            return Err("actor must be agent:<id>".to_string());
+                        }
+                        let (undone, skipped) = store.undo_actor(&actor)?;
+                        serde_json::json!({ "undone": undone, "skipped": skipped, "state": store.journal_state(1)? })
+                    };
+                    self.library.indexer.wake();
+                    self.library.recount_duplicates();
+                    json_output(out)
+                })();
+                databases::journal_stepped(&self.plugins);
+                result
+            });
+        }
         if let Some(result) = self.library_dispatch(command, args).await {
             return result;
         }

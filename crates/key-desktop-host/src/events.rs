@@ -55,7 +55,7 @@ pub fn release_waiters() {
 // this list when they cannot change data used by database views.
 // Packages' commands say so in their manifests (`scheduling.commands`, `keepsGeneration`).
 const HOST_READS: &[&str] = &[
-    "store_suggest", "store_parse_query", "store_filter_fields", "store_links", "store_link_targets", "store_journal", "store_page_chunk", "workspace_records", "workspace_record",
+    "store_suggest", "store_parse_query", "store_filter_fields", "store_links", "store_link_targets", "store_journal", "store_agent_provenance", "store_page_chunk", "workspace_records", "workspace_record",
     "library_source_info", "library_source_range", "host_priority_table", "store_ui_get", "host_can_suspend", "processing_interaction", "web_search_cancel", "library_prioritize",
 ];
 

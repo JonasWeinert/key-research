@@ -49,7 +49,17 @@
         "id": "agent",
         "title": "Agent",
         "icon": "sparkle",
-        "location": "agentSidebar",
+        "location": "inspector",
+        "ui": {
+          "kind": "native",
+          "component": "AgentSidebar"
+        }
+      },
+      {
+        "id": "agent.bottom",
+        "title": "Agent",
+        "icon": "sparkle",
+        "location": "drawer",
         "ui": {
           "kind": "native",
           "component": "AgentSidebar"
@@ -67,10 +77,22 @@
         }
       }
     ],
+    "keybindings": [
+      {
+        "action": "agent.panel.toggle",
+        "mac": "cmd+j",
+        "other": "ctrl+j"
+      },
+      {
+        "action": "agent.thread.newTab",
+        "mac": "cmd+shift+j",
+        "other": "ctrl+shift+j"
+      }
+    ],
     "settings": [
       {
-        "id": "app.agent",
-        "title": "Agent",
+        "id": "app.ai.agent",
+        "title": "AI & agents › Agents",
         "icon": "sparkle",
         "schema": {
           "type": "object"
@@ -207,6 +229,10 @@
                 "workspaceId",
                 "view"
               ]
+            },
+            "instructions": {
+              "type": "string",
+              "maxLength": 20000
             }
           },
           "required": [
@@ -272,7 +298,7 @@
       {
         "name": "agent.respond",
         "title": "Answer agent question",
-        "description": "Allow or deny what a thread asks, once or for the rest of the thread, with an optional note.",
+        "description": "Allow or deny what a thread asks: just this time, for the rest of the thread, or always in the workspace, with an optional note and the listed items to keep.",
         "mutates": true,
         "personOnly": true,
         "target": "main",
@@ -291,18 +317,29 @@
               "type": "string",
               "enum": [
                 "allow",
-                "deny"
+                "deny",
+                "allowOnce",
+                "allowThread",
+                "allowWorkspace"
               ]
             },
             "scope": {
               "type": "string",
               "enum": [
                 "once",
-                "thread"
+                "thread",
+                "workspace"
               ]
             },
             "note": {
               "type": "string"
+            },
+            "keep": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 1000
             }
           },
           "required": [
@@ -556,6 +593,241 @@
         }
       },
       {
+        "name": "agent.desk",
+        "title": "Read an agent thread's desk state",
+        "description": "What the person decided on the agent window's work pane for a thread: draft changes accepted, evidence rows checked and evidence cells corrected.",
+        "mutates": false,
+        "personOnly": true,
+        "target": "main",
+        "scope": "app",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id"
+          ]
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "agent.setDesk",
+        "title": "Save an agent thread's desk state",
+        "description": "Save with the thread what the person decided on the work pane; the lists and corrections given replace the saved ones.",
+        "mutates": true,
+        "personOnly": true,
+        "target": "main",
+        "scope": "app",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "accepted": {
+              "type": "array",
+              "maxItems": 5000,
+              "items": {
+                "type": "string",
+                "maxLength": 2000
+              }
+            },
+            "checked": {
+              "type": "array",
+              "maxItems": 5000,
+              "items": {
+                "type": "string",
+                "maxLength": 2000
+              }
+            },
+            "edits": {
+              "type": "object",
+              "maxProperties": 5000,
+              "additionalProperties": {
+                "type": "string",
+                "maxLength": 20000
+              }
+            }
+          },
+          "required": [
+            "id"
+          ]
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "agent.permissions",
+        "title": "Read agent permissions",
+        "description": "What agents may do in a workspace (Ask, Allow or Never per kind of action), every standing grant across threads and workspaces, and recent decisions.",
+        "mutates": false,
+        "personOnly": true,
+        "target": "main",
+        "scope": "app",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            }
+          },
+          "required": []
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "agent.setPermission",
+        "title": "Change agent permissions",
+        "description": "Set Ask, Allow or Never for one kind of action in a workspace, or apply a preset.",
+        "mutates": true,
+        "personOnly": true,
+        "target": "main",
+        "scope": "app",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "library",
+                "notes",
+                "files",
+                "commands",
+                "tools",
+                "permanent"
+              ]
+            },
+            "level": {
+              "type": "string",
+              "enum": [
+                "ask",
+                "allow",
+                "never"
+              ]
+            },
+            "preset": {
+              "type": "string",
+              "enum": [
+                "careful",
+                "balanced",
+                "trusting"
+              ]
+            }
+          },
+          "required": [
+            "workspaceId"
+          ]
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "agent.neverShare",
+        "title": "Read the agent's never-share list",
+        "description": "Tags and collections whose items agents are never shown: left out of their context and of their library reads, and refused by name.",
+        "mutates": false,
+        "personOnly": true,
+        "target": "main",
+        "scope": "app",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {}
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "agent.setNeverShare",
+        "title": "Change the agent's never-share list",
+        "description": "Replace the tags and collections whose items agents are never shown.",
+        "mutates": true,
+        "personOnly": true,
+        "target": "main",
+        "scope": "app",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "tags": {
+              "type": "array",
+              "maxItems": 500,
+              "items": {
+                "type": "string"
+              }
+            },
+            "collections": {
+              "type": "array",
+              "maxItems": 500,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ]
+              }
+            }
+          },
+          "required": [
+            "tags",
+            "collections"
+          ]
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "agent.revokeGrant",
+        "title": "Revoke agent permission",
+        "description": "Withdraw a standing grant (a thread's or a workspace's): the agent asks again and says why.",
+        "mutates": true,
+        "personOnly": true,
+        "target": "main",
+        "scope": "app",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "grantId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "grantId"
+          ]
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
         "name": "agent.context",
         "title": "Tell agent the view",
         "description": "The window's view or selection changed: the thread's context takes it at this revision.",
@@ -695,7 +967,8 @@
   },
   "owns": {
     "commands": [
-      "agent.panel.toggle"
+      "agent.panel.toggle",
+      "agent.thread.newTab"
     ],
     "actions": [
       "agent.*"

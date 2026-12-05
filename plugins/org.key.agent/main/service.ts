@@ -2,7 +2,8 @@
 // context and transcript; the runtime runs the user's agent. The service records
 // what happens in a turn and tells every window.
 import { randomUUID } from "node:crypto";
-import type { AgentContext, AgentSession, AgentTranscriptEntry } from "./protocol";
+import type { AgentContext, AgentDecision, AgentSession, AgentTranscriptEntry } from "./protocol";
+import { PermissionStore, permissionKind, revokeReason, type PermissionKind, type PermissionLevel, type PermissionPreset, type PermissionVia } from "./permissions";
 import type { AgentCore } from "./tools";
 import type { AgentAccess, AgentCatalog, AgentProviderId, AgentProviderStatus, AgentRuntime, AgentRuntimeEvent } from "./runtime";
 
@@ -11,17 +12,41 @@ export type AgentThreadStatus = "running" | "waiting" | "idle" | "failed";
 export type AgentThreadSummary = {
   id: string; title: string; provider: AgentProviderId | null; model: string | null; updatedAt: number | null; workspaceId: string;
   status: AgentThreadStatus; archived: boolean; preview: string | null;
+  /** The journal actors its Key tools wrote as ("agent:<clientId>"), oldest first. */
+  actors: string[];
 };
-/** How far an approval reaches: this call, or every like call in the thread. */
-export type AgentApprovalScope = "once" | "thread";
+/** How far an approval reaches: this call, every like call in the thread, or in the workspace. */
+export type AgentApprovalScope = "once" | "thread" | "workspace";
 /** One call of Key's tools, for the thread's tool row (labels come from the catalogue). */
 export type AgentKeyCall = {
   name: string; title: string | null; input: unknown; ok: boolean; count: number | null; itemTitle: string | null;
   error: string | null; output: string | null; startedAt: number; endedAt: number;
+  /** The action changes something (a library write is journaled under the thread's actor). */
+  mutates?: boolean;
+  /** The items the person left out on the card, which the call did not touch. */
+  skipped?: string[];
 };
 export type AgentThread = { session: AgentSession; entries: AgentTranscriptEntry[]; running: boolean };
+/** What the person decided on the agent window's work pane, saved with the thread (a `desk`
+ *  transcript entry, the newest wins): draft changes accepted, evidence rows checked, and
+ *  evidence cells corrected (cell key → the person's value). */
+export type AgentDeskState = { accepted: string[]; checked: string[]; edits: Record<string, string> };
+const DESK_LIMIT = 5000;
+const cleanDesk = (value: Partial<AgentDeskState> | null | undefined): AgentDeskState => {
+  const list = (v: unknown) => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === "string" && x.length <= 2000))].slice(-DESK_LIMIT) : []);
+  const edits: Record<string, string> = {};
+  if (value?.edits && typeof value.edits === "object" && !Array.isArray(value.edits))
+    for (const [k, v] of Object.entries(value.edits).slice(-DESK_LIMIT)) if (typeof v === "string" && k.length <= 2000) edits[k] = v.slice(0, 20000);
+  return { accepted: list(value?.accepted), checked: list(value?.checked), edits };
+};
+/** The thread's desk state: its newest `desk` entry (rewinds leave it, as they leave the files). */
+export const deskState = (entries: AgentTranscriptEntry[]): AgentDeskState =>
+  cleanDesk(entries.findLast((entry) => entry.type === "desk") as Partial<AgentDeskState> | undefined);
 export type AgentCreate = {
   title?: string; provider: AgentProviderId; access: AgentAccess; model?: string; command?: string[];
+  /** Standing instructions for the thread (Key-wide and the workspace's), given to the agent
+   *  with the thread's first message. */
+  instructions?: string;
   cwd: string; context: AgentContext & { workspaceId: string };
 };
 /** Key's tools for a running session: an MCP endpoint, closed when the session ends. */
@@ -29,15 +54,22 @@ export type AgentToolsSession = { mcp: { url: string; headers: Record<string, st
 export type AgentToolsOpener = (threadId: string, workspaceId: string, title: string, folder: string | null) => Promise<AgentToolsSession | null>;
 /** A question for the user on the thread's approval card; `action` and `input` name one of
  *  Key's actions, so the card can show its arguments as a preview. */
-export type AgentApprovalCard = { title: string; detail: string | null; action?: string; input?: Record<string, unknown>; destructive?: boolean };
+export type AgentApprovalCard = {
+  title: string; detail: string | null; action?: string; input?: Record<string, unknown>; destructive?: boolean;
+  /** The real items the call touches, for the card's checkboxes; `key` names the argument. */
+  items?: { id: string; title: string }[]; itemsKey?: string;
+};
+/** The person's answer, with the items they kept when the card listed some. */
+export type AgentApprovalAnswer = { allow: boolean; keep?: string[] };
 /** Events the service adds to the runtime's: thread changes and Key's tool calls. */
 export type AgentServiceEvent =
   | { type: "thread.changed" }
   | ({ type: "key.call"; sessionId: string } & AgentKeyCall)
-  | { type: "approval.rule"; sessionId: string; rule: string; label: string };
+  | { type: "approval.rule"; sessionId: string; rule: string; label: string; scope?: "thread" | "workspace" }
+  | { type: "permissions.changed" };
 export type AgentBroadcast = (event: { threadId: string; event: AgentRuntimeEvent | AgentServiceEvent }) => void;
 
-const RECORDED = new Set(["session.ready", "turn.started", "message.completed", "tool.started", "tool.completed", "diff", "file.snapshot", "session.catalog", "approval.requested", "approval.resolved", "turn.completed", "session.exited", "key.call", "approval.rule"]);
+const RECORDED = new Set(["tools.client", "session.ready", "turn.started", "message.completed", "tool.started", "tool.completed", "diff", "file.snapshot", "session.catalog", "approval.requested", "approval.resolved", "turn.completed", "session.exited", "key.call", "approval.rule"]);
 
 /** The entries a thread shows: each `rewind` entry drops what came from its user message on. */
 export function visibleEntries(entries: AgentTranscriptEntry[]): AgentTranscriptEntry[] {
@@ -81,9 +113,14 @@ export class AgentService {
   private readonly output = new Map<string, string>();
   private readonly tools = new Map<string, AgentToolsSession>();
   /** Approvals Key asks itself (its tools), as opposed to the provider's own. */
-  private readonly asking = new Map<string, { threadId: string; answer: (allow: boolean) => void }>();
+  private readonly asking = new Map<string, { threadId: string; answer: (allow: boolean, keep?: string[], scope?: AgentDecision) => void }>();
   /** Questions waiting on the user, per thread, with what "allow for this thread" would allow. */
-  private readonly pending = new Map<string, { threadId: string; rule: { rule: string; label: string } | null }>();
+  private readonly pending = new Map<string, { threadId: string; rule: { rule: string; label: string } | null; kind: PermissionKind; title: string }>();
+  /** Each thread's workspace and title, for its grants and decisions. */
+  private readonly workspaces = new Map<string, string>();
+  private readonly titles = new Map<string, string>();
+  /** Ask / Allow / Never per kind, standing grants, revokes and recent decisions. */
+  permissions: PermissionStore = new PermissionStore(null);
   /** "Allow for this thread" rules, per thread (recorded in the transcript, read back on start). */
   private readonly rules = new Map<string, Set<string>>();
   /** A note the user wrote when declining, sent to the agent once its turn ends. */
@@ -94,6 +131,8 @@ export class AgentService {
   /** The providers' own model and command lists, asked of their CLIs, for a few minutes. */
   private readonly catalogs = new Map<string, { at: number; catalog: Promise<AgentCatalog> }>();
   private readonly failed = new Set<string>();
+  /** Each thread's desk write in progress (setDesk). */
+  private readonly deskWrites = new Map<string, Promise<AgentDeskState>>();
   /** Opens Key's tools for a session; set by org.key.agent once org.key.api is there. */
   openTools?: AgentToolsOpener;
   /** Books a turn's tokens on the kernel's ledger (the plugin's `usage`). */
@@ -127,8 +166,11 @@ export class AgentService {
       const setup = entries.find((entry) => entry.type === "thread");
       const settings = entries.filter((entry) => entry.type === "settings" || entry.type === "thread.meta");
       const model = settings.findLast((entry) => "model" in entry)?.model ?? setup?.model;
-      const last = entries.at(-1);
+      // Decisions on the desk are not new work: they leave the thread where it sorts.
+      const last = entries.findLast((entry) => entry.type !== "desk");
       const user = entries.findLast((entry) => entry.type === "user");
+      this.workspaces.set(session.id, session.grant.workspaceId);
+      this.titles.set(session.id, session.title);
       return {
         id: session.id,
         title: session.title,
@@ -139,6 +181,7 @@ export class AgentService {
         status: this.status(session.id),
         archived: settings.findLast((entry) => "archived" in entry)?.archived === true,
         preview: typeof user?.text === "string" ? user.text.slice(0, 160) : null,
+        actors: entries.filter((entry) => entry.type === "tools.client" && typeof entry.actor === "string").map((entry) => String(entry.actor)),
       };
     }));
     return summaries.sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0));
@@ -149,6 +192,8 @@ export class AgentService {
       this.core.invoke("sessions.read", { sessionId: id }),
       this.core.invoke("transcript.read", { sessionId: id }),
     ]);
+    this.workspaces.set(id, session.grant.workspaceId);
+    this.titles.set(id, session.title);
     return { session, entries, running: this.live.has(id) };
   }
 
@@ -174,6 +219,24 @@ export class AgentService {
     return { archived };
   }
 
+  /** The thread's desk state (the agent window's work pane). */
+  async desk(id: string): Promise<AgentDeskState> {
+    return deskState(await this.core.invoke("transcript.read", { sessionId: id }));
+  }
+
+  /** Changes the thread's desk state: the fields given replace the saved ones. Writes to one
+   *  thread run in order, so quick clicks do not lose each other. */
+  setDesk(id: string, patch: Partial<AgentDeskState>): Promise<AgentDeskState> {
+    const run = (this.deskWrites.get(id) ?? Promise.resolve()).catch(() => undefined).then(async () => {
+      const next = cleanDesk({ ...(await this.desk(id)), ...patch });
+      await this.append(id, [{ type: "desk", ...next }]);
+      return next;
+    });
+    this.deskWrites.set(id, run);
+    void run.finally(() => { if (this.deskWrites.get(id) === run) this.deskWrites.delete(id); }).catch(() => undefined);
+    return run;
+  }
+
   /** Deletes a thread for good: its agent stops first. */
   async delete(id: string) {
     if (this.live.has(id)) await this.stop(id).catch(() => undefined);
@@ -182,6 +245,7 @@ export class AgentService {
     this.rules.delete(id);
     this.notes.delete(id);
     this.rewinds.delete(id);
+    this.permissions.forgetThread(id);
     await this.core.invoke("sessions.delete", { sessionId: id });
     this.changed(id);
     return { deleted: true };
@@ -213,7 +277,10 @@ export class AgentService {
       sessionId: id, title, context: options.context,
       grant: { workspaceId: options.context.workspaceId, actions: [], allowMutations: false },
     });
-    await this.append(id, [{ type: "thread", provider: options.provider, access: options.access, model: options.model ?? null, command: options.command ?? null, cwd: options.cwd }]);
+    const instructions = options.instructions?.trim().slice(0, 20_000) || null;
+    await this.append(id, [{ type: "thread", provider: options.provider, access: options.access, model: options.model ?? null, command: options.command ?? null, cwd: options.cwd, ...(instructions ? { instructions } : {}) }]);
+    this.workspaces.set(id, options.context.workspaceId);
+    this.titles.set(id, title);
     this.broadcast({ threadId: id, event: { type: "thread.changed" } });
     return this.thread(id);
   }
@@ -228,27 +295,63 @@ export class AgentService {
   /** Puts a question on the thread's approval card; resolves with the user's answer. A view
    *  change, an aborted call or the session ending answers no. */
   requestApproval(threadId: string, card: AgentApprovalCard, signal?: AbortSignal): Promise<boolean> {
-    if (signal?.aborted) return Promise.resolve(false);
+    return this.requestDecision(threadId, card, signal).then((answer) => answer.allow);
+  }
+
+  /** What Settings and the thread's grants answer without asking, and how. */
+  private decide(threadId: string, kind: string, title: string, action: string | null | undefined, destructive: boolean) {
+    const workspaceId = this.workspaces.get(threadId) ?? "";
+    const permission = permissionKind(kind, action, destructive);
+    const rule = destructive ? null : approvalRule(kind, title, action ?? undefined);
+    const level: PermissionLevel = workspaceId ? this.permissions.level(workspaceId, permission) : "ask";
+    const out = (auto: "allow" | "deny" | null, via: PermissionVia, reason: string | null = null) => ({ auto, via, rule, permission, reason, workspaceId });
+    if (level === "never") return out("deny", "never");
+    if (rule) {
+      const grant = workspaceId ? this.permissions.match(threadId, workspaceId, rule.rule) : null;
+      if (this.rules.get(threadId)?.has(rule.rule)) { if (grant?.scope === "thread") this.permissions.used(grant); return out("allow", "thread"); }
+      if (grant?.scope === "workspace") { this.permissions.used(grant); return out("allow", "workspace"); }
+      if (level === "allow") return out("allow", "settings");
+    }
+    const revoke = rule && workspaceId ? this.permissions.takeRevoke(threadId, workspaceId, rule.rule) : null;
+    return out(null, "you", revoke ? revokeReason(revoke, this.now()) : null);
+  }
+
+  private remember(threadId: string, title: string, kind: PermissionKind, decision: AgentDecision, via: PermissionVia) {
+    const workspaceId = this.workspaces.get(threadId);
+    if (!workspaceId) return;
+    this.permissions.record({ threadId, threadTitle: this.titles.get(threadId) ?? null, workspaceId, title, kind, decision, via });
+    this.broadcast({ threadId: "", event: { type: "permissions.changed" } });
+  }
+
+  /** `requestApproval` with the items the person kept, when the card listed some. */
+  requestDecision(threadId: string, card: AgentApprovalCard, signal?: AbortSignal): Promise<AgentApprovalAnswer> {
+    if (signal?.aborted) return Promise.resolve({ allow: false });
     const requestId = `key-${randomUUID()}`;
-    const rule = card.destructive ? null : approvalRule("tool", card.title, card.action);
-    const extra = { ...(card.action ? { action: card.action } : {}), ...(card.input ? { input: card.input } : {}), ...(card.destructive ? { destructive: true } : {}) };
-    // An "allow for this thread" rule answers at once; the card still shows what ran.
-    if (rule && this.rules.get(threadId)?.has(rule.rule)) {
-      void this.onRuntimeEvent({ type: "approval.requested", sessionId: threadId, requestId, kind: "tool", title: card.title, detail: card.detail, cwd: null, ...extra } as AgentRuntimeEvent)
-        .then(() => this.onRuntimeEvent({ type: "approval.resolved", sessionId: threadId, requestId, decision: "allow", auto: true } as AgentRuntimeEvent));
-      return Promise.resolve(true);
+    const decided = this.decide(threadId, "tool", card.title, card.action, card.destructive === true);
+    const extra = {
+      ...(card.action ? { action: card.action } : {}), ...(card.input ? { input: card.input } : {}), ...(card.destructive ? { destructive: true } : {}),
+      ...(card.items?.length ? { items: card.items, itemsKey: card.itemsKey ?? null } : {}), permission: decided.permission, ...(decided.reason ? { reason: decided.reason } : {}),
+    };
+    const requested = { type: "approval.requested", sessionId: threadId, requestId, kind: "tool", title: card.title, detail: card.detail, cwd: null, ...extra } as AgentRuntimeEvent;
+    // Settings or a grant answer at once; the thread still shows what ran and how it was allowed.
+    if (decided.auto) {
+      const allow = decided.auto === "allow";
+      void this.onRuntimeEvent(requested)
+        .then(() => this.onRuntimeEvent({ type: "approval.resolved", sessionId: threadId, requestId, decision: allow ? "allow" : "deny", auto: true, via: decided.via } as AgentRuntimeEvent));
+      this.remember(threadId, card.title, decided.permission, allow ? "allowOnce" : "deny", decided.via);
+      return Promise.resolve({ allow });
     }
     return new Promise((resolve) => {
       const aborted = () => answer(false);
-      const answer = (allow: boolean) => {
+      const answer = (allow: boolean, keep?: string[], scope?: AgentDecision) => {
         if (!this.asking.delete(requestId)) return;
         signal?.removeEventListener("abort", aborted);
-        void this.onRuntimeEvent({ type: "approval.resolved", sessionId: threadId, requestId, decision: allow ? "allow" : "deny" });
-        resolve(allow);
+        void this.onRuntimeEvent({ type: "approval.resolved", sessionId: threadId, requestId, decision: allow ? "allow" : "deny", via: "you", ...(scope ? { scope } : {}), ...(keep ? { keep } : {}) } as AgentRuntimeEvent);
+        resolve({ allow, ...(allow && keep ? { keep } : {}) });
       };
       this.asking.set(requestId, { threadId, answer });
       signal?.addEventListener("abort", aborted, { once: true });
-      void this.onRuntimeEvent({ type: "approval.requested", sessionId: threadId, requestId, kind: "tool", title: card.title, detail: card.detail, cwd: null, ...extra } as AgentRuntimeEvent);
+      void this.onRuntimeEvent(requested);
     });
   }
 
@@ -266,13 +369,19 @@ export class AgentService {
     const message = text.trim();
     if (!message) throw new Error("Write a message first");
     await this.ensureStarted(id);
+    // The thread's standing instructions go to the agent ahead of its first message only.
+    const { entries } = await this.thread(id).catch(() => ({ entries: [] as AgentTranscriptEntry[] }));
+    const setup = entries.find((entry) => entry.type === "thread");
+    const first = !entries.some((entry) => entry.type === "user");
+    const prompt = first && typeof setup?.instructions === "string" && setup.instructions
+      ? `Standing instructions for this thread (from Key's settings):\n${setup.instructions}\n\n---\n\n${message}` : message;
     await this.append(id, [{ type: "user", text: message, ...(options.note ? { note: true } : {}) }]);
     if (options.note || options.edited) this.broadcast({ threadId: id, event: { type: "user", sessionId: id, text: message, ...(options.note ? { note: true } : { edited: true }) } as unknown as AgentRuntimeEvent });
     this.turns.add(id);
     this.failed.delete(id);
     this.changed(id);
     try {
-      return await this.runtime.invoke("turn.send", { sessionId: id, text: message });
+      return await this.runtime.invoke("turn.send", { sessionId: id, text: prompt });
     } catch (error) {
       this.turns.delete(id);
       this.changed(id);
@@ -313,7 +422,10 @@ export class AgentService {
 
   /** Withdraws an "allow for this thread" rule: the agent asks again. */
   async revokeRule(id: string, rule: string) {
+    const label = this.permissions.view(null).grants.find((g) => g.scope === "thread" && g.threadId === id && g.rule === rule)?.label ?? rule;
     this.rules.get(id)?.delete(rule);
+    this.permissions.revokeThreadRule(id, rule, label, this.workspaces.get(id) ?? "");
+    this.broadcast({ threadId: "", event: { type: "permissions.changed" } });
     await this.append(id, [{ type: "approval.rule.revoked", rule }]);
     this.broadcast({ threadId: id, event: { type: "approval.rule.revoked", sessionId: id, rule } as unknown as AgentRuntimeEvent });
     return { revoked: true };
@@ -323,28 +435,76 @@ export class AgentService {
     return this.runtime.invoke("turn.interrupt", { sessionId: id });
   }
 
-  async respond(id: string, requestId: string, decision: "allow" | "deny", options: { scope?: AgentApprovalScope; note?: string } = {}) {
+  /** The person's answer. `decision` is the protocol's ("allowOnce" | "allowThread" |
+   *  "allowWorkspace" | "deny"); "allow" with a scope is the older form of the same. `keep`:
+   *  the listed items left ticked. */
+  async respond(id: string, requestId: string, decision: AgentDecision | "allow", options: { scope?: AgentApprovalScope; note?: string; keep?: string[] } = {}) {
+    const scoped: AgentDecision = decision === "allow"
+      ? options.scope === "thread" ? "allowThread" : options.scope === "workspace" ? "allowWorkspace" : "allowOnce"
+      : decision;
+    const allow = scoped !== "deny";
     const question = this.pending.get(requestId);
     if (question && question.threadId !== id) throw new Error("That approval belongs to another thread");
-    if (decision === "allow" && options.scope === "thread" && question?.rule) await this.addRule(id, question.rule);
+    if (scoped === "allowThread" && question?.rule) await this.addRule(id, question.rule, question.kind);
+    if (scoped === "allowWorkspace" && question?.rule) await this.addWorkspaceGrant(id, question.rule, question.kind);
+    if (question) this.remember(id, question.title, question.kind, scoped, "you");
     const note = options.note?.trim();
-    if (decision === "deny" && note) this.notes.set(id, [...(this.notes.get(id) ?? []), note.slice(0, 4000)]);
+    if (!allow && note) this.notes.set(id, [...(this.notes.get(id) ?? []), note.slice(0, 4000)]);
     const pending = this.asking.get(requestId);
     if (pending) {
       if (pending.threadId !== id) throw new Error("That approval belongs to another thread");
-      pending.answer(decision === "allow");
-      return { decision };
+      pending.answer(allow, options.keep, scoped);
+      return { decision: allow ? "allow" as const : "deny" as const, scope: scoped };
     }
     if (requestId.startsWith("key-")) throw new Error("This approval is no longer pending");
-    return this.runtime.invoke("approval.respond", { sessionId: id, requestId, decision });
+    return this.runtime.invoke("approval.respond", { sessionId: id, requestId, decision: allow ? "allow" : "deny" });
   }
 
-  private async addRule(id: string, rule: { rule: string; label: string }) {
+  private async addRule(id: string, rule: { rule: string; label: string }, kind: PermissionKind = "tools") {
     const rules = this.rules.get(id) ?? new Set<string>();
+    const workspaceId = this.workspaces.get(id);
+    if (workspaceId) this.permissions.grant({ scope: "thread", threadId: id, threadTitle: this.titles.get(id) ?? null, workspaceId, rule: rule.rule, label: rule.label, kind });
     if (rules.has(rule.rule)) return;
     rules.add(rule.rule);
     this.rules.set(id, rules);
     await this.onRuntimeEvent({ type: "approval.rule", sessionId: id, ...rule } as unknown as AgentRuntimeEvent);
+  }
+
+  /** "Always in the workspace": a standing grant, listed in Settings, for every thread there. */
+  private async addWorkspaceGrant(id: string, rule: { rule: string; label: string }, kind: PermissionKind) {
+    const workspaceId = this.workspaces.get(id);
+    if (!workspaceId) return this.addRule(id, rule, kind);
+    this.permissions.grant({ scope: "workspace", threadId: null, threadTitle: null, workspaceId, rule: rule.rule, label: rule.label, kind });
+    await this.onRuntimeEvent({ type: "approval.rule", sessionId: id, ...rule, scope: "workspace" } as unknown as AgentRuntimeEvent);
+    this.broadcast({ threadId: "", event: { type: "permissions.changed" } });
+  }
+
+  /** Settings › Agent permissions: the policy for a workspace, every grant, recent decisions. */
+  permissionsView(workspaceId: string | null) {
+    return this.permissions.view(workspaceId);
+  }
+  setPermission(workspaceId: string, change: { kind: PermissionKind; level: PermissionLevel } | { preset: PermissionPreset }) {
+    if ("preset" in change) this.permissions.setPreset(workspaceId, change.preset);
+    else this.permissions.setLevel(workspaceId, change.kind, change.level);
+    this.broadcast({ threadId: "", event: { type: "permissions.changed" } });
+    return this.permissions.view(workspaceId);
+  }
+  /** Revokes any grant (Settings, the thread's popover): a thread grant also leaves its thread. */
+  async revokeGrant(grantId: string) {
+    const grant = this.permissions.view(null).grants.find((g) => g.id === grantId);
+    if (!grant) throw new Error("That permission is no longer granted");
+    if (grant.scope === "thread" && grant.threadId) return this.revokeRule(grant.threadId, grant.rule);
+    this.permissions.revoke(grantId);
+    this.broadcast({ threadId: "", event: { type: "permissions.changed" } });
+    return { revoked: true };
+  }
+
+  /** The API caller a running session's Key tools use: library writes are journaled under
+   *  `agent:<clientId>`, so the thread's Changes can list and undo them. */
+  async noteClient(id: string, clientId: string, workspaceId: string) {
+    const entry = { type: "tools.client", clientId, actor: `agent:${clientId}`, workspaceId };
+    await this.append(id, [entry]).catch(() => undefined);
+    this.broadcast({ threadId: id, event: { ...entry, sessionId: id } as unknown as AgentRuntimeEvent });
   }
 
   async stop(id: string) {
@@ -374,14 +534,22 @@ export class AgentService {
     if (event.type === "approval.requested") {
       const card = event as AgentRuntimeEvent & { action?: string; destructive?: boolean };
       const rule = card.destructive ? null : approvalRule(event.kind, event.title, card.action);
-      // The provider's own question, already allowed for this thread: answered at once.
-      if (rule && !event.requestId.startsWith("key-") && this.rules.get(id)?.has(rule.rule)) {
-        await this.record(id, event);
-        this.broadcast({ threadId: id, event });
-        await this.runtime.invoke("approval.respond", { sessionId: id, requestId: event.requestId, decision: "allow" }).catch(() => undefined);
-        return this.onRuntimeEvent({ type: "approval.resolved", sessionId: id, requestId: event.requestId, decision: "allow", auto: true } as AgentRuntimeEvent);
+      const kind = permissionKind(event.kind, card.action, card.destructive === true);
+      // The provider's own question, already answered by a grant or Settings: answered at once.
+      if (!event.requestId.startsWith("key-")) {
+        const decided = this.decide(id, event.kind, event.title, card.action, card.destructive === true);
+        if (decided.auto) {
+          await this.record(id, event);
+          this.broadcast({ threadId: id, event });
+          const decision = decided.auto === "allow" ? "allow" : "deny";
+          await this.runtime.invoke("approval.respond", { sessionId: id, requestId: event.requestId, decision }).catch(() => undefined);
+          this.remember(id, event.title, kind, decision === "allow" ? "allowOnce" : "deny", decided.via);
+          return this.onRuntimeEvent({ type: "approval.resolved", sessionId: id, requestId: event.requestId, decision, auto: true, via: decided.via } as AgentRuntimeEvent);
+        }
+        if (decided.reason) (event as unknown as Record<string, unknown>).reason = decided.reason;
+        (event as unknown as Record<string, unknown>).permission = kind;
       }
-      this.pending.set(event.requestId, { threadId: id, rule });
+      this.pending.set(event.requestId, { threadId: id, rule, kind, title: event.title });
       statusChanged = true;
     }
     if (event.type === "approval.resolved") statusChanged = this.pending.delete(event.requestId);

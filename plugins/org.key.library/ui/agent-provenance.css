@@ -1,0 +1,46 @@
+/* Agent-made values in a source's Details (agent-provenance.tsx). */
+.kx-agent-leaf {
+  display: inline-flex;
+  align-items: center;
+  margin-left: var(--kx-space-1);
+  color: var(--kx-accent-text);
+  vertical-align: -1px;
+}
+.kx-agent-provenance {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kx-space-1);
+  margin: var(--kx-space-2) var(--kx-space-3) 0;
+  color: var(--kx-text-2);
+  font-size: var(--kx-font-size-caption);
+}
+.kx-agent-provenance-line {
+  display: flex;
+  align-items: baseline;
+  gap: var(--kx-space-1);
+}
+.kx-agent-provenance-line .kx-agent-leaf {
+  margin-left: 0;
+}
+.kx-agent-provenance-text {
+  flex: 1;
+  min-width: 0;
+}
+.kx-agent-provenance-undo {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--kx-accent-text);
+  font: inherit;
+  cursor: pointer;
+}
+.kx-agent-provenance-undo:hover {
+  text-decoration: underline;
+}
+.kx-agent-provenance-undo:disabled {
+  color: var(--kx-text-3);
+  cursor: default;
+}
+.kx-agent-provenance-error {
+  color: var(--kx-red-text);
+}

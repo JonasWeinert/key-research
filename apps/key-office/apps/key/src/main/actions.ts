@@ -330,7 +330,10 @@ export class ActionCatalogueService {
     // Any other caller is never stamped; the host checks its parameters first, as for every
     // action, then refuses it unless it names the plugin (key-actions `prepare_as`).
     const plugin = caller?.kind === "plugin" ? caller.pluginId : undefined;
-    const args = { action: name, params, ...(plugin === undefined ? {} : { $plugin: plugin }), ...(options?.background === undefined ? {} : { $background: options.background }), ...(options?.supersede === undefined ? {} : { $supersede: options.supersede }) };
+    // An agent session's calls are journaled under its caller (`agent:<sessionId>`), so the
+    // thread that made a library change can list and undo it (org.key.agent Changes).
+    const actor = caller?.kind === "agent" ? `agent:${caller.sessionId}` : undefined;
+    const args = { action: name, params, ...(plugin === undefined ? {} : { $plugin: plugin }), ...(actor === undefined ? {} : { $actor: actor }),...(options?.background === undefined ? {} : { $background: options.background }), ...(options?.supersede === undefined ? {} : { $supersede: options.supersede }) };
     const hints = options && { ...(options.gesture === undefined ? {} : { gesture: options.gesture }), ...(options.priority === undefined ? {} : { priority: options.priority }) };
     const reply = await (hints && Object.keys(hints).length ? this.hosts.desktop<ActionReply<T>>("actions_run", args, workspaceId, hints) : this.hosts.desktop<ActionReply<T>>("actions_run", args, workspaceId));
     const result = unwrapActionReply(reply);

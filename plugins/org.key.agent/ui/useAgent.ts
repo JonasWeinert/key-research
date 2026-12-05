@@ -3,6 +3,24 @@ import { agentActions } from "./actions";
 import { applyAll, EMPTY, fold, lastUser, type Access, type CommandInfo, type Conversation, type Entry, type Event, type ModelInfo, type ProviderId, type ProviderStatus, type ThreadSummary } from "./model";
 import type { ListsByProvider } from "./models";
 
+/** The person's answer: the protocol's decisions, or "allow" with a scope (the older form). */
+export type AgentDecision = "allowOnce" | "allowThread" | "allowWorkspace" | "deny";
+export type RespondOptions = { scope?: "once" | "thread" | "workspace"; note?: string; keep?: string[] };
+export type PermissionKind = "library" | "notes" | "files" | "commands" | "tools" | "permanent";
+export type PermissionLevel = "ask" | "allow" | "never";
+export type PermissionPreset = "careful" | "balanced" | "trusting";
+export type PermissionGrant = {
+  id: string; scope: "thread" | "workspace"; threadId: string | null; threadTitle: string | null; workspaceId: string;
+  rule: string; label: string; kind: PermissionKind; grantedAt: number; lastUsedAt: number | null; uses: number;
+};
+export type PermissionDecision = {
+  at: number; threadId: string; threadTitle: string | null; workspaceId: string; title: string; kind: PermissionKind;
+  decision: AgentDecision; via: "you" | "thread" | "workspace" | "settings" | "never";
+};
+export type PermissionView = { policy: Record<PermissionKind, PermissionLevel>; preset: PermissionPreset | null; grants: PermissionGrant[]; decisions: PermissionDecision[] };
+/** One library change in the journal (the kernel's JournalEntry). */
+export type JournalEntry = { seq: number; kind: string; label: string; count: number; createdAt: number; ids: string[]; undone: boolean; actor: string | null };
+
 /** The context the agent sees: what the window shows. Sent with each new thread and on change. */
 export type AgentViewContext = {
   workspaceId: string; view: string; documentKind: string | null; activeResourceId: string | null;
@@ -22,7 +40,12 @@ export interface AgentApi {
   create(options: { title?: string; provider: ProviderId; access: Access; model?: string; command?: string[]; cwd?: string; context: AgentViewContext }): Promise<{ session: { id: string } }>;
   send(id: string, message: string): Promise<unknown>;
   interrupt(id: string): Promise<unknown>;
-  respond(id: string, requestId: string, decision: "allow" | "deny", options?: { scope?: "once" | "thread"; note?: string }): Promise<unknown>;
+  respond(id: string, requestId: string, decision: AgentDecision | "allow", options?: RespondOptions): Promise<unknown>;
+  permissions?(workspaceId: string | null): Promise<PermissionView>;
+  setPermission?(workspaceId: string, change: { kind: PermissionKind; level: PermissionLevel } | { preset: PermissionPreset }): Promise<PermissionView>;
+  revokeGrant?(grantId: string): Promise<unknown>;
+  /** One of the library's actions, as the person (history.list, history.undoEntry, …). */
+  library?<T = unknown>(name: string, params: Record<string, unknown>): Promise<T>;
   context(id: string, revision: number, context: AgentViewContext): Promise<{ contextRevision: number }>;
   installHelp(url: string): Promise<unknown>;
   openWindow(workspaceId: string, threadId: string | null): Promise<unknown>;
@@ -39,7 +62,14 @@ export interface AgentApi {
   edit?(id: string, index: number, message: string): Promise<unknown>;
   revertFile?(id: string, snapshot: string): Promise<unknown>;
   revokeRule?(id: string, rule: string): Promise<unknown>;
+  /** The thread's desk state (the agent window's work pane), saved with the thread. */
+  desk?(id: string): Promise<DeskState>;
+  /** Saves fields of the thread's desk state; the ones given replace the saved ones. */
+  setDesk?(id: string, patch: Partial<DeskState>): Promise<DeskState>;
 }
+/** What the person decided on the work pane: draft changes accepted, evidence rows checked,
+ *  evidence cells corrected (cell key → value). */
+export type DeskState = { accepted: string[]; checked: string[]; edits: Record<string, string> };
 
 const ACCESS_KEY = "key.agent.access";
 const PROVIDER_KEY = "key.agent.provider";
@@ -97,6 +127,17 @@ export function useAgent(api: AgentApi, context: AgentViewContext, options: { re
   const selectedRef = useRef(selected);
   selectedRef.current = selected;
   const revision = useRef(0);
+
+  // What agents may do here, and every standing grant: the thread header's "N allowed".
+  const [permissions, setPermissions] = useState<PermissionView | null>(null);
+  const refreshPermissions = useCallback(() => {
+    if (!api.permissions) return Promise.resolve();
+    return api.permissions(context.workspaceId).then(setPermissions, () => undefined);
+  }, [api, context.workspaceId]);
+  useEffect(() => { void refreshPermissions(); }, [refreshPermissions]);
+  useEffect(() => api.onEvent(({ event }) => {
+    if (event.type === "permissions.changed" || event.type === "approval.rule" || event.type === "approval.rule.revoked") void refreshPermissions();
+  }), [api, refreshPermissions]);
 
   const refreshThreads = useCallback(() => api.threads().then(setThreads, (e: Error) => setError(clean(e))), [api]);
   const checkProviders = useCallback(() => api.providers().then(setProviders, (e: Error) => setError(clean(e))), [api]);
@@ -196,6 +237,10 @@ export function useAgent(api: AgentApi, context: AgentViewContext, options: { re
     edit: (index: number, text: string) => (selected && api.edit ? guard(api.edit(selected, index, text)) : Promise.resolve()),
     revertFile: (snapshot: string) => (selected && api.revertFile ? guard(api.revertFile(selected, snapshot)) : Promise.resolve()),
     revokeRule: (rule: string) => (selected && api.revokeRule ? guard(api.revokeRule(selected, rule)) : Promise.resolve()),
+    /** A thread's saved desk state (null when this API keeps none). */
+    desk: (id: string): Promise<DeskState | null> => (api.desk ? api.desk(id) : Promise.resolve(null)),
+    /** Saves fields of a thread's desk state. */
+    saveDesk: (id: string, patch: Partial<DeskState>) => (api.setDesk ? guard(api.setDesk(id, patch)) : Promise.resolve(undefined)),
     dismissError: () => setError(null),
     open,
     checkProviders,
@@ -219,8 +264,14 @@ export function useAgent(api: AgentApi, context: AgentViewContext, options: { re
     /** Sends the last message again (after an error, or for another answer). */
     retry: () => { const last = lastUser(conversation); return last ? send(last.text) : Promise.resolve(); },
     interrupt: () => (selected ? guard(api.interrupt(selected)) : Promise.resolve()),
-    respond: (requestId: string, decision: "allow" | "deny", options?: { scope?: "once" | "thread"; note?: string }) =>
+    respond: (requestId: string, decision: AgentDecision | "allow", options?: RespondOptions) =>
       (selected ? guard(api.respond(selected, requestId, decision, options)) : Promise.resolve()),
+    permissions,
+    refreshPermissions,
+    /** Revokes a grant (this thread's or the workspace's): the agent asks again, saying why. */
+    revokeGrant: (grantId: string) => guard((api.revokeGrant?.(grantId) ?? Promise.resolve()).then(refreshPermissions)),
+    setPermission: (change: { kind: PermissionKind; level: PermissionLevel } | { preset: PermissionPreset }) =>
+      guard((api.setPermission?.(context.workspaceId, change) ?? Promise.resolve(null)).then((view) => { if (view) setPermissions(view); })),
     installHelp: (url: string) => guard(api.installHelp(url)),
     rename: (id: string, name: string) => guard((api.rename?.(id, name) ?? Promise.resolve()).then(refreshThreads)),
     archive: (id: string, archived: boolean) => guard((api.archive?.(id, archived) ?? Promise.resolve()).then(refreshThreads)),
@@ -235,7 +286,7 @@ export function useAgent(api: AgentApi, context: AgentViewContext, options: { re
     },
     openLink: (href: string) => guard(api.openLink?.(href) ?? Promise.resolve()),
     pathOf: (file: File) => api.pathOf?.(file) ?? null,
-  }), [providers, threads, selected, current?.title, title, conversation, error, loading, context, lists, canRewind, open, checkProviders, api, refreshThreads, send, guard]);
+  }), [providers, threads, selected, current?.title, title, conversation, error, loading, context, lists, canRewind, open, checkProviders, api, refreshThreads, send, guard, permissions, refreshPermissions]);
 }
 
 export type AgentState = ReturnType<typeof useAgent>;

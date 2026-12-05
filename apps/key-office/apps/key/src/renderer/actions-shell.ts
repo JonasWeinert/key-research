@@ -33,7 +33,7 @@ export const shellUi = {
   openContent: (payload: Record<string, unknown>) => run("ui.tab.open", contentParams(payload)),
   openSource: ({ placement, fromViewId, workspaceId, ...source }: { workspaceId: string; sourceId: string; title?: string; read?: boolean; pdf?: Record<string, unknown>; placement?: string; fromViewId?: string }) =>
     run("ui.tab.open", { workspaceId, target: { section: "source", ...(Object.fromEntries(Object.entries(source).filter(([, value]) => value !== undefined)) as typeof source) }, ...placementOf(placement, fromViewId) }),
-  title: (viewId: string, title: string, icon?: string) => run("ui.pane.setTitle", { viewId, title, ...(icon ? { icon } : {}) }),
+  title: (viewId: string, title: string, icon?: string, key?: string) => run("ui.pane.setTitle", { viewId, title, ...(icon ? { icon } : {}), ...(key ? { key } : {}) }),
   sidebarWidth: (width: number | null) => run("ui.sidebar.setWidth", { width }),
   inspectorWidth: (width: number) => run("ui.inspector.setWidth", { width }),
   contentFrame: (frame: { x: number; y: number; width: number; height: number; strip: number; inset: number; radius: number; titleBar?: number }) => run("ui.content.setFrame", frame),

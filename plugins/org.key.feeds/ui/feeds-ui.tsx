@@ -30,6 +30,23 @@ export interface Subscription {
   lastItemAt?: number | null;
   /** What a failure means: limited | unreachable | gone | blocked | not-a-feed | nothing-to-follow | other. */
   problem?: string | null;
+  /** The last 30 days (the kernel's count): what arrived and what was kept (added to the
+   *  library), overall and in ten three-day bins, oldest first. Missing on older kernels. */
+  recent?: RecentRecord;
+  /** A journal follow that checks the journal's own feed (the kernel's journal_feeds.rs):
+   *  its address, where it was found ("publisher:<id>" | "wikidata" | "journal"), the rule's
+   *  name, and when it was last validated. Missing: it checks OpenAlex. */
+  feedUrl?: string | null;
+  feedSource?: string | null;
+  feedSourceName?: string | null;
+  feedCheckedAt?: number | null;
+  /** "openalex": the person chose OpenAlex; the journal's feed is not looked for. */
+  feedMode?: "openalex" | null;
+}
+export interface RecentRecord {
+  arrived: number;
+  kept: number;
+  bins: { arrived: number; kept: number }[];
 }
 /** A work as web search describes it (the Inbox's shape). */
 export type FeedWork = InboxWork;

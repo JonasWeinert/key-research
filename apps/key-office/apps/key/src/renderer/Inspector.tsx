@@ -7,6 +7,7 @@ import { setItemDrag, type DraggedItem } from "./item-link";
 import { ItemBody, ItemHeader, sendTo, useItemInfo } from "./item-ui";
 import type { Invoke } from "./library-api";
 import "./inspector.css";
+import "./inspector-tabs.css";
 import { withShortcut } from "./contributions/shortcuts";
 import { DocumentSections, InspectorSections, inspectorWhenContext, type InspectorContext } from "./contributions/inspector";
 import { StackedPanels, usePanels } from "./contributions/panels";
@@ -27,20 +28,40 @@ export default function Inspector({ invoke, workspaceId, items, onClose, documen
   const item = items[0];
   // Panels placed at `inspector` stack under the card, whatever is selected.
   const panels = usePanels("inspector", { view: String(content?.section ?? "home") });
-  const panelsEl = workspaceId && (
-    <StackedPanels state={panels} cx={{ workspaceId, content, documentViewId, selection: items.map((i) => i.id).filter((id): id is string => typeof id === "string") }} />
-  );
+  const panelCx = workspaceId ? { workspaceId, content, documentViewId, selection: items.map((i) => i.id).filter((id): id is string => typeof id === "string") } : undefined;
+  const panelsEl = panelCx && <StackedPanels state={panels} cx={panelCx} />;
+  // Panels drawn as the inspector's tabs (Info | Agent): the open one fills it.
+  const tabs = workspaceId ? panels.here.filter((p) => p.native.tab) : [];
+  const tab = tabs.find((p) => panels.isOpen(p.data.id));
+  const choose = (id: string | null) => tabs.forEach((p) => (p.data.id === id ? panels.open(p.data.id) : panels.close(p.data.id)));
   const info = useItemInfo(invoke, workspaceId, item);
   const cx: InspectorContext | undefined = item && workspaceId && info ? { invoke, workspaceId, item, items, info, documentViewId } : undefined;
   return (
     <aside className="kx-inspector-panel key-ui-root" aria-label="Inspector" data-no-preview>
       <div className="kx-inspector-panel-bar">
-        <span>{items.length > 1 ? `${items.length} selected` : "Inspector"}</span>
+        {tabs.length ? (
+          <div className="kx-inspector-tabs" role="tablist" aria-label="Inspector">
+            <button type="button" role="tab" aria-selected={!tab} className="kx-inspector-tab" onClick={() => choose(null)}>
+              {items.length > 1 && !tab ? `Info · ${items.length}` : "Info"}
+            </button>
+            {tabs.map((p) => (
+              <button key={p.data.id} type="button" role="tab" aria-selected={tab === p} className="kx-inspector-tab" onClick={() => choose(p.data.id)}>
+                {p.data.title}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <span>{items.length > 1 ? `${items.length} selected` : "Inspector"}</span>
+        )}
         <button className="kx-icon-button" aria-label="Close inspector" title={withShortcut("Close", "inspector")} onClick={onClose}>
           <Icon name="close" size={13} />
         </button>
       </div>
-      {!item && documentViewId ? (
+      {tab && panelCx ? (
+        <div className="kx-inspector-tab-body" role="tabpanel" aria-label={tab.data.title}>
+          {tab.native.render({ ...panelCx, close: () => choose(null) })}
+        </div>
+      ) : !item && documentViewId ? (
         <>
           <DocumentSections invoke={invoke} workspaceId={workspaceId} documentViewId={documentViewId} fallback={<p className="kx-inspector-placeholder">Select a source, note, highlight or card to see it here.</p>} />
           {panelsEl}

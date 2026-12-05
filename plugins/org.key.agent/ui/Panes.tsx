@@ -10,7 +10,7 @@ type Line = { kind: "add" | "del" | "ctx" | "hunk"; text: string; old: number | 
 
 const TOKEN = /\s+|\w+|[^\w\s]/g;
 /** Marks the words that differ between a removed and an added line (longest common subsequence of tokens). */
-function wordDiff(before: string, after: string): [ReactNode, ReactNode] {
+export function wordDiff(before: string, after: string): [ReactNode, ReactNode] {
   const a = before.match(TOKEN) ?? [];
   const b = after.match(TOKEN) ?? [];
   if (a.length * b.length > 40_000) return [before, after];

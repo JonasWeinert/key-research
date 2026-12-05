@@ -23,6 +23,25 @@ import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 export type LinkOpener = (href: string) => void;
 export const LinkContext = createContext<LinkOpener>(() => {});
 
+/** How key:// links read as citation chips: the footnote number a source has in this thread
+ *  (the work pane and the margins use the same numbers), its kind for the badge, and hover. */
+export type Citations = {
+  numberOf: (href: string) => number | null;
+  kindOf: (href: string) => string | null;
+  titleOf: (href: string) => string | null;
+  hovered: string | null;
+  onHover: (href: string | null) => void;
+};
+export const CiteContext = createContext<Citations | null>(null);
+
+/** `key://source/s3#page:4` → { kind: "source", id: "s3", page: 4 }. */
+export function keyLink(href: string): { kind: string; id: string; page: number | null; base: string } | null {
+  const match = /^key:\/\/([a-z]+)\/([^#?\s]+)(?:#page:(\d+))?/.exec(href);
+  if (!match) return null;
+  const id = decodeURIComponent(match[2]);
+  return { kind: match[1], id, page: match[3] ? Number(match[3]) : null, base: `key://${match[1]}/${encodeURIComponent(id)}` };
+}
+
 type Parser = { parse(text: string): Tree };
 // The legacy modes are typed against @codemirror/streamparser; the shapes are the same.
 const legacy = (mode: unknown) => StreamLanguage.define(mode as StreamParser<unknown>).parser;
@@ -105,16 +124,28 @@ export function CodeBlock({ code, lang }: { code: string; lang: string }) {
 
 function Anchor({ href, children }: { href: string; children: ReactNode }) {
   const open = useContext(LinkContext);
+  const cites = useContext(CiteContext);
   const safe = /^(https?:|mailto:|key:\/\/)/i.test(href);
   if (!safe) return <>{children}</>;
-  const key = href.startsWith("key://");
+  const link = keyLink(href);
+  if (link) {
+    // A Key item reads as a citation chip: its kind badge, its words, its footnote number.
+    const n = cites?.numberOf(link.base) ?? null;
+    const kind = cites?.kindOf(link.base) ?? link.kind;
+    return (
+      <a href={href} className={`kx-agent-cite${cites?.hovered === link.base ? " is-hovered" : ""}`} data-kind={kind}
+        title={link.page ? `Open in Key at page ${link.page}` : "Open in Key"}
+        onPointerEnter={() => cites?.onHover(link.base)} onPointerLeave={() => cites?.onHover(null)}
+        onClick={(e) => { e.preventDefault(); open(href); }}>
+        <span className="kx-agent-cite-badge" aria-hidden="true">{link.kind === "note" ? <Icon name="note" size={10} /> : null}</span>
+        <span className="kx-agent-cite-text">{children === href ? cites?.titleOf(link.base) ?? link.kind : children}</span>
+        {link.page && <span className="kx-agent-cite-page">p.&nbsp;{link.page}</span>}
+        {n !== null && <sup className="kx-agent-cite-num">{n}</sup>}
+      </a>
+    );
+  }
   return (
-    <a
-      href={href}
-      className={key ? "kx-agent-keylink" : undefined}
-      title={key ? "Open in Key" : href}
-      onClick={(e) => { e.preventDefault(); open(href); }}
-    >
+    <a href={href} title={href} onClick={(e) => { e.preventDefault(); open(href); }}>
       {children}
     </a>
   );

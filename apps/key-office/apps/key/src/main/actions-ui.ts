@@ -23,7 +23,7 @@ export interface UiWindowHost {
   /** The shell's own content verbs, shared with its legacy tab actions. */
   openContent(workspaceId: string | undefined, content: UiShellContent, placement?: UiPlacement): Promise<void>;
   openSource(source: { workspaceId: string; sourceId: string; title?: string; read?: boolean; pdf?: Record<string, unknown>; placement?: UiPlacement }): Promise<void>;
-  setTitle(viewId: string, title: string, icon?: string): void;
+  setTitle(viewId: string, title: string, icon?: string, key?: string): void;
   sidebarWidth(width: number | null): void;
   inspectorWidth(width: number): void;
   contentFrame?(frame: Omit<UiActionParams["ui.content.setFrame"], "windowId">): void;
@@ -190,10 +190,10 @@ export class UiActions {
       case "ui.group.equalize":
         window.groupEqualize(); return window.snapshot();
       case "ui.pane.setTitle": {
-        const { viewId, title, icon } = p as UiActionParams["ui.pane.setTitle"];
+        const { viewId, title, icon, key } = p as UiActionParams["ui.pane.setTitle"];
         // Titles follow content even while its tab is hidden or docked as a panel.
         if (!state.tabs.some(tab => tab.views.some(view => view.viewId === viewId))) return unavailable(name, "The specified view does not belong to this window");
-        window.setTitle(viewId, title, icon); return window.snapshot();
+        window.setTitle(viewId, title, icon, key); return window.snapshot();
       }
       case "ui.sidebar.setWidth":
         window.sidebarWidth((p as UiActionParams["ui.sidebar.setWidth"]).width); return window.snapshot();
