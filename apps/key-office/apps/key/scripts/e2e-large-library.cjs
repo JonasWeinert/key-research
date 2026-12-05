@@ -125,7 +125,8 @@ const BUDGETS = [
   ["sync.folder.rescanMs", t(5000 * K), "max", "linked folder: full rescan after bulk changes"],
   ["lookup.perItemMs", t(150), "max", "bulk identify / lookup (OpenAlex fixtures), per item"],
   ["idle.cpuPct", 3, "max", "CPU at idle after everything (all processes)"],
-  ["idle.rssGrowthPct", 15, "max", "footprint after closing everything vs before the flows"],
+  ["idle.rssGrowthPct", 15, "max", "footprint growth while idle: after the idle period vs the first settle after the flows"],
+  ["idle.modelServersGoneMs", 240000, "max", "from the end of the flows' work until no search-model server is left (a minute unused for the bulk one, three for the shared one)"],
   ["refine.peakHelperFootprintMiB", 1300, "max", "the layout model's refinement helper, peak footprint"],
   ["refine.helperCpuPct", 450, "max", "the refinement helper's average CPU (% of one core; half the performance cores at most)"],
   ["refine.releaseMs", 60000, "max", "from stopping the refinement until no layout helper is left"],
@@ -1040,6 +1041,26 @@ async function closeAllTabs(shell) {
       if (pdfsLeft) result.notes.push(`idle: ${pdfsLeft} PDFs still waited for indexing when the idle stage began`);
       if (lookupsLeft) result.notes.push(`idle: ${lookupsLeft} sources still waited for a metadata lookup when the idle stage began`);
       if (vectorsLeft) result.notes.push(`idle: ${vectorsLeft} passages still waited for vectors when the idle stage began`);
+      // The search model's servers stop on their own once unused (key-embed: the bulk server a
+      // minute after its last batch, the shared search server three minutes after the last query
+      // or batch from any host). Idle means after that: wait for them, and measure how long.
+      const modelStart = Date.now();
+      let modelServers = [];
+      for (;;) {
+        modelServers = (await processes(app, mainPid)).processes.filter((p) => /llama-server/.test(p.role));
+        if (!modelServers.length || Date.now() - modelStart > 300_000) break;
+        await delay(3000);
+      }
+      const modelServersGoneMs = modelServers.length ? null : Date.now() - modelStart;
+      if (modelServers.length) result.notes.push(`idle: ${modelServers.length} search-model servers still ran 5 min into the idle stage`);
+      // Growth while idle is measured from here, the first settle after the flows: closing the
+      // flows' views does not give back code and caches loaded on their first use (the shell
+      // renderer levels off at about 176–186 MiB after its first open and close, the GPU process at
+      // about 97 MiB: a second open-and-close cycle of the PDFs adds nothing, see
+      // pdf.memoryAfterCloseRatio). The comparison with the start of the flows is kept beside it
+      // (footprintVsBeforeFlowsPct, per role) for a look, without a budget.
+      const settled = await processes(app, mainPid);
+      result.stages.idleSettled = settled;
       log(`idling ${IDLE_MS / 1000}s`);
       await delay(IDLE_MS);
       const cpu = await cpuOver(app, mainPid, QUICK ? 15000 : 30000);
@@ -1047,10 +1068,12 @@ async function closeAllTabs(shell) {
       if (process.env.E2E_HOLD_MS) { log("holding for a look"); await delay(Number(process.env.E2E_HOLD_MS)); }
       const after = await processes(app, mainPid);
       result.stages.afterIdle = after;
-      const growth = Math.round(((after.totalFootprintMiB - baseline.totalFootprintMiB) / baseline.totalFootprintMiB) * 1000) / 10;
+      const growth = Math.round(((after.totalFootprintMiB - settled.totalFootprintMiB) / settled.totalFootprintMiB) * 1000) / 10;
+      const vsBeforeFlows = Math.round(((after.totalFootprintMiB - baseline.totalFootprintMiB) / baseline.totalFootprintMiB) * 1000) / 10;
       const perRole = after.processes.map((p) => {
         const b = baseline.processes.find((x) => x.role === p.role);
-        return { role: p.role, beforeMiB: b?.footprintMiB ?? null, afterMiB: p.footprintMiB };
+        const s = settled.processes.find((x) => x.role === p.role);
+        return { role: p.role, beforeFlowsMiB: b?.footprintMiB ?? null, settledMiB: s?.footprintMiB ?? null, afterMiB: p.footprintMiB };
       });
       let afterPressure;
       if (flag("--pressure-probe")) {
@@ -1061,7 +1084,7 @@ async function closeAllTabs(shell) {
         await delay(5000);
         afterPressure = (await processes(app, mainPid)).processes.map((p) => ({ role: p.role, footprintMiB: p.footprintMiB }));
       }
-      return { waitedForIndexMs, pdfsLeft, lookupsLeft, vectorsLeft, afterPressure, cpuPct: cpu.totalPct, cpuBy: cpu.processes, footprintBeforeMiB: baseline.totalFootprintMiB, footprintAfterMiB: after.totalFootprintMiB, rssGrowthPct: growth, perRole };
+      return { waitedForIndexMs, pdfsLeft, lookupsLeft, vectorsLeft, modelServersGoneMs, afterPressure, cpuPct: cpu.totalPct, cpuBy: cpu.processes, footprintBeforeFlowsMiB: baseline.totalFootprintMiB, footprintSettledMiB: settled.totalFootprintMiB, footprintAfterMiB: after.totalFootprintMiB, rssGrowthPct: growth, footprintVsBeforeFlowsPct: vsBeforeFlows, perRole };
     });
     await close(app);
     app = null;
