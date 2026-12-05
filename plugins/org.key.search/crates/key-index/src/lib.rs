@@ -669,6 +669,9 @@ impl Indexer {
             })));
             return None;
         }
+        if self.embedder.get().is_none() && !self.embedder.loading() {
+            key_embed::trace("loading the search model");
+        }
         let models = self.models.clone();
         let signal = self.clone();
         self.embedder.get_or_start(move || Embedder::load(&models), move || signal.wake())
@@ -1138,12 +1141,13 @@ impl Indexer {
     /// The vector lane: embeds one batch of passages without vectors (bulk-indexed sources, or
     /// any indexed before the model was ready), at background class through the bulk server.
     fn backfill_vectors(&self) -> bool {
-        // Not up yet: its loading started, and the next quiet round asks again.
-        let Some(embedder) = self.embedder() else { return false };
+        // Nothing waits for a vector: the model is not asked for (it may have stopped unused).
         let Ok(rows) = self.store.chunks_without_vectors(64) else { return false };
         if rows.is_empty() {
             return false;
         }
+        // Not up yet: its loading started, and the next quiet round asks again.
+        let Some(embedder) = self.embedder() else { return false };
         let items: Vec<(&str, &str)> = rows.iter().map(|(_, title, text)| (title.as_str(), text.as_str())).collect();
         match embedder.embed_bulk_gated(&items, &bulk_turn) {
             Ok(vectors) => {
