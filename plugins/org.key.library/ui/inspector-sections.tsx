@@ -2,6 +2,7 @@
 // details, its notes and highlights, what an item links to and what links to it. They were the
 // shell's Inspector.tsx's own; they leave with the library while it is off.
 import { Fragment, useEffect, useState } from "react";
+import { FieldRow, ListRow } from "@key/design-system";
 import { libraryAction } from "../../../apps/key-office/apps/key/src/renderer/actions-library";
 import { AnnotationText } from "../../../apps/key-office/apps/key/src/renderer/annotation-text";
 import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
@@ -17,6 +18,7 @@ import { contributeInspectorSection, type InspectorContext } from "../../../apps
 import { CreatorLink, TagLink, VenueLink } from "./entity-ui";
 import { FilterLink, FilterLinks, showInLibrary, sourceFilter } from "./filter-links";
 import { itemLinks, type Link } from "./item-links";
+import { PluginFieldsSection } from "./plugin-fields";
 
 function SourceExtras({ invoke, workspaceId, sourceId, sourceTitle }: { invoke: Invoke; workspaceId: string; sourceId: string; sourceTitle: string }) {
   const [notes, setNotes] = useState<Note[]>([]);
@@ -113,13 +115,20 @@ function LinksTo({ invoke, workspaceId, item }: { invoke: Invoke; workspaceId: s
       {unique.map((link) => {
         const to: DraggedItem = { kind: link.to.kind, id: link.to.id, anchor: link.to.anchor, title: link.to.title };
         return (
-          <button key={link.id} className="kx-inspector-row" data-broken={link.broken || undefined} {...itemAttrs(to)} draggable onDragStart={(e) => setItemDrag(e.dataTransfer, [to])} onClick={(e) => openItemAt(to, e.altKey ? "split" : "tab", to.title)}>
-            <Icon name={link.to.kind === "note" ? "note" : link.to.kind === "canvas" ? "canvas" : link.to.anchor?.startsWith("highlight:") ? "quote" : "doc"} size={13} />
-            <span>
-              {link.to.title || "Untitled"}
-              {link.to.anchorLabel && <small> · {link.to.anchorLabel}</small>}
-            </span>
-          </button>
+          <ListRow
+            as="button"
+            key={link.id}
+            className="kx-inspector-row"
+            data-broken={link.broken || undefined}
+            {...itemAttrs(to)}
+            draggable
+            onDragStart={(e) => setItemDrag(e.dataTransfer, [to])}
+            onClick={(e) => openItemAt(to, e.altKey ? "split" : "tab", to.title)}
+            leading={<Icon name={link.to.kind === "note" ? "note" : link.to.kind === "canvas" ? "canvas" : link.to.anchor?.startsWith("highlight:") ? "quote" : "doc"} size={13} />}
+          >
+            {link.to.title || "Untitled"}
+            {link.to.anchorLabel && <small> · {link.to.anchorLabel}</small>}
+          </ListRow>
         );
       })}
     </section>
@@ -133,46 +142,51 @@ function SourceFacts({ info, workspaceId }: InspectorContext) {
     <FilterLinks.Provider value={(filter) => showInLibrary(workspaceId, filter)}>
       <section className="kx-inspector-section kx-inspector-facts">
         {source.creators.length > 0 && (
-          <p>
-            <span>Authors</span>
-            {source.creators.map((c, i) => (
-              <Fragment key={i}>
-                {i > 0 && ", "}
-                <CreatorLink creator={c} />
-              </Fragment>
-            ))}
-          </p>
+          <FieldRow label="Authors">
+            <span>
+              {source.creators.map((c, i) => (
+                <Fragment key={i}>
+                  {i > 0 && ", "}
+                  <CreatorLink creator={c} />
+                </Fragment>
+              ))}
+            </span>
+          </FieldRow>
         )}
         {source.year && (
-          <p>
-            <span>Year</span>
-            <FilterLink filter={sourceFilter.year(source.year)}>{source.year}</FilterLink>
-          </p>
+          <FieldRow label="Year">
+            <span>
+              <FilterLink filter={sourceFilter.year(source.year)}>{source.year}</FilterLink>
+            </span>
+          </FieldRow>
         )}
         {source.containerTitle && (
-          <p>
-            <span>In</span>
-            <VenueLink venueId={source.venueId} title={source.containerTitle} />
-          </p>
+          <FieldRow label="In">
+            <span>
+              <VenueLink venueId={source.venueId} title={source.containerTitle} />
+            </span>
+          </FieldRow>
         )}
         {source.doi && (
-          <p>
-            <span>DOI</span>
-            <a href={`https://doi.org/${source.doi}`} target="_blank" rel="noreferrer">
-              {source.doi}
-            </a>
-          </p>
+          <FieldRow label="DOI">
+            <span>
+              <a href={`https://doi.org/${source.doi}`} target="_blank" rel="noreferrer">
+                {source.doi}
+              </a>
+            </span>
+          </FieldRow>
         )}
         {source.tags.length > 0 && (
-          <p>
-            <span>Tags</span>
-            {source.tags.map((tag, i) => (
-              <Fragment key={tag}>
-                {i > 0 && ", "}
-                <TagLink tag={tag} />
-              </Fragment>
-            ))}
-          </p>
+          <FieldRow label="Tags">
+            <span>
+              {source.tags.map((tag, i) => (
+                <Fragment key={tag}>
+                  {i > 0 && ", "}
+                  <TagLink tag={tag} />
+                </Fragment>
+              ))}
+            </span>
+          </FieldRow>
         )}
       </section>
     </FilterLinks.Provider>
@@ -191,6 +205,10 @@ function notePreview(note: Note): { heading: string; excerpt: string } {
   return { heading, excerpt: markdownToPlainText(rest.join("\n\n")).slice(0, 600) };
 }
 
+// Plugins' queryable fields on the source, each plugin's under its name (plugin-fields.tsx).
+contributeInspectorSection("org.key.library", { id: "plugin-fields", title: "Plugin fields", ui: { kind: "native", component: "PluginFieldsSection" }, order: 20, when: "item.isSource && !item.isHighlight" }, ({ workspaceId, info }) => (
+  <PluginFieldsSection workspaceId={workspaceId} sourceId={info.source!.id} />
+));
 contributeInspectorSection("org.key.library", { id: "source-extras", title: "Notes and highlights", ui: { kind: "native", component: "SourceExtras" }, order: 30, when: "item.isSource && !item.anchor" }, ({ invoke, workspaceId, info }) => (
   <SourceExtras invoke={invoke} workspaceId={workspaceId} sourceId={info.source!.id} sourceTitle={info.source!.title || "Untitled"} />
 ));

@@ -405,7 +405,15 @@
 .key-shell .kx-list:focus-visible {
   outline: none;
 }
+/* A library row is the kit's ListRow (.kui-row: leading, title over detail, trailing) at the
+   library's height, gutter and colours: the kit's variables are set here, so its own rules
+   (hover included) draw the library's look. */
 .kx-row {
+  --key-ui-row: var(--kx-row-h-library);
+  --key-ui-row-double: var(--kx-row-h-library);
+  --key-ui-gutter: var(--kx-gutter-list);
+  --key-ui-space-2: var(--kx-space-3);
+  --key-ui-hover: var(--kx-bg-sunken);
   position: absolute;
   inset: 0 0 auto;
   display: flex;
@@ -422,14 +430,19 @@
 .kx-row:hover {
   background: var(--kx-bg-sunken);
 }
+/* A hovered selected row keeps its selection colour. */
 .kx-row[aria-selected="true"] {
+  --key-ui-hover: var(--kx-selection-inactive);
+}
+.kx-list .kx-row[aria-selected="true"] {
   background: var(--kx-selection-inactive);
 }
 .kx-list:focus-within .kx-row[aria-selected="true"] {
+  --key-ui-hover: var(--kx-selection);
   background: var(--kx-selection);
   color: var(--kx-selection-ink);
 }
-.kx-list:focus-within .kx-row[aria-selected="true"] .kx-row-text > span,
+.kx-list:focus-within .kx-row[aria-selected="true"] .kui-row-detail,
 .kx-list:focus-within .kx-row[aria-selected="true"] .kx-row-date,
 .kx-list:focus-within .kx-row[aria-selected="true"] .kx-row-badge,
 .kx-list:focus-within .kx-row[aria-selected="true"] .kx-row-star {
@@ -457,7 +470,7 @@
   color: var(--tone);
   box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--tone) 25%, transparent);
 }
-.kx-row > .kx-row-kind svg {
+.kx-row .kui-row-leading > .kx-row-kind svg {
   width: var(--kx-badge-glyph);
   height: var(--kx-badge-glyph);
 }
@@ -489,30 +502,37 @@
 .kx-kind-badge[data-kind="file"] {
   --tone: var(--kx-kind-report);
 }
-.kx-row-text {
+.kx-row .kui-row-text {
   display: flex;
   flex: 1;
   flex-direction: column;
   gap: 2px;
   min-width: 0;
 }
-.kx-row-text > strong,
-.kx-row-text > span {
+.kx-row .kui-row-title,
+.kx-row .kui-row-detail {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.kx-row-text > strong {
-  font-weight: var(--kx-weight-medium);
+.kx-row .kui-row-title {
   font-size: var(--kx-font-size-body);
 }
-.kx-row-text > span {
+.kx-row .kui-row-title > strong {
+  font-weight: var(--kx-weight-medium);
+}
+.kx-row.kui-row .kui-row-detail {
   color: var(--kx-text-2);
   font-size: var(--kx-font-size-small);
 }
-.kx-row-text em {
+.kx-row .kui-row-detail em {
   color: var(--kx-text-3);
   font-style: normal;
+}
+.kx-row .kui-row-trailing {
+  display: flex;
+  flex: none;
+  margin-left: 0;
 }
 .kx-row-end {
   display: flex;
