@@ -1182,8 +1182,8 @@ Done in K4b (`wave/k4b-shell`):
 
 Open:
 - ~~`hosts` has no key-plugin-api shape yet~~: `HostContribution`/`HostSlot` in key-plugin-api, the schema and `@key/plugin-api` (K8). The shell's `hosts.tsx` can import the TS type.
-- Audit item 1, the rest: `List`/`ListRow`, `SectionHeader` and `FieldRow` are not yet adopted in the library rows, inspector sections, "Linked from", the tag manager rows, the launcher list or settings rows. Their rows are richer than `ListRow` (two-line clamps, top-aligned icons, 58px library rows), so each needs a decision on extending the primitive or keeping a modifier. Done: the files and terminal toolbars (`Toolbar`) and one rule for `.kx-inspector-actions`.
-- Audit item 11, the rest: specimens for the review screens and the launcher (the launcher is its own window, `main/launcher.ts`).
+- Audit item 1, the rest (done, b06da412, except the library rows and inspector sections, which belong to the library table work; see "WP6 row components"): `List`/`ListRow`, `SectionHeader` and `FieldRow` are not yet adopted in the library rows, inspector sections, "Linked from", the tag manager rows, the launcher list or settings rows. Their rows are richer than `ListRow` (two-line clamps, top-aligned icons, 58px library rows), so each needs a decision on extending the primitive or keeping a modifier. Done: the files and terminal toolbars (`Toolbar`) and one rule for `.kx-inspector-actions`.
+- Audit item 11, the rest (the launcher part is done, 46c19e2c and 327f192a; see "WP6 row components"): specimens for the review screens and the launcher (the launcher is its own window, `main/launcher.ts`).
 - `app-settings` and the Settings › Plugins shots differ from the f85c22c3 baseline by K10's new Appearance row; recapture the baseline after K10.
 - Core plugins have no switch yet (Settings › Plugins shows them as always on); K7 decides when they can be switched off. (K7)
 - Database stylesheets: 469 `check:ui-standards --all` violations remain (db-ux). (db-ux)
@@ -1722,3 +1722,15 @@ Un-parked 2026-12-04. Most of the plan was already on main; this branch checked 
 - Zotero two-way sync plugin, EndNote, .bib and the reference-manager plan (memory `reference-manager-sync-plan`).
 - Citation portability plan (memory `citation-portability-plan`): un-parked 2026-12-04, see "Citation portability" above.
 - Phone passkey (memory `phone-passkey-set-aside`).
+
+## WP6 row components
+
+| Item | Status |
+|---|---|
+| Tag manager: tree rows are `ListRow` (leading disclosure and colour dot, trailing count). The fixed row height for the virtual list, the depth indent, drag and drop, rename, roles and selection are unchanged. History is a `List` of `ListRow`s with separators | done (b06da412, 5119badf) |
+| "Linked from" and "Cited in": a `SectionHeader` with the count over a `List` of `ListRow` buttons (top-aligned icon, the mention's sentence clamped to two lines, the places below). `ListRow` gained `align="top"` for rows whose detail wraps | done (b06da412, 5119badf) |
+| Settings rows: `Group` is a `SectionHeader` over the card and `Row` is a `FieldRow`, so every settings pane that uses them converged. Every golden specimen it touches (settings, workspace settings, feeds, tag manager, note page) is pixel-identical to before, so none was recaptured; settings-access and settings-search differ from the golden set by other changes' content (the floating button group, the layout model size). Raw label-and-control rows in Layout and Feeds (retention, follow options) became `Row` or `FieldRow`. Rows that are not label-and-control (wide pickers, notices, key editors, institution results) stay as they are. PluginsSettings and PluginActivity are left to the plugin lifecycle work | done (b06da412, 5119badf) |
+| Launcher (workspaces window) list: `List` and `ListRow` (leading workspace icon, the path as detail cut at its start, the opened date and counts trailing), with its 68px rows and always-visible selection. The window now loads the kit's styles | done (b06da412, 5119badf) |
+| Launcher specimen: `tests/golden/specimens/launcher` (golden.json for the golden step, capture.cjs, baseline at 5119badf). It shows the list with an open, a selected and a missing workspace, and the first-run welcome, in light and dark at the window's 860x540 | done (46c19e2c, 39fc8d1c, 327f192a) |
+| Shell specimens: the search field's warm-up call (`store_index_control`) was not mocked, so `shell-search` failed its host check | done (d885636e) |
+| Library rows and inspector sections | belongs to the library table and inspector work |
