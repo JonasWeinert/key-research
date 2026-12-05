@@ -177,6 +177,15 @@ interface ui {
     on-ui-event: func(surface: string, handler: string, args: json) -> result<json, action-error>;
 }
 
+/// Optional: a plugin whose manifest's `data.version` is past 1 exports this (plugins.md §2.8).
+/// Key calls it once per version step on each value the plugin stored at an older version,
+/// ahead of the plugin's own reads; the answer is checked against the current schema.
+interface data-upgrade {
+    use key:api/types@0.1.0.{json, action-error};
+    /// `value` as stored at `version`; returns it at `version + 1`.
+    upgrade-record: func(version: u32, value: json) -> result<json, action-error>;
+}
+
 interface extract {
     use types.{page-snapshot, proposal, extract-error};
     extract: func(page: page-snapshot) -> result<list<proposal>, extract-error>;
@@ -201,6 +210,12 @@ world ui-plugin {
 world listener {
     include plugin;
     export listeners;
+}
+
+/// A plugin that upgrades its own stored data (any plugin world may add this export).
+world upgrading {
+    include plugin;
+    export data-upgrade;
 }
 
 world extractor {

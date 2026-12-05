@@ -92,6 +92,15 @@ struct RunAction {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
+struct DataUpgrade {
+    plugin_id: String,
+    version: u32,
+    #[serde(default)]
+    record: Value,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct HookRun {
     plugin_id: String,
     hook: String,
@@ -196,7 +205,7 @@ fn immediate(host: &Host, bridge: &StdioBridge, packages: &Value, command: &str,
             _ => return Err(format!("Unknown plugin host command: {command}")),
         })
     })())
-    .filter(|_| !matches!(command, "actions.run" | "extract.page" | "hooks.run" | "events.deliver" | "net.fetch" | "ui.render" | "ui.event"))
+    .filter(|_| !matches!(command, "actions.run" | "extract.page" | "hooks.run" | "data.upgrade" | "events.deliver" | "net.fetch" | "ui.render" | "ui.event"))
 }
 
 /// The plugin a command stops, if it does.
@@ -240,6 +249,7 @@ pub fn serve_stdio(host: Arc<Host>, bridge: Arc<StdioBridge>, packages: Value, r
                 "net.fetch" => args::<NetFetch>(a).map(|f| outcome(net.fetch(&f.plugin_id, &f.request))),
                 "actions.run" => args::<RunAction>(a).map(|c| outcome(host.run_action(&c.plugin_id, &c.action, &c.params))),
                 "hooks.run" => args::<HookRun>(a).map(|h| outcome(host.run_hook(&h.plugin_id, &h.hook, &h.value))),
+                "data.upgrade" => args::<DataUpgrade>(a).map(|u| outcome(host.upgrade_record(&u.plugin_id, u.version, &u.record))),
                 "events.deliver" => args::<Deliver>(a).map(|d| outcome(host.deliver(&d.plugin_id, &d.events).map(|()| json!({})))),
                 "ui.render" => args::<UiRender>(a).map(|u| outcome(host.render(&u.plugin_id, &u.surface, &u.component, &u.props))),
                 "ui.event" => args::<UiEvent>(a).map(|u| outcome(host.ui_event(&u.plugin_id, &u.surface, &u.handler, &u.args))),

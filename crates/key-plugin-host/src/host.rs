@@ -1,6 +1,6 @@
 //! The plugin host: verified packages, on-demand instances, grant-scoped linking, safety
 //! limits, crash isolation and idle unload (plugins.md §3.2).
-use crate::bindings::{extractor, listener, plugin, ui_plugin};
+use crate::bindings::{extractor, listener, plugin, ui_plugin, upgrading};
 use crate::bridge::{Bridge, CallError};
 use crate::catalogue::{self, ApiTable};
 use key_extension_package::{DenyAllSignatureVerifier, PackageLimits, PackageLoader, SignaturePolicy};
@@ -342,6 +342,8 @@ struct Live {
     bound: Bound,
     /// The `ui` export, for a plugin with kit surfaces (world `ui-plugin`).
     ui: Option<ui_plugin::exports::key::plugin::ui::Guest>,
+    /// The `data-upgrade` export, for a plugin whose stored data has versions (world `upgrading`).
+    upgrade: Option<upgrading::exports::key::plugin::data_upgrade::Guest>,
     since: Instant,
 }
 
@@ -545,7 +547,7 @@ impl Host {
             }
         };
         let failed = |err: wasmtime::Error| CallError::new("execution_failed", format!("{err:#}"));
-        let mut ui = None;
+        let (mut ui, mut upgrade) = (None, None);
         let bound = if world.starts_with("key:plugin/extractor") {
             Bound::Extractor(extractor::Extractor::instantiate(&mut store, &component, &linker).map_err(refused)?)
         } else if ["key:plugin/plugin", "key:plugin/listener", "key:plugin/ui-plugin"].iter().any(|w| world.starts_with(w)) {
@@ -555,6 +557,11 @@ impl Host {
             if exports.iter().any(|n| n.starts_with("key:plugin/ui@")) {
                 let indices = ui_plugin::exports::key::plugin::ui::GuestIndices::new(&instance.instance_pre(&store)).map_err(failed)?;
                 ui = Some(indices.load(&mut store, &instance).map_err(failed)?);
+            }
+            // Its own data's upgrades: the `data-upgrade` export, when it has one.
+            if exports.iter().any(|n| n.starts_with("key:plugin/data-upgrade@")) {
+                let indices = upgrading::exports::key::plugin::data_upgrade::GuestIndices::new(&instance.instance_pre(&store)).map_err(failed)?;
+                upgrade = Some(indices.load(&mut store, &instance).map_err(failed)?);
             }
             if exports.iter().any(|n| n.starts_with("key:plugin/listeners@")) {
                 let p = listener::Listener::new(&mut store, &instance).map_err(failed)?;
@@ -568,7 +575,7 @@ impl Host {
         } else {
             return Err(CallError::new("execution_failed", format!("{id} targets an unknown world {world}")));
         };
-        e.live = Some(Live { store, bound, ui, since: Instant::now() });
+        e.live = Some(Live { store, bound, ui, upgrade, since: Instant::now() });
         Ok(())
     }
 
@@ -746,6 +753,23 @@ impl Host {
             None => Ok(None),
         })?;
         Self::tree(id, r)
+    }
+
+    /// One step of the plugin's own data upgrade (plugins.md §2.8): `record` as stored at
+    /// `version`, returned at `version + 1` by its `data-upgrade` export. The store checks the
+    /// answer against the current schema when main writes it back.
+    pub fn upgrade_record(&self, id: &str, version: u32, record: &Value) -> Result<Value, CallError> {
+        let text = record.to_string();
+        self.admit(id, text.len())?;
+        let (r, _) = self.call(id, |live| match &live.upgrade {
+            Some(upgrade) => upgrade.call_upgrade_record(&mut live.store, version, &text).map(Some),
+            None => Ok(None),
+        })?;
+        match r {
+            None => Err(CallError::new("unknown_action", format!("{id} cannot upgrade its data (it does not export key:plugin/data-upgrade)"))),
+            Some(Err(e)) => Err(CallError::new("execution_failed", e.message)),
+            Some(Ok(text)) => serde_json::from_str(&text).map_err(|e| CallError::new("execution_failed", format!("{id} upgraded a value into invalid JSON: {e}"))),
+        }
     }
 
     fn tree(id: &str, r: Option<Result<String, plugin::key::api::types::ActionError>>) -> Result<Value, CallError> {

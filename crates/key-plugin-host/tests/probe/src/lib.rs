@@ -1,14 +1,14 @@
 //! A test plugin that does what each action's name says, including the things the host must
 //! stop: endless loops, unbounded memory, traps, ungranted network. It also keeps data in its
-//! own store and draws a kit surface (a counter).
+//! own store, draws a kit surface (a counter) and upgrades its stored values.
 wit_bindgen::generate!({
-    inline: "package key:probe; world probe { include key:plugin/listener@0.1.0; export key:plugin/ui@0.1.0; import key:api/%library-source@0.1.0; }",
+    inline: "package key:probe; world probe { include key:plugin/listener@0.1.0; export key:plugin/ui@0.1.0; export key:plugin/data-upgrade@0.1.0; import key:api/%library-source@0.1.0; }",
     path: "../../wit",
     world: "key:probe/probe",
     generate_all,
 });
 
-use exports::key::plugin::{handlers, lifecycle, listeners, ui};
+use exports::key::plugin::{data_upgrade, handlers, lifecycle, listeners, ui};
 use key::api::types::{ActionError, ErrorCode};
 use serde_json::{Value, json};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -157,6 +157,20 @@ impl ui::Guest for Probe {
         }
         COUNT.fetch_add(1, Ordering::Relaxed);
         Ok(counter(&surface, "Counter"))
+    }
+}
+
+impl data_upgrade::Guest for Probe {
+    /// Marks each step it took (`{"v2": true}` from version 1); a value `{"refuse": true}` fails.
+    fn upgrade_record(version: u32, value: String) -> Result<String, ActionError> {
+        let mut v: Value = serde_json::from_str(&value).unwrap_or(Value::Null);
+        if v["refuse"] == true {
+            return Err(fail("upgrade-record", "probe refused to upgrade"));
+        }
+        if let Some(o) = v.as_object_mut() {
+            o.insert(format!("v{}", version + 1), json!(true));
+        }
+        Ok(v.to_string())
     }
 }
 

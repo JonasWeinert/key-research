@@ -6,12 +6,15 @@ use super::{json_output, library_store::Library};
 use crate::ipc::{Output, arg};
 use key_actions::plugin_data::CALLER_ARG;
 use key_store::ItemRef;
-use key_store::plugin_data::{Bundle, BundleScope, DataQuery, Declaration, FieldWrite, NoUpgrader, PluginId, RecordWrite, UninstallChoice, Upgrader};
+use key_store::plugin_data::{Bundle, BundleScope, DataQuery, Declaration, FieldWrite, NoUpgrader, PluginId, RecordWrite, UninstallChoice, UpgradeCursor, UpgradedValue, Upgrader};
 use serde_json::{Value as Json, json};
 use std::collections::HashMap;
 
-/// The loaded plugins' upgrade functions. No plugin runtime runs in this host yet, so an old
-/// record fails with a clear message; K1/K8 register each runtime's `upgrade` export here.
+/// Reads never run plugin code in this host: plugins run in their own runtimes (K5 workers in
+/// main's pool, K8 components in the plugin host). Main upgrades a plugin's old values ahead of
+/// time through its runtime (`store_plugin_data_upgrade_pending` → the plugin's `upgrade`
+/// export → `store_plugin_data_upgrade_apply`) before the plugin's first data call in a
+/// workspace and at idle, so a read that still meets an old value fails with a clear message.
 fn upgrader() -> &'static dyn Upgrader {
     &NoUpgrader
 }
@@ -99,6 +102,16 @@ pub fn dispatch(library: &Library, command: &str, args: &Json) -> Option<Result<
             let plugin: Option<PluginId> = arg(args, "plugin")?;
             let limit = arg::<Option<u32>>(args, "limit")?.unwrap_or(200) as usize;
             json_output(store.upgrade_plugin_data_step(plugin.as_ref(), upgrader(), limit)?)
+        })(),
+        // Ahead-of-time upgrades by the plugin's runtime (main/plugin-runtime/upgrades.ts).
+        "store_plugin_data_upgrade_pending" => (|| {
+            let limit = arg::<Option<u32>>(args, "limit")?.unwrap_or(100).clamp(1, 500) as usize;
+            let after: Option<UpgradeCursor> = arg(args, "after")?;
+            json_output(store.pending_plugin_upgrades(&arg::<PluginId>(args, "plugin")?, limit, after.unwrap_or_default())?)
+        })(),
+        "store_plugin_data_upgrade_apply" => (|| {
+            let values: Vec<UpgradedValue> = arg(args, "values")?;
+            json_output(store.apply_plugin_upgrades(&arg::<PluginId>(args, "plugin")?, arg(args, "version")?, &values)?)
         })(),
         "store_plugin_data_sweep" => store.sweep_plugin_data().and_then(json_output),
         _ => return None,

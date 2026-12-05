@@ -255,6 +255,50 @@ fn old_records_upgrade_lazily_on_read_and_in_bulk_at_idle() {
 }
 
 #[test]
+fn a_runtime_upgrades_old_values_ahead_of_time() {
+    let (_dir, store) = store();
+    let p = plugin();
+    let a = source(&store, "A");
+    let b = source(&store, "B");
+    store.declare_plugin_data(&p, &declaration(1)).unwrap();
+    set(&store, &a, "state", json!("failed"));
+    set(&store, &b, "state", json!("pending"));
+    store.put_plugin_record(&p, &RecordWrite { collection: "studies".into(), id: Some("s".into()), item: None, data: json!({"doi": "10.1/x"}), expected_revision: None }, false).unwrap();
+    store.declare_plugin_data(&p, &declaration(2)).unwrap();
+
+    // Pages: the cursor moves past what a page returned.
+    let first = store.pending_plugin_upgrades(&p, 2, UpgradeCursor::default()).unwrap();
+    assert_eq!((first.version, first.records.len(), first.remaining), (2, 2, 1));
+    assert!(first.records.iter().all(|r| r.table == UpgradeTable::Field && r.v == 1));
+    let second = store.pending_plugin_upgrades(&p, 10, first.next).unwrap();
+    assert_eq!((second.records.len(), second.remaining), (1, 0));
+    assert_eq!(second.records[0].table, UpgradeTable::Record);
+
+    // The runtime's answers: one upgraded, one refused by the schema, one it failed.
+    let up = |r: &PendingUpgrade, data: Option<Json>| UpgradedValue { table: r.table, row: r.row, v: r.v, revision: r.revision, data, error: None };
+    let answers = vec![
+        up(&first.records[0], Some(json!("replicated"))),
+        up(&first.records[1], Some(json!("not a state"))),
+        UpgradedValue { error: Some("the plugin failed".into()), ..up(&second.records[0], None) },
+    ];
+    // Answers for another version are refused as a whole.
+    assert!(store.apply_plugin_upgrades(&p, 3, &answers).unwrap_err().contains("version 2"));
+    let progress = store.apply_plugin_upgrades(&p, 2, &answers).unwrap();
+    assert_eq!((progress.upgraded, progress.failed, progress.stale, progress.remaining), (1, 2, 0, 2));
+    let got = store.plugin_field(&p, &a, "state", &NoUpgrader).unwrap().unwrap();
+    assert_eq!((got.data, got.v, got.revision), (json!("replicated"), 2, 2));
+
+    // A value written since it was read is left alone (`stale`).
+    let pending = store.pending_plugin_upgrades(&p, 10, UpgradeCursor::default()).unwrap();
+    let b_row = pending.records.iter().find(|r| r.table == UpgradeTable::Field).unwrap().clone();
+    let study = pending.records.iter().find(|r| r.table == UpgradeTable::Record).unwrap().clone();
+    store.put_plugin_record(&p, &RecordWrite { collection: "studies".into(), id: Some("s".into()), item: None, data: json!({"doi": "10.1/y"}), expected_revision: None }, false).unwrap();
+    let progress = store.apply_plugin_upgrades(&p, 2, &[up(&b_row, Some(json!("pending"))), up(&study, Some(json!({"doi": "10.1/x", "v2": true})))]).unwrap();
+    assert_eq!((progress.upgraded, progress.stale, progress.remaining), (1, 1, 0));
+    assert_eq!(store.plugin_record(&p, "studies", "s", &NoUpgrader).unwrap().unwrap().data, json!({"doi": "10.1/y"}));
+}
+
+#[test]
 fn scopes_decide_what_travels_and_what_follows_the_item() {
     let (_dir, store) = store();
     let p = plugin();
