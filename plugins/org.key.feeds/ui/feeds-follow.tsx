@@ -5,6 +5,7 @@
 // latest items it would have brought, how often it posts, and a plain sentence of what will
 // happen. Below the box: one-click picks from the library, new citations of a collection,
 // arXiv listings and OPML import.
+import { FieldRow } from "@key/design-system";
 import { useEffect, useRef, useState } from "react";
 import { FEED_KIND_ICON, KIND_LABEL, cadence, defaultInterval, feedsChanged, intervalLabel, intervalPhrase, INTERVALS, openInbox, type FeedKind, type FeedWork, type Subscription } from "./feeds-ui";
 import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
@@ -237,37 +238,25 @@ function FollowPreview({ workspaceId, pick, collections, onBack, onFollowed }: {
         </>
       )}
       <div className="kx-settings-rows kx-follow-options">
-        <div className="kx-settings-row">
-          <div>
-            <span>Check</span>
-            <small>{hintText("feeds.interval")}</small>
-          </div>
-          <div className="kx-settings-control">
-            <select className="kx-settings-select" aria-label="How often to check" value={interval} onChange={(e) => setEvery(Number(e.target.value))}>
-              {INTERVALS.map((m) => (
-                <option key={m} value={m}>
-                  {intervalLabel(m)}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-        <div className="kx-settings-row">
-          <div>
-            <span>Also add to a collection</span>
-            <small>{hintText("feeds.auto-collection")}</small>
-          </div>
-          <div className="kx-settings-control">
-            <select className="kx-settings-select" aria-label="Also add new items to a collection" value={collection} onChange={(e) => setCollection(e.target.value)}>
-              <option value="">Off</option>
-              {collections.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
+        <FieldRow className="kx-settings-row" label={<span className="kx-settings-label">{"Check"}</span>} hint={hintText("feeds.interval")}>
+          <select className="kx-settings-select" aria-label="How often to check" value={interval} onChange={(e) => setEvery(Number(e.target.value))}>
+            {INTERVALS.map((m) => (
+              <option key={m} value={m}>
+                {intervalLabel(m)}
+              </option>
+            ))}
+          </select>
+        </FieldRow>
+        <FieldRow className="kx-settings-row" label={<span className="kx-settings-label">{"Also add to a collection"}</span>} hint={hintText("feeds.auto-collection")}>
+          <select className="kx-settings-select" aria-label="Also add new items to a collection" value={collection} onChange={(e) => setCollection(e.target.value)}>
+            <option value="">Off</option>
+            {collections.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </FieldRow>
       </div>
       <p className="kx-follow-sentence">
         Key checks {intervalPhrase(interval)} while it is open. New {noun} appear in your Inbox
@@ -389,71 +378,53 @@ export function FollowFinder({ workspaceId, onImportOpml }: { workspaceId: strin
             </section>
           )}
           <div className="kx-settings-rows">
-            <div className="kx-settings-row">
-              <div>
-                <span>New citations of a collection</span>
-                <small>{hintText("feeds.citing")}</small>
-              </div>
-              <div className="kx-settings-control">
-                <select
-                  className="kx-settings-select"
-                  aria-label="Follow new citations of"
-                  value=""
-                  onChange={(e) => {
-                    const id = e.target.value;
-                    const c = collections.find((x) => x.id === id);
-                    setPick({ kind: "citing", title: c ? `Citing ${c.name}` : "Citing my library", config: c ? { collectionId: c.id } : {}, following: false });
-                  }}
-                >
-                  <option value="" disabled>
-                    Choose…
+            <FieldRow className="kx-settings-row" label={<span className="kx-settings-label">{"New citations of a collection"}</span>} hint={hintText("feeds.citing")}>
+              <select
+                className="kx-settings-select"
+                aria-label="Follow new citations of"
+                value=""
+                onChange={(e) => {
+                  const id = e.target.value;
+                  const c = collections.find((x) => x.id === id);
+                  setPick({ kind: "citing", title: c ? `Citing ${c.name}` : "Citing my library", config: c ? { collectionId: c.id } : {}, following: false });
+                }}
+              >
+                <option value="" disabled>
+                  Choose…
+                </option>
+                <option value="library">The whole library</option>
+                {collections.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
                   </option>
-                  <option value="library">The whole library</option>
-                  {collections.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-            <div className="kx-settings-row">
-              <div>
-                <span>An arXiv listing</span>
-                <small>{hintText("feeds.arxiv")}</small>
-              </div>
-              <div className="kx-settings-control">
-                <select
-                  className="kx-settings-select"
-                  aria-label="Follow an arXiv listing"
-                  value=""
-                  onChange={(e) => {
-                    const a = arxiv.find((x) => x.code === e.target.value);
-                    if (a) setPick({ kind: "rss", title: `arXiv ${a.code}: ${a.name}`, config: { url: a.url, arxiv: a.code }, following: false });
-                  }}
-                >
-                  <option value="" disabled>
-                    Choose…
+                ))}
+              </select>
+            </FieldRow>
+            <FieldRow className="kx-settings-row" label={<span className="kx-settings-label">{"An arXiv listing"}</span>} hint={hintText("feeds.arxiv")}>
+              <select
+                className="kx-settings-select"
+                aria-label="Follow an arXiv listing"
+                value=""
+                onChange={(e) => {
+                  const a = arxiv.find((x) => x.code === e.target.value);
+                  if (a) setPick({ kind: "rss", title: `arXiv ${a.code}: ${a.name}`, config: { url: a.url, arxiv: a.code }, following: false });
+                }}
+              >
+                <option value="" disabled>
+                  Choose…
+                </option>
+                {arxiv.map((a) => (
+                  <option key={a.code} value={a.code}>
+                    {a.name} ({a.code})
                   </option>
-                  {arxiv.map((a) => (
-                    <option key={a.code} value={a.code}>
-                      {a.name} ({a.code})
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-            <div className="kx-settings-row">
-              <div>
-                <span>From another feed reader</span>
-                <small>{hintText("feeds.opml")}</small>
-              </div>
-              <div className="kx-settings-control">
-                <button type="button" className="kx-settings-button" onClick={onImportOpml}>
-                  <Icon name="download" size={12} /> Import OPML…
-                </button>
-              </div>
-            </div>
+                ))}
+              </select>
+            </FieldRow>
+            <FieldRow className="kx-settings-row" label={<span className="kx-settings-label">{"From another feed reader"}</span>} hint={hintText("feeds.opml")}>
+              <button type="button" className="kx-settings-button" onClick={onImportOpml}>
+                <Icon name="download" size={12} /> Import OPML…
+              </button>
+            </FieldRow>
           </div>
         </div>
       )}

@@ -224,36 +224,39 @@ html.kx-vibrancy .kx-launcher-side {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.kx-launcher-list {
+/* The workspace list is the kit's List and ListRow. main.tsx loads the kit's styles; the list
+   is a key-ui-root on the window's own background and type. The launcher keeps its larger
+   rows, the always-visible selection (the search field holds the focus) and the path cut at
+   its start. */
+.kx-launcher .kx-launcher-list.kui-list {
+  background: transparent;
+  font: inherit;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   padding: 0 0 8px;
   outline: none;
 }
-.kx-launcher-row {
-  display: grid;
-  grid-template-columns: 36px minmax(0, 1fr) auto;
-  align-items: center;
+.kx-launcher .kx-launcher-row.kui-row {
   gap: 12px;
   min-height: 56px;
   padding: 6px 20px;
-  border-radius: 0;
 }
-.kx-launcher-row:hover {
-  background: var(--kx-fill);
+.kx-launcher .kx-launcher-row .kui-row-leading {
+  width: 36px;
+  justify-content: center;
 }
-.kx-launcher-row[aria-selected="true"] {
-  background: var(--kx-accent);
-  color: var(--kx-accent-ink);
+.kx-launcher .kx-launcher-row.kui-row[aria-selected="true"] {
+  background: var(--key-ui-primary);
+  color: var(--key-ui-primary-ink);
 }
-.kx-launcher-row[aria-selected="true"] :is(small, .kx-launcher-row-meta) {
+.kx-launcher .kx-launcher-row[aria-selected="true"] :is(.kui-row-detail, .kx-launcher-row-meta) {
   color: color-mix(in srgb, var(--kx-accent-ink) 78%, transparent);
 }
 .kx-launcher-row[aria-selected="true"] .kx-launcher-icon {
   background: var(--kx-accent-ink) !important;
 }
-.kx-launcher-row[data-missing] > :is(.kx-launcher-icon, .kx-launcher-row-text) {
+.kx-launcher-row[data-missing] > :is(.kui-row-leading, .kui-row-text) {
   opacity: 0.5;
 }
 .kx-launcher-icon {
@@ -263,29 +266,24 @@ html.kx-vibrancy .kx-launcher-side {
   border-radius: var(--kx-radius-md);
   line-height: 1;
 }
-.kx-launcher-row-text {
-  display: grid;
-  min-width: 0;
+.kx-launcher .kx-launcher-row .kui-row-text {
   gap: 1px;
 }
-.kx-launcher-row-text strong {
+.kx-launcher-row-name {
   display: flex;
   align-items: center;
   gap: 6px;
   min-width: 0;
   font-weight: 600;
 }
-.kx-launcher-row-text strong > span:first-child {
+.kx-launcher-row-name > span:first-child {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.kx-launcher-row-text small {
-  overflow: hidden;
+.kx-launcher .kx-launcher-row .kui-row-detail {
   color: var(--kx-text-2);
   font-size: var(--kx-font-size-caption);
-  text-overflow: ellipsis;
-  white-space: nowrap;
   direction: rtl;
   text-align: left;
 }
@@ -312,8 +310,6 @@ html.kx-vibrancy .kx-launcher-side {
   display: grid;
   justify-items: end;
   gap: 1px;
-  color: var(--kx-text-2);
-  font-size: var(--kx-font-size-caption);
   white-space: nowrap;
 }
 .kx-launcher-none {

@@ -1,6 +1,7 @@
 // The workspaces window: Key's mark and the ways to start on the left, the workspaces on the
 // right. Sheets (create, rename, look, settings) load on first use (sheets.tsx).
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ListRow } from "@key/design-system";
 import { Icon, type IconName } from "../icons";
 import appIcon from "../../../build/icon.png";
 import { Explain } from "../explain";
@@ -217,7 +218,7 @@ export default function Launcher() {
                 </button>
               </div>
             )}
-            <div ref={list} className="kx-launcher-list" role="listbox" aria-label="Workspaces" tabIndex={-1}>
+            <div ref={list} className="kx-launcher-list kui-list key-ui-root" role="listbox" aria-label="Workspaces" tabIndex={-1}>
               {shown.map((w, i) => (
                 <Row
                   key={w.id}
@@ -303,8 +304,9 @@ function Row({
 }) {
   const counts = [w.sources !== undefined && plural(w.sources, "source", "sources"), w.notes !== undefined && plural(w.notes, "note", "notes")].filter(Boolean).join(" · ");
   return (
-    <div
+    <ListRow
       role="option"
+      selected={selected}
       aria-selected={selected}
       aria-label={w.name}
       data-workspace-id={w.id}
@@ -317,44 +319,44 @@ function Row({
         e.preventDefault();
         onMenu();
       }}
+      leading={<WorkspaceIcon workspace={w} />}
+      detail={<span title={w.root}>{ltr(tilde(w.root))}</span>}
+      trailing={
+        <span className="kx-launcher-row-meta">
+          {w.missing ? (
+            <button
+              type="button"
+              className="kx-settings-button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onLocate();
+              }}
+            >
+              Locate…
+            </button>
+          ) : (
+            <>
+              <span>{opened(w.lastOpened)}</span>
+              {counts && <span>{counts}</span>}
+            </>
+          )}
+        </span>
+      }
     >
-      <WorkspaceIcon workspace={w} />
-      <div className="kx-launcher-row-text">
-        <strong>
-          <span>{w.name}</span>
-          {w.open && (
-            <span className="kx-launcher-badge" data-kind="open">
-              Open
-            </span>
-          )}
-          {w.missing && (
-            <span className="kx-launcher-badge" data-kind="missing">
-              Folder missing
-            </span>
-          )}
-        </strong>
-        <small title={w.root}>{ltr(tilde(w.root))}</small>
-      </div>
-      <div className="kx-launcher-row-meta">
-        {w.missing ? (
-          <button
-            type="button"
-            className="kx-settings-button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onLocate();
-            }}
-          >
-            Locate…
-          </button>
-        ) : (
-          <>
-            <span>{opened(w.lastOpened)}</span>
-            {counts && <span>{counts}</span>}
-          </>
+      <strong className="kx-launcher-row-name">
+        <span>{w.name}</span>
+        {w.open && (
+          <span className="kx-launcher-badge" data-kind="open">
+            Open
+          </span>
         )}
-      </div>
-    </div>
+        {w.missing && (
+          <span className="kx-launcher-badge" data-kind="missing">
+            Folder missing
+          </span>
+        )}
+      </strong>
+    </ListRow>
   );
 }
 

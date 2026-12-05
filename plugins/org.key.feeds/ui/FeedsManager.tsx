@@ -4,6 +4,7 @@
 // item, what went wrong and how to fix it), how often it is checked, pause, "also add to a
 // collection" and remove; OPML in and out; how long items are kept. Shown as a sheet from the
 // Inbox and as Workspace Settings › Feeds & alerts.
+import { FieldRow } from "@key/design-system";
 import { useCallback, useEffect, useState } from "react";
 import { GlobalDrawer } from "../../../apps/key-office/apps/key/src/renderer/GlobalDrawer";
 import { FEED_KIND_ICON, INTERVALS, KIND_GROUP, KIND_ORDER, feedsChanged, intervalLabel, onFeedsChanged, type Subscription } from "./feeds-ui";
@@ -228,21 +229,15 @@ export function FeedsManager({ workspaceId }: { workspaceId: string }) {
                 ["dismissedDays", "Dismissed items", "They never come back from the same feed"],
               ] as const
             ).map(([key, label, detail]) => (
-              <div key={key} className="kx-settings-row">
-                <div>
-                  <span>{label}</span>
-                  <small>{detail}</small>
-                </div>
-                <div className="kx-settings-control">
-                  <select className="kx-settings-select" aria-label={label} value={retention[key]} onChange={(e) => keep({ [key]: Number(e.target.value) })}>
-                    {[...new Set([1, 7, 30, 90, 365, 0, retention[key]])].map((d) => (
-                      <option key={d} value={d}>
-                        {d === 0 ? "Keep" : d === 1 ? "1 day" : `${d} days`}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
+              <FieldRow key={key} className="kx-settings-row" label={<span className="kx-settings-label">{label}</span>} hint={detail}>
+                <select className="kx-settings-select" aria-label={label} value={retention[key]} onChange={(e) => keep({ [key]: Number(e.target.value) })}>
+                  {[...new Set([1, 7, 30, 90, 365, 0, retention[key]])].map((d) => (
+                    <option key={d} value={d}>
+                      {d === 0 ? "Keep" : d === 1 ? "1 day" : `${d} days`}
+                    </option>
+                  ))}
+                </select>
+              </FieldRow>
             ))}
           </div>
           <p className="kx-settings-footnote">{hintText("feeds.when")}</p>

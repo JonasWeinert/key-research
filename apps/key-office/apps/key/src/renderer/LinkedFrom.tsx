@@ -2,6 +2,7 @@
 // with the sentence it was mentioned in. For a source it says where it is cited: how often
 // each note cites, quotes or mentions it (the host counts them). Reloads whenever a save
 // rewrites links.
+import { List, ListRow, SectionHeader } from "@key/design-system";
 import { useCallback, useEffect, useState } from "react";
 import { libraryAction } from "./actions-library";
 import { Icon, type IconName } from "./icons";
@@ -69,35 +70,42 @@ export default function LinkedFrom({ invoke, workspaceId, item }: { invoke: Invo
   const heading = cited ? "Cited in" : "Linked from";
   return (
     <section className="kx-page-section kx-linked-from" aria-label={heading}>
-      <h3>
-        {heading} <span className="kx-count">{groups.length}</span>
-      </h3>
-      <ul>
+      <SectionHeader className="kx-linked-from-header" title={heading} count={groups.length} />
+      <List as="ul">
         {groups.map(({ key, from, via, links }) => {
           const first = links.find((l) => l.context) ?? links[0];
           const places = [...new Set(links.map((l) => l.to.anchorLabel).filter(Boolean))];
+          const detail = (first.context || places.length > 0) && (
+            <>
+              {first.context && <span className="kx-linked-from-context">{first.context}</span>}
+              {places.length > 0 && <span className="kx-linked-from-place">{places.join(" · ")}</span>}
+            </>
+          );
           return (
             <li key={key}>
-              <button className="kx-linked-from-row" data-kind={from.kind} onClick={() => openItemAt({ kind: from.kind, id: from.id, anchor: from.anchor }, "here", from.title, workspaceId, invoke)}>
-                <Icon name={KIND_ICON[from.kind] ?? "doc"} size={13} />
-                <span className="kx-linked-from-text">
-                  <span className="kx-linked-from-title">
-                    {from.title}{from.anchorLabel && <span className="kx-linked-from-via"> · {from.anchorLabel}</span>}
-                    {via && <span className="kx-linked-from-via"> · on {via.title}</span>}
-                    {uses.has(`${from.kind}:${from.id}`) && !via ? (
-                      <span className="kx-linked-from-via"> · {usesLabel(uses.get(`${from.kind}:${from.id}`))}</span>
-                    ) : (
-                      links.length > 1 && <span className="kx-linked-from-via"> · {links.length} mentions</span>
-                    )}
-                  </span>
-                  {first.context && <span className="kx-linked-from-context">{first.context}</span>}
-                  {places.length > 0 && <span className="kx-linked-from-place">{places.join(" · ")}</span>}
+              <ListRow
+                as="button"
+                className="kx-linked-from-row"
+                data-kind={from.kind}
+                align="top"
+                leading={<Icon name={KIND_ICON[from.kind] ?? "doc"} size={13} />}
+                detail={detail || undefined}
+                onClick={() => openItemAt({ kind: from.kind, id: from.id, anchor: from.anchor }, "here", from.title, workspaceId, invoke)}
+              >
+                <span className="kx-linked-from-title">
+                  {from.title}{from.anchorLabel && <span className="kx-linked-from-via"> · {from.anchorLabel}</span>}
+                  {via && <span className="kx-linked-from-via"> · on {via.title}</span>}
+                  {uses.has(`${from.kind}:${from.id}`) && !via ? (
+                    <span className="kx-linked-from-via"> · {usesLabel(uses.get(`${from.kind}:${from.id}`))}</span>
+                  ) : (
+                    links.length > 1 && <span className="kx-linked-from-via"> · {links.length} mentions</span>
+                  )}
                 </span>
-              </button>
+              </ListRow>
             </li>
           );
         })}
-      </ul>
+      </List>
     </section>
   );
 }

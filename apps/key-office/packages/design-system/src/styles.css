@@ -423,6 +423,13 @@
 :is(.key-ui-root) .kui-list[data-separators] > .kui-row + .kui-row {
   box-shadow: inset 0 0.5px 0 var(--key-ui-border-subtle);
 }
+:is(.key-ui-root) .kui-row[data-align="top"] {
+  align-items: flex-start;
+  padding-block: var(--key-ui-space-2);
+}
+:is(.key-ui-root) .kui-row[data-align="top"] .kui-row-leading {
+  min-height: 1lh;
+}
 :is(.key-ui-root) .kui-row:hover {
   background: var(--key-ui-hover);
 }
