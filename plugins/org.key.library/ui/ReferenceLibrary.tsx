@@ -6,6 +6,7 @@ import { pdfFinder, useFindPdfRun } from "../../../apps/key-office/apps/key/src/
 import { openFile } from "../../../apps/key-office/apps/key/src/renderer/open-file";
 import { CreatorLink, TagLink, VenueLink } from "./entity-ui";
 import { ChipRow, OverflowItem, OverflowTabs, OverflowToolbar } from "@key/design-system/overflow";
+import { ListRow } from "@key/design-system";
 import { itemAttrs, selectItems } from "../../../apps/key-office/apps/key/src/renderer/item-ui";
 import type { SearchGroup } from "../../org.key.search/ui/api";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -72,6 +73,7 @@ import { clickSelection, moveSelection, type ListSelection } from "../../../apps
 import { useUiView, visibleActionView } from "../../../apps/key-office/apps/key/src/renderer/actions-react";
 import { ActionRunError } from "../../../apps/key-office/apps/key/src/shared/actions";
 import { flushSync } from "react-dom";
+import { PLUGIN_FIELD_CHANGED, PluginValues, pluginGroupFields, pluginSortFields, shownPluginKeys, usePluginColumns, usePluginTableColumns, usePluginValueLoader } from "./plugin-fields";
 
 const PAGE = 300;
 const groupKey = (source: Source) => JSON.stringify(source.groupValue ?? null);
@@ -160,6 +162,9 @@ export default function ReferenceLibrary({
   const [dropping, setDropping] = useState(false);
   const [toast, setToast] = useState<{ text: string; undo?: () => void }>();
   const { definitions, reload: reloadDefinitions } = usePropertyDefinitions(invoke, workspaceId);
+  // Plugins' queryable fields: columns, sorts and groups beside the properties (plugin-fields.tsx).
+  const pluginColumns = usePluginColumns(workspaceId, refreshKey);
+  const pluginValues = useMemo(() => new PluginValues(), [workspaceId]);
   const [sheet, setSheet] = useState<PropertySheetState>();
   const [agent, setAgent] = useState<{ targets: Source[]; name?: string }>();
   // "Fill with AI…" for the selection panel and context menu (selection-actions.ts).
@@ -220,8 +225,8 @@ export default function ReferenceLibrary({
   const listRef = useRef<DatabaseViewHandle>(null);
   // Grouping (table and list): by a built-in field or a property, such as a formula's result.
   const groupFields = useMemo<[string, string][]>(
-    () => [...SOURCE_GROUPS, ...definitions.filter((d) => d.type !== "multiselect").map<[string, string]>((d) => [`property:${d.name}`, d.name])],
-    [definitions],
+    () => [...SOURCE_GROUPS, ...definitions.filter((d) => d.type !== "multiselect").map<[string, string]>((d) => [`property:${d.name}`, d.name]), ...pluginGroupFields(pluginColumns)],
+    [definitions, pluginColumns],
   );
   const group = viewState.layout !== "grid" && groupFields.some(([id]) => id === viewState.group) ? viewState.group : undefined;
   // Details panel width: dragged live through a CSS variable, saved when released.
@@ -491,7 +496,7 @@ export default function ReferenceLibrary({
     }
   }, [range, items.length, total, load]);
   const zotero = useZoteroSync(invoke, workspaceId);
-  const columns = useSourceColumns({
+  const sourceColumns = useSourceColumns({
     definitions,
     collections,
     zotero,
@@ -500,6 +505,20 @@ export default function ReferenceLibrary({
       void patchSource(workspaceId, source.id, { properties: { [name]: value } }).then(updateSource),
     onEditProperty: (definition) => setSheet({ mode: "edit", definition, targets: [] }),
   });
+  const pluginTableColumns = usePluginTableColumns(pluginColumns, pluginValues);
+  const columns = useMemo(() => (pluginTableColumns.length ? [...sourceColumns, ...pluginTableColumns] : sourceColumns), [sourceColumns, pluginTableColumns]);
+  // Shown plugin columns read their values for the table's rows on screen (and a few around).
+  const pluginKeys = viewState.layout === "table" && !search ? shownPluginKeys(pluginColumns, viewState.columns) : [];
+  const pluginIds = pluginKeys.length ? items.slice(Math.max(0, range[0] - 20), range[1] + 21).map((s) => s.id) : [];
+  usePluginValueLoader(pluginValues, workspaceId, pluginIds, pluginKeys, refreshKey);
+  useEffect(() => {
+    const changed = (e: Event) => {
+      const { workspaceId: ws, id, key, value } = (e as CustomEvent<{ workspaceId: string; id: string; key: string; value: unknown }>).detail;
+      if (ws === workspaceId) pluginValues.set(id, key, value);
+    };
+    window.addEventListener(PLUGIN_FIELD_CHANGED, changed);
+    return () => window.removeEventListener(PLUGIN_FIELD_CHANGED, changed);
+  }, [workspaceId, pluginValues]);
 
   // Search follows typing: metadata and full text together, newest request wins.
   const searchRequest = useRef(0);
@@ -901,7 +920,7 @@ export default function ReferenceLibrary({
                   state={{ ...viewState, sorts }}
                   onChange={setViewState}
                   columns={columns}
-                  sortFields={[...SOURCE_SORTS, ...definitions.map<[string, string]>((d) => [`property:${d.name}`, d.name])]}
+                  sortFields={[...SOURCE_SORTS, ...definitions.map<[string, string]>((d) => [`property:${d.name}`, d.name]), ...pluginSortFields(pluginColumns)]}
                   groupFields={groupFields}
                   columnFooter={
                     <button onClick={() => setSheet({ mode: "new", targets: [] })}>
@@ -1253,8 +1272,10 @@ export function SourceRow({
   ]
     .filter(Boolean)
     .flatMap((part, i) => (i ? [" · ", part] : [part]));
+  // The kit's row (ListRow): leading badge, title over details, trailing marks. The library's
+  // sizes and selection colours are set on it in reference-library.css (.kx-row).
   return (
-    <div
+    <ListRow
       className="kx-row"
       role="option"
       aria-selected={selected}
@@ -1266,15 +1287,14 @@ export function SourceRow({
       draggable
       onDragStart={onDragStart}
       {...itemAttrs({ kind: "source", id: source.id, title: source.title || "Untitled" })}
-    >
-      <SourceIcon source={source} size={15} typeIconName={KIND_ICON[source.kind]} />
-      <span className="kx-row-text">
-        <strong>{source.title || "Untitled"}</strong>
-        <span>
+      leading={<SourceIcon source={source} size={15} typeIconName={KIND_ICON[source.kind]} />}
+      detail={
+        <>
           {progress && <b className="kx-row-stage">{progress.label}</b>}
           {meta.length ? meta : !progress && <em>No details yet</em>}
-        </span>
-      </span>
+        </>
+      }
+      trailing={
       <span className="kx-row-end">
         {retractionOf(source) && (
           <span className="kx-row-retracted" title={source.retractionNotice ? `Notice: ${source.retractionNotice}` : "Flagged in OpenAlex"}>
@@ -1313,7 +1333,10 @@ export function SourceRow({
           <Icon name="star" size={13} filled={!!source.starred} />
         </button>
       </span>
-    </div>
+      }
+    >
+      <strong>{source.title || "Untitled"}</strong>
+    </ListRow>
   );
 }
 

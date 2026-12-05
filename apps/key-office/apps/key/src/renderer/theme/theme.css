@@ -59,7 +59,7 @@
   color: inherit;
 }
 /* Heavier list titles. */
-:root[data-kx-titles="heavy"] .kx-row-text > strong {
+:root[data-kx-titles="heavy"] .kx-row .kui-row-title > strong {
   font-weight: var(--kx-weight-semibold);
 }
 

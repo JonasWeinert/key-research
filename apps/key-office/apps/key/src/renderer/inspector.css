@@ -95,23 +95,27 @@
   font-size: var(--kx-font-size-caption);
   font-weight: 600;
 }
-/* Label column + value flow: values are inline runs (names joined by ", "), so the label is
-   positioned rather than a grid cell, or each separator would become a row of its own. */
-.kx-inspector-facts p {
-  position: relative;
+/* The kit's FieldRow: a 56px label column, then the value. Values are inline runs (names
+   joined by ", ") in one span, so they wrap as text rather than one flex item per separator. */
+.kx-inspector-section.kx-inspector-facts .kui-field-row {
+  grid-template-columns: 56px minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--kx-space-2);
+  min-height: 0;
   margin: 0 var(--kx-space-3) var(--kx-space-1_5);
-  padding-left: 64px;
+  padding: 0;
   color: var(--kx-text);
   line-height: 1.4;
 }
-.kx-inspector-facts p > span {
-  position: absolute;
-  left: 0;
-  width: 56px;
+.kx-inspector-section.kx-inspector-facts .kui-field-row-label {
   overflow: hidden;
   color: var(--kx-text-3);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.kx-inspector-section.kx-inspector-facts .kui-field-row-control {
+  display: block;
+  min-width: 0;
 }
 .kx-inspector-facts a {
   color: var(--kx-accent-text);
@@ -137,6 +141,58 @@
 }
 .kx-inspector-row:hover {
   background: var(--kx-fill);
+}
+/* A "Links to" row is the kit's ListRow: it keeps the inspector row's padding, top-aligned
+   icon and three-line title. */
+.kx-inspector-section .kx-inspector-row.kui-row {
+  align-items: flex-start;
+  gap: 8px;
+  min-height: 0;
+  padding: 6px 8px;
+  color: var(--kx-text);
+  line-height: 1.4;
+}
+.kx-inspector-section .kx-inspector-row.kui-row:hover {
+  background: var(--kx-fill);
+}
+.kx-inspector-row.kui-row .kui-row-leading {
+  margin-top: 2px;
+  color: var(--kx-text-3);
+}
+.kx-inspector-row.kui-row .kui-row-leading svg {
+  width: 13px;
+  height: 13px;
+}
+.kx-inspector-row.kui-row .kui-row-title {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  white-space: normal;
+}
+/* Plugin fields: each plugin's fields under its name, laid out as the facts above. */
+.kx-plugin-fields-group + .kx-plugin-fields-group {
+  margin-top: var(--kx-space-2);
+}
+/* Plugins name their fields at length: a wider label column, cut with an ellipsis. */
+.kx-inspector-section.kx-inspector-facts.kx-plugin-fields .kui-field-row {
+  grid-template-columns: 96px minmax(0, 1fr);
+}
+.kx-plugin-fields .kui-field-row-label > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kx-plugin-fields output {
+  display: block;
+  overflow: hidden;
+  color: var(--kx-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kx-plugin-fields-error {
+  display: block;
+  margin: var(--kx-space-1) var(--kx-space-3) 0;
+  color: var(--kx-red);
 }
 .kx-inspector-row > svg {
   flex: none;
@@ -174,7 +230,8 @@
   color: var(--kx-text-3);
   white-space: nowrap;
 }
-.kx-inspector-row[data-broken] {
+.kx-inspector-row[data-broken],
+.kx-inspector-section .kx-inspector-row.kui-row[data-broken] {
   color: var(--kx-text-3);
   text-decoration: line-through;
 }

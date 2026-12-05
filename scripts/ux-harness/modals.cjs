@@ -197,7 +197,7 @@ const MODALS = [
   modal("context-menu-library-row", async (ctx) => {
     await open({ section: "sources" })(ctx);
     await wait(1500);
-    await ctx.shell.locator(".kx-row-text, .kx-cell-title, .kx-card-title").nth(3).click({ button: "right", timeout: 4000 });
+    await ctx.shell.locator(".kx-row .kui-row-text, .kx-cell-title, .kx-card-title").nth(3).click({ button: "right", timeout: 4000 });
   }),
   modal("workspace-switcher", async (ctx) => { await ctx.shell.locator(".key-workspace-home, [aria-label*=workspace i]").first().click({ timeout: 4000 }); }),
   modal("onboarding", async (ctx) => {

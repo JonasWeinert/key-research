@@ -13,6 +13,7 @@ import type { BatchEdit, CleanupPick, CleanupReport, DuplicateReport, JournalEnt
 import type { SelectionOverview } from "../../../../../../plugins/org.key.library/ui/SelectionPanel";
 import type { ItemLinks as LibraryItemLinks, LinkTarget as LibraryLinkTarget } from "../../../../../../plugins/org.key.library/ui/item-links";
 import type { HighlightUse as LibraryHighlightUse } from "../../../../../../plugins/org.key.library/ui/highlight-usage";
+import type { PluginColumn } from "../../../../../../plugins/org.key.library/ui/plugin-fields";
 import type { RecordItem } from "./WorkspaceContent";
 import type { Suggestion, TagIndex } from "../../../../../../plugins/org.key.library/ui/tag-analysis";
 import type { ApplyResult, ManagerPlan, PlannedChange, TagOperation } from "../../../../../../plugins/org.key.library/ui/tag-plan";
@@ -183,6 +184,11 @@ export interface LibraryActionContract {
   "library.collection.delete": [Id, null];
   "library.collection.setMembership": [Ids & { collectionId: string; present?: boolean | null }, number];
   "note.list": [{ sourceId?: string | null }, Note[]];
+  // Plugins' queryable fields as library columns and inspector rows (org.key.library's plugin-fields.tsx).
+  "plugin.data.columns": [Empty, PluginColumn[]];
+  "plugin.data.columnValues": [{ ids: string[]; keys: string[] }, Record<string, Record<string, unknown>>];
+  "plugin.data.field.set": [{ plugin: string; item: { kind: "source"; id: string }; field: string; data: unknown; expectedRevision?: number | null; undoable?: boolean | null }, number];
+  "plugin.data.field.delete": [{ plugin: string; item: { kind: "source"; id: string }; field: string; expectedRevision?: number | null; undoable?: boolean | null }, boolean];
   "note.get": [Id, Note | null];
   "note.save": [{ id?: string | null; sourceId?: string | null; title?: string | null; body: string }, Note];
   "note.metadata": [Id & { patch: Record<string, unknown> }, Note];

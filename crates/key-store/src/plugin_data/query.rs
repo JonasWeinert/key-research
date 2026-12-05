@@ -28,6 +28,9 @@ pub struct QueryableField {
     /// Its text is fed into the sources' keyword index (`sources_fts`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub searchable: bool,
+    /// The person may change it in the inspector; otherwise only the plugin writes it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub editable: bool,
 }
 
 /// A queryable field as the UI lists it: the filter key, its plugin and its declaration.

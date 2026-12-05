@@ -2763,6 +2763,10 @@
         "searchable": {
           "type": "boolean",
           "description": "Feed the field's text into the library's keyword search, so a search for its words\nfinds the item. Off by default."
+        },
+        "editable": {
+          "type": "boolean",
+          "description": "The person may change it in the inspector (a `plugin.data.field.set` with `undoable`).\nRead-only there by default: only the plugin writes it."
         }
       },
       "required": [

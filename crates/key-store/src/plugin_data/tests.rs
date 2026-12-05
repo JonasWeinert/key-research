@@ -39,7 +39,7 @@ fn declaration(version: u32) -> Declaration {
             "indexes": [{ "name": "byState", "paths": ["$.state"] }],
             "queryable": [
                 { "field": "state", "label": "Replication", "type": "select", "options": ["replicated", "failed", "pending"] },
-                { "field": "score", "label": "Replication score", "type": "number" }
+                { "field": "score", "label": "Replication score", "type": "number", "editable": true }
             ]
         },
         "collections": [
@@ -459,6 +459,8 @@ fn queryable_fields_are_properties_in_filters_search_sorting_and_columns() {
     // Columns: the picker's list and the values for a page of rows.
     let columns = store.plugin_columns().unwrap();
     assert_eq!(columns.iter().map(|c| c.key.as_str()).collect::<Vec<_>>(), [state, score]);
+    // Only the score is the person's to change in the inspector.
+    assert_eq!(columns.iter().map(|c| c.field.editable).collect::<Vec<_>>(), [false, true]);
     let values = store.plugin_column_values(&ids, &[state.into(), score.into()]).unwrap();
     assert_eq!(values[&ids[1]][state], json!("replicated"));
     assert_eq!(values[&ids[2]][score], json!(5.0));

@@ -623,6 +623,8 @@ export interface QueryableField {
   options?: string[];
   /** Feed the field's text into the library's keyword search. Off by default. */
   searchable?: boolean;
+  /** The person may change it in the inspector; read-only there by default. */
+  editable?: boolean;
 }
 
 export type QueryableType = "text" | "number" | "date" | "checkbox" | "select" | "multiselect" | "url";

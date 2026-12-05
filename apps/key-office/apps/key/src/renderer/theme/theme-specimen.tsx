@@ -16,6 +16,7 @@ import "../status-bar.css";
 import "../reference-library.css";
 import "../inspector.css";
 import "../settings.css";
+import { ListRow } from "@key/design-system";
 import { Icon, type IconName } from "../icons";
 import { SettingsFrame } from "../Settings";
 import { GlobalDrawerHost } from "../GlobalDrawer";
@@ -112,13 +113,9 @@ function Shell() {
         <div className="key-shell-body">
           <div className="kx-list" tabIndex={0} role="listbox" aria-label="Sources" style={{ position: "relative", width: 380, flex: "none" }} ref={(el) => el?.focus()}>
             {ROWS.map(([title, meta], i) => (
-              <div key={title} className="kx-row" role="option" aria-selected={i === 1} style={{ transform: `translateY(${i * 58}px)` }}>
-                <Icon name="filePdf" size={15} />
-                <span className="kx-row-text">
-                  <strong>{title}</strong>
-                  <span>{meta}</span>
-                </span>
-              </div>
+              <ListRow key={title} className="kx-row" role="option" aria-selected={i === 1} style={{ transform: `translateY(${i * 58}px)` }} leading={<Icon name="filePdf" size={15} />} detail={meta}>
+                <strong>{title}</strong>
+              </ListRow>
             ))}
           </div>
           <article className="kx-note-page" style={{ flex: 1, minWidth: 0, borderLeft: "1px solid var(--kx-line)" }}>
