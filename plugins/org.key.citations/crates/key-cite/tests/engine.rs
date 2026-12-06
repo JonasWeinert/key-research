@@ -36,7 +36,7 @@ fn cite(id: &str) -> CiteItem {
     CiteItem { id: id.into(), ..Default::default() }
 }
 fn one(item: CiteItem) -> CitationInput {
-    CitationInput { items: vec![item], note_number: None }
+    CitationInput { items: vec![item], note_number: None, group: None }
 }
 
 /// A short document: plain, with a page, author named in the text, a repeat, a group, the
@@ -48,8 +48,8 @@ fn document() -> RenderRequest {
             one(CiteItem { locator: Some("12".into()), ..cite("kahneman2011") }),
             one(CiteItem { suppress_author: true, ..cite("palma2022") }),
             one(CiteItem { locator: Some("626".into()), ..cite("narang2021") }),
-            CitationInput { items: vec![cite("doe2020a"), cite("doe2020b")], note_number: None },
-            CitationInput { items: vec![cite("smitha2019"), cite("smithb2019")], note_number: None },
+            CitationInput { items: vec![cite("doe2020a"), cite("doe2020b")], note_number: None, group: None },
+            CitationInput { items: vec![cite("smitha2019"), cite("smithb2019")], note_number: None, group: None },
             one(CiteItem { prefix: Some("see".into()), suffix: Some("for a review".into()), ..cite("vaswani2017") }),
         ],
         bibliography: true,
@@ -361,5 +361,34 @@ fn locales_are_all_bundled() {
     let data = key_cite::data::CitationData::global();
     for locale in &list {
         assert!(data.locale(&locale.code).is_some(), "{} parses", locale.code);
+    }
+}
+
+/// Each work's part of a citation is cut out, so a document gets one link per work; the parts add
+/// up to the text, and a work the library doesn't know keeps its index.
+#[test]
+fn citations_come_cut_by_work() {
+    let library = library();
+    let styles = styles();
+    let request = RenderRequest {
+        citations: vec![
+            CitationInput { items: vec![cite("missing"), CiteItem { locator: Some("4".into()), ..cite("narang2021") }, cite("kahneman2011")], note_number: None, group: None },
+            one(CiteItem { prefix: Some("see".into()), ..cite("vaswani2017") }),
+        ],
+        ..Default::default()
+    };
+    for style in ["apa", "ieee", "chicago-author-date"] {
+        let out = render(&styles.style(style).unwrap(), None, &library, &request).unwrap();
+        for c in &out.citations {
+            assert!(!c.parts.is_empty(), "{style}: {}", c.text);
+            assert_eq!(c.parts.iter().map(|p| p.text.as_str()).collect::<String>(), c.text, "{style}");
+        }
+        let works: Vec<usize> = out.citations[0].parts.iter().filter_map(|p| p.item).collect();
+        assert!(works.contains(&1) && !works.contains(&0), "{style}: {:?}", out.citations[0].parts);
+        if style == "apa" {
+            let narang = out.citations[0].parts.iter().find(|p| p.item == Some(1)).unwrap();
+            assert!(narang.text.contains("Narang") && narang.text.contains("p. 4"), "{narang:?}");
+            assert!(out.citations[1].parts.iter().any(|p| p.item == Some(0) && p.text.starts_with("see ")), "{:?}", out.citations[1].parts);
+        }
     }
 }

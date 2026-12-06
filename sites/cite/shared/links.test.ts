@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {build,parse,compactMetadata,publicId,deepLink,canonical,citationItems} from './links.ts';
+import {build,parse,compactMetadata,publicId,deepLink,canonical,citationItems,linkWorks,linkGroup} from './links.ts';
 const fixtures = JSON.parse(readFileSync(new URL('./fixtures.json',import.meta.url),'utf8'));
 test('wire fixtures match Rust byte for byte',()=> {
   for (const f of fixtures) {
@@ -30,4 +30,16 @@ test('citation groups keep their first source and reject duplicate or malformed 
   assert.throws(()=>parse(f.origin,f.href+'&cite='+encodeURIComponent(JSON.stringify([{id:f.link.keyId,locator:3}]))));
   assert.equal(compactMetadata({URL:'https://example.org/'+ 'x'.repeat(400)}).URL,undefined);
   assert.equal(publicId({URL:'https://user:pass@example.org'}),'-');
+});
+
+test('a citation with one link per work: each link names its group and its work',()=> {
+  const groups = JSON.parse(readFileSync(new URL('./group-fixtures.json',import.meta.url),'utf8'));
+  for (const f of groups) {
+    assert.deepEqual(parse(f.origin,f.href),f.link);
+    assert.deepEqual(citationItems(f.link,f.href),f.items);
+    assert.deepEqual(linkWorks(f.href,f.items.length),f.works); assert.equal(linkGroup(f.href),f.group);
+    for (const bad of f.rejects) assert.throws(()=>parse(f.origin,bad),bad);
+  }
+  // A link with neither reads as before.
+  assert.deepEqual(linkWorks(fixtures[0].href,1),[0]); assert.equal(linkGroup(fixtures[0].href),undefined);
 });

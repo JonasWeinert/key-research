@@ -6,6 +6,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use url::Url;
 
+pub mod pieces;
+
 pub const MAX_METADATA_BYTES: usize = 1536;
 const CONFIG: &str = include_str!("../../../sites/cite/shared/config.json");
 
@@ -121,7 +123,8 @@ pub fn citation_items(link: &CitationLink, href: &str) -> Result<Value, String> 
     }
     let items: Value = serde_json::from_str(&groups[0].1).map_err(|_| "Invalid citation group")?;
     let list = items.as_array().filter(|a| !a.is_empty() && a.len() <= 64).ok_or("Invalid citation group")?;
-    if list[0]["id"].as_str() != Some(&link.key_id) {
+    // One link per cited work: `n` names the works this link stands for, its source the first.
+    if list[link_works(href, list.len())?[0]]["id"].as_str() != Some(&link.key_id) {
         return Err("Citation group does not match its source".into());
     }
     for item in list {
@@ -139,7 +142,41 @@ pub fn citation_items(link: &CitationLink, href: &str) -> Result<Value, String> 
             }
         }
     }
+    link_group(href)?;
     Ok(items)
+}
+
+/// The indexes of the works a link stands for (`n=0,2`), the one it opens first; default `[0]`.
+pub fn link_works(href: &str, count: usize) -> Result<Vec<usize>, String> {
+    let url = Url::parse(href).map_err(|_| "Invalid citation URL")?;
+    let all: Vec<_> = url.query_pairs().filter(|(k, _)| k == "n").map(|(_, v)| v.into_owned()).collect();
+    if all.len() > 1 {
+        return Err("Citation needs at most one n parameter".into());
+    }
+    let Some(raw) = all.first() else { return Ok(vec![0]) };
+    let mut out = Vec::new();
+    for part in raw.split(',') {
+        let i = (part.len() <= 2 && part.bytes().all(|b| b.is_ascii_digit()) && !part.is_empty())
+            .then(|| part.parse::<usize>().ok())
+            .flatten()
+            .filter(|i| *i < count && !out.contains(i))
+            .ok_or("Invalid citation work index")?;
+        out.push(i);
+    }
+    Ok(out)
+}
+
+/// The citation a link belongs to (`g`), when a citation has one link per work.
+pub fn link_group(href: &str) -> Result<Option<String>, String> {
+    let url = Url::parse(href).map_err(|_| "Invalid citation URL")?;
+    let all: Vec<_> = url.query_pairs().filter(|(k, _)| k == "g").map(|(_, v)| v.into_owned()).collect();
+    if all.len() > 1 {
+        return Err("Citation needs at most one g parameter".into());
+    }
+    match all.into_iter().next() {
+        Some(g) if !pieces::valid_group(&g) => Err("Invalid citation group id".into()),
+        g => Ok(g),
+    }
 }
 
 pub fn deep_link(link: &CitationLink) -> Result<String, String> {
@@ -230,6 +267,22 @@ pub fn citation_href(host: &str, workspace: &str, csl: &Value, items: &Value) ->
     let id = list[0]["id"].as_str().filter(|s| !s.is_empty()).ok_or("Citation needs a source")?;
     let link = CitationLink { public_id: public_id(csl), key_id: id.into(), workspace_id: workspace.into(), metadata: compact_metadata(csl) };
     let href = format!("{}&cite={}", build(host, &link)?, encode(&serde_json::to_string(items).map_err(|e| e.to_string())?));
+    if href.len() > 16000 {
+        return Err("Citation URL too long".into());
+    }
+    citation_items(&link, &href)?;
+    Ok(href)
+}
+
+/// The public link standing for the works `own` of a citation with one link per work (`csl` is the
+/// first of them): `citation_href` with the citation's group and the link's works.
+pub fn work_href(host: &str, workspace: &str, csl: &Value, items: &[Value], group: &str, own: &[usize]) -> Result<String, String> {
+    let id = own.first().and_then(|i| items.get(*i)).and_then(|v| v["id"].as_str()).filter(|s| !s.is_empty()).ok_or("Citation needs a source")?;
+    if items.is_empty() || items.len() > 64 {
+        return Err("A citation needs 1 to 64 works".into());
+    }
+    let link = CitationLink { public_id: public_id(csl), key_id: id.into(), workspace_id: workspace.into(), metadata: compact_metadata(csl) };
+    let href = format!("{}&{}", build(host, &link)?, pieces::group_query(items, group, own)?);
     if href.len() > 16000 {
         return Err("Citation URL too long".into());
     }
@@ -390,6 +443,21 @@ mod tests {
             assert_eq!(parse(f["origin"].as_str().unwrap(), &href).unwrap(), link);
             assert!(parse("https://wrong.example", &href).is_err());
             assert!(parse(f["origin"].as_str().unwrap(), &(href + "&k=duplicate")).is_err());
+        }
+        // One link per work: the site and Key read `g` and `n` the same way.
+        let groups: Value = serde_json::from_str(include_str!("../../../sites/cite/shared/group-fixtures.json")).unwrap();
+        for f in groups.as_array().unwrap() {
+            let (host, href) = (f["origin"].as_str().unwrap(), f["href"].as_str().unwrap());
+            let link: CitationLink = serde_json::from_value(f["link"].clone()).unwrap();
+            assert_eq!(parse(host, href).unwrap(), link);
+            assert_eq!(citation_items(&link, href).unwrap(), f["items"]);
+            assert_eq!(serde_json::json!(link_works(href, 2).unwrap()), f["works"]);
+            assert_eq!(link_group(href).unwrap().as_deref(), f["group"].as_str());
+            let items: Vec<Value> = serde_json::from_value(f["items"].clone()).unwrap();
+            assert_eq!(work_href(host, &link.workspace_id, &serde_json::json!({"DOI":"10.1000/x","title":"A reference","type":"article-journal"}), &items, "g1", &[1]).unwrap(), href);
+            for bad in f["rejects"].as_array().unwrap() {
+                assert!(parse(host, bad.as_str().unwrap()).is_err(), "{bad}");
+            }
         }
         assert!(origin("https://user@example.org").is_err());
         assert!(origin("http://example.org").is_err());

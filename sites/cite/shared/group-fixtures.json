@@ -1,0 +1,35 @@
+[
+  {
+    "origin": "https://cite.example",
+    "link": {
+      "publicId": "doi:10.1000/x",
+      "keyId": "source 1",
+      "workspaceId": "workspace/α",
+      "metadata": {
+        "title": "A reference",
+        "type": "article-journal"
+      }
+    },
+    "items": [
+      {
+        "id": "another"
+      },
+      {
+        "id": "source 1",
+        "locator": "12"
+      }
+    ],
+    "group": "g1",
+    "works": [
+      1
+    ],
+    "href": "https://cite.example/r/doi%3A10.1000%2Fx?k=source%201&w=workspace%2F%CE%B1&m=eyJ0aXRsZSI6IkEgcmVmZXJlbmNlIiwidHlwZSI6ImFydGljbGUtam91cm5hbCJ9&cite=%5B%7B%22id%22%3A%22another%22%7D%2C%7B%22id%22%3A%22source%201%22%2C%22locator%22%3A%2212%22%7D%5D&g=g1&n=1",
+    "rejects": [
+      "https://cite.example/r/doi%3A10.1000%2Fx?k=source%201&w=workspace%2F%CE%B1&m=eyJ0aXRsZSI6IkEgcmVmZXJlbmNlIiwidHlwZSI6ImFydGljbGUtam91cm5hbCJ9&cite=%5B%7B%22id%22%3A%22another%22%7D%2C%7B%22id%22%3A%22source%201%22%2C%22locator%22%3A%2212%22%7D%5D&g=g1&n=0",
+      "https://cite.example/r/doi%3A10.1000%2Fx?k=source%201&w=workspace%2F%CE%B1&m=eyJ0aXRsZSI6IkEgcmVmZXJlbmNlIiwidHlwZSI6ImFydGljbGUtam91cm5hbCJ9&cite=%5B%7B%22id%22%3A%22another%22%7D%2C%7B%22id%22%3A%22source%201%22%2C%22locator%22%3A%2212%22%7D%5D&g=g1&n=2",
+      "https://cite.example/r/doi%3A10.1000%2Fx?k=source%201&w=workspace%2F%CE%B1&m=eyJ0aXRsZSI6IkEgcmVmZXJlbmNlIiwidHlwZSI6ImFydGljbGUtam91cm5hbCJ9&cite=%5B%7B%22id%22%3A%22another%22%7D%2C%7B%22id%22%3A%22source%201%22%2C%22locator%22%3A%2212%22%7D%5D&g=g1&n=1&g=g2",
+      "https://cite.example/r/doi%3A10.1000%2Fx?k=source%201&w=workspace%2F%CE%B1&m=eyJ0aXRsZSI6IkEgcmVmZXJlbmNlIiwidHlwZSI6ImFydGljbGUtam91cm5hbCJ9&cite=%5B%7B%22id%22%3A%22another%22%7D%2C%7B%22id%22%3A%22source%201%22%2C%22locator%22%3A%2212%22%7D%5D&g=bad%20id&n=1",
+      "https://cite.example/r/doi%3A10.1000%2Fx?k=source%201&w=workspace%2F%CE%B1&m=eyJ0aXRsZSI6IkEgcmVmZXJlbmNlIiwidHlwZSI6ImFydGljbGUtam91cm5hbCJ9&cite=%5B%7B%22id%22%3A%22another%22%7D%2C%7B%22id%22%3A%22source%201%22%2C%22locator%22%3A%2212%22%7D%5D&g=g1&n=1&n=1"
+    ]
+  }
+]

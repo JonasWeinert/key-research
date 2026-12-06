@@ -107,9 +107,36 @@ pub fn dispatch(cx: &Citations, command: &str, args: &Json) -> Option<Result<Jso
                     key_cite::links::citation_href(&host, workspace, csl, &serde_json::to_value(&citation.items).map_err(|e| e.to_string())?)
                 }).collect::<Result<Vec<_>, String>>()?
             } else { Vec::new() };
+            let host = if wanted_links { workspace(args).map(|w| (key_cite::links::configured_origin(&cx.app_settings()), w)) } else { None };
             let request = RenderRequest { citations, bibliography, uncited: ids };
             let out = key_cite::render(&style, locale.as_deref(), &items, &request)?;
+            // Each citation as pieces, one link per work: Key's addresses, or public links when
+            // the document uses them. Every writer (DOCX, PPTX, notes, HTML) writes these.
+            let mut pieces = Vec::with_capacity(out.citations.len());
+            for (citation, formatted) in request.citations.iter().zip(&out.citations) {
+                let list: Vec<Json> = citation.items.iter().map(|i| serde_json::to_value(i).map_err(|e| e.to_string())).collect::<Result<_, _>>()?;
+                let group = citation.group.clone().filter(|g| key_cite::links::pieces::valid_group(g)).unwrap_or_else(key_cite::links::pieces::new_group_id);
+                let built = if formatted.text.is_empty() || list.is_empty() {
+                    Vec::new()
+                } else if let Some((host, workspace)) = &host {
+                    let host = host.clone()?;
+                    let empty = json!({});
+                    key_cite::links::pieces::build(&list, &formatted.parts, &formatted.text, |own| {
+                        let csl = items.iter().find(|v| v["id"].as_str() == list[own[0]]["id"].as_str()).unwrap_or(&empty);
+                        key_cite::links::work_href(&host, workspace, csl, &list, &group, own)
+                    })?
+                } else {
+                    key_cite::links::pieces::build_key(&list, &group, &formatted.parts, &formatted.text)?
+                };
+                pieces.push(json!({"group": group, "pieces": built}));
+            }
             let mut value = serde_json::to_value(out).map_err(|e| e.to_string())?;
+            if let Some(list) = value["citations"].as_array_mut() {
+                for (c, p) in list.iter_mut().zip(pieces) {
+                    c["group"] = p["group"].clone();
+                    c["pieces"] = p["pieces"].clone();
+                }
+            }
             value["hrefs"] = json!(hrefs);
             value["style"] = serde_json::to_value(styles().summary(&style_id)).map_err(|e| e.to_string())?;
             json_output(value)

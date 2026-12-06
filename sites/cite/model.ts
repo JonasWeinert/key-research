@@ -33,7 +33,7 @@ export function reference(link: CitationLink) {
 export function pageModel(href: string) {
   const u = new URL(href); const link = parse(u.origin,href);
   const app = new URL(deepLink(u.origin,link));
-  const cite = u.searchParams.get('cite'); if (cite) app.searchParams.set('cite',cite);
+  for (const key of ['cite','g','n']) { const value = u.searchParams.get(key); if (value) app.searchParams.set(key,value); }
   app.hash = u.hash;
   return {...reference(link),link,appUrl:app.href};
 }

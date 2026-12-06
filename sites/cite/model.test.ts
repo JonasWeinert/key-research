@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {build} from './shared/links.ts';
+import {readFileSync} from 'node:fs';
 import {pageModel,reference,registry,safeWebUrl} from './model.ts';
 test('reference retains author year title and safe provenance',()=> {
   const href = build('https://cite.example',{publicId:'doi:10.1000/x',keyId:'a',workspaceId:'b',metadata:{title:'A title',author:[{family:'Smith',given:'Jo'}],issued:{'date-parts':[[2026]]},'container-title':'Journal',volume:'3',issue:'2',page:'1–4',URL:'https://publisher.example/article'}});
@@ -19,4 +20,10 @@ test('opening Key preserves citation locators and source anchors',()=> {
   const href=build('https://cite.example',{publicId:'-',keyId:'a',workspaceId:'b',metadata:{}})+'&cite='+encodeURIComponent(JSON.stringify([{id:'a',locator:'12'}]))+'#highlight%3Ah1';
   const app=new URL(pageModel(href).appUrl);
   assert.deepEqual(JSON.parse(app.searchParams.get('cite')!),[{id:'a',locator:'12'}]);assert.equal(app.hash,'#highlight%3Ah1');
+});
+
+test('the app link keeps a per-work link\'s group and work',()=> {
+  const f = JSON.parse(readFileSync(new URL('./shared/group-fixtures.json',import.meta.url),'utf8'))[0];
+  const app = new URL(pageModel(f.href).appUrl);
+  assert.equal(app.searchParams.get('g'),'g1'); assert.equal(app.searchParams.get('n'),'1');
 });
