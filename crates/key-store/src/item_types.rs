@@ -501,9 +501,21 @@ mod tests {
     fn written_copies_are_current() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR"));
         let regenerate = "stale: run cargo run --manifest-path crates/key-store/Cargo.toml --example item-types";
-        assert_eq!(std::fs::read_to_string(root.join("item-types.json")).unwrap_or_default(), registry_json(), "item-types.json is {regenerate}");
-        let js = root.join("../../apps/key-office/extensions/key-browser/src/item-types.js");
-        assert_eq!(std::fs::read_to_string(js).unwrap_or_default(), extension_js(), "the extension's item-types.js is {regenerate}");
+        // Compared as JSON: key order follows serde_json's features (a workspace build that turns
+        // on `preserve_order` writes keys in insertion order), the data does not.
+        let json = |text: &str| serde_json::from_str::<serde_json::Value>(text).unwrap_or_default();
+        let written = std::fs::read_to_string(root.join("item-types.json")).unwrap_or_default();
+        assert_eq!(json(&written), json(&registry_json()), "item-types.json is {regenerate}");
+        // The extension's copy: the same wrapper around the types' JSON.
+        let split = |text: &str| {
+            let (head, rest) = text.split_once("K.keyItemTypes = ").unwrap_or((text, ""));
+            let (types, tail) = rest.split_once(";\n").unwrap_or((rest, ""));
+            (head.to_string(), json(types), tail.to_string())
+        };
+        let js = std::fs::read_to_string(root.join("../../apps/key-office/extensions/key-browser/src/item-types.js")).unwrap_or_default();
+        let (written, generated) = (split(&js), split(&extension_js()));
+        assert!(!generated.1.is_null());
+        assert_eq!(written, generated, "the extension's item-types.js is {regenerate}");
     }
 
     #[test]

@@ -104,7 +104,10 @@ fn converts_to_text_and_back_and_keeps_values_while_the_plugin_is_off() {
     schema.columns[1].kind = "text".into();
     schema.columns[1].config = json!({});
     store.save_database_schema("db", &schema).unwrap();
-    assert_eq!(store.database_row("db", &id).unwrap().unwrap().cells["r"], json!(r#"{"score":2,"state":"ok"}"#));
+    // The text is the value's JSON; compared as JSON, since its key order follows serde_json's
+    // features (a workspace build that turns on `preserve_order` keeps the written order).
+    let text = store.database_row("db", &id).unwrap().unwrap().cells["r"].as_str().unwrap().to_string();
+    assert_eq!(serde_json::from_str::<Json>(&text).unwrap(), json!({"state": "ok", "score": 2}));
     schema.columns[1].kind = "plugin".into();
     schema.columns[1].config = config();
     store.save_database_schema("db", &schema).unwrap();
