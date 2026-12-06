@@ -110,7 +110,7 @@ export interface CitationProvider {
   /** Citation languages to choose from (CSL locales); without it the style's default is used. */
   locales?(): Promise<{ code: string; name: string }[]>;
   /** Opens a cited source in Key (click on a citation). */
-  open(item: CiteItemRef): void;
+  open(item: CiteItemRef, placement?: "tab" | "split"): void;
   /** Reference checks (retracted, missing details, preprint with a published version). */
   check?(ids: string[]): Promise<{ id: string; severity: "info" | "warning" | "error"; message: string }[]>;
   /** Imports works embedded in foreign citations into the library; returns their Key ids by index. */
@@ -180,6 +180,29 @@ export interface ProofingHost {
   addAutoCorrect?(from: string, to: string): Promise<void>;
 }
 
+/** What a rich comment field takes: the comment's Markdown in and out. */
+export interface CommentFieldProps {
+  value: string;
+  onChange(markdown: string): void;
+  /** ⌘↩. */
+  onSubmit?(markdown: string): void;
+  /** Escape. */
+  onCancel?(): void;
+  /** Focus left the field (its toolbar and menus count as inside). */
+  onBlur?(): void;
+  autoFocus?: boolean;
+  readOnly?: boolean;
+  label: string;
+  placeholder?: string;
+  className?: string;
+}
+
+export interface HostComments {
+  Field: ComponentType<CommentFieldProps>;
+  /** The comment as plain text, for files whose comments are plain (citations keep their formatted text). */
+  text(markdown: string): string;
+}
+
 export interface HostIntegration {
   citations?: CitationProvider;
   proofing?: ProofingHost;
@@ -192,6 +215,9 @@ export interface HostIntegration {
   files?: FileDialogs;
   /** The user's name for comments and tracked changes. */
   author?: string;
+  /** A rich comment field for the Comments panes and the New Comment dialog (Key: the notes'
+   *  comment editor); without it they use a plain text box. */
+  comments?: HostComments;
   /** Open a link the document contains (http/mailto/key://…). */
   openLink?(href: string): void;
   /** Report the document's dirty state and title (tab label, close prompt). */

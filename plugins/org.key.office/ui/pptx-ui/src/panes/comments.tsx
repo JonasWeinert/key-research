@@ -213,6 +213,7 @@ function CommentsPane({ editor: base }: { editor: EditorController }) {
                   }}
                   onDone={reload}
                   onError={setProblem}
+                  comments={editor.host.comments}
                 />
               )}
               <div className="kdxp-actions">

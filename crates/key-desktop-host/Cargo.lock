@@ -1971,6 +1971,7 @@ dependencies = [
  "key-library",
  "key-plugin",
  "key-store",
+ "lopdf",
  "serde",
  "serde_json",
  "unicode-normalization",

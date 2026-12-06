@@ -54,7 +54,7 @@ export function MediaSourceReader({ workspaceId, sourceId, initialAnchor, detail
             : <><div className="kx-media" data-source-id={sourceId}><p role="alert">No playable video is stored for this source.</p></div>{details}</>;
     return <div className="kx-media" data-source-id={sourceId}>
  <MediaImageViewer src={src} title={source.title || "Image"} width={media.width || undefined} height={media.height || undefined} focus={focus} annotations={annotations} onSelect={anchor => setDraft({ anchor, text: "" })} onReveal={reveal}/>
- <MediaAnnotations sourceId={sourceId} annotations={annotations.filter(a => a.anchor?.kind === "region")} draft={draft} onCloseDraft={() => setDraft(undefined)} onSave={save} onDelete={remove} onReveal={reveal} onCopy={copy}/>
+ <MediaAnnotations workspaceId={workspaceId} sourceId={sourceId} annotations={annotations.filter(a => a.anchor?.kind === "region")} draft={draft} onCloseDraft={() => setDraft(undefined)} onSave={save} onDelete={remove} onReveal={reveal} onCopy={copy}/>
  {error && <p role="alert">{error}</p>}
  </div>;
 }

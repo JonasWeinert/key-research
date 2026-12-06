@@ -1295,6 +1295,29 @@ impl Store {
             .map_err(e)
     }
 
+    /// V8: a source's passages in reading order, for finding what a citation's locator names
+    /// (a figure or table by its caption, the n-th paragraph): page, layout kind, where it
+    /// starts on the page (0..1) and the start of its text.
+    pub fn locator_passages(&self, source_id: &str) -> Result<Vec<(i64, Option<String>, f64, String)>> {
+        let db = self.read()?;
+        let mut statement = db
+            .prepare_cached("SELECT page, kind, rects, substr(text, 1, 120) FROM chunks WHERE source_id = ? AND page IS NOT NULL ORDER BY seq")
+            .map_err(e)?;
+        let rows = statement
+            .query_map([source_id], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, Option<String>>(1)?, r.get::<_, Option<String>>(2)?, r.get::<_, String>(3)?)))
+            .map_err(e)?;
+        let mut out = Vec::new();
+        for row in rows {
+            let (page, kind, rects, text) = row.map_err(e)?;
+            let top = rects
+                .and_then(|r| serde_json::from_str::<Vec<[u16; 4]>>(&r).ok())
+                .and_then(|r| r.first().map(|rect| f64::from(rect[1]) / 65535.0))
+                .unwrap_or(0.0);
+            out.push((page, kind, top, text));
+        }
+        Ok(out)
+    }
+
     /// The first passage on a page, so a quote or link can open the reader there.
     pub fn page_chunk(&self, source_id: &str, page: i64) -> Result<Option<i64>> {
         self.read()?

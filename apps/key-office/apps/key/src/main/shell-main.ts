@@ -3565,6 +3565,9 @@ function baseMenu() {
           { id: "command:copy-link", label: "Copy Link", accelerator: "CmdOrCtrl+L", click: () => emitTo(focusedShell(), "command", "copy-link") },
           { id: "command:copy-citation", label: "Copy Reference", accelerator: "CmdOrCtrl+Shift+C", click: () => emitTo(focusedShell(), "command", "copy-citation") },
           { id: "command:copy-in-text", label: "Copy In-Text Citation", accelerator: "CmdOrCtrl+Shift+A", click: () => emitTo(focusedShell(), "command", "copy-in-text") },
+          // V8: the citation at the cursor (S9's Cite menu takes them over).
+          { id: "command:citation.edit", label: "Edit Citation", click: () => emitTo(focusedShell(), "command", "citation.edit") },
+          { id: "command:citation.open-cited", label: "Open Cited Work", click: () => emitTo(focusedShell(), "command", "citation.open-cited") },
           { id: "command:send-to", label: "Send To…", accelerator: "CmdOrCtrl+Shift+S", click: () => emitTo(focusedShell(), "command", "send-to") },
           { type: "separator" },
           { id: "command:inspector", label: "Show Inspector", accelerator: "CmdOrCtrl+Shift+I", click: () => emitTo(focusedShell(), "toggle-inspector") },

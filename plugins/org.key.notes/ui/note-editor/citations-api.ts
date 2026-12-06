@@ -12,6 +12,8 @@ import type { StyleInfo } from "@key/office-kit/citations/session";
 import { setCitationMarks } from "./citation-unit";
 import { checkCitations, citeState, hasBibliography, noteCitations, placeCitation, rewriteCitations, scheduleRefresh, subscribeCites, type CitationLink } from "./citations";
 import { getRuntime } from "./runtime";
+import { openCitedSource } from "../../../../apps/key-office/apps/key/src/renderer/note-sources";
+import { shellContext } from "../../../../apps/key-office/apps/key/src/renderer/item-actions";
 import type { CitedWork, NoteCiteItem } from "./types";
 
 /** Citation ids are their place in the note ("c0", "c1"…): what the pane shows is always the note
@@ -331,9 +333,10 @@ function createApi(editor: Editor): CitationsApi {
       const runtime = getRuntime(editor);
       if (!runtime) return;
       const cited = from?.citationId ? linkOf(from.citationId)?.items.find((i) => i.id === key) : undefined;
-      const page = cited?.locator && (!cited.label || cited.label === "page") ? Number(/^\s*(\d+)/.exec(cited.locator)?.[1]) - 1 : undefined;
-      // S10: a cited work opens beside the note; ⌥ opens it in a tab instead.
-      runtime.open(key, page !== undefined && page >= 0 ? page : undefined, undefined, citedPlacement());
+      // S10: a cited work opens beside the note; ⌥ opens it in a tab instead. V8: at the cited
+      // place (its page, chapter, figure …), found by library.source.openAt.
+      const placement = from?.placement ?? citedPlacement();
+      void openCitedSource(shellContext().workspaceId, key, cited ?? {}, (page) => runtime.open(key, page, undefined, placement), placement);
     },
     // A note's works are the library's: nothing to add (a `doc:` work is added from its document).
     addWorks: async (keys) => keys.map((k) => (works.get(k) ? k : null)),

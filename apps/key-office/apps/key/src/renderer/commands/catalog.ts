@@ -17,6 +17,10 @@ export const COMMAND_DEFAULTS: Record<string, Partial<CommandSpec>> = {
   "copy-link": { category: "Selection", keys: platformKeys("Mod+l") },
   "copy-citation": { category: "Selection" },
   "copy-in-text": { category: "Selection" },
+  // V8: act on the citation at the cursor in a note or document (no keys of their own: inside
+  // the editors Enter, ⌃⌘C and double-click edit, ⌘-click opens).
+  "citation.edit": { category: "Cite", allowInInput: true },
+  "citation.open-cited": { category: "Cite", allowInInput: true },
   "send-to": { category: "Selection", keys: platformKeys("Mod+Shift+s") },
   "selection.inspect": { category: "Selection" },
   "selection.open-beside": { category: "Selection", keys: platformKeys("Alt+Enter") },

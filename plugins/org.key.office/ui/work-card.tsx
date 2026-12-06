@@ -1,7 +1,8 @@
 // The card over a document's cited works: the PDF reader's citation card (WorkCardView, in the
 // shell's floating card), opened by the editor over a citation (`CitationProvider.showWork`:
 // hovered, or clicked as a citation in the PDF reader is) or by the Citations pane over a row.
-// A work in the library shows In library (its page) and Open (the source at the cited page);
+// A work in the library shows In library (its page), Open and Open beside (the source at the
+// cited place: its page, chapter, figure …, V8);
 // the others the readers' Add to library (the collection chooser) and Add to Inbox. Over a Key
 // citation, Edit citation opens the editor's bubble (as Enter or ⌃⌘C on the selected citation
 // does); over another manager's, Convert. Details grows it in place: abstract, identifiers,
@@ -221,10 +222,17 @@ function WorkCard({ shown, cards, invoke, workspaceId }: { shown: ShownCard; car
               </button>
             )}
             {work && inLibrary && (
-              <button type="button" className="pdfjs-cite-action" title="Open the source in a tab, at the cited page" onClick={() => (close(), api.openWork(work.key, { citationId: citation?.id }))}>
-                <Icon name="external" size={12} />
-                Open
-              </button>
+              // V8: at the cited place (page, chapter, figure …), in a tab or beside this pane.
+              <>
+                <button type="button" className="pdfjs-cite-action" title="Open the source in a tab, at the cited place" onClick={() => (close(), api.openWork(work.key, { citationId: citation?.id, placement: "tab" }))}>
+                  <Icon name="external" size={12} />
+                  Open
+                </button>
+                <button type="button" className="pdfjs-cite-action" title="Open the source beside this pane, at the cited place" onClick={() => (close(), api.openWork(work.key, { citationId: citation?.id, placement: "split" }))}>
+                  <Icon name="split" size={12} />
+                  Open beside
+                </button>
+              </>
             )}
             {citation && foreign && (
               <button

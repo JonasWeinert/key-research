@@ -131,6 +131,14 @@ export default function CommandCenter({
           return items.length && workspaceId ? void copyInTextCitation(invoke, workspaceId, items) : toast("Select a source or highlight to cite");
         case "send-to":
           return items.length ? setOpen({ mode: "send", items }) : toast("Select something to send");
+        // V8: the citation at the cursor in the note or document that has the keyboard: its
+        // editor answers (note-editor/citation-card.ts, office-kit citations/controller.ts).
+        case "citation.edit":
+        case "citation.open-cited": {
+          const detail = { action: name === "citation.edit" ? "edit" : "open", handled: false };
+          window.dispatchEvent(new CustomEvent("key:citation-command", { detail }));
+          return detail.handled ? undefined : toast("Put the cursor in a citation in a note or document first");
+        }
         case "look-up": {
           // The text selected in this window; readers in their own views look up through their
           // selection menus (text/selection) instead.
@@ -148,6 +156,8 @@ export default function CommandCenter({
       { id: "copy-citation", label: "Copy reference", icon: "cite", run: () => run("copy-citation") },
       { id: "copy-in-text", label: "Copy in-text citation", icon: "cite", run: () => run("copy-in-text") },
       { id: "send-to", label: "Send to…", icon: "send", run: () => run("send-to") },
+      { id: "citation.edit", label: "Edit citation", icon: "pen", keywords: "change pages locator works cite", run: () => run("citation.edit") },
+      { id: "citation.open-cited", label: "Open cited work", icon: "external", keywords: "source page reference cite", run: () => run("citation.open-cited") },
       { id: "selection.open-beside", label: "Open selection beside", icon: "split", run: () => { const item = current()[0]; if (item) openItemAt(item, "split", item.title); } },
       // Space and ⌘Y preview what the window's keys would (item-ui's quickLookCurrent): the row
       // under the pointer or the focused row before the selection.
@@ -156,7 +166,7 @@ export default function CommandCenter({
     ];
     const disposers = [...base, ...commands].map(command => commandRegistry.register(commandSpec(command, () => {
       // Copy reference and Copy in-text citation are org.key.citations' (gone while it is off).
-      if ((command.id === "copy-citation" || command.id === "copy-in-text") && !isPluginEnabled("org.key.citations")) return false;
+      if ((command.id === "copy-citation" || command.id === "copy-in-text" || command.id.startsWith("citation.")) && !isPluginEnabled("org.key.citations")) return false;
       // Open quickly and Search everything are org.key.search's; ⌘K still lists the commands.
       if ((command.id === "quick-open" || command.id === "search" || command.id === "look-up") && !isPluginEnabled("org.key.search")) return false;
       // A focused button or tab keeps Space for itself (⌘Y still previews, from item-ui's keys).

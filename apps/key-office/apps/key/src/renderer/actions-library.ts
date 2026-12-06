@@ -162,6 +162,8 @@ export interface LibraryActionContract {
   "library.property.options": [{ name: string }, { id: string; value: string; position: number; count: number }[]];
   "library.property.option.rename": [{ name: string; from: string; to: string }, number];
   "library.source.get": [Id, Source | null];
+  /** V8: where a citation's locator is in the source's file (library.source.openAt, Rust). */
+  "library.source.openAt": [{ sourceId: string; locator?: { label?: string; value: string } | null }, { found: boolean; page?: number; top?: number; heading?: string; note?: string }];
   "library.summary.get": [Empty, { sources: number; notes: number }];
   /** Key's item types (crates/key-store/src/item_types.rs), with the workspace's field orders. */
   "library.itemType.list": [Empty, { types: Array<{ id: string; label: string; listed: boolean; csl: string; kind: string; fields: ItemTypeField[]; ordered?: boolean }>; defaultFields: ItemTypeField[]; moreFields: ItemTypeField[] }];

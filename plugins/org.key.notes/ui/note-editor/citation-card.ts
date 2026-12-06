@@ -2,12 +2,13 @@
 // (Key: the readers' citation card, office/work-card.tsx) shows while the pointer rests on the
 // citation and stays while it is over the card; a click selects the citation whole and pins the
 // card (a press outside or Escape dismisses it); Enter, ⌃⌘C or a double click edit it in the finder.
-import type { Editor } from "@tiptap/core";
+import { Extension, type Editor } from "@tiptap/core";
 import { TextSelection } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 import { citationAt } from "./citations";
 import { citationIdAt, noteCitationsApi } from "./citations-api";
 import { getRuntime } from "./runtime";
+import { toast } from "../../../../apps/key-office/apps/key/src/renderer/item-actions";
 import type { WorkCardHandle } from "./types";
 
 const SHOW_DELAY = 350;
@@ -125,3 +126,54 @@ export function citationClicked(editor: Editor, view: EditorView, anchor: HTMLEl
   h.handle = handle ?? null;
   return true;
 }
+
+/** V8: ⌘-click on a citation. One work opens at the cited place; several pin the card, which
+ *  lists each with its Open buttons. False when it isn't a citation the note knows. */
+export function openCitedWork(editor: Editor, view: EditorView, anchor: HTMLElement): boolean {
+  const found = citationOf(editor, view, anchor);
+  if (!found) return false;
+  const api = noteCitationsApi(editor);
+  const works = api.snapshot().citations.find((c) => c.id === found.id)?.works ?? [];
+  if (works.length > 1) return citationClicked(editor, view, anchor);
+  if (!works[0]) return false;
+  api.openWork(works[0], { citationId: found.id });
+  return true;
+}
+
+/** The shell's menu commands for the focused editor's citation (office-kit's CITATION_COMMAND). */
+const CITATION_COMMAND = "key:citation-command";
+
+/** The anchor element a citation at `pos` is drawn as. */
+function anchorAt(view: EditorView, pos: number): HTMLElement | null {
+  try {
+    const { node } = view.domAtPos(pos + 1);
+    return (node instanceof HTMLElement ? node : node.parentElement)?.closest?.("a[href]") ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** V8: Edit Citation (the finder) and Open Cited Work (at the cited place) from the menu bar,
+ *  for the citation at the cursor when this editor has the keyboard. */
+export const CitationCommands = Extension.create({
+  name: "citationCommands",
+  onCreate() {
+    const editor = this.editor as Editor;
+    const listener = (e: Event) => {
+      const detail = (e as CustomEvent<{ action: "edit" | "open"; handled?: boolean }>).detail;
+      if (!detail || detail.handled || editor.isDestroyed || !editor.view.hasFocus()) return;
+      detail.handled = true;
+      const view = editor.view;
+      const link = citationAt(view.state.doc, view.state.selection.from);
+      if (!link) return toast("Put the cursor in a citation first.");
+      if (detail.action === "edit") return void getRuntime(editor)?.pickCitation({ from: link.from, to: link.to });
+      const anchor = anchorAt(view, link.from);
+      if (!anchor || !openCitedWork(editor, view, anchor)) toast("This citation’s work isn’t in your library.");
+    };
+    window.addEventListener(CITATION_COMMAND, listener);
+    (this.storage as { stop?: () => void }).stop = () => window.removeEventListener(CITATION_COMMAND, listener);
+  },
+  onDestroy() {
+    (this.storage as { stop?: () => void }).stop?.();
+  },
+});

@@ -140,8 +140,9 @@ export interface CitationsApi {
   focusWork(key: string, step?: number): void;
   clearFocus(): void;
   /** Opens a library work in the host (a document-only work isn't there: the host is told);
-   *  from a citation, at the page it cites. */
-  openWork(key: string, from?: { citationId?: string }): void;
+   *  from a citation, at the place it cites (V8: its page, chapter, figure …). `placement`:
+   *  a tab, or beside the pane it is opened from; without it ⌥ decides (S10). */
+  openWork(key: string, from?: { citationId?: string; placement?: "tab" | "split" }): void;
   /** Adds works to the library or the Inbox (citations stay); resolves with their library ids by
    *  index (null: not added, or kept in the Inbox until accepted). */
   addWorks(keys: string[], to: "library" | "inbox"): Promise<(string | null)[]>;

@@ -176,7 +176,7 @@ function createApi(c: CitationController): CitationsApi {
       const w = docWork(key);
       const cited = from?.citationId ? c.find(from.citationId) : null;
       const item = cited && !cited.foreign ? cited.c.items.find((i) => i.id === w?.libraryId) : undefined;
-      if (w?.libraryId && w.status === "certain") c.openSource(item ?? { id: w.libraryId });
+      if (w?.libraryId && w.status === "certain") c.openSource(item ?? { id: w.libraryId }, { placement: from?.placement });
       else c.editor.host.notify?.("This work isn’t in your library. Add it to open it there.", "info");
     },
     addWorks: async (keys, to) => {

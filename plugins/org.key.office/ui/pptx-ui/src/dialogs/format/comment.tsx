@@ -34,6 +34,17 @@ registerUiCommand("comment.add", async (editor: EditorController, params?: unkno
 const CommentDialog: DialogComponent = ({ editor, props, close }) => {
   const seed = seedOf(props);
   const [text, setText] = useState("");
+  // R21: the host's rich comment field (the notes' comment editor) when it has one; the slide's
+  // comment is plain text (`comments.text`: citations keep their formatted text).
+  const comments = editor.host.comments;
+  const plain = comments ? comments.text(text) : text.trim();
+  const post = async () => {
+    if (!plain.trim()) return;
+    const params: P = { text: plain };
+    for (const k of ["x", "y", "id"]) if (typeof seed[k] === "number") params[k] = seed[k];
+    await editor.run("comment.add", params);
+    close();
+  };
   return (
     <Sheet
       title="New Comment"
@@ -41,15 +52,14 @@ const CommentDialog: DialogComponent = ({ editor, props, close }) => {
       close={close}
       name="comment"
       okLabel="Post"
-      okDisabled={!text.trim()}
-      onOk={async () => {
-        const params: P = { text: text.trim() };
-        for (const k of ["x", "y", "id"]) if (typeof seed[k] === "number") params[k] = seed[k];
-        await editor.run("comment.add", params);
-        close();
-      }}
+      okDisabled={!plain.trim()}
+      onOk={post}
     >
-      <TextArea value={text} onChange={setText} rows={5} placeholder="Start a conversation" label="Comment" />
+      {comments ? (
+        <comments.Field label="Comment" placeholder="Start a conversation" autoFocus value={text} onChange={setText} onSubmit={() => void post()} onCancel={close} className="kdxp-rich kpx-comment-rich" />
+      ) : (
+        <TextArea value={text} onChange={setText} rows={5} placeholder="Start a conversation" label="Comment" />
+      )}
     </Sheet>
   );
 };

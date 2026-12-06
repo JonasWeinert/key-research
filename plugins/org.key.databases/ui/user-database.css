@@ -57,6 +57,32 @@
   border: 1px solid var(--kx-line);
   font: inherit;
 }
+/* F4b: the text/selection menu under a text cell's editor (DatabaseCell.tsx). */
+.key-db-selection-menu {
+  position: fixed;
+  z-index: 1001;
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--kx-line);
+  border-radius: var(--kx-radius-md);
+  background: var(--kx-bg-raised);
+  box-shadow: var(--kx-shadow-pop);
+}
+.key-db-selection-menu > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--kx-radius-sm);
+  background: transparent;
+  color: var(--kx-text);
+  font: var(--kx-font-size-small)/1 var(--kx-font);
+}
+.key-db-selection-menu > button:hover:not(:disabled) { background: var(--kx-fill); }
+.key-db-selection-menu > button:disabled { opacity: 0.45; }
 .key-db-cell-popup {
   position: fixed;
   z-index: 1000;

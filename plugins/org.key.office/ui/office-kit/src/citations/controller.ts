@@ -93,6 +93,9 @@ export function releaseController(editor: EditorController): void {
   controllers.delete(editor);
 }
 
+/** The shell's menu commands for the focused editor's citation (V8): `{ action, handled }`. */
+export const CITATION_COMMAND = "key:citation-command";
+
 const rectsOf = (c: { rects?: PageRect[]; where: PageRect | null }): PageRect[] => (c.rects?.length ? c.rects : c.where ? [c.where] : []);
 
 export class CitationController {
@@ -137,9 +140,17 @@ export class CitationController {
     this.lastRev = editor.state.rev;
     const onScroll = () => this.reposition(true);
     const dom = typeof document !== "undefined";
+    // V8: the menu bar's Edit Citation and Open Cited Work, for the editor that has the keyboard.
+    const onCommand = (e: Event) => {
+      const detail = (e as CustomEvent<{ action: "edit" | "open"; handled?: boolean }>).detail;
+      if (!detail || detail.handled || !editor.hasFocus()) return;
+      detail.handled = true;
+      void this.citationCommand(detail.action);
+    };
     if (dom) {
       document.addEventListener("scroll", onScroll, true);
       window.addEventListener("resize", onScroll);
+      window.addEventListener(CITATION_COMMAND, onCommand);
     }
     this.stops.push(
       editor.onPatch((patch) => this.patched(patch)),
@@ -150,6 +161,7 @@ export class CitationController {
       this.library.subscribe(() => this.setUi({ worksRev: this.uiState.worksRev + 1 })),
       () => dom && document.removeEventListener("scroll", onScroll, true),
       () => dom && window.removeEventListener("resize", onScroll),
+      () => dom && window.removeEventListener(CITATION_COMMAND, onCommand),
     );
     const changed = provider.subscribe?.(() => {
       this.works.clear();
@@ -539,6 +551,16 @@ export class CitationController {
     this.lastCited = await this.session.insert(items);
     this.editor.focus();
   }
+  /** V8: Edit Citation (the bubble) or Open Cited Work (at the cited place; a citation of
+   *  several works pins the card, which lists each) for the citation at the caret. */
+  async citationCommand(action: "edit" | "open"): Promise<void> {
+    const id = this.uiState.selected ?? (await this.target.at().catch(() => null))?.id;
+    const hit = id ? this.find(id) : null;
+    if (!hit || hit.foreign) return void this.editor.host.notify?.(hit ? "Convert this citation to edit or open it in Key." : "Put the cursor in a citation first.", "info");
+    if (action === "edit") return this.openBubble(hit.c.id, { focus: true });
+    if (hit.c.items.length > 1) return this.openCard(hit.c.id);
+    if (hit.c.items[0]) this.openSource(hit.c.items[0], { citationId: hit.c.id });
+  }
   /** Cites a work at the caret again (the Citations pane). */
   async citeAgain(id: string): Promise<void> {
     this.closeBubble();
@@ -586,7 +608,7 @@ export class CitationController {
     if (options.focus !== false) this.editor.focus();
   }
   /** Opens a cited work in Key; a document-only work isn't there, so it is offered for adding. */
-  openSource(item: CiteItemRef, from?: { citationId?: string; anchor?: DOMRect | null }): void {
+  openSource(item: CiteItemRef, from?: { citationId?: string; anchor?: DOMRect | null; placement?: "tab" | "split" }): void {
     if (isDocId(item.id)) {
       // Not in the library: the host's card offers to add it.
       const work = this.library.works().find((w) => w.docId === item.id);
@@ -594,7 +616,7 @@ export class CitationController {
       this.editor.host.notify?.("This work is only in this document. Add it to your library from its citation or the Citations pane.", "info");
       return;
     }
-    this.provider.open(item);
+    this.provider.open(item, from?.placement);
   }
 
   // ── the library ──────────────────────────────────────────────────────
@@ -940,6 +962,11 @@ export class CitationController {
       return false;
     }
     if (e.mods.meta || e.mods.ctrl) {
+      // V8: ⌘-click opens the cited work at the cited place; a citation of several lists them.
+      if (!hit.foreign && hit.c.items.length > 1) {
+        void this.openCard(hit.c.id);
+        return true;
+      }
       if (!hit.foreign && hit.c.items[0]) {
         this.openSource(hit.c.items[0]);
         return true;
