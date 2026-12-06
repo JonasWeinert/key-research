@@ -74,6 +74,7 @@ export function SourceListItem({
   lead,
   itemRef,
   index,
+  setSize,
   multiSelect,
   onContextMenu,
 }: {
@@ -104,6 +105,9 @@ export function SourceListItem({
   /** For virtualised lists: the row's element and its index, to measure it. */
   itemRef?: Ref<HTMLLIElement>;
   index?: number;
+  /** X1: in a listbox of virtual rows, how many there are: the row is an option that says
+   *  where it is among them. */
+  setSize?: number;
   /** The list selects many rows: ⌘-, ⇧-clicks on the head pick rows instead of opening. */
   multiSelect?: boolean;
   onContextMenu?: (e: MouseEvent<HTMLLIElement>) => void;
@@ -172,6 +176,7 @@ export function SourceListItem({
     <li
       ref={itemRef}
       data-index={index}
+      {...(setSize !== undefined && index !== undefined ? { role: "option", "aria-selected": !!selected, "aria-setsize": setSize, "aria-posinset": index + 1 } : {})}
       data-lead={lead ? true : undefined}
       className="kx-source-item"
       data-in-library={inLibrary || !!added}

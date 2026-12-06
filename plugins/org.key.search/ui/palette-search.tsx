@@ -26,7 +26,7 @@ export interface PaletteSearch {
   keys: (event: React.KeyboardEvent, active: number, setActive: (index: number) => void) => boolean;
   /** The kind chips while narrowed. */
   chips: ReactNode;
-  list: (props: { active: number; onActive: (index: number) => void; onPick: (found: Found, event: React.MouseEvent) => void; empty: ReactNode }) => ReactNode;
+  list: (props: { active: number; onActive: (index: number) => void; onPick: (found: Found, event: React.MouseEvent) => void; empty: ReactNode; optionId?: (index: number) => string }) => ReactNode;
 }
 
 export function usePaletteSearch({ invoke, workspaceId, query, options, narrowed, onNarrowed }: PaletteSearchArgs): PaletteSearch {
@@ -41,6 +41,6 @@ export function usePaletteSearch({ invoke, workspaceId, query, options, narrowed
     visible: visibleFound(found, collapsed),
     keys: (e, active, setActive) => foundKeys(e, found, collapsed, active, setActive, toggle),
     chips: narrowed && <KindChips result={everything} kinds={narrowed.kinds} onKinds={(kinds) => onNarrowed({ ...narrowed, kinds })} />,
-    list: ({ active, onActive, onPick, empty }) => <FoundList found={found} active={active} onActive={onActive} onPick={onPick} empty={empty} pattern={pattern} />,
+    list: ({ active, onActive, onPick, empty, optionId }) => <FoundList found={found} active={active} onActive={onActive} onPick={onPick} empty={empty} pattern={pattern} optionId={optionId} />,
   };
 }

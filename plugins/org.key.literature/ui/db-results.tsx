@@ -400,7 +400,7 @@ export function DbResults({ api, invoke, workspaceId, runId, connectors, label, 
           {!shown.length ? (
             <p className="kx-db-muted kx-db-results-empty">{page?.state === "running" ? "The first works arrive in a moment…" : records.length ? "No work matches these filters." : "Nothing found. Try fewer concepts or more synonyms."}</p>
           ) : (
-            <ul className="kx-work-list kx-db-work-list" style={{ height: virtual.getTotalSize() }}>
+            <ul className="kx-work-list kx-db-work-list" role="presentation" style={{ height: virtual.getTotalSize() }}>
               {(() => {
                 const items = virtual.getVirtualItems();
                 const top = items[0]?.start ?? 0;
@@ -415,6 +415,7 @@ export function DbResults({ api, invoke, workspaceId, runId, connectors, label, 
                         <SourceListItem
                           key={item.key}
                           index={item.index}
+                          setSize={shown.length}
                           itemRef={virtual.measureElement}
                           work={work}
                           badge={state.state !== "inbox"}

@@ -44,3 +44,13 @@ fails the test.
 - A change out of sight is announced. A change in view is not announced again.
 - A modal layer is a `FocusScope`, and Escape closes it.
 - Motion honours reduced motion.
+
+## System settings and long work
+
+- **Increase Contrast** (`prefers-contrast: more`) strengthens secondary text, lines, fills and
+  field edges over any theme. **Forced colours** map the UI to the system's colours, with edges
+  and outlines in place of shadows and tints. Both are in `native.css`; document content keeps
+  its own colours.
+- **Long background jobs** are spoken: a plugin's job that runs 10 seconds or more is announced,
+  and so is its end (`renderer/long-jobs.ts`, from the scheduler's ledger). Only the focused
+  window speaks.

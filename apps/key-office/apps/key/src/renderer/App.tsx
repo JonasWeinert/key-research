@@ -11,6 +11,7 @@ import { GlobalDrawerHost, GlobalDialog } from "./GlobalDrawer";
 import type { SearchPreviewState } from "../../../../../../plugins/org.key.search/ui/search-preview";
 import { TabSwitcher } from "./TabSwitcher";
 import { installTabMenu, provideTabMenuContext } from "./tab-menu";
+import { installLongJobAnnouncer } from "./long-jobs";
 import { GroupTabStrip, type DropTarget, type TabDrop, type TabSummary, type TabsApi } from "./tab-strip";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { LibrarySource, LibraryHit } from "../../../../../../plugins/org.key.library/ui/LibraryHome";
@@ -393,6 +394,8 @@ export default function App() {
     const stop = installTabMenu();
     return () => (off(), stop());
   }, []);
+  // X1: long background jobs are spoken (renderer/long-jobs.ts).
+  useEffect(() => installLongJobAnnouncer(), []);
   useEffect(() => {
     const open = (e: Event) => {
       const bar = (e as CustomEvent).detail;

@@ -1,7 +1,7 @@
 // A search box over the window for Open Quickly (⌘P), Commands (⌘K), Send to… (⌘⇧S)
 // and adding to a canvas: the shared search in its sections, with commands on top. The search is
 // org.key.search's (`org.key.search.palette`): while it is off the palette lists commands only.
-import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { GlobalDialog } from "./GlobalDrawer";
 import { Icon, type IconName } from "./icons";
 import type { Invoke } from "./library-api";
@@ -73,6 +73,10 @@ function PaletteBody({ invoke, workspaceId, label, placeholder, options, command
     onExpand(findState);
   });
   const list = useRef<HTMLDivElement>(null);
+  // X1: the field is a combobox over one listbox (commands, then the search's sections); the
+  // row in front is its active descendant, so focus stays in the field.
+  const listId = useId();
+  const optionId = (index: number) => `${listId}-o${index}`;
   const q = query.trim();
   const shownCommands = (q ? commands.map((c) => [c, commandScore(q, c)] as const).filter(([, s]) => s > 0).sort((a, b) => b[1] - a[1]).map(([c]) => c) : commands).slice(0, q ? 6 : 12);
   const visible = search.visible;
@@ -111,6 +115,11 @@ function PaletteBody({ invoke, workspaceId, label, placeholder, options, command
             value={query}
             placeholder={placeholder}
             aria-label={placeholder}
+            role="combobox"
+            aria-expanded={total > 0}
+            aria-controls={listId}
+            aria-autocomplete="list"
+            aria-activedescendant={total > 0 && active < total ? optionId(active) : undefined}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Escape") return pinMenu ? setPinMenu(undefined) : onClose();
@@ -144,16 +153,19 @@ function PaletteBody({ invoke, workspaceId, label, placeholder, options, command
             )}
           </div>
         )}
-        <div className="kx-palette-list" ref={list}>
+        <div className="kx-palette-list" ref={list} id={listId} role="listbox" aria-label={label}>
           {shownCommands.length > 0 && (
-            <section className="kx-palette-commands">
-              <div className="kx-palette-heading">Commands</div>
+            <section className="kx-palette-commands" role="group" aria-label="Commands">
+              <div className="kx-palette-heading" aria-hidden="true">Commands</div>
               {shownCommands.map((command, i) => (
                 <button
                   key={command.id}
                   type="button"
                   className="kx-found-row"
                   data-palette-index={i}
+                  role="option"
+                  id={optionId(i)}
+                  tabIndex={-1}
                   aria-selected={i === active}
                   onMouseMove={() => i !== active && setActive(i)}
                   onClick={() => pick(i, { alt: false, meta: false, shift: false })}
@@ -175,6 +187,7 @@ function PaletteBody({ invoke, workspaceId, label, placeholder, options, command
           {search.list({
             active: active - shownCommands.length,
             onActive: (i) => setActive(i + shownCommands.length),
+            optionId: (i) => optionId(i + shownCommands.length),
             onPick: (entry, e) => {
               if (!onPick(entry, { alt: e.altKey, meta: e.metaKey, shift: e.shiftKey })) onClose();
             },

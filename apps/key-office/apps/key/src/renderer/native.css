@@ -4632,3 +4632,101 @@ button.kx-note-source:hover {
   outline: 2px solid var(--key-ui-focus);
   outline-offset: 2px;
 }
+
+/* X1: the system's Increase Contrast. Secondary text, hairlines, fills and field edges get
+   stronger, over whichever theme is chosen (`:root:root` outranks a theme's own tokens); the
+   accent and document colours stay. */
+@media (prefers-contrast: more) {
+  :root:root {
+    --kx-text-2: #3d3d42;
+    --kx-text-3: #5a5a60;
+    --kx-text-muted: #3d3d42;
+    --kx-line: rgb(0 0 0 / 0.32);
+    --kx-line-strong: rgb(0 0 0 / 0.5);
+    --kx-fill: rgb(0 0 0 / 0.1);
+    --kx-fill-2: rgb(0 0 0 / 0.16);
+    --kx-field-border: rgb(0 0 0 / 0.7);
+    --kx-field-placeholder: #3d3d42;
+    --kx-sidebar-selected: rgb(0 0 0 / 0.16);
+    --kx-focus-width: 3px;
+  }
+  :root:root[data-theme="dark"] {
+    --kx-text-2: #d0d0d6;
+    --kx-text-3: #b0b0b8;
+    --kx-text-muted: #d0d0d6;
+    --kx-line: rgb(255 255 255 / 0.34);
+    --kx-line-strong: rgb(255 255 255 / 0.52);
+    --kx-fill: rgb(255 255 255 / 0.12);
+    --kx-fill-2: rgb(255 255 255 / 0.18);
+    --kx-field-border: rgb(255 255 255 / 0.7);
+    --kx-field-placeholder: #d0d0d6;
+    --kx-sidebar-selected: rgb(255 255 255 / 0.18);
+  }
+}
+@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
+  :root:root:not([data-theme="light"]) {
+    --kx-text-2: #d0d0d6;
+    --kx-text-3: #b0b0b8;
+    --kx-text-muted: #d0d0d6;
+    --kx-line: rgb(255 255 255 / 0.34);
+    --kx-line-strong: rgb(255 255 255 / 0.52);
+    --kx-fill: rgb(255 255 255 / 0.12);
+    --kx-fill-2: rgb(255 255 255 / 0.18);
+    --kx-field-border: rgb(255 255 255 / 0.7);
+    --kx-field-placeholder: #d0d0d6;
+    --kx-sidebar-selected: rgb(255 255 255 / 0.18);
+  }
+}
+
+/* X1: forced colours (Windows High Contrast and the like). The UI takes the system's colours;
+   what is shown by colour or shadow alone also gets an edge, and focus is always outlined.
+   Document content (pages, highlights, user colours) keeps its own colours (`forced-color-adjust`
+   on the surfaces that draw it). */
+@media (forced-colors: active) {
+  :root:root {
+    --kx-bg: Canvas;
+    --kx-bg-raised: Canvas;
+    --kx-bg-sunken: Canvas;
+    --kx-text: CanvasText;
+    --kx-text-2: CanvasText;
+    --kx-text-3: GrayText;
+    --kx-text-muted: CanvasText;
+    --kx-line: CanvasText;
+    --kx-line-strong: CanvasText;
+    --kx-fill: Canvas;
+    --kx-fill-2: Canvas;
+    --kx-field-bg: Field;
+    --kx-field-border: FieldText;
+    --kx-accent: Highlight;
+    --kx-accent-ink: HighlightText;
+    --kx-sidebar-selected: Highlight;
+  }
+  :focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+  .kx-tab,
+  .kx-vtab,
+  .kx-tag-chip,
+  .kui-button,
+  .kui-row[data-selected] {
+    border: 1px solid ButtonBorder;
+  }
+  .kx-tab[aria-selected="true"],
+  .kx-vtab[aria-selected="true"],
+  [role="option"][aria-selected="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  .kx-tab[data-tag-color]::after,
+  .kx-vtab[data-tag-color]::after {
+    background: CanvasText;
+  }
+  canvas,
+  img,
+  video,
+  .kx-color-swatch,
+  [data-document-colors] {
+    forced-color-adjust: none;
+  }
+}

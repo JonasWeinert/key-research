@@ -28,4 +28,4 @@ Queue from roadmap §2.7, in order.
 - [ ] R9 · I1 Promote to idea; Ideas — moved to reader
 - [ ] L3 Reading progress and lists — moved to office-media
 - [ ] L10 Discovery map (view)
-- [ ] X1 Screen-reader experience (shell part)
+- [x] X1 Screen-reader experience (shell part) (the palette is a combobox over one listbox, its row in front the active descendant; virtual lists say their real size and position: the database view's rows, literature results, the note library's hits, the tag tree among siblings, board cards and the agent thread's blocks (`motion/table/Table.tsx` already did); `prefers-contrast: more` strengthens text, lines, fills and field edges over any theme, and `forced-colors` maps the UI to system colours with edges and outlines; long background jobs are spoken from the scheduler's ledger, `renderer/long-jobs.ts`. The tab strips were already tab lists with arrow keys. The reading view, PDF text and annotations are the reader lane's part; the outside audit waits for both)

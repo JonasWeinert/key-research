@@ -102,6 +102,7 @@ export function FoundList({
   empty,
   rowExtra,
   pattern,
+  optionId,
 }: {
   found: Found3;
   active: number;
@@ -111,6 +112,9 @@ export function FoundList({
   rowExtra?: (found: Found) => ReactNode;
   /** Query words to mark in titles (as the store marks them in snippets). */
   pattern?: RegExp;
+  /** X1: in a combobox's listbox (the palette), each row's id for `aria-activedescendant`; the
+   *  sections are its groups and the caller draws the listbox. */
+  optionId?: (index: number) => string;
 }) {
   const { collapsed, toggle } = useCollapsedGroups();
   const visible = visibleFound(found, collapsed);
@@ -118,13 +122,13 @@ export function FoundList({
   // `empty: null` says the caller shows something else (the palette's commands): nothing here.
   if (!any) return empty === null ? null : <div className="kx-found-empty">{empty ?? "Nothing matches"}</div>;
   return (
-    <div className="kx-found" role="listbox">
+    <div className="kx-found" role={optionId ? "presentation" : "listbox"}>
       {GROUPS.map((group) => {
         const list = found[group];
         if (!list.length && !(found.pending && group !== "titles")) return null;
         const shut = collapsed.includes(group);
         return (
-          <section key={group} className="kx-found-group" data-group={group}>
+          <section key={group} className="kx-found-group" data-group={group} {...(optionId ? { role: "group", "aria-label": GROUP_LABEL[group] } : {})}>
             <SectionHeader group={group} count={list.length} collapsed={shut} pending={found.pending && group !== "titles" && !list.length} onToggle={() => toggle(group)} />
             {!shut &&
               list.map((entry) => {
@@ -135,6 +139,7 @@ export function FoundList({
                     key={`${entry.kind}:${entry.id}:${entry.anchor ?? ""}`}
                     role="option"
                     aria-selected={index === active}
+                    {...(optionId ? { id: optionId(index), tabIndex: -1 } : {})}
                     data-index={index}
                     className="kx-found-row"
                     onMouseDown={(e) => e.preventDefault()}

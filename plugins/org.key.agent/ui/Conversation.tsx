@@ -378,7 +378,8 @@ export function Conversation({ model, actions, onOpenLink, empty, waiting }: {
                 {rows.map((row) => {
                   const block = blocks[row.index];
                   return (
-                    <div key={row.key} data-index={row.index} ref={virtualizer.measureElement} className={`kx-agent-block ${spacing(block, blocks[row.index - 1])}`}
+                    // X1: only blocks in view are drawn; each says where it is in the thread.
+                    <div key={row.key} data-index={row.index} role="article" aria-posinset={row.index + 1} aria-setsize={blocks.length} ref={virtualizer.measureElement} className={`kx-agent-block ${spacing(block, blocks[row.index - 1])}`}
                       style={{ position: "absolute", top: 0, left: 0, right: 0, transform: `translateY(${row.start}px)` }}>
                       <BlockView block={block} actions={actions} />
                     </div>
