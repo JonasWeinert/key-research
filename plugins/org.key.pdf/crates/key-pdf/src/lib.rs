@@ -11,6 +11,7 @@
 mod engine;
 mod layout;
 mod process;
+mod read_aloud;
 
 use engine::{Lane, NativePdfService, Reply, Request};
 use key_plugin::{Host, Instance, Payload, arg, serde_json, serde_json::Value as Json};
@@ -23,9 +24,16 @@ key_plugin::register! {
     commands: [
         "native_open_buffer", "native_render", "native_cancel_render", "native_text", "native_search",
         "native_hibernate", "native_close", "pdf_engine",
+        "read_aloud_start", "read_aloud_control", "read_aloud_status", "read_aloud_voices",
     ],
     start: Pdf::start,
-    actions: {},
+    // Read Aloud (read_aloud.rs): the reader's sentences spoken by the system (key-speech).
+    actions: {
+        "pdf.readAloud.start" => "read_aloud_start",
+        "pdf.readAloud.control" => "read_aloud_control",
+        "pdf.readAloud.status" => "read_aloud_status",
+        "pdf.readAloud.voices" => "read_aloud_voices",
+    },
     workspace: [],
     helper: Some(helper),
 }
@@ -57,11 +65,12 @@ fn run_extraction_helper() -> Option<i32> {
 
 struct Pdf {
     service: NativePdfService,
+    read_aloud: read_aloud::ReadAloud,
 }
 
 impl Pdf {
     fn start(_host: &Host) -> Result<Arc<dyn Instance>, String> {
-        Ok(Arc::new(Pdf { service: NativePdfService::start() }))
+        Ok(Arc::new(Pdf { service: NativePdfService::start(), read_aloud: read_aloud::ReadAloud::default() }))
     }
 
     /// `pdf_engine`: the indexer, the reference worker, the reader's companion. Each request
@@ -204,6 +213,10 @@ impl Instance for Pdf {
             "native_open_buffer" | "native_cancel_render" | "native_text" | "native_search" | "native_hibernate" | "native_close" => {
                 self.json(command, args, input).map(Payload::Json)
             }
+            "read_aloud_start" => self.read_aloud.start(args).map(Payload::Json),
+            "read_aloud_control" => self.read_aloud.control(args).map(Payload::Json),
+            "read_aloud_status" => Ok(Payload::Json(self.read_aloud.status())),
+            "read_aloud_voices" => Ok(Payload::Json(read_aloud::ReadAloud::voices())),
             _ => return None,
         })
     }

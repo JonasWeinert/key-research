@@ -1,0 +1,22 @@
+[package]
+name = "key-speech"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Read Aloud's speech: sentences, their language, the system's voices and speech programs, and a player that reads a queue of sentences"
+publish = false
+
+# Shared by Key's readers (org.key.pdf) and the DOCX engine (vendor/key-docx through
+# vendor/patches/key-docx): moved out of key-docx's `crates/engine/src/speech.rs`.
+[workspace]
+
+[lints.rust]
+unsafe_code = "forbid"
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(coverage)"] }
+
+[dependencies]
+
+# Speech Dispatcher's wire framing (system/ssip.rs). The craft-libs revision is in lockstep with
+# the forks (vendor/upstream.json `craft-libs`).
+[target.'cfg(all(unix, not(target_os = "macos"), not(target_arch = "wasm32")))'.dependencies]
+craft-ssip = { git = "https://github.com/storytold/craft-libs", rev = "0b8bbaf4c842da2d47de7b3fddd7170ba6115541", version = "=0.1.0" }

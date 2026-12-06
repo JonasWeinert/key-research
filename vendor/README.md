@@ -34,7 +34,10 @@ so moving to a new upstream release is routine.
   `node tools/vendor-update.mjs update key-docx [--ref <commit>]` (or `key-pptx`) moves the pin
   (fetches the fork's `main`, records both commits, stages them, runs the back-end's tests in
   `plugins/org.key.office/crates/key-office`); `verify key-docx` checks the checkout is that clean commit, `check`
-  reports a fork or upstream that moved. Never commit edits inside a submodule from Key.
+  reports a fork or upstream that moved. Key changes that wait to be committed in a fork are a pending series in
+  `vendor/patches/<fork>/` (`patches` in `upstream.json`): `verify` and `update` fail when one no
+  longer applies to the checkout, or has landed (then it leaves the series). key-docx's moves Read
+  Aloud's generic parts into Key's `crates/key-speech`. Never commit edits inside a submodule from Key.
 - craft-libs ([storytold/craft-libs](https://github.com/storytold/craft-libs), fetched by Cargo)
   is in lockstep: both forks pin one revision, and `plugins/org.key.office/crates/key-office/Cargo.toml` and its lock
   the same one, so the combined host builds each craft-libs crate once. `node

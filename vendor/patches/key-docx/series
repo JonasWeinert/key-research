@@ -1,0 +1,4 @@
+# Key's pending changes to key-docx (the fork's own commits are its patch series; these wait to
+# be committed there). Each applies to the pinned checkout: `node tools/vendor-update.mjs verify key-docx`.
+# <patch> | why | upstream status
+0001-read-aloud-uses-key-speech.patch | Read Aloud's generic parts (sentences, language and voice choice, the system's speech programs, Speech Dispatcher, the player) move to Key's crates/key-speech, shared with Key's PDF reader; the engine keeps the document's sentences, citations and the ReadAloud API | Key-only (the crate is Key's), not for upstream

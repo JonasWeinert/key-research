@@ -302,6 +302,8 @@ export interface ReadingModeHandle {
   showPassage(stretches: Stretch[], keep?: boolean): boolean;
   /** Brings a host mark into view and lights it up; false when the text does not have it. */
   showMark(id: string): boolean;
+  /** Lights the sentence Read Aloud is reading (none: `null`), scrolling only when it is out of view. */
+  showSpeaking(stretch: Stretch | null): boolean;
 }
 
 export interface ReadingModeState {
@@ -816,6 +818,24 @@ const ReadingMode = forwardRef<ReadingModeHandle, Props>(function ReadingMode(
     [rangeOf],
   );
 
+  // The sentence Read Aloud is reading: its own highlight, kept until the next one.
+  const showSpeaking = useCallback(
+    (stretch: Stretch | null) => {
+      const registry = (CSS as unknown as { highlights?: Map<string, unknown> }).highlights;
+      const HighlightCtor = (window as unknown as { Highlight?: new (...ranges: Range[]) => unknown }).Highlight;
+      const range = stretch ? rangeOf(stretch) : null;
+      if (!range) {
+        registry?.delete("kx-reading-aloud");
+        return false;
+      }
+      if (registry && HighlightCtor) registry.set("kx-reading-aloud", new HighlightCtor(range));
+      bringIntoView(range);
+      return true;
+    },
+    [rangeOf, bringIntoView],
+  );
+  useEffect(() => () => void (CSS as unknown as { highlights?: Map<string, unknown> }).highlights?.delete("kx-reading-aloud"), []);
+
   // The page at the top of the view, for the toolbar's page number.
   const [topPage, setTopPage] = useState(start.page);
   const place = useCallback((): { page: number; top: number; offset?: number } | null => {
@@ -887,6 +907,7 @@ const ReadingMode = forwardRef<ReadingModeHandle, Props>(function ReadingMode(
       step: (direction) => setActive((a) => (matches.length ? (a + direction + matches.length) % matches.length : 0)),
       scrollToItem,
       showPassage,
+      showSpeaking,
       showMark: (id) => {
         const range = markRanges.current.get(id);
         const el = range?.startContainer.parentElement;
@@ -908,7 +929,7 @@ const ReadingMode = forwardRef<ReadingModeHandle, Props>(function ReadingMode(
         return true;
       },
     }),
-    [place, matches.length, scrollToItem, showPassage],
+    [place, matches.length, scrollToItem, showPassage, showSpeaking],
   );
 
   // A selection in one block: highlight, cite, add to the note, or show it in the original.

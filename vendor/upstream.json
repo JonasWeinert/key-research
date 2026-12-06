@@ -66,6 +66,8 @@
     },
     "license": "MIT OR Apache-2.0 (Key uses MIT)",
     "patchNotes": "Key's changes are the fork's own commits on top of upstream (git log upstream/main..HEAD in vendor/key-docx): engine patches only, listed in vendor/key-docx/docs/key/engine-changes.md. Key's DOCX host and UI are Key's own code (plugins/org.key.office/crates/key-office/docx, apps/key-office/packages/docx-ui).",
+    "patches": "vendor/patches/key-docx",
+    "patchesNote": "Pending patches: Key's changes to the fork kept in this repository until they are committed in JonasWeinert/key-docx (verify and update check each still applies; one that landed leaves the series).",
     "test": [
       "cargo",
       "test",
@@ -106,7 +108,8 @@
       "vendor/key-docx/Cargo.toml",
       "vendor/key-pptx/Cargo.toml",
       "vendor/key-pptx/apps/deckcraft-web/Cargo.toml",
-      "plugins/org.key.office/crates/key-office/Cargo.toml"
+      "plugins/org.key.office/crates/key-office/Cargo.toml",
+      "crates/key-speech/Cargo.toml"
     ],
     "lock": "plugins/org.key.office/crates/key-office/Cargo.lock",
     "patchNotes": "Not vendored: Cargo fetches it at the revision the forks pin. Both forks pin the same revision, and plugins/org.key.office/crates/key-office (the combined key-office-host) the same one, so each craft-libs crate is built once; `check` fails otherwise. Move it in both forks (an upstream merge in one that moves it means the other follows), then update both submodules."

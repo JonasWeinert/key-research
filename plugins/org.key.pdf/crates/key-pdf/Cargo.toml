@@ -19,6 +19,8 @@ key-pdfium = { path = "../key-pdfium" }
 # The layout helper process (layout.rs): opendataloader-pdf with the layout model.
 opendataloader-pdf = { path = "../opendataloader-pdf-rs", default-features = false, features = ["onnx"] }
 key-reflow = { path = "../../../../crates/key-reflow" }
+# Read Aloud's sentences, languages, voices and player (shared with the DOCX engine).
+key-speech = { path = "../../../../crates/key-speech" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tempfile = "3"

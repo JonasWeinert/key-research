@@ -51,6 +51,21 @@
         "command": "native_cancel_render",
         "keepsGeneration": true,
         "immediate": true
+      },
+      {
+        "command": "read_aloud_start",
+        "class": "interactive"
+      },
+      {
+        "command": "read_aloud_control",
+        "class": "interactive"
+      },
+      {
+        "command": "read_aloud_status",
+        "immediate": true
+      },
+      {
+        "command": "read_aloud_voices"
       }
     ]
   },
@@ -64,7 +79,414 @@
       "key-pdf-runtime",
       "key-pdfium",
       "key-sidecar-store",
+      "key-speech",
       "opendataloader-pdf-rs"
+    ],
+    "actions": [
+      "pdf.readAloud.*"
+    ]
+  },
+  "contributes": {
+    "actions": [
+      {
+        "name": "pdf.readAloud.start",
+        "title": "Read aloud",
+        "description": "Read a reader's text aloud with the system's speech (or the user's own speech command), sentence by sentence, from an item and UTF-16 offset or from the top. items are reading mode's items (key-reflow); figures, tables, equations and algorithms are never read; skip leaves out headings, footnotes, line numbers, and citations with the reference list. Replaces any reading in progress.",
+        "mutates": false,
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "reader": {
+              "type": "string"
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "integer"
+                  },
+                  "kind": {
+                    "type": "string"
+                  },
+                  "text": {
+                    "type": "string"
+                  },
+                  "citations": {
+                    "type": "array",
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer"
+                      },
+                      "minItems": 2,
+                      "maxItems": 2
+                    }
+                  }
+                },
+                "required": [
+                  "id",
+                  "kind",
+                  "text"
+                ]
+              }
+            },
+            "skip": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "headings": {
+                  "type": "boolean"
+                },
+                "footnotes": {
+                  "type": "boolean"
+                },
+                "lineNumbers": {
+                  "type": "boolean"
+                },
+                "citations": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "from": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "item": {
+                  "type": "integer"
+                },
+                "offset": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "item"
+              ]
+            },
+            "rate": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "voice": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "command": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reader",
+            "items"
+          ]
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "state": {
+              "enum": [
+                "stopped",
+                "playing",
+                "paused"
+              ],
+              "type": "string"
+            },
+            "reader": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "index": {
+              "type": "integer"
+            },
+            "count": {
+              "type": "integer"
+            },
+            "rate": {
+              "type": "number"
+            },
+            "current": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "item": {
+                  "type": "integer"
+                },
+                "start": {
+                  "type": "integer"
+                },
+                "end": {
+                  "type": "integer"
+                },
+                "text": {
+                  "type": "string"
+                }
+              }
+            },
+            "error": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "state",
+            "reader",
+            "index",
+            "count",
+            "rate",
+            "current",
+            "error"
+          ]
+        }
+      },
+      {
+        "name": "pdf.readAloud.control",
+        "title": "Control reading aloud",
+        "description": "Pause or carry on (playPause), move a sentence (next, previous), stop, or set the speed (rate, with rate 0.5 to 3, 1 = normal).",
+        "mutates": false,
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "action": {
+              "enum": [
+                "playPause",
+                "next",
+                "previous",
+                "stop",
+                "rate"
+              ],
+              "type": "string"
+            },
+            "rate": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "workspaceId",
+            "action"
+          ]
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "state": {
+              "enum": [
+                "stopped",
+                "playing",
+                "paused"
+              ],
+              "type": "string"
+            },
+            "reader": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "index": {
+              "type": "integer"
+            },
+            "count": {
+              "type": "integer"
+            },
+            "rate": {
+              "type": "number"
+            },
+            "current": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "item": {
+                  "type": "integer"
+                },
+                "start": {
+                  "type": "integer"
+                },
+                "end": {
+                  "type": "integer"
+                },
+                "text": {
+                  "type": "string"
+                }
+              }
+            },
+            "error": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "state",
+            "reader",
+            "index",
+            "count",
+            "rate",
+            "current",
+            "error"
+          ]
+        }
+      },
+      {
+        "name": "pdf.readAloud.status",
+        "title": "Read aloud status",
+        "description": "The reading's state, the sentence being read (its item and UTF-16 offsets) and the reader it belongs to.",
+        "mutates": false,
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ]
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "state": {
+              "enum": [
+                "stopped",
+                "playing",
+                "paused"
+              ],
+              "type": "string"
+            },
+            "reader": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "index": {
+              "type": "integer"
+            },
+            "count": {
+              "type": "integer"
+            },
+            "rate": {
+              "type": "number"
+            },
+            "current": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "item": {
+                  "type": "integer"
+                },
+                "start": {
+                  "type": "integer"
+                },
+                "end": {
+                  "type": "integer"
+                },
+                "text": {
+                  "type": "string"
+                }
+              }
+            },
+            "error": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "state",
+            "reader",
+            "index",
+            "count",
+            "rate",
+            "current",
+            "error"
+          ]
+        }
+      },
+      {
+        "name": "pdf.readAloud.voices",
+        "title": "List speech voices",
+        "description": "The system's voices Read Aloud can use (macOS say, espeak-ng, Windows speech).",
+        "mutates": false,
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ]
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "voices": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "lang": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "lang"
+                ]
+              }
+            }
+          },
+          "required": [
+            "voices"
+          ]
+        }
+      }
     ]
   }
 }
