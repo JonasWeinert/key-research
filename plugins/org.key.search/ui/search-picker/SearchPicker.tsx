@@ -13,6 +13,7 @@
 // Keys: ↑↓ move · ↩ the row's primary action (open; add to the citation) · ⌘↩ its second
 // (open beside, a web work's page; cite: insert) · ⇥ Library ⇄ Online (after a suggested
 // filter) · ⌘1–9 a pill · ⌘I details (one column) · ⌘Y quick look · ⌘⇧C copy citation ·
+// ⌘⇧A copy in-text citation ·
 // cite mode: ␣ toggles (empty field), ⌫ in an empty field takes the last work out.
 //
 // Which side (Library or Online) was last used is remembered per mode and workspace on this
@@ -28,7 +29,7 @@ import { byItem } from "../search-results";
 import type { Found } from "../unified-search";
 import type { Command } from "../../../../apps/key-office/apps/key/src/renderer/Palette";
 import { commandScore } from "../../../../apps/key-office/apps/key/src/renderer/fuzzy";
-import { copyCitation as copyItemCitation, openItemAt, shellContext } from "../../../../apps/key-office/apps/key/src/renderer/item-actions";
+import { copyCitation as copyItemCitation, copyInTextCitation, openItemAt, shellContext } from "../../../../apps/key-office/apps/key/src/renderer/item-actions";
 import { followQuickLook, lookEntry, quickLookEntry, toggleQuickLookEntry, type LookAction, type LookEntry } from "../../../../apps/key-office/apps/key/src/renderer/item-ui";
 import { webLookEntry } from "../deps";
 import type { WebReaderSeam, WebSearchSeam, WebSearchState } from "../../../org.key.web/ui/api";
@@ -458,6 +459,11 @@ function SearchPickerBody(props: SearchPickerProps & { webUi: WebSearchSeam | un
     if (row?.type === "web") return void webUi?.copyCitation(row.hit);
     if (row?.type === "work" && !row.id.startsWith("doc:")) return void copyItemCitation(invoke, workspaceId, [{ kind: "source", id: row.id }]);
   };
+  // V7: ⇧⌘A, the in-text citation of a library row (it pastes in Key as a live citation).
+  const copyRowInText = (row: Row | undefined) => {
+    if (row?.type === "item") return void copyInTextCitation(invoke, workspaceId, [row.group.item]);
+    if (row?.type === "work" && !row.id.startsWith("doc:")) return void copyInTextCitation(invoke, workspaceId, [{ kind: "source", id: row.id }]);
+  };
   const openDetail = (row: Row | undefined) => {
     if (!row || !hasDetail(row)) return;
     const index = rows.indexOf(row);
@@ -558,7 +564,9 @@ function SearchPickerBody(props: SearchPickerProps & { webUi: WebSearchSeam | un
     if (e.key === "/" && e.metaKey) return setHelp((open) => !open), true;
     if (e.key === "y" && e.metaKey && !e.shiftKey) return look(current), true;
     if (e.key === "i" && e.metaKey && narrow) return openDetail(current), true;
-    if (e.key === "c" && e.metaKey && e.shiftKey && !citing) return copyRow(current), true;
+    // With Shift held the key is "C" on macOS.
+    if (e.key.toLowerCase() === "c" && e.metaKey && e.shiftKey && !citing) return copyRow(current), true;
+    if (e.key.toLowerCase() === "a" && e.metaKey && e.shiftKey && !citing) return copyRowInText(current), true;
     if (e.key === "Enter" && e.metaKey && e.shiftKey && expand) return expand(), true;
     if (citing) {
       if (e.key === "Enter" && e.metaKey) return cite.basket.length ? cite.commit() : secondary(current), true;

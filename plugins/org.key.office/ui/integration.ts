@@ -8,6 +8,7 @@ import { openShare } from "../../../apps/key-office/apps/key/src/renderer/share/
 import type { StyleList } from "../../org.key.citations/ui/api";
 import { citationsCopy, citationsFinder, CITATIONS_OFF, requireCitations } from "../../../apps/key-office/apps/key/src/renderer/contributions/citations";
 import { describeItem, openItemAt, toast } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
+import { readCite } from "../../../apps/key-office/apps/key/src/renderer/cite-clipboard";
 import { bridge, shortCreators, type Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 import { onLibraryChanged } from "../../../apps/key-office/apps/key/src/renderer/library-nav";
 import { addWorks, importEmbedded, isDocumentWork, matchWorks } from "./works";
@@ -322,6 +323,13 @@ export function hostIntegration(context: IntegrationContext): HostIntegration {
         }
       : {}),
     // Electron's clipboard, so word processors get RTF.
-    clipboard: { write: (data) => void (citationsCopy()?.writeRichClipboard(data) ?? navigator.clipboard.writeText(data.text)) },
+    clipboard: {
+      write: (data) => void (citationsCopy()?.writeRichClipboard(data) ?? navigator.clipboard.writeText(data.text)),
+      // V7: Copy reference / Copy in-text citation paste as a live citation of the same works.
+      citation: (data) => {
+        const payload = readCite(data, workspaceId);
+        return payload ? payload.items.map((item) => (item.locator ? { id: item.sourceId, locator: item.locator } : { id: item.sourceId })) : null;
+      },
+    },
   };
 }

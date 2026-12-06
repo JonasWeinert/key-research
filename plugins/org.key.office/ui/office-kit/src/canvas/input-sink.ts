@@ -351,6 +351,15 @@ export class InputSink {
     if (!cd) return;
     const textOnly = this.pasteTextOnly;
     this.pasteTextOnly = false;
+    // A citation copied in the host app goes in as a live citation (Paste as Text keeps its text).
+    const cited = textOnly ? null : this.editor.host.clipboard?.citation?.(cd);
+    if (cited?.length) {
+      void import("../citations/controller").then(({ controllerFor }) => {
+        const citations = controllerFor(this.editor);
+        if (citations) void citations.pasteCitation(cited);
+      });
+      return;
+    }
     const html = textOnly ? undefined : cd.getData("text/html") || undefined;
     const text = cd.getData("text/plain") || undefined;
     const rtf = textOnly ? undefined : cd.getData("text/rtf") || this.editor.host.clipboard?.readRtf?.() || undefined;

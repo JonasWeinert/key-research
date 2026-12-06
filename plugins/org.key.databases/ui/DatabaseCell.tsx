@@ -1,4 +1,5 @@
 import { toast } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
+import { citeLinks, readCite } from "../../../apps/key-office/apps/key/src/renderer/cite-clipboard";
 import { Button, Input, ListCheckbox } from "@key/design-system";
 import { useContext, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { RowHot } from "../../../apps/key-office/apps/key/src/renderer/DatabaseView";
@@ -82,6 +83,15 @@ export function DatabaseCell({ column, row, position, onSelect, onMove, onCommit
   const linkButton = useRef<HTMLButtonElement>(null);
   const hot = useContext(RowHot);
   const beginLinks = (from?: Element | null) => { if (!canLink) return; const el = from ?? linkButton.current ?? button.current ?? relation.current; setAnchor(el ? cellAnchor(el) : null); setLinking(true); };
+  // V7: a citation copied in Key, pasted into a text cell, links the cell to the works it cites.
+  const pasteCite = (event: React.ClipboardEvent) => {
+    if (!canLink || !["title", "text"].includes(column.type)) return;
+    const payload = readCite(event.clipboardData, workspaceId);
+    if (!payload) return;
+    event.preventDefault();
+    event.stopPropagation();
+    void onLinks!(citeLinks(links, payload)).catch(() => toast("Could not save these links. Try again."));
+  };
   const [draft, setDraft] = useState("");
   const [end, setEnd] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
@@ -186,7 +196,7 @@ export function DatabaseCell({ column, row, position, onSelect, onMove, onCommit
       {pluginType.native.editor({ ...pluginCx, commit: next => { save(next); }, cancel })}
     </CellPopup>;
   }
-  if (editing && ["title", "text", "number", "url"].includes(column.type)) return <span className="key-db-cell-editor" onKeyDown={key}>
+  if (editing && ["title", "text", "number", "url"].includes(column.type)) return <span className="key-db-cell-editor" onKeyDown={key} onPaste={pasteCite}>
     <Input ref={input as React.RefObject<HTMLInputElement>} aria-label={`Edit ${column.name}`} value={draft} onChange={event => setDraft(event.target.value)} onBlur={event => { if (!event.currentTarget.parentElement?.contains(event.relatedTarget)) save(undefined, false); }} />
   </span>;
   const body = column.type === "checkbox" ? <span tabIndex={0} role="gridcell" className="key-db-checkbox-cell" data-db-row={position.row} data-db-column={position.column} onFocus={onSelect} onKeyDown={key}>
@@ -213,7 +223,7 @@ export function DatabaseCell({ column, row, position, onSelect, onMove, onCommit
   </Button>;
   if (!canLink && !links.length) return body;
   // Links attached to any column sit after its value; the link button shows on hover.
-  return <span className="key-db-linked-cell" data-has-links={links.length > 0 || undefined}>
+  return <span className="key-db-linked-cell" data-has-links={links.length > 0 || undefined} onPaste={pasteCite}>
     {body}
     {links.length > 0 && <LinkChips refs={links} ends={refs} invoke={invoke} workspaceId={workspaceId} max={3} onMore={canLink ? () => beginLinks() : undefined} />}
     {canLink && (hot ? <Button ref={linkButton} type="button" className="key-db-link-add" aria-label={`Link items to ${column.name}`} title="Link items (⌘K)" tabIndex={-1}

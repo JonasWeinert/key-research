@@ -18,6 +18,7 @@ import type { CanvasItems } from "../../../../../../plugins/org.key.canvas/ui/ap
 import type { FilesItems } from "../../../../../../plugins/org.key.files/ui/api";
 import { isDocumentFile, openDocumentFile } from "./open-file";
 import { couldNot } from "../shared/plain-error";
+import { writeCiteClipboard } from "./cite-clipboard";
 
 export type Placement = "tab" | "split" | "here";
 
@@ -357,7 +358,10 @@ export async function copyCitation(invoke: Invoke, workspaceId: string, items: I
       html.push(`<div class="csl-entry">${entry.html}</div>`);
       rtf.push(entry.rtf);
     }
-    await writeRichClipboard({ text: text.join("\n\n"), html: html.join(""), rtf: rtfDocument(rtf) });
+    const content = { text: text.join("\n\n"), html: html.join(""), rtf: rtfDocument(rtf) };
+    // V7: sources paste in Key as a live citation (a quotation stays the text it is).
+    if (!quotes.length) await writeCiteClipboard({ v: 1, workspaceId, items: sources.map((sourceId) => ({ sourceId })), mode: "reference" }, content, writeRichClipboard);
+    else await writeRichClipboard(content);
     toast(cited.length === 1 ? "Citation copied" : `${cited.length} citations copied`);
   } catch (e) {
     toast(couldNot("format the citation", e));
@@ -378,7 +382,10 @@ export async function copyInTextCitation(invoke: Invoke, workspaceId: string, it
       bibliography: false,
     });
     const c = out.citations[0];
-    await writeRichClipboard({ text: c.text, html: out.hrefs?.[0] ? `<a href="${escapeHtml(out.hrefs[0])}">${escapeHtml(c.text)}</a>` : c.html, rtf: rtfDocument([c.rtf]) });
+    const content = { text: c.text, html: out.hrefs?.[0] ? `<a href="${escapeHtml(out.hrefs[0])}">${escapeHtml(c.text)}</a>` : c.html, rtf: rtfDocument([c.rtf]) };
+    // V7: pastes in Key as a live in-text citation, pages kept.
+    const items = cited.map((info) => ({ sourceId: info.source!.id, ...(pageLocator(info.highlight?.page) ? { locator: pageLocator(info.highlight?.page) } : {}) }));
+    await writeCiteClipboard({ v: 1, workspaceId, items, mode: "in-text" }, content, writeRichClipboard);
     toast("In-text citation copied");
   } catch (e) {
     toast(couldNot("format the citation", e));
