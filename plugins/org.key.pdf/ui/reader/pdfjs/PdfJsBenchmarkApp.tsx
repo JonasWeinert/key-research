@@ -32,6 +32,7 @@ import type {
 } from '../engines/types';
 import { Icon } from '../ui/Icon';
 import { MarkdownEditor, MarkdownContent } from '../ui/MarkdownEditor';
+import { CommentNote, CommentNoteEditor } from '../../../../../apps/key-office/apps/key/src/renderer/note-editing';
 import { AnnotationText, HighlightInfo, type HighlightUsage } from './HighlightInfo';
 import { EmptyState, IconButton, PanelShell } from '../ui/primitives';
 import { Glyph } from '../ui/Glyph';
@@ -3045,10 +3046,11 @@ function PdfJsBenchmarkApp({
     [],
   );
 
-  const saveComment = useCallback(() => {
+  // `written`: the editor's Markdown as it is now (its ⌘↩), ahead of its paused onChange.
+  const saveComment = useCallback((written?: string) => {
     const documentId = documentIdRef.current;
     if (!documentId || !commentDraft) return;
-    const comment = commentDraft.comment.trim();
+    const comment = (written ?? commentDraft.comment).trim();
     if (!comment) {
       setCommentError('A comment cannot be empty.');
       return;
@@ -3087,6 +3089,8 @@ function PdfJsBenchmarkApp({
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey)) return;
       if (!(event.target instanceof Element) || !event.target.closest('.pdfjs-comment-anchor-card')) return;
+      // The note editor saves with its own ⌘↩ (onSubmit), with what was just typed.
+      if (event.target.closest('.ne-comment')) return;
       event.preventDefault();
       event.stopPropagation();
       saveCommentRef.current();
@@ -3960,7 +3964,7 @@ function PdfJsBenchmarkApp({
           updatedAt={activeAnnotation.updatedAt}
           place={`p. ${activeAnnotation.range.start.page + 1}`}
           usage={annotationUsage}
-          renderComment={comment => <MarkdownContent markdown={comment} />}
+          renderComment={comment => <CommentNote markdown={comment} workspaceId={workspaceId} fallback={() => <MarkdownContent markdown={comment} />} />}
           style={(() => {
             // In the reader's own box (beside a sidebar), and where fixed boxes start.
             const area = scrollRef.current?.getBoundingClientRect();
@@ -4422,15 +4426,32 @@ function PdfJsBenchmarkApp({
           ) : (
             <div className="pdfjs-comment-editor">
               <blockquote>{commentDraft.text.trim() || 'Selected text'}</blockquote>
-              <MarkdownEditor
+              <CommentNoteEditor
+                workspaceId={workspaceId}
                 autoFocus
                 value={commentDraft.comment}
-                placeholder="Write a comment…"
-                ariaLabel="Comment"
                 onChange={comment => {
                   setCommentError('');
-                  setCommentDraft({ ...commentDraft, comment });
+                  setCommentDraft(draft => (draft ? { ...draft, comment } : draft));
                 }}
+                onSubmit={saveComment}
+                onCancel={() => {
+                  setCommentDraft(null);
+                  setCommentAnchorRect(null);
+                  setCommentEditorExpanded(false);
+                }}
+                fallback={() => (
+                  <MarkdownEditor
+                    autoFocus
+                    value={commentDraft.comment}
+                    placeholder="Write a comment…"
+                    ariaLabel="Comment"
+                    onChange={comment => {
+                      setCommentError('');
+                      setCommentDraft({ ...commentDraft, comment });
+                    }}
+                  />
+                )}
               />
               {commentError && <p className="pdfjs-comment-error">{commentError}</p>}
               <div className="pdfjs-comment-actions">
@@ -4444,7 +4465,7 @@ function PdfJsBenchmarkApp({
                 >
                   Cancel
                 </button>
-                <button type="button" className="primary" onClick={saveComment} title="Save (⌘↩)">
+                <button type="button" className="primary" onClick={() => saveComment()} title="Save (⌘↩)">
                   Save comment
                 </button>
               </div>

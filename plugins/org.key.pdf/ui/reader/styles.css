@@ -3656,3 +3656,18 @@
 .pdfjs-draw-bar-done:hover {
   background: var(--key-hover);
 }
+
+/* R21: the note editor as the comment box, and a comment shown as a note. */
+.pdfjs-comment-editor .ne-comment {
+  min-height: 84px;
+  max-height: 260px;
+  overflow: auto;
+  padding: 6px 8px;
+  border-radius: var(--kx-radius-md, 8px);
+  background: var(--kx-field-bg);
+}
+.key-annotation-comment .kx-comment-note {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+}

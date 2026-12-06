@@ -475,3 +475,15 @@
 .kx-web-toolbar-text:hover {
   background: var(--kx-fill);
 }
+/* R21: the note editor as the comment box. */
+.kx-web-comment .ne-comment {
+  min-height: 72px;
+  max-height: 240px;
+  overflow: auto;
+  padding: 6px 8px;
+  border-radius: var(--kx-radius-sm);
+  background: var(--kx-fill);
+}
+.kx-web-comment .ne-comment:focus-within {
+  box-shadow: 0 0 0 3px var(--kx-accent-soft);
+}
