@@ -15,6 +15,7 @@ pub struct WorkspaceSettingsPatch {
     find_pdf_on_add: Option<Value>,
     add_from_source: Option<Value>,
     battery: Option<Value>,
+    default_collection_id: Option<Value>,
 }
 input!(Get, get, "store_workspace_settings", {});
 input!(Update, update, "store_workspace_settings", { patch: WorkspaceSettingsPatch, });
@@ -26,7 +27,8 @@ pub(crate) fn definitions() -> Vec<Definition> {
         "lookups":{"description":"Boolean or null; other JSON retains the existing inherited-default coercion."},
         "findPdfOnAdd":{"description":"Boolean; null and other JSON retain the existing false coercion."},
         "addFromSource":{"description":"ask, origin or library; empty/non-text JSON retains the existing ask default."},
-        "battery":{"description":"low, battery or never; empty/non-text JSON retains the existing inherited-default coercion."}
+        "battery":{"description":"low, battery or never; empty/non-text JSON retains the existing inherited-default coercion."},
+        "defaultCollectionId":{"description":"The collection imports go into when they name none (files, URLs, clips, identifiers); null for the library only. Must be a collection of this workspace."}
     },"additionalProperties":false});
     let result = json!({"type":"object","properties":{"own":{"type":"object"},"app":{"type":"object"},"effective":{"type":"object"}},"required":["own","app","effective"]});
     vec![

@@ -135,7 +135,7 @@ pub fn dispatch_with_fetch(
                     }
                 }
             };
-            if let Some(collection) = field::<Option<String>>(args, "collectionId")? {
+            if let Some(collection) = super::workspace_settings::import_collection(store, field::<Option<String>>(args, "collectionId")?) {
                 store.set_membership(&collection, std::slice::from_ref(&source.id), true)?;
             }
             Ok(json!(store.source(&source.id)?))
@@ -149,7 +149,12 @@ pub fn dispatch_with_fetch(
         "store_web_clip_import" => (|| {
             let url: String = field(args, "url")?;
             let html = html_arg(args)?;
-            Ok(json!(store.import_web_html(&url, &html)?))
+            let source = store.import_web_html(&url, &html)?;
+            // S4: a clipped page joins the workspace's default collection, if it has one.
+            if let Some(collection) = super::workspace_settings::import_collection(store, None) {
+                store.set_membership(&collection, std::slice::from_ref(&source.id), true)?;
+            }
+            Ok(json!(store.source(&source.id)?))
         })(),
         "store_web_meta_apply" => (|| {
             let url: String = field(args, "url")?;

@@ -6,7 +6,7 @@ Queue from roadmap §2.7, in order.
 - [x] S10 A source opened from another source opens beside it
 - [x] S11 Shortcut settings: assigned first, then the rest
 - [x] S5 Wrapped titles and a hover preview in the item list
-- [ ] S4 Collection picker search; a default collection for imports
+- [x] S4 Collection picker search; a default collection for imports
 - [ ] L11 Inline details in a narrow library tab
 - [ ] V7 Copy and paste citations everywhere
 - [ ] V8 Edit or open a cited work from any citation

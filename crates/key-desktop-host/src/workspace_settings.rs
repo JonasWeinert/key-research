@@ -33,6 +33,9 @@ pub struct Own {
     /// Bulk indexing on battery (power.rs): "low" (the default), "battery" or "never".
     #[serde(default)]
     pub battery: Option<String>,
+    /// S4: the collection imports go into when they name none (files, URLs, clips, identifiers).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default_collection_id: Option<String>,
 }
 
 pub fn own(store: &Store) -> Own {
@@ -74,6 +77,15 @@ fn migrated(store: &Store, app: &Json) -> Result<Own, String> {
     Ok(own)
 }
 
+/// S4: where an import goes: the collection it names, else the workspace's default collection
+/// while that collection still exists, else none (the library only).
+pub fn import_collection(store: &Store, given: Option<String>) -> Option<String> {
+    given.or_else(|| {
+        let id = own(store).default_collection_id?;
+        store.collections().ok()?.iter().any(|c| c.id == id).then_some(id)
+    })
+}
+
 /// The override for citations in this workspace, if it has one.
 pub fn citation_override(store: &Store) -> (Option<String>, Option<String>) {
     let own = own(store);
@@ -96,6 +108,7 @@ fn resolved(store: &Store) -> Result<Json, String> {
             "findPdfOnAdd": own.find_pdf_on_add.unwrap_or(false),
             "addFromSource": own.add_from_source.clone().unwrap_or_else(|| "ask".into()),
             "battery": own.battery.clone().unwrap_or_else(|| "low".into()),
+            "defaultCollectionId": import_collection(store, None),
         },
     }))
 }
@@ -127,6 +140,13 @@ fn update(store: &Store, patch: &Json) -> Result<Own, String> {
                 }
                 own.add_from_source = Some(mode);
             }
+            "defaultCollectionId" => {
+                let id = text(Some(value));
+                if id.as_ref().is_some_and(|id| !store.collections().map(|all| all.iter().any(|c| &c.id == id)).unwrap_or(false)) {
+                    return Err("Choose a collection of this workspace".into());
+                }
+                own.default_collection_id = id;
+            }
             "battery" => {
                 let mode = text(Some(value));
                 if mode.as_ref().is_some_and(|m| !super::power::MODES.contains(&m.as_str())) {
@@ -143,7 +163,7 @@ fn update(store: &Store, patch: &Json) -> Result<Own, String> {
 
 pub fn dispatch(library: &Library, command: &str, args: &Json) -> Option<Result<Output, String>> {
     let result = match command {
-        // { patch?: { citationStyle?, citationLocale?, lookups?, findPdfOnAdd?, addFromSource? } }
+        // { patch?: { citationStyle?, citationLocale?, lookups?, findPdfOnAdd?, addFromSource?, defaultCollectionId? } }
         // -> { own, app, effective }. Null in a patch goes back to the app default.
         "store_workspace_settings" => (|| {
             if let Some(patch) = arg::<Option<Json>>(args, "patch")? {
@@ -190,5 +210,20 @@ mod tests {
         assert_eq!(own.lookups, None);
         assert!(update(&store, &json!({ "addFromSource": "elsewhere" })).is_err());
         assert!(update(&store, &json!({ "theme": "dark" })).is_err());
+    }
+
+    #[test]
+    fn imports_go_to_the_default_collection_while_it_exists() {
+        let (_dir, store) = store();
+        assert_eq!(import_collection(&store, None), None);
+        assert!(update(&store, &json!({ "defaultCollectionId": "missing" })).is_err());
+        let id = store.create_collection("Inbox reading", None, None).unwrap().id;
+        update(&store, &json!({ "defaultCollectionId": id })).unwrap();
+        assert_eq!(import_collection(&store, None).as_deref(), Some(id.as_str()));
+        // One the import names wins.
+        assert_eq!(import_collection(&store, Some("other".into())).as_deref(), Some("other"));
+        assert_eq!(resolved(&store).unwrap()["effective"]["defaultCollectionId"], json!(id));
+        update(&store, &json!({ "defaultCollectionId": null })).unwrap();
+        assert_eq!(import_collection(&store, None), None);
     }
 }

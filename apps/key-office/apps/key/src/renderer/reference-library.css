@@ -1191,6 +1191,12 @@
   color: var(--kx-accent);
   font-weight: 500;
 }
+button.kx-chip-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: default;
+}
 .kx-chip-input:focus {
   background: var(--kx-bg);
   box-shadow: 0 0 0 2px var(--kx-accent-soft);

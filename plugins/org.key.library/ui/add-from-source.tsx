@@ -12,6 +12,7 @@ import { useOverlayFrames } from "../../../apps/key-office/apps/key/src/renderer
 //     answers with the added source, or null when cancelled). `addFromSource` here does that
 //     itself when no chooser host is mounted, so view code may import and call it too.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { CollectionPicker, treeOrder } from "./collection-picker";
 import { createPortal } from "react-dom";
 import { useDismiss } from "@key-reader/ui/dismiss";
 import { liveAnchor, useAnchoredOverlay } from "@key/design-system/anchored";
@@ -63,6 +64,10 @@ interface Request {
   work: AddWork;
   collections: Collection[];
   selected: string[];
+  /** The collections of the source it was added from. */
+  origin: string[];
+  /** The workspace's default collection for imports (S4). */
+  default?: string;
   originTitle?: string;
   anchor?: DOMRect;
   /** Asked from a native view: its picture stands in while the chooser is open. */
@@ -99,13 +104,16 @@ export async function chooseCollections(invoke: Invoke, origin: AddOrigin, work:
     invoke<Collection[]>("store_collections", {}, workspaceId).catch(() => [] as Collection[]),
     origin.sourceId ? invoke<Source | null>("store_source", { id: origin.sourceId }, workspaceId).catch(() => null) : Promise.resolve(null),
   ]);
-  const defaults = (from?.collections ?? []).filter((id) => collections.some((c) => c.id === id));
+  const fromCollections = (from?.collections ?? []).filter((id) => collections.some((c) => c.id === id));
+  // S4: with no source to follow (the Inbox, a search), the workspace's default collection.
+  const fallback = settings?.defaultCollectionId && collections.some((c) => c.id === settings.defaultCollectionId) ? settings.defaultCollectionId : undefined;
+  const defaults = fromCollections.length ? fromCollections : fallback ? [fallback] : [];
   const mode: AddMode = settings?.addFromSource ?? "ask";
   let chosen = mode === "library" ? [] : defaults;
   if (mode === "ask" && host) {
     const ask = host;
     const choice = await new Promise<Choice | null>((resolve) =>
-      ask({ work, collections, selected: defaults, originTitle: from?.title, anchor: anchor?.getBoundingClientRect(), remote, resolve }),
+      ask({ work, collections, selected: defaults, origin: fromCollections, default: fallback, originTitle: from?.title, anchor: anchor?.getBoundingClientRect(), remote, resolve }),
     );
     if (!choice) return null;
     chosen = choice.collections;
@@ -176,26 +184,11 @@ export function AddFromSourceHost({ invoke }: { invoke: Invoke }) {
   );
 }
 
-/** Collections in tree order with their depth. */
-function treeOrder(collections: Collection[]) {
-  const out: { c: Collection; depth: number }[] = [];
-  const walk = (parent: string | null, depth: number) => {
-    for (const c of collections.filter((x) => (x.parentId ?? null) === parent).sort((a, b) => a.position - b.position)) {
-      out.push({ c, depth });
-      walk(c.id, depth + 1);
-    }
-  };
-  walk(null, 0);
-  return out;
-}
-
 function Chooser({ request, onDone }: { request: Request; onDone: (choice: Choice | null) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const [selected, setSelected] = useState(() => new Set(request.selected));
   const [dontAsk, setDontAsk] = useState(false);
-  const [filter, setFilter] = useState("");
   const rows = useMemo(() => treeOrder(request.collections), [request.collections]);
-  const shown = filter.trim() ? rows.filter((r) => r.c.name.toLowerCase().includes(filter.trim().toLowerCase())) : rows;
   useDismiss(true, { refs: [box], onDismiss: () => onDone(null), scroll: false });
   const frames = useOverlayFrames("add-from-source", !!request.remote);
   // Beside the button that asked, inside the window; centred near the top otherwise.
@@ -245,20 +238,14 @@ function Chooser({ request, onDone }: { request: Request; onDone: (choice: Choic
           <span title={title}>{title}</span>
           {request.work.byline && <small>{[request.work.byline, request.work.year].filter(Boolean).join(" · ")}</small>}
         </header>
-        {rows.length > 8 && (
-          <input className="kx-add-chooser-filter" placeholder="Find a collection" aria-label="Find a collection" value={filter} onChange={(e) => setFilter(e.target.value)} />
-        )}
-        <div className="kx-add-chooser-list" role="group" aria-label="Collections">
-          {rows.length === 0 && <p className="kx-add-chooser-empty">No collections yet. It goes into the library.</p>}
-          {shown.map(({ c, depth }) => (
-            <label key={c.id} style={{ paddingLeft: 8 + (filter ? 0 : depth) * 14 }} data-checked={selected.has(c.id)}>
-              <input type="checkbox" checked={selected.has(c.id)} onChange={() => toggle(c.id)} />
-              <Icon name="collection" size={12} />
-              <span>{c.name}</span>
-              {request.selected.includes(c.id) && <small title={request.originTitle ? `Where “${request.originTitle}” is` : undefined}>Same as source</small>}
-            </label>
-          ))}
-        </div>
+        <CollectionPicker
+          multiple
+          collections={request.collections}
+          selected={selected}
+          onToggle={toggle}
+          empty="No collections yet. It goes into the library."
+          mark={(c) => (request.default === c.id ? <small>Default for imports</small> : request.origin.includes(c.id) ? <small title={request.originTitle ? `Where “${request.originTitle}” is` : undefined}>Same as source</small> : null)}
+        />
         <p className="kx-add-chooser-hint">{selected.size ? `Into ${selected.size === 1 ? "1 collection" : `${selected.size} collections`}` : "Into the library, in no collection"}</p>
         <footer>
           <label className="kx-add-chooser-dontask" title="Then sources added like this go to the same collections as the source they came from. Workspace Settings › General turns asking back on.">

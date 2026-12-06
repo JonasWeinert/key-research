@@ -215,7 +215,8 @@ impl Library {
             "store_status" => self.status().and_then(json_output),
             "store_import_files" => (|| {
                 let paths: Vec<PathBuf> = arg(args, "paths")?;
-                let collection: Option<String> = arg(args, "collectionId")?;
+                // S4: none named → the workspace's default collection (Workspace Settings › General).
+                let collection = super::workspace_settings::import_collection(&self.store, arg(args, "collectionId")?);
                 // `mirrorFolders`: a folder among the paths becomes collections, one per folder.
                 let mirror: bool = arg::<Option<bool>>(args, "mirrorFolders")?.unwrap_or(false);
                 let mut created = Vec::new();

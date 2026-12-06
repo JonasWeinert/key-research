@@ -1,4 +1,6 @@
 import { annotationPage, type Annotation } from "../../org.key.annotations/ui/annotation";
+import { CollectionPicker } from "./collection-picker";
+import { Popover } from "../../../apps/key-office/apps/key/src/renderer/shell-kit";
 import { shellUi } from "../../../apps/key-office/apps/key/src/renderer/actions-shell";
 import { sourceKindIcon, sourceTypeIcon } from "./type-icons";
 import { libraryAction, patchSource } from "../../../apps/key-office/apps/key/src/renderer/actions-library";
@@ -127,6 +129,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
   const libraryFilter = useContext(FilterLinks);
   const filterBy = libraryFilter ?? ((filter: Parameters<typeof showInLibrary>[1]) => showInLibrary(workspaceId, filter));
   const [collections, setCollections] = useState<Collection[]>([]);
+  const [addTo, setAddTo] = useState<HTMLElement | null>(null);
   const [tagSuggestions, setTagSuggestions] = useState<Facet[]>([]);
   const [moreFields, setMoreFields] = useState(false);
   // Filled cells' marks, while org.key.fill is on.
@@ -603,27 +606,28 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
                   </button>
                 </span>
               ))}
-              <select
-                className="kx-chip-add"
-                aria-label="Add to collection"
-                value=""
-                onChange={(e) =>
-                  e.target.value &&
-                  void libraryAction("library.collection.setMembership", { collectionId: e.target.value, ids: [sourceId], present: true, workspaceId }).then(() => {
-                    void loadSource();
-                    libraryChanged();
-                  })
-                }
-              >
-                <option value="">+ Add to…</option>
-                {collections
-                  .filter((c) => !source.collections.includes(c.id))
-                  .map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-              </select>
+              {/* S4: a searchable collection picker in place of a long menu. */}
+              <button className="kx-chip-add" aria-label="Add to collection" aria-haspopup="dialog" aria-expanded={!!addTo} onClick={(e) => setAddTo(addTo ? null : e.currentTarget)}>
+                <Icon name="plus" size={10} /> Add to…
+              </button>
+              {addTo && (
+                <Popover anchor={addTo} label="Add to collection" onClose={() => setAddTo(null)} width={260}>
+                  <CollectionPicker
+                    autoFocus
+                    collections={collections}
+                    selected={[]}
+                    exclude={source.collections}
+                    empty="No other collections."
+                    onToggle={(id) => {
+                      setAddTo(null);
+                      void libraryAction("library.collection.setMembership", { collectionId: id, ids: [sourceId], present: true, workspaceId }).then(() => {
+                        void loadSource();
+                        libraryChanged();
+                      });
+                    }}
+                  />
+                </Popover>
+              )}
             </div>
           </div>
           <FillCellsProvider invoke={invoke} workspaceId={workspaceId} version={source}>

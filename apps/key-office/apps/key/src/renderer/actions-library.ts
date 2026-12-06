@@ -60,7 +60,7 @@ export interface LibraryActionContract {
   "fill.property.recipe.get": [{ name: string }, Record<string, unknown> | null];
   "fill.property.recipe.save": [{ name: string; config: unknown }, null];
   "workspace.settings.get": [Empty, WorkspaceSettingsState];
-  "workspace.settings.update": [{ patch: Partial<Record<"citationStyle" | "citationLocale" | "lookups" | "findPdfOnAdd" | "addFromSource" | "battery", unknown>> }, WorkspaceSettingsState];
+  "workspace.settings.update": [{ patch: Partial<Record<"citationStyle" | "citationLocale" | "lookups" | "findPdfOnAdd" | "addFromSource" | "battery" | "defaultCollectionId", unknown>> }, WorkspaceSettingsState];
   "search.analysis.options": [{ layoutModel?: boolean | null; reanalyzeOutdated?: boolean | null }, { layoutModel: boolean; outdated: number }];
   "search.analysis.get": [Id, AnalysisReport & { layoutModelState: string; citations: { seq: number; page: number; start: number; end: number; rect: number[]; text: string; numbers: number[] }[] }];
   "search.analysis.markdown": [Id, string | null];

@@ -606,6 +606,10 @@ impl WebSearch {
 /// The library calls web search makes: its own search, one source, and creating one.
 pub trait Library {
     fn find(&self, text: &str) -> Vec<library::Stored>;
+    /// S4: the workspace's default collection for imports (none where there is none).
+    fn default_collection(&self) -> Option<String> {
+        None
+    }
     fn source(&self, id: &str) -> Result<Json, String>;
     fn create(&self, input: Json) -> Result<Json, String>;
     /// The store's identifier matcher (`store_match_identifiers`): hits for these queries.
@@ -766,7 +770,7 @@ pub fn dispatch(web: &WebSearch, library: &dyn Library, command: &str, args: &Js
         // Add by identifier: DOIs, ISBNs, PMIDs, PMCIDs and arXiv ids, many at once (identifiers.rs).
         "web_add_identifiers" => (|| {
             let text: String = arg(args, "text")?;
-            let collection: Option<String> = arg(args, "collectionId")?;
+            let collection = arg::<Option<String>>(args, "collectionId")?.or_else(|| library.default_collection());
             let find_pdf = arg::<Option<bool>>(args, "findPdf")?.unwrap_or(false);
             json_output(identifiers::add_all(web, library, &text, collection.as_deref(), find_pdf))
         })(),
@@ -800,6 +804,9 @@ impl StoreLibrary<'_> {
 }
 
 impl Library for StoreLibrary<'_> {
+    fn default_collection(&self) -> Option<String> {
+        super::workspace_settings::import_collection(&self.library.store, None)
+    }
     fn find(&self, text: &str) -> Vec<library::Stored> {
         self.call("store_sources", json!({ "text": text, "limit": 8, "scope": "all", "sort": "added", "descending": true }))
             .ok()
