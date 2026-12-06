@@ -1237,6 +1237,10 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   background: var(--kx-fill);
   color: var(--kx-text);
 }
+.key-chrome-layout-controls button[aria-pressed="true"] {
+  background: var(--kx-fill);
+  color: var(--kx-text);
+}
 .key-chrome-layout-controls button:disabled {
   opacity: 0.3;
 }

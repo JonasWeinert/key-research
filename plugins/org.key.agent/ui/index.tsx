@@ -11,7 +11,7 @@ import { contributeStatusItem } from "../../../apps/key-office/apps/key/src/rend
 import { contributeView } from "../../../apps/key-office/apps/key/src/renderer/contributions/views";
 import { contributeSettingsSection } from "../../../apps/key-office/apps/key/src/renderer/settings-catalog";
 import { AgentSidebar, AgentTab, AgentWindowPage, openThreadTab } from "./AgentSurfaces";
-import { AgentAskField, AgentAskStrip, AgentOverlays, agentShown, BOTTOM_PANEL, INSPECTOR_PANEL, toggleAgent, useAgentStatus } from "./AgentPlacements";
+import { AgentAskField, AgentAskStrip, AgentButton, AgentOverlays, agentShown, BOTTOM_PANEL, INSPECTOR_PANEL, toggleAgent, useAgentStatus } from "./AgentPlacements";
 import { AgentSettings } from "./AgentSettings";
 import { agentContext } from "./agent-context";
 import { agentApi } from "./useAgent";
@@ -54,6 +54,7 @@ contributeView<{ key?: string }>(OWNER, { id: "agent", title: "Agent", icon: "sp
 // B: the ask field in the title band, and its answers in a strip under it that pushes the
 // content down. C: the floating card, over the window.
 contributeHost(OWNER, { id: "agent-ask", slot: "app.title", order: 40, when: "workspace.open" }, { render: () => <AgentAskField /> });
+contributeHost(OWNER, { id: "agent-button", slot: "app.title", order: 41, when: "workspace.open" }, { render: () => <AgentButton /> });
 contributeHost(OWNER, { id: "agent-ask-answers", slot: "content.top", order: 40, when: "workspace.open" }, { render: () => <AgentAskStrip /> });
 contributeHost(OWNER, { id: "agent-overlays", slot: "app.end", order: 40, when: "workspace.open" }, { render: () => <AgentOverlays /> });
 

@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { KIND_LABEL } from "./Approval";
 import { relativeTime } from "./model";
+import { ruleWords } from "./labels";
 import { agentApi, type PermissionKind, type PermissionLevel, type PermissionPreset, type PermissionView } from "./useAgent";
 import "./agent-perms.css";
 
@@ -72,7 +73,7 @@ export function PermissionSettings({ workspaceId }: { workspaceId: string }) {
             {grants.map((g) => (
               <li key={g.id}>
                 <span>
-                  <span>{g.label}</span>
+                  <span>{ruleWords(g.label)}</span>
                   <small>{g.scope === "workspace" ? (g.workspaceId === workspaceId ? "This workspace" : "Another workspace") : `Thread: ${g.threadTitle ?? "untitled"}`} · granted {ago(g.grantedAt)} · last used {ago(g.lastUsedAt)}</small>
                 </span>
                 <button type="button" className="kx-agent-button is-small" onClick={() => revoke(g.id)}>Revoke</button>
@@ -88,7 +89,7 @@ export function PermissionSettings({ workspaceId }: { workspaceId: string }) {
             {view.decisions.slice(0, 25).map((d, i) => (
               <li key={`${d.at}:${i}`}>
                 <span>
-                  <span className={d.decision === "deny" ? "is-deny" : undefined}>{DECISION[d.decision] ?? d.decision}: {d.title}</span>
+                  <span className={d.decision === "deny" ? "is-deny" : undefined}>{DECISION[d.decision] ?? d.decision}: {ruleWords(d.title)}</span>
                   <small>{VIA[d.via] ?? d.via} · {d.threadTitle ?? "a thread"} · {ago(d.at)}</small>
                 </span>
               </li>

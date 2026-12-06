@@ -76,12 +76,12 @@ export function Thread({ agent, context, search, onSetup, commands, compact, aro
     },
   }), [c, agent.retry, agent.canRewind]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setEditing(null); }, [agent.selected]);
-  // What the agent is allowed for this thread, and the edit in progress, as removable chips.
+  // What the agent sees, and the edit in progress, as removable chips.
   const chips = useMemo<ContextChip[]>(() => [
     ...(editing !== null ? [{ id: "editing", icon: "pen" as const, label: "Editing a message", title: "Sending replaces this message and everything after it, for the agent too", removeLabel: "Cancel editing", onRemove: () => setEditing(null) }] : []),
-    ...c.rules.map((rule) => ({ id: `rule:${rule.rule}`, icon: "unlock" as const, label: `Allowed: ${rule.label}`, title: "Allowed for this thread. Remove to have the agent ask again.", removeLabel: `Ask again: ${rule.label}`, onRemove: () => void agent.revokeRule(rule.rule) })),
+    // Only context: what the thread may do is the header's "N allowed" (permissions.html §2).
     ...(context ?? []),
-  ], [editing, c.rules, context, agent]);
+  ], [editing, context]);
   const waiting = pendingApprovals(c).length > 0;
   // ACP agents need a command, so they alone do not count as an installed agent.
   const installed = agent.providers?.some((p) => p.available && p.id !== "acp");

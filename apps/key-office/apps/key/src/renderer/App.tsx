@@ -914,6 +914,17 @@ export default function App() {
               >
                 <Icon name="split" />
               </button>
+              {/* The inspector (Info, and the agent's tab): the window's right edge. */}
+              {last && (
+                <button
+                  title={inspectorOpen ? "Hide inspector (⇧⌘I)" : "Show inspector (⇧⌘I)"}
+                  aria-label={inspectorOpen ? "Hide inspector" : "Show inspector"}
+                  aria-pressed={inspectorOpen}
+                  onClick={() => setInspectorOpen((o) => !o)}
+                >
+                  <Icon name="panelRight" />
+                </button>
+              )}
               {last && L.sidebar === "right" && collapsed && sidebarToggle}
             </div>
           );

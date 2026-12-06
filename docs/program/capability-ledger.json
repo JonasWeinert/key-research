@@ -1868,6 +1868,7 @@
       "hosts:app.start tag-manager": "org.key.library",
       "hosts:app.start tracked-file": "org.key.library",
       "hosts:app.title agent-ask": "org.key.agent",
+      "hosts:app.title agent-button": "org.key.agent",
       "hosts:content.top agent-ask-answers": "org.key.agent",
       "hosts:content.tray find-pdf-progress": "org.key.pdf",
       "hosts:pane.dock reader-panel": "org.key.pdf",

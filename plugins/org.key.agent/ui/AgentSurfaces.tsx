@@ -164,7 +164,7 @@ export function AgentSidebar({ api, context, onClose, surface = "inspector" }: {
   const openTab = useCallback(() => void openThreadTab(context.workspaceId, agent.selected, agent.title).catch(() => api.openWindow(context.workspaceId, agent.selected)), [api, context.workspaceId, agent.selected, agent.title]);
   return (
     <div className="kx-agent-dock" data-surface={surface}>
-      <AgentPanel agent={agent} context={chips} search={search} onClose={onClose} onOpenWindow={openTab} />
+      <AgentPanel agent={agent} context={chips} search={search} onClose={surface === "inspector" ? undefined : onClose} onOpenWindow={openTab} />
     </div>
   );
 }

@@ -325,8 +325,10 @@ describe("provider lists, edit and resend, revert, thread rules", () => {
     await click(byLabel(host, "Revert file"));
     await click(button(host, "Revert file?"));
     expect(api.revertFile).toHaveBeenCalledWith("t1", "s-1");
-    // The thread's rule is a chip; removing it has the agent ask again.
-    await click(byLabel(host, "Ask again: File edits"));
+    // The thread's rule is in the header's "N allowed"; revoking it has the agent ask again.
+    expect(byLabel(host, "Ask again: File edits")).toBeFalsy();
+    await click(byLabel(host, "1 allowed without asking"));
+    await click(button(document.body as HTMLElement, "Revoke"));
     expect(api.revokeRule).toHaveBeenCalledWith("t1", "fileChange");
   });
 });

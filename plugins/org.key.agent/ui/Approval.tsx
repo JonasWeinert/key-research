@@ -15,6 +15,7 @@ import { AgentIcon } from "./AgentIcon";
 import { DiffBody } from "./Panes";
 import { Popover } from "./Popover";
 import { pendingApprovals, relativeTime, type ApprovalItem, type Diff } from "./model";
+import { ruleWords } from "./labels";
 import type { AgentDecision, AgentState, PermissionKind } from "./useAgent";
 import "./agent-perms.css";
 
@@ -45,7 +46,8 @@ export function question(item: ApprovalItem): { ask: string; target: string | nu
     return { ask: "Run this command?", target: item.title, mono: true, thread: program ? `Allow ${program} commands in this thread` : null };
   }
   if (item.action) return { ask: `${item.title}?`, target: null, mono: false, thread: item.destructive ? null : `Allow “${item.title}” in this thread` };
-  return { ask: item.title.endsWith("?") ? item.title : `Allow ${item.title}?`, target: null, mono: false, thread: `Allow ${item.title} in this thread` };
+  const words = ruleWords(item.title);
+  return { ask: words.endsWith("?") ? words : `${words}?`, target: words === item.title ? null : item.title, mono: words !== item.title, thread: `Allow “${words}” in this thread` };
 }
 
 /** The primary button: the action itself, with the number of items it will touch. */
@@ -311,19 +313,19 @@ export function AllowedButton({ agent }: { agent: AgentState }) {
             <ul>
               {threadGrants.map((g) => (
                 <li key={g.id}>
-                  <span className="kx-agent-allowed-text"><span>{g.label}</span><span className="kx-agent-allowed-meta">You · this thread · {when(g.grantedAt)}{g.uses ? ` · used ${g.uses}×` : ""}</span></span>
+                  <span className="kx-agent-allowed-text"><span>{ruleWords(g.label)}</span><span className="kx-agent-allowed-meta">You · this thread · {when(g.grantedAt)}{g.uses ? ` · used ${g.uses}×` : ""}</span></span>
                   <button type="button" className="kx-agent-link" onClick={() => void agent.revokeGrant(g.id)}>Revoke</button>
                 </li>
               ))}
               {extraRules.map((r) => (
                 <li key={r.rule}>
-                  <span className="kx-agent-allowed-text"><span>{r.label}</span><span className="kx-agent-allowed-meta">You · this thread</span></span>
+                  <span className="kx-agent-allowed-text"><span>{ruleWords(r.label)}</span><span className="kx-agent-allowed-meta">You · this thread</span></span>
                   <button type="button" className="kx-agent-link" onClick={() => void agent.revokeRule(r.rule)}>Revoke</button>
                 </li>
               ))}
               {workspaceGrants.map((g) => (
                 <li key={g.id}>
-                  <span className="kx-agent-allowed-text"><span>{g.label}</span><span className="kx-agent-allowed-meta">You · Workspace · {when(g.grantedAt)}</span></span>
+                  <span className="kx-agent-allowed-text"><span>{ruleWords(g.label)}</span><span className="kx-agent-allowed-meta">You · Workspace · {when(g.grantedAt)}</span></span>
                   <button type="button" className="kx-agent-link" onClick={() => void agent.revokeGrant(g.id)}>Revoke</button>
                 </li>
               ))}

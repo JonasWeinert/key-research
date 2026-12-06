@@ -5,7 +5,7 @@ import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffec
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { AgentIcon } from "./AgentIcon";
-import { describe, groupable } from "./labels";
+import { describe, groupable, ruleWords } from "./labels";
 import { CopyButton, LinkContext, Markdown, type LinkOpener } from "./markdown";
 import { duration, type ApprovalItem, type AssistantItem, type Conversation as Model, type Item, type NoticeItem, type ReasoningItem, type ToolItem, type UserItem } from "./model";
 import { LiveStrip, ToolGroup, ToolRow, Trace } from "./ToolRows";
@@ -64,8 +64,9 @@ export function toTraceBlocks(items: Item[], running = false): Block[] {
       switch (item.kind) {
         case "user": blocks.push({ key: `u:${item.id}`, kind: "user", item, first: !blocks.length, last: index === lastUser }); break;
         case "assistant": if (item.text) blocks.push({ key: `a:${item.id}`, kind: "assistant", item, last: index === lastAssistant }); break;
-        case "approval": blocks.push({ key: `d:${item.id}`, kind: "decision", item }); break;
-        case "rule": blocks.push({ key: `l:${item.id}`, kind: "rule", label: item.label }); break;
+        // What was allowed lives in the header's "N allowed" and on each step of the trace;
+        // only a refusal stays in the thread as a line.
+        case "approval": if (item.state !== "allow") blocks.push({ key: `d:${item.id}`, kind: "decision", item }); break;
         case "notice": blocks.push({ key: `n:${item.id}`, kind: "notice", item, last: index === lastNotice }); break;
       }
     }
@@ -233,7 +234,7 @@ function Decision({ item }: { item: ApprovalItem }) {
     <div className="kx-agent-line">
       <Icon name={item.state === "allow" ? "check" : "close"} size={12} />
       <span>{item.auto ? "Allowed by this thread’s rule" : item.state === "allow" ? "You allowed" : "You declined"}</span>
-      <span className="kx-agent-line-target" title={item.title}>{item.title}</span>
+      <span className="kx-agent-line-target" title={item.title}>{ruleWords(item.title)}</span>
     </div>
   );
 }
@@ -257,7 +258,7 @@ const BlockView = memo(function BlockView({ block, actions }: { block: Block; ac
     case "tool": return <ToolRow item={block.item} />;
     case "group": return <ToolGroup items={block.items} />;
     case "decision": return <Decision item={block.item} />;
-    case "rule": return <div className="kx-agent-line"><Icon name="check" size={12} /><span>Allowed for this thread:</span><span className="kx-agent-line-target">{block.label}</span></div>;
+    case "rule": return <div className="kx-agent-line"><Icon name="check" size={12} /><span>Allowed for this thread:</span><span className="kx-agent-line-target">{ruleWords(block.label)}</span></div>;
     case "notice": return <Notice item={block.item} last={block.last} actions={actions} />;
     case "trace": return <Trace items={block.items} reasoning={block.reasoning} running={block.running} />;
     case "result": return <ResultCard items={block.items} />;

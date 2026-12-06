@@ -323,3 +323,17 @@ export function useAgentStatus(cx: StatusContext): ContributedStatus | undefined
     onClick: () => showAgent(cx.workspaceId),
   };
 }
+
+/** The sparkle in the title band: shows and hides the agent where it opens (⌘J). The ask bar
+ *  has its own field there, so it shows none. */
+export function AgentButton() {
+  usePrefs();
+  const shown = useAgentShown();
+  if (placementChoice() === "ask" || !agentApi()) return null;
+  return (
+    <button type="button" className="kx-agent-titlebutton" aria-pressed={shown} aria-label={shown ? "Hide agent" : "Show agent"}
+      title={shown ? "Hide agent (⌘J)" : "Show agent (⌘J)"} onClick={() => toggleAgent(windowPanelContext()?.workspaceId)}>
+      <Icon name="sparkle" />
+    </button>
+  );
+}
