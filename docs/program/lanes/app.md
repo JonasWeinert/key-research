@@ -22,8 +22,8 @@ Queue from roadmap §2.7, in order.
   - BLOCKED: needs OK — vitest-axe on the specimen pages adds dev dependencies (`vitest-axe`, `axe-core` 4.14, MPL-2.0) and a lockfile change; the accessible-name check covers the named-control part without them
 - [ ] S12 Sidebar and bottom bar layout, quick actions
 - [ ] S7 Tab groups, bookmarks, sets
-- [ ] S8 Search across all workspaces
-- [ ] L4 History (UI)
+- [ ] S8 Search across all workspaces — moved to office-media
+- [ ] L4 History (UI) — moved to office-media
 - [ ] R8 All highlights (UI)
 - [ ] R9 · I1 Promote to idea; Ideas
 - [ ] L3 Reading progress and lists — moved to office-media
