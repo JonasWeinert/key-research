@@ -169,6 +169,7 @@ contextBridge.exposeInMainWorld("key", {
       ![
         "keyboard-settings-changed",
         "reader-settings-changed",
+        "search-open",
         "plugin-state-changed",
         "tabs-changed",
         "global-overlay-frames",

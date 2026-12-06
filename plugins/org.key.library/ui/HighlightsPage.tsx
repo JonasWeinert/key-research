@@ -11,6 +11,7 @@ import { itemAttrs, selectItems } from "../../../apps/key-office/apps/key/src/re
 import { bridge, type Invoke, type Source, type SourcePage } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 import type { DraggedItem } from "../../../apps/key-office/apps/key/src/renderer/item-link";
 import { currentTheme, highlightColor } from "../../../apps/key-office/apps/key/src/renderer/content-colors";
+import { changePalette, colorRgb, loadPalette, paletteEntry, paletteLabel, recolor, usePalette } from "../../org.key.annotations/ui/palette";
 import "./highlights-page.css";
 import { EmptyState as Guide } from "../../../apps/key-office/apps/key/src/renderer/explain";
 
@@ -22,28 +23,37 @@ interface Row extends Highlight {
 
 const COLOR_NAMES: Record<string, string> = { yellow: "Yellow", orange: "Orange", green: "Green", blue: "Blue", pink: "Pink", red: "Red", purple: "Purple" };
 
-/** What each colour means in this workspace, as the user named them. */
+/**
+ * What each colour means in this workspace: its palette entry's meaning (R4). Names given here
+ * before the palette (kept on this Mac) are moved into it once.
+ */
 export function useColorLabels(workspaceId: string) {
+  const { entries } = usePalette(workspaceId);
   const key = `key.highlight.labels.${workspaceId}`;
-  const read = () => {
+  useEffect(() => {
+    let legacy: Record<string, string> = {};
     try {
-      return JSON.parse(localStorage.getItem(key) || "{}") as Record<string, string>;
+      legacy = JSON.parse(localStorage.getItem(key) || "{}") as Record<string, string>;
     } catch {
-      return {};
+      return;
     }
-  };
-  const [labels, setLabels] = useState<Record<string, string>>(read);
+    if (!Object.keys(legacy).length) return;
+    void loadPalette(workspaceId)
+      .then(() => {
+        const moves = Object.entries(legacy)
+          .map(([color, label]) => ({ entry: paletteEntry(color), label: label.trim() }))
+          .filter((m) => m.entry && m.label && !m.entry.meaning);
+        return moves.length ? changePalette(workspaceId, { set: moves.map((m) => ({ id: m.entry!.id, meaning: m.label })) }) : undefined;
+      })
+      .then(() => localStorage.removeItem(key))
+      .catch(() => undefined);
+  }, [key, workspaceId]);
+  const labels: Record<string, string> = Object.fromEntries(entries.filter((e) => e.meaning).map((e) => [e.id, e.meaning!]));
   const rename = (color: string, label: string) => {
-    const next = { ...read(), [color]: label.trim() };
-    if (!label.trim()) delete next[color];
-    try {
-      localStorage.setItem(key, JSON.stringify(next));
-    } catch {
-      /* kept for this session only */
-    }
-    setLabels(next);
+    const id = paletteEntry(color)?.id;
+    if (id && label.trim() !== (paletteEntry(color)?.meaning ?? "")) void changePalette(workspaceId, { set: [{ id, meaning: label.trim() }] }).catch(() => undefined);
   };
-  return { labels, rename };
+  return { labels: { ...labels, ...(labels.orange ? { yellow: labels.orange } : {}) } as Record<string, string>, rename };
 }
 
 async function loadAll(invoke: Invoke, workspaceId: string): Promise<Row[]> {
@@ -58,7 +68,7 @@ async function loadAll(invoke: Invoke, workspaceId: string): Promise<Row[]> {
     const batch = await Promise.all(
       sources.slice(i, i + 8).map((source) =>
         (libraryAction("annotation.highlight.list", { workspaceId, hash: source.id }) as Promise<(Highlight & { createdAt?: string; updatedAt?: string })[]>)
-          .then((list) => list.filter((h) => h.text || h.comment).map((h): Row => ({ ...h, source, page: highlightPage(h), at: Date.parse(h.updatedAt ?? h.createdAt ?? "") || source.updatedAt })))
+          .then((list) => list.filter((h) => (h.text || h.comment) && (h as { kind?: string }).kind !== "bookmark").map((h): Row => ({ ...h, source, page: highlightPage(h), at: Date.parse(h.updatedAt ?? h.createdAt ?? "") || source.updatedAt })))
           .catch(() => []),
       ),
     );
@@ -120,7 +130,18 @@ export default function HighlightsPage({ invoke, workspaceId }: { invoke: Invoke
           .values(),
       ]
     : [shown];
-  const label = (color: string) => labels[color] || COLOR_NAMES[color] || color;
+  const label = (color: string) => labels[color] || paletteEntry(color)?.name || COLOR_NAMES[color] || color;
+  const { entries: palette } = usePalette(workspaceId);
+  const [recolouring, setRecolouring] = useState(false);
+  const recolourTo = async (to: string) => {
+    setRecolouring(true);
+    try {
+      await recolor(workspaceId, to, { ids: chosen.map((r) => r.id) });
+      setRows(await loadAll(invoke, workspaceId));
+    } finally {
+      setRecolouring(false);
+    }
+  };
   return (
     <section className="kx-highlights">
       <header className="kx-highlights-head">
@@ -158,6 +179,23 @@ export default function HighlightsPage({ invoke, workspaceId }: { invoke: Invoke
             </button>
           )}
         </div>
+        {chosen.length > 0 && (
+          <div className="kx-highlights-recolor" role="group" aria-label="Recolour the selected highlights">
+            <span>Recolour {chosen.length === 1 ? "1 highlight" : `${chosen.length} highlights`}</span>
+            {palette.map((entry) => (
+              <button
+                key={entry.id}
+                type="button"
+                className="kx-highlights-recolor-swatch"
+                style={{ "--kx-hl-chip": `rgb(${colorRgb(entry.id)})` } as CSSProperties}
+                aria-label={`Recolour to ${paletteLabel(entry)}`}
+                title={paletteLabel(entry)}
+                disabled={recolouring}
+                onClick={() => void recolourTo(entry.id)}
+              />
+            ))}
+          </div>
+        )}
       </header>
       {rows && !rows.length && <Guide help="empty.highlights" icon="highlight" />}
       <div className="kx-highlights-list" role="listbox" aria-multiselectable tabIndex={0}>

@@ -18,7 +18,7 @@ function fixture() {
     openContent: vi.fn(), openSource: vi.fn(), setTitle: vi.fn(), sidebarWidth: vi.fn(), inspectorWidth: vi.fn(), overlay: vi.fn(), focusWindow: vi.fn(),
     show: record("show"), switchWorkspace: record("switchWorkspace", Promise.resolve()), quickCapture: record("quickCapture"), tabSwitcher: record("tabSwitcher", Promise.resolve()),
     openHome: record("openHome"), openRecordFile: record("openRecordFile", Promise.resolve()), takeNoteAppends: record("takeNoteAppends", [{ text: "Quote", page: 2 }]),
-    paneState: record("paneState"), paneSaved: record("paneSaved", Promise.resolve()), searchPreview: record("searchPreview", Promise.resolve()), readerFocus: record("readerFocus"), runCommand: record("runCommand"),
+    paneState: record("paneState"), paneSaved: record("paneSaved", Promise.resolve()), searchPreview: record("searchPreview", Promise.resolve()), openSearch: record("openSearch"), readerFocus: record("readerFocus"), runCommand: record("runCommand"),
   };
   return { events, snapshot, actions: new UiActions({ windows: () => [host], renderer: vi.fn() }) };
 }
@@ -44,6 +44,7 @@ describe("shell verb UI actions", () => {
     const hit = { id: "p1", documentHash: "h", page: 0, workspaceId: "w" };
     await actions.run("ui.search.preview", { windowId: 3, sourceViewId: "note", hit, results: [hit], query: "sleep" });
     await actions.run("ui.reader.focus", { windowId: 3, workspaceId: "w", documentHash: "h", page: 3, annotationId: "", text: "q" });
+    await actions.run("ui.search.open", { windowId: 3, text: "working memory" });
     await actions.run("ui.command.run", { windowId: 3, viewId: "pdf", commandId: "reader.find" });
     expect(events).toEqual([
       ["show", "note"], ["switchWorkspace", "other", false], ["switchWorkspace", "other", true], ["quickCapture"],
@@ -51,7 +52,7 @@ describe("shell verb UI actions", () => {
       ["openHome"], ["openRecordFile", "w", "r"], ["openRecordFile", undefined, "r"], ["takeNoteAppends", "s"],
       ["paneState", { viewId: "note", dirty: true, title: "Draft", recordId: "" }], ["paneState", { viewId: "doc", docId: 4, dirty: false }],
       ["paneSaved", "note", "r"], ["searchPreview", { sourceViewId: "note", hit, results: [hit], query: "sleep" }],
-      ["readerFocus", { workspaceId: "w", documentHash: "h", page: 3, annotationId: "", text: "q" }], ["runCommand", "pdf", "reader.find"],
+      ["readerFocus", { workspaceId: "w", documentHash: "h", page: 3, annotationId: "", text: "q" }], ["openSearch", "working memory"], ["runCommand", "pdf", "reader.find"],
     ]);
   });
   it("keeps keyboard focus where it is on show, unlike ui.pane.focus, and refuses other windows' views", async () => {

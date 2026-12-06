@@ -11,8 +11,8 @@ export interface SearchPopupProps {
   workspaceId: string;
   label: string;
   placeholder: string;
-  /** Kinds and filters it starts with. */
-  start: Omit<FindState, "text">;
+  /** Kinds and filters it starts with, and text already typed (a selection looked up). */
+  start: Omit<FindState, "text"> & { text?: string };
   commands?: Command[];
   /** Commands lead (⌘K); otherwise they show only when they match. */
   commandsFirst?: boolean;

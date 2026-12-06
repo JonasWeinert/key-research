@@ -44,6 +44,10 @@ export const shellUi = {
   show: (viewId: string) => run("ui.pane.show", { viewId }),
   switchWorkspace: (workspaceId: string, newWindow: boolean) => run("ui.workspace.switch", { workspaceId, newWindow }),
   quickCapture: () => run("ui.capture.open", {}),
+  /** Search Everything, with `text` typed in (a selection looked up). */
+  openSearch: (text?: string) => run("ui.search.open", text ? { text } : {}),
+  /** Runs a macOS Services menu service on text (Look Up in Dictionary); the text it gave back. */
+  systemService: async (service: string, text: string) => (await run<"os.services.invoke", { text: string | null }>("os.services.invoke", { service, text })).text,
   tabSwitcher: (op: UiActionParams["ui.tabSwitcher"]["op"], args: { tabId?: string; index?: number } = {}) => run("ui.tabSwitcher", { op, ...defined(args) }),
   openHome: () => run("ui.home.open", {}),
   openRecordFile: (workspaceId: string | undefined, recordId: string) => run("ui.record.openFile", { ...(workspaceId ? { workspaceId } : {}), recordId }),

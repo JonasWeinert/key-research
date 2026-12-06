@@ -7,7 +7,7 @@
 import type { MenuId, MenuItem } from "@key/plugin-api";
 import type { IconName } from "../icons";
 import type { Invoke } from "../library-api";
-import { ContributionPoint, type Contributed, type PluginId } from "./registry";
+import { ContributionPoint, useContributionPoint, type Contributed, type PluginId } from "./registry";
 import { nativeShortcutLabel, shortcutLabel } from "./shortcuts";
 import type { WhenContext } from "./when";
 
@@ -113,3 +113,40 @@ export function runEntry<C>(entry: Contributed<MenuItem, AnyBinding>, cx: C) {
   return (entry.native as unknown as MenuBinding<C>).run(cx);
 }
 export const entryBinding = <C>(entry: Contributed<MenuItem, AnyBinding>) => entry.native as unknown as MenuBinding<C>;
+
+/** Where a text selection was made: the `text/selection` menu is drawn by each of them. */
+export type TextSurface = "pdf" | "reading" | "web" | "note" | "document" | "database" | "media";
+
+/** The context of the `text/selection` menu: the selected text and where it is. `anchor` is the
+ *  surface's own (a PDF's page rects, a quote, a cell), passed through to the action. */
+export interface TextSelectionContext {
+  text: string;
+  surface: TextSurface;
+  workspaceId?: string;
+  sourceId?: string;
+  /** 0-based, for paged surfaces. */
+  page?: number;
+  anchor?: unknown;
+}
+
+/** The when-keys a `text/selection` entry's condition sees. */
+export const textSelectionWhenContext = (cx: TextSelectionContext): WhenContext => ({
+  "selection.text": cx.text.trim().length > 0,
+  "selection.length": cx.text.length,
+  "text.surface": cx.surface,
+  "workspace.open": !!cx.workspaceId,
+  "source.open": !!cx.sourceId,
+});
+
+/** The rows of the `text/selection` menu for this selection (none without one). */
+export function textSelectionRows(cx: TextSelectionContext | null): MenuEntry[] {
+  if (!cx || !cx.text.trim()) return [];
+  return menuRows(contributedMenu("text/selection", textSelectionWhenContext(cx)), cx);
+}
+
+/** The shared hook every reader's and editor's selection menu draws: the rows for the current
+ *  selection, kept current as features contribute or withdraw entries. */
+export function useTextSelectionMenu(cx: TextSelectionContext | null): MenuEntry[] {
+  useContributionPoint(menus);
+  return textSelectionRows(cx);
+}

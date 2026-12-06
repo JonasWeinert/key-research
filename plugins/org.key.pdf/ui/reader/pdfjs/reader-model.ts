@@ -9,25 +9,15 @@ import type {
   PaperPreprocessingResult,
   SemanticDocument,
 } from '../engines/types';
-import type { Annotation, PdfTextAnchor } from '../../../../org.key.annotations/ui/annotation';
+import type { Annotation, PdfTextAnchor, RegionAnchor } from '../../../../org.key.annotations/ui/annotation';
+import { DEFAULT_COLOR, DEFAULT_PALETTE, paletteId } from '../../../../org.key.annotations/ui/palette';
 
-export type HighlightColor = 'orange' | 'green' | 'blue' | 'pink' | 'purple';
+/** A palette entry's id (org.key.annotations' palette, R4): Key's five or the person's own. */
+export type HighlightColor = string;
 
-export const DEFAULT_HIGHLIGHT_COLOR: HighlightColor = 'orange';
-export const HIGHLIGHT_COLORS: readonly HighlightColor[] = [
-  'orange',
-  'green',
-  'blue',
-  'pink',
-  'purple',
-];
-export const HIGHLIGHT_COLOR_RGB: Record<HighlightColor, string> = {
-  orange: '255 185 60',
-  green: '94 210 129',
-  blue: '80 158 255',
-  pink: '244 104 172',
-  purple: '164 110 244',
-};
+export const DEFAULT_HIGHLIGHT_COLOR: HighlightColor = DEFAULT_COLOR;
+/** Key's own entries; the readers' swatches come from the workspace's palette (`usePalette`). */
+export const HIGHLIGHT_COLORS: readonly HighlightColor[] = DEFAULT_PALETTE.map(entry => entry.id);
 
 export interface TextPosition {
   page: number;
@@ -48,6 +38,58 @@ export type ReaderAnnotation = Annotation<Omit<PdfTextAnchor, 'pages'> & { versi
   createdAt: string;
   updatedAt: string;
 };
+
+/** A personal bookmark (R6): a place on a page, by its page and how far down it is, with a name. */
+export type ReaderBookmark = Annotation<RegionAnchor & { page: number }, HighlightColor> & {
+  kind: 'bookmark';
+  documentId: string;
+  anchor: RegionAnchor & { page: number };
+  /** The name it was given; none shows the page and the heading there. */
+  title?: string;
+  color: HighlightColor;
+  createdAt: string;
+  updatedAt: string;
+};
+
+/** What a document's stored annotations are to the PDF reader: marks on its text and bookmarks
+ *  (other kinds, such as a region, are another reader's and stay as stored). */
+export function splitAnnotations(stored: ReadonlyArray<ReaderAnnotation | ReaderBookmark | Annotation>): { marks: ReaderAnnotation[]; bookmarks: ReaderBookmark[] } {
+  const marks: ReaderAnnotation[] = [];
+  const bookmarks: ReaderBookmark[] = [];
+  for (const a of stored) {
+    const anchor = a.anchor as { page?: unknown } | undefined;
+    if (a.kind === 'bookmark') {
+      if (typeof anchor?.page === 'number') bookmarks.push(a as ReaderBookmark);
+    } else if ((a as ReaderAnnotation).range?.start && (a as ReaderAnnotation).range?.end && (!a.kind || ['highlight', 'underline', 'strike'].includes(a.kind))) {
+      marks.push(a as ReaderAnnotation);
+    }
+  }
+  bookmarks.sort((a, b) => a.anchor.page - b.anchor.page || a.anchor.y - b.anchor.y);
+  return { marks, bookmarks };
+}
+
+/** What a bookmark without a name shows: its page and the outline heading it falls under. */
+export function bookmarkPlace(bookmark: Pick<ReaderBookmark, 'anchor'>, toc?: ReadonlyArray<{ title: string; page: number; destinationY?: number }>): string {
+  const { page, y } = bookmark.anchor;
+  const heading = toc?.filter(e => e.page < page || (e.page === page && (e.destinationY ?? 0) <= y + 0.02)).at(-1)?.title?.trim();
+  return heading ? `Page ${page + 1} · ${heading}` : `Page ${page + 1}`;
+}
+
+/** A new bookmark at `top` (a fraction down the page). */
+export function newBookmark(documentId: string, page: number, top: number, title?: string): ReaderBookmark {
+  const now = new Date().toISOString();
+  const y = Math.max(0, Math.min(1, top));
+  return {
+    id: annotationId(),
+    kind: 'bookmark',
+    documentId,
+    color: DEFAULT_HIGHLIGHT_COLOR,
+    anchor: { kind: 'region', page, x: 0, y, width: 1, height: 0 },
+    ...(title?.trim() ? { title: title.trim() } : {}),
+    createdAt: now,
+    updatedAt: now,
+  };
+}
 
 export interface AnnotationCommentDraft {
   annotationId?: string;
@@ -95,6 +137,15 @@ export function normalizeRange(first: TextPosition, second: TextPosition): TextR
     : { start: second, end: first };
 }
 
+/** A highlight's range with one end moved to `to` (R7); dragged past the other end, the ends swap. */
+export function resizedRange(range: TextRange, edge: 'start' | 'end', to: TextPosition): TextRange {
+  return edge === 'start' ? normalizeRange(to, range.end) : normalizeRange(range.start, to);
+}
+
+export function sameRange(a: TextRange, b: TextRange) {
+  return a.start.page === b.start.page && a.start.index === b.start.index && a.end.page === b.end.page && a.end.index === b.end.index;
+}
+
 export function loadReaderAnnotations(documentId: string): ReaderAnnotation[] {
   try {
     const stored = JSON.parse(
@@ -111,12 +162,7 @@ export function loadReaderAnnotations(documentId: string): ReaderAnnotation[] {
       ) {
         return [];
       }
-      const color =
-        annotation.color === 'yellow'
-          ? DEFAULT_HIGHLIGHT_COLOR
-          : HIGHLIGHT_COLORS.includes(annotation.color)
-            ? annotation.color
-            : DEFAULT_HIGHLIGHT_COLOR;
+      const color = paletteId(typeof annotation.color === 'string' ? annotation.color : undefined);
       return [{ ...annotation, color } as ReaderAnnotation];
     });
   } catch {

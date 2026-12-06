@@ -13,6 +13,7 @@ export const COMMAND_DEFAULTS: Record<string, Partial<CommandSpec>> = {
   "quick-open": { category: "Find", keys: platformKeys("Mod+p"), allowInInput: true },
   palette: { category: "Find", keys: platformKeys("Mod+k"), allowInInput: true },
   search: { category: "Find", allowInInput: true },
+  "look-up": { category: "Find", keys: platformKeys("Mod+Shift+e"), allowInInput: true },
   "copy-link": { category: "Selection", keys: platformKeys("Mod+l") },
   "copy-citation": { category: "Selection" },
   "copy-in-text": { category: "Selection" },

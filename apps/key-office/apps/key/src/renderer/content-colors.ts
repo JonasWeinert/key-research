@@ -6,6 +6,7 @@
 //
 // Chrome: the editing affordances (selection, guides, handles, marquee, connector
 // preview) read from CHROME, which points at the app's semantic tokens.
+import { pickedRgb } from "../../../../../../plugins/org.key.annotations/ui/palette";
 export type Theme = "light" | "dark";
 
 export const CONTENT_COLORS = ["ink", "gray", "red", "orange", "yellow", "green", "blue", "purple"] as const;
@@ -47,6 +48,9 @@ export function contentColor(key: string | undefined, theme: Theme): string {
 }
 
 export function highlightColor(key: string | undefined, theme: Theme): string {
+  // A palette colour the person picked: as picked, in both themes (document data).
+  const picked = pickedRgb(key);
+  if (picked) return `rgb(${picked})`;
   return (HIGHLIGHT[key ?? ""] ?? HIGHLIGHT.yellow)[theme];
 }
 

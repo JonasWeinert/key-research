@@ -1,3 +1,5 @@
+import { colorRgb } from '../../../../org.key.annotations/ui/palette';
+import { markKindOf } from '../../../../org.key.annotations/ui/mark-kind';
 import type {
   NativeBounds,
   NativeLink,
@@ -9,6 +11,8 @@ import {
   localMatches,
   fetchTextPage,
   normalizeRange,
+  resizedRange,
+  sameRange,
   textForRange,
   type PageHost,
   type ReaderAnnotation,
@@ -167,6 +171,10 @@ export class PdfJsTextOverlayManager {
     rect?: DOMRect,
   ) => void;
   private selectionDrag: SelectionDrag | null = null;
+  /** The open highlight, drawn with a handle at each end to drag (R7). */
+  private resizableId: string | null = null;
+  private resizeDrag: { pointerId: number; id: string; edge: 'start' | 'end'; range: TextRange } | null = null;
+  private resizeListener?: (annotation: ReaderAnnotation, range: TextRange) => void;
   private suppressActivationPointer: number | null = null;
   private destroyed = false;
 
@@ -326,8 +334,26 @@ export class PdfJsTextOverlayManager {
     await this.ensurePages(this.hosts.map((_, page) => page));
   }
 
+  /** Draws handles at the ends of this highlight (none: null), to make it longer or shorter. */
+  setResizable(id: string | null) {
+    if (this.resizableId === id) return;
+    this.resizableId = id;
+    if (!id) this.resizeDrag = null;
+    this.renderAll();
+  }
+
+  /** A highlight's end was dragged to another character: its new range. */
+  onAnnotationResize(listener: (annotation: ReaderAnnotation, range: TextRange) => void) {
+    this.resizeListener = listener;
+  }
+
   setAnnotations(annotations: ReaderAnnotation[]) {
     this.annotations = annotations;
+    this.renderAll();
+  }
+
+  /** The palette changed: highlights draw in their entries' new colours. */
+  repaintColors() {
     this.renderAll();
   }
 
@@ -484,11 +510,13 @@ export class PdfJsTextOverlayManager {
     bounds: NativeBounds[],
     className: string,
     id?: string,
+    rgb?: string,
   ) {
     for (const bound of bounds) {
       const element = document.createElement('div');
       element.className = className;
       if (id) element.dataset.id = id;
+      if (rgb) element.style.setProperty('--annotation-color', rgb);
       rectStyle(element, bound);
       layer.append(element);
     }
@@ -502,6 +530,7 @@ export class PdfJsTextOverlayManager {
     const marker = document.createElement('div');
     marker.className = `pdfjs-highlight-marker color-${annotation.color}${annotation.comment ? ' has-comment' : ''}`;
     marker.dataset.id = annotation.id;
+    marker.style.setProperty('--annotation-color', colorRgb(annotation.color));
     marker.title = annotation.comment ? 'Highlight with a comment' : 'Highlight';
     marker.style.left = `max(2px, calc(${left * 100}% - 11px))`;
     marker.style.top = `${top * 100}%`;
@@ -519,6 +548,26 @@ export class PdfJsTextOverlayManager {
     return marker;
   }
 
+  /** A handle at one end of the open highlight: drag it to another character. */
+  private resizeHandle(annotation: ReaderAnnotation, edge: 'start' | 'end', char: NativeBounds) {
+    const handle = document.createElement('div');
+    handle.className = 'pdfjs-highlight-handle';
+    handle.dataset.edge = edge;
+    handle.dataset.id = annotation.id;
+    handle.title = edge === 'start' ? 'Drag to move the start' : 'Drag to move the end';
+    handle.style.setProperty('--annotation-color', colorRgb(annotation.color));
+    handle.style.left = `${(edge === 'start' ? char.left : char.right) * 100}%`;
+    handle.style.top = `${char.top * 100}%`;
+    handle.style.height = `${Math.max(0.006, char.bottom - char.top) * 100}%`;
+    handle.addEventListener('pointerdown', event => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      event.stopPropagation();
+      this.resizeDrag = { pointerId: event.pointerId, id: annotation.id, edge, range: annotation.range };
+    });
+    return handle;
+  }
+
   private renderPage(page: number) {
     const layer = this.overlayLayer(page);
     const text = this.textPages.get(page);
@@ -533,13 +582,24 @@ export class PdfJsTextOverlayManager {
       this.paintBounds(layer, this.flashPassage.bounds, 'pdfjs-passage-flash');
     }
     for (const annotation of this.annotations) {
-      if (page < annotation.range.start.page || page > annotation.range.end.page) continue;
-      const className = `pdfjs-highlight color-${annotation.color}${
+      const resizing = this.resizeDrag?.id === annotation.id ? this.resizeDrag.range : null;
+      const range = resizing ?? annotation.range;
+      if (page < range.start.page || page > range.end.page) continue;
+      const kind = markKindOf(annotation);
+      const className = `pdfjs-highlight color-${annotation.color}${kind === 'highlight' ? '' : ` kind-${kind}`}${
         annotation.comment ? ' has-comment' : ''
       }${annotation.id === this.flashId ? ' flash' : ''}`;
-      const bounds = annotation.anchor?.pages.find(p => p.page === page)?.bounds ?? (text ? boundsForRange(text, annotation.range) : []);
-      this.paintBounds(layer, bounds, className, annotation.id);
+      const bounds = (!resizing && annotation.anchor?.pages.find(p => p.page === page)?.bounds) || (text ? boundsForRange(text, range) : []);
+      this.paintBounds(layer, bounds, className, annotation.id, colorRgb(annotation.color));
       if (bounds.length) (markers ?? layer).append(this.marginMarker(page, annotation, bounds));
+      if (annotation.id === this.resizableId && text) {
+        for (const edge of ['start', 'end'] as const) {
+          const at = range[edge];
+          if (at.page !== page) continue;
+          const [char] = boundsForRange(text, { start: at, end: at });
+          if (char) (markers ?? layer).append(this.resizeHandle(annotation, edge, char));
+        }
+      }
     }
     for (const mark of this.hostMarks) {
       if (mark.page !== page || !mark.bounds.length) continue;
@@ -681,6 +741,19 @@ export class PdfJsTextOverlayManager {
   };
 
   private readonly onSelectionPointerMove = (event: PointerEvent) => {
+    const resize = this.resizeDrag;
+    if (resize && resize.pointerId === event.pointerId) {
+      const to = this.textPositionAtPoint(event.clientX, event.clientY);
+      if (!to) return;
+      event.preventDefault();
+      const annotation = this.annotations.find(a => a.id === resize.id);
+      if (!annotation) return;
+      const next = resizedRange(annotation.range, resize.edge, to);
+      if (sameRange(next, resize.range)) return;
+      resize.range = next;
+      this.renderAll();
+      return;
+    }
     const drag = this.selectionDrag;
     if (!drag || drag.pointerId !== event.pointerId) return;
     if (
@@ -698,6 +771,19 @@ export class PdfJsTextOverlayManager {
   };
 
   private readonly onSelectionPointerUp = (event: PointerEvent) => {
+    const resize = this.resizeDrag;
+    if (resize && resize.pointerId === event.pointerId) {
+      this.resizeDrag = null;
+      event.preventDefault();
+      this.suppressActivationPointer = event.pointerId;
+      window.setTimeout(() => {
+        if (this.suppressActivationPointer === event.pointerId) this.suppressActivationPointer = null;
+      }, 0);
+      const annotation = this.annotations.find(a => a.id === resize.id);
+      if (annotation && !sameRange(resize.range, annotation.range)) this.resizeListener?.(annotation, resize.range);
+      else this.renderAll();
+      return;
+    }
     const drag = this.selectionDrag;
     if (!drag || drag.pointerId !== event.pointerId) return;
     this.selectionDrag = null;

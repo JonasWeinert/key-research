@@ -92,6 +92,20 @@
 .key-highlight-info-swatch[aria-pressed="true"]::before {
   box-shadow: 0 0 0 2px var(--key-ui-bg, var(--kx-bg-raised)), 0 0 0 3.5px rgb(var(--swatch));
 }
+.key-highlight-info-kinds {
+  display: inline-flex;
+  margin-left: 4px;
+  padding-left: 4px;
+  border-left: 0.5px solid var(--key-ui-border, var(--kx-line));
+}
+.key-highlight-info-kinds .key-highlight-info-action {
+  width: 24px;
+}
+.key-highlight-info-kinds .key-highlight-info-action[aria-checked="true"] {
+  background: var(--key-ui-hover, var(--kx-fill));
+  color: var(--key-ui-text, var(--kx-text));
+  --kx-glyph-caret: currentColor;
+}
 .key-highlight-info-gap {
   flex: 1;
 }
@@ -253,4 +267,38 @@
   inset: 0;
   overflow: hidden;
   pointer-events: none;
+}
+
+/* The open highlight's ends (R7): a bar in its colour with a knob, dragged to another character. */
+.pdfjs-highlight-handle {
+  --annotation-handle: rgb(var(--annotation-color) / 100%);
+  position: absolute;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--annotation-handle);
+  pointer-events: auto;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.pdfjs-highlight-handle::before {
+  content: "";
+  position: absolute;
+  left: -4px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%; /* ui-standards: allow document content: drawn on the PDF page at page scale */
+  background: var(--annotation-handle);
+  box-shadow: 0 0 0 1.5px var(--kx-bg-raised);
+}
+.pdfjs-highlight-handle[data-edge="start"]::before {
+  top: -9px;
+}
+.pdfjs-highlight-handle[data-edge="end"]::before {
+  bottom: -9px;
+}
+/* A wider hit area than the bar it draws. */
+.pdfjs-highlight-handle::after {
+  content: "";
+  position: absolute;
+  inset: -10px -7px;
 }

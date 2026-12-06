@@ -241,7 +241,7 @@ export type ActionScope = "workspace" | "app";
 export type MenuId =
   | "item/context"
   | "selection/context"
-  | "pdf/selection"
+  | "text/selection"
   | "note/context"
   | "tab/context"
   | "database/row"

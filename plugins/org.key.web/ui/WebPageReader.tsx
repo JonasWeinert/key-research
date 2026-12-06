@@ -20,7 +20,8 @@ import { openItemAt, toast } from "../../../apps/key-office/apps/key/src/rendere
 import { describeRange, locate, offsetOf, rangeFor, textIndex, unwrap, wrapRange, type WebAnchor } from "./web-anchors";
 import type { Annotation } from "../../org.key.annotations/ui/annotation";
 import { takeWebFocus, webPanelStatusItems, WEB_FOCUS_EVENT, type WebFocus } from "./web-page-open";
-import { SelectionMenu } from "@key-reader/ui/SelectionMenu";
+import { SelectionMenu, contributedTools } from "@key-reader/ui/SelectionMenu";
+import { useTextSelectionMenu } from "../../../apps/key-office/apps/key/src/renderer/contributions/menus";
 import type { ReadingModeHandle, ReadingModeState, ReadingReply, ReadingSelection, ReaderSelectionAction, Stretch, Typography, WebReadingBackend } from "../../org.key.pdf/ui/api";
 import type { PdfReading } from "../../org.key.pdf/ui/api";
 import { useSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
@@ -28,6 +29,8 @@ import { writeQuoteClipboard } from "./deps";
 import { quoteAttribution } from "./deps";
 import { AnnotationText } from "./deps";
 import { drawHighlightMarkers, inFrameView } from "./web-highlight-markers";
+import { colorRgb, paletteLabel, usePalette } from "../../org.key.annotations/ui/palette";
+import { markKindOf, storedMarkKind, useMarkKind } from "../../org.key.annotations/ui/mark-kind";
 import { highlightUsage } from "./deps";
 import { openNoteAt } from "./deps";
 import { HighlightInfo } from "@key-reader/pdfjs/HighlightInfo";
@@ -40,10 +43,11 @@ import { couldNot } from "../../../apps/key-office/apps/key/src/shared/plain-err
 export const READING_KEYS = "Mod+Shift+r";
 export const FIND_KEYS = "Mod+f";
 
-export const HIGHLIGHT_COLORS = ["orange", "green", "blue", "pink", "purple"] as const;
-type Color = (typeof HIGHLIGHT_COLORS)[number];
-/** Highlight colours on the page: document content, the same in both themes (as the PDF reader's). */
-export const PAGE_RGB: Record<Color, string> = { orange: "255 185 60", green: "94 210 129", blue: "80 158 255", pink: "244 104 172", purple: "164 110 244" };
+/** A palette entry's id (the swatches come from the workspace's palette, `usePalette`). */
+type Color = string;
+/** Key's colours on the page: document content, the same in both themes (as the PDF reader's).
+ *  A colour of the person's own is set on its mark. */
+export const PAGE_RGB: Record<string, string> = { orange: "255 185 60", green: "94 210 129", blue: "80 158 255", pink: "244 104 172", purple: "164 110 244" };
 
 /** The web reader's annotation: org.key.annotations' `Annotation`, on quoted text. */
 export type WebAnnotation = Annotation<WebAnchor, Color> & {
@@ -87,6 +91,10 @@ const pageStyle = () =>
   `mark.${MARK}{color:inherit;background:rgb(var(--key-hl) / .36);border-radius:2px;padding:0;margin:0;cursor:pointer;box-decoration-break:clone;-webkit-box-decoration-break:clone;transition:background .12s}` +
   Object.entries(PAGE_RGB).map(([c, rgb]) => `mark.${MARK}[data-color="${c}"]{--key-hl:${rgb}}`).join("") +
   `mark.${MARK}[data-comment]{box-shadow:inset 0 -2px rgb(var(--key-hl) / .95)}` +
+  `mark.${MARK}[data-kind]{background:none;text-decoration-thickness:2px;text-decoration-color:rgb(var(--key-hl) / .95)}` +
+  `mark.${MARK}[data-kind="underline"]{text-decoration-line:underline;text-underline-offset:3px}` +
+  `mark.${MARK}[data-kind="strike"]{text-decoration-line:line-through}` +
+  `mark.${MARK}[data-kind][data-active]{background:rgb(var(--key-hl) / .18)}` +
   `mark.${MARK}[data-active]{background:rgb(var(--key-hl) / .6)}` +
   `mark.${MARK}.key-flash{animation:key-flash 1.6s ease-out}` +
   `mark.key-passage{color:inherit;background:rgb(255 185 60 / .45);border-radius:2px;animation:key-flash 2.4s ease-out forwards}` +
@@ -184,11 +192,15 @@ function WebPageReaderBody({
   selectionActions,
   pdf,
 }: WebPageReaderProps & { pdf: PdfReading | undefined }) {
+  const palette = usePalette(workspaceId);
+  const [markKind, setMarkKind] = useMarkKind();
   const [source, setSource] = useState<Source | null>(null);
   const [page, setPage] = useState<{ html: string; info: { url?: string; capturedAt?: string } } | null>(null);
   const [error, setError] = useState("");
   const [annotations, setAnnotations] = useState<WebAnnotation[]>([]);
   const [context, setContext] = useState<Context | null>(null);
+  // Features' entries on any text selection (text/selection: Look up, plugins' actions).
+  const textMenu = useTextSelectionMenu(useMemo(() => (context?.kind === "selection" && context.text.trim() ? { text: context.text, surface: "web" as const, anchor: context.anchor } : null), [context]));
   const [draft, setDraft] = useState<Draft | null>(null);
   const [doc, setDoc] = useState<Document | null>(null);
   const [order, setOrder] = useState<Map<string, number>>(new Map());
@@ -300,6 +312,8 @@ function WebPageReaderBody({
         mark.className = MARK;
         mark.dataset.annotation = a.id;
         mark.dataset.color = a.color;
+        mark.style.setProperty("--key-hl", colorRgb(a.color));
+        if (markKindOf(a) !== "highlight") mark.dataset.kind = markKindOf(a);
         if (a.comment) mark.dataset.comment = "";
         return mark;
       });
@@ -309,7 +323,7 @@ function WebPageReaderBody({
       setDraft(null);
       setContext({ kind: "annotation", id, rect: toBody(rect) });
     });
-  }, [doc, annotations, toBody]);
+  }, [doc, annotations, toBody, palette.version]);
   useEffect(() => {
     if (!doc) return;
     doc.querySelectorAll(`mark.${MARK}[data-active]`).forEach((m) => m.removeAttribute("data-active"));
@@ -491,14 +505,14 @@ function WebPageReaderBody({
   const highlight = (color: Color, comment?: string) => {
     const now = new Date().toISOString();
     if (context?.kind === "selection") {
-      const created: WebAnnotation = { id: crypto.randomUUID(), documentId: sourceId, text: context.text, color, anchor: context.anchor, createdAt: now, updatedAt: now, ...(comment ? { comment } : {}) };
+      const created: WebAnnotation = { id: crypto.randomUUID(), documentId: sourceId, kind: markKind, text: context.text, color, anchor: context.anchor, createdAt: now, updatedAt: now, ...(comment ? { comment } : {}) };
       void save([created]);
       clearSelection();
       setContext(null);
       return created;
     }
     if (active) {
-      void save([{ ...active, color, updatedAt: now }]);
+      void save([{ ...active, color, kind: markKindOf(active), updatedAt: now }]);
       setContext({ ...context!, kind: "annotation", id: active.id } as Context);
     }
     return active;
@@ -599,7 +613,7 @@ function WebPageReaderBody({
         }
         return found;
       },
-      highlight: async (selection: ReadingSelection, color, comment) => {
+      highlight: async (selection: ReadingSelection, color, comment, kind = storedMarkKind()) => {
         const d = docRef.current;
         if (!d?.body) return null;
         const index = textIndex(d.body);
@@ -623,7 +637,7 @@ function WebPageReaderBody({
             { type: "TextPositionSelector", start: found.start, end: found.end },
           ],
         };
-        const created: WebAnnotation = { id: crypto.randomUUID(), documentId: sourceId, text: selection.text, color: color as Color, anchor, createdAt: now, updatedAt: now, ...(comment?.trim() ? { comment: comment.trim() } : {}) };
+        const created: WebAnnotation = { id: crypto.randomUUID(), documentId: sourceId, kind, text: selection.text, color: color as Color, anchor, createdAt: now, updatedAt: now, ...(comment?.trim() ? { comment: comment.trim() } : {}) };
         await saveRef.current([created]);
         return created.id;
       },
@@ -631,7 +645,7 @@ function WebPageReaderBody({
         const a = latest.current.find((x) => x.id === id);
         if (!a) return;
         const comment = patch.comment === undefined ? a.comment : patch.comment.trim() || undefined;
-        await saveRef.current([{ ...a, ...(patch.color ? { color: patch.color as Color } : {}), comment, updatedAt: new Date().toISOString() }]);
+        await saveRef.current([{ ...a, ...(patch.color ? { color: patch.color as Color } : {}), ...(patch.kind ? { kind: patch.kind } : {}), comment, updatedAt: new Date().toISOString() }]);
       },
       removeAnnotation: (id) => saveRef.current([], [id]),
       cite: (selection) => citeRef.current(selection.text, undefined),
@@ -909,6 +923,7 @@ function WebPageReaderBody({
         {reading && pdf && (
           <pdf.ReadingMode
             ref={readingRef}
+            workspaceId={workspaceId}
             web={backend}
             selectionActions={selectionActions}
             start={{ page: 0, fraction: 0 }}
@@ -982,12 +997,17 @@ function WebPageReaderBody({
             text={active.text}
             comment={active.comment}
             color={active.color}
-            colors={PAGE_RGB}
+            colors={Object.fromEntries(palette.entries.map((entry) => [entry.id, colorRgb(entry.id)]))}
             createdAt={active.createdAt}
             updatedAt={active.updatedAt}
             usage={usage}
             style={{ position: "absolute", ...place(context.rect, 312, 260) }}
             onColor={(color) => highlight(color as Color)}
+            kind={markKindOf(active)}
+            onKind={(kind) => {
+              setMarkKind(kind);
+              void save([{ ...active, kind, updatedAt: new Date().toISOString() }]);
+            }}
             onComment={openComment}
             onCopy={() => void copy()}
             onCite={() => void cite()}
@@ -1005,11 +1025,16 @@ function WebPageReaderBody({
           label={context?.kind === "selection" ? "Text selection actions" : "Highlight actions"}
           passage={() => (context?.kind === "selection" ? { text: context.text, page: -1, rects: [] } : null)}
           actions={context?.kind === "selection" ? selectionActions : undefined}
-          colors={HIGHLIGHT_COLORS.map((color) => ({ id: color, label: `${color} highlight`, rgb: PAGE_RGB[color], run: () => highlight(color) }))}
+          colors={palette.entries.map((entry) => ({ id: entry.id, label: `Highlight ${paletteLabel(entry)}`, rgb: colorRgb(entry.id), run: () => highlight(entry.id) }))}
+          kind={{ value: markKind, onChange: setMarkKind }}
           tools={[
             { id: "copy", label: "Copy", icon: "copy", run: () => void copy() },
             { id: "cite", label: "Cite", title: "Copy as a quote with its source", icon: "cite", run: () => void cite() },
             { id: "comment", label: "Add comment", icon: "comment", run: openComment },
+            ...contributedTools(textMenu, () => {
+              clearSelection();
+              setContext(null);
+            }),
           ]}
           onDone={() => {
             clearSelection();

@@ -1,5 +1,6 @@
 import { libraryAction } from "./actions-library";
 import { sanitizeReader } from "../shared/reader-settings";
+import { PaletteEditor } from "@key-reader/ui/PaletteEditor";
 import KeyboardSettings from "./commands/KeyboardSettings";
 // Key Settings: a window-sized sheet with a sidebar of sections in groups, like macOS System
 // Settings, with a search over the sections. Everything here applies to Key on this Mac;
@@ -241,7 +242,7 @@ export default function Settings({
     >
       {contributedSettingsPage("app", section)?.({ workspaces, workspaceId: host, invoke, info, settings, onSettings, onSection })}
       {section === "keyboard" && <KeyboardSettings keyboard={settings.keyboard} onChange={(keyboard) => onSettings({ keyboard })} />}
-      {section === "general" && <General settings={settings} onSettings={onSettings} onShowWelcome={onShowWelcome} onClose={onClose} />}
+      {section === "general" && <General settings={settings} workspaceId={host} onSettings={onSettings} onShowWelcome={onShowWelcome} onClose={onClose} />}
       {section === "workspaces" && <Workspaces invoke={invoke} workspaces={workspaces} onOpenLibrary={onOpenLibrary} onChanged={onWorkspacesChanged} />}
       {section === "spelling" && <SpellingSettings />}
       {section === "search" && <SearchSettings invoke={invoke} workspaceId={host} info={info} settings={settings} onSettings={onSettings} />}
@@ -351,11 +352,13 @@ const OPEN_AT_LAUNCH: [OpenAtLaunch, string][] = [
 
 function General({
   settings,
+  workspaceId,
   onSettings,
   onShowWelcome,
   onClose,
 }: {
   settings: AppSettings;
+  workspaceId?: string;
   onSettings: (patch: Partial<AppSettings>) => void;
   onShowWelcome: () => void;
   onClose: () => void;
@@ -427,6 +430,11 @@ function General({
             onChange={(e) => onSettings({ reader: { ...reader, linkHighlights: e.target.checked } })}
           />
         </Row>
+      </Group>
+      <Group title="Highlight colours" footer="This workspace's colours, in every reader. A removed colour's highlights keep it. Press a colour's key with text selected to highlight in it.">
+        <div className="kx-settings-row kx-settings-row-wide">
+          <PaletteEditor workspaceId={workspaceId} />
+        </div>
       </Group>
       <Group title="Keyboard">
         <div className="kx-settings-row kx-settings-row-wide">

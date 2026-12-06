@@ -228,8 +228,10 @@ pub enum MenuId {
     ItemContext,
     #[serde(rename = "selection/context")]
     SelectionContext,
-    #[serde(rename = "pdf/selection")]
-    PdfSelection,
+    // A text selection in any reader or editor (PDF, reading mode, web pages, notes,
+    // documents, database cells). Manifests written for `pdf/selection` still load.
+    #[serde(rename = "text/selection", alias = "pdf/selection")]
+    TextSelection,
     #[serde(rename = "note/context")]
     NoteContext,
     #[serde(rename = "tab/context")]

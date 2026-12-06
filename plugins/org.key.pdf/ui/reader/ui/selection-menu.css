@@ -149,6 +149,19 @@
 .ksm .ksm-tool[data-danger] {
   color: var(--ksm-not-met);
 }
+.ksm-kinds {
+  display: inline-flex;
+  gap: 1px;
+}
+.ksm .ksm-kinds .ksm-tool {
+  min-width: 24px;
+  padding: 0 4px;
+}
+.ksm .ksm-kinds .ksm-tool[aria-checked="true"] {
+  color: var(--ksm-text);
+  background: var(--ksm-fill);
+  --kx-glyph-caret: currentColor;
+}
 .ksm-generic[data-compact] .ksm-tool {
   height: 22px;
   min-width: 24px;

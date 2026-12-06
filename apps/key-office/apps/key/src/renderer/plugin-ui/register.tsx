@@ -10,7 +10,7 @@ import { shellUi } from "../actions-shell";
 import { contributeColumnType, type ColumnCellContext } from "../contributions/column-types";
 import { contributeHost } from "../contributions/hosts";
 import { contributeInspectorSection, type InspectorContext } from "../contributions/inspector";
-import { contributeMenu, type PaletteContext } from "../contributions/menus";
+import { contributeMenu, type PaletteContext, type TextSelectionContext } from "../contributions/menus";
 import { contributePanel, type PanelContext } from "../contributions/panels";
 import { contributeSidebarItem, contributeSidebarSection, type SidebarContext } from "../contributions/sidebar";
 import { contributeView } from "../contributions/views";
@@ -98,6 +98,17 @@ export const itemMenuParams = (item: MenuItem, cx: ItemMenuContext): Record<stri
   ...(cx.workspaceId ? { workspaceId: cx.workspaceId } : {}),
   ids: cx.items.map(({ item: i }) => i.id),
   items: cx.items.map(({ item: i, title }) => ({ kind: i.kind, id: i.id, title })),
+});
+
+/** A `text/selection` entry's params: its own args and the selection's context. */
+export const textMenuParams = (item: MenuItem, cx: TextSelectionContext): Record<string, unknown> => ({
+  ...(item.args && typeof item.args === "object" && !Array.isArray(item.args) ? item.args : {}),
+  ...(cx.workspaceId ? { workspaceId: cx.workspaceId } : {}),
+  text: cx.text,
+  surface: cx.surface,
+  ...(cx.sourceId ? { sourceId: cx.sourceId } : {}),
+  ...(cx.page !== undefined ? { page: cx.page } : {}),
+  ...(cx.anchor !== undefined ? { anchor: cx.anchor } : {}),
 });
 
 /** A settings page from its JSON Schema, drawn with the kit (values live with the plugin). */
@@ -214,6 +225,17 @@ export function contributePlugin(plugin: PluginSummary): () => void {
     }));
   }
   for (const item of c.menus ?? []) {
+    if (item.menu === "text/selection") {
+      // A selection in any reader or editor: the plugin gets the text and where it is.
+      add(() => contributeMenu<TextSelectionContext>(plugin.id, { ...item, group: "plugins", icon: icon(item.icon, "puzzle") }, {
+        shortcut: false,
+        run: async (cx) => {
+          const reply = await pluginUiBridge()!.menu(plugin.id, item.action, textMenuParams(item, cx));
+          if (!reply.ok) toast(`${plugin.name}: ${reply.error?.message ?? "the action failed"}`);
+        },
+      }));
+      continue;
+    }
     if (item.menu !== "item/context" && item.menu !== "selection/context") continue;
     const entry: MenuItem = { ...item, group: "plugins", icon: icon(item.icon, "puzzle") };
     add(() => contributeMenu<ItemMenuContext>(plugin.id, entry, {

@@ -11,11 +11,23 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import type { PdfReaderHandle } from "@key-reader/pdfjs/PdfJsBenchmarkApp";
-import { HIGHLIGHT_COLORS, HIGHLIGHT_COLOR_RGB, type HighlightColor } from "@key-reader/pdfjs/reader-model";
+import type { HighlightColor } from "@key-reader/pdfjs/reader-model";
+import { colorRgb, paletteEntries, paletteId, paletteLabel, usePalette } from "../../org.key.annotations/ui/palette";
+import { markKindOf, useMarkKind, type MarkKind } from "../../org.key.annotations/ui/mark-kind";
+
+/** The CSS highlight a palette colour paints with in reading mode. */
+export const readingHighlightName = (color: string, kind: MarkKind = "highlight") =>
+  `kx-reading-${color.toLowerCase().replace(/[^a-z0-9-]/g, "-")}${kind === "highlight" ? "" : `--${kind}`}`;
+/** How a mark paints its words: a highlight fills them, an underline or strikethrough lines them. */
+export const readingHighlightPaint = (rgb: string, kind: MarkKind) =>
+  kind === "highlight"
+    ? `background-color: rgb(${rgb} / 0.4);`
+    : `text-decoration: ${kind === "strike" ? "line-through" : "underline"} 2px rgb(${rgb} / 0.95);${kind === "underline" ? " text-underline-offset: 3px;" : ""}`;
 import { useDismiss } from "@key-reader/ui/dismiss";
 import { useAnchoredOverlay, type Anchor } from "@key/design-system/anchored";
 import { SegmentedTabs } from "@key-reader/ui/SegmentedTabs";
-import { SelectionMenu, type ReaderMark, type ReaderMarkMenu, type ReaderPassage, type ReaderSelectionActions, type ReaderSelectionMode } from "@key-reader/ui/SelectionMenu";
+import { MarkKindToggle, SelectionMenu, contributedTools, type ReaderMark, type ReaderMarkMenu, type ReaderPassage, type ReaderSelectionActions, type ReaderSelectionMode } from "@key-reader/ui/SelectionMenu";
+import { useTextSelectionMenu } from "../../../apps/key-office/apps/key/src/renderer/contributions/menus";
 import { markAt, paintTextMarks } from "@key-reader/ui/text-marks";
 import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import "./reading-mode.css";
@@ -79,6 +91,8 @@ interface Mark {
   start: number;
   end: number;
   color: string;
+  /** "underline" or "strike"; a highlight has none. */
+  kind?: MarkKind;
   comment?: string;
 }
 export interface ReadingReply {
@@ -117,9 +131,9 @@ export interface WebReadingBackend {
   /** A picture of the page, by its resource number (the page's own inlined copy). */
   resource(n: number): Promise<string>;
   /** Highlights the selection on the page: its id, or null when Key cannot place it for certain. */
-  highlight(selection: ReadingSelection, color: HighlightColor, comment?: string): Promise<string | null>;
-  /** A highlight's colour or comment changed, or it is removed. */
-  updateAnnotation(id: string, patch: { color?: HighlightColor; comment?: string }): Promise<void>;
+  highlight(selection: ReadingSelection, color: HighlightColor, comment?: string, kind?: MarkKind): Promise<string | null>;
+  /** A highlight's colour, kind or comment changed, or it is removed. */
+  updateAnnotation(id: string, patch: { color?: HighlightColor; comment?: string; kind?: MarkKind }): Promise<void>;
   removeAnnotation(id: string): Promise<void>;
   cite(selection: ReadingSelection): Promise<void>;
   copy(selection: ReadingSelection): Promise<void>;
@@ -298,6 +312,8 @@ export interface ReadingModeState {
 }
 
 interface Props {
+  /** The workspace whose highlight palette the swatches show (Key's colours without one). */
+  workspaceId?: string;
   /** A PDF: its hash and page view. */
   hash?: string;
   reader?: RefObject<PdfReaderHandle | null>;
@@ -578,9 +594,11 @@ function rich(text: string, spans: Span[] | undefined, web: WebReadingBackend | 
 }
 
 const ReadingMode = forwardRef<ReadingModeHandle, Props>(function ReadingMode(
-  { hash, reader, web, start, typography, invoke, analyse, onExit, onState, onNotice, onUnreadable, onCite, onAddToNote, selectionActions, selectionMode, marks: hostMarks, markActions, pickSelection },
+  { workspaceId, hash, reader, web, start, typography, invoke, analyse, onExit, onState, onNotice, onUnreadable, onCite, onAddToNote, selectionActions, selectionMode, marks: hostMarks, markActions, pickSelection },
   ref,
 ) {
+  const palette = usePalette(workspaceId);
+  const [markKind, setMarkKind] = useMarkKind();
   const [reply, setReply] = useState<ReadingReply>();
   const [error, setError] = useState("");
   const [showPoor, setShowPoor] = useState(false);
@@ -707,18 +725,28 @@ const ReadingMode = forwardRef<ReadingModeHandle, Props>(function ReadingMode(
     const registry = (CSS as unknown as { highlights?: Map<string, unknown> }).highlights;
     const HighlightCtor = (window as unknown as { Highlight?: new (...ranges: Range[]) => unknown }).Highlight;
     if (!registry || !HighlightCtor || !usable) return;
-    const byColor = new Map<string, Range[]>();
+    const byLook = new Map<string, { color: string; kind: MarkKind; ranges: Range[] }>();
     for (const mark of marks) {
       const range = rangeOf(mark);
       if (!range) continue;
-      const color = HIGHLIGHT_COLORS.includes(mark.color as HighlightColor) ? mark.color : "orange";
-      byColor.set(color, [...(byColor.get(color) ?? []), range]);
+      const color = paletteId(mark.color);
+      const kind = markKindOf(mark);
+      const name = readingHighlightName(color, kind);
+      const look = byLook.get(name) ?? { color, kind, ranges: [] };
+      look.ranges.push(range);
+      byLook.set(name, look);
     }
-    for (const color of HIGHLIGHT_COLORS) registry.set(`kx-reading-${color}`, new HighlightCtor(...(byColor.get(color) ?? [])));
+    // Each colour and kind is a named highlight; its paint is a rule written for the palette.
+    for (const [name, look] of byLook) registry.set(name, new HighlightCtor(...look.ranges));
+    const style = document.createElement("style");
+    style.dataset.kxReadingPalette = "";
+    style.textContent = [...byLook].map(([name, look]) => `::highlight(${name}) { ${readingHighlightPaint(colorRgb(look.color), look.kind)} }`).join("\n");
+    document.head.append(style);
     return () => {
-      for (const color of HIGHLIGHT_COLORS) registry.delete(`kx-reading-${color}`);
+      for (const name of byLook.keys()) registry.delete(name);
+      style.remove();
     };
-  }, [marks, usable, rangeOf]);
+  }, [marks, usable, rangeOf, palette.version]);
 
   // Find in reading mode: every match in the text, the active one brought into view.
   const [query, setQuery] = useState("");
@@ -883,6 +911,8 @@ const ReadingMode = forwardRef<ReadingModeHandle, Props>(function ReadingMode(
 
   // A selection in one block: highlight, cite, add to the note, or show it in the original.
   const [selection, setSelection] = useState<(ReadingSelection & { caption: boolean; rect: DOMRect }) | null>(null);
+  // Features' entries on any text selection (text/selection: Look up, plugins' actions).
+  const textMenu = useTextSelectionMenu(useMemo(() => (selection?.text.trim() ? { text: selection.text, surface: "reading" as const } : null), [selection]));
   const toolbar = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const host = article.current;
@@ -929,17 +959,17 @@ const ReadingMode = forwardRef<ReadingModeHandle, Props>(function ReadingMode(
       if (!chosen) return;
       let id: string | null | undefined;
       if (web) {
-        id = await web.highlight(chosen, color, comment);
+        id = await web.highlight(chosen, color, comment, markKind);
         if (!id) return uncertain({ page: 0, quote: chosen.text });
       } else {
         const found = await located(chosen);
         if (!found) return;
         if (!found.certain || !found.range) return uncertain(found);
-        id = reader?.current?.addHighlightAt(found.range, found.text, color, comment);
+        id = reader?.current?.addHighlightAt(found.range, found.text, color, comment, markKind);
         if (!id) return onNotice("The page view is not ready yet. Try again in a moment.");
       }
       const made = id;
-      setReply((r) => r && { ...r, marks: [...(r.marks ?? []), { annotationId: made, item: chosen.item, part: chosen.part || undefined, start: chosen.start, end: chosen.end, color, ...(comment?.trim() ? { comment: comment.trim() } : {}) }] });
+      setReply((r) => r && { ...r, marks: [...(r.marks ?? []), { annotationId: made, item: chosen.item, part: chosen.part || undefined, start: chosen.start, end: chosen.end, color, ...(markKind === "highlight" ? {} : { kind: markKind }), ...(comment?.trim() ? { comment: comment.trim() } : {}) }] });
       document.getSelection()?.removeAllRanges();
       setSelection(null);
       setTimeout(() => void load(), 1200);
@@ -1023,7 +1053,7 @@ const ReadingMode = forwardRef<ReadingModeHandle, Props>(function ReadingMode(
   const draftAnchor = useMemo(() => (draft && scroller.current ? scrolledWith(draft.chosen.rect, scroller.current) : null), [draft?.chosen]);
   const [card, setCard] = useState<{ id: string; anchor: Anchor } | null>(null);
   const cardMark = card ? marks.find((m) => m.annotationId === card.id) : undefined;
-  const editAnnotation = async (id: string, patch: { color?: HighlightColor; comment?: string } | null) => {
+  const editAnnotation = async (id: string, patch: { color?: HighlightColor; comment?: string; kind?: MarkKind } | null) => {
     try {
       if (web) await (patch ? web.updateAnnotation(id, patch) : web.removeAnnotation(id));
       else if (!(patch ? reader?.current?.updateAnnotation(id, patch) : reader?.current?.removeAnnotation(id))) return onNotice("The page view is not ready yet. Try again in a moment.");
@@ -1031,7 +1061,7 @@ const ReadingMode = forwardRef<ReadingModeHandle, Props>(function ReadingMode(
         r && {
           ...r,
           marks: patch
-            ? (r.marks ?? []).map((m) => (m.annotationId === id ? { ...m, ...(patch.color ? { color: patch.color } : {}), ...(patch.comment !== undefined ? { comment: patch.comment.trim() || undefined } : {}) } : m))
+            ? (r.marks ?? []).map((m) => (m.annotationId === id ? { ...m, ...(patch.color ? { color: patch.color } : {}), ...(patch.kind ? { kind: patch.kind === "highlight" ? undefined : patch.kind } : {}), ...(patch.comment !== undefined ? { comment: patch.comment.trim() || undefined } : {}) } : m))
             : (r.marks ?? []).filter((m) => m.annotationId !== id),
         },
       );
@@ -1339,7 +1369,8 @@ const ReadingMode = forwardRef<ReadingModeHandle, Props>(function ReadingMode(
         passage={() => passageOf()}
         actions={selectionActions}
         mode={selectionActions ? selectionMode : undefined}
-        colors={HIGHLIGHT_COLORS.map((color) => ({ id: color, label: `Highlight ${color}`, rgb: HIGHLIGHT_COLOR_RGB[color], run: () => void highlight(color) }))}
+        colors={palette.entries.map((entry) => ({ id: entry.id, label: `Highlight ${paletteLabel(entry)}`, rgb: colorRgb(entry.id), run: () => void highlight(entry.id) }))}
+        kind={{ value: markKind, onChange: setMarkKind }}
         tools={[
           ...(web && selection ? [{ id: "copy", label: "Copy", icon: "copy" as const, run: () => void web.copy(selection).then(() => setSelection(null)) }] : []),
           {
@@ -1356,6 +1387,10 @@ const ReadingMode = forwardRef<ReadingModeHandle, Props>(function ReadingMode(
           ...(onCite || web ? [{ id: "cite", label: "Cite", title: web ? "Copy as a quote with its source" : "Copy as a quote that links back here", icon: "cite" as const, run: () => void cite() }] : []),
           ...(onAddToNote ? [{ id: "to-note", label: "Add to note", title: "Add to this source’s note", icon: "note" as const, run: () => void addToNote() }] : []),
           { id: "original", label: web ? "Show in original view" : "Show in page view", title: web ? "Show this passage on the saved page" : "Show this passage in the page view", icon: (web ? "globe" : "filePdf") as "globe" | "filePdf", run: () => void showInOriginal() },
+          ...contributedTools(textMenu, () => {
+            document.getSelection()?.removeAllRanges();
+            setSelection(null);
+          }),
         ]}
         portal={portalRoot()}
         onDone={() => {
@@ -1389,7 +1424,7 @@ const ReadingMode = forwardRef<ReadingModeHandle, Props>(function ReadingMode(
           onSave={() => {
             const { chosen, comment } = draft;
             setDraft(null);
-            if (comment.trim()) void highlight("orange", comment, chosen);
+            if (comment.trim()) void highlight(paletteEntries()[0]?.id ?? "orange", comment, chosen);
           }}
         />
       )}
@@ -1399,8 +1434,13 @@ const ReadingMode = forwardRef<ReadingModeHandle, Props>(function ReadingMode(
           anchor={card.anchor}
           comment={cardMark.comment ?? ""}
           color={cardMark.color}
+          kind={markKindOf(cardMark)}
           editing
           onColor={(color) => void editAnnotation(card.id, { color })}
+          onKind={(kind) => {
+            setMarkKind(kind);
+            void editAnnotation(card.id, { kind });
+          }}
           onCancel={() => setCard(null)}
           onSave={(comment) => {
             setCard(null);
@@ -1425,6 +1465,8 @@ function CommentPopover({
   editing,
   onChange,
   onColor,
+  kind,
+  onKind,
   onCancel,
   onSave,
   onDelete,
@@ -1436,6 +1478,8 @@ function CommentPopover({
   editing?: boolean;
   onChange?(comment: string): void;
   onColor?(color: HighlightColor): void;
+  kind?: MarkKind;
+  onKind?(kind: MarkKind): void;
   onCancel(): void;
   onSave(comment?: string): void;
   onDelete?(): void;
@@ -1460,9 +1504,20 @@ function CommentPopover({
     >
       {editing && (
         <div className="kx-reading-comment-colors" role="group" aria-label="Colour">
-          {HIGHLIGHT_COLORS.map((c) => (
-            <button key={c} type="button" className="kx-reading-swatch" data-color={c} aria-pressed={c === color} aria-label={`Make it ${c}`} title={c} onClick={() => onColor?.(c)} />
+          {paletteEntries().map((entry) => (
+            <button
+              key={entry.id}
+              type="button"
+              className="kx-reading-swatch"
+              data-color={entry.id}
+              style={{ "--swatch": colorRgb(entry.id) } as CSSProperties}
+              aria-pressed={entry.id === color}
+              aria-label={`Make it ${paletteLabel(entry)}`}
+              title={paletteLabel(entry)}
+              onClick={() => onColor?.(entry.id)}
+            />
           ))}
+          {kind && onKind && <MarkKindToggle value={kind} onChange={onKind} className="kx-reading-kinds" buttonClassName="kx-reading-kind" />}
         </div>
       )}
       {quote && <blockquote>{quote}</blockquote>}

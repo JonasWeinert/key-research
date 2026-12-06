@@ -23,11 +23,13 @@ import { watchSourceProgress } from "./source-progress";
 import { usePaletteSearch } from "./palette-search";
 import SearchPopup from "./SearchPopup";
 import SearchSourceMetadata from "./SearchSourceMetadata";
+import { registerLookUp } from "./look-up";
 import "./help";
 import { SEARCH, type SearchActivity, type SearchFind, type SearchPalette, type SearchPickerSeam, type SearchPopupSeam, type SearchText } from "./api";
 
 export type { SearchActivity, SearchFind, SearchPalette, SearchPickerSeam, SearchPopupSeam, SearchText } from "./api";
 
+registerLookUp();
 provideSeam<SearchPickerSeam>(SEARCH, "org.key.search.picker", { SearchPicker: lazy(() => import("./search-picker/SearchPicker").then((m) => ({ default: m.SearchPicker }))) });
 provideSeam<SearchFind>(SEARCH, "org.key.search.find", { useFind, EMPTY_FIND, kindOf, filterTerms, queryPattern, byItem, KindChips, FoundHit, SectionHeader, Snippet, useCollapsedGroups, collapsedGroups, GROUPS, searchTitles, searchAll });
 provideSeam<SearchActivity>(SEARCH, "org.key.search.activity", { ActivityBanner, ActivityPanel, isActive, jobProgress, referencesProgress, olderSources, watchSourceProgress, SourceMetadata: SearchSourceMetadata });

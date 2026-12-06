@@ -34,24 +34,31 @@ import { Icon } from '../ui/Icon';
 import { MarkdownEditor, MarkdownContent } from '../ui/MarkdownEditor';
 import { AnnotationText, HighlightInfo, type HighlightUsage } from './HighlightInfo';
 import { EmptyState, IconButton, PanelShell } from '../ui/primitives';
+import { Glyph } from '../ui/Glyph';
 import { useReaderOverlay } from './reader-dismiss';
+import { PaletteEditor } from '../ui/PaletteEditor';
+import { colorRgb, paletteEntry, paletteLabel, shortcutEntry, usePalette } from '../../../../org.key.annotations/ui/palette';
+import { markKindOf, storedMarkKind, useMarkKind, type MarkKind } from '../../../../org.key.annotations/ui/mark-kind';
 import {
   annotationId,
   boundsForRange,
   closeNativeCompanion,
-  HIGHLIGHT_COLORS,
-  HIGHLIGHT_COLOR_RGB,
   hasNativeCompanionText,
   isTauri,
   loadCanonicalAnnotations,
   openNativeCompanion,
   releaseNativeCompanionText,
+  bookmarkPlace,
+  newBookmark,
   saveCanonicalAnnotations,
+  splitAnnotations,
+  textForRange,
   searchReaderDocument,
   upsertAnnotationComment,
   watchNativeCompanion,
   type HighlightColor,
   type ReaderAnnotation,
+  type ReaderBookmark,
   type ReaderSearchMatch,
   type SelectionSnapshot,
   type TextRange,
@@ -71,7 +78,8 @@ import { CitationCardBody, ExternalWorkCardBody } from './CitationCard';
 import type { LibraryWorks } from './library-works';
 import { ReferenceList } from './ReferenceList';
 import { SidePanel } from '../ui/SidePanel';
-import { SelectionMenu, type ReaderMark, type ReaderMarkMenu, type ReaderPassage, type ReaderSelectionActions, type ReaderSelectionMode } from '../ui/SelectionMenu';
+import { useTextSelectionMenu } from '../../../../../apps/key-office/apps/key/src/renderer/contributions/menus';
+import { SelectionMenu, contributedTools, type ReaderMark, type ReaderMarkMenu, type ReaderPassage, type ReaderSelectionActions, type ReaderSelectionMode } from '../ui/SelectionMenu';
 import {
   HoverCardBridge,
   anchoredFloatingCardPosition,
@@ -1705,7 +1713,7 @@ interface CommentDraft {
   comment: string;
 }
 
-type ReaderPanel = 'search' | 'outline' | 'references' | 'comments';
+type ReaderPanel = 'search' | 'outline' | 'references' | 'comments' | 'palette' | 'bookmarks';
 interface HoveredLink {
   link: NativeLink & { synthetic?: boolean };
   rect: DOMRect;
@@ -1957,6 +1965,8 @@ interface PdfJsBenchmarkAppProps {
   initialFit?: 'width' | 'page';
   /** Mark links and citations in the text (unmarked, they stay clickable). */
   linkMarks?: boolean;
+  /** The workspace whose highlight palette the swatches show (Key's colours without one). */
+  workspaceId?: string;
 }
 
 /** A heading of the document outline; `top` is the fraction down its page where it starts. */
@@ -2023,6 +2033,8 @@ export interface PdfReaderChromeState {
   activeCommentId: string | null;
   outlineCount: number;
   referenceCount: number;
+  /** Personal bookmarks (none where the reader has no library, as in a review). */
+  bookmarks: Array<{ id: string; page: number; title?: string }>;
 }
 
 export interface PdfReaderHandle {
@@ -2047,6 +2059,8 @@ export interface PdfReaderHandle {
   showMark(id: string): boolean;
   closeSearch(): void;
   togglePanel(panel: PdfReaderPanel): void;
+  /** Bookmarks the place in view, or takes off the bookmark on the page in view. */
+  toggleBookmark(): void;
   closePanel(): void;
   /** Scrolls `page` into view with `top` (a fraction down it) at the top. */
   goTo(page: number, top?: number): void;
@@ -2054,9 +2068,9 @@ export interface PdfReaderHandle {
    *  background work, dropped (null) when `signal` aborts first. */
   renderRegion(page: number, rect: number[], width: number, signal?: AbortSignal): Promise<string | null>;
   /** Reading mode: a highlight on a text range the host located; its id. */
-  addHighlightAt(range: TextRange, text: string, color: HighlightColor, comment?: string): string | undefined;
+  addHighlightAt(range: TextRange, text: string, color: HighlightColor, comment?: string, kind?: MarkKind): string | undefined;
   /** Reading mode: a highlight's colour or comment changed; false when it is not here. */
-  updateAnnotation(id: string, patch: { color?: HighlightColor; comment?: string }): boolean;
+  updateAnnotation(id: string, patch: { color?: HighlightColor; comment?: string; kind?: MarkKind }): boolean;
   removeAnnotation(id: string): boolean;
 }
 
@@ -2098,7 +2112,10 @@ function PdfJsBenchmarkApp({
   hoverCards = true,
   linkMarks = true,
   initialFit = 'width',
+  workspaceId,
 }: PdfJsBenchmarkAppProps = {}, ref) {
+  const palette = usePalette(workspaceId);
+  const [markKind, setMarkKind] = useMarkKind();
   const scrollRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -2124,6 +2141,7 @@ function PdfJsBenchmarkApp({
   const deletedAnnotationsRef = useRef(new Set<string>());
   const [selection, setSelection] = useState<SelectionSnapshot | null>(null);
   const [activeAnnotation, setActiveAnnotation] = useState<ReaderAnnotation | null>(null);
+  const [bookmarks, setBookmarks] = useState<ReaderBookmark[]>([]);
   // A highlight that was clicked shows its info card; one just made keeps the small toolbar.
   const [annotationInfo, setAnnotationInfo] = useState(false);
   const [contextRect, setContextRect] = useState<DOMRect | null>(null);
@@ -2245,6 +2263,9 @@ function PdfJsBenchmarkApp({
   const cancelCitationHoverExit = useCallback(() => citationHoverBridgeRef.current?.cancel(), []);
   // Settings › Reading changes reach an open reader at once.
   useEffect(() => overlayRef.current?.setLinkMarks(linkMarks), [linkMarks]);
+  useEffect(() => overlayRef.current?.repaintColors(), [palette.version]);
+  // The open highlight (its card or menu showing) has a handle at each end to resize it (R7).
+  useEffect(() => overlayRef.current?.setResizable(!selection && activeAnnotation ? activeAnnotation.id : null), [activeAnnotation, selection]);
   useEffect(() => {
     if (hoverCards) return;
     setHoveredCitation(null);
@@ -2430,10 +2451,24 @@ function PdfJsBenchmarkApp({
       );
       const restored = annotationStoreRef.current ? await annotationStoreRef.current.load().catch(() => loadCanonicalAnnotations(companion.id)) : await loadCanonicalAnnotations(companion.id);
       if (generation !== loadGenerationRef.current) return;
-      setAnnotations(restored);
-      annotationSnapshotRef.current = restored;
+      const { marks: restoredMarks, bookmarks: restoredBookmarks } = splitAnnotations(restored);
+      setAnnotations(restoredMarks);
+      annotationSnapshotRef.current = restoredMarks;
       deletedAnnotationsRef.current.clear();
-      overlay.setAnnotations(restored);
+      overlay.setAnnotations(restoredMarks);
+      setBookmarks(annotationStoreRef.current ? [] : restoredBookmarks);
+      overlay.onAnnotationResize((annotation, range) => {
+        const current = annotationSnapshotRef.current.find(a => a.id === annotation.id);
+        if (!current) return;
+        const text = textForRange(overlay.textPages, range);
+        const { anchor: _stale, ...rest } = current;
+        const resized: ReaderAnnotation = { ...rest, range, text, updatedAt: new Date().toISOString() };
+        updateAnnotationsRef.current([...annotationSnapshotRef.current.filter(a => a.id !== annotation.id), resized]);
+        const saved = annotationSnapshotRef.current.find(a => a.id === annotation.id) ?? resized;
+        setActiveAnnotation(saved);
+        setContextRect(overlay.viewportRectForRange(range) ?? null);
+        setStatus('Highlight resized');
+      });
       overlay.onSelection(snapshot => {
         setSelection(snapshot);
         setContextRect(snapshot?.viewportRect ?? null);
@@ -2730,6 +2765,7 @@ function PdfJsBenchmarkApp({
       .catch(error => setStatus(`Benchmark fixture failed: ${String(error)}`));
   }, [initialFile, load]);
 
+  const updateAnnotationsRef = useRef<(next: ReaderAnnotation[]) => void>(() => undefined);
   const updateAnnotations = useCallback((next: ReaderAnnotation[]) => {
     const documentId = documentIdRef.current;
     if (!documentId) return;
@@ -2753,9 +2789,10 @@ function PdfJsBenchmarkApp({
     void (store ? store.save(next, [...deletedAnnotationsRef.current]) : saveCanonicalAnnotations(documentId, next, [...deletedAnnotationsRef.current])).then(() => { if (documentIdRef.current === documentId) setStatus('Annotation saved'); }).catch(error => { if (documentIdRef.current === documentId) setStatus(`Annotation not saved: ${String(error)}`); });
     overlayRef.current?.setAnnotations(next);
   }, []);
+  updateAnnotationsRef.current = updateAnnotations;
 
   const addHighlight = useCallback(
-    (color: HighlightColor) => {
+    (color: HighlightColor, kind?: MarkKind) => {
       const documentId = documentIdRef.current;
       if (!documentId) return;
       const range = selection?.range ?? activeAnnotation?.range;
@@ -2768,11 +2805,14 @@ function PdfJsBenchmarkApp({
           annotation.range.end.index === range.end.index,
       );
       const now = new Date().toISOString();
+      // A new mark is the kind picked in the toolbar; a recoloured one keeps its own.
+      const as = kind ?? (exact && !selection ? markKindOf(exact) : markKind);
       const updated: ReaderAnnotation = exact
-        ? { ...exact, color, updatedAt: now }
+        ? { ...exact, color, kind: as, updatedAt: now }
         : {
             id: annotationId(),
             documentId,
+            kind: as,
             range,
             text: selection?.text ?? activeAnnotation?.text ?? '',
             color,
@@ -2792,11 +2832,63 @@ function PdfJsBenchmarkApp({
           overlayRef.current?.viewportRectForRange(updated.range) ?? null,
         );
       });
-      setStatus(`Added ${color} highlight`);
+      setStatus(`Added ${paletteEntry(color)?.name ?? color} ${as === 'highlight' ? 'highlight' : as === 'strike' ? 'strikethrough' : 'underline'}`);
       return updated;
     },
-    [activeAnnotation, annotations, selection, updateAnnotations],
+    [activeAnnotation, annotations, markKind, selection, updateAnnotations],
   );
+
+  // Personal bookmarks (R6): saved on their own, beside the marks, as `kind: bookmark` annotations.
+  const bookmarksRef = useRef(bookmarks);
+  bookmarksRef.current = bookmarks;
+  const saveBookmarks = useCallback((next: ReaderBookmark[], changed: ReaderBookmark[], deleted: string[] = []) => {
+    const documentId = documentIdRef.current;
+    if (!documentId) return;
+    setBookmarks(splitAnnotations(next).bookmarks);
+    void saveCanonicalAnnotations(documentId, changed as unknown as ReaderAnnotation[], deleted).catch(error => setStatus(`Bookmark not saved: ${String(error)}`));
+  }, []);
+  const toggleBookmark = useCallback(() => {
+    const documentId = documentIdRef.current;
+    const state = controllerRef.current?.currentViewState();
+    if (!documentId || !state || annotationStoreRef.current) return;
+    const current = bookmarksRef.current;
+    const here = current.find(b => b.anchor.page === state.pageIndex);
+    if (here) {
+      saveBookmarks(current.filter(b => b.id !== here.id), [], [here.id]);
+      setStatus(`Bookmark on page ${state.pageIndex + 1} removed`);
+      return;
+    }
+    const made = newBookmark(documentId, state.pageIndex, state.pageOffsetFraction);
+    saveBookmarks([...current, made], [made]);
+    setStatus(`Page ${state.pageIndex + 1} bookmarked`);
+  }, [saveBookmarks]);
+  const renameBookmark = useCallback((id: string, title: string) => {
+    const current = bookmarksRef.current;
+    const found = current.find(b => b.id === id);
+    if (!found || (found.title ?? '') === title.trim()) return;
+    const { title: _old, ...rest } = found;
+    const renamed: ReaderBookmark = { ...rest, ...(title.trim() ? { title: title.trim() } : {}), updatedAt: new Date().toISOString() };
+    saveBookmarks(current.map(b => (b.id === id ? renamed : b)), [renamed]);
+  }, [saveBookmarks]);
+  const removeBookmark = useCallback((id: string) => {
+    saveBookmarks(bookmarksRef.current.filter(b => b.id !== id), [], [id]);
+  }, [saveBookmarks]);
+
+  // The toolbar's highlight/underline/strikethrough: an open mark's own kind (changed in
+  // place), else the kind the swatches make next.
+  const kindToggle = useMemo(() => {
+    const open = !selection && activeAnnotation ? activeAnnotation : null;
+    return {
+      value: open ? markKindOf(open) : markKind,
+      onChange: (kind: MarkKind) => {
+        setMarkKind(kind);
+        if (!open) return;
+        const updated = { ...open, kind, updatedAt: new Date().toISOString() };
+        updateAnnotations([...annotationSnapshotRef.current.filter(a => a.id !== open.id), updated]);
+        setActiveAnnotation(updated);
+      },
+    };
+  }, [activeAnnotation, markKind, selection, setMarkKind, updateAnnotations]);
 
   const openCommentEditor = useCallback(() => {
     const range = selection?.range ?? activeAnnotation?.range;
@@ -2924,6 +3016,12 @@ function PdfJsBenchmarkApp({
   }, [activeAnnotation, selection]);
 
   /** The passage under the selection toolbar: its text, first page and boxes there. */
+  // Features' entries on any text selection (text/selection: Look up, plugins' actions).
+  const textSelection = useMemo(
+    () => (selection?.text.trim() ? { text: selection.text, surface: 'pdf' as const, page: selection.range.start.page, anchor: { range: selection.range } } : null),
+    [selection],
+  );
+  const textMenu = useTextSelectionMenu(textSelection);
   const selectedPassage = useCallback(() => {
     const range = selection?.range ?? activeAnnotation?.range;
     const text = (selection?.text ?? activeAnnotation?.text ?? '').trim();
@@ -3088,6 +3186,13 @@ function PdfJsBenchmarkApp({
         return;
       }
       if (editing) return;
+      // A palette entry's own shortcut highlights the selection (or recolours the open highlight).
+      const shortcut = (selection || activeAnnotation) && shortcutEntry(event);
+      if (shortcut) {
+        event.preventDefault();
+        addHighlight(shortcut.id);
+        return;
+      }
       const controller = controllerRef.current;
       if (!controller) return;
       const pageStep = Math.max(120, (scrollRef.current?.clientHeight ?? 600) * 0.86);
@@ -3112,7 +3217,9 @@ function PdfJsBenchmarkApp({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
     activateSearch,
+    activeAnnotation,
     activeSearchIndex,
+    addHighlight,
     copyContextText,
     expandedCitationNumber,
     externalCitationExpanded,
@@ -3320,7 +3427,7 @@ function PdfJsBenchmarkApp({
       marks.set(`h${page}`, marks.get(`h${page}`) ?? {
         page,
         kind: 'highlight',
-        rgb: HIGHLIGHT_COLOR_RGB[annotation.color],
+        rgb: colorRgb(annotation.color),
       });
     }
     for (const match of searchMatches) {
@@ -3460,15 +3567,16 @@ function PdfJsBenchmarkApp({
       },
       togglePanel: panel =>
         setActivePanel(current => (current === panel ? null : panel)),
+      toggleBookmark,
       closePanel: () => setActivePanel(null),
       goTo: (page, top = 0) =>
         controllerRef.current?.scrollToBounds(page, { left: 0, right: 0, top, bottom: top }),
       renderRegion: (page, rect, width, signal) => controllerRef.current?.renderRegion(page, rect, width, signal) ?? Promise.resolve(null),
-      addHighlightAt: (range, text, color, comment) => {
+      addHighlightAt: (range, text, color, comment, kind = storedMarkKind()) => {
         const documentId = documentIdRef.current;
         if (!documentId) return undefined;
         const now = new Date().toISOString();
-        const created: ReaderAnnotation = { id: annotationId(), documentId, range, text, color, createdAt: now, updatedAt: now, ...(comment?.trim() ? { comment: comment.trim() } : {}) };
+        const created: ReaderAnnotation = { id: annotationId(), documentId, kind, range, text, color, createdAt: now, updatedAt: now, ...(comment?.trim() ? { comment: comment.trim() } : {}) };
         updateAnnotations([...annotationSnapshotRef.current, created]);
         return created.id;
       },
@@ -3479,7 +3587,7 @@ function PdfJsBenchmarkApp({
         updateAnnotations(
           current.map(a =>
             a.id === id
-              ? { ...a, ...(patch.color ? { color: patch.color } : {}), ...(patch.comment !== undefined ? { comment: patch.comment.trim() || undefined } : {}), updatedAt: now }
+              ? { ...a, ...(patch.color ? { color: patch.color } : {}), ...(patch.kind ? { kind: patch.kind } : {}), ...(patch.comment !== undefined ? { comment: patch.comment.trim() || undefined } : {}), updatedAt: now }
               : a,
           ),
         );
@@ -3529,14 +3637,16 @@ function PdfJsBenchmarkApp({
         text: comment.text,
         comment: comment.comment ?? '',
         color: comment.color,
-        accentRgb: HIGHLIGHT_COLOR_RGB[comment.color],
+        accentRgb: colorRgb(comment.color),
       })),
       activeCommentId: activeAnnotation?.comment ? activeAnnotation.id : null,
       outlineCount: analysis?.document.toc.length ?? 0,
       referenceCount: libraryReferences?.length || analysis?.references.length || 0,
+      bookmarks: bookmarks.map(b => ({ id: b.id, page: b.anchor.page, ...(b.title ? { title: b.title } : {}) })),
     });
   }, [
     activePanel,
+    bookmarks,
     activeAnnotation,
     activeSearchIndex,
     analysis,
@@ -3738,7 +3848,8 @@ function PdfJsBenchmarkApp({
           text={activeAnnotation.text}
           comment={activeAnnotation.comment}
           color={activeAnnotation.color}
-          colors={Object.fromEntries(HIGHLIGHT_COLORS.map(color => [color, HIGHLIGHT_COLOR_RGB[color]]))}
+          colors={Object.fromEntries(palette.entries.map(entry => [entry.id, colorRgb(entry.id)]))}
+          colorLabels={Object.fromEntries(palette.entries.map(entry => [entry.id, paletteLabel(entry)]))}
           createdAt={activeAnnotation.createdAt}
           updatedAt={activeAnnotation.updatedAt}
           place={`p. ${activeAnnotation.range.start.page + 1}`}
@@ -3759,6 +3870,8 @@ function PdfJsBenchmarkApp({
             return { left: Math.max(lo, Math.min(hi, context.left + context.width / 2 - 156)) - origin.x, top: top - origin.y };
           })()}
           onColor={color => addHighlight(color as HighlightColor)}
+          kind={kindToggle.value}
+          onKind={kindToggle.onChange}
           onComment={openCommentEditor}
           onCopy={() => void copyContextText()}
           onCite={onCite ? citeContext : undefined}
@@ -3773,13 +3886,15 @@ function PdfJsBenchmarkApp({
         passage={selectedPassage}
         actions={selection ? selectionActions : undefined}
         mode={selection && selectionActions ? selectionMode : undefined}
-        colors={HIGHLIGHT_COLORS.map(color => ({
-          id: color,
-          label: `${color} highlight`,
-          rgb: HIGHLIGHT_COLOR_RGB[color],
-          pressed: activeAnnotation?.color === color,
-          run: () => void addHighlight(color),
+        colors={palette.entries.map(entry => ({
+          id: entry.id,
+          label: `Highlight ${paletteLabel(entry)}`,
+          rgb: colorRgb(entry.id),
+          pressed: activeAnnotation?.color === entry.id,
+          run: () => void addHighlight(entry.id),
         }))}
+        onEditColors={workspaceId ? () => setActivePanel('palette') : undefined}
+        kind={kindToggle}
         tools={[
           { id: 'copy', label: 'Copy selected text', title: 'Copy', icon: 'copy', run: () => void copyContextText() },
           ...(onCite ? [{ id: 'cite', label: 'Cite', title: 'Copy as a quote with its source', icon: 'cite' as const, run: citeContext }] : []),
@@ -3801,6 +3916,11 @@ function PdfJsBenchmarkApp({
               }
             : { id: 'comment', label: activeAnnotation?.comment ? 'Edit note' : 'Add note', icon: 'comment' as const, run: openCommentEditor },
           ...(activeAnnotation ? [{ id: 'delete', label: 'Delete annotation', title: 'Delete', icon: 'trash' as const, danger: true, run: removeActiveAnnotation }] : []),
+          ...contributedTools(textMenu, () => {
+            overlayRef.current?.clearBrowserSelection();
+            setSelection(null);
+            setContextRect(null);
+          }),
         ]}
         onDone={() => {
           overlayRef.current?.clearBrowserSelection();
@@ -3991,14 +4111,14 @@ function PdfJsBenchmarkApp({
                 >
                   <span
                     className={`pdfjs-comment-swatch color-${comment.color}`}
-                    style={{ background: `rgb(${HIGHLIGHT_COLOR_RGB[comment.color]})` }}
+                    style={{ background: `rgb(${colorRgb(comment.color)})` }}
                   />
                   <span>
                     <small>Page {comment.range.start.page + 1}</small>
                     <AnnotationText
                       text={comment.text}
                       comment={comment.comment}
-                      rgb={HIGHLIGHT_COLOR_RGB[comment.color]}
+                      rgb={colorRgb(comment.color)}
                       renderComment={markdown => <MarkdownContent markdown={markdown} />}
                     />
                   </span>
@@ -4012,6 +4132,51 @@ function PdfJsBenchmarkApp({
               detail="Select text in the PDF and choose Add note to start a comment."
             />
           )}
+        </PanelShell>
+      )}
+      {activePanel === 'palette' && (
+        <PanelShell title="Highlight colours" detail="This workspace's colours" icon="highlight" onClose={() => setActivePanel(null)} className="pdfjs-reader-panel">
+          <PaletteEditor workspaceId={workspaceId} compact />
+        </PanelShell>
+      )}
+      {activePanel === 'bookmarks' && (
+        <PanelShell
+          title="Bookmarks"
+          detail={`${bookmarks.length} ${bookmarks.length === 1 ? 'bookmark' : 'bookmarks'}`}
+          icon="bookmark"
+          onClose={() => setActivePanel(null)}
+          className="pdfjs-reader-panel"
+        >
+          <div className="pdfjs-bookmarks">
+            <button type="button" className="pdfjs-bookmarks-add" disabled={!ready || !!annotationStore} onClick={toggleBookmark}>
+              <Glyph name="bookmark" size={13} />
+              <span>{bookmarks.some(b => b.anchor.page === (controllerRef.current?.currentViewState().pageIndex ?? -1)) ? 'Remove the bookmark on this page' : 'Bookmark this page'}</span>
+            </button>
+            {bookmarks.length ? (
+              <ul className="pdfjs-bookmark-list" aria-label="Bookmarks">
+                {bookmarks.map(bookmark => (
+                  <li key={bookmark.id}>
+                    <button type="button" className="pdfjs-bookmark-go" title={`Go to page ${bookmark.anchor.page + 1}`} onClick={() => controllerRef.current?.scrollToBounds(bookmark.anchor.page, { left: 0, right: 0, top: bookmark.anchor.y, bottom: bookmark.anchor.y })}>
+                      <small>{bookmark.anchor.page + 1}</small>
+                    </button>
+                    <input
+                      key={bookmark.title ?? ''}
+                      aria-label={`Name of the bookmark on page ${bookmark.anchor.page + 1}`}
+                      placeholder={bookmarkPlace(bookmark, analysis?.document.toc)}
+                      defaultValue={bookmark.title ?? ''}
+                      onBlur={event => renameBookmark(bookmark.id, event.target.value)}
+                      onKeyDown={event => event.key === 'Enter' && event.currentTarget.blur()}
+                    />
+                    <button type="button" className="pdfjs-bookmark-remove" aria-label={`Remove the bookmark on page ${bookmark.anchor.page + 1}`} title="Remove" onClick={() => removeBookmark(bookmark.id)}>
+                      <Glyph name="close" size={11} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <EmptyState icon="bookmark" title="No bookmarks yet" detail="Bookmark a page to come back to it. Bookmarks are yours: they are not part of the PDF." />
+            )}
+          </div>
         </PanelShell>
       )}
       {activePanel === 'outline' && (
