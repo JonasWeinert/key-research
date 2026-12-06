@@ -511,13 +511,31 @@ impl Review {
                 let spec = self.spec(a)?;
                 let target = Target::parse(&arg::<Option<String>>(a, "target")?.unwrap_or_else(|| "docx".into()))?;
                 let output: Json = arg(a, "output")?;
-                let payload = self.output(&spec, &output, target)?;
+                // A file takes the payload for its kind (LaTeX or Markdown) and is written here.
+                let path: Option<String> = arg(a, "path")?;
+                let file = match (target, &path) {
+                    (Target::File, Some(p)) => Some((std::path::PathBuf::from(p), crate::outputs::file::kind_of(std::path::Path::new(p))?)),
+                    (Target::File, None) => return Err("Name the file to insert into (path)".into()),
+                    _ => None,
+                };
+                let build = match &file {
+                    Some((_, crate::outputs::file::FileKind::Latex)) => Target::Latex,
+                    Some(_) => Target::Generic,
+                    None => target,
+                };
+                let mut payload = self.output(&spec, &output, build)?;
+                payload.target = target;
                 for key in &payload.citations {
                     self.ensure_method_reference(key)?;
                 }
                 if command == "review_output_insert" {
                     let id = payload.marker.rsplit('/').next().unwrap_or("").to_string();
-                    let place = json!({ "target": target, "anchor": arg::<Option<String>>(a, "anchor")?, "at": now() });
+                    let mut anchor = arg::<Option<String>>(a, "anchor")?;
+                    if let Some((p, _)) = &file {
+                        payload.placed = Some(crate::outputs::file::place(p, &payload)?);
+                        anchor = Some(format!("file:{}", p.display()));
+                    }
+                    let place = json!({ "target": target, "anchor": anchor, "at": now() });
                     self.specs().update(&spec.id, |s| {
                         match s.outputs.iter_mut().find(|o| o.id == id) {
                             Some(o) => {

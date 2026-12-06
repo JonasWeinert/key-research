@@ -6241,6 +6241,7 @@ interface %review-output {
         %output: json,
         %target: option<string>,
         %anchor: option<string>,
+        %path: option<string>,
     }
 
     /// Render an output for a document and record where it was placed, so refresh can replace it.
@@ -6262,9 +6263,10 @@ interface %review-output {
         %review-id: string,
         %output: json,
         %target: option<string>,
+        %path: option<string>,
     }
 
-    /// Render a PRISMA diagram, table, figure or snippet for a target (docx, note, latex, googleDocs, generic).
+    /// Render a PRISMA diagram, table, figure or snippet for a target (docx, note, latex, googleDocs, generic, file, wordDesktop).
     %render: func(params: %render-params) -> result<json, action-error>;
 
     record %snippet-params {

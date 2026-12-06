@@ -25,6 +25,8 @@ export interface InsertPayload {
   figure?: { format: "svg" | "png"; svg: string; pngBase64?: string; width: number; height: number; alt: string } | null;
   fileName?: string | null;
   citations?: string[];
+  /** For a `file` place: what the engine wrote (it places these itself). */
+  placed?: { path: string; replaced: boolean; files: string[] };
 }
 
 /** What a place is given besides the payload: the workspace the output comes from. */
@@ -43,6 +45,8 @@ export interface InsertPlace {
   target: InsertKind;
   /** For a `file` place: the file, so the engine builds the payload for its kind (.tex, .md). */
   path?: string;
+  /** Runs before the engine builds the payload (an open file saves its pending edits). */
+  prepare?(): Promise<void>;
   /** Places it and says what happened ("Inserted at the cursor"). */
   run(payload: InsertPayload, context: InsertContext): Promise<string>;
 }

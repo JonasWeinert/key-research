@@ -3,6 +3,7 @@
 //! and methods/results snippets. Every output carries a link back to the review so "refresh
 //! from review" can find and replace it.
 pub mod figures;
+pub mod file;
 pub mod insert;
 pub mod png;
 pub mod prisma;

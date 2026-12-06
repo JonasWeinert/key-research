@@ -72,6 +72,9 @@ pub struct Payload {
     pub file_name: Option<String>,
     /// Citation keys the content uses (the editor adds them to its bibliography).
     pub citations: Vec<String>,
+    /// For a file target: what the engine wrote (it places these itself).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub placed: Option<super::file::Placed>,
 }
 
 pub fn wrap_html(marker: &str, link: &str, html: &str) -> String {

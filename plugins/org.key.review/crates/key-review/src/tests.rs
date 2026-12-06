@@ -242,6 +242,19 @@ fn a_review_runs_from_search_to_documents() {
     assert_eq!(refreshed["refreshed"], json!(["prisma", "studies"]));
     assert!(after.contains("Studies included in review (n = 13)") && after.starts_with("\\section{Results}\n") && after.contains("\nText.\n"));
     assert_eq!(after.matches("\\begin{tikzpicture}").count(), 1);
+    // A linked Markdown file: the engine writes the PRISMA figure beside it and the block into it;
+    // inserting again replaces the block, and the file is recorded where the output went.
+    let dir = tempfile::tempdir().unwrap();
+    let md = dir.path().join("paper.md");
+    std::fs::write(&md, "# Results\n").unwrap();
+    let args = json!({ "output": { "id": "prisma", "kind": "prisma" }, "target": "file", "path": md });
+    let first = f.run("review_output_insert", args.clone());
+    assert_eq!((first["target"].clone(), first["placed"]["replaced"].clone()), (json!("file"), json!(false)));
+    assert!(dir.path().join("prisma.svg").exists());
+    assert_eq!(f.run("review_output_insert", args)["placed"]["replaced"], true);
+    let text = std::fs::read_to_string(&md).unwrap();
+    assert_eq!(text.matches("![PRISMA 2020 flow diagram](prisma.svg)").count(), 1, "{text}");
+    assert!(f.fails("review_output_insert", json!({ "output": { "kind": "prisma" }, "target": "file" })).contains("path"));
 }
 
 /// The generated R script against the user's R (metafor), in a renv project prepared offline

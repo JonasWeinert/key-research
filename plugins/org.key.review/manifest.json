@@ -1308,7 +1308,7 @@
       {
         "name": "review.output.render",
         "title": "Render an output",
-        "description": "Render a PRISMA diagram, table, figure or snippet for a target (docx, note, latex, googleDocs, generic).",
+        "description": "Render a PRISMA diagram, table, figure or snippet for a target (docx, note, latex, googleDocs, generic, file, wordDesktop).",
         "mutates": false,
         "params": {
           "additionalProperties": false,
@@ -1328,6 +1328,14 @@
               "type": "object"
             },
             "target": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "docx, note, latex, googleDocs, generic, file (a .tex or Markdown file, with path) or wordDesktop"
+            },
+            "path": {
+              "description": "For the file target: the .tex or Markdown file. Insert finds the output's marked block there and replaces it, or adds it at the end, and writes a figure beside it.",
               "type": [
                 "string",
                 "null"
@@ -1369,9 +1377,17 @@
               "type": [
                 "string",
                 "null"
-              ]
+              ],
+              "description": "docx, note, latex, googleDocs, generic, file (a .tex or Markdown file, with path) or wordDesktop"
             },
             "anchor": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "path": {
+              "description": "For the file target: the .tex or Markdown file. Insert finds the output's marked block there and replaces it, or adds it at the end, and writes a figure beside it.",
               "type": [
                 "string",
                 "null"

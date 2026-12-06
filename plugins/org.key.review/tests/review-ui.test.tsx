@@ -278,7 +278,7 @@ it("lists the places plugins give through documents.insertTargets, and places th
     await click([...document.querySelectorAll('[role="option"]')].find((o) => o.textContent?.includes("paper.tex"))!);
     await click(button("Insert"));
     await settle();
-    expect(sent("review.output.insert")).toEqual([expect.objectContaining({ target: "file" })]);
+    expect(sent("review.output.insert")).toEqual([expect.objectContaining({ target: "file", path: "/w/paper.tex" })]);
     expect(placed).toEqual([{ payload: expect.objectContaining({ marker: `key-review:${spec.id}/prisma` }), workspaceId: expect.any(String) }]);
     expect(document.body.textContent).toContain("Written to paper.tex");
   } finally {

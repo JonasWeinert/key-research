@@ -45,14 +45,16 @@ export function OutputsSheet({ cx, initial, onClose }: { cx: ReviewContext; init
   const [tikz, setTikz] = useState(false);
   const [placeId, setPlaceId] = useState(places[0]?.id ?? "copy");
   const place = places.find((p) => p.id === placeId) ?? places[0] ?? copyInsertTarget.places()[0];
+  // Overleaf, or a .tex file: the LaTeX form (TikZ for PRISMA, the preamble lines).
+  const latex = place.target === "latex" || (place.target === "file" && /\.(tex|ltx)$/i.test(place.path ?? ""));
   const output: Output = useMemo(() => {
     const base = { ...kind.output, ...(initial && kindKey(initial) === kind.id ? initial : {}) } as Output;
     if (kind.figure) Object.assign(base, { format: place.target === "googleDocs" ? "png" : format });
-    if (kind.id === "prisma" && place.target === "latex" && tikz) Object.assign(base, { latex: "tikz" });
+    if (kind.id === "prisma" && latex && tikz) Object.assign(base, { latex: "tikz" });
     return base;
-  }, [kind, initial, format, place.target, tikz]);
-  const key = JSON.stringify([output, place.target]);
-  const preview = useLoad(() => cx.calls.render(cx.spec.id, output, place.target), [cx.calls, cx.spec.id, key]);
+  }, [kind, initial, format, place.target, latex, tikz]);
+  const key = JSON.stringify([output, place.target, place.path]);
+  const preview = useLoad(() => cx.calls.render(cx.spec.id, output, place.target, place.path), [cx.calls, cx.spec.id, key]);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string>();
   const [error, setError] = useState("");
@@ -60,7 +62,8 @@ export function OutputsSheet({ cx, initial, onClose }: { cx: ReviewContext; init
     setBusy(true);
     setError("");
     try {
-      const payload = await cx.calls.insert(cx.spec.id, output, place.target, place.target === "docx" ? `bookmark:_KeyReview_${output.id ?? output.kind}` : undefined);
+      await place.prepare?.();
+      const payload = await cx.calls.insert(cx.spec.id, output, place.target, place.target === "docx" ? `bookmark:_KeyReview_${output.id ?? output.kind}` : undefined, place.path);
       setDone(await place.run(payload, { workspaceId: cx.workspaceId }));
       cx.reload();
     } catch (e) {
@@ -120,7 +123,7 @@ export function OutputsSheet({ cx, initial, onClose }: { cx: ReviewContext; init
                   { id: "png", label: "PNG" },
                 ]}
               />
-              {kind.id === "prisma" && place.target === "latex" && (
+              {kind.id === "prisma" && latex && (
                 <label className="kx-review-check">
                   <input type="checkbox" checked={tikz} onChange={(e) => setTikz(e.target.checked)} />
                   <span>As TikZ</span>
@@ -133,9 +136,9 @@ export function OutputsSheet({ cx, initial, onClose }: { cx: ReviewContext; init
             <LoadError error={preview.error} retry={preview.reload} />
           ) : (
             <div className="kx-review-preview" aria-busy={preview.loading || undefined}>
-              {p?.figure && !(place.target === "latex" && p.latex) ? (
+              {p?.figure && !(latex && p.latex) ? (
                 <div className="kx-review-figure-art" dangerouslySetInnerHTML={{ __html: p.figure.svg }} />
-              ) : place.target === "latex" && p?.latex ? (
+              ) : latex && p?.latex ? (
                 <pre className="kx-review-code">{[...p.preamble, "", p.latex].join("\n").trim()}</pre>
               ) : p?.html ? (
                 <div className="kx-review-html kx-review-doc" dangerouslySetInnerHTML={{ __html: p.html }} />
@@ -146,7 +149,7 @@ export function OutputsSheet({ cx, initial, onClose }: { cx: ReviewContext; init
               )}
             </div>
           )}
-          {p && p.preamble.length > 0 && place.target === "latex" && <p className="kx-review-hint">Add to the preamble: {p.preamble.join(" ")}</p>}
+          {p && p.preamble.length > 0 && latex && <p className="kx-review-hint">Add to the preamble: {p.preamble.join(" ")}</p>}
           {error && <Banner>{error}</Banner>}
         </div>
       </div>
