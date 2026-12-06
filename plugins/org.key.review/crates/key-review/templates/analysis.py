@@ -169,6 +169,253 @@ if len(y) > 2:
         lp, lh, _ = fit(y[keep], v[keep], method)
         loo.append({"id": r["id"], "label": r["label"], "estimate": lp["estimate"], "ciLow": lp["ciLow"], "ciHigh": lp["ciHigh"], "i2": lh["i2"]})
 
+# Further analyses, in the shapes of Key's own engine (metareg.rs, dependence.rs, pubbias.rs).
+# Weighted least squares given tau^2 follows metafor; tau^2 is REML (metafor's restricted
+# likelihood), the generalised DerSimonian-Laird estimator, or 0 for a fixed effect.
+warn = []
+mods = spec.get("moderators") or []
+crit_level = lambda df: stats.t(df).ppf(1 - (1 - level) / 2) if df else z
+
+
+def gls(yy, vv, x, tau2, knha):
+    w = 1 / (vv + tau2)
+    xtw = x.T * w
+    vb = np.linalg.inv(xtw @ x)
+    beta = vb @ (xtw @ yy)
+    resid = yy - x @ beta
+    k, p = x.shape
+    df = None
+    if knha:
+        vb = vb * float((w * resid ** 2).sum() / (k - p))
+        df = k - p
+    return beta, vb, df
+
+
+def tau2_of(yy, vv, x, how):
+    if how == "fe":
+        return 0.0
+    k, p = x.shape
+    w = 1 / vv
+    xtw = x.T * w
+    vb = np.linalg.inv(xtw @ x)
+    resid = yy - x @ (vb @ (xtw @ yy))
+    qe = float((w * resid ** 2).sum())
+    if how == "dl":
+        trace = w.sum() - np.trace(vb @ ((x.T * w ** 2) @ x))
+        return max(0.0, (qe - (k - p)) / trace)
+    # REML with moderators, as metafor: the restricted log-likelihood over tau^2 >= 0.
+    from scipy.optimize import minimize_scalar
+
+    def neg(t2):
+        ww = 1 / (vv + t2)
+        xtwx = (x.T * ww) @ x
+        r = yy - x @ np.linalg.solve(xtwx, (x.T * ww) @ yy)
+        return 0.5 * (np.log(vv + t2).sum() + np.linalg.slogdet(xtwx)[1] + float((ww * r ** 2).sum()))
+
+    upper = max(10 * float(np.var(yy)), 1e-6) + 10 * float(vv.max())
+    best = minimize_scalar(neg, bounds=(0.0, upper), method="bounded", options={"xatol": 1e-12})
+    return 0.0 if neg(0.0) <= best.fun else float(best.x)
+
+
+def coef_list(names, beta, vb, df):
+    out = []
+    for i, name in enumerate(names):
+        se = math.sqrt(vb[i, i])
+        stat = float(beta[i] / se)
+        dist = stats.t(df) if df else stats.norm
+        c = crit_level(df)
+        out.append({"name": name, "estimate": float(beta[i]), "se": se, "statistic": stat, "df": df, "p": float(2 * dist.sf(abs(stat))), "lower": float(beta[i] - c * se), "upper": float(beta[i] + c * se)})
+    return out
+
+
+def residual_q(yy, vv, x):
+    w = 1 / vv
+    xtw = x.T * w
+    resid = yy - x @ np.linalg.solve(xtw @ x, xtw @ yy)
+    vb = np.linalg.inv(xtw @ x)
+    return float((w * resid ** 2).sum()), w, vb
+
+
+def i2_h2(vv, x, tau2, qe):
+    k, p = x.shape
+    w = 1 / vv
+    pm = np.diag(w) - (w[:, None] * x) @ np.linalg.inv((x.T * w) @ x) @ (x.T * w)
+    vt = (k - p) / np.trace(pm)
+    if method == "fe":
+        return max(0.0, (qe - (k - p)) / qe) * 100 if qe > 0 else 0.0, qe / (k - p) if k > p else 1.0
+    return 100 * tau2 / (tau2 + vt), (tau2 + vt) / vt
+
+
+def moderator_design(rs):
+    cols, names = [np.ones(len(rs))], ["Intercept"]
+    for m in mods:
+        vals = [r[m["column"]] for r in rs]
+        if m["kind"] == "continuous":
+            cols.append(np.array([float(x) for x in vals]))
+            names.append(m["name"])
+        else:
+            for level_name in sorted(set(vals))[1:]:
+                cols.append(np.array([1.0 if x == level_name else 0.0 for x in vals]))
+                names.append(f"{m['name']}: {level_name}")
+    return np.column_stack(cols), names
+
+
+meta_regression = None
+if opt.get("metaRegression"):
+    if not mods:
+        warn.append("Meta-regression: map at least one moderator column")
+    else:
+        try:
+            keep = [i for i, (r, _, _) in enumerate(used) if all(r[m["column"]] not in ("", "NA") for m in mods)]
+            rs = [used[i][0] for i in keep]
+            yy, vv = y[keep], v[keep]
+            x, names = moderator_design(rs)
+            k, p = x.shape
+            if k <= p + 1:
+                raise ValueError(f"A model with {p} coefficients needs more than {p + 1} studies with values")
+            knha = hk and method != "fe"
+            tau2 = tau2_of(yy, vv, x, method)
+            beta, vb, df = gls(yy, vv, x, tau2, knha)
+            qe, _, _ = residual_q(yy, vv, x)
+            b1 = beta[1:]
+            qm = float(b1 @ np.linalg.solve(vb[1:, 1:], b1))
+            qm_p = float(stats.f(p - 1, k - p).sf(qm / (p - 1))) if knha else float(stats.chi2(p - 1).sf(qm))
+            if knha:
+                qm = qm / (p - 1)
+            i2, h2 = i2_h2(vv, x, tau2, qe)
+            r2 = None
+            if method != "fe":
+                t0 = tau2_of(yy, vv, np.ones((k, 1)), method)
+                r2 = max(0.0, 100 * (t0 - tau2) / t0) if t0 > 0 else 0.0
+            meta_regression = {
+                "coefficients": coef_list(names, beta, vb, df), "method": method, "test": "knha" if knha else "z", "k": k, "p": p,
+                "tau2": tau2, "i2": i2, "h2": h2, "r2": r2, "qe": qe, "qeDf": k - p, "qeP": float(stats.chi2(k - p).sf(qe)),
+                "qm": qm, "qmDf": [p - 1, k - p if knha else None], "qmP": qm_p, "permutation": None, "bubble": None,
+                "leftOut": [r["label"] for i, (r, _, _) in enumerate(used) if i not in keep], "warnings": [],
+            }
+        except Exception as e:
+            warn.append(f"Meta-regression: {e}")
+
+multilevel = None
+if opt.get("multilevel"):
+    if not used or "cluster" not in used[0][0]:
+        warn.append("Multilevel model: map the column that names each estimate's study")
+    else:
+        try:
+            from scipy.optimize import minimize
+
+            cl = [r["cluster"] for r, _, _ in used]
+            k = len(y)
+            g = np.array([[1.0 if a == b else 0.0 for b in cl] for a in cl])
+            x = np.ones((k, 1))
+
+            def neg_reml(log_s):
+                s1, s2 = np.exp(log_s)
+                vm = np.diag(v) + s1 * g + s2 * np.eye(k)
+                wi = np.linalg.inv(vm)
+                xtwx = x.T @ wi @ x
+                beta = np.linalg.solve(xtwx, x.T @ wi @ y)
+                r = y - x @ beta
+                return 0.5 * (np.linalg.slogdet(vm)[1] + np.linalg.slogdet(xtwx)[1] + float(r @ wi @ r))
+
+            best = minimize(neg_reml, np.log([max(float(np.var(y)), 1e-4) / 2] * 2), method="Nelder-Mead", options={"xatol": 1e-10, "fatol": 1e-12, "maxiter": 4000})
+            s1, s2 = (float(s) for s in np.exp(best.x))
+            vm = np.diag(v) + s1 * g + s2 * np.eye(k)
+            wi = np.linalg.inv(vm)
+            vb = np.linalg.inv(x.T @ wi @ x)
+            beta = vb @ (x.T @ wi @ y)
+            df = None
+            if hk:
+                df = k - 1
+            multilevel = {
+                "model": "three-level", "modelLabel": "Three-level random-effects model (REML)", "k": k, "studies": len(set(cl)),
+                "coefficients": coef_list(["Intercept"], beta, vb, df), "robust": None, "sigma2": [s1, s2], "rho": None,
+                "aggregated": None, "pooled": None, "warnings": [],
+            }
+        except Exception as e:
+            warn.append(f"Multilevel model: {e}")
+
+
+def trim_fill(yy, vv, estimator):
+    """Duval and Tweedie's trim and fill, step by step as metafor's trimfill.rma.uni."""
+    k = len(yy)
+    if k < 3:
+        raise ValueError("Trim and fill needs at least three studies")
+    x = np.column_stack([np.ones(k), np.sqrt(vv)])
+    slope = gls(yy, vv, x, tau2_of(yy, vv, x, method), False)[0][1]
+    right = slope < 0
+    sgn = -1.0 if right else 1.0
+    order = np.argsort(sgn * yy, kind="stable")
+    ys, vs = sgn * yy[order], vv[order]
+    k0, prev, beta, se_k0 = 0, None, 0.0, 0.0
+    for _ in range(100):
+        if k0 == prev:
+            break
+        prev = k0
+        n = k - k0
+        beta = fit(ys[:n], vs[:n], method)[0]["estimate"] if n > 1 else float(ys[0])
+        c = ys - beta
+        rank = np.empty(k)
+        rank[np.argsort(np.abs(c), kind="stable")] = np.arange(1, k + 1)
+        signed = np.sign(c) * rank
+        if estimator == "R0":
+            neg = -signed[signed < 0]
+            est = k - (neg.max() if len(neg) else 0.0) - 1
+            se_k0 = math.sqrt(2 * max(est, 0) + 2)
+        else:
+            sr = signed[signed > 0].sum()
+            est = (4 * sr - k * (k + 1)) / (2 * k - 1)
+            var_sr = (k * (k + 1) * (2 * k + 1) + 10 * est ** 3 + 27 * est ** 2 + 17 * est - 18 * k * est ** 2 - 18 * k * est + 6 * k ** 2 * est) / 24
+            se_k0 = 4 * math.sqrt(max(var_sr, 0)) / (2 * k - 1)
+        k0 = int(min(max(round(est), 0), k - 1))
+    else:
+        raise ValueError("Trim and fill did not converge")
+    filled = [[float(sgn * (2 * beta - ys[i])), float(vs[i])] for i in range(k - k0, k)]
+    ally = np.concatenate([yy, [f[0] for f in filled]])
+    allv = np.concatenate([vv, [f[1] for f in filled]])
+    p, h, _ = fit(ally, allv, method)
+    pooled_full = {"estimate": p["estimate"], "se": p["se"], "lower": p["ciLow"], "upper": p["ciHigh"], "statistic": p["statistic"], "p": p["p"],
+                   "tau2": h["tau2"], "tau": h["tau"], "q": h["q"], "df": h["df"], "qP": h["pQ"], "i2": h["i2"], "h2": h["h2"],
+                   "piLower": p.get("piLow"), "piUpper": p.get("piHigh"), "k": p["k"], "method": method, "hartungKnapp": hk and method != "fe"}
+    p_k0 = 1 - sum(0.5 ** (m + 2) for m in range(-1, k0)) if estimator == "R0" else None
+    return {"estimator": estimator, "side": "right" if right else "left", "k0": k0, "seK0": se_k0, "pK0": p_k0, "filled": filled, "pooled": pooled_full}
+
+
+trim_fill_result = None
+if opt.get("trimFill"):
+    try:
+        trim_fill_result = trim_fill(y, v, "R0" if str(opt["trimFill"]).upper() == "R0" else "L0")
+    except Exception as e:
+        warn.append(f"Trim and fill: {e}")
+
+network = None
+if opt.get("network"):
+    if not used or "treatment" not in used[0][0]:
+        warn.append("Network meta-analysis: map the treatment and comparator columns")
+    else:
+        try:
+            pairs = [(r["treatment"], r["comparator"]) for r, _, _ in used]
+            treatments = sorted({t for pair in pairs for t in pair})
+            ref = opt.get("reference") if opt.get("reference") in treatments else treatments[0]
+            others = [t for t in treatments if t != ref]
+            x = np.array([[(1.0 if a == t else 0.0) - (1.0 if b == t else 0.0) for t in others] for a, b in pairs])
+            knha = hk and method != "fe"
+            tau2 = tau2_of(y, v, x, method)
+            beta, vb, df = gls(y, v, x, tau2, knha)
+            qe, _, _ = residual_q(y, v, x)
+            qdf = len(y) - len(others)
+            nw = []
+            clusters = [r.get("cluster") for r, _, _ in used if r.get("cluster")]
+            if len(clusters) != len(set(clusters)):
+                nw.append("Some studies give several contrasts; they are treated as independent")
+            ests = []
+            for c in coef_list(others, beta, vb, df):
+                ests.append({"treatment": c["name"], "estimate": c["estimate"], "se": c["se"], "ciLow": c["lower"], "ciHigh": c["upper"], "p": c["p"]})
+            network = {"reference": ref, "treatments": treatments, "estimates": ests, "tau2": tau2, "q": qe, "qDf": qdf,
+                       "qP": float(stats.chi2(qdf).sf(qe)) if qdf > 0 else 1.0, "k": len(y), "warnings": nw}
+        except Exception as e:
+            warn.append(f"Network meta-analysis: {e}")
+
 ratio = measure in ("RR", "OR") or (measure == "GEN" and any(r["ratio"].upper() == "TRUE" for r, _, _ in used))
 result = {
     "shape": 1, "runner": "python",
@@ -176,7 +423,8 @@ result = {
     "measure": measure, "measureLabel": measure, "method": method, "hartungKnapp": hk, "level": level,
     "transform": "exp" if ratio else "none",
     "pooled": pooled, "fixed": fixed, "heterogeneity": het, "studies": studies, "skipped": skipped,
-    "subgroups": subgroups, "subgroupTest": subgroup_test, "egger": egger, "leaveOneOut": loo, "warnings": [],
+    "subgroups": subgroups, "subgroupTest": subgroup_test, "egger": egger, "leaveOneOut": loo,
+    "metaRegression": meta_regression, "multilevel": multilevel, "trimFill": trim_fill_result, "network": network, "warnings": warn,
 }
 (root / "results").mkdir(exist_ok=True)
 (root / "results" / "python.json").write_text(json.dumps(result, indent=2))

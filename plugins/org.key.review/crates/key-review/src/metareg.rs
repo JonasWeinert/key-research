@@ -29,7 +29,7 @@ pub struct Moderator {
     pub values: Vec<ModValue>,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct BubblePoint {
     pub id: String,
@@ -40,7 +40,7 @@ pub struct BubblePoint {
     pub weight: f64,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct BubbleLine {
     pub x: f64,
@@ -49,7 +49,7 @@ pub struct BubbleLine {
     pub upper: f64,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Bubble {
     pub moderator: String,
@@ -57,7 +57,7 @@ pub struct Bubble {
     pub line: Vec<BubbleLine>,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Permutation {
     pub iterations: usize,
@@ -67,7 +67,7 @@ pub struct Permutation {
     pub qm_p: f64,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct MetaReg {
     pub coefficients: Vec<Coef>,

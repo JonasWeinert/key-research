@@ -1,6 +1,7 @@
 //! Extraction databases: the form is the schema (one column per field; formula and rollup
 //! columns work as in any database), rows are bound to included studies' library sources, and
 //! an effect mapping says which columns feed an analysis.
+use crate::metareg::{ModValue, Moderator};
 use crate::analysis::AnalysisInput;
 use crate::dbs::{self, Databases, column, options};
 use crate::meta::StudyData;
@@ -127,6 +128,13 @@ pub struct EffectMapping {
     pub subgroup: Option<String>,
     /// Only rows where this column is checked (or holds this option).
     pub filter: Option<(String, Json)>,
+    /// Moderator columns for meta-regression (numbers, or categories otherwise).
+    pub moderators: Vec<String>,
+    /// The column naming each estimate's study, for the multilevel model.
+    pub cluster: Option<String>,
+    /// The treatment and comparator columns of each contrast, for a network.
+    pub treatment: Option<String>,
+    pub comparator: Option<String>,
 }
 
 pub const ROLES: &[&str] = &["e1", "n1", "e2", "n2", "m1", "sd1", "m2", "sd2", "estimate", "se", "lower", "upper", "r", "t", "df", "time1", "time2"];
@@ -150,6 +158,8 @@ pub fn export(dbs: &dyn Databases, database: &str, mapping: &EffectMapping, opti
     // related rows, a value from the study's library item) feed analyses with their computed
     // values, as the database page shows them (the host's resolver computes them).
     let rows = dbs.computed_rows(database)?;
+    let cell_text = |cells: &Map<String, Json>, column: &str| cells.get(column).and_then(|v| v.as_str().map(str::to_string).or_else(|| (!v.is_null()).then(|| v.to_string())));
+    let mut cells: Vec<Map<String, Json>> = Vec::new();
     for row in rows {
         if let Some((column, value)) = &mapping.filter {
             let cell = row.cells.get(column).cloned().unwrap_or(Json::Null);
@@ -170,8 +180,32 @@ pub fn export(dbs: &dyn Databases, database: &str, mapping: &EffectMapping, opti
             r: get("r"), t: get("t"), df: get("df"), time1: get("time1"), time2: get("time2"),
             row: None,
         });
+        cells.push(row.cells.clone());
     }
-    Ok(AnalysisInput { id: database.into(), label: label.into(), options, studies })
+    let moderators = mapping
+        .moderators
+        .iter()
+        .map(|column| {
+            let name = schema.columns.iter().find(|c| &c.id == column).map(|c| c.name.clone()).unwrap_or_else(|| column.clone());
+            let text: Vec<Option<String>> = cells.iter().map(|c| cell_text(c, column).filter(|s| !s.trim().is_empty())).collect();
+            let numeric = text.iter().flatten().all(|s| s.trim().parse::<f64>().is_ok());
+            let values = text
+                .into_iter()
+                .map(|v| match v {
+                    None => ModValue::Missing,
+                    Some(s) if numeric => ModValue::Num(s.trim().parse().unwrap_or(f64::NAN)),
+                    Some(s) => ModValue::Cat(s),
+                })
+                .collect();
+            Moderator { name, kind: if numeric { "continuous".into() } else { "categorical".into() }, values }
+        })
+        .collect();
+    let cluster = mapping.cluster.as_ref().map(|column| cells.iter().zip(&studies).map(|(c, s)| cell_text(c, column).unwrap_or_else(|| s.id.clone())).collect()).unwrap_or_default();
+    let treatments = match (&mapping.treatment, &mapping.comparator) {
+        (Some(t), Some(c)) => cells.iter().map(|cells| (cell_text(cells, t).unwrap_or_default(), cell_text(cells, c).unwrap_or_default())).collect(),
+        _ => Vec::new(),
+    };
+    Ok(AnalysisInput { id: database.into(), label: label.into(), options, studies, moderators, cluster, treatments })
 }
 
 #[cfg(test)]
