@@ -825,6 +825,16 @@ impl RoundTrip {
     }
 
     /// An export for another manager than the document's: nothing of its own to keep.
+    /// A document whose citations are saved in `format` from now on (`zotero` or `endnote`):
+    /// every Key citation in it is written in that format on save, the ones there already too.
+    pub fn for_format(format: &str) -> Option<RoundTrip> {
+        match format {
+            "zotero" => Some(RoundTrip::blank("zotero")),
+            "endnote" => Some(RoundTrip::blank("endnote")),
+            _ => None,
+        }
+    }
+
     fn blank(format: &'static str) -> RoundTrip {
         RoundTrip {
             format,

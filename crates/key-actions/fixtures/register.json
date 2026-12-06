@@ -18,6 +18,7 @@
     "citations.scan": "office.citation.scan",
     "citations.scanText": "office.citation.scanText",
     "citations.setData": "office.citation.data.set",
+    "citations.setFormat": "office.citation.format.set",
     "citations.update": "office.citation.update",
     "citations.useKeyFormat": "office.citation.adoptKeyFormat",
     "citations.zoteroField": "office.citation.field",

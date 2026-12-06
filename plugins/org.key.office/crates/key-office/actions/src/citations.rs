@@ -142,6 +142,19 @@ pub fn specs() -> Vec<Spec> {
             run: use_key_format,
         },
         Spec {
+            name: "citations.setFormat",
+            title: "Set citation format",
+            description: "The document's citation format: `key` (Key's citations, one link per work, the default), `zotero` or `endnote` (saved as that manager's citation fields, so Zotero or EndNote reads them; EndNote's carry no record numbers). Switching converts the citations already in the document when it is saved, not only new ones. A document that came with Zotero or EndNote citations keeps that format until it is changed here.",
+            kinds: DOCX,
+            mutates: true,
+            params: || object(json!({"doc": doc(), "format": one_of(&["key", "zotero", "endnote"], "The format to save citations in")}), &["doc", "format"]),
+            result: || object(json!({"format": string("The format now"), "changed": boolean("Whether it changed")}), &["format", "changed"]),
+            run: |c, p| {
+                let v = c.call("cite.setFormat", json!({"doc": doc_of(p)?, "format": str_of(p, "format").ok_or("`format` is required")?}))?;
+                Ok(json!({"format": v["format"], "changed": v["changed"]}))
+            },
+        },
+        Spec {
             name: "citations.getData",
             title: "Citation data",
             description: "The citation data Key keeps in the document (its style, locale, works known only to this document, decided matches), or null.",

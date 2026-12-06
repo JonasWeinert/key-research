@@ -1733,6 +1733,23 @@ pub fn dispatch(e: &mut DocEntry, snaps: &Snapshots, command: &str, a: &Value) -
             }
             Ok(json!({"was": was}))
         }
+        // The document's citation format: `key` (Key's links), `zotero` or `endnote` (saved as
+        // that manager's fields). Switching converts the citations already there on save.
+        "cite.setFormat" => {
+            let format = arg_str(a, "format").ok_or("`format` is required")?;
+            let was = e.roundtrip.as_ref().map(|rt| rt.format);
+            if was == Some(format) || (was.is_none() && format == "key") {
+                return Ok(json!({"format": format, "changed": false}));
+            }
+            match format {
+                "key" => e.roundtrip = None,
+                "zotero" | "endnote" => e.roundtrip = crate::roundtrip::RoundTrip::for_format(format),
+                other => return Err(format!("`format` is key, zotero or endnote, not `{other}`")),
+            }
+            e.s.dirty = true;
+            let info = e.roundtrip.as_ref().map(|rt| rt.info());
+            Ok(json!({"format": format, "changed": true, "roundTrip": info}))
+        }
         "cite.context" => {
             let (from, to) = e.s.sel.ordered();
             let (before, after) = around(&e.s.doc, &from, &to, 80);

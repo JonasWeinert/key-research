@@ -493,6 +493,10 @@ fn plain_text_citations_are_found_and_converted_in_place() {
     assert!(en["code"].as_str().unwrap().starts_with(" ADDIN EN.CITE <EndNote><Cite>") && en["code"].as_str().unwrap().contains("<Pages>4</Pages>"), "{en}");
     assert!(en["notice"].as_str().unwrap().contains("record numbers"));
     assert!(h.fails("citations.field", json!({"items": [{"id": "w1"}], "text": "x", "format": "endnote", "target": "libreoffice"})).contains("Word"));
+    // The document's format: Zotero's from now on, then Key's again.
+    assert_eq!(h.run("citations.setFormat", json!({"doc": doc, "format": "zotero"}))["changed"], json!(true));
+    assert_eq!(h.run("citations.setFormat", json!({"doc": doc, "format": "zotero"}))["changed"], json!(false));
+    assert_eq!(h.run("citations.setFormat", json!({"doc": doc, "format": "key"}))["format"], json!("key"));
     assert!(
         h.fails("citations.insert", json!({"doc": doc, "items": [{"id": "w1"}], "text": "x", "replace": {"text": "(Roe, 1999)"}}))
             .contains("not in the document")

@@ -121,11 +121,12 @@ A bookmark takes inline text.
 | `citations.convert` | docx/pptx | yes | doc, conversions |
 | `citations.remove` | docx/pptx | yes | doc, id |
 | `citations.useKeyFormat` | docx | yes | doc |
+| `citations.setFormat` | docx | yes | doc, format (key, zotero, endnote) |
 | `citations.getData` | docx/pptx |  | doc |
 | `citations.setData` | docx/pptx | yes | doc, data |
 | `citations.bibliography` | docx/pptx | yes | doc, entries, hangingIndent?, anchor?, position?, slide?, title? |
 | `citations.scanText` | docx |  | doc, library? |
-| `citations.zoteroField` | docx |  | items, csl, text, noteIndex? |
+| `citations.field` | docx |  | items, csl?, text?, parts?, pieces?, group?, format? (key, zotero, endnote), target? (word, libreoffice), noteIndex? — replaces `citations.zoteroField` (`office.citation.zoteroField`, a deprecated alias with `format: zotero`) |
 | `engine.commands` | docx/pptx |  | doc?, kind?, filter? |
 | `engine.command` | docx/pptx | yes | doc, id, params? |
 | `engine.query` | docx/pptx |  | doc, name, params? |

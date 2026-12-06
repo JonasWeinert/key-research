@@ -244,6 +244,7 @@ pub const ALIASES: &[(&str, &str)] = &[
     ("citations.getData", "office.citation.data.get"),
     ("citations.setData", "office.citation.data.set"),
     ("citations.useKeyFormat", "office.citation.adoptKeyFormat"),
+    ("citations.setFormat", "office.citation.format.set"),
     ("citations.refresh", "office.citation.refresh"),
     ("citations.cite", "office.citation.cite"),
     ("citations.scan", "office.citation.scan"),
