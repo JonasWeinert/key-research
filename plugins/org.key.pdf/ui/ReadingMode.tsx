@@ -26,6 +26,8 @@ export const readingHighlightPaint = (rgb: string, kind: MarkKind) =>
 import { useDismiss } from "@key-reader/ui/dismiss";
 import { CommentNoteEditor, withinNoteEditor } from "../../../apps/key-office/apps/key/src/renderer/note-editing";
 import { markdownToPlainText } from "../../../apps/key-office/apps/key/src/renderer/markdown-plain-text";
+import { announce } from "../../../apps/key-office/apps/key/src/renderer/a11y";
+import { annotationsLabel, spokenColor } from "../../../apps/key-office/apps/key/src/renderer/annotations/spoken";
 import { useAnchoredOverlay, type Anchor } from "@key/design-system/anchored";
 import { SegmentedTabs } from "@key-reader/ui/SegmentedTabs";
 import { MarkKindToggle, SelectionMenu, contributedTools, type ReaderMark, type ReaderMarkMenu, type ReaderPassage, type ReaderSelectionActions, type ReaderSelectionMode } from "@key-reader/ui/SelectionMenu";
@@ -316,6 +318,9 @@ export interface ReadingModeState {
 }
 
 interface Props {
+  /** The document's title: the reading view's heading for screen readers (a web page's own
+   *  title when not given). */
+  title?: string;
   /** The workspace whose highlight palette the swatches show (Key's colours without one). */
   workspaceId?: string;
   /** A PDF: its hash and page view. */
@@ -598,7 +603,7 @@ function rich(text: string, spans: Span[] | undefined, web: WebReadingBackend | 
 }
 
 const ReadingMode = forwardRef<ReadingModeHandle, Props>(function ReadingMode(
-  { workspaceId, hash, reader, web, start, typography, invoke, analyse, onExit, onState, onNotice, onUnreadable, onCite, onAddToNote, selectionActions, selectionMode, marks: hostMarks, markActions, pickSelection },
+  { title, workspaceId, hash, reader, web, start, typography, invoke, analyse, onExit, onState, onNotice, onUnreadable, onCite, onAddToNote, selectionActions, selectionMode, marks: hostMarks, markActions, pickSelection },
   ref,
 ) {
   const palette = usePalette(workspaceId);
@@ -995,6 +1000,7 @@ const ReadingMode = forwardRef<ReadingModeHandle, Props>(function ReadingMode(
       setReply((r) => r && { ...r, marks: [...(r.marks ?? []), { annotationId: made, item: chosen.item, part: chosen.part || undefined, start: chosen.start, end: chosen.end, color, ...(markKind === "highlight" ? {} : { kind: markKind }), ...(comment?.trim() ? { comment: comment.trim() } : {}) }] });
       document.getSelection()?.removeAllRanges();
       setSelection(null);
+      announce(`${spokenColor(palette.entries.find((e) => e.id === paletteId(color)), color)} ${markKind === "strike" ? "strikethrough" : markKind} added${comment?.trim() ? " with a comment" : ""}`);
       setTimeout(() => void load(), 1200);
     } catch (e) {
       onNotice(`Could not highlight: ${String(e)}`);
@@ -1088,6 +1094,7 @@ const ReadingMode = forwardRef<ReadingModeHandle, Props>(function ReadingMode(
             : (r.marks ?? []).filter((m) => m.annotationId !== id),
         },
       );
+      if (!patch) announce("Annotation removed");
       setTimeout(() => void load(), 1200);
     } catch (e) {
       onNotice(`Could not change the highlight: ${String(e)}`);
@@ -1185,15 +1192,23 @@ const ReadingMode = forwardRef<ReadingModeHandle, Props>(function ReadingMode(
       </>,
     );
   else if (doc) {
-    const commented = new Map<number, Mark[]>();
-    for (const mark of marks) if (mark.comment) commented.set(mark.item, [...(commented.get(mark.item) ?? []), mark]);
+    // Every block's annotations, for its annotations button (annotations/spoken.ts).
+    const marked = new Map<number, Mark[]>();
+    for (const mark of marks) marked.set(mark.item, [...(marked.get(mark.item) ?? []), mark]);
+    const colorName = (color: string) => spokenColor(palette.entries.find((e) => e.id === paletteId(color)), color);
+    const docTitle = title?.trim() || doc.meta?.title?.trim() || "";
     let lastPage = -1;
     const meta = doc.meta;
     const dateline = isWeb && meta && [meta.site, meta.date].filter(Boolean).join(" · ");
     const hasByline = items.some((i) => i.kind === "byline");
     const textProps = (item: Item, part = "") => (isWeb ? { "data-text": item.id, "data-part": part } : { "data-text": item.id });
     content = (
-      <article ref={article} className="kx-reading-article" aria-label="Reading mode text" data-source={isWeb ? "web" : "pdf"}>
+      <article ref={article} className="kx-reading-article" {...(docTitle ? { "aria-labelledby": "kx-reading-title" } : { "aria-label": "Reading mode text" })} data-source={isWeb ? "web" : "pdf"}>
+        {docTitle && (
+          <h1 id="kx-reading-title" className="kx-reading-sr">
+            {docTitle}
+          </h1>
+        )}
         {items.map((item, index) => {
           const firstPage = item.runs[0]?.page ?? item.crop?.page ?? item.page;
           const turned = firstPage !== lastPage;
@@ -1203,6 +1218,10 @@ const ReadingMode = forwardRef<ReadingModeHandle, Props>(function ReadingMode(
               type="button"
               className="kx-reading-page"
               data-turn={turned || undefined}
+              // Only where a page starts is it a stop for Tab and a screen reader: on every block
+              // it would come between each paragraph. The pointer still finds it on hover.
+              tabIndex={turned ? undefined : -1}
+              aria-hidden={turned ? undefined : true}
               title={`Page ${firstPage + 1}: show in the page view`}
               aria-label={`Show page ${firstPage + 1} in the page view`}
               onClick={() => {
@@ -1214,16 +1233,20 @@ const ReadingMode = forwardRef<ReadingModeHandle, Props>(function ReadingMode(
               {firstPage + 1}
             </button>
           );
-          const notes = commented.get(item.id);
-          const comment = notes && (
+          // The block's annotations: shown as a comment where one has a comment; otherwise it
+          // shows only when focused, so a highlight can be reached, heard and edited by keyboard.
+          const annotations = marked.get(item.id);
+          const notes = annotations?.filter((m) => m.comment);
+          const comment = annotations && (
             <button
               type="button"
               className="kx-reading-comment"
-              title={notes.map((n) => markdownToPlainText(n.comment ?? "")).join("\n\n")}
-              aria-label={`${notes.length === 1 ? "Comment" : `${notes.length} comments`}: ${notes.map((n) => markdownToPlainText(n.comment ?? "")).join(" · ")}`}
-              onClick={(event) => setCard({ id: notes[0].annotationId, anchor: event.currentTarget })}
+              data-quiet={notes?.length ? undefined : true}
+              title={notes?.length ? notes.map((n) => markdownToPlainText(n.comment ?? "")).join("\n\n") : undefined}
+              aria-label={annotationsLabel(annotations, item, colorName)}
+              onClick={(event) => setCard({ id: (notes?.[0] ?? annotations[0]).annotationId, anchor: event.currentTarget })}
             >
-              <Icon name="comment" size={13} />
+              <Icon name={notes?.length ? "comment" : "highlight"} size={13} />
             </button>
           );
           const body = (text: string, spans?: Span[]) => rich(text, spans, web, onTarget);
@@ -1244,6 +1267,7 @@ const ReadingMode = forwardRef<ReadingModeHandle, Props>(function ReadingMode(
                 <Tag className="kx-reading-heading" data-level={level} {...textProps(item)}>
                   {body(item.text, item.spans)}
                 </Tag>
+                {comment}
               </div>,
               after,
             ];
@@ -1254,6 +1278,7 @@ const ReadingMode = forwardRef<ReadingModeHandle, Props>(function ReadingMode(
                 <p className="kx-reading-byline" {...textProps(item)}>
                   {body(item.text, item.spans)}
                 </p>
+                {comment}
               </div>,
               after,
             ];
@@ -1371,7 +1396,7 @@ const ReadingMode = forwardRef<ReadingModeHandle, Props>(function ReadingMode(
   }
 
   return (
-    <div className="kx-reading" data-font={typography.font} data-source={isWeb ? "web" : "pdf"} style={style}>
+    <div className="kx-reading" role="region" aria-label="Reading view" data-font={typography.font} data-source={isWeb ? "web" : "pdf"} style={style}>
       <div ref={scroller} className="kx-reading-scroll" data-reading-scroll>
         {content}
       </div>

@@ -257,9 +257,14 @@
 .pdfjs-highlight-marker.color-blue { --annotation-color: 80 158 255; }
 .pdfjs-highlight-marker.color-pink { --annotation-color: 244 104 172; }
 .pdfjs-highlight-marker.color-purple { --annotation-color: 164 110 244; }
-.pdfjs-highlight-marker:hover {
+.pdfjs-highlight-marker:hover,
+.pdfjs-highlight-marker:focus-visible {
   opacity: 1;
   background-color: rgb(var(--annotation-color) / 95%);
+}
+.pdfjs-highlight-marker:focus-visible {
+  outline: var(--kx-focus-width) solid var(--kx-accent);
+  outline-offset: var(--kx-focus-offset);
 }
 .pdfjs-marker-layer {
   position: absolute;

@@ -186,6 +186,20 @@
   display: inline-flex;
   color: var(--key-ui-muted);
 }
+/* A block's annotations without a comment: heard by a screen reader and shown when focused. */
+.kx-reading-comment[data-quiet]:not(:focus-visible) {
+  opacity: 0;
+  pointer-events: none;
+}
+/* Read by a screen reader, not shown (the reading view's title). */
+.kx-reading-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 
 ::highlight(kx-reading-orange) {
   background-color: var(--kx-reading-orange);
@@ -398,9 +412,13 @@
   .kx-reading-article {
     padding: 64px 24px 96px;
   }
-  .kx-reading-page,
-  .kx-reading-comment {
+  .kx-reading-page {
     display: none;
+  }
+  /* Out of view in a narrow window, but still there for the keyboard and screen readers. */
+  .kx-reading-comment:not(:focus-visible) {
+    opacity: 0;
+    pointer-events: none;
   }
 }
 
