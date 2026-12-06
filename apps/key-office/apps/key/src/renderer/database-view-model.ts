@@ -151,3 +151,40 @@ export function writeViewState(key: string, state: DatabaseViewState) {
 
 /** S5: how tall a row is when one of its shown columns wraps over two lines. */
 export const wrappedRowHeight = (rowHeight: number) => rowHeight + 18;
+
+/** A virtual slot of a list or table: a group's header, a row, or (L11) the open row's details. */
+export type ViewSlot = { header: string; row: number; expand?: undefined } | { header?: undefined; row: number; expand?: boolean };
+
+/** L11: list and table slots, a header before each group's first row and the details right after
+ *  the open row (`expanded`, an index into `rows`; -1 when none is open). */
+export function listSlots<T>(rows: readonly T[], groupOf: ((row: T) => string) | undefined, expanded: number): ViewSlot[] {
+  const out: ViewSlot[] = [];
+  let previous: string | undefined;
+  rows.forEach((row, index) => {
+    if (groupOf) {
+      const key = groupOf(row);
+      if (index === 0 || key !== previous) out.push({ header: key, row: index });
+      previous = key;
+    }
+    out.push({ row: index });
+    if (index === expanded) out.push({ row: index, expand: true });
+  });
+  return out;
+}
+
+/** L11: the grid's virtual lines, with the open item's details as a full-width band after the
+ *  line of cards that holds it. `band` is the band's virtual index (-1 when none is open). */
+export function gridBand(rowCount: number, perRow: number, expanded: number) {
+  const lines = Math.ceil(rowCount / perRow);
+  const after = expanded >= 0 && expanded < rowCount ? Math.floor(expanded / perRow) : -1;
+  return {
+    count: lines + (after >= 0 ? 1 : 0),
+    band: after >= 0 ? after + 1 : -1,
+    /** The line of cards at a virtual index other than the band. */
+    line: (slot: number) => (after >= 0 && slot > after ? slot - 1 : slot),
+    /** The virtual index of a line of cards. */
+    slotOfLine: (line: number) => (after >= 0 && line > after ? line + 1 : line),
+    /** The open card's column, where the band's notch points. */
+    column: after >= 0 ? expanded % perRow : 0,
+  };
+}

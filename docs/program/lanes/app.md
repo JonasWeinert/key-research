@@ -7,7 +7,7 @@ Queue from roadmap §2.7, in order.
 - [x] S11 Shortcut settings: assigned first, then the rest
 - [x] S5 Wrapped titles and a hover preview in the item list
 - [x] S4 Collection picker search; a default collection for imports
-- [ ] L11 Inline details in a narrow library tab
+- [x] L11 Inline details in a narrow library tab (list, table, grid band, search hits; the Inbox keeps its own inline reading pane)
 - [ ] V7 Copy and paste citations everywhere
 - [ ] V8 Edit or open a cited work from any citation
 - [ ] R21 `CommentEditor` (exported), office and media hosts
