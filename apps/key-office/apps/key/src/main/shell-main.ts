@@ -2910,7 +2910,6 @@ function freezeWindows() {
 
 /** People, journals and topics open as pages of their own; the host command that reads each. */
 const ENTITY_SECTIONS = ["person", "venue", "topic", "tag", "review"];
-const ENTITY_COMMAND: Record<string, string> = { person: "store_person", venue: "store_venue", topic: "store_topic", tag: "store_tag", review: "review_get" };
 const contentKey = (section: string, workspaceId?: string, projectId?: string, id?: string | null) =>
   section === "record" && id
     ? JSON.stringify(["record", workspaceId, id])
@@ -3151,11 +3150,11 @@ async function restoredView(saved: SavedView): Promise<OwnedView | undefined> {
       record = await registry.invoke("workspace_record", { id: saved.recordId }, workspaceId);
       if (!record) return undefined;
     }
-    // Whether the item is still there, through its typed read. A tab of a plugin that is turned
-    // off (its read is refused with plugin_disabled) comes back as it was saved; the window draws
-    // it as "turned off" with a way to turn the plugin on, and its content returns with it.
+    // Whether the item is still there, through its typed read (its TabRef kind's, F9: people,
+    // venues, topics, tags and reviews too). A tab of a plugin that is turned off (its read is
+    // refused with plugin_disabled) comes back as it was saved; the window draws it as "turned
+    // off" with a way to turn the plugin on, and its content returns with it.
     if ((await savedTabItem((name, params) => actionCatalogue.run(name, params), saved)) === "gone") return undefined;
-    if (ENTITY_SECTIONS.includes(section) && !(await registry.invoke(ENTITY_COMMAND[section], { id: saved.entityId }, workspaceId))) return undefined;
     const key =
       section === "source"
         ? JSON.stringify(["source", workspaceId, null, saved.sourceId])

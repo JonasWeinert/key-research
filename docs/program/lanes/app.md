@@ -15,7 +15,7 @@ Queue from roadmap §2.7, in order.
 - [x] F4b (database cells) The shared text/selection menu under a title or text cell's editor while text is selected in it
 - [x] S9 Menu bar (main/menubar/, one file per shell menu; manifests' `menubar/<menu>` entries resolved by the renderer against its commands and focus, so Library, Source, Annotate, Cite and Tools go with their plugin and Insert, Format and Table follow the editor in front; `ui.menubar.get`; Send To on ⌥⌘S; the menu test lists every earlier entry and fails on a shortcut given to two things. Entries carry enabled states; no command reports a checked state yet)
 - [x] R21 (office panes markdown) The Word and PowerPoint Comments panes and the New Comment sheet show and send `markdown`; a deck's rich-comment records are org.key.office plugin data on its linked-file item (`main/comment-records.ts`), passed to `comment.list` as `rich` and kept from `comment.add`/`comment.reply`; a deck outside linked folders stays plain
-- [ ] F9 View reopen recipe (`TabRef`)
+- [x] F9 View reopen recipe (`TabRef` in shared/tab-ref.ts: one serialisable recipe per view kind, `isTabRef` for recipes from outside a window's save, `tabRefKey`; every kind says how its item is checked, so saved people, venues, topics, tags and reviews reopen through typed reads instead of raw store commands)
 - [ ] S2 Placement and back/forward for every tab
 - [ ] S6 Tray / menu bar extra
 - [ ] F10 Accessibility kit
