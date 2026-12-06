@@ -31,6 +31,7 @@ import { AnnotationText } from "./deps";
 import { drawHighlightMarkers, inFrameView } from "./web-highlight-markers";
 import { colorRgb, paletteId, paletteLabel, usePalette } from "../../../apps/key-office/apps/key/src/renderer/annotations/palette";
 import { annotationPhrase, spokenColor } from "../../../apps/key-office/apps/key/src/renderer/annotations/spoken";
+import { promotedText, useIdeas, usePromotedIdeas } from "../../../apps/key-office/apps/key/src/renderer/annotations/ideas";
 import { announce } from "../../../apps/key-office/apps/key/src/renderer/a11y";
 import { markKindOf, storedMarkKind, useMarkKind } from "../../../apps/key-office/apps/key/src/renderer/annotations/mark-kind";
 import { highlightUsage } from "./deps";
@@ -227,6 +228,10 @@ function WebPageReaderBody({
   const palette = usePalette(workspaceId);
   const spokenName = (color: string) => spokenColor(palette.entries.find((e) => e.id === paletteId(color)), color);
   const [markKind, setMarkKind] = useMarkKind();
+  // R9: a highlight's idea menu and promoted mark (org.key.ideas), while that plugin is on.
+  const ideas = useIdeas();
+  const promoted = usePromotedIdeas(workspaceId, sourceId);
+  const [ideaMenu, setIdeaMenu] = useState<{ id: string; anchor: DOMRect }>();
   const [source, setSource] = useState<Source | null>(null);
   const [page, setPage] = useState<{ html: string; info: { url?: string; capturedAt?: string } } | null>(null);
   const [error, setError] = useState("");
@@ -1097,9 +1102,12 @@ function WebPageReaderBody({
             onComment={openComment}
             onCopy={() => void copy()}
             onCite={() => void cite()}
+            onIdea={ideas ? (anchor) => setIdeaMenu({ id: active.id, anchor: anchor.getBoundingClientRect() }) : undefined}
+            promoted={promotedText(promoted.get(active.id))}
             onDelete={() => remove(active.id)}
           />
         )}
+        {ideas && ideaMenu && <ideas.IdeaChooser workspaceId={workspaceId} annotationIds={[ideaMenu.id]} anchor={ideaMenu.anchor} onClose={() => setIdeaMenu(undefined)} />}
         <SelectionMenu
           open={!!context && !draft && !active}
           anchor={(() => {

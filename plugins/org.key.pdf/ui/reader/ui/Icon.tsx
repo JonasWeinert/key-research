@@ -25,6 +25,7 @@ const names = {
   journal: 'journal',
   canvas: 'canvas',
   highlight: 'highlight',
+  idea: 'idea',
   note: 'note',
   copy: 'copy',
   delete: 'trash',

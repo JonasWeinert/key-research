@@ -413,6 +413,19 @@ pub fn citations_text(packages: super::citations::Packages) -> Service {
     })
 }
 
+/// `cite.processor` (single, org.key.citations): citations in a style, for exports that cite
+/// (annotation.export). `render` takes `store_cite_render`'s arguments. While Citations is off
+/// it answers an error, and its caller goes on without citations.
+pub fn cite_processor(packages: super::citations::Packages) -> Service {
+    Arc::new(move |method: &str, args: &Json| match method {
+        "render" => match super::citations::render(&packages, args) {
+            Some(result) => result.map_err(ServiceError::from),
+            None => Err(ServiceError::from("Citations is turned off in Settings › Plugins".to_string())),
+        },
+        other => Err(missing("cite.processor", other)),
+    })
+}
+
 pub fn usage() -> Service {
     Arc::new(move |method: &str, args: &Json| match method {
         "record" => {

@@ -63,6 +63,7 @@ exports[`builds every item context menu from its entries, in groups, with derive
     "-",
     "Send to canvas or note… | send | ⌘⌥S",
     "Show in inspector | panelRight | ⌘⇧I",
+    "Promote to Idea… | idea",
   ],
   "mixed": [
     "Open | arrowRight | ↩",

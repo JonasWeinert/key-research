@@ -21,6 +21,31 @@ import type { PropertyDefinition } from "./PropertySheets";
 import type { OutlineEntry } from "../../../../../../plugins/org.key.pdf/ui/reader/pdfjs/OutlinePanel";
 import type { ReadAloudItem, ReadAloudSkip, ReadAloudStatus, ReadAloudVoice } from "../../../../../../plugins/org.key.pdf/ui/read-aloud";
 import type { Cell as FillCell, CellMark as FillCellMark, Estimate as FillEstimate, Item as FillItem, Marks as FillMarks, Passage as FillPassage, Recipe as FillRecipe, RunSummary as FillRunSummary } from "../../../../../../plugins/org.key.fill/ui/api";
+
+/** annotation.query's and annotation.export's filters (each one given must match). */
+export interface AnnotationQuery {
+  colors?: string[];
+  text?: string | null;
+  tags?: string[];
+  kinds?: ("highlight" | "underline" | "strike" | "ink" | "region" | "bookmark")[];
+  sources?: string[];
+  ids?: string[];
+}
+/** An annotation annotation.query found, with its source. */
+export interface FoundAnnotation {
+  sourceId: string;
+  sourceTitle: string;
+  page?: number | null;
+  annotation: Highlight;
+}
+/** annotation.export: the same text three ways; `cited` when the citation style cited it. */
+export interface AnnotationExport {
+  markdown: string;
+  html: string;
+  text: string;
+  count: number;
+  cited: boolean;
+}
 export interface LibraryFilter {
   field: string; value: string; op?: string | null; key?: string | null;
   negate?: boolean; any?: LibraryFilter[]; valueType?: string | null;
@@ -87,6 +112,9 @@ export interface LibraryActionContract {
   "library.relation.map": [{ kind: string; id: string; limit?: number | null }, RelationMapData | null];
   "library.relation.centers": [{ text: string }, MapNode[]];
   "annotation.highlight.list": [{ hash: string }, Highlight[]];
+  // R8: annotations across the workspace, and their export with citations (org.key.annotations).
+  "annotation.query": [AnnotationQuery & { sort?: "updated" | "source" | null; limit?: number | null; offset?: number | null }, { items: FoundAnnotation[]; total: number }];
+  "annotation.export": [AnnotationQuery & { style?: string | null; locale?: string | null }, AnnotationExport];
   "library.document.list": [{ filter?: Record<string, unknown> | null; projectId?: string | null; removed?: boolean | null; sort?: string | null; statuses?: string[] | null; documentHashes?: string[] | null; limit?: number | null; offset?: number | null }, { documents: unknown[]; total: number; counts: Record<string, number>; nextOffset: number | null }];
   "library.document.setProcessing": [{ hash: string; action: string }, unknown];
   "library.document.delete": [{ hash: string }, unknown];

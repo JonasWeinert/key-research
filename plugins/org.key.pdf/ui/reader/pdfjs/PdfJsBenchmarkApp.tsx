@@ -1959,6 +1959,10 @@ interface PdfJsBenchmarkAppProps {
   libraryWorks?: LibraryWorks;
   /** Where a highlight is used (notes quoting it, canvases holding it), for its info card. */
   highlightUsage?: (annotation: { id: string; text: string; page: number; reviewLink?: Record<string, unknown> }) => Promise<HighlightUsage[]>;
+  /** R9: opens the idea menu for a highlight under its info card's button. */
+  onIdea?: (annotationId: string, anchor: HTMLElement) => void;
+  /** R9: "Promoted to “…”" for the highlights quoted in ideas, by id. */
+  promotedText?: (annotationId: string) => string;
   /** Height of a toolbar floating over the top of the document: pages start below it. */
   topInset?: number;
   /** References kept by the host's library; when given they replace the reader's own analysis. */
@@ -2121,6 +2125,8 @@ function PdfJsBenchmarkApp({
   referenceInLibrary,
   libraryWorks,
   highlightUsage,
+  onIdea,
+  promotedText,
   topInset = 0,
   referencesHeader,
   referenceAside,
@@ -3988,6 +3994,8 @@ function PdfJsBenchmarkApp({
           onComment={openCommentEditor}
           onCopy={() => void copyContextText()}
           onCite={onCite ? citeContext : undefined}
+          onIdea={onIdea ? anchor => onIdea(activeAnnotation.id, anchor) : undefined}
+          promoted={promotedText?.(activeAnnotation.id)}
           onDelete={removeActiveAnnotation}
         />
       )}

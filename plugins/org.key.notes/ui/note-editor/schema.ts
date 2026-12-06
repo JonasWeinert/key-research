@@ -306,6 +306,12 @@ export const SourceQuote = Node.create({
         parseHTML: (el) => el.getAttribute("data-color"),
         renderHTML: (attrs) => (attrs.color ? { "data-color": String(attrs.color) } : {}),
       },
+      /** The highlight it quotes (an idea's, I1): kept so the note links to `source#highlight:<id>`. */
+      highlight: {
+        default: null,
+        parseHTML: (el) => el.getAttribute("data-highlight"),
+        renderHTML: (attrs) => (attrs.highlight ? { "data-highlight": String(attrs.highlight) } : {}),
+      },
     };
   },
 
@@ -322,7 +328,7 @@ export const SourceQuote = Node.create({
   parseMarkdown(token, helpers) {
     return helpers.createNode(
       "sourceQuote",
-      { source: token.attrs?.source ?? "", page: parsePage(token.attrs?.page), color: token.attrs?.color || null },
+      { source: token.attrs?.source ?? "", page: parsePage(token.attrs?.page), color: token.attrs?.color || null, highlight: token.attrs?.highlight || null },
       helpers.parseInline(token.tokens ?? []),
     );
   },
@@ -336,6 +342,7 @@ export const SourceQuote = Node.create({
         ["source", String(node.attrs?.source ?? "")],
         ["page", page === null || page === undefined ? null : String(page)],
         ["color", node.attrs?.color ? String(node.attrs.color) : null],
+        ["highlight", node.attrs?.highlight ? String(node.attrs.highlight) : null],
       ],
       body,
     );

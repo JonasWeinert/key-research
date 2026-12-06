@@ -1,25 +1,33 @@
 import { libraryAction } from "../../../apps/key-office/apps/key/src/renderer/actions-library";
 // Every highlight in the library in one place: filter by colour (each colour can be given a
-// meaning, like "Method" or "Disagree"), by words, grouped by source or newest first.
-// Highlights drag onto canvases and into notes (where they arrive as quotes with citations).
+// meaning, like "Method" or "Disagree"), kind, tag and words, grouped by source or newest first.
+// They come from annotation.query (R8; tags on the annotation or linked to it) and export with
+// citations through annotation.export (highlights-export.tsx). Highlights drag onto canvases and
+// into notes (where they arrive as quotes with citations).
 import { AnnotationText } from "../../../apps/key-office/apps/key/src/renderer/annotation-text";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { highlightPage, openItemAt, type Highlight } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
 import { setItemDrag } from "./item-links";
 import { itemAttrs, selectItems } from "../../../apps/key-office/apps/key/src/renderer/item-ui";
-import { bridge, type Invoke, type Source, type SourcePage } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import { bridge, type Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 import type { DraggedItem } from "../../../apps/key-office/apps/key/src/renderer/item-link";
 import { currentTheme, highlightColor } from "../../../apps/key-office/apps/key/src/renderer/content-colors";
 import { changePalette, colorRgb, loadPalette, paletteEntry, paletteLabel, recolor, usePalette } from "../../../apps/key-office/apps/key/src/renderer/annotations/palette";
 import "./highlights-page.css";
 import { EmptyState as Guide } from "../../../apps/key-office/apps/key/src/renderer/explain";
+import { HighlightsExport } from "./highlights-export";
 
 interface Row extends Highlight {
-  source: Source;
+  sourceId: string;
+  sourceTitle: string;
   page?: number;
   at: number;
 }
+
+/** What each kind is called in the filter. */
+const KIND_NAMES: Record<string, string> = { highlight: "Highlight", underline: "Underline", strike: "Strikethrough", region: "Area", ink: "Drawing" };
+const kindOf = (r: Row) => r.kind ?? "highlight";
 
 const COLOR_NAMES: Record<string, string> = { yellow: "Yellow", orange: "Orange", green: "Green", blue: "Blue", pink: "Pink", red: "Red", purple: "Purple" };
 
@@ -56,31 +64,41 @@ export function useColorLabels(workspaceId: string) {
   return { labels: { ...labels, ...(labels.orange ? { yellow: labels.orange } : {}) } as Record<string, string>, rename };
 }
 
-async function loadAll(invoke: Invoke, workspaceId: string): Promise<Row[]> {
-  const sources: Source[] = [];
-  for (let offset = 0; offset < 20000; offset += 500) {
-    const page = await libraryAction("library.source.list", { workspaceId, limit: 500, offset, sort: "added", descending: true });
-    sources.push(...page.items.filter((s) => s.annotationCount > 0));
-    if (page.nextOffset == null) break;
-  }
+/** Every annotation in the workspace with words or a comment (not bookmarks), newest first. */
+async function loadAll(workspaceId: string): Promise<Row[]> {
   const rows: Row[] = [];
-  for (let i = 0; i < sources.length; i += 8) {
-    const batch = await Promise.all(
-      sources.slice(i, i + 8).map((source) =>
-        (libraryAction("annotation.highlight.list", { workspaceId, hash: source.id }) as Promise<(Highlight & { createdAt?: string; updatedAt?: string })[]>)
-          .then((list) => list.filter((h) => (h.text || h.comment) && (h as { kind?: string }).kind !== "bookmark").map((h): Row => ({ ...h, source, page: highlightPage(h), at: Date.parse(h.updatedAt ?? h.createdAt ?? "") || source.updatedAt })))
-          .catch(() => []),
-      ),
-    );
-    rows.push(...batch.flat());
+  for (let offset = 0; offset < 50000; ) {
+    const page = await libraryAction("annotation.query", { workspaceId, limit: 2000, offset });
+    for (const { sourceId, sourceTitle, page: at, annotation: h } of page.items) {
+      if ((h.text || h.comment) && h.kind !== "bookmark") rows.push({ ...h, sourceId, sourceTitle, page: at ?? highlightPage(h), at: Date.parse(String(h.updatedAt ?? h.createdAt ?? "")) || 0 });
+    }
+    offset += page.items.length;
+    if (!page.items.length || offset >= page.total) break;
   }
   return rows;
+}
+
+/** The ids of the annotations carrying any of `tags` (on them, or linked to them). */
+async function taggedIds(workspaceId: string, tags: string[]): Promise<Set<string>> {
+  const ids = new Set<string>();
+  for (let offset = 0; offset < 50000; ) {
+    const page = await libraryAction("annotation.query", { workspaceId, tags, limit: 2000, offset });
+    page.items.forEach((f) => ids.add(f.annotation.id));
+    offset += page.items.length;
+    if (!page.items.length || offset >= page.total) break;
+  }
+  return ids;
 }
 
 export default function HighlightsPage({ invoke, workspaceId }: { invoke: Invoke; workspaceId: string }) {
   const [rows, setRows] = useState<Row[]>();
   const [query, setQuery] = useState("");
   const [colors, setColors] = useState<Set<string>>(new Set());
+  const [kinds, setKinds] = useState<Set<string>>(new Set());
+  const [tags, setTags] = useState<string[]>([]);
+  const [tagNames, setTagNames] = useState<string[]>();
+  const [tagged, setTagged] = useState<Set<string> | null>(null);
+  const [notice, setNotice] = useState("");
   const [grouped, setGrouped] = useState(() => localStorage.getItem("key.highlights.grouped") !== "false");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [naming, setNaming] = useState(false);
@@ -89,7 +107,10 @@ export default function HighlightsPage({ invoke, workspaceId }: { invoke: Invoke
   const theme = currentTheme();
   useEffect(() => {
     let current = true;
-    const load = () => void loadAll(invoke, workspaceId).then((found) => current && setRows(found));
+    const load = () =>
+      void loadAll(workspaceId)
+        .then((found) => current && setRows(found))
+        .catch((e) => current && (setRows([]), setNotice(`Could not read the highlights: ${String(e).replace(/^Error: /, "")}`)));
     load();
     const stop = bridge().on("annotations-changed", load);
     return () => {
@@ -98,17 +119,37 @@ export default function HighlightsPage({ invoke, workspaceId }: { invoke: Invoke
     };
   }, [invoke, workspaceId]);
   useEffect(() => localStorage.setItem("key.highlights.grouped", String(grouped)), [grouped]);
+  // Tags filter through annotation.query: a tag on the annotation, or a link from it to the tag.
+  useEffect(() => {
+    if (!tags.length) return setTagged(null);
+    let current = true;
+    void taggedIds(workspaceId, tags)
+      .then((ids) => current && setTagged(ids))
+      .catch(() => current && setTagged(new Set()));
+    return () => {
+      current = false;
+    };
+  }, [workspaceId, tags.join("\n"), rows]);
+  const loadTagNames = () => {
+    if (tagNames) return;
+    void libraryAction("library.tag.list", { workspaceId })
+      .then((index) => setTagNames(index.tags.map((t) => t.name).sort((a, b) => a.localeCompare(b))))
+      .catch(() => setTagNames([]));
+  };
   const present = useMemo(() => [...new Set((rows ?? []).map((r) => r.color ?? "yellow"))], [rows]);
+  const presentKinds = useMemo(() => [...new Set((rows ?? []).map(kindOf))], [rows]);
   const q = query.trim().toLowerCase();
   const shown = useMemo(
     () =>
       (rows ?? [])
         .filter((r) => !colors.size || colors.has(r.color ?? "yellow"))
-        .filter((r) => !q || `${r.text ?? ""} ${r.comment ?? ""} ${r.source.title}`.toLowerCase().includes(q))
+        .filter((r) => !kinds.size || kinds.has(kindOf(r)))
+        .filter((r) => !tagged || tagged.has(r.id))
+        .filter((r) => !q || `${r.text ?? ""} ${r.comment ?? ""} ${r.sourceTitle}`.toLowerCase().includes(q))
         .sort((a, b) => b.at - a.at),
-    [rows, colors, q],
+    [rows, colors, kinds, tagged, q],
   );
-  const item = (r: Row): DraggedItem => ({ kind: "source", id: r.source.id, anchor: `highlight:${r.id}`, title: r.text || r.comment || "Highlight", detail: r.source.title, color: r.color });
+  const item = (r: Row): DraggedItem => ({ kind: "source", id: r.sourceId, anchor: `highlight:${r.id}`, title: r.text || r.comment || "Highlight", detail: r.sourceTitle, color: r.color });
   const chosen = shown.filter((r) => selected.has(r.id));
   useEffect(() => {
     if (chosen.length) selectItems(chosen.map(item));
@@ -126,7 +167,7 @@ export default function HighlightsPage({ invoke, workspaceId }: { invoke: Invoke
   const groups = grouped
     ? [
         ...shown
-          .reduce((map, r) => map.set(r.source.id, [...(map.get(r.source.id) ?? []), r]), new Map<string, Row[]>())
+          .reduce((map, r) => map.set(r.sourceId, [...(map.get(r.sourceId) ?? []), r]), new Map<string, Row[]>())
           .values(),
       ]
     : [shown];
@@ -137,7 +178,7 @@ export default function HighlightsPage({ invoke, workspaceId }: { invoke: Invoke
     setRecolouring(true);
     try {
       await recolor(workspaceId, to, { ids: chosen.map((r) => r.id) });
-      setRows(await loadAll(invoke, workspaceId));
+      setRows(await loadAll(workspaceId));
     } finally {
       setRecolouring(false);
     }
@@ -158,6 +199,7 @@ export default function HighlightsPage({ invoke, workspaceId }: { invoke: Invoke
           <button className="kx-highlights-toggle" aria-pressed={grouped} onClick={() => setGrouped(!grouped)}>
             {grouped ? "By source" : "Newest first"}
           </button>
+          <HighlightsExport workspaceId={workspaceId} ids={(chosen.length ? chosen : shown).map((r) => r.id)} onError={setNotice} />
         </div>
         </div>
         <div className="kx-highlights-colors" role="group" aria-label="Colours">
@@ -179,6 +221,47 @@ export default function HighlightsPage({ invoke, workspaceId }: { invoke: Invoke
             </button>
           )}
         </div>
+        {(presentKinds.length > 1 || (rows?.length ?? 0) > 0) && (
+          <div className="kx-highlights-colors kx-highlights-filters" role="group" aria-label="Kinds and tags">
+            {presentKinds.length > 1 &&
+              presentKinds.map((kind) => (
+                <span key={kind} className="kx-highlights-color">
+                  <button aria-pressed={kinds.has(kind)} onClick={() => setKinds((now) => new Set(now.has(kind) ? [...now].filter((k) => k !== kind) : [...now, kind]))}>
+                    {KIND_NAMES[kind] ?? kind}
+                    <small>{(rows ?? []).filter((r) => kindOf(r) === kind).length}</small>
+                  </button>
+                </span>
+              ))}
+            {tags.map((tag) => (
+              <span key={tag} className="kx-highlights-color kx-highlights-tag-chip">
+                <button aria-pressed onClick={() => setTags((now) => now.filter((t) => t !== tag))} aria-label={`Stop filtering by the tag ${tag}`} title="Stop filtering by this tag">
+                  #{tag}
+                  <Icon name="close" size={11} />
+                </button>
+              </span>
+            ))}
+            <select
+              className="kx-highlights-tag-pick"
+              aria-label="Filter by tag"
+              value=""
+              onFocus={loadTagNames}
+              onPointerDown={loadTagNames}
+              onChange={(e) => e.target.value && setTags((now) => (now.includes(e.target.value) ? now : [...now, e.target.value]))}
+            >
+              <option value="">{tags.length ? "Another tag…" : "Tag…"}</option>
+              {(tagNames ?? []).filter((t) => !tags.includes(t)).map((t) => (
+                <option key={t} value={t}>
+                  {t}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+        {notice && (
+          <p className="kx-highlights-notice" role="alert">
+            {notice}
+          </p>
+        )}
         {chosen.length > 0 && (
           <div className="kx-highlights-recolor" role="group" aria-label="Recolour the selected highlights">
             <span>Recolour {chosen.length === 1 ? "1 highlight" : `${chosen.length} highlights`}</span>
@@ -200,11 +283,11 @@ export default function HighlightsPage({ invoke, workspaceId }: { invoke: Invoke
       {rows && !rows.length && <Guide help="empty.highlights" icon="highlight" />}
       <div className="kx-highlights-list" role="listbox" aria-multiselectable tabIndex={0}>
         {groups.map((list) => (
-          <div key={grouped ? list[0]?.source.id : "all"} className="kx-highlights-group">
+          <div key={grouped ? list[0]?.sourceId : "all"} className="kx-highlights-group">
             {grouped && list[0] && (
-              <button className="kx-highlights-source" {...itemAttrs({ kind: "source", id: list[0].source.id, title: list[0].source.title })} onClick={(e) => openItemAt({ kind: "source", id: list[0].source.id }, e.altKey ? "split" : "tab", list[0].source.title)}>
+              <button className="kx-highlights-source" {...itemAttrs({ kind: "source", id: list[0].sourceId, title: list[0].sourceTitle })} onClick={(e) => openItemAt({ kind: "source", id: list[0].sourceId }, e.altKey ? "split" : "tab", list[0].sourceTitle)}>
                 <Icon name="doc" size={13} />
-                <span>{list[0].source.title || "Untitled"}</span>
+                <span>{list[0].sourceTitle || "Untitled"}</span>
                 <small>{list.length}</small>
               </button>
             )}
@@ -224,7 +307,7 @@ export default function HighlightsPage({ invoke, workspaceId }: { invoke: Invoke
                 <AnnotationText text={r.text} comment={r.comment} color="var(--kx-hl-chip)" />
                 <footer>
                   <span className="kx-highlights-tag">{label(r.color ?? "yellow")}</span>
-                  {!grouped && <span>{r.source.title}</span>}
+                  {!grouped && <span>{r.sourceTitle}</span>}
                   {r.page !== undefined && <span>p. {r.page + 1}</span>}
                 </footer>
               </article>

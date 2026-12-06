@@ -1854,6 +1854,7 @@ dependencies = [
  "key-feeds",
  "key-files",
  "key-fill",
+ "key-ideas",
  "key-library",
  "key-library-app",
  "key-linked-files",
@@ -1993,6 +1994,16 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+]
+
+[[package]]
+name = "key-ideas"
+version = "0.1.0"
+dependencies = [
+ "key-plugin",
+ "key-store",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

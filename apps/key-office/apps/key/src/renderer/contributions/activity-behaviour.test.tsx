@@ -31,10 +31,10 @@ const cx = (over: Partial<ActivityContext> = {}): ActivityContext => ({
 });
 const ids = () => arrangeActivity(activityItems.all()).map((a) => a.id);
 
-it("offers Library, Search, Inbox, Databases, Notes, Reviews, Agent and Settings", () => {
+it("offers Library, Search, Inbox, Databases, Notes, Ideas, Reviews, Agent and Settings", () => {
   expect(ids()).toEqual([
     "org.key.library/library", "org.key.search/search", "org.key.library/inbox", "org.key.databases/databases",
-    "org.key.library/pages", "org.key.review/reviews", "org.key.agent/agent", "org.key.shell/settings",
+    "org.key.library/pages", "org.key.ideas/ideas", "org.key.review/reviews", "org.key.agent/agent", "org.key.shell/settings",
   ]);
 });
 
@@ -61,7 +61,7 @@ it("draws the bar, runs items, moves them by keyboard, and drops a switched-off 
   expect(inbox.querySelector(".kx-activity-badge")?.textContent).toBe("3");
   expect(inbox.getAttribute("aria-label")).toBe("Inbox, 3 unread");
   const labels = () => [...host.querySelectorAll<HTMLButtonElement>(".kx-activity-button")].map((b) => b.title);
-  expect(labels()).toEqual(["Library", "Search", "Inbox", "Notes", "Reviews", "Agent", "Settings"]);
+  expect(labels()).toEqual(["Library", "Search", "Inbox", "Notes", "Ideas", "Reviews", "Agent", "Settings"]);
   // The open view is marked, and is where the bar's tab stop is.
   const library = host.querySelector<HTMLButtonElement>('[data-activity-id="org.key.library/library"]')!;
   expect(library.getAttribute("aria-current")).toBe("page");

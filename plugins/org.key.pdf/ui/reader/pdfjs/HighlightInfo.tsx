@@ -58,13 +58,17 @@ export interface HighlightInfoProps {
   onComment(): void;
   onCopy(): void;
   onCite?: () => void;
+  /** R9: opens the idea menu (Promote to a new idea, or add to one) under the button. */
+  onIdea?: (anchor: HTMLElement) => void;
+  /** "Promoted to “…”": the ideas quoting it. */
+  promoted?: string;
   onDelete(): void;
   renderComment?: (comment: string) => ReactNode;
   className?: string;
   style?: CSSProperties;
 }
 
-export function HighlightInfo({ text, comment, color, colors, colorLabels, createdAt, updatedAt, place, usage, onColor, kind, onKind, onComment, onCopy, onCite, onDelete, renderComment, className, style }: HighlightInfoProps) {
+export function HighlightInfo({ text, comment, color, colors, colorLabels, createdAt, updatedAt, place, usage, onColor, kind, onKind, onComment, onCopy, onCite, onIdea, promoted, onDelete, renderComment, className, style }: HighlightInfoProps) {
   const [uses, setUses] = useState<HighlightUsage[] | null | undefined>(usage ? undefined : null);
   useEffect(() => {
     if (!usage) return setUses(null);
@@ -113,6 +117,11 @@ export function HighlightInfo({ text, comment, color, colors, colorLabels, creat
             <Icon name="cite" />
           </button>
         )}
+        {onIdea && (
+          <button type="button" className="key-highlight-info-action" aria-label="Promote to idea" title="Promote to an idea" aria-haspopup="dialog" data-promoted={promoted ? '' : undefined} onClick={event => onIdea(event.currentTarget)}>
+            <Icon name="idea" />
+          </button>
+        )}
         <button type="button" className="key-highlight-info-action" aria-label={comment ? 'Edit comment' : 'Add comment'} title={comment ? 'Edit comment' : 'Add comment'} onClick={onComment}>
           <Icon name="comment" />
         </button>
@@ -123,7 +132,7 @@ export function HighlightInfo({ text, comment, color, colors, colorLabels, creat
       <div className="key-highlight-info-body">
         <AnnotationText text={text} comment={comment} rgb={rgb} renderComment={renderComment} />
         <p className="key-highlight-info-meta">
-          {[kind && kind !== 'highlight' ? `${name(color)} ${kind === 'strike' ? 'strikethrough' : 'underline'}` : name(color), place, created && `Created ${created}`, edited && edited !== created ? `Edited ${edited}` : ''].filter(Boolean).join(' · ')}
+          {[kind && kind !== 'highlight' ? `${name(color)} ${kind === 'strike' ? 'strikethrough' : 'underline'}` : name(color), place, created && `Created ${created}`, edited && edited !== created ? `Edited ${edited}` : '', promoted].filter(Boolean).join(' · ')}
         </p>
       </div>
       {uses !== null && (

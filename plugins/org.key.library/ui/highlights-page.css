@@ -223,3 +223,28 @@
   color: var(--kx-text-2);
   font-weight: 600;
 }
+
+/* Kinds and tags (R8): chips like the colours', edged in the line colour. */
+.kx-highlights-filters {
+  --kx-hl-chip: var(--kx-line-strong);
+  align-items: center;
+  margin-top: 8px;
+}
+.kx-highlights-tag-chip button {
+  gap: 4px;
+}
+.kx-highlights-tag-pick {
+  height: var(--kx-control-h-sm);
+  padding: 0 8px;
+  border: 0.5px solid var(--kx-line-strong);
+  border-radius: var(--kx-radius-pill);
+  background: transparent;
+  color: var(--kx-text-2);
+  font: inherit;
+  font-size: var(--kx-font-size-small);
+}
+.kx-highlights-notice {
+  margin: 8px 0 0;
+  color: var(--kx-red-text);
+  font-size: var(--kx-font-size-small);
+}
