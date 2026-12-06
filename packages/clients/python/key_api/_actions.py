@@ -741,8 +741,11 @@ OfficeBatchRunParams = TypedDict("OfficeBatchRunParams", {"doc": int, "keepGoing
 OfficeCitationRefreshParams = TypedDict("OfficeCitationRefreshParams", {"doc": int, "workspaceId": str, "style": str, "locale": str, "bibliography": Literal["keep", "update", "ensure"]}, total=False)
 OfficeCitationCiteParams = TypedDict("OfficeCitationCiteParams", {"doc": int, "workspaceId": str, "items": List[Dict[str, Any]], "anchor": str, "position": Literal["start", "end"], "slide": Union[int, str], "shape": Union[int, str], "notes": bool, "replace": Dict[str, Any], "style": str, "locale": str, "bibliography": Literal["keep", "update", "ensure"]}, total=False)
 OfficeCitationScanParams = TypedDict("OfficeCitationScanParams", {"doc": int, "workspaceId": str}, total=False)
+OfficeCitationPickParams = TypedDict("OfficeCitationPickParams", {"workspaceId": str, "mode": Literal["insert", "edit"], "initial": List[Dict[str, Any]], "query": str, "cited": List[Dict[str, Any]], "context": Dict[str, Any], "styleClass": Literal["in-text", "note"], "style": str, "locale": str, "documentItems": List[Dict[str, Any]]}, total=False)
+OfficeCitationOpenParams = TypedDict("OfficeCitationOpenParams", {"href": str}, total=False)
 OfficeAddinStatusParams = TypedDict("OfficeAddinStatusParams", {"app": Literal["word", "libreoffice"]}, total=False)
 OfficeAddinInstallParams = TypedDict("OfficeAddinInstallParams", {"app": Literal["word", "libreoffice"]}, total=False)
+OfficeAddinUninstallParams = TypedDict("OfficeAddinUninstallParams", {"app": Literal["word", "libreoffice"]}, total=False)
 OfficeAddinSetupParams = TypedDict("OfficeAddinSetupParams", {"app": Literal["word", "libreoffice"]}, total=False)
 UiContextParams = TypedDict("UiContextParams", {"windowId": int}, total=False)
 UiMenubarGetParams = TypedDict("UiMenubarGetParams", {}, total=False)
@@ -3245,13 +3248,25 @@ class OfficeActions(Namespace):
         "Scan for plain-text citations\n\nFinds citations typed as plain text in a Word document (author-year \"(Doe & Roe, 2020)\", \"Doe (2020)\", numeric \"[3]\" against its reference list) and matches them against the library: each with its status (matched, ambiguous, unmatched) and the works it can mean. citations.cite with `replace` turns one into a live Key citation.\n\nAction `office.citation.scan`.\n\nParameters:\n    doc (integer, required): The open document"
         return self._run("office.citation.scan", params, kwargs)
 
+    def citation_pick(self, params: Optional[OfficeCitationPickParams] = None, /, **kwargs: Any) -> Any:
+        "Pick works to cite\n\nOpens Key's citation finder in a window of its own, in front of the app that asks (Key Cite in Word): search the library or online, gather works, set each one's locator, prefix and suffix, and order them. Answers the works in order, `[]` when the person removed the citation (edit), or null when they cancelled. Nothing is written to a document.\n\nAction `office.citation.pick`.\n\nParameters:\n    mode (one of \"insert\", \"edit\"): insert a new citation (default) or edit one (offers Remove citation)\n    initial (array): The citation's works, in order (edit), or works to start with\n    query (string): Search text to start with\n    cited (array): Works the document cites already, with how often\n    context (object): Text around the place, shown with the citation\n    styleClass (one of \"in-text\", \"note\")\n    style (string): A citation style id (default: the library's, Settings › Citations)\n    locale (string): A locale (default: the style's or the library's)\n    documentItems (array): CSL-JSON of the document-only works (doc: ids) among cited and initial"
+        return self._run("office.citation.pick", params, kwargs)
+
+    def citation_open(self, params: Optional[OfficeCitationOpenParams] = None, /, **kwargs: Any) -> Any:
+        "Open a cited work in Key\n\nShows a cited work in Key, as a click on a citation in Key's own documents does: `href` is the citation's `key://source/…` link (or a work's). Key comes to the front with it. For an app Key does not edit (Key Cite in Word).\n\nAction `office.citation.open`.\n\nParameters:\n    href (string, required): A key://source/… link"
+        return self._run("office.citation.open", params, kwargs)
+
     def addin_status(self, params: Optional[OfficeAddinStatusParams] = None, /, **kwargs: Any) -> Any:
         "Key Cite add-in status\n\nWhether Key Cite, the add-in Key installs into Word or LibreOffice, is there: no-app, not-installed, outdated, pending (goes in when the app restarts), installed, disabled or incompatible; whether the app runs, the installed and bundled versions, and whether the local API it talks to is on.\n\nAction `office.addin.status`.\n\nParameters:\n    app (one of \"word\", \"libreoffice\", required): The app: word or libreoffice"
         return self._run("office.addin.status", params, kwargs)
 
     def addin_install(self, params: Optional[OfficeAddinInstallParams] = None, /, **kwargs: Any) -> Any:
-        "Install Key Cite\n\nInstalls (or updates) Key Cite in Word (its manifest in Word's add-in folder, pointing at the local API) or LibreOffice (LibreOffice's own unopkg, once LibreOffice has closed). Key Cite inserts citations in the document's format (Key's, Zotero's, or in Word EndNote's), which Key builds (citations.field). The app picks it up when it next starts.\n\nAction `office.addin.install` (writes).\n\nParameters:\n    app (one of \"word\", \"libreoffice\", required): The app: word or libreoffice"
+        "Install Key Cite\n\nInstalls (or updates) Key Cite in Word (its manifest in Word's add-in folder, pointing at the local API, and Key Cite in Word's Normal template while Word is closed, so new documents have the Key tab) or LibreOffice (LibreOffice's own unopkg, once LibreOffice has closed). Key Cite inserts citations in Key's format; a document can be switched to Zotero's (or in Word EndNote's), which Key builds (citations.field). The app picks it up when it next starts.\n\nAction `office.addin.install` (writes).\n\nParameters:\n    app (one of \"word\", \"libreoffice\", required): The app: word or libreoffice"
         return self._run("office.addin.install", params, kwargs)
+
+    def addin_uninstall(self, params: Optional[OfficeAddinUninstallParams] = None, /, **kwargs: Any) -> Any:
+        "Remove Key Cite\n\nRemoves Key Cite from Word (its manifest, and Key Cite's parts from Word's Normal template; Key keeps a copy of the template first and leaves the rest of it as it is) or LibreOffice (LibreOffice's own unopkg). The app must be closed.\n\nAction `office.addin.uninstall` (writes).\n\nParameters:\n    app (one of \"word\", \"libreoffice\", required): The app: word or libreoffice"
+        return self._run("office.addin.uninstall", params, kwargs)
 
     def addin_setup(self, params: Optional[OfficeAddinSetupParams] = None, /, **kwargs: Any) -> Any:
         "Set up Key Cite\n\nOffers Key Cite for Word or LibreOffice in Key's sheets: what it does, Install or Update, then Restart the app (a normal quit, so it can ask to save) when it is open. Answers the status once the person is done.\n\nAction `office.addin.setup` (writes).\n\nParameters:\n    app (one of \"word\", \"libreoffice\", required): The app: word or libreoffice"
@@ -5540,8 +5555,11 @@ ACTIONS: Dict[str, bool] = {
     "office.citation.refresh": True,
     "office.citation.cite": True,
     "office.citation.scan": True,
+    "office.citation.pick": True,
+    "office.citation.open": False,
     "office.addin.status": False,
     "office.addin.install": False,
+    "office.addin.uninstall": False,
     "office.addin.setup": False,
     "ui.context": False,
     "ui.menubar.get": False,

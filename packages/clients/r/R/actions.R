@@ -10649,6 +10649,40 @@ key_office_citation_scan <- function(client, doc = NULL, ...) {
   key_run(client, "office.citation.scan", c(list(doc = doc), list(...)))
 }
 
+#' Pick works to cite
+#'
+#' Opens Key's citation finder in a window of its own, in front of the app that asks (Key Cite in Word): search the library or online, gather works, set each one's locator, prefix and suffix, and order them. Answers the works in order, `[]` when the person removed the citation (edit), or null when they cancelled. Nothing is written to a document. Action `office.citation.pick`.
+#'
+#' @param client A client from [key_client()].
+#' @param mode one of "insert", "edit". insert a new citation (default) or edit one (offers Remove citation)
+#' @param initial array. The citation's works, in order (edit), or works to start with
+#' @param query string. Search text to start with
+#' @param cited array. Works the document cites already, with how often
+#' @param context object. Text around the place, shown with the citation
+#' @param styleClass one of "in-text", "note".
+#' @param style string. A citation style id (default: the library's, Settings › Citations)
+#' @param locale string. A locale (default: the style's or the library's)
+#' @param documentItems array. CSL-JSON of the document-only works (doc: ids) among cited and initial
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_office_citation_pick <- function(client, mode = NULL, initial = NULL, query = NULL, cited = NULL, context = NULL, styleClass = NULL, style = NULL, locale = NULL, documentItems = NULL, ...) {
+  key_run(client, "office.citation.pick", c(list(mode = mode, initial = key_array(initial), query = query, cited = key_array(cited), context = context, styleClass = styleClass, style = style, locale = locale, documentItems = key_array(documentItems)), list(...)))
+}
+
+#' Open a cited work in Key
+#'
+#' Shows a cited work in Key, as a click on a citation in Key's own documents does: `href` is the citation's `key://source/…` link (or a work's). Key comes to the front with it. For an app Key does not edit (Key Cite in Word). Action `office.citation.open`.
+#'
+#' @param client A client from [key_client()].
+#' @param href string, required. A key://source/… link
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_office_citation_open <- function(client, href = NULL, ...) {
+  key_run(client, "office.citation.open", c(list(href = href), list(...)))
+}
+
 #' Key Cite add-in status
 #'
 #' Whether Key Cite, the add-in Key installs into Word or LibreOffice, is there: no-app, not-installed, outdated, pending (goes in when the app restarts), installed, disabled or incompatible; whether the app runs, the installed and bundled versions, and whether the local API it talks to is on. Action `office.addin.status`.
@@ -10664,7 +10698,7 @@ key_office_addin_status <- function(client, app = NULL, ...) {
 
 #' Install Key Cite
 #'
-#' Installs (or updates) Key Cite in Word (its manifest in Word's add-in folder, pointing at the local API) or LibreOffice (LibreOffice's own unopkg, once LibreOffice has closed). Key Cite inserts citations in the document's format (Key's, Zotero's, or in Word EndNote's), which Key builds (citations.field). The app picks it up when it next starts. Action `office.addin.install` (writes).
+#' Installs (or updates) Key Cite in Word (its manifest in Word's add-in folder, pointing at the local API, and Key Cite in Word's Normal template while Word is closed, so new documents have the Key tab) or LibreOffice (LibreOffice's own unopkg, once LibreOffice has closed). Key Cite inserts citations in Key's format; a document can be switched to Zotero's (or in Word EndNote's), which Key builds (citations.field). The app picks it up when it next starts. Action `office.addin.install` (writes).
 #'
 #' @param client A client from [key_client()].
 #' @param app one of "word", "libreoffice", required. The app: word or libreoffice
@@ -10673,6 +10707,19 @@ key_office_addin_status <- function(client, app = NULL, ...) {
 #' @export
 key_office_addin_install <- function(client, app = NULL, ...) {
   key_run(client, "office.addin.install", c(list(app = app), list(...)))
+}
+
+#' Remove Key Cite
+#'
+#' Removes Key Cite from Word (its manifest, and Key Cite's parts from Word's Normal template; Key keeps a copy of the template first and leaves the rest of it as it is) or LibreOffice (LibreOffice's own unopkg). The app must be closed. Action `office.addin.uninstall` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param app one of "word", "libreoffice", required. The app: word or libreoffice
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_office_addin_uninstall <- function(client, app = NULL, ...) {
+  key_run(client, "office.addin.uninstall", c(list(app = app), list(...)))
 }
 
 #' Set up Key Cite
@@ -14192,8 +14239,11 @@ key_actions_workspace <- c(
   "office.citation.refresh" = TRUE,
   "office.citation.cite" = TRUE,
   "office.citation.scan" = TRUE,
+  "office.citation.pick" = TRUE,
+  "office.citation.open" = FALSE,
   "office.addin.status" = FALSE,
   "office.addin.install" = FALSE,
+  "office.addin.uninstall" = FALSE,
   "office.addin.setup" = FALSE,
   "ui.context" = FALSE,
   "ui.menubar.get" = FALSE,

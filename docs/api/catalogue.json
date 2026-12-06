@@ -44328,6 +44328,223 @@
       ]
     },
     {
+      "name": "office.citation.pick",
+      "title": "Pick works to cite",
+      "description": "Opens Key's citation finder in a window of its own, in front of the app that asks (Key Cite in Word): search the library or online, gather works, set each one's locator, prefix and suffix, and order them. Answers the works in order, `[]` when the person removed the citation (edit), or null when they cancelled. Nothing is written to a document.",
+      "kinds": [
+        "docx"
+      ],
+      "mutates": false,
+      "params": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "The library (workspace) whose works it cites and whose citation style it uses"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "insert",
+              "edit"
+            ],
+            "description": "insert a new citation (default) or edit one (offers Remove citation)"
+          },
+          "initial": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "The work's library id"
+                },
+                "locator": {
+                  "type": "string",
+                  "description": ""
+                },
+                "label": {
+                  "type": "string",
+                  "description": ""
+                },
+                "prefix": {
+                  "type": "string",
+                  "description": ""
+                },
+                "suffix": {
+                  "type": "string",
+                  "description": ""
+                },
+                "suppressAuthor": {
+                  "type": "boolean"
+                },
+                "authorOnly": {
+                  "type": "boolean"
+                },
+                "narrative": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id"
+              ]
+            },
+            "description": "The citation's works, in order (edit), or works to start with"
+          },
+          "query": {
+            "type": "string",
+            "description": "Search text to start with"
+          },
+          "cited": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": ""
+                },
+                "count": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "id"
+              ]
+            },
+            "description": "Works the document cites already, with how often"
+          },
+          "context": {
+            "type": "object",
+            "properties": {
+              "before": {
+                "type": "string",
+                "description": ""
+              },
+              "after": {
+                "type": "string",
+                "description": ""
+              }
+            },
+            "description": "Text around the place, shown with the citation"
+          },
+          "styleClass": {
+            "type": "string",
+            "enum": [
+              "in-text",
+              "note"
+            ]
+          },
+          "style": {
+            "type": "string",
+            "description": "A citation style id (default: the library's, Settings › Citations)"
+          },
+          "locale": {
+            "type": "string",
+            "description": "A locale (default: the style's or the library's)"
+          },
+          "documentItems": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "CSL-JSON of the document-only works (doc: ids) among cited and initial"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "The work's library id"
+                },
+                "locator": {
+                  "type": "string",
+                  "description": ""
+                },
+                "label": {
+                  "type": "string",
+                  "description": ""
+                },
+                "prefix": {
+                  "type": "string",
+                  "description": ""
+                },
+                "suffix": {
+                  "type": "string",
+                  "description": ""
+                },
+                "suppressAuthor": {
+                  "type": "boolean"
+                },
+                "authorOnly": {
+                  "type": "boolean"
+                },
+                "narrative": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id"
+              ]
+            },
+            "description": "The works in order; [] removes the citation; null: cancelled"
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "target": "office",
+      "contexts": [
+        "document"
+      ]
+    },
+    {
+      "name": "office.citation.open",
+      "title": "Open a cited work in Key",
+      "description": "Shows a cited work in Key, as a click on a citation in Key's own documents does: `href` is the citation's `key://source/…` link (or a work's). Key comes to the front with it. For an app Key does not edit (Key Cite in Word).",
+      "kinds": [
+        "docx"
+      ],
+      "mutates": false,
+      "params": {
+        "type": "object",
+        "properties": {
+          "href": {
+            "type": "string",
+            "description": "A key://source/… link"
+          }
+        },
+        "required": [
+          "href"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      },
+      "target": "office",
+      "contexts": [
+        "document"
+      ]
+    },
+    {
       "name": "office.addin.status",
       "title": "Key Cite add-in status",
       "description": "Whether Key Cite, the add-in Key installs into Word or LibreOffice, is there: no-app, not-installed, outdated, pending (goes in when the app restarts), installed, disabled or incompatible; whether the app runs, the installed and bundled versions, and whether the local API it talks to is on.",
@@ -44411,7 +44628,88 @@
     {
       "name": "office.addin.install",
       "title": "Install Key Cite",
-      "description": "Installs (or updates) Key Cite in Word (its manifest in Word's add-in folder, pointing at the local API) or LibreOffice (LibreOffice's own unopkg, once LibreOffice has closed). Key Cite inserts citations in the document's format (Key's, Zotero's, or in Word EndNote's), which Key builds (citations.field). The app picks it up when it next starts.",
+      "description": "Installs (or updates) Key Cite in Word (its manifest in Word's add-in folder, pointing at the local API, and Key Cite in Word's Normal template while Word is closed, so new documents have the Key tab) or LibreOffice (LibreOffice's own unopkg, once LibreOffice has closed). Key Cite inserts citations in Key's format; a document can be switched to Zotero's (or in Word EndNote's), which Key builds (citations.field). The app picks it up when it next starts.",
+      "kinds": [
+        "docx"
+      ],
+      "mutates": true,
+      "params": {
+        "type": "object",
+        "properties": {
+          "app": {
+            "type": "string",
+            "enum": [
+              "word",
+              "libreoffice"
+            ],
+            "description": "The app: word or libreoffice"
+          }
+        },
+        "required": [
+          "app"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "app": {
+            "type": "string",
+            "description": ""
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "no-app",
+              "not-installed",
+              "outdated",
+              "pending",
+              "installed",
+              "disabled",
+              "incompatible"
+            ]
+          },
+          "running": {
+            "type": "boolean"
+          },
+          "installedVersion": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "bundledVersion": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "localApi": {
+            "type": "object",
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "port": {
+                "type": "integer"
+              }
+            }
+          }
+        },
+        "required": [
+          "app",
+          "state"
+        ]
+      },
+      "target": "office",
+      "contexts": [
+        "document"
+      ]
+    },
+    {
+      "name": "office.addin.uninstall",
+      "title": "Remove Key Cite",
+      "description": "Removes Key Cite from Word (its manifest, and Key Cite's parts from Word's Normal template; Key keeps a copy of the template first and leaves the rest of it as it is) or LibreOffice (LibreOffice's own unopkg). The app must be closed.",
       "kinds": [
         "docx"
       ],

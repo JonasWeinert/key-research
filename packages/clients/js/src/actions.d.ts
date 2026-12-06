@@ -1474,10 +1474,16 @@ export type OfficeCitationCiteParams = Omit<{ doc: number; workspaceId: string; 
 export type OfficeCitationCiteResult = { id?: string; href?: string; text?: string; updated?: number; bibliography?: string; [key: string]: unknown };
 export type OfficeCitationScanParams = Omit<{ doc: number; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type OfficeCitationScanResult = { found?: Array<Record<string, unknown>>; references?: Array<Record<string, unknown>>; works?: Record<string, unknown>; [key: string]: unknown };
+export type OfficeCitationPickParams = Omit<{ workspaceId: string; mode?: "insert" | "edit"; initial?: Array<{ id: string; locator?: string; label?: string; prefix?: string; suffix?: string; suppressAuthor?: boolean; authorOnly?: boolean; narrative?: boolean; [key: string]: unknown }>; query?: string; cited?: Array<{ id: string; count?: number; [key: string]: unknown }>; context?: { before?: string; after?: string; [key: string]: unknown }; styleClass?: "in-text" | "note"; style?: string; locale?: string; documentItems?: Array<Record<string, unknown>> }, "workspaceId"> & { workspaceId?: string };
+export type OfficeCitationPickResult = { items: Array<{ id: string; locator?: string; label?: string; prefix?: string; suffix?: string; suppressAuthor?: boolean; authorOnly?: boolean; narrative?: boolean; [key: string]: unknown }> | null; [key: string]: unknown };
+export type OfficeCitationOpenParams = { href: string };
+export type OfficeCitationOpenResult = Record<string, unknown>;
 export type OfficeAddinStatusParams = { app: "word" | "libreoffice" };
 export type OfficeAddinStatusResult = { app: string; state: "no-app" | "not-installed" | "outdated" | "pending" | "installed" | "disabled" | "incompatible"; running?: boolean; installedVersion?: string | null; bundledVersion?: string | null; localApi?: { enabled?: boolean; port?: number; [key: string]: unknown }; [key: string]: unknown };
 export type OfficeAddinInstallParams = { app: "word" | "libreoffice" };
 export type OfficeAddinInstallResult = { app: string; state: "no-app" | "not-installed" | "outdated" | "pending" | "installed" | "disabled" | "incompatible"; running?: boolean; installedVersion?: string | null; bundledVersion?: string | null; localApi?: { enabled?: boolean; port?: number; [key: string]: unknown }; [key: string]: unknown };
+export type OfficeAddinUninstallParams = { app: "word" | "libreoffice" };
+export type OfficeAddinUninstallResult = { app: string; state: "no-app" | "not-installed" | "outdated" | "pending" | "installed" | "disabled" | "incompatible"; running?: boolean; installedVersion?: string | null; bundledVersion?: string | null; localApi?: { enabled?: boolean; port?: number; [key: string]: unknown }; [key: string]: unknown };
 export type OfficeAddinSetupParams = { app: "word" | "libreoffice" };
 export type OfficeAddinSetupResult = { app: string; state: "no-app" | "not-installed" | "outdated" | "pending" | "installed" | "disabled" | "incompatible"; running?: boolean; installedVersion?: string | null; bundledVersion?: string | null; localApi?: { enabled?: boolean; port?: number; [key: string]: unknown }; [key: string]: unknown };
 export type UiContextParams = { windowId?: number };
@@ -3019,10 +3025,16 @@ export interface KeyActions {
     citationCite(params: OfficeCitationCiteParams): Promise<OfficeCitationCiteResult>;
     /** Scan for plain-text citations: Finds citations typed as plain text in a Word document (author-year "(Doe & Roe, 2020)", "Doe (2020)", numeric "[3]" against its reference list) and matches them against the library: each with its status (matched, ambiguous, unmatched) and the works it can mean. citations.cite with `replace` turns one into a live Key citation. (`office.citation.scan`) */
     citationScan(params: OfficeCitationScanParams): Promise<OfficeCitationScanResult>;
+    /** Pick works to cite: Opens Key's citation finder in a window of its own, in front of the app that asks (Key Cite in Word): search the library or online, gather works, set each one's locator, prefix and suffix, and order them. Answers the works in order, `[]` when the person removed the citation (edit), or null when they cancelled. Nothing is written to a document. (`office.citation.pick`) */
+    citationPick(params?: OfficeCitationPickParams): Promise<OfficeCitationPickResult>;
+    /** Open a cited work in Key: Shows a cited work in Key, as a click on a citation in Key's own documents does: `href` is the citation's `key://source/…` link (or a work's). Key comes to the front with it. For an app Key does not edit (Key Cite in Word). (`office.citation.open`) */
+    citationOpen(params: OfficeCitationOpenParams): Promise<OfficeCitationOpenResult>;
     /** Key Cite add-in status: Whether Key Cite, the add-in Key installs into Word or LibreOffice, is there: no-app, not-installed, outdated, pending (goes in when the app restarts), installed, disabled or incompatible; whether the app runs, the installed and bundled versions, and whether the local API it talks to is on. (`office.addin.status`) */
     addinStatus(params: OfficeAddinStatusParams): Promise<OfficeAddinStatusResult>;
-    /** Install Key Cite: Installs (or updates) Key Cite in Word (its manifest in Word's add-in folder, pointing at the local API) or LibreOffice (LibreOffice's own unopkg, once LibreOffice has closed). Key Cite inserts citations in the document's format (Key's, Zotero's, or in Word EndNote's), which Key builds (citations.field). The app picks it up when it next starts. (`office.addin.install`, writes) */
+    /** Install Key Cite: Installs (or updates) Key Cite in Word (its manifest in Word's add-in folder, pointing at the local API, and Key Cite in Word's Normal template while Word is closed, so new documents have the Key tab) or LibreOffice (LibreOffice's own unopkg, once LibreOffice has closed). Key Cite inserts citations in Key's format; a document can be switched to Zotero's (or in Word EndNote's), which Key builds (citations.field). The app picks it up when it next starts. (`office.addin.install`, writes) */
     addinInstall(params: OfficeAddinInstallParams): Promise<OfficeAddinInstallResult>;
+    /** Remove Key Cite: Removes Key Cite from Word (its manifest, and Key Cite's parts from Word's Normal template; Key keeps a copy of the template first and leaves the rest of it as it is) or LibreOffice (LibreOffice's own unopkg). The app must be closed. (`office.addin.uninstall`, writes) */
+    addinUninstall(params: OfficeAddinUninstallParams): Promise<OfficeAddinUninstallResult>;
     /** Set up Key Cite: Offers Key Cite for Word or LibreOffice in Key's sheets: what it does, Install or Update, then Restart the app (a normal quit, so it can ask to save) when it is open. Answers the status once the person is done. (`office.addin.setup`, writes) */
     addinSetup(params: OfficeAddinSetupParams): Promise<OfficeAddinSetupResult>;
   };
