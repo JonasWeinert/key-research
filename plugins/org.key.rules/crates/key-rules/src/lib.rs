@@ -2,7 +2,10 @@
 // match, set / replace / rewrite this field". The rules are this plugin's records; the store
 // runs them (key-store `rules.rs`) on every source it adds or merges while this plugin's data
 // is active, and `rules.apply` runs them over the library as one undoable operation after a
-// pinned history checkpoint. Turned off, the records stay, dormant, and no rule runs.
+// pinned history checkpoint. Journal and series abbreviations (the person's list and pairs
+// learned from the library) are its records too: they fill a new source's short journal name
+// and are looked up when citations are formatted. Turned off, the records stay, dormant, and
+// no rule or abbreviation applies.
 use key_plugin::{Host, Instance, Store, arg};
 use key_store::rules::{Rule, Rules};
 use serde_json::Value as Json;
@@ -11,7 +14,10 @@ use std::sync::Arc;
 key_plugin::register! {
     id: "org.key.rules",
     manifest: "../../../manifest.json",
-    commands: ["store_rules", "store_rule_save", "store_rule_delete", "store_rule_preview", "store_rules_apply"],
+    commands: [
+        "store_rules", "store_rule_save", "store_rule_delete", "store_rule_preview", "store_rules_apply",
+        "store_abbreviations", "store_abbreviation_save", "store_abbreviation_delete", "store_abbreviations_learn",
+    ],
     start: MetadataRules::start,
     actions: {
         "rules.list" => "store_rules",
@@ -19,6 +25,10 @@ key_plugin::register! {
         "rules.delete" => "store_rule_delete",
         "rules.preview" => "store_rule_preview",
         "rules.apply" => "store_rules_apply",
+        "rules.abbreviations.list" => "store_abbreviations",
+        "rules.abbreviations.save" => "store_abbreviation_save",
+        "rules.abbreviations.delete" => "store_abbreviation_delete",
+        "rules.abbreviations.learn" => "store_abbreviations_learn",
     },
 }
 
@@ -49,6 +59,10 @@ impl Instance for MetadataRules {
                 json_output(rules.preview(&arg::<Rule>(args, "rule")?, limit)?)
             })(),
             "store_rules_apply" => arg::<Option<Vec<String>>>(args, "ids").and_then(|ids| json_output(rules.apply(ids.as_deref())?)),
+            "store_abbreviations" => rules.abbreviations().and_then(json_output),
+            "store_abbreviation_save" => (|| json_output(rules.save_abbreviation(&arg::<String>(args, "kind")?, &arg::<String>(args, "full")?, &arg::<String>(args, "short")?)?))(),
+            "store_abbreviation_delete" => arg::<String>(args, "id").and_then(|id| json_output(rules.delete_abbreviation(&id)?)),
+            "store_abbreviations_learn" => rules.learn().and_then(json_output),
             _ => return None,
         })
     }

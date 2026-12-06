@@ -51,3 +51,12 @@ fn new_item_types_cite_as_their_csl_types() {
     assert_eq!(case["type"], "legal_case");
     assert_eq!((case["authority"].as_str(), case["number"].as_str(), case["container-title"].as_str(), case["jurisdiction"].as_str()), (Some("Supreme Court of the United States"), Some("1"), Some("U.S."), Some("us")));
 }
+
+#[test]
+fn extra_tex_lines_leave_the_note_and_short_names_come_from_the_abbreviations() {
+    let mut item = csl(json!({"id": "s", "itemType": "book", "title": "T", "series": "Lecture Notes in Computer Science", "containerTitle": "Journal of Economics",
+        "extra": "Read for chapter 2\ntex.shortseries: LNCS\ntex.howpublished: online"}));
+    assert_eq!((item["note"].as_str(), item["collection-title-short"].as_str()), (Some("Read for chapter 2"), Some("LNCS")));
+    key_cite::csl_json::abbreviate(&mut item, |kind, full| (kind == "journal" && full == "Journal of Economics").then(|| "J. Econ.".to_string()));
+    assert_eq!((item["container-title-short"].as_str(), item["collection-title-short"].as_str()), (Some("J. Econ."), Some("LNCS")));
+}

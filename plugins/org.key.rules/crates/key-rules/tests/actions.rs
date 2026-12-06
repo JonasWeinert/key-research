@@ -19,6 +19,10 @@ fn rules_actions_prepare_their_commands_and_fix_sources_now_and_later() {
         ("rules.delete", json!({"id": "r"}), "store_rule_delete"),
         ("rules.preview", json!({"rule": rule, "limit": 5}), "store_rule_preview"),
         ("rules.apply", json!({"ids": null}), "store_rules_apply"),
+        ("rules.abbreviations.list", json!({}), "store_abbreviations"),
+        ("rules.abbreviations.save", json!({"kind": "journal", "full": "Nature", "short": "Nat."}), "store_abbreviation_save"),
+        ("rules.abbreviations.delete", json!({"id": "a"}), "store_abbreviation_delete"),
+        ("rules.abbreviations.learn", json!({}), "store_abbreviations_learn"),
     ] {
         let mut params = params;
         params["workspaceId"] = json!("one");
@@ -37,4 +41,7 @@ fn rules_actions_prepare_their_commands_and_fix_sources_now_and_later() {
     let applied = run("store_rules_apply", json!({}));
     assert_eq!((applied["checkpoint"]["pinned"].as_bool(), applied["operation"]["affected"].as_u64()), (Some(true), Some(1)));
     assert_eq!(store.source(&old).unwrap().unwrap().field("containerTitle"), Some("Journal of Economics"));
+    let saved = run("store_abbreviation_save", json!({"kind": "journal", "full": "Journal of Economics", "short": "J. Econ."}));
+    assert_eq!(run("store_abbreviations", json!({}))[0]["id"], saved["id"]);
+    assert_eq!(store.abbreviation("journal", "journal of economics").unwrap().as_deref(), Some("J. Econ."));
 }
