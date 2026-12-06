@@ -642,7 +642,31 @@
   "scheduling": {
     "commands": [
       {
-        "command": "tabs_",
+        "command": "tabs_bookmark_add",
+        "class": "interactive"
+      },
+      {
+        "command": "tabs_bookmark_rename",
+        "class": "interactive"
+      },
+      {
+        "command": "tabs_bookmark_remove",
+        "class": "interactive"
+      },
+      {
+        "command": "tabs_bookmark_reorder",
+        "class": "interactive"
+      },
+      {
+        "command": "tabs_set_save",
+        "class": "interactive"
+      },
+      {
+        "command": "tabs_set_rename",
+        "class": "interactive"
+      },
+      {
+        "command": "tabs_set_remove",
         "class": "interactive"
       },
       {
