@@ -31,6 +31,7 @@ import { writeQuoteClipboard } from "../../../apps/key-office/apps/key/src/rende
 import { useFloatingChrome } from "./reader-chrome";
 import type { WebPdfInfo, WebReaderSeam } from "../../org.key.web/ui/api";
 import type { HighlightUsage } from "@key-reader/pdfjs/HighlightInfo";
+import { useReaderSettings } from "./use-reader-settings";
 import { FirstUseTip } from "../../../apps/key-office/apps/key/src/renderer/explain";
 import ReadingMode, { ContentsPopover, TypographyPopover, useTypography, type ReadingModeHandle, type ReadingModeState } from "./ReadingMode";
 import { opensInReadingMode, rememberReadingMode } from "./reading-preference";
@@ -136,6 +137,7 @@ function ReadButton({ hash, workspaceId }: { hash: string; workspaceId?: string 
 export default function PdfReader() {
   const reader = useRef<PdfReaderHandle>(null);
   const keyboard = useKeyboardPreferences();
+  const readerSettings = useReaderSettings();
   const [document, setDocument] = useState<{ file: File; initial: Ready }>();
   const [error, setError] = useState("");
   const [chrome, setChrome] = useState<PdfReaderChromeState>();
@@ -737,6 +739,8 @@ export default function PdfReader() {
           onViewStateChange={viewChanged}
           onChromeStateChange={setChrome}
           renderRail={renderRail}
+          hoverCards={readerSettings.citationHover}
+          linkMarks={readerSettings.linkHighlights}
           onRequestControlMode={(mode) => {
             setShowSearch(mode === "search");
           }}

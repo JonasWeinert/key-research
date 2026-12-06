@@ -1891,6 +1891,10 @@ interface PdfJsBenchmarkAppProps {
   referenceAside?: (reference: { number: number; page: number; text: string }) => ReactNode;
   /** Draws the structure rail along the viewer's edge from the document's outline, pages and marks. */
   renderRail?: (rail: PdfReaderRail) => ReactNode;
+  /** Show a card when the pointer rests on a citation or link (a click always shows it). */
+  hoverCards?: boolean;
+  /** Mark links and citations in the text (unmarked, they stay clickable). */
+  linkMarks?: boolean;
 }
 
 /** A heading of the document outline; `top` is the fraction down its page where it starts. */
@@ -2024,6 +2028,8 @@ function PdfJsBenchmarkApp({
   referenceAside,
   references: libraryReferences,
   renderRail,
+  hoverCards = true,
+  linkMarks = true,
 }: PdfJsBenchmarkAppProps = {}, ref) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLElement>(null);
@@ -2094,6 +2100,10 @@ function PdfJsBenchmarkApp({
   const [searching, setSearching] = useState(false);
   const sourceBytesRef = useRef(0);
   const onViewStateChangeRef = useRef(onViewStateChange);
+  const hoverCardsRef = useRef(hoverCards);
+  hoverCardsRef.current = hoverCards;
+  const linkMarksRef = useRef(linkMarks);
+  linkMarksRef.current = linkMarks;
   const railPositionRef = useRef<PdfReaderRailPosition>({ page: 0, offset: 0, end: false });
   const railListenersRef = useRef(new Set<() => void>());
   const onReadyRef = useRef(onReady);
@@ -2163,6 +2173,13 @@ function PdfJsBenchmarkApp({
     });
   }, []);
   const cancelCitationHoverExit = useCallback(() => citationHoverBridgeRef.current?.cancel(), []);
+  // Settings › Reading changes reach an open reader at once.
+  useEffect(() => overlayRef.current?.setLinkMarks(linkMarks), [linkMarks]);
+  useEffect(() => {
+    if (hoverCards) return;
+    setHoveredCitation(null);
+    setHoveredLink(null);
+  }, [hoverCards]);
   const resolveScholarly = useCallback((number: number, metadata: ScholarlyMetadata) => {
     setScholarly(current => {
       if (current.get(number)?.state === 'ready') return current;
@@ -2318,6 +2335,7 @@ function PdfJsBenchmarkApp({
       onDocumentIdentity?.(companion.id);
       const overlay = new PdfJsTextOverlayManager(companion.id, controller.pageHosts());
       overlayRef.current = overlay;
+      overlay.setLinkMarks(linkMarksRef.current);
       setReaderIdentity(companion.id);
       overlay.setLinks(
         companion.analysis?.document.links ?? companion.document?.links ?? [],
@@ -2386,7 +2404,7 @@ function PdfJsBenchmarkApp({
         }
       });
       overlay.onLinkHover((link, rect) => {
-        if (link && rect) {
+        if (link && rect && hoverCardsRef.current) {
           showHoveredLink({ link, rect });
         } else {
           scheduleLinkHoverExit();
@@ -2403,7 +2421,7 @@ function PdfJsBenchmarkApp({
         setActivePanel(null);
       });
       overlay.onCitationHover((citation, rect) => {
-        if (citation && rect) {
+        if (citation && rect && hoverCardsRef.current) {
           cancelLinkHoverExit();
           setHoveredLink(null);
           showHoveredCitation({ citation, rect });

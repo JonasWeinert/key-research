@@ -1,4 +1,5 @@
 import { libraryAction } from "./actions-library";
+import { sanitizeReader } from "../shared/reader-settings";
 import KeyboardSettings from "./commands/KeyboardSettings";
 // Key Settings: a window-sized sheet with a sidebar of sections in groups, like macOS System
 // Settings, with a search over the sections. Everything here applies to Key on this Mac;
@@ -361,6 +362,7 @@ function General({
 }) {
   // Added by the workspace launcher; older builds' settings files do not have it.
   const openAtLaunch = (settings as AppSettings & { openAtLaunch?: OpenAtLaunch }).openAtLaunch ?? "workspaces";
+  const reader = sanitizeReader(settings.reader);
   return (
     <>
       <Group title="Startup">
@@ -391,6 +393,24 @@ function General({
             aria-label="Open saved web pages in reading mode"
             checked={settings.readingMode?.web === true}
             onChange={(e) => onSettings({ readingMode: { pdf: settings.readingMode?.pdf === true, web: e.target.checked } })}
+          />
+        </Row>
+        <Row label="Show citation cards on hover" detail="A card for a citation or link when the pointer rests on it. Clicking still shows it.">
+          <input
+            type="checkbox"
+            className="kx-switch"
+            aria-label="Show citation cards on hover"
+            checked={reader.citationHover}
+            onChange={(e) => onSettings({ reader: { ...reader, citationHover: e.target.checked } })}
+          />
+        </Row>
+        <Row label="Mark links and citations" detail="A faint underline under links and citations in PDFs. Unmarked, they still open when clicked.">
+          <input
+            type="checkbox"
+            className="kx-switch"
+            aria-label="Mark links and citations"
+            checked={reader.linkHighlights}
+            onChange={(e) => onSettings({ reader: { ...reader, linkHighlights: e.target.checked } })}
           />
         </Row>
       </Group>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { NativeTextPage } from '../../ui/reader/engines/types';
-import { characterIndexAtPoint } from '../../ui/reader/pdfjs/text-overlays';
+import { characterIndexAtPoint, linkOverlayClass } from '../../ui/reader/pdfjs/text-overlays';
 
 const page: NativeTextPage = {
   page: 0,
@@ -56,5 +56,13 @@ describe('visible text layer demand', () => {
     gates.get(10)!();
     await Promise.all([first, second]);
     expect(loaded).toEqual([1, 9, 10]);
+  });
+});
+
+describe('link marks setting', () => {
+  it('keeps link and citation boxes to click but drops their marks when turned off', () => {
+    expect(linkOverlayClass(false, true)).toBe('pdfjs-link-overlay');
+    expect(linkOverlayClass(true, true)).toBe('pdfjs-link-overlay citation');
+    expect(linkOverlayClass(true, false)).toBe('pdfjs-link-overlay citation unmarked');
   });
 });

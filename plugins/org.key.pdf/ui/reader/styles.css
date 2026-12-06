@@ -2001,6 +2001,11 @@
   pointer-events: auto;
   cursor: pointer;
 }
+/* Settings › Reading › "Mark links and citations" off: the boxes stay to click and hover. */
+.pdfjs-link-overlay.unmarked {
+  border-color: transparent;
+  background: transparent;
+}
 
 .pdfjs-selection-highlight { background: rgb(72 133 255 / 38%); }
 .pdfjs-search-match { background: rgb(255 225 69 / 38%); }
