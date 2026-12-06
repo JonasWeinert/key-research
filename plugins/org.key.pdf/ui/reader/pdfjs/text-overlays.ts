@@ -1,4 +1,5 @@
-import { colorRgb } from '../../../../../apps/key-office/apps/key/src/renderer/annotations/palette';
+import { colorRgb, paletteEntries, paletteId } from '../../../../../apps/key-office/apps/key/src/renderer/annotations/palette';
+import { annotationPhrase, spokenColor } from '../../reading-a11y';
 import { markKindOf } from '../../../../../apps/key-office/apps/key/src/renderer/annotations/mark-kind';
 import type {
   NativeBounds,
@@ -547,6 +548,24 @@ export class PdfJsTextOverlayManager {
     marker.dataset.id = annotation.id;
     marker.style.setProperty('--annotation-color', colorRgb(annotation.color));
     marker.title = annotation.comment ? 'Highlight with a comment' : 'Highlight';
+    // X1: a button for the keyboard and screen readers, named for what it marks (reading-a11y.ts);
+    // Enter or Space opens its card, as a click does.
+    marker.tabIndex = 0;
+    marker.setAttribute('role', 'button');
+    marker.setAttribute(
+      'aria-label',
+      annotationPhrase(
+        { start: 0, end: annotation.text.length, color: annotation.color, kind: annotation.kind, comment: annotation.comment },
+        { text: annotation.text },
+        color => spokenColor(paletteEntries().find(entry => entry.id === paletteId(color)), color),
+      ),
+    );
+    marker.addEventListener('keydown', event => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      event.stopPropagation();
+      this.annotationListener?.(annotation, marker.getBoundingClientRect());
+    });
     marker.style.left = `max(2px, calc(${left * 100}% - 11px))`;
     marker.style.top = `${top * 100}%`;
     marker.style.height = `${Math.max(0.004, bottom - top) * 100}%`;
@@ -589,6 +608,8 @@ export class PdfJsTextOverlayManager {
     if (!layer) return;
     layer.replaceChildren();
     const markers = this.markerLayer(page);
+    // A margin marker focused from the keyboard keeps focus when the page is drawn again.
+    const focused = markers?.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.id : undefined;
     markers?.replaceChildren();
     if (this.resultTarget?.page === page) {
       this.paintBounds(layer, this.resultTarget.bounds, 'pdfjs-result-target', this.resultTarget.id);
@@ -606,7 +627,11 @@ export class PdfJsTextOverlayManager {
       }${annotation.id === this.flashId ? ' flash' : ''}`;
       const bounds = (!resizing && annotation.anchor?.pages.find(p => p.page === page)?.bounds) || (text ? boundsForRange(text, range) : []);
       this.paintBounds(layer, bounds, className, annotation.id, colorRgb(annotation.color));
-      if (bounds.length) (markers ?? layer).append(this.marginMarker(page, annotation, bounds));
+      if (bounds.length) {
+        const marker = this.marginMarker(page, annotation, bounds);
+        (markers ?? layer).append(marker);
+        if (focused === annotation.id) marker.focus({ preventScroll: true });
+      }
       if (annotation.id === this.resizableId && text) {
         for (const edge of ['start', 'end'] as const) {
           const at = range[edge];

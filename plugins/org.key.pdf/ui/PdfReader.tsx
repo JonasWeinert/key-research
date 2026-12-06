@@ -926,6 +926,7 @@ export default function PdfReader() {
         {reading && document && (
           <ReadingMode
             ref={readingRef}
+            title={document.initial.source.title}
             workspaceId={document.initial.workspaceId}
             hash={document.initial.source.hash}
             reader={reader}
