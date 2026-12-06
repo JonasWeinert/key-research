@@ -29,6 +29,7 @@ const host = (): MenubarHost => ({
   edit: { history: vi.fn() },
   view: { splitRight: vi.fn(), focusGroup: vi.fn(), moveToGroup: vi.fn(), equalizeGroups: vi.fn(), history: vi.fn(), stepTab: vi.fn(), allTabs: vi.fn(), pinTab: vi.fn(), selectTab: vi.fn(), reload: vi.fn() },
   go: { reopenClosed: vi.fn() },
+  window: { tabGroups: () => [], canGroupActiveTab: () => true, groupActiveTab: vi.fn(), showGroup: vi.fn(), foldGroup: vi.fn(), renameGroup: vi.fn(), newTabInGroup: vi.fn(), removeGroup: vi.fn() },
 });
 
 /** What a window whose plugins are all on sends (contributions/menubar.ts), every command available. */
@@ -86,5 +87,19 @@ describe("the menu bar", () => {
     expect(keyOf((n) => n.command === "send-to")).toBe("Command+Alt+S");
     expect(keyOf((n) => n.label === "Save As…")).toBe("CmdOrCtrl+Shift+S");
     expect(keyOf((n) => n.command === "copy-citation")).toBe("Command+Shift+C");
+  });
+
+  it("lists the window's tab groups under Window › Tab Groups, each with its chip's entries (S7)", () => {
+    const h = host();
+    h.window.tabGroups = () => [{ id: "t1", name: "Reading", color: "teal", collapsed: true, tabs: 3 }, { id: "t2", name: "", color: "red", collapsed: false, tabs: 1 }];
+    const window = menubarTemplate(h, [], []).find((m) => m.role === "windowMenu")!;
+    const groups = (window.submenu as MenuItem[]).find((i) => i.label === "Tab Groups")!;
+    const items = groups.submenu as MenuItem[];
+    expect(items.map((i) => i.label ?? i.type)).toEqual(["Add Tab to New Group", "separator", "Reading", "Unnamed red group"]);
+    expect(names((items[2].submenu as MenuItem[]))).toEqual(["Go to Group", "Show Group's Tabs", "Rename Group…", "New Tab in Group", "Ungroup", "Close Group's 3 Tabs"]);
+    (items[2].submenu as MenuItem[])[0].click!({} as never, undefined, {} as never);
+    expect(h.window.showGroup).toHaveBeenCalledWith("t1");
+    (items[3].submenu as MenuItem[]).at(-1)!.click!({} as never, undefined, {} as never);
+    expect(h.window.removeGroup).toHaveBeenCalledWith("t2", true);
   });
 });

@@ -1,7 +1,7 @@
 /** UI-only contracts. Store/document logic and their schemas remain in Rust. */
 import { ActionRunError, type ActionReply, type ActionSpec } from "./actions";
 import type { OsOpenDialog, OsSaveDialog } from "./actions-os";
-import type { TabRef } from "./tab-ref";
+import { TAB_REF_SECTIONS, type TabRef } from "./tab-ref";
 export type { OsOpenDialog, OsSaveDialog } from "./actions-os";
 
 /** A file named by its library item: `{workspaceId, itemId, file?}` (plugins.md §2.11). */
@@ -201,7 +201,16 @@ const tagName: Schema = { type: "string", maxLength: 80 };
 const tagGroup = object({ id, name: text, color: tagColor, collapsed: bool }, ["id", "name", "color"]);
 const windowState = object({ windowId, workspaceId: id, focused: { enum: [true, false] }, groups: array(object({ groupId: id, tabIds: array(id), activeTabId: nullableId, size: { type: "number" } }, ["groupId", "tabIds", "activeTabId"])), tabs: array(object({ tabId: id, groupId: id, title: text, pinned: { enum: [true, false] }, groupTag: id, views: array(view) }, ["tabId", "groupId", "title", "views"])), tagGroups: array(tagGroup), activeGroupId: id, activeTabId: nullableId, activeViewId: nullableId }, ["windowId", "workspaceId", "focused", "groups", "tabs", "activeTabId", "activeViewId"]);
 /** F9: a view's reopen recipe (shared/tab-ref.ts `TabRef`); main checks it with `isTabRef`. */
-const tabRef: Schema = { type: "object", properties: { type: literal("home", "content", "pdf", "office", "web", "web-pdf", "view") }, required: ["type"] };
+// A TabRef (shared/tab-ref.ts), one branch per kind; `viewState` is the reader's own.
+const tabRef: Schema = { anyOf: [
+  object({ type: literal("home") }),
+  object({ type: literal("content"), section: literal(...TAB_REF_SECTIONS), workspaceId: id, projectId: id, noteId: id, canvasId: id, fileId: id, entityId: id, sourceId: id, recordId: id, title: text }, ["type", "section", "title"]),
+  object({ type: literal("pdf"), workspaceId: id, hash: id, title: text, viewState: any }, ["type", "workspaceId", "hash", "title"]),
+  object({ type: literal("office"), kind: text, path, workspaceId: id }, ["type", "kind", "path"]),
+  object({ type: literal("web"), url: text, title: text, link: object({ workspaceId: id, recordId: id }) }, ["type", "url", "title"]),
+  object({ type: literal("web-pdf"), url: text, hash: id, title: text }),
+  object({ type: literal("view"), view: id, key: text, title: text, workspaceId: id }, ["type", "view", "title"]),
+] };
 /** A window's tabs as it saves them (main/window-state.ts `SavedTabs`); main reads it with `readSavedTabs`. */
 const savedTabs: Schema = { type: "object", properties: { groups: array({ type: "object" }), active: { type: "integer", minimum: 0, maximum: 64 }, tagGroups: array(tagGroup) }, required: ["groups", "active"] };
 const tabOpened: Schema = { ...windowState, properties: { ...windowState.properties, opened: object({ tabId: id, viewId: id }) } };
@@ -226,7 +235,7 @@ const specs: { [K in UiActionName]: { title: string; description: string; params
     object({ section: literal("record"), recordId: id }),
     object({ section: literal("view"), view: id, key: id, title: text }, ["section", "view"]),
   ] }, groupId: id, placement }, ["windowId", "target"]), result: tabOpened, target: "main" },
-  "ui.tab.openRef": { title: "Open a tab recipe in its workspace", description: "Opens a TabRef (a tab's reopen recipe: a note, source, PDF, page, canvas, entity or plugin view) in the window that shows its workspace, bringing that window forward, or in a new window for the workspace when none shows it. A recipe of the named window's own workspace, or of none, opens in the named window. Content already open is focused where it is. Returns the named window.", params: object({ windowId, ref: any }), result: windowState, target: "main" },
+  "ui.tab.openRef": { title: "Open a tab recipe in its workspace", description: "Opens a TabRef (a tab's reopen recipe: a note, source, PDF, page, canvas, entity or plugin view) in the window that shows its workspace, bringing that window forward, or in a new window for the workspace when none shows it. A recipe of the named window's own workspace, or of none, opens in the named window. Content already open is focused where it is. Returns the named window.", params: object({ windowId, ref: tabRef }), result: windowState, target: "main" },
   "ui.tab.activate": { title: "Activate a tab", description: "Activates a tab belonging to the named window. Never falls back to the focused tab.", params: object({ windowId, tabId: id }), result: windowState, target: "main" },
   "ui.tab.close": { title: "Close a tab", description: "Closes the named window's tab through its existing save/unsaved-change checks. Returns whether the user allowed it to close.", params: object({ windowId, tabId: id }), result: object({ closed: { enum: [true, false] } }), target: "main" },
   "ui.tab.move": { title: "Move a tab", description: "Moves the named tab to an explicit group in the same window, activating it there. An optional index reorders it among pinned or unpinned peers through the existing tab model.", params: object({ windowId, tabId: id, groupId: id, index: { type: "integer", minimum: 0, maximum: Number.MAX_SAFE_INTEGER } }, ["windowId", "tabId", "groupId"]), result: windowState, target: "main" },
@@ -345,6 +354,8 @@ function check(schema: Schema, value: unknown, path: string): void {
     const record = value as Record<string, unknown>;
     for (const key of schema.required ?? []) if (!Object.hasOwn(record, key)) bad(`requires ${key}`);
     for (const [key, child] of Object.entries(record)) {
+      // An optional field left undefined is absent in JSON (a TabRef built in main has some).
+      if (child === undefined && !schema.required?.includes(key)) continue;
       if (!Object.hasOwn(schema.properties ?? {}, key)) bad(`does not accept ${key}`);
       check(schema.properties![key], child, `${path}.${key}`);
     }
