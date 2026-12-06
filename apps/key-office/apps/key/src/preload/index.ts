@@ -168,6 +168,7 @@ contextBridge.exposeInMainWorld("key", {
     if (
       ![
         "keyboard-settings-changed",
+        "reader-settings-changed",
         "plugin-state-changed",
         "tabs-changed",
         "global-overlay-frames",

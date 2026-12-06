@@ -31,6 +31,7 @@ import { writeQuoteClipboard } from "../../../apps/key-office/apps/key/src/rende
 import { useFloatingChrome } from "./reader-chrome";
 import type { WebPdfInfo, WebReaderSeam } from "../../org.key.web/ui/api";
 import type { HighlightUsage } from "@key-reader/pdfjs/HighlightInfo";
+import { useReaderSettings } from "./use-reader-settings";
 import { FirstUseTip } from "../../../apps/key-office/apps/key/src/renderer/explain";
 import ReadingMode, { ContentsPopover, TypographyPopover, useTypography, type ReadingModeHandle, type ReadingModeState } from "./ReadingMode";
 import { opensInReadingMode, rememberReadingMode } from "./reading-preference";
@@ -136,6 +137,7 @@ function ReadButton({ hash, workspaceId }: { hash: string; workspaceId?: string 
 export default function PdfReader() {
   const reader = useRef<PdfReaderHandle>(null);
   const keyboard = useKeyboardPreferences();
+  const readerSettings = useReaderSettings();
   const [document, setDocument] = useState<{ file: File; initial: Ready }>();
   const [error, setError] = useState("");
   const [chrome, setChrome] = useState<PdfReaderChromeState>();
@@ -484,6 +486,9 @@ export default function PdfReader() {
     { id: "pdf.zoom-out", title: "Zoom out", category: "PDF", keys: { mac: ["Mod+-"], windows: ["Mod+-"], linux: ["Mod+-"] }, run: () => reader.current?.zoomOut() },
     { id: "pdf.actual-size", title: "Actual size", category: "PDF", keys: { mac: ["Mod+0"], windows: ["Mod+0"], linux: ["Mod+0"] }, run: () => reader.current?.actualSize() },
     { id: "pdf.fit", title: "Fit width", category: "PDF", run: () => reader.current?.fitWidth() },
+    { id: "pdf.fit-page", title: "Fit page", category: "PDF", run: () => reader.current?.fitPage() },
+    { id: "pdf.single-page", title: "Single page", category: "PDF", run: () => reader.current?.setSpread("single") },
+    { id: "pdf.two-pages", title: "Two pages", category: "PDF", run: () => reader.current?.setSpread("two") },
     { id: "pdf.next-match", title: "Next match", category: "PDF", keys: { mac: ["Mod+g"], windows: ["Mod+g"], linux: ["Mod+g"] }, allowInInput: true, run: () => reading ? readingRef.current?.step(1) : reader.current?.nextSearchResult() },
     { id: "pdf.previous-match", title: "Previous match", category: "PDF", keys: { mac: ["Mod+Shift+g"], windows: ["Mod+Shift+g"], linux: ["Mod+Shift+g"] }, allowInInput: true, run: () => reading ? readingRef.current?.step(-1) : reader.current?.previousSearchResult() },
     { id: "pdf.details", title: "Details & notes", category: "PDF", run: () => showPanel("details") },
@@ -737,6 +742,9 @@ export default function PdfReader() {
           onViewStateChange={viewChanged}
           onChromeStateChange={setChrome}
           renderRail={renderRail}
+          initialFit={readerSettings.fit}
+          hoverCards={readerSettings.citationHover}
+          linkMarks={readerSettings.linkHighlights}
           onRequestControlMode={(mode) => {
             setShowSearch(mode === "search");
           }}

@@ -420,6 +420,8 @@ export interface AppSettings {
   openAtLaunch?: "workspaces" | "restore" | "last";
   /** Which sources open in reading mode (the view last used for each kind; off by default). */
   readingMode?: { pdf: boolean; web: boolean };
+  /** The PDF reader's preferences: citation cards, link marks, the zoom a PDF opens at. */
+  reader?: import("../shared/reader-settings").ReaderSettings;
   /** The browser a linked project's sign-in is copied from. */
   signInBrowser?: "default" | "chrome" | "edge" | "brave" | "arc" | "vivaldi" | "chromium" | "firefox" | "safari";
   /** Institutional access: the institution, and the browser route for PDFs and its pace. */

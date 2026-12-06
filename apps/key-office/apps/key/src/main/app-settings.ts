@@ -10,6 +10,7 @@ import { randomUUID } from 'node:crypto'
 import { isTestRun } from './app-notices'
 import { DEFAULT_SPELLING, sanitizeSpelling, type SpellingSetting } from '../shared/spelling'
 import { DEFAULT_ACCESS, sanitizeAccess, type AccessSetting } from '../shared/access'
+import { DEFAULT_READER, sanitizeReader, type ReaderSettings } from '../shared/reader-settings'
 export type { AccessInstitution, AccessSetting, PaceRange } from '../shared/access'
 
 /** Set by whoever launched the app (a smoke opting in to downloads); wins over the setting. */
@@ -53,6 +54,8 @@ export interface AppSettings {
   openAtLaunch: OpenAtLaunch
   /** Which sources open in reading mode: the view last used for each kind (off by default). */
   readingMode: ReadingModeSetting
+  /** The PDF reader: citation cards, link marks and the zoom a PDF opens at (shared/reader-settings.ts). */
+  reader: ReaderSettings
   /** The browser a linked project's sign-in is copied from: the system's default, or one Key can read. */
   signInBrowser: SignInBrowser
   /** First-use tips: which were seen, and whether they show at all (kept here, not in a
@@ -89,7 +92,7 @@ export interface WebProviderSetting {
   /** A self-hosted engine's address (SearXNG). */
   baseUrl?: string
 }
-const DEFAULTS: AppSettings = { keyboard: DEFAULT_KEYBOARD, webEngines: { order: [], fallback: 'next', scholarly: false }, theme: 'system', onboarded: false, layoutModel: true, modelsAutoDownload: true, modelsOwnSourcesOnly: false, zoteroSync: false, openalex: true, openalexMailto: '', openalexApiKey: '', webProviders: {}, addFromSource: 'ask', citationStyle: 'apa', citationLocale: 'en-US', citationHost: '', findPdfOnAdd: false, openAtLaunch: 'workspaces', signInBrowser: 'default', tips: { seen: [], off: false }, readingMode: { pdf: false, web: false }, spelling: DEFAULT_SPELLING, access: DEFAULT_ACCESS }
+const DEFAULTS: AppSettings = { keyboard: DEFAULT_KEYBOARD, webEngines: { order: [], fallback: 'next', scholarly: false }, theme: 'system', onboarded: false, layoutModel: true, modelsAutoDownload: true, modelsOwnSourcesOnly: false, zoteroSync: false, openalex: true, openalexMailto: '', openalexApiKey: '', webProviders: {}, addFromSource: 'ask', citationStyle: 'apa', citationLocale: 'en-US', citationHost: '', findPdfOnAdd: false, openAtLaunch: 'workspaces', signInBrowser: 'default', tips: { seen: [], off: false }, readingMode: { pdf: false, web: false }, reader: DEFAULT_READER, spelling: DEFAULT_SPELLING, access: DEFAULT_ACCESS }
 
 export class AppSettingsStore {
   private value: AppSettings = { ...DEFAULTS }
@@ -141,6 +144,7 @@ function sanitize(input: AppSettings): AppSettings {
     citationLocale: typeof input.citationLocale === 'string' && /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,2}$/.test(input.citationLocale) ? input.citationLocale : 'en-US',
     tips: tips(input.tips),
     readingMode: { pdf: input.readingMode?.pdf === true, web: input.readingMode?.web === true },
+    reader: sanitizeReader(input.reader),
     webEngines: webEngines(input.webEngines),
     spelling: sanitizeSpelling(input.spelling),
     access: sanitizeAccess(input.access),

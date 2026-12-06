@@ -123,6 +123,11 @@ interface SelectionDrag {
   moved: boolean;
 }
 
+/** A link's or citation's box in the text layer; unmarked boxes are still there to click. */
+export function linkOverlayClass(citation: boolean, marked: boolean) {
+  return `pdfjs-link-overlay${citation ? ' citation' : ''}${marked ? '' : ' unmarked'}`;
+}
+
 export class PdfJsTextOverlayManager {
   readonly textPages = new Map<number, NativeTextPage>();
   private readonly documentId: string;
@@ -143,6 +148,7 @@ export class PdfJsTextOverlayManager {
   /** A quoted passage (no highlight of its own) briefly lit up the same way. */
   private flashPassage: { page: number; bounds: NativeBounds[] } | null = null;
   private links: Array<NativeLink & { synthetic?: boolean }> = [];
+  private linkMarks = true;
   private citations: ScientificCitation[] = [];
   private liveSelection: TextRange | null = null;
   private selectionListener?: (snapshot: SelectionSnapshot | null) => void;
@@ -361,6 +367,13 @@ export class PdfJsTextOverlayManager {
     this.renderAll();
   }
 
+  /** Whether links and citations are marked in the text (they stay clickable either way). */
+  setLinkMarks(marked: boolean) {
+    if (this.linkMarks === marked) return;
+    this.linkMarks = marked;
+    this.renderAll();
+  }
+
   setCitations(citations: ScientificCitation[]) {
     this.citations = citations;
     this.renderAll();
@@ -557,13 +570,13 @@ export class PdfJsTextOverlayManager {
       this.paintBounds(
         layer,
         [link.bounds],
-        link.synthetic ? 'pdfjs-link-overlay citation' : 'pdfjs-link-overlay',
+        linkOverlayClass(!!link.synthetic, this.linkMarks),
         String(link.id),
       );
     }
     for (const citation of this.citations.filter(citation => citation.page === page)) {
       const element = document.createElement('div');
-      element.className = 'pdfjs-link-overlay citation';
+      element.className = linkOverlayClass(true, this.linkMarks);
       element.dataset.id = citation.id;
       rectStyle(element, citation.bounds);
       element.addEventListener('pointerenter', () => {

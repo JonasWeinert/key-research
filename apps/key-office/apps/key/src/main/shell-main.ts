@@ -2787,13 +2787,23 @@ let windowStore: WindowStateStore;
 const focusOrder: string[] = [];
 /** Set while windows close for quitting, so their emptying tabs are not saved. */
 let frozen = false;
+/** A library PDF's place, kept by the host a moment after the reader stops moving. */
+const viewStateSaves = new Map<string, ReturnType<typeof setTimeout>>();
+function keepViewState(workspaceId: string, hash: string, state: unknown) {
+  const key = `${workspaceId}:${hash}`;
+  clearTimeout(viewStateSaves.get(key));
+  viewStateSaves.set(key, setTimeout(() => {
+    viewStateSaves.delete(key);
+    void registry.invoke("library_save_view_state", { hash, state }, workspaceId).catch(() => {});
+  }, 800));
+}
 function savedView(id: string): SavedView | undefined {
   const v = views.get(id);
   if (!v) return undefined;
   if (v.temp) return { type: "web-pdf", url: v.temp.url, hash: v.temp.hash, title: v.title };
   if (v.kind === "web") return v.web ? { type: "web", url: v.web.url, title: v.title, ...(v.link ? { link: v.link } : {}) } : undefined;
   if (v.kind === "pdf")
-    return v.workspaceId ? { type: "pdf", workspaceId: v.workspaceId, hash: v.source?.hash ?? v.id.split(":").at(-1)!, title: v.title } : undefined;
+    return v.workspaceId ? { type: "pdf", workspaceId: v.workspaceId, hash: v.source?.hash ?? v.id.split(":").at(-1)!, title: v.title, ...(v.viewState ? { viewState: v.viewState } : {}) } : undefined;
   const c = v.content;
   if (!c || c.section === "home") return { type: "home" };
   // A document reopens from its file (an untitled one has none).
@@ -3078,7 +3088,7 @@ async function restoredView(saved: SavedView): Promise<OwnedView | undefined> {
       const id = `pdf:${saved.workspaceId}:${saved.hash}`;
       if (views.has(id)) return undefined;
       const info: any = await registry.invoke("library_source_info", { hash: saved.hash }, saved.workspaceId);
-      const record: OwnedView = { id, kind: "pdf", title: saved.title || info.title, workspaceId: saved.workspaceId, source: info, lastUsed: Date.now() };
+      const record: OwnedView = { id, kind: "pdf", title: saved.title || info.title, workspaceId: saved.workspaceId, source: info, viewState: saved.viewState, lastUsed: Date.now() };
       views.set(id, record);
       return record;
     }
@@ -4235,6 +4245,8 @@ async function start(services: KernelServices): Promise<unknown> {
       for (const view of views.values()) if (view.kind !== "web") view.view?.webContents.send("keyboard-settings-changed", next.keyboard);
       refreshMenu();
     }
+    if (JSON.stringify(before.reader) !== JSON.stringify(next.reader))
+      for (const view of views.values()) if (view.kind !== "web") view.view?.webContents.send("reader-settings-changed", next.reader);
     // Every view shows the same tips (explain.tsx keeps a copy).
     if (JSON.stringify(before.tips) !== JSON.stringify(next.tips)) emit("tips-changed", next.tips);
     if (!before.zoteroSync && next.zoteroSync) void syncZotero(true);
@@ -4632,7 +4644,8 @@ async function start(services: KernelServices): Promise<unknown> {
       panelTab: v.panel ? (v.panel.tab ?? "details") : undefined,
       source: v.source,
       workspaceId: v.workspaceId,
-      viewState: v.viewState,
+      // Where this reader was, else where the document was last left (key-store source_reading).
+      viewState: v.viewState ?? v.source?.viewState ?? undefined,
       searchTarget: v.searchTarget,
       searchNavigation: {
         query: sessionOf(v.id)?.query,
@@ -4682,6 +4695,7 @@ async function start(services: KernelServices): Promise<unknown> {
     const v = bound(event.sender.id);
     if (v?.kind === "pdf") {
       v.viewState = value;
+      if (v.workspaceId && !v.temp) keepViewState(v.workspaceId, v.source?.hash ?? v.id.split(":").at(-1)!, value);
       // Reading status and history: the reading list's (org.key.reading), nothing while it is off.
       appPlugins.service<ReadingEventsSeam>("org.key.reading.events")?.report(v, value, () => emit("library-changed"));
     }

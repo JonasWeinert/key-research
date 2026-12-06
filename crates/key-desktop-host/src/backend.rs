@@ -1534,6 +1534,7 @@ impl Host {
         let hash = || arg::<String>(args, "hash").ok();
         match command {
             "library_source_info" => self.library.source_info(&hash()?),
+            "library_save_view_state" => self.library.save_view_state(&hash()?, args.get("state")),
             "library_source_range" => {
                 let offset: u64 = arg(args, "offset").ok()?;
                 let length: usize = arg(args, "length").ok()?;

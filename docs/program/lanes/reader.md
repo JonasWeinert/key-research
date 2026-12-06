@@ -1,0 +1,24 @@
+# Reader lane
+
+Queue from `docs/program/roadmap-2026-12.md` §2.7, in order.
+
+- [x] F5a Reader settings
+- [x] R1 Turn off citation hover cards and link marks
+- [x] R2 Default zoom: fit page height (command `pdf.fit-page`; its View › Page Layout place comes with app S9)
+- [x] F5b Saved view state per document
+- [x] R3 Remember zoom and position after a restart
+- [x] R11 Two-page view (commands `pdf.single-page`, `pdf.two-pages`; their View › Page Layout places come with app S9)
+- [ ] F4a Text-selection contribution, shell half
+- [ ] S3 Look up selected text
+- [ ] F4b Text-selection contribution, reader half
+- [ ] R13 Dictionary lookup from a selection
+- [ ] R4 Your own highlight colours
+- [ ] R5 Strikethrough and underline
+- [ ] R6 Personal bookmarks
+- [ ] R7 Resize a highlight
+- [ ] R12 Editable outline
+- [ ] R14 Ink pen and area annotations
+- [ ] R16 Reload the PDF when the file changes
+- [ ] R21 One comment editor (PDF reader, reading mode, web reader)
+- [ ] R17 Read Aloud
+- [ ] X1 (reader part)
