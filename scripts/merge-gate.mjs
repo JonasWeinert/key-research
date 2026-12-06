@@ -41,6 +41,10 @@ export const STEPS = [
   // The API clients (packages/clients) against a catalogue regenerated from the code.
   ['api-clients', node, ['apps/key-office/scripts/api-clients.mjs', '--regenerate', '--check'], repo],
   ['api-clients-tests', node, ['--test', 'apps/key-office/scripts/api-clients.test.mjs', 'apps/key-office/scripts/api-reference.test.mjs'], repo],
+  // The add-ins Key installs into other apps (integrations/): Zotero's Key Sync and Key Cite for
+  // Word in Node, Key Cite for LibreOffice's core in Python (no Zotero, Word or LibreOffice runs).
+  ['addins-tests', node, ['--test', 'integrations/zotero-key-sync/test', 'integrations/word-key-cite/test'], repo],
+  ['addins-python', 'python3', ['-I', '-B', '-m', 'unittest', 'discover', '-s', 'integrations/libreoffice-key-cite/test'], repo],
   // Golden screenshots: each group folder in tests/golden/specimens (golden.json + baseline.json).
   ['golden', node, ['scripts/golden-gate.mjs'], office],
   ['behaviour-changes', null, [], repo, { inline: behaviourChanges }],
