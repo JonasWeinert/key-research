@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Key launcher, setup and menu bar: options</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="scenes.css">
+<link rel="stylesheet" href="launcher.css">
+<link rel="stylesheet" href="onboarding.css">
+<link rel="stylesheet" href="tray.css">
+<style>
+.toast { position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 12px); z-index: 99; padding: 8px 14px; border-radius: 8px; background: rgb(28 28 30 / .92); color: #fff; font-size: 12px; opacity: 0; pointer-events: none; transition: .25s var(--kx-ease); max-width: 80vw; }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+.toast small { opacity: .6; margin-right: 8px; }
+</style>
+</head>
+<body class="t-light">
+<div class="pbar">
+  <h1>Key · launcher, setup, menu bar</h1>
+  <span class="grp"><div class="seg" id="surfnav"><button data-v="launcher">Launcher</button><button data-v="onboard">First-run setup</button><button data-v="tray">Menu bar</button></div></span>
+  <span class="grp"><span class="lbl">Option</span><div class="seg" id="optnav"></div></span>
+  <span class="grp" id="extra"></span>
+  <span class="sp"></span>
+  <div class="seg" id="themenav"><button data-v="light">Light</button><button data-v="dark">Dark</button></div>
+</div>
+<div class="pstage"><div class="pcap" id="cap"></div><div id="stage"></div></div>
+<div class="pnotes" id="notes"></div>
+<div class="toast" id="toast" role="status"></div>
+<script src="icons.js"></script>
+<script src="engine.js"></script>
+<script src="demos.js"></script>
+<script src="launcher.js"></script>
+<script src="onboarding.js"></script>
+<script src="tray.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
