@@ -1949,7 +1949,8 @@
       "count": 1,
       "createdAt": 0,
       "ids": [],
-      "undone": false
+      "undone": false,
+      "actor": null
     }
   },
   "paging": {
