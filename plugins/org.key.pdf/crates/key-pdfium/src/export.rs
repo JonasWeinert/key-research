@@ -1,10 +1,10 @@
 //! A copy of a PDF with Key's annotations written in as standard PDF annotations (R15):
 //! highlights, underlines and strike-throughs over their text's lines, regions as squares, each
-//! with its comment as the annotation's contents (what viewers open as its note). Ink waits for
-//! the reader's ink (R14).
+//! with its comment as the annotation's contents (what viewers open as its note). Pen strokes
+//! (R14) become /Ink: each stroke in its /InkList, drawn in its appearance as a path.
 use crate::{PdfiumDocumentSource, PdfiumEngine, PdfiumEngineError};
 use pdfium_render::prelude::{
-    PdfColor, PdfPageAnnotationCommon, PdfQuadPoints, PdfRect, PdfiumError,
+    PdfColor, PdfPageAnnotationCommon, PdfPageAnnotationObjects, PdfPageObjectCommon, PdfPageObjectLineCap, PdfPageObjectLineJoin, PdfPageObjectsCommon, PdfPagePathObject, PdfPoints, PdfQuadPoints, PdfRect, PdfiumError,
 };
 use std::path::Path;
 
@@ -15,6 +15,8 @@ pub enum MarkKind {
     Underline,
     StrikeOut,
     Square,
+    /// Pen strokes (`Mark::strokes`); `rects` is left out and taken from the strokes.
+    Ink,
 }
 
 /// One annotation to write: its page (from 0), its rectangles as fractions of the page from the
@@ -27,6 +29,27 @@ pub struct Mark {
     pub color: [u8; 3],
     pub contents: Option<String>,
     pub author: Option<String>,
+    /// Ink only: each stroke's points as fractions of the page from the top left, and the line's
+    /// width as a fraction of the page's width.
+    pub strokes: Vec<Vec<[f32; 2]>>,
+    pub stroke_width: f32,
+}
+
+impl Mark {
+    /// The box a mark covers: its rectangles, or for ink its strokes' with half the line around.
+    fn rects(&self) -> Vec<[f32; 4]> {
+        if self.kind != MarkKind::Ink {
+            return self.rects.clone();
+        }
+        let points: Vec<[f32; 2]> = self.strokes.iter().flatten().copied().filter(|[x, y]| x.is_finite() && y.is_finite()).collect();
+        let Some(first) = points.first() else { return Vec::new() };
+        let pad = (self.stroke_width.max(0.0) / 2.0).max(0.001);
+        let [mut l, mut t, mut r, mut b] = [first[0], first[1], first[0], first[1]];
+        for [x, y] in &points {
+            (l, t, r, b) = (l.min(*x), t.min(*y), r.max(*x), b.max(*y));
+        }
+        vec![[l - pad, t - pad, r + pad, b + pad]]
+    }
 }
 
 /// How many marks were written and how many were left out (no page, no area).
@@ -50,7 +73,7 @@ impl PdfiumEngine {
         let mut exported = Exported::default();
         let count = document.pages().len() as usize;
         for mark in marks {
-            let rects: Vec<[f32; 4]> = mark.rects.iter().copied().filter(|[l, t, r, b]| [l, t, r, b].iter().all(|v| v.is_finite()) && r > l && b > t).collect();
+            let rects: Vec<[f32; 4]> = mark.rects().into_iter().filter(|[l, t, r, b]| [l, t, r, b].iter().all(|v| v.is_finite()) && r > l && b > t).collect();
             if mark.page >= count || rects.is_empty() {
                 exported.skipped += 1;
                 continue;
@@ -63,6 +86,9 @@ impl PdfiumEngine {
             let union = boxes.iter().skip(1).fold(boxes[0], |u, r| {
                 PdfRect::new_from_values(u.bottom().value.min(r.bottom().value), u.left().value.min(r.left().value), u.top().value.max(r.top().value), u.right().value.max(r.right().value))
             });
+            // A stroke's points in page coordinates, and the line's width in points.
+            let point = |[x, y]: [f32; 2]| (PdfPoints::new(width * x.clamp(0.0, 1.0)), PdfPoints::new(height * (1.0 - y.clamp(0.0, 1.0))));
+            let line = PdfPoints::new((width * mark.stroke_width).max(0.5));
             let [red, green, blue] = mark.color;
             let color = PdfColor::new(red, green, blue, 255);
             // Quad points in the order viewers read them: top left, top right, bottom left, bottom right.
@@ -97,6 +123,34 @@ impl PdfiumEngine {
                 MarkKind::Square => {
                     let mut annotation = annotations.create_square_annotation().map_err(failed)?;
                     common!(annotation);
+                }
+                MarkKind::Ink => {
+                    let mut annotation = annotations.create_ink_annotation().map_err(failed)?;
+                    common!(annotation);
+                    let strokes: Vec<Vec<(PdfPoints, PdfPoints)>> = mark.strokes.iter().map(|stroke| stroke.iter().copied().filter(|[x, y]| x.is_finite() && y.is_finite()).map(point).collect::<Vec<_>>()).filter(|s| !s.is_empty()).collect();
+                    for stroke in &strokes {
+                        annotation.add_ink_stroke(stroke).map_err(failed)?;
+                    }
+                    // The appearance: every stroke as one round-capped path in the mark's colour.
+                    let ((x, y), rest) = (strokes[0][0], &strokes[0][1..]);
+                    let mut path = PdfPagePathObject::new(&document, x, y, Some(color), Some(line), None).map_err(failed)?;
+                    for (i, stroke) in strokes.iter().enumerate() {
+                        let points = if i == 0 { rest } else { &stroke[..] };
+                        if i > 0 {
+                            path.move_to(stroke[0].0, stroke[0].1).map_err(failed)?;
+                        }
+                        for (x, y) in if i == 0 { points } else { &points[1..] } {
+                            path.line_to(*x, *y).map_err(failed)?;
+                        }
+                        // A dot (one point) still shows.
+                        if stroke.len() == 1 {
+                            path.line_to(stroke[0].0, stroke[0].1).map_err(failed)?;
+                        }
+                    }
+                    path.set_line_cap(PdfPageObjectLineCap::Round).map_err(failed)?;
+                    path.set_line_join(PdfPageObjectLineJoin::Round).map_err(failed)?;
+                    let objects: &mut PdfPageAnnotationObjects = annotation.objects_mut();
+                    objects.add_path_object(path).map_err(failed)?;
                 }
             }
             exported.written += 1;

@@ -40,6 +40,14 @@ disabled form rendering—including one modified by `PdfRenderConfig::clip()` or
 method—is rejected with `PdfiumError::PageRenderTileUnsupportedConfiguration` rather than
 silently omitting forms. Invalid tile geometry returns `PdfiumError::PageRenderTileOutOfBounds`.
 
+## Ink strokes
+
+A second, small patch adds `PdfPageInkAnnotation::add_ink_stroke(&[(PdfPoints, PdfPoints)])`
+(`src/pdf/document/page/annotation/ink.rs`). It calls `FPDFAnnot_AddInkStroke()`, which the
+upstream crate binds but does not expose, so an ink annotation gets its `/InkList` (Key's PDF
+export with annotations writes pen strokes as `/Ink`, R15). Upstream 0.9.2 has no equivalent;
+drop this when a release adds one.
+
 ## Scheduler constraints
 
 `FPDF_RenderPageBitmap()` and `FPDF_FFLDraw()` are synchronous. An individual call cannot be

@@ -781,25 +781,28 @@ mod tests {
 
     #[test]
     fn export_writes_markup_annotations_with_their_notes_into_a_copy() {
-        use pdfium_render::prelude::{PdfPageAnnotationCommon, PdfPageAnnotationType};
+        use pdfium_render::prelude::{PdfPageAnnotationCommon, PdfPageAnnotationType, PdfPageObjectsCommon};
         let _guard = PDFIUM_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
         let output = env::temp_dir().join(format!("key-pdfium-export-{}.pdf", std::process::id()));
         let mut engine = PdfiumEngine::new(PdfiumLibraryConfig::new([test_library()]).with_system_fallback(true));
-        let mark = |kind, rects: Vec<[f32; 4]>, contents: Option<&str>| Mark { page: 0, kind, rects, color: [255, 185, 60], contents: contents.map(str::to_string), author: Some("Key".into()) };
+        let mark = |kind, rects: Vec<[f32; 4]>, contents: Option<&str>| Mark { page: 0, kind, rects, color: [255, 185, 60], contents: contents.map(str::to_string), author: Some("Key".into()), strokes: Vec::new(), stroke_width: 0.0 };
         let marks = [
             mark(MarkKind::Highlight, vec![[0.1, 0.1, 0.5, 0.12], [0.1, 0.12, 0.3, 0.14]], Some("Key claim")),
             mark(MarkKind::Underline, vec![[0.1, 0.2, 0.5, 0.22]], None),
             mark(MarkKind::StrikeOut, vec![[0.1, 0.3, 0.5, 0.32]], None),
             mark(MarkKind::Square, vec![[0.2, 0.4, 0.6, 0.7]], Some("Figure")),
             Mark { page: 99, ..mark(MarkKind::Highlight, vec![[0.1, 0.1, 0.2, 0.2]], None) },
+            Mark { strokes: vec![vec![[0.1, 0.8], [0.2, 0.85], [0.3, 0.8]], vec![[0.4, 0.8]]], stroke_width: 0.004, ..mark(MarkKind::Ink, Vec::new(), Some("Circled")) },
+            Mark { strokes: vec![vec![[f32::NAN, 0.1]]], stroke_width: 0.004, ..mark(MarkKind::Ink, Vec::new(), None) },
         ];
         let exported = engine.export_annotated(PdfiumDocumentSource::file(test_fixture()), &marks, &output).unwrap();
-        assert_eq!(exported, Exported { written: 4, skipped: 1 });
+        assert_eq!(exported, Exported { written: 5, skipped: 2 });
         let pdfium = engine.pdfium().unwrap();
         let document = pdfium.load_pdf_from_file(&output, None).unwrap();
         let page = document.pages().get(0).unwrap();
         let found: Vec<(PdfPageAnnotationType, Option<String>)> = page.annotations().iter().filter(|a| a.annotation_type() != PdfPageAnnotationType::Link).map(|a| (a.annotation_type(), a.contents())).collect();
         assert!(found.contains(&(PdfPageAnnotationType::Highlight, Some("Key claim".into()))), "{found:?}");
+        assert!(found.contains(&(PdfPageAnnotationType::Ink, Some("Circled".into()))), "{found:?}");
         for kind in [PdfPageAnnotationType::Underline, PdfPageAnnotationType::Strikeout, PdfPageAnnotationType::Square] {
             assert!(found.iter().any(|(k, _)| *k == kind), "{kind:?} in {found:?}");
         }
@@ -807,6 +810,14 @@ mod tests {
         let bounds = highlight.bounds().unwrap();
         let height = page.height().value;
         assert!((bounds.top().value - height * 0.9).abs() < 1.0 && (bounds.bottom().value - height * 0.86).abs() < 1.0, "{bounds:?}");
+        // The ink's strokes are in its /InkList and drawn in its appearance.
+        let written = std::fs::read(&output).unwrap();
+        let text = String::from_utf8_lossy(&written);
+        assert!(text.contains("/InkList"), "no /InkList");
+        let ink = page.annotations().iter().find(|a| a.annotation_type() == PdfPageAnnotationType::Ink).unwrap();
+        assert!(ink.objects().len() > 0, "the ink has no drawn path");
+        let bounds = ink.bounds().unwrap();
+        assert!(bounds.left().value < page.width().value * 0.1 && bounds.right().value > page.width().value * 0.4, "{bounds:?}");
         let _ = std::fs::remove_file(&output);
     }
 }

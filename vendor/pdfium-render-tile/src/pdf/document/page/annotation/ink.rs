@@ -1,7 +1,9 @@
 //! Defines the [PdfPageInkAnnotation] struct, exposing functionality related to a single
 //! user annotation of type [PdfPageAnnotationType::Ink].
 
-use crate::bindgen::{FPDF_ANNOTATION, FPDF_DOCUMENT, FPDF_PAGE};
+use crate::bindgen::{FPDF_ANNOTATION, FPDF_DOCUMENT, FPDF_PAGE, FS_POINTF};
+use crate::error::{PdfiumError, PdfiumInternalError};
+use crate::pdf::points::PdfPoints;
 use crate::pdf::document::page::annotation::attachment_points::PdfPageAnnotationAttachmentPoints;
 use crate::pdf::document::page::annotation::objects::PdfPageAnnotationObjects;
 use crate::pdf::document::page::annotation::private::internal::PdfPageAnnotationPrivate;
@@ -46,6 +48,22 @@ impl<'a> PdfPageInkAnnotation<'a> {
     #[inline]
     pub fn objects_mut(&mut self) -> &mut PdfPageAnnotationObjects<'a> {
         &mut self.objects
+    }
+
+    /// Key patch (TILE_PATCH.md, "Ink strokes"): appends one stroke to this annotation's
+    /// `/InkList` through `FPDFAnnot_AddInkStroke()`. Points are in page coordinates (PDF points
+    /// from the page's bottom left). Returns the stroke's index in the list.
+    pub fn add_ink_stroke(&mut self, points: &[(PdfPoints, PdfPoints)]) -> Result<usize, PdfiumError> {
+        if points.is_empty() {
+            return Err(PdfiumError::PdfiumLibraryInternalError(PdfiumInternalError::Unknown));
+        }
+        let points: Vec<FS_POINTF> = points.iter().map(|(x, y)| FS_POINTF { x: x.value, y: y.value }).collect();
+        let index = unsafe { self.bindings().FPDFAnnot_AddInkStroke(self.handle, points.as_ptr(), points.len() as _) };
+        if index < 0 {
+            Err(PdfiumError::PdfiumLibraryInternalError(PdfiumInternalError::Unknown))
+        } else {
+            Ok(index as usize)
+        }
     }
 }
 

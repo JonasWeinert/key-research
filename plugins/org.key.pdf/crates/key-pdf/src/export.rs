@@ -6,7 +6,8 @@
 //!   regions become squares. Each carries its comment as its note.
 //! - Colours are the palette's (org.key.annotations' `palette` records), Key's defaults when
 //!   there is none.
-//! - Ink waits for the reader's ink (R14); bookmarks, media and web anchors have nothing to draw.
+//! - Pen drawings (R14's `ink` anchors) become /Ink with their strokes and line width.
+//! - Bookmarks, media and web anchors have nothing to draw.
 use key_pdfium::{Mark, MarkKind};
 use key_store::Store;
 use key_store::plugin_data::{NoUpgrader, PluginId};
@@ -27,6 +28,12 @@ pub(crate) struct MarkDto {
     color: [u8; 3],
     #[serde(default, skip_serializing_if = "Option::is_none")]
     contents: Option<String>,
+    /// Ink: the strokes' points (fractions of the page from the top left) and the line's width
+    /// (a fraction of the page's width).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    strokes: Vec<Vec<[f32; 2]>>,
+    #[serde(default)]
+    width: f32,
 }
 
 impl MarkDto {
@@ -36,9 +43,10 @@ impl MarkDto {
             "underline" => MarkKind::Underline,
             "strike" => MarkKind::StrikeOut,
             "region" => MarkKind::Square,
+            "ink" => MarkKind::Ink,
             _ => return None,
         };
-        Some(Mark { page: self.page, kind, rects: self.rects, color: self.color, contents: self.contents, author: Some("Key".into()) })
+        Some(Mark { page: self.page, kind, rects: self.rects, color: self.color, contents: self.contents, author: Some("Key".into()), strokes: self.strokes, stroke_width: self.width })
     }
 }
 
@@ -89,7 +97,7 @@ pub(crate) fn marks(payloads: &[Json], colors: &HashMap<String, [u8; 3]>) -> (Ve
                     if !rects.is_empty() {
                         // The note goes on the first page's mark only.
                         let contents = if marks.len() == before { contents.clone() } else { None };
-                        marks.push(MarkDto { page: index as usize, kind: kind.into(), rects, color, contents });
+                        marks.push(MarkDto { page: index as usize, kind: kind.into(), rects, color, contents, strokes: Vec::new(), width: 0.0 });
                     }
                 }
             }
@@ -97,7 +105,23 @@ pub(crate) fn marks(payloads: &[Json], colors: &HashMap<String, [u8; 3]>) -> (Ve
                 let value = |k: &str| anchor[k].as_f64().map(|v| v as f32);
                 if let (Some(x), Some(y), Some(w), Some(h)) = (value("x"), value("y"), value("width"), value("height")) {
                     let page = anchor["page"].as_u64().or_else(|| payload["page"].as_u64()).unwrap_or(0) as usize;
-                    marks.push(MarkDto { page, kind: "region".into(), rects: vec![[x, y, x + w, y + h]], color, contents });
+                    marks.push(MarkDto { page, kind: "region".into(), rects: vec![[x, y, x + w, y + h]], color, contents, strokes: Vec::new(), width: 0.0 });
+                }
+            }
+            (_, "ink") => {
+                // Each stroke is `{points: [[x, y], …], width?}` (the reader's default width when
+                // left out); the mark draws them all at the first stroke's width.
+                let strokes: Vec<Vec<[f32; 2]>> = anchor["strokes"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .map(|stroke| stroke["points"].as_array().into_iter().flatten().filter_map(|p| Some([p[0].as_f64()? as f32, p[1].as_f64()? as f32])).collect::<Vec<_>>())
+                    .filter(|points| !points.is_empty())
+                    .collect();
+                let width = anchor["strokes"][0]["width"].as_f64().unwrap_or(0.004) as f32;
+                if !strokes.is_empty() {
+                    let page = anchor["page"].as_u64().or_else(|| payload["page"].as_u64()).unwrap_or(0) as usize;
+                    marks.push(MarkDto { page, kind: "ink".into(), rects: Vec::new(), color, contents, strokes, width });
                 }
             }
             _ => {}
@@ -201,7 +225,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn annotations_become_marks_in_their_palette_colours_and_ink_waits() {
+    fn annotations_become_marks_in_their_palette_colours() {
         let colors: HashMap<String, [u8; 3]> = [("claim".to_string(), [1, 2, 3])].into();
         let payloads = vec![
             json!({"id": "h", "kind": "highlight", "color": "claim", "comment": "Main point", "anchor": {"kind": "pdf-text", "pages": [
@@ -210,10 +234,13 @@ mod tests {
             json!({"id": "u", "kind": "strike", "color": "#00ff00", "anchor": {"kind": "pdf-text", "pages": [{"page": 0, "bounds": [{"left": 0.1, "top": 0.3, "right": 0.2, "bottom": 0.32}]}]}}),
             json!({"id": "r", "kind": "region", "color": "orange", "anchor": {"kind": "region", "page": 1, "x": 0.1, "y": 0.2, "width": 0.3, "height": 0.4}}),
             json!({"id": "i", "kind": "ink", "color": "blue", "anchor": {"kind": "ink", "strokes": []}}),
+            json!({"id": "p", "kind": "ink", "color": "blue", "comment": "Circled", "anchor": {"kind": "ink", "page": 4, "strokes": [{"points": [[0.1, 0.2], [0.2, 0.3]], "width": 0.006}, {"points": [[0.5, 0.5]]}]}}),
         ];
         let (marks, skipped) = marks(&payloads, &colors);
-        assert_eq!(skipped, 1, "ink waits for R14");
-        assert_eq!(marks.len(), 4);
+        assert_eq!(skipped, 1, "an ink drawing without strokes has nothing to draw");
+        assert_eq!(marks.len(), 5);
+        let ink = marks[4].clone().mark().unwrap();
+        assert_eq!((ink.kind, ink.page, ink.strokes.len(), ink.stroke_width, ink.contents.as_deref()), (MarkKind::Ink, 4, 2, 0.006, Some("Circled")));
         assert_eq!((marks[0].page, marks[0].color, marks[0].contents.as_deref()), (2, [1, 2, 3], Some("Main point")));
         assert_eq!((marks[1].page, marks[1].contents.as_deref()), (3, None), "the note is written once");
         assert_eq!((marks[2].kind.as_str(), marks[2].color), ("strike", [0, 255, 0]));
