@@ -26,6 +26,6 @@ Queue from roadmap §2.7, in order.
 - [ ] L4 History (UI)
 - [ ] R8 All highlights (UI)
 - [ ] R9 · I1 Promote to idea; Ideas
-- [ ] L3 Reading progress and lists
+- [ ] L3 Reading progress and lists — moved to office-media
 - [ ] L10 Discovery map (view)
 - [ ] X1 Screen-reader experience (shell part)
