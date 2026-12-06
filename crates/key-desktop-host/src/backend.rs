@@ -1406,6 +1406,8 @@ impl Host {
             .provide("metadata.scholarAccess", seams::scholar_access(web.clone(), library.openalex.clone()))
             .provide("literature.runs", seams::literature_runs(runs_from.clone()))
             .provide("bibtex.records", seams::bibtex_records(library.packages.clone()))
+            // A follow that adds what it brings to a reading list (org.key.feeds → org.key.reading).
+            .provide("reading.lists", seams::reading_lists(library.packages.clone()))
             .provide("scheduler.jobs", seams::scheduler_jobs())
             .provide("library.databases", databases::seam(databases_from.clone()))
             .provide("library.records", seams::library_records(legacy.clone()))

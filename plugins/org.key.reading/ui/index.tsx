@@ -30,6 +30,7 @@ provideSeam<ReadingUi>(OWNER, "org.key.reading.status", {
   listCount,
   onListsChanged,
   ProgressCell,
+  addToListMenu: addToReadingListMenu,
 });
 
 const wholeSources = ({ items }: ItemMenuContext) => items.filter(({ item }) => item.kind === "source" && !item.anchor).map(({ item }) => item.id);

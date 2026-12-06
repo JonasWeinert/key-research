@@ -51,6 +51,8 @@ export function followSubtitle(s: { kind: FeedKind; config: Record<string, unkno
       return "A PubMed search";
     case "citing":
       return "New works that cite these sources";
+    case "related":
+      return "Works OpenAlex lists as related to these";
     case "rss":
       return typeof c.arxiv === "string" ? `arXiv listing ${c.arxiv}` : "A feed address";
   }

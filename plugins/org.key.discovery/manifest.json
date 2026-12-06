@@ -119,13 +119,24 @@
         }
       }
     ],
+    "views": [
+      {
+        "id": "discovery",
+        "title": "Discovery map",
+        "icon": "citationMap",
+        "ui": {
+          "kind": "native",
+          "component": "discovery"
+        }
+      }
+    ],
     "menus": [
       {
         "menu": "item/context",
-        "action": "library.source.network",
-        "title": "Show Citation Network",
-        "group": "navigation",
-        "when": "item.kind == 'source'"
+        "action": "discovery-show",
+        "title": "Show on Discovery Map",
+        "group": "open",
+        "when": "selection.wholeSources > 0 && workspace.open"
       }
     ]
   },
@@ -144,6 +155,10 @@
     ],
     "crates": [
       "key-discovery"
+    ],
+    "commands": [
+      "discovery-show",
+      "discovery-open"
     ]
   }
 }

@@ -93,6 +93,8 @@ function promise(s: { kind: FeedKind; title: string }) {
       return `New PubMed records for “${s.title.replace(/^PubMed: /, "")}”`;
     case "citing":
       return `New works citing ${s.title.replace(/^Citing /, "")}`;
+    case "related":
+      return `Works related to ${s.title.replace(/^Related to /, "")}`;
     default:
       return `New items from ${s.title}`;
   }

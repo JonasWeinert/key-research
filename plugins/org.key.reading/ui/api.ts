@@ -36,4 +36,7 @@ export interface ReadingUi {
   onListsChanged(listener: () => void): () => void;
   /** The Progress cell: pages seen of the page count, as a page filling and a percentage. */
   ProgressCell: ComponentType<{ pagesRead?: number | null; pageCount?: number | null }>;
+  /** Add to reading list…: a menu of the lists, then New list…, under `from` (another view's
+   *  button, such as the discovery map's). */
+  addToListMenu(workspaceId: string, ids: string[], from?: Element | null): Promise<void>;
 }
