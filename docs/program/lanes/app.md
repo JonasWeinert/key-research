@@ -11,7 +11,7 @@ Queue from roadmap §2.7, in order.
 - [x] V7 Copy and paste citations everywhere (payload in the HTML when the bridge writes RTF; office paste goes through the editor's citation session; Copy link unchanged)
 - [x] V8 Edit or open a cited work from any citation (Rust library.source.openAt in org.key.library: PDF page labels and outline via lopdf, headings, captions, paragraphs; EPUB contents only through indexed headings; Edit Citation and Open Cited Work sit in the Go menu until S9's Cite menu)
 - [x] R21 `CommentEditor` (exported), office and media hosts (shell `renderer/comment-field.tsx` wraps it through the notes seam with a plain fallback, for the reader lane too; office-kit `HostIntegration.comments` draws it in the Word and PowerPoint Comments panes and the New Comment sheet; media annotations keep note Markdown. Word and PowerPoint files get the comment's plain text, citations as their formatted text)
-  - BLOCKED: needs the key-docx fork — `review.editComment`/`review.reply`/`review.newComment` taking rich content (runs, hyperlinks, citation fields) is engine code in `vendor/key-docx` (not checked out in lane worktrees; fork commits are outside this lane). The PowerPoint plugin record for the rich comment waits with it, so both formats keep the same rule.
+  - Moved to office-media: rich Word comment content (`review.editComment`/`review.reply`/`review.newComment` with runs, hyperlinks and citation fields, through the key-docx vendor patch series) and the PowerPoint rich-comment record.
 - [x] F4b (database cells) The shared text/selection menu under a title or text cell's editor while text is selected in it
 - [ ] S9 Menu bar
 - [ ] F9 View reopen recipe (`TabRef`)
