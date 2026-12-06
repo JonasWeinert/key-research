@@ -11555,7 +11555,7 @@ key_ui_web_panel <- function(client, windowId = NULL, viewId = NULL, tab = NULL,
 
 #' Act on a browser tab's page
 #'
-#' A browser tab's bar: reload, add-article, open-article, or a proxy-/signin- operation (url for sign-in). Action `ui.web.page` (writes).
+#' A browser tab's bar: reload, add-article, open-article, overleaf-cite (an Overleaf project: Key's citation finder, then a \cite command at the cursor and the works in the project's .bib), or a proxy-/signin- operation (url for sign-in). Action `ui.web.page` (writes).
 #'
 #' @param client A client from [key_client()].
 #' @param windowId integer, required.

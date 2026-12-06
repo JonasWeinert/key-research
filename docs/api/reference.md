@@ -809,7 +809,7 @@ An MCP tool is named after its action with each `.` replaced by `_` (`library.so
 | `ui.panel.close` | `ui_panel_close` | main | write | Closes the panel docked beside the named reader. |
 | `ui.panel.resize` | `ui_panel_resize` | main | write | Sets the share (clamped to 0.2–0.8) of the panel docked beside the named reader. done false places the views while dragging; done true also saves the tabs. |
 | `ui.web.panel` | `ui_web_panel` | main | write | Shows the named tab (details, references, highlights, agent) of a saved web page's or a library PDF's panel (its source page), switches to it, or closes the panel when that tab already shows. Returns the tab shown, or false when closed. |
-| `ui.web.page` | `ui_web_page` | main | write | A browser tab's bar: reload, add-article, open-article, or a proxy-/signin- operation (url for sign-in). |
+| `ui.web.page` | `ui_web_page` | main | write | A browser tab's bar: reload, add-article, open-article, overleaf-cite (an Overleaf project: Key's citation finder, then a \cite command at the cursor and the works in the project's .bib), or a proxy-/signin- operation (url for sign-in). |
 | `ui.web.findPdf` | `ui_web_findPdf` | main | write | An operation of the Find PDF banner over a browser tab (a publisher's page), at a point in the page when given. |
 | `ui.pane.split` | `ui_pane_split` | main | write | Moves the tab showing the named view into a group of its own on the edge (default right) of the focused group. |
 | `ui.pane.close` | `ui_pane_close` | main | write | Closes the tab showing the named view, or the panel when it is one, through the tab's save checks. |

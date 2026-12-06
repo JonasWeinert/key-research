@@ -3719,7 +3719,7 @@ export interface KeyActions {
     panelResize(params: UiPanelResizeParams): Promise<UiPanelResizeResult>;
     /** Toggle a reader's panel: Shows the named tab (details, references, highlights, agent) of a saved web page's or a library PDF's panel (its source page), switches to it, or closes the panel when that tab already shows. Returns the tab shown, or false when closed. (`ui.web.panel`, writes) */
     webPanel(params: UiWebPanelParams): Promise<UiWebPanelResult>;
-    /** Act on a browser tab's page: A browser tab's bar: reload, add-article, open-article, or a proxy-/signin- operation (url for sign-in). (`ui.web.page`, writes) */
+    /** Act on a browser tab's page: A browser tab's bar: reload, add-article, open-article, overleaf-cite (an Overleaf project: Key's citation finder, then a \cite command at the cursor and the works in the project's .bib), or a proxy-/signin- operation (url for sign-in). (`ui.web.page`, writes) */
     webPage(params: UiWebPageParams): Promise<UiWebPageResult>;
     /** Act on the Find PDF banner: An operation of the Find PDF banner over a browser tab (a publisher's page), at a point in the page when given. (`ui.web.findPdf`, writes) */
     webFindPdf(params: UiWebFindPdfParams): Promise<UiWebFindPdfResult>;

@@ -4637,7 +4637,7 @@ class UiActions(Namespace):
         return self._run("ui.web.panel", params, kwargs)
 
     def web_page(self, params: Optional[UiWebPageParams] = None, /, **kwargs: Any) -> Any:
-        "Act on a browser tab's page\n\nA browser tab's bar: reload, add-article, open-article, or a proxy-/signin- operation (url for sign-in).\n\nAction `ui.web.page` (writes).\n\nParameters:\n    windowId (integer, required)\n    viewId (string, required)\n    op (string, required)\n    url (string)"
+        "Act on a browser tab's page\n\nA browser tab's bar: reload, add-article, open-article, overleaf-cite (an Overleaf project: Key's citation finder, then a \\cite command at the cursor and the works in the project's .bib), or a proxy-/signin- operation (url for sign-in).\n\nAction `ui.web.page` (writes).\n\nParameters:\n    windowId (integer, required)\n    viewId (string, required)\n    op (string, required)\n    url (string)"
         return self._run("ui.web.page", params, kwargs)
 
     def web_find_pdf(self, params: Optional[UiWebFindPdfParams] = None, /, **kwargs: Any) -> Any:
