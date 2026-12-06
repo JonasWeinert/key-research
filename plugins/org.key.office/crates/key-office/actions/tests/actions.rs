@@ -488,6 +488,14 @@ fn plain_text_citations_are_found_and_converted_in_place() {
     let pieces = key["pieces"].as_array().unwrap();
     assert_eq!(pieces.len(), 2, "{key}");
     assert!(pieces[1]["href"].as_str().unwrap().starts_with("key://source/w2?cite=") && pieces[1]["href"].as_str().unwrap().contains(&format!("g={}", key["group"].as_str().unwrap())));
+    // Inserted as those pieces, the citation reads back as one, with its group; pieces citing other
+    // works are refused.
+    let items = json!([{"id": "w1", "locator": "4"}, {"id": "w2"}]);
+    let first = pieces[0]["href"].as_str().unwrap().to_string();
+    let placed = h.run("citations.insert", json!({"doc": doc, "anchor": "end", "items": items, "href": first, "text": key["text"], "pieces": key["pieces"]}));
+    let listed = h.run("citations.list", json!({"doc": doc}))["citations"].as_array().unwrap().iter().find(|c| c["id"] == placed["id"]).unwrap().clone();
+    assert_eq!((listed["group"].as_str(), listed["items"].as_array().map(Vec::len), listed["text"].as_str()), (key["group"].as_str(), Some(2), key["text"].as_str()));
+    assert!(h.fails("citations.insert", json!({"doc": doc, "items": [{"id": "w2"}], "text": "x", "pieces": key["pieces"]})).contains("other works"));
     // EndNote: Word's field, with what Key can't give it; LibreOffice has none.
     let en = h.run("citations.field", json!({"items": [{"id": "w1", "locator": "4"}], "csl": library, "text": "(Doe, 2020, p. 4)", "format": "endnote"}));
     assert!(en["code"].as_str().unwrap().starts_with(" ADDIN EN.CITE <EndNote><Cite>") && en["code"].as_str().unwrap().contains("<Pages>4</Pages>"), "{en}");
