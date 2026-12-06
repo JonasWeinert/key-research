@@ -16,7 +16,7 @@ const store = (key: string, on: boolean) => globalThis.localStorage?.setItem(key
 /** The words said in a stretch. */
 export const wordsIn = (cues: Cue[], start: number, end: number) => cues.filter(c => c.start < end - 0.05 && c.end > start + 0.05).map(c => c.text).join(" ");
 
-export function MediaVideoReader({ sourceId, title, playback, media, annotations, seek, details, onSave, onDelete, onCopy, onCopyAnchor, onImport, transcribe }: {
+export function MediaVideoReader({ sourceId, title, playback, media, annotations, seek, details, onSave, onDelete, onCopy, onCopyAnchor, onImport, transcribe, cannotTranscribe }: {
     sourceId: string;
     title: string;
     playback: Playback;
@@ -31,6 +31,8 @@ export function MediaVideoReader({ sourceId, title, playback, media, annotations
     onCopyAnchor: (a: TimeAnchor) => Promise<void>;
     onImport: (file: File) => void;
     /** Transcribe the file's speech (org.key.transcribe), when it is on and the source has a file. */
+    /** Why there is no Transcribe (an online video without captions), when the transcriber is on. */
+    cannotTranscribe?: string;
     transcribe?: TranscribeOffer;
 }) {
     const cues = media.captions;
@@ -67,7 +69,7 @@ export function MediaVideoReader({ sourceId, title, playback, media, annotations
     <MediaVideoViewer playback={playback} title={title} seek={seek} duration={media.duration} cues={cues} markers={markers} hot={hot} onHot={setHot} onMarker={reveal}
       selection={selection} onSelection={setSelection} onTime={setTime} onNote={t => ask(t)} onQuote={() => quote()} onCopyLink={s => void onCopyAnchor({ kind: "time", start: s.start, end: s.end })}
       writing={writing} apiRef={api} frames={frames} panel={{ open: panel, toggle: togglePanel }} />
-    <MediaTranscript drawer cues={cues} time={time} selection={selection} noted={markers} onSeek={t => api.current?.seek(t)} onSelect={s => { setSelection(s); if (api.current?.paused()) api.current.seek(s.start); }} onQuote={quote} onOpenNote={reveal} onImport={onImport} transcribe={transcribe} />
+    <MediaTranscript drawer cues={cues} time={time} selection={selection} noted={markers} onSeek={t => api.current?.seek(t)} onSelect={s => { setSelection(s); if (api.current?.paused()) api.current.seek(s.start); }} onQuote={quote} onOpenNote={reveal} onImport={onImport} transcribe={transcribe} cannotTranscribe={cannotTranscribe} />
   </div>
   {panel && <aside className="kx-mv-side" ref={side} aria-label="Notes and details">
     {details && <div className="kx-mv-tabs" role="tablist" aria-label="Panel">

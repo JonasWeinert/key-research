@@ -18,7 +18,7 @@ export interface TranscribeOffer {
     cancel(): void;
 }
 
-export function MediaTranscript({ cues, time, selection, noted = [], drawer, onSeek, onSelect, onQuote, onOpenNote, onImport, transcribe }: {
+export function MediaTranscript({ cues, time, selection, noted = [], drawer, onSeek, onSelect, onQuote, onOpenNote, onImport, transcribe, cannotTranscribe }: {
     cues: Cue[];
     time: number;
     selection?: Selection;
@@ -32,6 +32,8 @@ export function MediaTranscript({ cues, time, selection, noted = [], drawer, onS
     onOpenNote?: (id: string) => void;
     onImport?: (file: File) => void;
     transcribe?: TranscribeOffer;
+    /** Why this source cannot be transcribed (an online video without captions). */
+    cannotTranscribe?: string;
 }) {
     const list = useRef<HTMLDivElement>(null), root = useRef<HTMLElement>(null);
     const [follow, setFollow] = useState(true), [query, setQuery] = useState(""), [closed, setClosed] = useState(false);
@@ -99,7 +101,7 @@ export function MediaTranscript({ cues, time, selection, noted = [], drawer, onS
   </div>
   <div className="kx-mv-cues" ref={list} onMouseUp={selectWords} onWheel={() => setFollow(false)} onTouchMove={() => setFollow(false)}>
     {rows}
-    {!cues.length && <div className="kx-mv-empty"><p>{transcribe ? "No transcript yet. Transcribe the speech on this Mac, or import a WebVTT or SRT file, to read along, search and quote." : "No transcript yet. Import a WebVTT or SRT file to read along, search and quote."}</p>{transcriber}{importer}</div>}
+    {!cues.length && <div className="kx-mv-empty"><p>{transcribe ? "No transcript yet. Transcribe the speech on this Mac, or import a WebVTT or SRT file, to read along, search and quote." : cannotTranscribe ? `${cannotTranscribe} Import a WebVTT or SRT file to read along, search and quote.` : "No transcript yet. Import a WebVTT or SRT file to read along, search and quote."}</p>{transcriber}{importer}</div>}
   </div>
  </section>;
 }
