@@ -10670,6 +10670,19 @@ key_office_citation_pick <- function(client, mode = NULL, initial = NULL, query 
   key_run(client, "office.citation.pick", c(list(mode = mode, initial = key_array(initial), query = query, cited = key_array(cited), context = context, styleClass = styleClass, style = style, locale = locale, documentItems = key_array(documentItems)), list(...)))
 }
 
+#' Match works with the library
+#'
+#' Finds which library work each given work is, as Key does for other managers' citations in its own documents: certain by identifier (DOI, PMID, PMCID, ISBN, link), Key id or the Zotero item Key synced; likely by title, first author and year. Each work is CSL-JSON as other managers' citations carry it; a Zotero item URI as its `id` or in `uris` is enough for a work Key synced from Zotero. Answers one match per work, in order: the library id, or null. Action `office.citation.match`.
+#'
+#' @param client A client from [key_client()].
+#' @param works array, required. CSL-JSON works (from a Zotero, Mendeley or EndNote citation, or a document's citation data)
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_office_citation_match <- function(client, works = NULL, ...) {
+  key_run(client, "office.citation.match", c(list(works = key_array(works)), list(...)))
+}
+
 #' Open a cited work in Key
 #'
 #' Shows a cited work in Key, as a click on a citation in Key's own documents does: `href` is the citation's `key://source/…` link (or a work's). Key comes to the front with it. For an app Key does not edit (Key Cite in Word). Action `office.citation.open`.
@@ -14240,6 +14253,7 @@ key_actions_workspace <- c(
   "office.citation.cite" = TRUE,
   "office.citation.scan" = TRUE,
   "office.citation.pick" = TRUE,
+  "office.citation.match" = TRUE,
   "office.citation.open" = FALSE,
   "office.addin.status" = FALSE,
   "office.addin.install" = FALSE,

@@ -742,6 +742,7 @@ OfficeCitationRefreshParams = TypedDict("OfficeCitationRefreshParams", {"doc": i
 OfficeCitationCiteParams = TypedDict("OfficeCitationCiteParams", {"doc": int, "workspaceId": str, "items": List[Dict[str, Any]], "anchor": str, "position": Literal["start", "end"], "slide": Union[int, str], "shape": Union[int, str], "notes": bool, "replace": Dict[str, Any], "style": str, "locale": str, "bibliography": Literal["keep", "update", "ensure"]}, total=False)
 OfficeCitationScanParams = TypedDict("OfficeCitationScanParams", {"doc": int, "workspaceId": str}, total=False)
 OfficeCitationPickParams = TypedDict("OfficeCitationPickParams", {"workspaceId": str, "mode": Literal["insert", "edit"], "initial": List[Dict[str, Any]], "query": str, "cited": List[Dict[str, Any]], "context": Dict[str, Any], "styleClass": Literal["in-text", "note"], "style": str, "locale": str, "documentItems": List[Dict[str, Any]]}, total=False)
+OfficeCitationMatchParams = TypedDict("OfficeCitationMatchParams", {"workspaceId": str, "works": List[Dict[str, Any]]}, total=False)
 OfficeCitationOpenParams = TypedDict("OfficeCitationOpenParams", {"href": str}, total=False)
 OfficeAddinStatusParams = TypedDict("OfficeAddinStatusParams", {"app": Literal["word", "libreoffice"]}, total=False)
 OfficeAddinInstallParams = TypedDict("OfficeAddinInstallParams", {"app": Literal["word", "libreoffice"]}, total=False)
@@ -3252,6 +3253,10 @@ class OfficeActions(Namespace):
         "Pick works to cite\n\nOpens Key's citation finder in a window of its own, in front of the app that asks (Key Cite in Word): search the library or online, gather works, set each one's locator, prefix and suffix, and order them. Answers the works in order, `[]` when the person removed the citation (edit), or null when they cancelled. Nothing is written to a document.\n\nAction `office.citation.pick`.\n\nParameters:\n    mode (one of \"insert\", \"edit\"): insert a new citation (default) or edit one (offers Remove citation)\n    initial (array): The citation's works, in order (edit), or works to start with\n    query (string): Search text to start with\n    cited (array): Works the document cites already, with how often\n    context (object): Text around the place, shown with the citation\n    styleClass (one of \"in-text\", \"note\")\n    style (string): A citation style id (default: the library's, Settings › Citations)\n    locale (string): A locale (default: the style's or the library's)\n    documentItems (array): CSL-JSON of the document-only works (doc: ids) among cited and initial"
         return self._run("office.citation.pick", params, kwargs)
 
+    def citation_match(self, params: Optional[OfficeCitationMatchParams] = None, /, **kwargs: Any) -> Any:
+        "Match works with the library\n\nFinds which library work each given work is, as Key does for other managers' citations in its own documents: certain by identifier (DOI, PMID, PMCID, ISBN, link), Key id or the Zotero item Key synced; likely by title, first author and year. Each work is CSL-JSON as other managers' citations carry it; a Zotero item URI as its `id` or in `uris` is enough for a work Key synced from Zotero. Answers one match per work, in order: the library id, or null.\n\nAction `office.citation.match`.\n\nParameters:\n    works (array, required): CSL-JSON works (from a Zotero, Mendeley or EndNote citation, or a document's citation data)"
+        return self._run("office.citation.match", params, kwargs)
+
     def citation_open(self, params: Optional[OfficeCitationOpenParams] = None, /, **kwargs: Any) -> Any:
         "Open a cited work in Key\n\nShows a cited work in Key, as a click on a citation in Key's own documents does: `href` is the citation's `key://source/…` link (or a work's). Key comes to the front with it. For an app Key does not edit (Key Cite in Word).\n\nAction `office.citation.open`.\n\nParameters:\n    href (string, required): A key://source/… link"
         return self._run("office.citation.open", params, kwargs)
@@ -5556,6 +5561,7 @@ ACTIONS: Dict[str, bool] = {
     "office.citation.cite": True,
     "office.citation.scan": True,
     "office.citation.pick": True,
+    "office.citation.match": True,
     "office.citation.open": False,
     "office.addin.status": False,
     "office.addin.install": False,

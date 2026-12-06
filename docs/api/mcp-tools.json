@@ -67259,6 +67259,107 @@
       }
     },
     {
+      "name": "office_citation_match",
+      "title": "Match works with the library",
+      "description": "Finds which library work each given work is, as Key does for other managers' citations in its own documents: certain by identifier (DOI, PMID, PMCID, ISBN, link), Key id or the Zotero item Key synced; likely by title, first author and year. Each work is CSL-JSON as other managers' citations carry it; a Zotero item URI as its `id` or in `uris` is enough for a work Key synced from Zotero. Answers one match per work, in order: the library id, or null.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "The library (workspace) whose works it cites and whose citation style it uses. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          },
+          "works": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "CSL-JSON works (from a Zotero, Mendeley or EndNote citation, or a document's citation data)"
+          }
+        },
+        "required": [
+          "works"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object",
+            "properties": {
+              "matches": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "The library work, or null when none matched"
+                    },
+                    "certain": {
+                      "type": "boolean",
+                      "description": "false: only title, first author and year agree"
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": ""
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "certain"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "matches"
+            ]
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
       "name": "office_citation_open",
       "title": "Open a cited work in Key",
       "description": "Shows a cited work in Key, as a click on a citation in Key's own documents does: `href` is the citation's `key://source/…` link (or a work's). Key comes to the front with it. For an app Key does not edit (Key Cite in Word).",
