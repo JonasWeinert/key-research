@@ -37,6 +37,7 @@ import { EmptyState, IconButton, PanelShell } from '../ui/primitives';
 import { Glyph } from '../ui/Glyph';
 import { useReaderOverlay } from './reader-dismiss';
 import { PaletteEditor } from '../ui/PaletteEditor';
+import { OutlinePanel } from './OutlinePanel';
 import { colorRgb, paletteEntry, paletteLabel, shortcutEntry, usePalette } from '../../../../org.key.annotations/ui/palette';
 import { markKindOf, storedMarkKind, useMarkKind, type MarkKind } from '../../../../org.key.annotations/ui/mark-kind';
 import {
@@ -4180,42 +4181,18 @@ function PdfJsBenchmarkApp({
         </PanelShell>
       )}
       {activePanel === 'outline' && (
-        <PanelShell
-          title="Document outline"
-          detail={`${analysis?.document.toc.length ?? 0} sections`}
-          icon="outline"
+        <OutlinePanel
+          toc={analysis?.document.toc ?? []}
+          onGo={entry =>
+            controllerRef.current?.scrollToBounds(entry.page, {
+              left: 0,
+              right: 0,
+              top: entry.destinationY ?? 0,
+              bottom: entry.destinationY ?? 0,
+            })
+          }
           onClose={() => setActivePanel(null)}
-          className="pdfjs-reader-panel"
-        >
-          {analysis?.document.toc.length ? (
-            <nav className="pdfjs-outline-list" aria-label="Document outline">
-              {analysis.document.toc.map((entry, index) => (
-                <button
-                  type="button"
-                  key={`${entry.page}-${entry.title}-${index}`}
-                  style={{ '--outline-depth': entry.depth } as React.CSSProperties}
-                  onClick={() =>
-                    controllerRef.current?.scrollToBounds(entry.page, {
-                      left: 0,
-                      right: 0,
-                      top: entry.destinationY ?? 0,
-                      bottom: entry.destinationY ?? 0,
-                    })
-                  }
-                >
-                  <span>{entry.title}</span>
-                  <small>{entry.page + 1}</small>
-                </button>
-              ))}
-            </nav>
-          ) : (
-            <EmptyState
-              icon="outline"
-              title="No document outline"
-              detail="This PDF does not contain a table of contents."
-            />
-          )}
-        </PanelShell>
+        />
       )}
       {activePanel === 'references' && (
         <SidePanel
