@@ -1,0 +1,12 @@
+[package]
+name = "key-process"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The kernel's process.run seam (sealed): programs and on-demand engines run confined, output streamed, cancellable"
+
+[dependencies]
+serde.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

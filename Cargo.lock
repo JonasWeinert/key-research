@@ -1381,6 +1381,7 @@ dependencies = [
 name = "key-models"
 version = "0.1.0"
 dependencies = [
+ "key-process",
  "key-safe-http",
  "serde",
  "serde_json",
@@ -1443,6 +1444,14 @@ dependencies = [
  "wat",
  "wit-component",
  "wit-parser 0.254.0",
+]
+
+[[package]]
+name = "key-process"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "tempfile",
 ]
 
 [[package]]

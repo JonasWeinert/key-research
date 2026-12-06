@@ -7,6 +7,8 @@ description = "On-demand, hash-verified downloads of Key's on-device ML models f
 
 [dependencies]
 key-safe-http = { path = "../key-safe-http" }
+# Engines' archives are unpacked (and engines run) through the kernel's process.run.
+key-process = { path = "../key-process" }
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true

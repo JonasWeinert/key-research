@@ -45,6 +45,9 @@ export const STEPS = [
   // Word in Node, Key Cite for LibreOffice's core in Python (no Zotero, Word or LibreOffice runs).
   ['addins-tests', node, ['--test', 'integrations/zotero-key-sync/test', 'integrations/word-key-cite/test'], repo],
   ['addins-python', 'python3', ['-I', '-B', '-m', 'unittest', 'discover', '-s', 'integrations/libreoffice-key-cite/test'], repo],
+  // On-demand engines (key-models manifest `engines`): each pins a version, a mirror revision, a
+  // licence and per platform its files' sizes and hashes (offline).
+  ['engines', node, ['tools/engine-update.mjs', 'verify'], repo],
   // Golden screenshots: each group folder in tests/golden/specimens (golden.json + baseline.json).
   ['golden', node, ['scripts/golden-gate.mjs'], office],
   ['behaviour-changes', null, [], repo, { inline: behaviourChanges }],

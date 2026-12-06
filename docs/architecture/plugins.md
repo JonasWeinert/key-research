@@ -331,6 +331,7 @@ actions are not interceptable [U]:
 | `kernel.updates` | package signatures, app and plugin updates | new; `key-extension-package` verifies digests |
 | `kernel.audit` | the audit log of sensitive calls | new |
 | `kernel.history` | undo, redo and the edit history; plugins observe `history.changed` but never provide or intercept it [Q6] | `library.history.*`, `journal.rs` |
+| `process.run` | running programs: the user's R and Python (the review) and Key's on-demand engines (key-models `engines`), confined to the caller's folder, no network unless asked, cancellable; a replacement would see and run anything | `crates/key-process` |
 | `os.dialogs` | file and folder open/save panels; a replacement would see every file the user picks. Plugins call it with `os [dialogs]` [Q15] | `dialog.show*` in main |
 | `os.dragOut` | dragging items out as files; a replacement would see every file the user drags. Plugins call it with `os [dragOut]` [Q15] | `webContents.startDrag` |
 

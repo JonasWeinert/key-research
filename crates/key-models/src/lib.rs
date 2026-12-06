@@ -23,7 +23,10 @@
 // one at a time (`AUTOMATIC`), at background network priority, and pauses between ranges while
 // the person waits on the network (key-safe-http's `interactive_in_flight`). Any download can
 // be cancelled (`cancel`); its ranges share one kept-alive connection.
+mod engines;
 mod fetch;
+
+pub use engines::{EnginePlatform, EngineRelease, EngineSpec, current_platform, engines};
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -124,8 +127,12 @@ pub const LAYOUT: &str = "pp-doclayoutv3-fp16";
 pub const READER_EMBEDDINGS: &str = "arctic-embed-xs-q";
 
 /// The plugin a model serves, which its automatic downloads are booked to on the kernel's ledger:
-/// the search models are org.key.search's, the layout model PDF analysis' (org.key.pdf).
+/// the search models are org.key.search's, the layout model PDF analysis' (org.key.pdf); an
+/// engine names its own (`usedBy`).
 pub fn used_by(id: &str) -> &'static str {
+    if let Some(engine) = engines().iter().find(|e| e.id == id) {
+        return engine.used_by.as_str();
+    }
     match id {
         LAYOUT => "org.key.pdf",
         _ => "org.key.search",
@@ -273,20 +280,25 @@ pub struct Models {
     specs: Arc<Vec<Spec>>,
     base: Option<String>,
     chunk: u64,
+    /// On-demand engines (engines.rs); this platform's build of each is also in `specs`.
+    engines: Arc<Vec<EngineSpec>>,
+    platform: String,
 }
 
 impl Models {
     /// The built-in manifest at `root`, with the base URL from the environment.
     pub fn new(root: impl Into<PathBuf>) -> Self {
         let base = std::env::var(BASE_URL_ENV).ok().map(|v| v.trim().trim_end_matches('/').to_string()).filter(|v| !v.is_empty());
-        Self { root: root.into(), specs: Arc::new(manifest().to_vec()), base, chunk: CHUNK }
+        let mut specs = manifest().to_vec();
+        specs.extend(engines::builtin_specs());
+        Self { root: root.into(), specs: Arc::new(specs), base, chunk: CHUNK, engines: Arc::new(engines().to_vec()), platform: current_platform() }
     }
     pub fn from_env() -> Self {
         Self::new(default_root())
     }
     /// A custom manifest and base URL (tests).
     pub fn with_manifest(root: impl Into<PathBuf>, specs: Vec<Spec>, base: Option<String>) -> Self {
-        Self { root: root.into(), specs: Arc::new(specs), base, chunk: CHUNK }
+        Self { root: root.into(), specs: Arc::new(specs), base, chunk: CHUNK, engines: Arc::new(Vec::new()), platform: current_platform() }
     }
     pub fn with_chunk(mut self, chunk: u64) -> Self {
         self.chunk = chunk.max(1);
