@@ -6,7 +6,7 @@
 // the citations, their order or the style change; the reference checker runs after each render.
 import type { BibliographyUpdate, CiteItemRef, DocCitation, RoundTripInfo } from "../engine/protocol";
 import type { CitationFormatResult, CitationProvider } from "../host/integration";
-import type { CitationData, CitationTarget, CitationUpdate, NotePlacement } from "./model";
+import type { CitationData, CitationFormat, CitationTarget, CitationUpdate, NotePlacement } from "./model";
 import { citedIds, cslId, isDocId, itemsOf, PLACEHOLDER, sameText } from "./model";
 
 export interface CiteIssue {
@@ -457,6 +457,24 @@ export class CitationSession {
     await this.target.useKeyFormat();
     const styles = await this.provider.styles().catch(() => this.current.styles);
     this.publish({ roundTrip: undefined, styles });
+  }
+  /** The document's citation format: Key's links, or Zotero's or EndNote's fields. The citations
+   *  already there go to it when the document is saved; Zotero's and EndNote's keep their own
+   *  styles, as a document that came with them does. */
+  async setFormat(format: CitationFormat): Promise<void> {
+    if (!this.target.setFormat) return;
+    const r = await this.target.setFormat(format);
+    if (!r.changed) return;
+    const styles = await this.provider.styles().catch(() => this.current.styles);
+    this.publish({ roundTrip: r.roundTrip, styles: stylesFor(styles, r.roundTrip) });
+  }
+  /** The format the document's citations are saved in. */
+  format(): CitationFormat | RoundTripInfo["format"] {
+    const rt = this.current.roundTrip;
+    return rt && rt.support !== "weak" ? rt.format : "key";
+  }
+  canSetFormat(): boolean {
+    return !!this.target.setFormat;
   }
   async setLocale(locale: string | undefined): Promise<void> {
     if (locale === this.current.locale) return;

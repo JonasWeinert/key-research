@@ -51,6 +51,8 @@ const EXPORT_FORMATS: ExportEntry[] = [
   { format: "docx", label: "Word Document" },
   // Copies whose citations are another manager's (the office host's round-trip writer).
   { format: "docx", id: "docx-zotero", label: "Word Document for Zotero", params: { citations: "zotero" } },
+  // EndNote's fields without record numbers: EndNote matches the works when it next formats.
+  { format: "docx", id: "docx-endnote", label: "Word Document for EndNote", params: { citations: "endnote" } },
   { format: "docx", id: "docx-word", label: "Word Document with Word Citations", params: { citations: "word" } },
   { format: "docx", id: "docx-plain", label: "Word Document with Plain Citations", params: { citations: "plain" } },
   { format: "odt", label: "OpenDocument Text" },
@@ -86,7 +88,7 @@ const deckPrintOf = (p: Record<string, unknown>): DeckPrint => {
   const perPage = [1, 2, 3, 4, 6, 9].includes(Number(p.perPage)) ? Number(p.perPage) : undefined;
   return { ...(layout ? { layout } : {}), ...(layout === "handouts" && perPage ? { perPage } : {}) };
 };
-const CITATION_EXPORT_TITLES: Record<string, string> = { zotero: "Word Document for Zotero", word: "Word Document with Word Citations", plain: "Word Document with Plain Citations" };
+const CITATION_EXPORT_TITLES: Record<string, string> = { zotero: "Word Document for Zotero", endnote: "Word Document for EndNote", word: "Word Document with Word Citations", plain: "Word Document with Plain Citations" };
 
 export interface OpenDocumentRequest { path?: string; workspaceId?: string; template?: string; title?: string; anchor?: string; text?: string; recovered?: string; hostDoc?: number; format?: OfficeKind }
 

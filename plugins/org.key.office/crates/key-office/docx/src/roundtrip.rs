@@ -1718,7 +1718,7 @@ pub fn export(doc: &Document, rt: Option<&RoundTrip>, target: &str) -> Result<Do
             }
         }
         "key" => Ok(doc.clone()),
-        other => Err(format!("`citations` is zotero, word, plain or key, not `{other}`")),
+        other => Err(format!("`citations` is zotero, endnote, word, mendeley, plain or key, not `{other}`")),
     }
 }
 

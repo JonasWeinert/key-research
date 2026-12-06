@@ -80,14 +80,14 @@ pub fn specs() -> Vec<Spec> {
         Spec {
             name: "document.exportFor",
             title: "Export for a citation manager",
-            description: "Writes a .docx copy whose citations are another manager's: for Zotero (Zotero fields with every work's details, Zotero's style preferences, a Zotero bibliography), for Word (Word's CITATION fields and sources, a BIBLIOGRAPHY field) or plain (citations and bibliography as static text, links and fields removed). The document and its file stay as they are. Key opens any of them again (Zotero's and Word's as round-trip citations). Decks: plain only (a .pptx copy whose citations are static text); no citation manager has a citation form in PowerPoint files.",
+            description: "Writes a .docx copy whose citations are another manager's: for Zotero (Zotero fields with every work's details, Zotero's style preferences, a Zotero bibliography), for EndNote (EndNote's fields with every work's record, no EndNote record numbers: EndNote matches the works when it next formats), for Word (Word's CITATION fields and sources, a BIBLIOGRAPHY field) or plain (citations and bibliography as static text, links and fields removed). The document and its file stay as they are. Key opens any of them again (Zotero's and Word's as round-trip citations). Decks: plain only (a .pptx copy whose citations are static text); no citation manager has a citation form in PowerPoint files.",
             kinds: BOTH,
             mutates: false,
             params: || {
                 object(
                     json!({
                         "doc": doc(),
-                        "target": one_of(&["zotero", "word", "plain"], "For Zotero, for Word, or plain citations"),
+                        "target": one_of(&["zotero", "endnote", "word", "plain"], "For Zotero, for EndNote, for Word, or plain citations"),
                         "path": string("Where to write the copy, .docx (a deck's: .pptx), not the document's own file"),
                     }),
                     &["doc", "target", "path"],
@@ -300,8 +300,8 @@ fn export(c: &Ctx, p: &Value) -> Result<Value, String> {
 
 fn export_for(c: &Ctx, p: &Value) -> Result<Value, String> {
     let target = str_of(p, "target").unwrap_or("");
-    if !["zotero", "word", "plain"].contains(&target) {
-        return Err("`target` is zotero, word or plain".into());
+    if !["zotero", "endnote", "word", "plain"].contains(&target) {
+        return Err("`target` is zotero, endnote, word or plain".into());
     }
     let doc = doc_of(p)?;
     let format = if c.kind(doc)? == "pptx" {

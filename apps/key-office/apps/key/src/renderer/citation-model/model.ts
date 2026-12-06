@@ -2,7 +2,7 @@
 // `CitationTarget` — the document's citations and a way to rewrite them — so the same logic can
 // serve DOCX today and the shared key-text-model later (notes, LaTeX). `CiteItemRef` is Key's
 // note `CiteItem`; the address is the notes' `key://source/<id>?cite=<items>`.
-import type { BibliographyUpdate, CitationPiece, CiteData, CiteItemRef, DocCitation } from "@key/office-kit/engine/protocol";
+import type { BibliographyUpdate, CitationPiece, CiteData, CiteItemRef, DocCitation, RoundTripInfo } from "@key/office-kit/engine/protocol";
 
 export type { CitationPiece, CiteItemRef, DocCitation };
 /** A citation written again: its text, and its pieces (one link per work) or one address. */
@@ -36,7 +36,13 @@ export interface CitationTarget {
   context?(): Promise<{ before: string; after: string }>;
   /** Round-trip mode off: the document saves its citations as Key's (DOCX). */
   useKeyFormat?(): Promise<void>;
+  /** The document's citation format (DOCX): Key's links, or Zotero's or EndNote's fields, which
+   *  the citations already there are converted to on save. Answers the round-trip state now. */
+  setFormat?(format: CitationFormat): Promise<{ changed: boolean; roundTrip?: RoundTripInfo }>;
 }
+
+/** A document's citation format: Key's (one link per work), Zotero's or EndNote's. */
+export type CitationFormat = "key" | "zotero" | "endnote";
 
 export const SOURCE_HREF_PREFIX = "key://source/";
 export const PLACEHOLDER = "(…)";

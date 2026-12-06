@@ -385,6 +385,7 @@ export interface HostCommands {
   "cite.getData": { args: { doc: DocId }; result: CiteData | null };
   /** Round-trip mode off: the citations are saved as Key's from now on. */
   "cite.useKeyFormat": { args: { doc: DocId }; result: { was: string | null } };
+  "cite.setFormat": { args: { doc: DocId; format: "key" | "zotero" | "endnote" }; result: { format: string; changed: boolean; roundTrip?: RoundTripInfo | null } };
   /** Text of the paragraph around the selection (up to 80 characters each side), for the finder's header. */
   "cite.context": { args: { doc: DocId }; result: { before: string; after: string } };
 }

@@ -284,6 +284,11 @@ fn citations_are_listed_converted_inserted_and_their_bibliography_kept() {
     h.run("document.exportFor", json!({"doc": rt, "target": "word", "path": for_word}));
     let copy = h.run("document.open", json!({"path": for_word, "roundTrip": false}))["doc"].as_u64().unwrap();
     assert!(h.run("citations.list", json!({"doc": copy}))["citations"].as_array().unwrap().iter().all(|c| c["kind"] == "word"));
+    let for_endnote = tmp("zotero-for-endnote.docx");
+    h.run("document.exportFor", json!({"doc": rt, "target": "endnote", "path": for_endnote}));
+    let copy = h.run("document.open", json!({"path": for_endnote, "roundTrip": false}))["doc"].as_u64().unwrap();
+    let endnote = h.run("citations.list", json!({"doc": copy}))["citations"].as_array().unwrap().clone();
+    assert!(!endnote.is_empty() && endnote.iter().all(|c| c["kind"] == "endnote"), "{endnote:?}");
     assert_eq!(h.run("citations.useKeyFormat", json!({"doc": rt}))["was"], "Zotero");
     assert!(h.run("citations.list", json!({"doc": rt}))["roundTrip"].is_null());
 

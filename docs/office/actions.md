@@ -151,9 +151,9 @@ Notes on some:
   Word document's PDF is WordCraft's PDF writer, other copies the engines' encoders; decks take
   `params` (`layout: slides|notes|handouts`, `perPage`, `slides: "1-3,5"`, `slide`, `scale`). File
   › Export and a deck's Print go through it (main/index.ts). A Word copy's `params.citations`
-  (`zotero`, `word`, `plain`, `key`) writes its citations for that manager; `document.exportFor`
-  is the same as one action (Key's export menu: Word Document for Zotero, with Word Citations,
-  with Plain Citations). A deck's copy takes `plain` or `key` only (PowerPoint Presentation with
+  (`zotero`, `endnote`, `word`, `plain`, `key`) writes its citations for that manager;
+  `document.exportFor` is the same as one action (Key's export menu: Word Document for Zotero, for
+  EndNote, with Word Citations, with Plain Citations). A deck's copy takes `plain` or `key` only (PowerPoint Presentation with
   Plain Citations): no citation manager has a citation form in PowerPoint files.
 - Round-trip mode (`docx/src/roundtrip.rs`): `document.open` turns a Word file's Zotero,
   Mendeley, Word and EndNote citations into Key citations for the session and every save puts them
