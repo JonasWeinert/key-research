@@ -68,6 +68,7 @@ fn folder_and_file_actions_prepare_exact_existing_commands() {
         ("library.file.at", "store_linked_file_at", json!({"folderId":"d","path":"a/b.md"})),
         ("library.file.read", "store_linked_read", json!({"id":"f"})),
         ("library.file.write", "store_linked_write", json!({"id":"f","text":"","expectedMtime":-1})),
+        ("library.file.create", "store_linked_create", json!({"folderId":"d","name":"Timeline.txt","text":"hi"})),
         ("library.file.prioritize", "store_linked_priority", json!({"id":"f"})),
         ("library.file.openPdf", "store_linked_open_pdf", json!({"id":"f"})),
     ]);
@@ -98,4 +99,18 @@ fn file_folder_and_terminal_actions_reject_open_or_hidden_inputs() {
     ]);
     let (_dir, plugins) = plugins();
     assert!(plugins.prepare("library.terminal.poll", json!({"workspaceId":"all","session":1})).unwrap().is_err());
+}
+
+#[test]
+fn creating_a_text_file_keeps_it_in_the_folder_and_never_overwrites() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(&dir.path().join("workspace").join(".key")).unwrap();
+    let linked = tempfile::tempdir().unwrap();
+    std::fs::write(linked.path().join("Timeline.txt"), "old").unwrap();
+    let folder = store.link_folder(linked.path()).unwrap();
+    let first = store.create_linked_text(&folder.id, "../Timeline.txt", "new").unwrap();
+    assert_eq!(first.name, "Timeline 2.txt");
+    assert_eq!(std::fs::read_to_string(linked.path().join("Timeline.txt")).unwrap(), "old");
+    assert_eq!(std::fs::read_to_string(linked.path().join("Timeline 2.txt")).unwrap(), "new");
+    assert!(store.create_linked_text(&folder.id, "  ", "x").is_err());
 }

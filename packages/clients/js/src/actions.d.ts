@@ -480,6 +480,8 @@ export type LibraryFileReadParams = Omit<{ id: string; workspaceId: string }, "w
 export type LibraryFileReadResult = Record<string, unknown>;
 export type LibraryFileWriteParams = Omit<{ expectedMtime?: number | null; id: string; text: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type LibraryFileWriteResult = Record<string, unknown>;
+export type LibraryFileCreateParams = Omit<{ folderId: string; name: string; text: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type LibraryFileCreateResult = Record<string, unknown>;
 export type LibraryFilePrioritizeParams = Omit<{ id: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type LibraryFilePrioritizeResult = boolean;
 export type LibraryFileOpenPdfParams = Omit<{ id: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
@@ -2501,6 +2503,8 @@ export interface KeyActions {
     fileRead(params: LibraryFileReadParams): Promise<LibraryFileReadResult>;
     /** Write a linked file's text: Replace an explicit linked file's text when its modification time is still expectedMtime (omitted: unchecked), then index it first. (`library.file.write`, writes) */
     fileWrite(params: LibraryFileWriteParams): Promise<LibraryFileWriteResult>;
+    /** Create a text file in a linked folder: Write a new text file at the top of an explicit linked folder, named name (a number is added when that name is taken), and list it. Returns the new linked file. (`library.file.create`, writes) */
+    fileCreate(params: LibraryFileCreateParams): Promise<LibraryFileCreateResult>;
     /** Index a linked file first: Index an explicit linked file before others (it was opened). (`library.file.prioritize`, writes) */
     filePrioritize(params: LibraryFilePrioritizeParams): Promise<LibraryFilePrioritizeResult>;
     /** Open a linked PDF as a source: Make an explicit linked PDF a library source that points at the file in place, and return that source. (`library.file.openPdf`, writes) */

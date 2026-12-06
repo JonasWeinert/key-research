@@ -58,6 +58,13 @@ pub fn dispatch(files: &Files, command: &str, args: &Json) -> Option<Result<Json
             files.prioritize(&id);
             to_json(file)
         })(),
+        // A new text file in a folder (an agent thread's timeline saved from Key).
+        "store_linked_create" => (|| {
+            let folder: String = arg(args, "folderId")?;
+            let file = store.create_linked_text(&folder, &arg::<String>(args, "name")?, &arg::<String>(args, "text")?)?;
+            files.wake();
+            to_json(file)
+        })(),
         // What the user has open is indexed first.
         "store_linked_priority" => arg::<String>(args, "id").map(|id| {
             files.prioritize(&id);

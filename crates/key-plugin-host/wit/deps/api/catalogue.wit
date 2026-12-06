@@ -2996,6 +2996,17 @@ interface %library-file {
     /// Mutates.
     %at: func(params: %at-params) -> result<json, action-error>;
 
+    record %create-params {
+        %folder-id: string,
+        %name: string,
+        %text: string,
+        %workspace-id: string,
+    }
+
+    /// Write a new text file at the top of an explicit linked folder, named name (a number is added when that name is taken), and list it. Returns the new linked file.
+    /// Mutates.
+    %create: func(params: %create-params) -> result<json, action-error>;
+
     record %environments-params {
         %dir: option<string>,
         %folder-id: string,

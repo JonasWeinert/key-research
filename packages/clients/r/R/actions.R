@@ -3368,6 +3368,21 @@ key_library_file_write <- function(client, expectedMtime = NULL, id = NULL, text
   key_run(client, "library.file.write", c(list(expectedMtime = expectedMtime, id = id, text = text), list(...)))
 }
 
+#' Create a text file in a linked folder
+#'
+#' Write a new text file at the top of an explicit linked folder, named name (a number is added when that name is taken), and list it. Returns the new linked file. Action `library.file.create` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param folderId string, required.
+#' @param name string, required.
+#' @param text string, required.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_library_file_create <- function(client, folderId = NULL, name = NULL, text = NULL, ...) {
+  key_run(client, "library.file.create", c(list(folderId = folderId, name = name, text = text), list(...)))
+}
+
 #' Index a linked file first
 #'
 #' Index an explicit linked file before others (it was opened). Action `library.file.prioritize` (writes).
@@ -13632,6 +13647,7 @@ key_actions_workspace <- c(
   "library.file.at" = TRUE,
   "library.file.read" = TRUE,
   "library.file.write" = TRUE,
+  "library.file.create" = TRUE,
   "library.file.prioritize" = TRUE,
   "library.file.openPdf" = TRUE,
   "library.file.text.read" = TRUE,

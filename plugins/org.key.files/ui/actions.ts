@@ -33,6 +33,7 @@ declare module "../../../apps/key-office/apps/key/src/renderer/actions-library" 
     "library.file.at": [{ folderId: string; path: string }, LinkedFile];
     "library.file.read": [{ id: string }, { file: LinkedFile; text: string }];
     "library.file.write": [{ id: string; text: string; expectedMtime?: number | null }, LinkedFile];
+    "library.file.create": [{ folderId: string; name: string; text: string }, LinkedFile];
     "library.file.prioritize": [{ id: string }, boolean];
     "library.file.openPdf": [{ id: string }, { id: string }];
   }

@@ -244,6 +244,7 @@ LibraryFileGetParams = TypedDict("LibraryFileGetParams", {"id": str, "workspaceI
 LibraryFileAtParams = TypedDict("LibraryFileAtParams", {"folderId": str, "path": str, "workspaceId": str}, total=False)
 LibraryFileReadParams = TypedDict("LibraryFileReadParams", {"id": str, "workspaceId": str}, total=False)
 LibraryFileWriteParams = TypedDict("LibraryFileWriteParams", {"expectedMtime": Optional[int], "id": str, "text": str, "workspaceId": str}, total=False)
+LibraryFileCreateParams = TypedDict("LibraryFileCreateParams", {"folderId": str, "name": str, "text": str, "workspaceId": str}, total=False)
 LibraryFilePrioritizeParams = TypedDict("LibraryFilePrioritizeParams", {"id": str, "workspaceId": str}, total=False)
 LibraryFileOpenPdfParams = TypedDict("LibraryFileOpenPdfParams", {"id": str, "workspaceId": str}, total=False)
 LibraryFileTextReadParams = TypedDict("LibraryFileTextReadParams", {"expected": Optional[Dict[str, Any]], "id": str, "limit": Optional[int], "offset": Optional[int], "workspaceId": str}, total=False)
@@ -2220,6 +2221,10 @@ class LibraryActions(Namespace):
     def file_write(self, params: Optional[LibraryFileWriteParams] = None, /, **kwargs: Any) -> Any:
         "Write a linked file's text\n\nReplace an explicit linked file's text when its modification time is still expectedMtime (omitted: unchecked), then index it first.\n\nAction `library.file.write` (writes).\n\nParameters:\n    expectedMtime (integer or null)\n    id (string, required)\n    text (string, required)"
         return self._run("library.file.write", params, kwargs)
+
+    def file_create(self, params: Optional[LibraryFileCreateParams] = None, /, **kwargs: Any) -> Any:
+        "Create a text file in a linked folder\n\nWrite a new text file at the top of an explicit linked folder, named name (a number is added when that name is taken), and list it. Returns the new linked file.\n\nAction `library.file.create` (writes).\n\nParameters:\n    folderId (string, required)\n    name (string, required)\n    text (string, required)"
+        return self._run("library.file.create", params, kwargs)
 
     def file_prioritize(self, params: Optional[LibraryFilePrioritizeParams] = None, /, **kwargs: Any) -> Any:
         "Index a linked file first\n\nIndex an explicit linked file before others (it was opened).\n\nAction `library.file.prioritize` (writes).\n\nParameters:\n    id (string, required)"
@@ -5023,6 +5028,7 @@ ACTIONS: Dict[str, bool] = {
     "library.file.at": True,
     "library.file.read": True,
     "library.file.write": True,
+    "library.file.create": True,
     "library.file.prioritize": True,
     "library.file.openPdf": True,
     "library.file.text.read": True,

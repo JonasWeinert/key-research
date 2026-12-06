@@ -712,6 +712,44 @@ impl Store {
         self.linked_file(id)?.ok_or_else(|| "Linked file not found".into())
     }
 
+    /// Writes a new text file into a linked folder's top level, under `name` or, when that is
+    /// taken, "name 2.ext" and so on; lists it and returns it. The name is one file name: path
+    /// separators and leading dots are taken out, so it stays inside the folder.
+    pub fn create_linked_text(&self, folder_id: &str, name: &str, text: &str) -> Result<LinkedFile> {
+        let folder = self.linked_folder(folder_id)?.ok_or("Linked folder not found")?;
+        let root = PathBuf::from(&folder.path);
+        if !root.is_dir() {
+            return Err("The folder is not there; it may be offline".into());
+        }
+        let last = name.rsplit(['/', '\\']).next().unwrap_or("");
+        let clean: String = last.chars().map(|c| if c == ':' || c.is_control() { '-' } else { c }).collect();
+        let clean = clean.trim().trim_start_matches('.').trim();
+        if clean.is_empty() {
+            return Err("Give the file a name".into());
+        }
+        let (stem, ext) = match clean.rfind('.') {
+            Some(i) if i > 0 => (&clean[..i], &clean[i..]),
+            _ => (clean, ""),
+        };
+        for n in 1..1000 {
+            let candidate = if n == 1 { format!("{stem}{ext}") } else { format!("{stem} {n}{ext}") };
+            match fs::OpenOptions::new().write(true).create_new(true).open(root.join(&candidate)) {
+                Ok(mut file) => {
+                    use std::io::Write;
+                    file.write_all(text.as_bytes()).map_err(e)?;
+                    drop(file);
+                    if folder.tracked {
+                        self.sync_linked_folder(folder_id, &[candidate.clone()])?;
+                    }
+                    return self.linked_file_at(folder_id, &candidate);
+                }
+                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                Err(error) => return Err(error.to_string()),
+            }
+        }
+        Err("There are too many files with that name already".into())
+    }
+
     /// Remembers the library source a linked PDF was opened as.
     pub fn set_linked_source(&self, id: &str, source_id: &str) -> Result<()> {
         self.db()?.execute("UPDATE linked_files SET source_id = ?2 WHERE id = ?1", params![id, source_id]).map(|_| ()).map_err(e)
