@@ -124,6 +124,13 @@
                 "null"
               ],
               "minimum": 0
+            },
+            "ids": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Annotation ids"
             }
           },
           "required": [
@@ -170,6 +177,114 @@
           "required": [
             "items",
             "total"
+          ]
+        }
+      },
+      {
+        "name": "annotation.export",
+        "title": "Export annotations",
+        "description": "The annotations matching every filter given (as annotation.query, or ids for chosen ones), grouped by source in reading order, as Markdown, HTML and plain text: each quote with its in-text citation and page and its comment, then the references, in the workspace's citation style through the cite.processor seam. While no citation processor is on, each quote names its source's title and page and there is no reference list (cited is false). Bookmarks and annotations with neither words nor a comment are left out; at most 10000.",
+        "mutates": false,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string",
+              "pattern": "\\S",
+              "not": {
+                "const": "all"
+              },
+              "description": "The explicit workspace id; never the aggregate all scope"
+            },
+            "colors": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "text": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "tags": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "kinds": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "highlight",
+                  "underline",
+                  "strike",
+                  "ink",
+                  "region",
+                  "bookmark"
+                ]
+              }
+            },
+            "sources": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "ids": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Annotation ids"
+            },
+            "style": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "A citation style id (the workspace's by default)"
+            },
+            "locale": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "markdown": {
+              "type": "string"
+            },
+            "html": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            },
+            "count": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "cited": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "markdown",
+            "html",
+            "text",
+            "count",
+            "cited"
           ]
         }
       },

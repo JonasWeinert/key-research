@@ -1411,6 +1411,8 @@ impl Host {
             .provide("library.records", seams::library_records(legacy.clone()))
             // What the library's Markdown export and source move ask org.key.citations.
             .provide("citations.text", seams::citations_text(library.packages.clone()))
+            // Citations in a style for exports that cite (annotation.export, R8).
+            .provide("cite.processor", seams::cite_processor(library.packages.clone()))
             .provide("library.import", seams::library_import(library.store.clone(), root.clone(), library.indexer.clone(), library.openalex.clone()))
             .provide("scheduler.usage", seams::usage())
             .provide("workspace.settings", seams::workspace_settings(library.store.clone()))

@@ -301,6 +301,9 @@ pub struct Query {
     /// Source ids.
     #[serde(default)]
     pub sources: Vec<String>,
+    /// Annotation ids (the ones chosen, for an export of them).
+    #[serde(default)]
+    pub ids: Vec<String>,
     /// `updated` (newest first, the default) or `source` (by source title, then place).
     #[serde(default)]
     pub sort: Option<String>,
@@ -345,6 +348,7 @@ impl Store {
         list("a.color", &query.colors, &mut clauses, &mut values);
         list("a.kind", &query.kinds, &mut clauses, &mut values);
         list("a.source_id", &query.sources, &mut clauses, &mut values);
+        list("a.id", &query.ids, &mut clauses, &mut values);
         for word in query.text.as_deref().unwrap_or_default().split_whitespace().take(16) {
             clauses.push("(coalesce(json_extract(a.payload, '$.text'), '') LIKE ? ESCAPE '\\' OR coalesce(json_extract(a.payload, '$.comment'), '') LIKE ? ESCAPE '\\')".into());
             let pattern = format!("%{}%", escape_like(word));

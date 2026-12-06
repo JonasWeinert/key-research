@@ -10,6 +10,8 @@
 //!   one entry to another in bulk.
 //! - `annotation.query` (R8): annotations across the workspace by colour, words, tags, kind and
 //!   source, for the Highlights view and exports.
+//! - `annotation.export` (R8, [`export`]): what a query finds as Markdown, HTML and text, cited
+//!   through the `cite.processor` seam (the source's title and page while it is off).
 //! - `annotation.reanchor` (F12): a source's PDF annotations found again by their quote in its
 //!   current PDF (`key_store::reanchor`, PDFium's text through the host's `pdf.text` seam).
 //!
@@ -19,6 +21,7 @@
 //!
 //! Turned off, its actions are refused; the readers keep reading and writing their annotations
 //! (the host's commands are the PDF reader's), and colours fall back to their last values.
+pub mod export;
 pub mod palette;
 
 use key_plugin::{Host, Instance, Service, Store, arg};
@@ -35,6 +38,7 @@ key_plugin::register! {
         // The host answers it (with the legacy library's annotations for a hash no source has).
         "annotation.highlight.list" => "library_annotations",
         "annotation.query" => "annotations_query",
+        "annotation.export" => "annotations_export",
         "annotation.palette.list" => "annotations_palette_list",
         "annotation.palette.set" => "annotations_palette_set",
         "annotation.palette.remove" => "annotations_palette_remove",
@@ -51,15 +55,23 @@ pub struct Annotations {
     store: Store,
     /// The host's `pdf.text` seam: PDFium's page text, for anchoring again.
     text: Option<Service>,
+    /// The `cite.processor` seam: citations in the workspace's style, for exports.
+    cite: Option<Service>,
 }
 
 impl Annotations {
     pub fn start(host: &Host) -> Result<Arc<dyn Instance>, String> {
-        Ok(Arc::new(Self::new(host.store.clone(), host.service("pdf.text"))))
+        Ok(Arc::new(Self::new(host.store.clone(), host.service("pdf.text")).with_cite(host.service("cite.processor"))))
     }
 
     pub fn new(store: Store, text: Option<Service>) -> Self {
-        Self { store, text }
+        Self { store, text, cite: None }
+    }
+
+    /// Cites exports through `cite` (the `cite.processor` seam).
+    pub fn with_cite(mut self, cite: Option<Service>) -> Self {
+        self.cite = cite;
+        self
     }
 
     /// The pages of a source's PDF, through `pdf.text`.
@@ -145,6 +157,14 @@ impl Annotations {
                 .map_err(|e| e.to_string())
                 .and_then(|query| self.store.query_annotations(&query))
                 .map(|page| json!(page)),
+            "annotations_export" => (|| {
+                let query: key_store::annotations::Query = serde_json::from_value(args.clone()).map_err(|e| e.to_string())?;
+                let workspace: String = arg::<Option<String>>(args, "workspaceId")?.unwrap_or_default();
+                let style: Option<String> = arg(args, "style")?;
+                let locale: Option<String> = arg(args, "locale")?;
+                let found = export::collect(&self.store, query)?;
+                Ok(json!(export::export(&found, self.cite.as_ref(), &workspace, style.as_deref(), locale.as_deref())))
+            })(),
             "annotations_palette_list" => answer(arg::<Option<bool>>(args, "includeDeleted").and_then(|all| palette.list(all.unwrap_or(false)))),
             "annotations_palette_set" => answer(arg(args, "entries").and_then(|entries| palette.set(entries))),
             "annotations_palette_remove" => answer(arg::<Vec<String>>(args, "ids").and_then(|ids| palette.remove(&ids))),
@@ -262,5 +282,27 @@ mod tests {
         assert_eq!(run("annotation.move", json!({"ids": ["r"], "toSource": b})).unwrap(), json!({"ids": ["r"], "approximate": 0, "notFound": []}));
         assert!(run("annotation.move", json!({"ids": ["t1"], "toSource": b, "copy": true})).unwrap_err().contains("PDF"));
         assert_eq!(store.annotations(&b).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn export_takes_the_chosen_annotations_and_names_their_source_without_citations() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        // No cite.processor here (Citations off): quotes name their source and page.
+        let plugins = key_plugin::Plugins::new(vec![plugin()], Host::new(store.clone()));
+        let run = |params: Json| {
+            let mut params = params;
+            params["workspaceId"] = json!("w1");
+            let prepared = plugins.prepare("annotation.export", params).unwrap().unwrap();
+            plugins.dispatch(prepared.command, &prepared.args).unwrap().unwrap()
+        };
+        let source = store.insert_source(serde_json::from_value(json!({"kind": "reference", "title": "Sleep and memory"})).unwrap()).unwrap().id;
+        let text = |id: &str, words: &str, page: i64| json!({"id": id, "color": "blue", "text": words, "anchor": {"kind": "pdf-text", "pages": [{"page": page, "bounds": []}]}});
+        store.apply_annotations(&source, &[text("t1", "Sleep helps memory.", 2), text("t2", "It also helps mood.", 4)], &[]).unwrap();
+        let chosen = run(json!({"ids": ["t2"]}));
+        assert_eq!((chosen["count"].as_u64(), chosen["cited"].as_bool()), (Some(1), Some(false)));
+        assert!(chosen["markdown"].as_str().unwrap().contains("> — Sleep and memory, p. 5"));
+        assert!(!chosen["markdown"].as_str().unwrap().contains("Sleep helps memory"));
+        assert_eq!(run(json!({}))["count"], 2);
     }
 }

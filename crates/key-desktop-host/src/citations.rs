@@ -30,6 +30,12 @@ pub fn link_items(packages: &OnceLock<Weak<key_plugin::Plugins>>, href: &str) ->
     ask(packages, "store_cite_link_items", &json!({ "url": href }))?.ok().filter(|v| v.is_array())
 }
 
+/// Citations and a bibliography in a style (`store_cite_render`'s `{ citations, bibliography }`),
+/// for the `cite.processor` seam; `None` while Citations is off.
+pub fn render(packages: &OnceLock<Weak<key_plugin::Plugins>>, args: &Json) -> Option<Result<Json, String>> {
+    ask(packages, "store_cite_render", args)
+}
+
 /// A CSL-JSON item read as a library record (`{ source, files }`), by key-biblio.
 pub fn read_csl(packages: &OnceLock<Weak<key_plugin::Plugins>>, item: &Json) -> Option<Json> {
     ask(packages, "store_biblio_read_csl", &json!({ "item": item }))?.ok()
