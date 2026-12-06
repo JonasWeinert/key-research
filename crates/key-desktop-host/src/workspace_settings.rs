@@ -79,12 +79,7 @@ fn migrated(store: &Store, app: &Json) -> Result<Own, String> {
 
 /// S4: where an import goes: the collection it names, else the workspace's default collection
 /// while that collection still exists, else none (the library only).
-pub fn import_collection(store: &Store, given: Option<String>) -> Option<String> {
-    given.or_else(|| {
-        let id = own(store).default_collection_id?;
-        store.collections().ok()?.iter().any(|c| c.id == id).then_some(id)
-    })
-}
+pub use super::import_collection::import_collection;
 
 /// The override for citations in this workspace, if it has one.
 pub fn citation_override(store: &Store) -> (Option<String>, Option<String>) {

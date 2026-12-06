@@ -9,6 +9,8 @@ mod media_fetch;
 pub(crate) mod lookups;
 #[path = "media_commands.rs"]
 pub(crate) mod media_commands;
+#[path = "import_collection.rs"]
+mod import_collection;
 #[path = "browser_preview.rs"]
 mod browser_preview;
 #[path = "library_store.rs"]
