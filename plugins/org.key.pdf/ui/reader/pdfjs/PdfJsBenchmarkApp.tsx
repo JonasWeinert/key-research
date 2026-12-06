@@ -37,11 +37,13 @@ import { EmptyState, IconButton, PanelShell } from '../ui/primitives';
 import { Glyph } from '../ui/Glyph';
 import { useReaderOverlay } from './reader-dismiss';
 import { PaletteEditor } from '../ui/PaletteEditor';
+import { OutlinePanel, type OutlineEntry } from './OutlinePanel';
 import { colorRgb, paletteEntry, paletteLabel, shortcutEntry, usePalette } from '../../../../org.key.annotations/ui/palette';
 import { markKindOf, storedMarkKind, useMarkKind, type MarkKind } from '../../../../org.key.annotations/ui/mark-kind';
 import {
   annotationId,
   boundsForRange,
+  DEFAULT_HIGHLIGHT_COLOR,
   closeNativeCompanion,
   hasNativeCompanionText,
   isTauri,
@@ -50,6 +52,8 @@ import {
   releaseNativeCompanionText,
   bookmarkPlace,
   newBookmark,
+  newInk,
+  newRegion,
   saveCanonicalAnnotations,
   splitAnnotations,
   textForRange,
@@ -59,11 +63,13 @@ import {
   type HighlightColor,
   type ReaderAnnotation,
   type ReaderBookmark,
+  type ReaderShape,
   type ReaderSearchMatch,
   type SelectionSnapshot,
   type TextRange,
 } from './reader-model';
 import { PdfJsTextOverlayManager } from './text-overlays';
+import { PdfShapeLayer, type DrawTool } from './shape-layer';
 import { RenderScheduler, renderUntilAborted } from './render-scheduler';
 import { reportUserBusy } from '../../../../../apps/key-office/apps/key/src/renderer/user-busy';
 import { fitPageZoom, fitWidthScale, placePageRows, readerHorizontalGeometry, readerPageWindow, spreadColumns, type ReaderSpread } from './reader-layout';
@@ -1941,6 +1947,9 @@ interface PdfJsBenchmarkAppProps {
   /** Where this document's highlights live when the host knows better than the reader (a
    *  library copy opened inside another view): load and save them there. */
   annotationStore?: { load(): Promise<ReaderAnnotation[]>; save(annotations: ReaderAnnotation[], deleted: string[]): Promise<void> } | null;
+  /** Where the person's own outline for this document lives (an edited one replaces the file's);
+   *  none, and the outline cannot be edited. */
+  outlineStore?: { load(): Promise<OutlineEntry[] | null>; save(entries: OutlineEntry[] | null): Promise<OutlineEntry[] | null> } | null;
   /** While set, the next finished selection goes straight here, with no menu (a field's "pick"). */
   pickSelection?: ((passage: ReaderPassage) => void) | null;
   /** Opens a cited work in the library when the host has it there (the citation card's action). */
@@ -2035,6 +2044,8 @@ export interface PdfReaderChromeState {
   referenceCount: number;
   /** Personal bookmarks (none where the reader has no library, as in a review). */
   bookmarks: Array<{ id: string; page: number; title?: string }>;
+  /** The drawing tool that is on (R14). */
+  drawTool: DrawTool | null;
 }
 
 export interface PdfReaderHandle {
@@ -2061,6 +2072,8 @@ export interface PdfReaderHandle {
   togglePanel(panel: PdfReaderPanel): void;
   /** Bookmarks the place in view, or takes off the bookmark on the page in view. */
   toggleBookmark(): void;
+  /** Turns the pen or the area tool on (the same tool again, or null, turns it off) (R14). */
+  setDrawTool(tool: DrawTool | null): void;
   closePanel(): void;
   /** Scrolls `page` into view with `top` (a fraction down it) at the top. */
   goTo(page: number, top?: number): void;
@@ -2100,6 +2113,7 @@ function PdfJsBenchmarkApp({
   markActions,
   mirrorMarks,
   annotationStore,
+  outlineStore,
   pickSelection,
   referenceInLibrary,
   libraryWorks,
@@ -2142,6 +2156,14 @@ function PdfJsBenchmarkApp({
   const [selection, setSelection] = useState<SelectionSnapshot | null>(null);
   const [activeAnnotation, setActiveAnnotation] = useState<ReaderAnnotation | null>(null);
   const [bookmarks, setBookmarks] = useState<ReaderBookmark[]>([]);
+  // Drawings (R14): areas and pen strokes, with the tool that is on and the drawing that is open.
+  const [shapes, setShapes] = useState<ReaderShape[]>([]);
+  const shapesRef = useRef(shapes);
+  shapesRef.current = shapes;
+  const shapeLayerRef = useRef<PdfShapeLayer | null>(null);
+  const [drawTool, setDrawToolState] = useState<DrawTool | null>(null);
+  const [drawColor, setDrawColor] = useState<HighlightColor | null>(null);
+  const [openShape, setOpenShape] = useState<{ id: string; rect: DOMRect } | null>(null);
   // A highlight that was clicked shows its info card; one just made keeps the small toolbar.
   const [annotationInfo, setAnnotationInfo] = useState(false);
   const [contextRect, setContextRect] = useState<DOMRect | null>(null);
@@ -2154,6 +2176,10 @@ function PdfJsBenchmarkApp({
   const selectedPassageRef = useRef<() => ReaderPassage | null>(() => null);
   const annotationStoreRef = useRef(annotationStore);
   annotationStoreRef.current = annotationStore;
+  const outlineStoreRef = useRef(outlineStore);
+  outlineStoreRef.current = outlineStore;
+  // The person's edited outline for this document (null: the file's own).
+  const [editedOutline, setEditedOutline] = useState<OutlineEntry[] | null>(null);
   const [commentDraft, setCommentDraft] = useState<CommentDraft | null>(null);
   const [commentEditorExpanded, setCommentEditorExpanded] = useState(false);
   const [commentAnchorRect, setCommentAnchorRect] = useState<DOMRect | null>(null);
@@ -2263,7 +2289,10 @@ function PdfJsBenchmarkApp({
   const cancelCitationHoverExit = useCallback(() => citationHoverBridgeRef.current?.cancel(), []);
   // Settings › Reading changes reach an open reader at once.
   useEffect(() => overlayRef.current?.setLinkMarks(linkMarks), [linkMarks]);
-  useEffect(() => overlayRef.current?.repaintColors(), [palette.version]);
+  useEffect(() => {
+    overlayRef.current?.repaintColors();
+    shapeLayerRef.current?.repaintColors();
+  }, [palette.version]);
   // The open highlight (its card or menu showing) has a handle at each end to resize it (R7).
   useEffect(() => overlayRef.current?.setResizable(!selection && activeAnnotation ? activeAnnotation.id : null), [activeAnnotation, selection]);
   useEffect(() => {
@@ -2299,6 +2328,8 @@ function PdfJsBenchmarkApp({
       }
       overlayRef.current?.destroy();
       overlayRef.current = null;
+      shapeLayerRef.current?.destroy();
+      shapeLayerRef.current = null;
       companionWatchRef.current?.();
       companionWatchRef.current = null;
       const controller = controllerRef.current;
@@ -2341,6 +2372,11 @@ function PdfJsBenchmarkApp({
     window.__PDFJS_BENCHMARK_RESULT__ = undefined;
     overlayRef.current?.destroy();
     overlayRef.current = null;
+    shapeLayerRef.current?.destroy();
+    shapeLayerRef.current = null;
+    setShapes([]);
+    setDrawToolState(null);
+    setOpenShape(null);
     companionWatchRef.current?.();
     companionWatchRef.current = null;
     if (controllerRef.current) await controllerRef.current.destroy();
@@ -2449,14 +2485,25 @@ function PdfJsBenchmarkApp({
           }
         },
       );
+      setEditedOutline(null);
+      void outlineStoreRef.current?.load().then(entries => {
+        if (generation === loadGenerationRef.current) setEditedOutline(entries);
+      }, () => {});
       const restored = annotationStoreRef.current ? await annotationStoreRef.current.load().catch(() => loadCanonicalAnnotations(companion.id)) : await loadCanonicalAnnotations(companion.id);
       if (generation !== loadGenerationRef.current) return;
-      const { marks: restoredMarks, bookmarks: restoredBookmarks } = splitAnnotations(restored);
+      const { marks: restoredMarks, bookmarks: restoredBookmarks, shapes: restoredShapes } = splitAnnotations(restored);
       setAnnotations(restoredMarks);
       annotationSnapshotRef.current = restoredMarks;
       deletedAnnotationsRef.current.clear();
       overlay.setAnnotations(restoredMarks);
       setBookmarks(annotationStoreRef.current ? [] : restoredBookmarks);
+      const shapeLayer = new PdfShapeLayer(controller.pageHosts());
+      shapeLayerRef.current = shapeLayer;
+      const drawn = annotationStoreRef.current ? [] : restoredShapes;
+      setShapes(drawn);
+      shapeLayer.setShapes(drawn);
+      shapeLayer.onCreate(made => drawnRef.current(made));
+      shapeLayer.onActivate((shape, rect) => setOpenShape({ id: shape.id, rect }));
       overlay.onAnnotationResize((annotation, range) => {
         const current = annotationSnapshotRef.current.find(a => a.id === annotation.id);
         if (!current) return;
@@ -2873,6 +2920,60 @@ function PdfJsBenchmarkApp({
   const removeBookmark = useCallback((id: string) => {
     saveBookmarks(bookmarksRef.current.filter(b => b.id !== id), [], [id]);
   }, [saveBookmarks]);
+
+  // Drawings (R14): saved as annotations of their own, beside the text marks.
+  const penColor = drawColor && palette.entries.some(e => e.id === drawColor) ? drawColor : (palette.entries[0]?.id ?? DEFAULT_HIGHLIGHT_COLOR);
+  const saveShapes = useCallback((next: ReaderShape[], changed: ReaderShape[], deleted: string[] = []) => {
+    const documentId = documentIdRef.current;
+    if (!documentId) return;
+    shapesRef.current = next;
+    setShapes(next);
+    shapeLayerRef.current?.setShapes(next);
+    void saveCanonicalAnnotations(documentId, changed as unknown as ReaderAnnotation[], deleted).catch(error => setStatus(`Drawing not saved: ${String(error)}`));
+  }, []);
+  const drawnRef = useRef<(drawn: import('./shape-layer').DrawnShape) => void>(() => {});
+  drawnRef.current = drawn => {
+    const documentId = documentIdRef.current;
+    if (!documentId) return;
+    const made = drawn.kind === 'region' ? newRegion(documentId, drawn.page, drawn.from, drawn.to, penColor) : newInk(documentId, drawn.page, drawn.strokes, penColor);
+    if (!made) return;
+    saveShapes([...shapesRef.current, made], [made]);
+    setStatus(drawn.kind === 'region' ? `Area marked on page ${drawn.page + 1}` : `Drawing added on page ${drawn.page + 1}`);
+  };
+  const setDrawTool = useCallback((tool: DrawTool | null) => {
+    if (annotationStoreRef.current || !documentIdRef.current) return;
+    setDrawToolState(current => (current === tool ? null : tool));
+  }, []);
+  useEffect(() => {
+    shapeLayerRef.current?.setTool(drawTool, penColor);
+    if (drawTool) setOpenShape(null);
+  }, [drawTool, penColor]);
+  // Esc puts the tool down.
+  useEffect(() => {
+    if (!drawTool) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setDrawToolState(null);
+      }
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [drawTool]);
+  const openShapeData = openShape ? shapes.find(s => s.id === openShape.id) ?? null : null;
+  useEffect(() => shapeLayerRef.current?.setActive(openShapeData?.id ?? null), [openShapeData?.id]);
+  const recolorShape = useCallback((id: string, color: HighlightColor) => {
+    const found = shapesRef.current.find(s => s.id === id);
+    setDrawColor(color);
+    if (!found || found.color === color) return;
+    const recolored: ReaderShape = { ...found, color, updatedAt: new Date().toISOString() };
+    saveShapes(shapesRef.current.map(s => (s.id === id ? recolored : s)), [recolored]);
+  }, [saveShapes]);
+  const removeShape = useCallback((id: string) => {
+    setOpenShape(null);
+    saveShapes(shapesRef.current.filter(s => s.id !== id), [], [id]);
+    setStatus('Drawing removed');
+  }, [saveShapes]);
 
   // The toolbar's highlight/underline/strikethrough: an open mark's own kind (changed in
   // place), else the kind the swatches make next.
@@ -3417,7 +3518,7 @@ function PdfJsBenchmarkApp({
     [annotations],
   );
 
-  const toc = analysis?.document.toc;
+  const toc = editedOutline ?? analysis?.document.toc;
   const activeSearchPage = searchMatches[activeSearchIndex]?.page;
   const rail = useMemo<PdfReaderRail | null>(() => {
     if (!ready || !renderRail) return null;
@@ -3568,6 +3669,7 @@ function PdfJsBenchmarkApp({
       togglePanel: panel =>
         setActivePanel(current => (current === panel ? null : panel)),
       toggleBookmark,
+      setDrawTool,
       closePanel: () => setActivePanel(null),
       goTo: (page, top = 0) =>
         controllerRef.current?.scrollToBounds(page, { left: 0, right: 0, top, bottom: top }),
@@ -3607,6 +3709,7 @@ function PdfJsBenchmarkApp({
       comments,
       openAnnotationEditor,
       searchMatches,
+      setDrawTool,
       setReaderZoom,
       updateAnnotations,
       zoom,
@@ -3640,13 +3743,16 @@ function PdfJsBenchmarkApp({
         accentRgb: colorRgb(comment.color),
       })),
       activeCommentId: activeAnnotation?.comment ? activeAnnotation.id : null,
-      outlineCount: analysis?.document.toc.length ?? 0,
+      outlineCount: toc?.length ?? 0,
       referenceCount: libraryReferences?.length || analysis?.references.length || 0,
       bookmarks: bookmarks.map(b => ({ id: b.id, page: b.anchor.page, ...(b.title ? { title: b.title } : {}) })),
+      drawTool,
     });
   }, [
+    drawTool,
     activePanel,
     bookmarks,
+    toc,
     activeAnnotation,
     activeSearchIndex,
     analysis,
@@ -3801,7 +3907,7 @@ function PdfJsBenchmarkApp({
           icon="outline"
           label="Document outline"
           selected={activePanel === 'outline'}
-          disabled={!ready || !analysis?.document.toc.length}
+          disabled={!ready || (!toc?.length && !outlineStore)}
           onClick={() => setActivePanel(panel => panel === 'outline' ? null : 'outline')}
         />
         <IconButton
@@ -3878,6 +3984,45 @@ function PdfJsBenchmarkApp({
           onDelete={removeActiveAnnotation}
         />
       )}
+      {drawTool && (
+        <div className="ksm pdfjs-draw-bar" role="toolbar" aria-label={drawTool === 'ink' ? 'Pen' : 'Mark an area'}>
+          <span className="pdfjs-draw-bar-label">
+            <Glyph name={drawTool === 'ink' ? 'draw' : 'area'} size={14} />
+            {drawTool === 'ink' ? 'Draw on the page' : 'Drag over an area'}
+          </span>
+          {palette.entries.map(entry => (
+            <button
+              key={entry.id}
+              type="button"
+              className={`ksm-swatch pdfjs-color-button color-${entry.id}`}
+              aria-label={`Draw in ${paletteLabel(entry)}`}
+              title={paletteLabel(entry)}
+              aria-pressed={penColor === entry.id}
+              style={{ ['--ksm-swatch' as string]: `rgb(${colorRgb(entry.id)})` }}
+              onClick={() => setDrawColor(entry.id)}
+            />
+          ))}
+          <button type="button" className="pdfjs-draw-bar-done" onClick={() => setDrawToolState(null)}>
+            Done
+          </button>
+        </div>
+      )}
+      <SelectionMenu
+        open={!!openShapeData && !drawTool}
+        anchor={openShape?.rect ?? null}
+        area={() => scrollRef.current?.getBoundingClientRect() ?? rootRef.current?.getBoundingClientRect()}
+        label={openShapeData?.kind === 'ink' ? 'Drawing actions' : 'Area actions'}
+        passage={() => null}
+        colors={openShapeData ? palette.entries.map(entry => ({
+          id: entry.id,
+          label: `Colour ${paletteLabel(entry)}`,
+          rgb: colorRgb(entry.id),
+          pressed: openShapeData.color === entry.id,
+          run: () => recolorShape(openShapeData.id, entry.id),
+        })) : []}
+        tools={openShapeData ? [{ id: 'delete', label: openShapeData.kind === 'ink' ? 'Remove drawing' : 'Remove area', title: 'Remove', icon: 'trash', danger: true, run: () => removeShape(openShapeData.id) }] : []}
+        onClose={() => setOpenShape(null)}
+      />
       <SelectionMenu
         open={!!context && !commentDraft && !(activeAnnotation && !selection && annotationInfo) && !(selection && pickSelection)}
         anchor={context ?? null}
@@ -4162,7 +4307,7 @@ function PdfJsBenchmarkApp({
                     <input
                       key={bookmark.title ?? ''}
                       aria-label={`Name of the bookmark on page ${bookmark.anchor.page + 1}`}
-                      placeholder={bookmarkPlace(bookmark, analysis?.document.toc)}
+                      placeholder={bookmarkPlace(bookmark, toc)}
                       defaultValue={bookmark.title ?? ''}
                       onBlur={event => renameBookmark(bookmark.id, event.target.value)}
                       onKeyDown={event => event.key === 'Enter' && event.currentTarget.blur()}
@@ -4180,42 +4325,28 @@ function PdfJsBenchmarkApp({
         </PanelShell>
       )}
       {activePanel === 'outline' && (
-        <PanelShell
-          title="Document outline"
-          detail={`${analysis?.document.toc.length ?? 0} sections`}
-          icon="outline"
+        <OutlinePanel
+          toc={toc ?? []}
+          edited={!!editedOutline}
+          onSave={
+            outlineStore
+              ? async entries => setEditedOutline(await outlineStore.save(entries))
+              : undefined
+          }
+          here={() => {
+            const state = controllerRef.current?.currentViewState();
+            return state ? { page: state.pageIndex, destinationY: state.pageOffsetFraction } : null;
+          }}
+          onGo={entry =>
+            controllerRef.current?.scrollToBounds(entry.page, {
+              left: 0,
+              right: 0,
+              top: entry.destinationY ?? 0,
+              bottom: entry.destinationY ?? 0,
+            })
+          }
           onClose={() => setActivePanel(null)}
-          className="pdfjs-reader-panel"
-        >
-          {analysis?.document.toc.length ? (
-            <nav className="pdfjs-outline-list" aria-label="Document outline">
-              {analysis.document.toc.map((entry, index) => (
-                <button
-                  type="button"
-                  key={`${entry.page}-${entry.title}-${index}`}
-                  style={{ '--outline-depth': entry.depth } as React.CSSProperties}
-                  onClick={() =>
-                    controllerRef.current?.scrollToBounds(entry.page, {
-                      left: 0,
-                      right: 0,
-                      top: entry.destinationY ?? 0,
-                      bottom: entry.destinationY ?? 0,
-                    })
-                  }
-                >
-                  <span>{entry.title}</span>
-                  <small>{entry.page + 1}</small>
-                </button>
-              ))}
-            </nav>
-          ) : (
-            <EmptyState
-              icon="outline"
-              title="No document outline"
-              detail="This PDF does not contain a table of contents."
-            />
-          )}
-        </PanelShell>
+        />
       )}
       {activePanel === 'references' && (
         <SidePanel

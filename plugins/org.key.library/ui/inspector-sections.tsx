@@ -31,7 +31,7 @@ function SourceExtras({ invoke, workspaceId, sourceId, sourceTitle }: { invoke: 
     const load = () => {
       if (notesOn) void libraryAction("note.list", { sourceId, workspaceId }).then((n) => current && setNotes(n)).catch(() => {});
       else setNotes([]);
-      void libraryAction("annotation.highlight.list", { workspaceId, hash: sourceId }).then((h) => current && setHighlights(h.filter((x) => (x as { kind?: string }).kind !== "bookmark"))).catch(() => {});
+      void libraryAction("annotation.highlight.list", { workspaceId, hash: sourceId }).then((h) => current && setHighlights(h.filter((x) => !["bookmark", "ink", "region"].includes((x as { kind?: string }).kind ?? "")))).catch(() => {});
     };
     load();
     const stop = bridge().on("annotations-changed", load);

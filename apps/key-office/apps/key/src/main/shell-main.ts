@@ -94,6 +94,7 @@ import { DEFAULT_MAX_BYTES, DEFAULT_TTL, TempPdfs, isPdfFile, type TempPdf } fro
 import { hostLabel, pdfTitle, safeFileName, systemUrl, webUrl } from "./browser/urls";
 import { FIND_PDF_BANNER_HEIGHT, webPageRect } from "../shared/browser-layout";
 import type { FindPdfAppServices, FindPdfBanner, FindPdfPagesService } from "../../../../../../plugins/org.key.pdf/main/api";
+import { ReaderFileWatch } from "../../../../../../plugins/org.key.pdf/main/reader-file-watch";
 import type { SearchMain } from "../../../../../../plugins/org.key.search/main/api";
 import type { WebAppServices, WebPages } from "../../../../../../plugins/org.key.web/main/api";
 import { pointAtPdf, showPdfPointer } from "./browser/pdf-pointer";
@@ -166,7 +167,7 @@ type OwnedView = {
   /** The banner over a Find PDF tab: what the publisher's page offers (plugins/org.key.pdf/main/find-pdf-pages.ts). */
   findPdf?: FindPdfBanner;
   /** Says once, when the reader opens, that this PDF was just added to (or found in) the library. */
-  libraryNotice?: "added" | "exists" | "replaced";
+  libraryNotice?: "added" | "exists" | "replaced" | "reloaded";
   /** A reader's details-and-notes panel: the source's page, docked beside it in the same tab. */
   panel?: { viewId: string; ratio: number; focused?: boolean; tab?: PanelTab };
   /** The panel's share when it was last open, so it comes back the same size. */
@@ -407,6 +408,7 @@ const views = new Map<string, OwnedView>();
 const readerCalls = new Map<number, Set<Promise<unknown>>>();
 const readerReleases = new Map<string, Promise<void>>();
 function disposePdf(record: OwnedView) {
+  readerFiles.forget(record.id);
   appPlugins.service<ReadingEventsSeam>("org.key.reading.events")?.forget(record.id);
   const view = record.view;
   if (!view) return;
@@ -1033,6 +1035,35 @@ async function followSharedFiles(workspaceId: string) {
     layout(w);
     tabsChanged(w);
   }
+}
+/** The files open library readers show, watched while they are open (R16). */
+const readerFiles = new ReaderFileWatch();
+/** R16: an open reader's file changed on disk. The source takes the new file (its new content
+ * hash), its highlights are anchored again in it (`annotation.reanchor`), and the reader opens
+ * it where it was, saying so. Bytes saved unchanged (a file touched) change nothing. */
+async function readerFileChanged(id: string) {
+  const v = views.get(id);
+  if (v?.kind !== "pdf" || v.temp || !v.workspaceId) return;
+  const workspaceId = v.workspaceId;
+  const old = v.source?.hash ?? v.id.split(":").at(-1) ?? "";
+  const refreshed = await registry
+    .invoke<{ changed: boolean; hash: string; sourceId: string }>("library_source_refresh", { hash: old }, workspaceId)
+    .catch(() => undefined);
+  if (!refreshed?.changed) return;
+  await actionCatalogue.run("annotation.reanchor", { workspaceId, sourceId: refreshed.sourceId }).catch(() => undefined);
+  const current = views.get(id);
+  const w = current && shellOfView(current.id);
+  const next = `pdf:${workspaceId}:${refreshed.hash}`;
+  if (!current || !w || (views.has(next) && shellOfView(next))) return;
+  const info: any = await registry.invoke("library_source_info", { hash: refreshed.hash }, workspaceId).catch(() => undefined);
+  if (!info || views.get(id) !== current) return;
+  const record: OwnedView = { id: next, kind: "pdf", title: info.title || current.title, workspaceId, source: info, viewState: current.viewState, libraryNotice: "reloaded", lastUsed: Date.now() };
+  views.set(next, record);
+  w.state = replaceWorkspaceView(w.state, current.id, next);
+  disposePdf(current);
+  views.delete(current.id);
+  layout(w);
+  tabsChanged(w);
 }
 /** Library-wide events reach every window: a live event on the bus (app plugins hear it when
  *  it names a workspace). */
@@ -4637,6 +4668,11 @@ async function start(services: KernelServices): Promise<unknown> {
     if (v.temp) void tempPdfs.touch(v.temp.hash);
     const notice = v.libraryNotice;
     v.libraryNotice = undefined;
+    // A library PDF's file is watched while it is open: a change on disk reloads it (R16).
+    if (!v.temp && v.workspaceId && typeof v.source?.path === "string") {
+      const id = v.id;
+      readerFiles.watch(id, v.source.path, () => void readerFileChanged(id));
+    }
     // A PDF from the web: whether the window's library has it already.
     const inLibrary = v.temp
       ? await registry

@@ -672,7 +672,28 @@ impl Library {
         let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
         // Where a reader last left it, so it opens there again (also after a restart).
         let view_state = self.store.view_state(&source.id).ok().flatten();
-        Some(json_output(json!({"hash": hash, "size": size, "title": source.title(), "viewState": view_state})))
+        Some(json_output(json!({"hash": hash, "size": size, "title": source.title(), "viewState": view_state, "path": path.to_string_lossy()})))
+    }
+
+    /// The file a reader shows changed on disk (R16): the source takes its new content hash and
+    /// size and is read again by the index; the reader then opens it by the new hash (and its
+    /// highlights are anchored again, `annotation.reanchor`). `changed: false` when the bytes
+    /// are the same (a file touched or saved unchanged).
+    pub fn refresh_file(&self, hash: &str) -> Option<Result<Output, String>> {
+        let (source, path) = self.reader_source(hash)?;
+        Some((|| {
+            let current = key_store::file_hash(&path)?;
+            if current == hash {
+                return json_output(json!({"changed": false, "hash": hash, "sourceId": source.id}));
+            }
+            let mut patch = Map::new();
+            patch.insert("fileHash".into(), Json::from(current.clone()));
+            patch.insert("fileSize".into(), Json::from(std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0)));
+            self.store.update_source(&source.id, &patch)?;
+            self.store.set_index_status(&source.id, "pending", None, 0, 0)?;
+            self.indexer.wake();
+            json_output(json!({"changed": true, "hash": current, "sourceId": source.id}))
+        })())
     }
 
     /// Keeps a reader's place in the source (`state` is the reader's view state).

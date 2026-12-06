@@ -18,6 +18,7 @@ import type { RecordItem } from "./WorkspaceContent";
 import type { Suggestion, TagIndex } from "../../../../../../plugins/org.key.library/ui/tag-analysis";
 import type { ApplyResult, ManagerPlan, PlannedChange, TagOperation } from "../../../../../../plugins/org.key.library/ui/tag-plan";
 import type { PropertyDefinition } from "./PropertySheets";
+import type { OutlineEntry } from "../../../../../../plugins/org.key.pdf/ui/reader/pdfjs/OutlinePanel";
 import type { Cell as FillCell, CellMark as FillCellMark, Estimate as FillEstimate, Item as FillItem, Marks as FillMarks, Passage as FillPassage, Recipe as FillRecipe, RunSummary as FillRunSummary } from "../../../../../../plugins/org.key.fill/ui/api";
 export interface LibraryFilter {
   field: string; value: string; op?: string | null; key?: string | null;
@@ -92,6 +93,8 @@ export interface LibraryActionContract {
   "library.document.setLabels": [{ hash: string; tags: string[]; collections: string[] }, null];
   "library.document.update": [{ hash: string; title: string; year: number | null; authors: string[] }, null];
   "library.property.setValue": [{ hash: string; name: string; value: unknown }, null];
+  "library.outline.get": [Id, OutlineEntry[] | null];
+  "library.outline.set": [{ id: string; entries: OutlineEntry[] | null }, OutlineEntry[] | null];
   // User databases (crates/key-actions/src/databases.rs).
   "database.create": [{ title: string }, DB["DatabaseRecord"]];
   "database.open": [DatabaseId, DB["DatabaseOpen"]];
