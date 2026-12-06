@@ -2924,6 +2924,22 @@
         "group": "databases",
         "order": 3,
         "when": "workspace.open"
+      },
+      {
+        "menu": "menubar/library",
+        "action": "database.templates",
+        "title": "Templates…",
+        "group": "databases",
+        "order": 4,
+        "when": "workspace.open"
+      },
+      {
+        "menu": "menubar/library",
+        "action": "database.add-template-rule",
+        "title": "When a Row Is Added…",
+        "group": "databases",
+        "order": 5,
+        "when": "workspace.open"
       }
     ],
     "quickActions": [
