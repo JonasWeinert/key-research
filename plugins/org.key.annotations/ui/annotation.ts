@@ -24,6 +24,12 @@ export interface PdfTextAnchor {
   kind?: "pdf-text";
   version?: 1;
   pages: Array<{ page: number; bounds?: AnnotationBounds[] }>;
+  /** The quote and the text around it, kept when Key anchors it again (`annotation.reanchor`). */
+  quote?: string;
+  prefix?: string;
+  suffix?: string;
+  /** Anchored again by the quote's start and end only: a word in between differs. */
+  approximate?: boolean;
 }
 /** A rectangle, as fractions of the page, image or frame (`page` on a PDF). */
 export interface RegionAnchor {

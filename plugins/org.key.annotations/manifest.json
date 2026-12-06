@@ -51,6 +51,129 @@
         }
       },
       {
+        "name": "annotation.query",
+        "title": "Find annotations",
+        "description": "Annotations across the workspace's sources matching every filter given: palette colours, words in the quote or comment, tags (on the annotation or linked to it), kinds and explicit source ids. sort is updated (newest first, the default) or source (by source title, then place in it); limit (default 200, at most 2000) and offset page through them. Each item has its source's id and title, its page and the annotation (model v2); total counts them all.",
+        "mutates": false,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string",
+              "pattern": "\\S",
+              "not": {
+                "const": "all"
+              },
+              "description": "The explicit workspace id; never the aggregate all scope"
+            },
+            "colors": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "text": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "tags": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "kinds": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "highlight",
+                  "underline",
+                  "strike",
+                  "ink",
+                  "region",
+                  "bookmark"
+                ]
+              }
+            },
+            "sources": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "sort": {
+              "enum": [
+                "updated",
+                "source",
+                null
+              ]
+            },
+            "limit": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1,
+              "maximum": 2000
+            },
+            "offset": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "sourceId": {
+                    "type": "string"
+                  },
+                  "sourceTitle": {
+                    "type": "string"
+                  },
+                  "page": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "annotation": {
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "sourceId",
+                  "sourceTitle",
+                  "annotation"
+                ]
+              }
+            },
+            "total": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "items",
+            "total"
+          ]
+        }
+      },
+      {
         "name": "annotation.palette.list",
         "title": "List the highlight palette",
         "description": "The workspace's annotation palette in its order: each entry's id, name, meaning, theme token or picked hex colour and shortcut. A new workspace starts with Key's entries. With includeDeleted, removed entries are listed too (annotations of a removed entry keep its last colour).",
@@ -467,6 +590,63 @@
             "changed"
           ]
         }
+      },
+      {
+        "name": "annotation.reanchor",
+        "title": "Anchor annotations again",
+        "description": "Find the quoted text of an explicit source's PDF annotations (all, or explicit ids) in its current PDF, by the quote and the text before and after it, and anchor them there again. Answers how many were anchored, how many only approximately, and the ids whose text is no longer in the PDF (left as they were).",
+        "mutates": true,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string",
+              "pattern": "\\S",
+              "not": {
+                "const": "all"
+              },
+              "description": "The explicit workspace id; never the aggregate all scope"
+            },
+            "sourceId": {
+              "type": "string"
+            },
+            "ids": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "workspaceId",
+            "sourceId"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "anchored": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "approximate": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "notFound": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "anchored",
+            "approximate",
+            "notFound"
+          ]
+        }
       }
     ]
   },
@@ -484,6 +664,10 @@
   },
   "scheduling": {
     "commands": [
+      {
+        "command": "annotations_query",
+        "class": "interactive"
+      },
       {
         "command": "annotations_palette_list",
         "class": "interactive"
@@ -521,6 +705,16 @@
       {
         "command": "annotations_recolor",
         "class": "interactive",
+        "notices": [
+          {
+            "channel": "annotations-changed",
+            "payload": {}
+          }
+        ]
+      },
+      {
+        "command": "annotations_reanchor",
+        "slow": true,
         "notices": [
           {
             "channel": "annotations-changed",

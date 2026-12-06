@@ -57,6 +57,7 @@ pub mod plugin_data;
 pub mod plugin_store;
 pub mod folder_import;
 pub mod annotations;
+pub mod reanchor;
 pub use rusqlite;
 pub use analysis::{CarriedAnalysis, CitationInput, DetectedSection, ReferenceInput, SourceAnalysis, SourceCitation, SourceReference};
 pub use filters::{Filter, Suggestion};

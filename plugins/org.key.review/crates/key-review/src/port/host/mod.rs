@@ -86,13 +86,15 @@ pub struct Library {
     identifiers: Option<Service>,
     runs: Option<Service>,
     records: Option<Service>,
+    /// `pdf.text`: PDFium's page text, to anchor highlights carried from another file again.
+    text: Option<Service>,
 }
 
 impl Library {
     /// Without seams (tests, offline tools): files, lookups, runs and records files are not
     /// available.
     pub fn none(store: key_store::Store) -> Self {
-        Library { store, indexer: Wake(None, "indexer"), hygiene: Wake(None, "hygiene"), openalex: OpenAlex(None), files: None, identifiers: None, runs: None, records: None }
+        Library { store, indexer: Wake(None, "indexer"), hygiene: Wake(None, "hygiene"), openalex: OpenAlex(None), files: None, identifiers: None, runs: None, records: None, text: None }
     }
     pub fn new(host: &Host) -> Self {
         let files = host.service("library.files");
@@ -105,7 +107,14 @@ impl Library {
             identifiers: host.service("web.identifiers"),
             runs: host.service("literature.runs"),
             records: host.service("bibtex.records"),
+            text: host.service("pdf.text"),
         }
+    }
+    /// A source's PDF as PDFium's page text, through `pdf.text`.
+    pub fn pdf_pages(&self, source: &key_store::Source) -> Option<Vec<key_store::reanchor::PageChars>> {
+        let path = source.file_path().filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf")))?;
+        let call = |method: &str, args: &Json| call(&self.text, "pdf.text", method, args);
+        key_store::reanchor::read_pdf(&call, &path.to_string_lossy()).ok()
     }
     /// A file imported into the library as a source (the import's answer).
     pub fn import_file(&self, path: &Path, expected_hash: Option<&str>, _root: &Path, collection: Option<&str>) -> Result<Json, String> {

@@ -271,6 +271,114 @@ impl Store {
     }
 }
 
+/// `annotation.query`: annotations across the workspace's sources, filtered.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Query {
+    /// Palette entry ids.
+    #[serde(default)]
+    pub colors: Vec<String>,
+    /// Words in the quote or the comment (all of them, in any order).
+    #[serde(default)]
+    pub text: Option<String>,
+    /// Tags on the annotation (its `tags`, or a link from it to the tag).
+    #[serde(default)]
+    pub tags: Vec<String>,
+    #[serde(default)]
+    pub kinds: Vec<String>,
+    /// Source ids.
+    #[serde(default)]
+    pub sources: Vec<String>,
+    /// `updated` (newest first, the default) or `source` (by source title, then place).
+    #[serde(default)]
+    pub sort: Option<String>,
+    #[serde(default)]
+    pub limit: Option<u32>,
+    #[serde(default)]
+    pub offset: Option<u32>,
+}
+
+/// One annotation found, with its source.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Found {
+    pub source_id: String,
+    pub source_title: String,
+    pub page: Option<i64>,
+    pub annotation: Json,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QueryPage {
+    pub items: Vec<Found>,
+    pub total: usize,
+}
+
+fn escape_like(text: &str) -> String {
+    text.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_")
+}
+
+impl Store {
+    /// Annotations matching every filter given (`annotation.query`); trashed sources' are left out.
+    pub fn query_annotations(&self, query: &Query) -> Result<QueryPage> {
+        let mut clauses = vec!["s.trashed_at IS NULL".to_string()];
+        let mut values: Vec<String> = Vec::new();
+        let mut list = |column: &str, items: &[String], clauses: &mut Vec<String>, values: &mut Vec<String>| {
+            if !items.is_empty() {
+                clauses.push(format!("{column} IN ({})", vec!["?"; items.len()].join(",")));
+                values.extend(items.iter().cloned());
+            }
+        };
+        list("a.color", &query.colors, &mut clauses, &mut values);
+        list("a.kind", &query.kinds, &mut clauses, &mut values);
+        list("a.source_id", &query.sources, &mut clauses, &mut values);
+        for word in query.text.as_deref().unwrap_or_default().split_whitespace().take(16) {
+            clauses.push("(coalesce(json_extract(a.payload, '$.text'), '') LIKE ? ESCAPE '\\' OR coalesce(json_extract(a.payload, '$.comment'), '') LIKE ? ESCAPE '\\')".into());
+            let pattern = format!("%{}%", escape_like(word));
+            values.push(pattern.clone());
+            values.push(pattern);
+        }
+        if !query.tags.is_empty() {
+            let marks = vec!["?"; query.tags.len()].join(",");
+            clauses.push(format!(
+                "(EXISTS (SELECT 1 FROM json_each(a.payload, '$.tags') t WHERE t.value IN ({marks}))
+                  OR EXISTS (SELECT 1 FROM links l WHERE l.from_kind = 'source' AND l.from_id = a.source_id AND l.from_anchor = 'highlight:' || a.id AND l.to_kind = 'tag' AND l.to_id IN ({marks})))"
+            ));
+            values.extend(query.tags.iter().cloned());
+            values.extend(query.tags.iter().cloned());
+        }
+        let filter = clauses.join(" AND ");
+        let db = self.db()?;
+        let total: i64 = db
+            .query_row(&format!("SELECT count(*) FROM annotations a JOIN sources s ON s.id = a.source_id WHERE json_valid(a.payload) AND {filter}"), params_from_iter(&values), |r| r.get(0))
+            .map_err(e)?;
+        let order = match query.sort.as_deref() {
+            Some("source") => "s.title COLLATE NOCASE, s.id, coalesce(json_extract(a.payload, '$.anchor.pages[0].page'), json_extract(a.payload, '$.range.start.page'), json_extract(a.payload, '$.anchor.start'), 0), coalesce(json_extract(a.payload, '$.range.start.index'), 0), a.id",
+            _ => "a.updated_at DESC, a.id",
+        };
+        let limit = query.limit.unwrap_or(200).clamp(1, 2000);
+        let offset = query.offset.unwrap_or(0);
+        let mut statement = db
+            .prepare(&format!(
+                "SELECT a.source_id, coalesce(s.title, ''), a.payload FROM annotations a JOIN sources s ON s.id = a.source_id
+                 WHERE json_valid(a.payload) AND {filter} ORDER BY {order} LIMIT {limit} OFFSET {offset}"
+            ))
+            .map_err(e)?;
+        let rows = statement
+            .query_map(params_from_iter(&values), |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?)))
+            .map_err(e)?;
+        let mut items = Vec::new();
+        for row in rows {
+            let (source_id, source_title, payload) = row.map_err(e)?;
+            let annotation = upgrade(serde_json::from_str(&payload).map_err(e)?);
+            let page = serde_json::from_value::<Annotation>(annotation.clone()).ok().and_then(|a| a.page());
+            items.push(Found { source_id, source_title, page, annotation });
+        }
+        Ok(QueryPage { items, total: total as usize })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -338,5 +446,41 @@ mod tests {
         let read = store.annotations(&source).unwrap();
         assert_eq!(read.iter().find(|a| a["id"] == "a").unwrap()["color"], "green");
         assert_eq!(store.annotation_sources(&["b".into()]).unwrap(), vec![source]);
+    }
+
+    #[test]
+    fn query_filters_by_colour_text_tags_kinds_and_sources() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let source = |title: &str| store.insert_source(serde_json::from_value(json!({"kind":"reference","title":title})).unwrap()).unwrap().id;
+        let (alpha, beta) = (source("Alpha"), source("Beta"));
+        store
+            .apply_annotations(&alpha, &[
+                json!({"id":"a1","text":"Sampling forty sites","comment":"method","color":"blue","tags":["method"],"range":{"start":{"page":3,"index":0}}}),
+                json!({"id":"a2","text":"A 50% rise","color":"orange","range":{"start":{"page":1,"index":0}}}),
+            ], &[])
+            .unwrap();
+        store.apply_annotations(&beta, &[json!({"id":"b1","text":"Forty is enough","color":"blue","anchor":{"kind":"region","x":0,"y":0,"width":1,"height":1}})], &[]).unwrap();
+        let ids = |q: Query| store.query_annotations(&q).unwrap().items.into_iter().map(|f| f.annotation["id"].as_str().unwrap().to_string()).collect::<Vec<_>>();
+        let sorted = |mut v: Vec<String>| {
+            v.sort();
+            v
+        };
+        assert_eq!(sorted(ids(Query { colors: vec!["blue".into()], ..Default::default() })), ["a1", "b1"]);
+        assert_eq!(sorted(ids(Query { text: Some("FORTY".into()), ..Default::default() })), ["a1", "b1"]);
+        assert_eq!(ids(Query { text: Some("forty method".into()), ..Default::default() }), ["a1"]);
+        assert_eq!(ids(Query { text: Some("50%".into()), ..Default::default() }), ["a2"]);
+        assert_eq!(ids(Query { kinds: vec!["region".into()], ..Default::default() }), ["b1"]);
+        assert_eq!(ids(Query { tags: vec!["method".into()], ..Default::default() }), ["a1"]);
+        assert_eq!(ids(Query { sources: vec![beta.clone()], ..Default::default() }), ["b1"]);
+        // By source, then place.
+        let page = store.query_annotations(&Query { sort: Some("source".into()), ..Default::default() }).unwrap();
+        assert_eq!(page.total, 3);
+        assert_eq!(page.items.iter().map(|f| (f.source_title.as_str(), f.annotation["id"].as_str().unwrap(), f.page)).collect::<Vec<_>>(), [("Alpha", "a2", Some(1)), ("Alpha", "a1", Some(3)), ("Beta", "b1", None)]);
+        let first = store.query_annotations(&Query { sort: Some("source".into()), limit: Some(1), offset: Some(1), ..Default::default() }).unwrap();
+        assert_eq!((first.total, first.items[0].annotation["id"].as_str()), (3, Some("a1")));
+        // A tag linked to the highlight counts too.
+        store.db().unwrap().execute("INSERT INTO links(owner_kind, owner_id, from_kind, from_id, from_anchor, to_kind, to_id, created_at) VALUES ('source', ?1, 'source', ?1, 'highlight:a2', 'tag', 'growth', 0)", [&alpha]).unwrap();
+        assert_eq!(ids(Query { tags: vec!["growth".into()], ..Default::default() }), ["a2"]);
     }
 }
