@@ -161,6 +161,56 @@ def pick(key, cited=()):
     return [i for i in (reply.get("items") or []) if isinstance(i, dict) and i.get("id")]
 
 
+def edit(key, initial, cited=()):
+    """Key's finder opened on a citation already in the document (`initial`, its works in order
+    with their options), to edit it. Answers the works in order, [] when the person removed the
+    citation, or None when they closed the finder."""
+    params = {"workspaceId": key.workspace_id, "mode": "edit", "initial": [_item(i) for i in initial]}
+    if cited:
+        params["cited"] = [{"id": i} for i in cited]
+    items = (key.run("office.citation.pick", params, PICK_TIMEOUT) or {}).get("items")
+    if items is None:
+        return None
+    return [i for i in items if isinstance(i, dict) and i.get("id")]
+
+
+def mark_works(name):
+    """The works a Zotero reference mark carries, in order: each citation item's CSL-JSON
+    (`itemData`) with the Zotero items it is (`uris`). [] for a mark that is not Zotero's."""
+    start, end = name.find("{"), name.rfind("}")
+    try:
+        data = json.loads(name[start:end + 1]) if 0 <= start < end else {}
+    except ValueError:
+        return []
+    works = []
+    for entry in data.get("citationItems") or []:
+        work = dict(entry.get("itemData") or {})
+        uris = entry.get("uris") or ([entry["uri"]] if entry.get("uri") else [])
+        if isinstance(uris, list) and uris:
+            work["uris"] = uris
+        works.append(work)
+    return works
+
+
+def cited_works(key, citation, mark=None):
+    """A citation's works as Key's finder takes them to edit it ([{id, locator?, …}]): Key's own
+    by their ids; another manager's (a Zotero reference mark, `mark` its name) matched with the
+    library (office.citation.match). A work the library lacks stops the edit, so none is dropped
+    from the citation unseen."""
+    items = [dict(i) for i in citation.get("items") or [] if isinstance(i, dict)]
+    if citation.get("format") == "key":
+        return [i for i in items if i.get("id")]
+    works = mark_works(mark or "")
+    if len(works) != len(items):
+        works = [{"id": i.get("id")} for i in items]
+    found = key.run("office.citation.match", {"workspaceId": key.workspace_id, "works": works}) or {}
+    matches = found.get("matches") or []
+    missing = [w.get("title") or "an untitled work" for w, m in zip(works, matches + [{}] * len(works)) if not (m or {}).get("id")]
+    if missing:
+        raise KeyCiteError("not_in_library", "This citation cites %s, which your Key library does not have. Add %s to Key, then edit the citation again." % (", ".join(missing), "it" if len(missing) == 1 else "them"))
+    return [dict(item, id=m["id"]) for item, m in zip(items, matches)]
+
+
 def _item(pick):
     item = {"id": pick["id"]}
     for k in ITEM_KEYS:

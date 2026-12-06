@@ -88,34 +88,88 @@ def _store_format(doc, fmt):
         props.addProperty(FORMAT_PROPERTY, 128, fmt)  # PropertyAttribute.REMOVEABLE
 
 
+def _paragraph_links(para):
+    """A paragraph's links in order ({href, text, between?}; `between` is the text since the link
+    before in the paragraph), and each link's text portions."""
+    links, ranges = [], []
+    between, link = None, None
+    portions = para.createEnumeration()
+    while portions.hasMoreElements():
+        portion = portions.nextElement()
+        href = portion.getPropertyValue("HyperLinkURL") if portion.getPropertySetInfo().hasPropertyByName("HyperLinkURL") else ""
+        text = portion.getString()
+        if href and link is not None and link["href"] == href:
+            link["text"] += text
+            ranges[-1].append(portion)
+        elif href:
+            link = {"href": href, "text": text}
+            if between is not None:
+                link["between"] = between
+            links.append(link)
+            ranges.append([portion])
+            between = ""
+        else:
+            link = None
+            if between is not None:
+                between += text
+    return links, ranges
+
+
 def _gather(doc):
-    """The document's links in order ({href, text, between?}; `between` is the text since the link
-    before in the paragraph) and its reference marks' names, for Key to read its citations."""
+    """The document's links in order ({href, text, between?}) and its reference marks' names, for
+    Key to read its citations."""
     links = []
     paragraphs = doc.getText().createEnumeration()
     while paragraphs.hasMoreElements():
         para = paragraphs.nextElement()
-        if not para.supportsService("com.sun.star.text.Paragraph"):
-            continue
-        between, link = None, None
-        portions = para.createEnumeration()
-        while portions.hasMoreElements():
-            portion = portions.nextElement()
-            href = portion.getPropertyValue("HyperLinkURL") if portion.getPropertySetInfo().hasPropertyByName("HyperLinkURL") else ""
-            text = portion.getString()
-            if href and link is not None and link["href"] == href:
-                link["text"] += text
-            elif href:
-                link = {"href": href, "text": text}
-                if between is not None:
-                    link["between"] = between
-                links.append(link)
-                between = ""
-            else:
-                link = None
-                if between is not None:
-                    between += text
+        if para.supportsService("com.sun.star.text.Paragraph"):
+            links.extend(_paragraph_links(para)[0])
     return links, list(doc.getReferenceMarks().getElementNames())
+
+
+def _inside(text, outer, inner):
+    """Whether the range `inner` (the cursor or selection) is in `outer`: a cursor at its edge is
+    beside it, a selection of exactly it is in it."""
+    starts, ends = text.compareRegionStarts(outer, inner), text.compareRegionEnds(outer, inner)
+    collapsed = text.compareRegionStarts(inner.getStart(), inner.getEnd()) == 0
+    return (starts == 1 or (starts == 0 and not collapsed)) and (ends == -1 or (ends == 0 and not collapsed))
+
+
+def _citation_at(doc, key):
+    """The citation the cursor is in: Zotero's or EndNote's reference mark, or Key's links (one
+    per work). Answers {citation, range, mark?, name?} or None."""
+    view = doc.getCurrentController().getViewCursor()
+    marks = doc.getReferenceMarks()
+    for name in marks.getElementNames():
+        mark = marks.getByName(name)
+        anchor = mark.getAnchor()
+        try:
+            if not _inside(anchor.getText(), anchor, view):
+                continue
+        except Exception:  # a mark in another text (a table cell, a note) than the cursor
+            continue
+        cited = (core.read(key, [], [name]).get("citations") or [None])[0]
+        if cited and cited.get("items"):
+            return {"citation": cited, "range": anchor, "mark": mark, "name": name}
+    text = view.getText()
+    para = text.createTextCursorByRange(view.getStart())
+    para.gotoStartOfParagraph(False)
+    para.gotoEndOfParagraph(True)
+    paragraphs = para.createEnumeration()
+    if not paragraphs.hasMoreElements():
+        return None
+    links, ranges = _paragraph_links(paragraphs.nextElement())
+    keyed = [i for i, l in enumerate(links) if l["href"].startswith(("key://source/", "https://"))]
+    under = next((n for n, i in enumerate(keyed) if any(_inside(text, p, view) for p in ranges[i])), None)
+    if under is None:
+        return None
+    found = core.read(key, [links[i] for i in keyed], [])
+    for cited in found.get("citations") or []:
+        if cited.get("format") == "key" and under in (cited.get("links") or []) and cited.get("items"):
+            span = text.createTextCursorByRange(ranges[keyed[cited["links"][0]]][0].getStart())
+            span.gotoRange(ranges[keyed[cited["links"][-1]]][-1].getEnd(), True)
+            return {"citation": cited, "range": span}
+    return None
 
 
 def _document_format(doc, key):
@@ -131,9 +185,14 @@ def _units(text):
     return len(text.encode("utf-16-le")) // 2
 
 
-def _insert(doc, cited):
-    """The citation at the selection: Key's links, one per work, or Zotero's reference mark."""
+def _insert(doc, cited, over=None):
+    """The citation at the selection (or over the citation `over` was): Key's links, one per work,
+    or Zotero's reference mark."""
     view = doc.getCurrentController().getViewCursor()
+    if over is not None:
+        _clear(doc, over)
+        view.gotoRange(over["range"].getStart(), False)
+        view.gotoRange(over["range"].getEnd(), True)
     text = view.getText()
     cursor = text.createTextCursorByRange(view)
     if cited["format"] == "key":
@@ -154,6 +213,20 @@ def _insert(doc, cited):
     mark.setName(cited["mark"])
     text.insertTextContent(cursor, mark, True)
     view.gotoRange(cursor.getEnd(), False)
+
+
+def _clear(doc, over):
+    """Takes a citation's reference mark off its text (the text stays, to be written over)."""
+    if over.get("mark") is not None:
+        range_ = over["range"].getText().createTextCursorByRange(over["range"])
+        over["range"].getText().removeTextContent(over["mark"])
+        over["range"] = range_
+
+
+def _remove(doc, over):
+    """Takes the citation out: its mark and its text."""
+    _clear(doc, over)
+    over["range"].setString("")
 
 
 def _choose_format(current):
@@ -196,7 +269,8 @@ def _refused(e):
 
 def insert_citation(*_args):
     """Key › Insert Citation…: Key's citation finder opens in Key, over LibreOffice; the works
-    picked there are cited at the selection, in the document's format."""
+    picked there are cited at the selection, in the document's format. In a citation, the finder
+    edits it."""
     doc = _writer()
     if not doc:
         return
@@ -206,14 +280,26 @@ def insert_citation(*_args):
             _message("Connect Key Cite to Key first: Key › Connect to Key…", ERRORBOX)
             return
         fmt = _document_format(doc, key)
-        picks = core.pick(key)
-        if not picks:
-            return
+        # The cursor in a citation (Key's, or another manager's the library has): the finder
+        # opens on it, and its answer replaces it, or Remove citation takes it out.
+        at = _citation_at(doc, key)
+        if at is not None:
+            initial = core.cited_works(key, at["citation"], at.get("name"))
+            picks = core.edit(key, initial)
+            if picks is None:
+                return
+            if not picks:
+                _remove(doc, at)
+                return
+        else:
+            picks = core.pick(key)
+            if not picks:
+                return
         cited = core.cite(key, picks, fmt=fmt)
     except core.KeyCiteError as e:
         _refused(e)
         return
-    _insert(doc, cited)
+    _insert(doc, cited, at)
 
 
 def citation_format(*_args):

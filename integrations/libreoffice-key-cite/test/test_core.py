@@ -92,6 +92,32 @@ class CoreTest(unittest.TestCase):
         closed = Stub({"/v1/actions/office.citation.pick": lambda b: {"ok": True, "result": {"items": None}}})
         self.assertEqual(core.pick(core.Client("http://127.0.0.1:47616", "key_t", "w1", post=closed)), [])
 
+    def test_edits_a_citation_in_keys_finder_and_matches_another_managers_works(self):
+        mark = 'ZOTERO_ITEM CSL_CITATION {"citationItems":[{"uris":["http://zotero.org/users/1/items/ABCD1234"],"itemData":{"title":"Zot","DOI":"10.1/z"},"locator":"12"},{"uri":"http://zotero.org/users/1/items/EFGH5678","itemData":{"title":"Gone"}}]} RNDx'
+        self.assertEqual(core.mark_works(mark), [{"title": "Zot", "DOI": "10.1/z", "uris": ["http://zotero.org/users/1/items/ABCD1234"]}, {"title": "Gone", "uris": ["http://zotero.org/users/1/items/EFGH5678"]}])
+        self.assertEqual(core.mark_works("ADDIN EN.CITE x"), [])
+        matches = [{"id": "z1", "certain": True}, {"id": None, "certain": False}]
+        answer = {"items": [{"id": "z1", "locator": "12"}]}
+        stub = Stub({
+            "/v1/actions/office.citation.match": lambda b: {"ok": True, "result": {"matches": matches}},
+            "/v1/actions/office.citation.pick": lambda b: {"ok": True, "result": answer},
+        })
+        key = core.Client("http://127.0.0.1:47616", "key_t", "w1", post=stub)
+        zotero = {"format": "zotero", "items": [{"id": "http://zotero.org/users/1/items/ABCD1234", "locator": "12"}, {"id": "http://zotero.org/users/1/items/EFGH5678"}]}
+        with self.assertRaises(core.KeyCiteError) as gone:
+            core.cited_works(key, zotero, mark)
+        self.assertIn("Gone", str(gone.exception))
+        self.assertEqual(stub.calls[-1]["body"]["works"], core.mark_works(mark))
+        matches[1] = {"id": "g1", "certain": False}
+        self.assertEqual(core.cited_works(key, zotero, mark), [{"id": "z1", "locator": "12"}, {"id": "g1"}])
+        self.assertEqual(core.cited_works(key, {"format": "key", "items": [{"id": "s1", "prefix": "see"}]}), [{"id": "s1", "prefix": "see"}])
+        self.assertEqual(core.edit(key, [{"id": "z1", "locator": "12", "label": "page"}]), [{"id": "z1", "locator": "12"}])
+        self.assertEqual(stub.calls[-1]["body"], {"workspaceId": "w1", "mode": "edit", "initial": [{"id": "z1", "locator": "12"}]})
+        answer["items"] = []
+        self.assertEqual(core.edit(key, [{"id": "z1"}]), [])
+        answer["items"] = None
+        self.assertIsNone(core.edit(key, [{"id": "z1"}]))
+
     def test_cites_in_keys_format_and_reads_the_documents_format(self):
         pieces = [{"text": "(Doe, ", "href": "key://source/s1?g=g1&n=0", "works": [0]}, {"text": "Roe)", "href": "key://source/s2?g=g1&n=1", "works": [1]}]
         stub = Stub({
