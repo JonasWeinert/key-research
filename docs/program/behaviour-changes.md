@@ -18,6 +18,39 @@ Format:
 
 The heading starts with the branch name, then the date of the merge.
 
+## roadmap/integration (2026-12-06)
+
+- Shortcuts: Send To moved from ⇧⌘S to ⌥⌘S. Look Up Selection is ⇧⌘E; Read Aloud is ⌥⌘R.
+- The menu bar is rebuilt: Library, Source, Annotate, Cite and Tools menus come from their
+  plugins, and Insert, Format and Table follow the editor in front. Window › Tab Groups lists the
+  window's groups.
+- Tabs: new tabs open next to the active one (a setting picks the end instead). Links can open in
+  the same tab, and every tab has back and forward. Tabs can be grouped, bookmarked and saved as
+  sets.
+- Key can stay in the menu bar (Settings › General; off by default).
+- The sidebar and the bottom bar can be reordered, items hidden, and quick actions pinned.
+- Search can cover all workspaces; a hit from another workspace opens in its window.
+- PDF reader: settings to turn off citation hover cards and link marks; the default zoom fits the
+  page height; zoom and position are remembered after a restart; a two-page view; your own
+  highlight colours; underline and strikethrough; bookmarks; resizable highlights; an editable
+  outline; pen and area annotations; Read Aloud; a dictionary Look Up; text recognition for
+  scanned PDFs; and an export of the PDF with the annotations written into it. An open PDF
+  reloads when its file changes, and highlights move with the text.
+- Comments in the readers, media, and Word and PowerPoint use the notes editor (⌘↩ saves).
+- New: EPUB books, KOReader highlight import and a "Send to device" folder, a Highlights view
+  that filters and exports with citations, Ideas (promote a highlight to an idea), reading lists
+  and a reading-progress column, a Discovery Map of a citation network, automations (auto-add
+  rules are now automations), and history views with roll back.
+- Library: new item types, field order per type, an original title, books split into chapters,
+  metadata rules and journal abbreviations, a nested folder imported as collections, and a
+  default collection for imports.
+- Databases: column roles and unique keys, several tables in one database, a Tasks view across
+  databases, shared types, and templates that add linked rows to each new row.
+- Media: transcription can go to a plugin you pick. A plugin you install from a file is checked
+  every time it loads and stays off if it has changed; its install sheet says it isn't signed.
+- Screen readers: reading mode is a reading view, highlights are keyboard buttons, and changes
+  are announced.
+
 ## wave/wp7-review-specimens (2026-12-05)
 
 - Review screening: a decision key pressed while the next record is still loading is ignored.
