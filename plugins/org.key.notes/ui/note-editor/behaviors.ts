@@ -4,7 +4,7 @@ import type { Node as PMNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { citationAt } from "./citations";
-import { citationClicked, citationPointerOut, citationPointerOver, closeCitationCard } from "./citation-card";
+import { citationClicked, citationPointerOut, citationPointerOver, closeCitationCard, openCitedWork } from "./citation-card";
 import { getRuntime } from "./runtime";
 import { peekSource, sourceLine, subscribeSources } from "./sourceCache";
 import { itemFromHref } from "./types";
@@ -132,6 +132,9 @@ export const SourceLinks = Extension.create({
                   return true;
                 }
               }
+              // V8: ⌘-click on a citation opens its work at the cited place; one of several
+              // works shows the card, which lists each.
+              if (item?.kind === "source" && (event.metaKey || event.ctrlKey) && openCitedWork(editor, view, anchor as HTMLElement)) return true;
               if (item) {
                 getRuntime(editor)?.openItem(item);
                 return true;

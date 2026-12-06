@@ -308,6 +308,11 @@ export class EditorController {
       if (this.inputs.get(el) === send) this.inputs.delete(el);
     };
   }
+  /** Whether one of its views has the keyboard (the menu bar's commands act on that editor). */
+  hasFocus(): boolean {
+    const active = typeof document !== "undefined" ? document.activeElement : null;
+    return !!active && [...this.inputs.keys()].some((el) => el === active || el.contains(active));
+  }
   /** Sends `op` through the queue of the view whose input element is `el` (Key's Vim layer, in
    *  order with the keys typed there); false when no view takes input there. */
   sendInput<R>(el: Element, op: Op<R>): boolean {

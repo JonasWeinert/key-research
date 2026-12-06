@@ -110,7 +110,7 @@ export interface CitationProvider {
   /** Citation languages to choose from (CSL locales); without it the style's default is used. */
   locales?(): Promise<{ code: string; name: string }[]>;
   /** Opens a cited source in Key (click on a citation). */
-  open(item: CiteItemRef): void;
+  open(item: CiteItemRef, placement?: "tab" | "split"): void;
   /** Reference checks (retracted, missing details, preprint with a published version). */
   check?(ids: string[]): Promise<{ id: string; severity: "info" | "warning" | "error"; message: string }[]>;
   /** Imports works embedded in foreign citations into the library; returns their Key ids by index. */

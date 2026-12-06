@@ -21,6 +21,7 @@ mod export;
 mod file_export;
 mod hygiene;
 mod inbox;
+mod open_at;
 mod properties;
 mod source_move;
 
@@ -32,7 +33,7 @@ key_plugin::register! {
         "store_create", "store_update", "store_trash", "store_delete", "store_bulk_tag",
         "store_tag_index", "store_tag_apply", "store_tag_apply_many", "store_tag_restore", "store_retag",
         "store_collections", "store_collection_create", "store_collection_update", "store_collection_reorder", "store_collection_delete",
-        "store_membership", "store_highlight_uses",
+        "store_membership", "store_highlight_uses", "store_source_open_at",
         // The Inbox (inbox.rs), with the item commands' old `feeds_*` names.
         "inbox_save", "inbox_state", "inbox_selection_overview", "inbox_add", "inbox_add_undo", "inbox_works",
         "inbox_items", "inbox_set", "inbox_added", "inbox_mark_read", "inbox_counts", "inbox_purge",
@@ -61,6 +62,7 @@ key_plugin::register! {
     start: Library::start,
     actions: {
         "library.source.get" => "store_source",
+        "library.source.openAt" => "store_source_open_at",
         "library.summary.get" => "store_summary",
         "library.itemType.list" => "store_item_types",
         "library.itemType.fields.set" => "store_item_type_fields",
@@ -265,6 +267,19 @@ impl Library {
             "store_selection_overview" => out(store.selection_overview(&arg::<Vec<String>>(args, "ids")?)?),
             // A source merged into another answers as the one it became.
             "store_source" => out(store.source(&store.resolve_source_id(&arg::<String>(args, "id")?)?)?),
+            // V8: where a citation's locator is in the source's file (open_at.rs).
+            "store_source_open_at" => {
+                let id = store.resolve_source_id(&arg::<String>(args, "sourceId")?)?;
+                let source = store.source(&id)?.ok_or("This source isn’t in the library")?;
+                let locator = arg::<Option<Json>>(args, "locator")?.unwrap_or(Json::Null);
+                let label = locator.get("label").and_then(Json::as_str).unwrap_or("page");
+                let value = locator.get("value").and_then(Json::as_str).unwrap_or("");
+                if value.trim().is_empty() {
+                    return out(open_at::Target { found: true, page: Some(0), ..Default::default() });
+                }
+                let facts = open_at::facts(store, &id, source.file_path().as_deref(), label)?;
+                out(open_at::resolve(&facts, label, value))
+            }
             // "Already in library": which of these works the library has, and how it knows.
             "store_match_identifiers" => out(store.match_identifiers(&arg::<Option<Vec<MatchQuery>>>(args, "works")?.unwrap_or_default())?),
             "store_create" => {

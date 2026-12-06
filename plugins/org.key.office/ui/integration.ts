@@ -9,6 +9,7 @@ import type { StyleList } from "../../org.key.citations/ui/api";
 import { citationsCopy, citationsFinder, CITATIONS_OFF, requireCitations } from "../../../apps/key-office/apps/key/src/renderer/contributions/citations";
 import { describeItem, openItemAt, toast } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
 import { readCite } from "../../../apps/key-office/apps/key/src/renderer/cite-clipboard";
+import { openCitedSource } from "../../../apps/key-office/apps/key/src/renderer/note-sources";
 import { bridge, shortCreators, type Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 import { onLibraryChanged } from "../../../apps/key-office/apps/key/src/renderer/library-nav";
 import { addWorks, importEmbedded, isDocumentWork, matchWorks } from "./works";
@@ -217,7 +218,12 @@ export function citationProvider(context: Pick<IntegrationContext, "invoke" | "w
     styles: async () => (await cached.list()).styles.map((s) => ({ id: s.id, title: s.title, class: s.class })),
     defaultStyle: () => cached.current?.style ?? "",
     locales: async () => (await cached.list()).locales,
-    open: (item) => (isDocumentWork(item.id) ? toast("This work is only in the document: add it to your library from the Citations pane") : sources.onOpenSource(item.id, pageOf(item), undefined, undefined, (globalThis.window?.event as MouseEvent | undefined)?.altKey ? "tab" : "split")),
+    // V8: at the cited place (its page, chapter, figure …), found by library.source.openAt.
+    open: (item, placement) => {
+      if (isDocumentWork(item.id)) return toast("This work is only in the document: add it to your library from the Citations pane");
+      const where = placement ?? ((globalThis.window?.event as MouseEvent | undefined)?.altKey ? "tab" : "split");
+      void openCitedSource(workspaceId, item.id, item, (page) => sources.onOpenSource(item.id, page, undefined, undefined, where), where);
+    },
     // The notes' reference checker, over these works (retracted, missing details, preprints).
     check: async (ids) => {
       ids = ids.filter((id) => !isDocumentWork(id));

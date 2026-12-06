@@ -12,7 +12,7 @@ import { bridge, shortCreators, type Invoke, type Source, type SourcePage } from
 import type { ItemLink, NoteCheckIssue, NoteCiteRequest, NoteCiteResult, NoteMediaHost, SourceRef } from "../../../../../../plugins/org.key.notes/ui/note-editor";
 import type { Found } from "../../../../../../plugins/org.key.search/ui/api";
 import { searchFind } from "./contributions/search";
-import { noteHeadings, splitHeadingQuery } from "./heading-anchors";
+import { headingSlug, noteHeadings, splitHeadingQuery } from "./heading-anchors";
 
 type OpenSource = (source: unknown, hit?: unknown) => Promise<unknown>;
 
@@ -194,4 +194,35 @@ export async function placementFrom(placement?: "tab" | "split"): Promise<Record
   if (placement !== "split") return {};
   const { shellContext } = await import("./item-actions");
   return { placement, fromViewId: shellContext().viewId };
+}
+
+/** V8: a citation's locator as a place in the cited work's file. A plain page needs no lookup;
+ *  anything else (a printed page label, a chapter, a figure …) asks `library.source.openAt`. */
+export async function citedPlace(workspaceId: string | undefined, sourceId: string, cited: { locator?: string; label?: string }) {
+  const value = cited.locator?.trim();
+  if (!value) return {};
+  try {
+    if (!workspaceId) throw new Error("No workspace");
+    return await libraryAction("library.source.openAt", { workspaceId, sourceId, locator: { label: cited.label || "page", value } });
+  } catch {
+    // An older host or a source gone: the page the locator starts with, as before.
+    const page = !cited.label || cited.label === "page" ? Number(/^\s*(\d+)/.exec(value)?.[1]) - 1 : NaN;
+    return page >= 0 ? { found: true, page } : {};
+  }
+}
+
+/** Opens a cited work at the place its citation names (`open` opens it at a page); a heading in
+ *  a work without pages opens there, and what couldn't be found is said. */
+export async function openCitedSource(
+  workspaceId: string | undefined,
+  sourceId: string,
+  cited: { locator?: string; label?: string },
+  open: (page?: number) => void,
+  placement?: "tab" | "split",
+) {
+  const target: { found?: boolean; page?: number; heading?: string; note?: string } = await citedPlace(workspaceId, sourceId, cited);
+  const actions = await import("./item-actions");
+  if (target.note) actions.toast(target.note);
+  if (target.page === undefined && target.heading) return actions.openItemAt({ kind: "source", id: sourceId, anchor: `heading:${headingSlug(target.heading)}` }, placement ?? "tab", undefined, workspaceId);
+  open(target.found || target.page ? target.page : undefined);
 }

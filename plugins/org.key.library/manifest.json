@@ -750,6 +750,74 @@
         }
       },
       {
+        "name": "library.source.openAt",
+        "title": "Find a cited place",
+        "description": "Where a citation's locator (page, chapter, section, part, figure, table, paragraph) is in a source's file: a page through the PDF's page labels, a chapter or section through the outline or the headings found, a figure or table through its caption, a paragraph through the analysed paragraphs. What isn't found gives the start of the file and a note.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "sourceId": {
+              "type": "string"
+            },
+            "locator": {
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "value"
+              ],
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "sourceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "properties": {
+            "found": {
+              "type": "boolean"
+            },
+            "page": {
+              "type": "integer"
+            },
+            "top": {
+              "type": "number"
+            },
+            "heading": {
+              "type": "string"
+            },
+            "note": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "found"
+          ],
+          "type": "object"
+        }
+      },
+      {
         "name": "library.summary.get",
         "title": "Library summary",
         "description": "Read the existing source and note counts for one workspace.",
