@@ -8,6 +8,7 @@ import { Icon, type IconName } from "../../../../apps/key-office/apps/key/src/re
 import { SiteIcon } from "../../../../apps/key-office/apps/key/src/renderer/source-icon";
 import { Highlight } from "../search-highlight";
 import { FoundHit, type ItemGroup } from "../search-results";
+import { foreignWorkspace } from "../search-scope";
 import type { Command } from "../../../../apps/key-office/apps/key/src/renderer/Palette";
 import type { WebAdd, WebHit, WebSearchSeam, WebSearchState } from "../../../org.key.web/ui/api";
 import type { CitedWork } from "../../../org.key.citations/ui/api";
@@ -127,6 +128,8 @@ export interface RowContext {
   editing?: boolean;
   /** Cite mode: the place the query names ("p. 4"), for the work picked next. */
   locator?: Locator;
+  /** S8: the picker's own workspace; hits from others show theirs. */
+  workspaceId?: string;
 }
 
 export interface RowHandlers {
@@ -177,7 +180,9 @@ export function RowView({ row, index, selected, ctx, on }: { row: Row; index: nu
 
   if (row.type === "item") {
     const kind = row.group.item.anchor?.startsWith("highlight:") ? "highlight" : row.group.item.kind;
-    const citable = kind === "source" || kind === "highlight";
+    const elsewhere = ctx.workspaceId ? foreignWorkspace(row.group.item, ctx.workspaceId) : undefined;
+    // A citation copies from this workspace's library, so another workspace's hit has none here.
+    const citable = (kind === "source" || kind === "highlight") && !elsewhere;
     return (
       <div data-row={index} tabIndex={-1} className="kx-spot-row kx-spot-row--item" data-narrow={ctx.narrow || undefined}>
         <FoundHit
@@ -187,6 +192,7 @@ export function RowView({ row, index, selected, ctx, on }: { row: Row; index: nu
           onActive={on.onActive}
           compact
           pattern={ctx.pattern}
+          workspace={elsewhere}
           onPick={(_, e) => pick(e)}
           actions={
             <span className="kx-picker-row-actions">

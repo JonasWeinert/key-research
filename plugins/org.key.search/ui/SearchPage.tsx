@@ -23,6 +23,7 @@ import type { LiteratureEntry } from "../../org.key.literature/ui/api";
 import "../../../apps/key-office/apps/key/src/renderer/reference-library.css";
 import "../../../apps/key-office/apps/key/src/renderer/search-page.css";
 import { Explain } from "../../../apps/key-office/apps/key/src/renderer/explain";
+import { ScopeToggle, SCOPE_LABEL, foreignWorkspace, leftOut, openElsewhere, useAnnounceResults, useSearchScope, useSeveralWorkspaces } from "./search-scope";
 
 /** All · Sources · Notes …, each with its count; a click shows only that kind (⌘-click adds it).
  *  `only` limits the chips to some kinds (the note's library panel). */
@@ -88,7 +89,11 @@ function SearchPageBody({ invoke, workspaceId, active, viewId, webUi }: SearchPa
   useEffect(() => onPendingFind(workspaceId, setState), [workspaceId]);
   // Database search (org.key.literature), while it is on.
   const literature = useSeam<LiteratureEntry>("org.key.literature.entry");
-  const result = useFind(invoke, workspaceId, state, 40);
+  // S8: this workspace (as always) or all of them, as this window last chose.
+  const [scopeChosen, setScope] = useSearchScope();
+  const several = useSeveralWorkspaces();
+  const scope = several ? scopeChosen : "workspace";
+  const result = useFind(invoke, workspaceId, state, 40, scope === "all");
   // The Web pill: web results alone, or (⌘-click) beside the workspace's. Off: no network.
   const [chosen, setWebState] = useState<WebMode>(() => readWebMode(workspaceId));
   useEffect(() => setWebState(readWebMode(workspaceId)), [workspaceId]);
@@ -189,7 +194,8 @@ function SearchPageBody({ invoke, workspaceId, active, viewId, webUi }: SearchPa
     list.current?.querySelector(`[data-index="${current}"]`)?.scrollIntoView({ block: "nearest" });
   }, [current]);
   // V7: the highlighted result is the selection, so ⇧⌘C, ⇧⌘A and the inspector act on it.
-  const currentItem = active && current >= 0 && current < visible.length ? visible[current].item : undefined;
+  // A hit from another workspace is not selected here: what acts on a selection acts in this one.
+  const currentItem = active && current >= 0 && current < visible.length && !foreignWorkspace(visible[current].item, workspaceId) ? visible[current].item : undefined;
   const currentHref = currentItem ? itemHref(currentItem) : "";
   useEffect(() => {
     if (currentItem) selectItems([currentItem]);
@@ -197,9 +203,14 @@ function SearchPageBody({ invoke, workspaceId, active, viewId, webUi }: SearchPa
   }, [currentHref]);
   // Results open beside the search, which stays where it is. A passage of a PDF opens the
   // reader there with the result bar to step through every passage found.
-  const passages = all.filter((f) => f.passageId && f.documentHash && f.sourceKind === "pdf");
+  const passages = all.filter((f) => f.passageId && f.documentHash && f.sourceKind === "pdf" && !foreignWorkspace(f, workspaceId));
+  const searching = !!(state.text.trim() || state.filters.length || state.kinds.length);
+  useAnnounceResults(scope, searching, result.found.pending, visible.length, new Set(visible.map((g) => g.item.workspaceId ?? workspaceId)).size);
+  const missed = scope === "all" ? leftOut(result.workspaces) : undefined;
   const openMatch = (entry: Found | undefined, newTab = false) => {
     if (!entry) return;
+    // A hit from another workspace opens in that workspace's window.
+    if (openElsewhere(entry, workspaceId)) return;
     if (!newTab && entry.passageId && entry.documentHash && entry.sourceKind === "pdf") {
       const page = entry.anchor?.startsWith("page:") ? Number(entry.anchor.slice(5)) : 0;
       void shellUi.searchPreview({
@@ -274,6 +285,16 @@ function SearchPageBody({ invoke, workspaceId, active, viewId, webUi }: SearchPa
               <webUi.WebPill pressed={web !== "off"} onClick={(e) => setWeb(e.metaKey || e.shiftKey ? (web === "off" ? "with" : "off") : web === "only" ? "off" : "only")} />
             </OverflowItem>
           )}
+          {several && (
+            <OverflowItem
+              id="scope"
+              priority={1}
+              label="Search in"
+              menu={(["workspace", "all"] as const).map((id) => ({ id: `scope-${id}`, label: SCOPE_LABEL[id], checked: scope === id, onSelect: () => setScope(id), section: "Search in" }))}
+            >
+              <ScopeToggle scope={scope} onScope={setScope} />
+            </OverflowItem>
+          )}
           {literature && (
             <OverflowItem id="databases" priority={3} label="Search literature databases">
               <literature.DatabasesPill onClick={() => literature.openDatabaseSearch(workspaceId, state.text)} />
@@ -325,7 +346,7 @@ function SearchPageBody({ invoke, workspaceId, active, viewId, webUi }: SearchPa
         }}
       >
         {web === "only" ? null : !sections.length && !result.found.pending ? (
-          <p className="kx-found-empty">{state.text.trim() || state.filters.length || state.kinds.length ? "Nothing matches" : "Nothing in this workspace yet"}</p>
+          <p className="kx-found-empty">{searching ? (scope === "all" ? "Nothing matches in any workspace" : "Nothing matches") : scope === "all" ? "Nothing in any workspace yet" : "Nothing in this workspace yet"}</p>
         ) : (
           grouped.map((section) => (
             <section key={section.id} className="kx-found-group" data-group={section.id}>
@@ -341,6 +362,7 @@ function SearchPageBody({ invoke, workspaceId, active, viewId, webUi }: SearchPa
                     onActive={setCurrent}
                     titleHint="Open beside the search (⌘-click: in a new tab)"
                     pattern={pattern}
+                    workspace={foreignWorkspace(group.item, workspaceId)}
                     onPick={(entry, e) => openMatch(entry, e.metaKey)}
                   />
                 );
@@ -348,6 +370,7 @@ function SearchPageBody({ invoke, workspaceId, active, viewId, webUi }: SearchPa
             </section>
           ))
         )}
+        {missed && web !== "only" && <p className="kx-found-left-out">{missed}</p>}
         {webUi && adder && web !== "off" && (
           <webUi.WebResults
             web={webSearch}

@@ -140,7 +140,7 @@ import {
   type WorkspaceTab,
   type WorkspaceTabsState,
 } from "../shared/tab-model";
-import { SAVED_HISTORY, tabHistory, tabRefKey, type TabHistoryEntry, type TabRef } from "../shared/tab-ref";
+import { SAVED_HISTORY, isTabRef, tabHistory, tabRefKey, type TabHistoryEntry, type TabRef } from "../shared/tab-ref";
 import { couldNot } from "../shared/plain-error";
 import { userBusyBroadcaster } from "./user-busy";
 
@@ -2880,7 +2880,7 @@ function lastWindow(workspaceId: string): SavedWindow {
 }
 /** Opens a workspace from the workspaces window (or a link): brings its window forward, or
  * opens one, then runs what was asked for there (the Zotero sheet, adding files …). */
-async function openFromLauncher(workspaceId: string, options: { newWindow?: boolean; command?: string; files?: string[] }) {
+async function openFromLauncher(workspaceId: string, options: { newWindow?: boolean; command?: string; files?: string[]; open?: (w: ShellWindow) => Promise<void> }) {
   if (!knownWorkspaces.some((k) => k.id === workspaceId)) await refreshWorkspaces();
   if (!knownWorkspaces.some((k) => k.id === workspaceId)) throw Error("This workspace is no longer available");
   let w = liveShells().find((s) => s.workspaceId === workspaceId);
@@ -2911,6 +2911,7 @@ async function openFromLauncher(workspaceId: string, options: { newWindow?: bool
       await openContent(target, { section: "sources", workspaceId });
       layout(target);
     } else if (options.command) emitTo(target, "command", options.command);
+    if (options.open) await options.open(target);
   };
   const run = () => void then().catch((e) => emitTo(target, "operation-error", String(e)));
   if (target.window.webContents.isLoading() || !target.window.webContents.getURL()) target.window.webContents.once("did-finish-load", () => setTimeout(run, 1200));
@@ -3296,6 +3297,36 @@ async function restoredView(saved: SavedView): Promise<OwnedView | undefined> {
   } catch {
     return undefined;
   }
+}
+/** The workspace a tab recipe belongs to; none for the browser's pages and Home. */
+function refWorkspace(ref: TabRef): string | undefined {
+  return ref.type === "content" || ref.type === "pdf" || ref.type === "view" || ref.type === "office" ? ref.workspaceId : undefined;
+}
+/** S8 (`ui.tab.openRef`): a tab recipe opened in its workspace's window, as a search hit from
+ *  another workspace opens: that window comes forward, or one opens for the workspace (its
+ *  saved tabs restored first); content already open anywhere is focused where it is. A recipe of
+ *  `from`'s own workspace, or of none, opens in `from`. */
+async function openRef(from: ShellWindow, ref: unknown): Promise<void> {
+  if (!isTabRef(ref)) throw Error("Key can't open this tab recipe");
+  const show = async (w: ShellWindow) => {
+    const key = tabRefKey(ref);
+    const open = [...views.values()].find((v) => shellOfView(v.id) && savedView(v.id) && tabRefKey(savedView(v.id)!) === key);
+    if (open) {
+      focus(open.id);
+      const owner = shellOfView(open.id);
+      if (owner) focusShown(owner);
+      return;
+    }
+    const record = await restoredView(ref);
+    if (!record) throw Error("It is no longer there");
+    add(record, w);
+    layout(w);
+    focusShown(w);
+  };
+  const workspaceId = refWorkspace(ref);
+  if (!workspaceId || workspaceId === from.workspaceId) return show(from);
+  if (registry.isHidden(workspaceId)) throw Error("Workspace is not registered");
+  await openFromLauncher(workspaceId, { open: show });
 }
 /** A saved tab's view, with its reader's panel when it had one open. */
 async function restoredTab(saved: SavedTab): Promise<WorkspaceTab | undefined> {
@@ -5172,6 +5203,9 @@ async function start(services: KernelServices): Promise<unknown> {
       case "open-record-file":
         await openRecordFile(w, p.workspaceId, p.recordId);
         break;
+      case "open-ref":
+        await openRef(w, p.ref);
+        return snapshot(w);
       case "link-folder": {
         const [folder] = await nativeServices().open(w.window, { folders: "only" });
         if (folder) {

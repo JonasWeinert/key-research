@@ -1,6 +1,7 @@
 /** UI-only contracts. Store/document logic and their schemas remain in Rust. */
 import { ActionRunError, type ActionReply, type ActionSpec } from "./actions";
 import type { OsOpenDialog, OsSaveDialog } from "./actions-os";
+import type { TabRef } from "./tab-ref";
 export type { OsOpenDialog, OsSaveDialog } from "./actions-os";
 
 /** A file named by its library item: `{workspaceId, itemId, file?}` (plugins.md §2.11). */
@@ -37,6 +38,7 @@ export interface UiActionParams {
   "ui.context": { windowId?: number };
   "ui.menubar.get": Record<string, never>;
   "ui.tab.open": { windowId: number; workspaceId?: string; target: UiTabTarget; groupId?: string; placement?: UiPlacement };
+  "ui.tab.openRef": { windowId: number; ref: TabRef };
   "ui.tab.activate": { windowId: number; tabId: string };
   "ui.tab.close": { windowId: number; tabId: string };
   "ui.tab.move": { windowId: number; tabId: string; groupId: string; index?: number };
@@ -194,6 +196,7 @@ const specs: { [K in UiActionName]: { title: string; description: string; params
     object({ section: literal("record"), recordId: id }),
     object({ section: literal("view"), view: id, key: id, title: text }, ["section", "view"]),
   ] }, groupId: id, placement }, ["windowId", "target"]), result: tabOpened, target: "main" },
+  "ui.tab.openRef": { title: "Open a tab recipe in its workspace", description: "Opens a TabRef (a tab's reopen recipe: a note, source, PDF, page, canvas, entity or plugin view) in the window that shows its workspace, bringing that window forward, or in a new window for the workspace when none shows it. A recipe of the named window's own workspace, or of none, opens in the named window. Content already open is focused where it is. Returns the named window.", params: object({ windowId, ref: any }), result: windowState, target: "main" },
   "ui.tab.activate": { title: "Activate a tab", description: "Activates a tab belonging to the named window. Never falls back to the focused tab.", params: object({ windowId, tabId: id }), result: windowState, target: "main" },
   "ui.tab.close": { title: "Close a tab", description: "Closes the named window's tab through its existing save/unsaved-change checks. Returns whether the user allowed it to close.", params: object({ windowId, tabId: id }), result: object({ closed: { enum: [true, false] } }), target: "main" },
   "ui.tab.move": { title: "Move a tab", description: "Moves the named tab to an explicit group in the same window, activating it there. An optional index reorders it among pinned or unpinned peers through the existing tab model.", params: object({ windowId, tabId: id, groupId: id, index: { type: "integer", minimum: 0, maximum: Number.MAX_SAFE_INTEGER } }, ["windowId", "tabId", "groupId"]), result: windowState, target: "main" },

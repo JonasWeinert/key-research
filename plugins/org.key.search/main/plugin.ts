@@ -4,6 +4,8 @@
 // the commands. Turned off, the seam goes: nothing is read again, the reader shows no analysis and
 // Re-run says Search is off (the host refuses the commands as well).
 import type { MainPlugin, MainPluginContext } from "../../../apps/key-office/apps/key/src/main/app-plugins";
+import { unwrapActionReply, type ActionReply } from "../../../apps/key-office/apps/key/src/shared/actions";
+import { findAll, type WorkspaceFind } from "../../../apps/key-office/apps/key/src/main/workspaces";
 import { SEARCH_MAIN_SEAM, type SearchMain } from "./api";
 
 const plugin: MainPlugin = {
@@ -16,6 +18,25 @@ const plugin: MainPlugin = {
       reanalyze: async (workspaceId, id) => void (await context.invoke(workspaceId, "store_reanalyze", { id })),
     };
     context.provide(SEARCH_MAIN_SEAM, main);
+    // S8: Search all workspaces. Each workspace runs its own `library.find` (decided by the
+    // kernel as main's call); main/workspaces.ts fans out, waits a bounded time and merges.
+    context.actions({
+      "library.find.all": async (params, options) => {
+        const { first, ...args } = params as Record<string, unknown> & { first?: string | null };
+        const supersede = options?.supersede;
+        return findAll(
+          await context.workspaces(),
+          async (workspaceId) =>
+            unwrapActionReply(
+              (await context.catalogue.reply("library.find", { ...args, workspaceId }, {
+                ...(supersede ? { supersede: `${supersede}:${workspaceId}` } : {}),
+                ...(options?.priority ? { priority: options.priority } : {}),
+              })) as ActionReply<WorkspaceFind>,
+            ),
+          { first, limit: typeof args.limit === "number" ? args.limit : undefined },
+        );
+      },
+    });
     return { async stop() {} };
   },
 };

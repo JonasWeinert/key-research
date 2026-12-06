@@ -254,6 +254,8 @@ export interface LibraryActionContract {
   "library.inbox.markRead": [InboxQuery, number];
   "library.inbox.counts": [{ since?: number | null }, InboxCounts];
   "library.find": [{ text?: string | null; kinds?: string[] | null; titlesOnly?: boolean | null; limit?: number | null; filters?: object[] | null; item?: object | null; show?: string[] | null; counted?: boolean | null; phase?: string | null }, HostFind];
+  /** S8: library.find in every workspace (main's fan-out); no workspaceId. */
+  "library.find.all": [{ text?: string | null; kinds?: string[] | null; titlesOnly?: boolean | null; limit?: number | null; filters?: object[] | null; show?: string[] | null; counted?: boolean | null; phase?: string | null; first?: string | null }, HostFind & { workspaces: { workspaceId: string; workspaceName: string; ok: boolean; timedOut?: boolean; error?: string; all: number }[] }];
   "library.scholarly.lookup": [{ resource: string }, import("@key-reader/engines/types").ScholarlyMetadata];
 }
 /** A work's place: in the Inbox (its item), in the library (its source) or neither. */

@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { bridge, type Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 import type { SidebarTarget } from "../../../apps/key-office/apps/key/src/renderer/sidebar-intent";
 import { storeFilters, type SearchFilter } from "./search-suggest";
-import { EMPTY_FOUND, findOnHost, type Found, type Found3, type HostFind } from "./unified-search";
+import { EMPTY_FOUND, findAllOnHost, findOnHost, type FindWorkspaces, type Found, type Found3, type HostFind } from "./unified-search";
 
 export type FindKind = "source" | "note" | "record" | "canvas" | "highlight";
 export const FIND_KINDS: FindKind[] = ["source", "note", "record", "canvas", "highlight"];
@@ -29,6 +29,8 @@ export const isItemFilter = (filter: SearchFilter) => filter.field === "item";
 
 export interface FindResult {
   found: Found3;
+  /** S8: searching all workspaces, the ones asked and how each went. */
+  workspaces?: FindWorkspaces;
   /** Per kind, before the kind chips narrow the results. */
   counts: Record<FindKind, number>;
   all: number;
@@ -49,14 +51,17 @@ function findArgs(state: FindState, limit: number) {
   };
 }
 
-const asResult = (found: HostFind): FindResult => ({
+const asResult = (found: HostFind & { workspaces?: FindWorkspaces }): FindResult => ({
   found: { titles: found.titles, text: found.text, meaning: found.meaning, semantic: found.semantic, pending: found.pending },
   counts: { ...noCounts(), ...found.counts },
   all: found.all,
+  ...(found.workspaces ? { workspaces: found.workspaces } : {}),
 });
 
-/** Searches as the state changes: titles at once, the text after (newest search wins). */
-export function useFind(invoke: Invoke | undefined, workspaceId: string | undefined, state: FindState, limit = 10): FindResult {
+/** Searches as the state changes: titles at once, the text after (newest search wins). `all`
+ *  searches every workspace (S8), this one's results leading; a search inside one item ("only
+ *  this note") stays in this workspace, where the item is. */
+export function useFind(invoke: Invoke | undefined, workspaceId: string | undefined, state: FindState, limit = 10, all = false): FindResult {
   const [result, setResult] = useState<FindResult>(EMPTY_RESULT);
   const request = useRef(0);
   const supersede = useRef(`find:${Math.random().toString(36).slice(2)}`);
@@ -66,18 +71,21 @@ export function useFind(invoke: Invoke | undefined, workspaceId: string | undefi
     const id = ++request.current;
     const current = () => id === request.current;
     const args = findArgs(state, limit);
+    const { item, ...across } = args;
+    const find = (phase: { phase?: string }, key: string) =>
+      all && !item ? findAllOnHost(workspaceId, { ...across, ...phase }, `${supersede.current}:all:${key}`) : findOnHost(workspaceId, { ...args, ...phase }, `${supersede.current}:${key}`);
     const timer = setTimeout(async () => {
       // A newer keystroke's search replaces this one on the host (each phase by its own key).
-      const first = await findOnHost(workspaceId, { ...args, phase: "titles" }, `${supersede.current}:titles`).catch(() => undefined);
+      const first = await find({ phase: "titles" }, "titles").catch(() => undefined);
       if (!current()) return;
       if (first) setResult(asResult(first));
       if (!first?.pending) return;
-      const all = await findOnHost(workspaceId, args, `${supersede.current}:full`).catch(() => undefined);
-      if (current() && all) setResult(asResult(all));
+      const full = await find({}, "full").catch(() => undefined);
+      if (current() && full) setResult(asResult(full));
     }, args.text ? 50 : 0);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [invoke, workspaceId, searchKey, limit]);
+  }, [invoke, workspaceId, searchKey, limit, all]);
   return result;
 }
 

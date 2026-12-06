@@ -4,7 +4,7 @@
 // by meaning. The host finds, ranks and merges (key-store find.rs, `store_find`); title
 // matches come back at once, the full-text search follows in a second call.
 import { useEffect, useRef, useState } from "react";
-import type { Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import { bridge, type Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 import { libraryAction, type LibraryActionContract } from "../../../apps/key-office/apps/key/src/renderer/actions-library";
 import type { DraggedItem, ItemKind } from "../../../apps/key-office/apps/key/src/renderer/item-link";
 // Loading search provides every search field (search-field.tsx) with its suggestions.
@@ -35,6 +35,9 @@ export interface Found extends DraggedItem {
   documentHash?: string;
   /** The whole passage the snippet is cut from, for quoting it. */
   passageText?: string;
+  /** S8: the workspace it was found in, when the search looked in all of them. */
+  workspaceId?: string;
+  workspaceName?: string;
 }
 
 export interface Found3 {
@@ -66,6 +69,14 @@ export interface HostFind extends Found3 {
 /** One call of the host's search; `phase: "titles"` answers before the full-text search. */
 export function findOnHost(workspaceId: string, args: LibraryActionContract["library.find"][0], supersede?: string): Promise<HostFind> {
   return libraryAction("library.find", { workspaceId, ...args }, supersede ? { supersede } : undefined);
+}
+
+/** S8: who answered a search across all workspaces, and who was left out. */
+export type FindWorkspaces = LibraryActionContract["library.find.all"][1]["workspaces"];
+
+/** One search in every workspace (`library.find.all`, main's fan-out); `first` leads. */
+export function findAllOnHost(first: string, args: Omit<LibraryActionContract["library.find"][0], "item">, supersede?: string): Promise<HostFind & { workspaces: FindWorkspaces }> {
+  return bridge().action("library.find.all", { ...args, first } as Record<string, unknown>, supersede ? { supersede } : undefined);
 }
 
 const optionArgs = (query: string, options: SearchOptions) => ({ text: query, kinds: options.kinds ?? null, titlesOnly: !!options.titlesOnly, limit: options.limit ?? null, filters: options.filters ?? [] });
