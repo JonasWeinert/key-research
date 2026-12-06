@@ -12,8 +12,8 @@ import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffec
 import { createPortal } from "react-dom";
 import type { PdfReaderHandle } from "@key-reader/pdfjs/PdfJsBenchmarkApp";
 import type { HighlightColor } from "@key-reader/pdfjs/reader-model";
-import { colorRgb, paletteEntries, paletteId, paletteLabel, usePalette } from "../../org.key.annotations/ui/palette";
-import { markKindOf, useMarkKind, type MarkKind } from "../../org.key.annotations/ui/mark-kind";
+import { colorRgb, paletteEntries, paletteId, paletteLabel, usePalette } from "../../../apps/key-office/apps/key/src/renderer/annotations/palette";
+import { markKindOf, useMarkKind, type MarkKind } from "../../../apps/key-office/apps/key/src/renderer/annotations/mark-kind";
 
 /** The CSS highlight a palette colour paints with in reading mode. */
 export const readingHighlightName = (color: string, kind: MarkKind = "highlight") =>

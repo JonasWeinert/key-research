@@ -5,7 +5,7 @@ The core lane's queue from `docs/program/roadmap-2026-12.md` §2.7, ticked in ea
 - [x] L8 — import a nested folder as collections (`mirrorFolders` on `library.import.files` and `library.projectFolders.scan`)
 - [x] F2+F3 — annotation model v2 and the workspace palette (`org.key.annotations`)
   - Rust: `key_store::annotations` (typed v2, checked on write, v1 upgraded as read, `kind`/`color` columns, migration 027), plugin `org.key.annotations` (`annotation.highlight.list` moved here, `annotation.palette.list/set/remove/reorder`, `annotation.recolor`), `--annotation-<name>` tokens.
-  - TS: one `Annotation` type (`plugins/org.key.annotations/ui/annotation.ts`); `ReaderAnnotation`, `MediaAnnotation`, `WebAnnotation` and `Highlight` are narrowings of it.
+  - TS: one `Annotation` type (`apps/key-office/apps/key/src/renderer/annotations/annotation.ts`); `ReaderAnnotation`, `MediaAnnotation`, `WebAnnotation` and `Highlight` are narrowings of it.
   - Left to the UI lanes: removing the colour lists (`reader-model.ts`, `WebPageReader.tsx`, `HighlightInfo.tsx`, `content-colors.ts`, `HighlightsPage.tsx`'s names and localStorage labels → palette `name`/`meaning`) and drawing from `--annotation-color` instead of `.color-*` (`text-overlays.ts`): reader R4, app (HighlightsPage) with R8 (UI).
 - [x] F12 — Rust re-anchoring by quote (`key_store::reanchor` over `pdf.text` page text; `annotation.reanchor`; review's `carry_highlights` carries highlights made on another file, anchored again)
 - [x] R8 (Rust) — `annotation.query {colors, text, tags, kinds, sources, sort, limit, offset}` (tags from the annotation's `tags` or a link to the tag). For app R8 (UI): export through `cite.processor` and the HighlightsPage swap are the UI half

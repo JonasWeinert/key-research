@@ -1,4 +1,4 @@
-import { annotationPage, type Annotation } from "../../org.key.annotations/ui/annotation";
+import { annotationPage, type Annotation } from "../../../apps/key-office/apps/key/src/renderer/annotations/annotation";
 import { CollectionPicker } from "./collection-picker";
 import { Popover } from "../../../apps/key-office/apps/key/src/renderer/shell-kit";
 import { shellUi } from "../../../apps/key-office/apps/key/src/renderer/actions-shell";

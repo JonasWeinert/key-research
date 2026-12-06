@@ -3,9 +3,9 @@
 // Shared by the PDF reader and the shell's saved web page reader.
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { Icon } from '../ui/Icon';
-import { colorRgb, paletteEntry } from '../../../../org.key.annotations/ui/palette';
+import { colorRgb, paletteEntry } from '../../../../../apps/key-office/apps/key/src/renderer/annotations/palette';
 import { MarkKindToggle } from '../ui/SelectionMenu';
-import type { MarkKind } from '../../../../org.key.annotations/ui/mark-kind';
+import type { MarkKind } from '../../../../../apps/key-office/apps/key/src/renderer/annotations/mark-kind';
 import './highlight-info.css';
 
 export interface HighlightUsage {

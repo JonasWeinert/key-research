@@ -9,8 +9,8 @@ import type {
   PaperPreprocessingResult,
   SemanticDocument,
 } from '../engines/types';
-import type { Annotation, InkAnchor, PdfTextAnchor, RegionAnchor } from '../../../../org.key.annotations/ui/annotation';
-import { DEFAULT_COLOR, DEFAULT_PALETTE, paletteId } from '../../../../org.key.annotations/ui/palette';
+import type { Annotation, InkAnchor, PdfTextAnchor, RegionAnchor } from '../../../../../apps/key-office/apps/key/src/renderer/annotations/annotation';
+import { DEFAULT_COLOR, DEFAULT_PALETTE, paletteId } from '../../../../../apps/key-office/apps/key/src/renderer/annotations/palette';
 
 /** A palette entry's id (org.key.annotations' palette, R4): Key's five or the person's own. */
 export type HighlightColor = string;

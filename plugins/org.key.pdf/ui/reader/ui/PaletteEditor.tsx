@@ -2,8 +2,8 @@
 // name, meaning and shortcut, in order; add any colour, remove one (its highlights keep their
 // colour), move one up or down. Shown in Settings › Reading and from the readers' swatch menu.
 import { useState, type CSSProperties } from 'react';
-import type { PaletteEntry } from '../../../../org.key.annotations/ui/annotation';
-import { changePalette, colorRgb, usePalette } from '../../../../org.key.annotations/ui/palette';
+import type { PaletteEntry } from '../../../../../apps/key-office/apps/key/src/renderer/annotations/annotation';
+import { changePalette, colorRgb, usePalette } from '../../../../../apps/key-office/apps/key/src/renderer/annotations/palette';
 import { Glyph } from './Glyph';
 import './palette-editor.css';
 

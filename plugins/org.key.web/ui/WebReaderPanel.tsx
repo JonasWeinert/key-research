@@ -8,7 +8,7 @@ import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { bridge, type Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 import { AnalysisStatus } from "./deps";
 import type { WebAnnotation } from "./WebPageReader";
-import { colorRgb } from "../../org.key.annotations/ui/palette";
+import { colorRgb } from "../../../apps/key-office/apps/key/src/renderer/annotations/palette";
 import { AnnotationText } from "./deps";
 import { focusWebPage, toggleWebPanel, webPageEvent, webPanelStatusItems, WEB_REANALYZE_EVENT, WEB_REFERENCE_EVENT } from "./web-page-open";
 import { useStatusItems } from "../../../apps/key-office/apps/key/src/renderer/status-bar";

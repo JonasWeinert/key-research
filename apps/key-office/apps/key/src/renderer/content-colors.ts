@@ -6,7 +6,7 @@
 //
 // Chrome: the editing affordances (selection, guides, handles, marquee, connector
 // preview) read from CHROME, which points at the app's semantic tokens.
-import { pickedRgb } from "../../../../../../plugins/org.key.annotations/ui/palette";
+import { pickedRgb } from "./annotations/palette";
 export type Theme = "light" | "dark";
 
 export const CONTENT_COLORS = ["ink", "gray", "red", "orange", "yellow", "green", "blue", "purple"] as const;

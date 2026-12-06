@@ -1,5 +1,5 @@
 import type { Source } from "../../../apps/key-office/apps/key/src/renderer/library-api";
-import type { Annotation, RegionAnchor as AnyRegionAnchor, TimeAnchor as AnyTimeAnchor } from "../../org.key.annotations/ui/annotation";
+import type { Annotation, RegionAnchor as AnyRegionAnchor, TimeAnchor as AnyTimeAnchor } from "../../../apps/key-office/apps/key/src/renderer/annotations/annotation";
 export type TimeAnchor = AnyTimeAnchor;
 export type RegionAnchor = Omit<AnyRegionAnchor, "page">;
 export type MediaAnchor = TimeAnchor | RegionAnchor;

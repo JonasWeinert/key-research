@@ -1,4 +1,4 @@
-import { annotationPage, type Annotation } from "../../../../../../plugins/org.key.annotations/ui/annotation";
+import { annotationPage, type Annotation } from "./annotations/annotation";
 import { shellUi } from "./actions-shell";
 import { libraryAction } from "./actions-library";
 // What every item (source, highlight, note, canvas, page) can do wherever it is shown:

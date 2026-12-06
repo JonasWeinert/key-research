@@ -37,7 +37,7 @@ import { createPortal } from 'react-dom';
 import { Glyph } from './Glyph';
 import { glyphs, type GlyphName } from './glyphs';
 import { clipArea, filterItems, grouped, keyLabel, keyMatches, moveIndex, placeMenu, type Box, type Placement } from './selection-menu-layout';
-import { MARK_KINDS, MARK_KIND_ICON, MARK_KIND_LABEL, type MarkKind } from '../../../../org.key.annotations/ui/mark-kind';
+import { MARK_KINDS, MARK_KIND_ICON, MARK_KIND_LABEL, type MarkKind } from '../../../../../apps/key-office/apps/key/src/renderer/annotations/mark-kind';
 import './selection-menu.css';
 
 /** Highlight, underline or strikethrough: what the swatches make, or what a mark is. */
