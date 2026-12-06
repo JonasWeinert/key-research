@@ -204,11 +204,15 @@ export function splitLocator(query: string, mode: PickMode): { text: string; pag
   return match ? { text: match[1].trim(), page: Number(match[2]) - 1 } : { text: query };
 }
 
-export const NoteMenus = Extension.create<{ controller: MenuController | null }>({
+/** R21: what a comment's slash menu offers (text, lists, quote and code, links and citations). */
+export const COMMENT_SLASH_IDS: readonly string[] = ["text", "quote", "code", "bullet", "numbered", "todo", "link-source", "cite-source", "quote-source"];
+export const commentSlashItems = (): SlashItem[] => SLASH_ITEMS.filter((item) => COMMENT_SLASH_IDS.includes(item.id));
+
+export const NoteMenus = Extension.create<{ controller: MenuController | null; slashItems: SlashItem[] | null }>({
   name: "noteMenus",
 
   addOptions() {
-    return { controller: null };
+    return { controller: null, slashItems: null };
   },
 
   addProseMirrorPlugins() {
@@ -316,7 +320,7 @@ export const NoteMenus = Extension.create<{ controller: MenuController | null }>
         pluginKey: slashPluginKey,
         char: "/",
         allow: ({ editor: e }) => notInCode(e),
-        items: ({ query }) => filterSlashItems(SLASH_ITEMS, query),
+        items: ({ query }) => filterSlashItems(this.options.slashItems ?? SLASH_ITEMS, query),
         command: ({ editor: e, range, props }) => props.run(e, range),
         render: () => ({
           onStart: (props) => controller()?.onOpen(slashState(props)),

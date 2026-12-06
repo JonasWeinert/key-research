@@ -10,7 +10,7 @@ Queue from roadmap §2.7, in order.
 - [ ] L11 Inline details in a narrow library tab
 - [ ] V7 Copy and paste citations everywhere
 - [ ] V8 Edit or open a cited work from any citation
-- [ ] R21 `CommentEditor`, office and media hosts
+- [ ] R21 `CommentEditor` (exported), office and media hosts
 - [ ] S9 Menu bar
 - [ ] F9 View reopen recipe (`TabRef`)
 - [ ] S2 Placement and back/forward for every tab

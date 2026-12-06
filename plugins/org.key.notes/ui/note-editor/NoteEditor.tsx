@@ -11,7 +11,7 @@ import { BlockGutter } from "./blockGutter";
 import { BubbleToolbar, normalizeUrl } from "./BubbleToolbar";
 import { NoteKeymap, SourceLinks } from "./behaviors";
 import { LibraryDrop, insertQuoteAt, insertReferenceAt } from "./insertions";
-import { SLASH_ITEMS, NoteMenus, embedPluginKey, linkPluginKey, slashPluginKey, sourcePluginKey } from "./menus";
+import { SLASH_ITEMS, NoteMenus, commentSlashItems, embedPluginKey, linkPluginKey, slashPluginKey, sourcePluginKey } from "./menus";
 import type { MenuController, MenuState } from "./menus";
 import { NoteMedia } from "./mediaBehaviors";
 import { QuotePaste } from "./quotePaste";
@@ -46,7 +46,8 @@ function caretRect(editor: NonNullable<ReturnType<typeof useEditor>>, pos: numbe
   return new DOMRect(c.left, c.top, 0, c.bottom - c.top);
 }
 
-function buildEditorExtensions(runtime: NoteRuntime, controller: MenuController): AnyExtension[] {
+function buildEditorExtensions(runtime: NoteRuntime, controller: MenuController, variant: "note" | "comment" = "note"): AnyExtension[] {
+  const comment = variant === "comment";
   return [
     ...buildSchemaExtensions({
       callout: Callout.extend({ addNodeView: () => ReactNodeViewRenderer(CalloutView) }),
@@ -75,8 +76,9 @@ function buildEditorExtensions(runtime: NoteRuntime, controller: MenuController)
     }),
     NoteKeymap,
     SourceLinks,
-    BlockGutter,
-    NoteMenus.configure({ controller }),
+    // A comment (R21) has no block gutter and a shorter slash menu.
+    ...(comment ? [] : [BlockGutter]),
+    NoteMenus.configure({ controller, slashItems: comment ? commentSlashItems() : null }),
     // Key's one AutoCorrect list (Settings › Spelling & AutoCorrect).
     NoteAutoCorrect,
   ];
@@ -199,6 +201,8 @@ export default function NoteEditor(props: NoteEditorProps): JSX.Element {
   const editorRef = useRef<ReturnType<typeof useEditor>>(null);
   const [citePicker, setCitePicker] = useState<{ range: { from: number; to: number }; initial: NoteCiteItem[]; text?: string; rect: DOMRect; commit?: (items: NoteCiteItem[] | null) => void } | null>(null);
   const [checkPanel, setCheckPanel] = useState<DOMRect | null>(null);
+  const menuOpenRef = useRef(false);
+  const submitRef = useRef<() => void>(() => undefined);
 
   const controller = useMemo<MenuController>(
     () => ({
@@ -349,7 +353,7 @@ export default function NoteEditor(props: NoteEditorProps): JSX.Element {
 
   const editor = useEditor(
     {
-      extensions: buildEditorExtensions(runtime, controller),
+      extensions: buildEditorExtensions(runtime, controller, props.variant),
       content: props.value,
       contentType: "markdown",
       autofocus: props.autoFocus ? "end" : false,
@@ -357,7 +361,23 @@ export default function NoteEditor(props: NoteEditorProps): JSX.Element {
       immediatelyRender: true,
       shouldRerenderOnTransaction: false,
       editorProps: {
-        attributes: { class: "ne-prose", spellcheck: props.readOnly ? "false" : "true", "aria-label": "Note" },
+        attributes: { class: "ne-prose", spellcheck: props.readOnly ? "false" : "true", "aria-label": props.variant === "comment" ? "Comment" : "Note" },
+        // A comment (R21): ⌘↩ saves it, Escape cancels (unless a menu or picker is open).
+        handleKeyDown: (_view, event) => {
+          const p = propsRef.current;
+          if (p.variant !== "comment" || event.isComposing) return false;
+          if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && p.onSubmit) {
+            event.preventDefault();
+            submitRef.current();
+            return true;
+          }
+          if (event.key === "Escape" && p.onCancel && !menuOpenRef.current) {
+            event.preventDefault();
+            p.onCancel();
+            return true;
+          }
+          return false;
+        },
         // Typing and scrolling in a note hold every workspace's background work back (throttled).
         handleDOMEvents: {
           keydown: () => (reportUserBusy(), false),
@@ -374,6 +394,20 @@ export default function NoteEditor(props: NoteEditorProps): JSX.Element {
     [],
   );
   editorRef.current = editor;
+  menuOpenRef.current = !!menu || !!citePicker || !!prompt;
+  // A comment's ⌘↩: the text now, saved first so `onChange` has it too.
+  submitRef.current = () => {
+    const current = editorRef.current;
+    if (!current || current.isDestroyed) return;
+    flush();
+    let markdown: string;
+    try {
+      markdown = serializeNote(current);
+    } catch {
+      return;
+    }
+    propsRef.current.onSubmit?.(markdown);
+  };
   useEffect(() => {
     if (!editor || editor.isDestroyed) return;
     return registerEditorCommands("note", editor.view.dom, [
@@ -506,12 +540,12 @@ export default function NoteEditor(props: NoteEditorProps): JSX.Element {
     };
   }, [editor, props.readOnly]);
 
-  const rootClass = ["ne-root", props.compact ? "ne-root--compact" : "", props.readOnly ? "ne-root--readonly" : "", props.className ?? ""].filter(Boolean).join(" ");
+  const rootClass = ["ne-root", props.compact ? "ne-root--compact" : "", props.variant === "comment" ? "ne-root--comment" : "", props.readOnly ? "ne-root--readonly" : "", props.className ?? ""].filter(Boolean).join(" ");
 
   return (
     <div className={rootClass} ref={rootRef}>
       <EditorContent editor={editor} className="ne-content" />
-      {editor && !props.readOnly && <BubbleToolbar editor={editor} />}
+      {editor && !props.readOnly && <BubbleToolbar editor={editor} compact={props.variant === "comment"} />}
       {/* Floating menus live at the document root: the shell's panes use CSS containment, which
           would otherwise make them the frame for these fixed-position menus. */}
       {createPortal(<SuggestionMenu ref={menuRef} state={menu} />, document.body)}

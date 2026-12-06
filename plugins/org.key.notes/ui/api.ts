@@ -4,6 +4,7 @@
 import type { ComponentType } from "react";
 import type { Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 import type { NoteEditorProps } from "./note-editor/types";
+import type { CommentEditorProps } from "./note-editor/CommentEditor";
 import type { noteSources } from "../../../apps/key-office/apps/key/src/renderer/note-sources";
 import type { EditorTarget } from "./note-editor/targets";
 import type { ItemLink } from "../../../apps/key-office/apps/key/src/renderer/item-link";
@@ -17,6 +18,8 @@ export type { EditorTarget } from "./note-editor/targets";
 export interface NotesEditing {
   /** The block editor (loaded on first use). */
   NoteEditor: ComponentType<NoteEditorProps>;
+  /** R21: the note editor as a comment box (compact toolbar, ⌘↩ saves, Escape cancels). */
+  CommentEditor: ComponentType<CommentEditorProps>;
   /** Fetches the editor ahead of use, so the first editor draws without shifting the page. */
   loadNoteEditor: () => Promise<unknown>;
   /** What an editor in a workspace reads: search, citations, media, opening items. */
