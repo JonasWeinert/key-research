@@ -29,6 +29,7 @@ const routes: Record<string, string> = {
   "library.person.get": "store_person", "library.venue.get": "store_venue", "library.topic.get": "store_topic", "library.tag.get": "store_tag",
   "library.person.merge.suggestions": "store_merge_suggestions", "library.person.merge": "store_merge_people", "library.person.merge.dismiss": "store_merge_dismiss",
   "library.relation.map": "store_relation_map", "annotation.highlight.list": "library_annotations",
+  "annotation.query": "annotations_query",
 };
 const refreshAction: Record<string, string> = { "metadata.person.refresh": "person", "metadata.venue.refresh": "venue" };
 const migrated = new Set(["store_sources", "store_note_save", "store_note_delete", "store_trash", "store_index_control", "store_status", "workspace_record", "store_person", "store_venue", "store_topic", "store_tag", "store_refresh", "store_merge_suggestions", "store_merge_people", "store_merge_dismiss", "store_relation_map", "library_annotations"]);
@@ -100,11 +101,15 @@ it("merge review loads each person's latest sources", async () => {
   expect(fixture.of("store_sources").map(call => [call.args, call.workspace]).sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)))).toEqual(["a", "b"].map(id => [{ filters: [{ field: "person", op: "is", value: id }], sort: "year", descending: true, limit: 4 }, ws]));
 });
 
-it("all highlights pages through sources until the last page", async () => {
-  const fixture = host({ store_sources: (args: Record<string, unknown>) => ({ items: args.offset === 0 ? [{ ...source, annotationCount: 1 }] : [], total: 1, nextOffset: args.offset === 0 ? 500 : null }), library_annotations: [] });
+it("all highlights come from annotation.query, paged until the last, with no per-source fetching (R8)", async () => {
+  const found = (id: string) => ({ sourceId: source.id, sourceTitle: source.title, page: 0, annotation: { id, text: `quote ${id}`, color: "blue", kind: "highlight" } });
+  const fixture = host({ annotations_query: (args: Record<string, unknown>) => ({ items: Array.from({ length: args.offset === 0 ? 2000 : 1 }, (_, i) => found(`${args.offset}-${i}`)), total: 2001 }) });
   await act(async () => root.render(<HighlightsPage invoke={fixture.invoke} workspaceId={ws} />));
   await flush();
-  expect(fixture.of("store_sources").map(call => [call.args, call.workspace])).toEqual([0, 500].map(offset => [{ limit: 500, offset, sort: "added", descending: true }, ws]));
+  expect(fixture.of("annotations_query").map(call => [call.args, call.workspace])).toEqual([0, 2000].map(offset => [{ limit: 2000, offset }, ws]));
+  expect(fixture.of("store_sources")).toEqual([]);
+  expect(fixture.of("library_annotations")).toEqual([]);
+  expect(container.textContent).toContain("2001 of 2001");
 });
 
 it("Settings counts every workspace's sources by its own id", async () => {
