@@ -8,7 +8,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { MainPlugin, MainPluginContext } from "../../../apps/key-office/apps/key/src/main/app-plugins";
 import { BROWSER_EXTENSION_SEAM, type BrowserExtensionHost } from "../../../apps/key-office/apps/key/src/shared/browser-extension";
-import type { BridgeConnection, BridgeOutbox } from "./api";
+import type { BridgeCitations, BridgeConnection, BridgeOutbox } from "./api";
 import { BrowserBridge } from "./bridge";
 import { activateBrowser, bridgeBrowser, installedBridgeBrowsers, openInBrowser } from "./browsers";
 import { PDF_SETTING_ADDRESS, downloadsPdfs } from "./pdf-setting";
@@ -18,6 +18,7 @@ import type { ReadingListSeam } from "../../org.key.reading/main/api";
 
 export const CONNECTION_SEAM = "org.key.browser-bridge.connection";
 export const OUTBOX_SEAM = "org.key.browser-bridge.outbox";
+export const CITATIONS_SEAM = "org.key.browser-bridge.citations";
 
 const text = (value: unknown, name: string) => {
   if (typeof value !== "string" || !value) throw new Error(`${name} is required`);
@@ -30,14 +31,19 @@ const plugin: MainPlugin = {
     const host = context.service<BrowserExtensionHost>(BROWSER_EXTENSION_SEAM);
     const stops: (() => void)[] = [];
     let bridge: BrowserBridge | undefined;
-    if (host?.listen) {
+    const sources = host && browserExtensionApi({ workspaces: () => host.workspaces(), invoke: (c, a, w) => host.invoke(c, a, w), action: (name, params) => host.action(name, params), workspace: (requested) => host.workspace(requested), changed: () => host.changed(), theme: () => host.theme(),
+      // The "Reading list" choice: the reading list's (org.key.reading), none while it is off.
+      readingList: () => context.service<ReadingListSeam>("org.key.reading.list") });
+    if (sources) context.provide(CITATIONS_SEAM, {
+      cite: async (ids, workspaceId, items) => (await sources.cite(ids, workspaceId, { items: items as never })) as Record<string, unknown>,
+      bibliography: (existing, incoming, workspaceId) => sources.bibliography!(existing, incoming, workspaceId),
+    } satisfies BridgeCitations);
+    if (host?.listen && sources) {
       bridge = await new BrowserBridge({
         file: host.file,
         incoming: host.incoming,
         extension: {
-          ...browserExtensionApi({ workspaces: () => host.workspaces(), invoke: (c, a, w) => host.invoke(c, a, w), action: (name, params) => host.action(name, params), workspace: (requested) => host.workspace(requested), changed: () => host.changed(), theme: () => host.theme(),
-            // The "Reading list" choice: the reading list's (org.key.reading), none while it is off.
-            readingList: () => context.service<ReadingListSeam>("org.key.reading.list") }),
+          ...sources,
           contributions: (url) => host.contributions(url),
           contribute: (input) => host.contribute(input),
         },

@@ -44,6 +44,12 @@ a manual copy field is available when clipboard permission is unavailable. The p
 never reloaded. File-tree/CM6 behavior is verified against a real two-document fixture;
 signed-in Overleaf DOM compatibility is still unverified.
 
+Overleaf open in Key's own browser cites the same way: the browser bar's **Cite** (on an Overleaf
+project) runs the extension's shipped page code in the tab (`main/browser/overleaf-cite.ts`),
+opens Key's citation finder, inserts `\cite{…}` at the cursor and merges the works into the
+project's .bib (asked once per project when it has several; remembered in Key's user data).
+The citation and the merge are the bridge's own (`org.key.browser-bridge.citations`).
+
 Docs uses its own hidden text event target. The adapter focuses it and dispatches a paste
 with linked `text/html` and `text/plain`, without editing the canvas. The picker can instead
 paste a formatted bibliography of selected works at the cursor. It explicitly says that

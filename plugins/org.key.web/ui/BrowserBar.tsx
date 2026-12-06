@@ -19,6 +19,8 @@ export interface WebBarState {
   canGoForward: boolean;
   /** A bot check that has not moved on for a while. */
   stalled?: boolean;
+  /** The page is an Overleaf project: Cite puts a \cite command at its cursor and the works in its .bib. */
+  overleaf?: { busy?: boolean };
   /** The page is a scholarly article. */
   article?: { title?: string; doi?: string; inLibrary?: boolean; possiblyInLibrary?: boolean; busy?: boolean };
   /** Library proxies: the page came through one (just sent by Key: Undo is offered), loaded
@@ -44,7 +46,7 @@ export interface WebBarState {
   };
 }
 type SignInOp = "signin-import" | "signin-bring" | "signin-in-browser" | "signin-cancel" | "signin-dismiss" | "signin-capture";
-export type WebPageOp = "reload" | "add-article" | "open-article" | "proxy-undo" | "proxy-off" | "proxy-remember" | "proxy-not-now" | "proxy-dismiss" | "proxy-use" | SignInOp;
+export type WebPageOp = "reload" | "add-article" | "open-article" | "overleaf-cite" | "proxy-undo" | "proxy-off" | "proxy-remember" | "proxy-not-now" | "proxy-dismiss" | "proxy-use" | SignInOp;
 
 /** A sign-in: brought over for a linked project, or done in the person's browser. */
 function SignInNotice({ signin, onPage }: { signin: NonNullable<WebBarState["signin"]>; onPage?(op: WebPageOp): void }) {
@@ -232,6 +234,18 @@ export function BrowserBar({ state, style, onStep, onPage, viewId }: { state: We
         {state.stalled ? (
           <button type="button" className="key-web-stalled" title="The site’s check has not finished. Reloading often helps." onClick={() => onPage?.("reload")}>
             Still checking? Reload
+          </button>
+        ) : null}
+        {state.overleaf ? (
+          <button
+            type="button"
+            className="key-web-article"
+            disabled={state.overleaf.busy}
+            title="Cite works from your library at the cursor in your .tex file: Key adds a \cite command there and the works to the project’s .bib file"
+            onClick={() => onPage?.("overleaf-cite")}
+          >
+            <Icon name="cite" size={12} />
+            {state.overleaf.busy ? "Citing…" : "Cite"}
           </button>
         ) : null}
         {article ? (

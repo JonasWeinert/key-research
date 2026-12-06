@@ -93,6 +93,8 @@ import type { BridgeConnection, PersonNeeded } from "../../../../../../plugins/o
 import { simulateNetwork } from "./browser/network";
 import { importProxies } from "./browser/proxy-import";
 import { PageActions } from "./browser/page-actions";
+import { citeInOverleaf, overleafProject, type CiteItem } from "./browser/overleaf-cite";
+import type { BridgeCitations } from "../../../../../../plugins/org.key.browser-bridge/main/api";
 import { DEFAULT_MAX_BYTES, DEFAULT_TTL, TempPdfs, isPdfFile, type TempPdf } from "./browser/temp-pdfs";
 import { hostLabel, pdfTitle, safeFileName, systemUrl, webUrl } from "./browser/urls";
 import { FIND_PDF_BANNER_HEIGHT, webPageRect } from "../shared/browser-layout";
@@ -168,6 +170,8 @@ type OwnedView = {
   referrerUrl?: string;
   /** A browser tab on an article page: the library source it is (once looked up), and an add in progress. */
   articleState?: { key: string; sourceId?: string; busy?: boolean; possible?: boolean };
+  /** Cite in an Overleaf project (browser/overleaf-cite.ts) is running. */
+  overleafCiting?: boolean;
   /** A PDF opened from the browser: kept for a while in the browser's cache, not in a library.
    * `referrer` is the page that led to it. */
   temp?: { url: string; hash: string; referrer?: string };
@@ -646,6 +650,7 @@ function viewSummary(id: string) {
       canGoForward: v.web.canGoForward || !!v.forward?.length,
       stalled: v.web.stalled || undefined,
       article: v.web.article && { title: v.web.article.title, doi: v.web.article.doi, inLibrary: !!v.articleState?.sourceId && !v.articleState.possible, possiblyInLibrary: !!v.articleState?.possible, busy: !!v.articleState?.busy },
+      overleaf: overleafProject(v.web.url) ? { busy: !!v.overleafCiting } : undefined,
       findPdf: v.findPdf && { ...v.findPdf, proxy: v.findPdf.stage === "landed" ? proxyService?.proxyNameFor(v.web.url) : undefined },
     },
     temp: v?.temp ? true : undefined,
@@ -2666,6 +2671,50 @@ function quickCapture() {
   win.on("blur", () => !win.isDestroyed() && win.close());
   if (process.env.ELECTRON_RENDERER_URL) void win.loadURL(`${process.env.ELECTRON_RENDERER_URL}#capture`);
   else void win.loadFile(join(renderer, "index.html"), { hash: "capture" });
+}
+/** The .bib file chosen for each Overleaf project, by project address (Cite in Overleaf). */
+const overleafBibliographiesFile = () => join(app.getPath("userData"), "overleaf-bibliographies.json");
+async function overleafBibliographies(): Promise<Record<string, string>> {
+  try {
+    const value = JSON.parse(await readFile(overleafBibliographiesFile(), "utf8"));
+    return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+  } catch {
+    return {};
+  }
+}
+/** Cite in an Overleaf project open in Key's browser: Key's finder picks, the \cite command goes
+ *  in at the cursor and the works into the project's .bib (browser/overleaf-cite.ts). */
+async function overleafCite(w: ShellWindow, view: OwnedView) {
+  if (view.overleafCiting || !view.view) return;
+  const citations = appPlugins.service<BridgeCitations>("org.key.browser-bridge.citations");
+  if (!citations) throw Error("Turn on Browser bridge in Settings › Plugins to cite in Overleaf");
+  view.overleafCiting = true;
+  tabsChanged(w);
+  try {
+    const outcome = await citeInOverleaf(view.view.webContents, view.web?.url ?? "", w.workspaceId, {
+      scriptsFolder: () => {
+        const folder = app.isPackaged ? join(process.resourcesPath, "browser-extension", "chrome") : join(resolve(app.getAppPath(), "../.."), "extensions/key-browser/dist", "chrome");
+        return existsSync(join(folder, "overleaf.js")) ? folder : undefined;
+      },
+      pick: async (workspaceId) => (await openCiteFinder({ workspaceId, options: { mode: "insert" } })) as CiteItem[] | null,
+      cite: (ids, workspaceId, items) => citations.cite(ids, workspaceId, items),
+      bibliography: (existing, incoming, workspaceId) => citations.bibliography(existing, incoming, workspaceId),
+      chosenBibliography: async (project) => (await overleafBibliographies())[project],
+      rememberBibliography: async (project, file) => {
+        const all = Object.entries(await overleafBibliographies()).filter(([key]) => key !== project).slice(-99);
+        await writeFile(overleafBibliographiesFile(), JSON.stringify(Object.fromEntries([...all, [project, file]])));
+      },
+      chooseBibliography: async (files) => {
+        const { response } = await dialog.showMessageBox(w.window, { type: "question", message: "Which .bib file should Key add the works to?", detail: "Key remembers your choice for this project.", buttons: [...files, "Cancel"], cancelId: files.length, defaultId: 0 });
+        return files[response];
+      },
+      copy: (text) => clipboard.writeText(text),
+    });
+    if (outcome.notice) throw Error(outcome.notice);
+  } finally {
+    view.overleafCiting = false;
+    tabsChanged(w);
+  }
 }
 /** Key's citation finder in a window of its own, over another app: Key Cite in Word asks for it
  *  (office.citation.pick), as Zotero's quick format bar comes up over Word. One at a time: a new
@@ -5152,6 +5201,7 @@ async function start(services: KernelServices): Promise<unknown> {
         if (view?.kind !== "web" || !view.view) throw Error("Not a browser tab");
         if (p.op === "reload") view.view.webContents.reload();
         else if (p.op === "add-article") await browserPages.addArticle(view);
+        else if (p.op === "overleaf-cite") await overleafCite(w, view);
         else if (String(p.op).startsWith("proxy-")) await proxyService?.op(view.view.webContents, view.web?.url ?? "", p.op as ProxyOp);
         else if (String(p.op).startsWith("signin-")) await signInService?.op(view.view.webContents, p.op as SignInOp);
         else if (p.op === "open-article" && view.articleState?.sourceId) await openSourcePage(w, { workspaceId: w.workspaceId, sourceId: view.articleState.sourceId });

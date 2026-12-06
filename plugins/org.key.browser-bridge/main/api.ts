@@ -24,3 +24,11 @@ export interface BridgeOutbox {
   put(item: { block: Record<string, unknown>; target?: Record<string, unknown> }): { id: string; queued: boolean; connected: boolean };
   status(id: string): { id: string; state: "pending" | "inserted" | "failed" | "expired"; detail?: string } | undefined;
 }
+
+/** `org.key.browser-bridge.citations`: the extension's citations, lent to Key's own browser (Cite
+ *  in Overleaf, apps/key/src/main/browser/overleaf-cite.ts): the citation as the extension gets it
+ *  (text, keys, BibTeX, links) and the merge of BibTeX into a project's .bib text. */
+export interface BridgeCitations {
+  cite(ids: string[], workspaceId: string, items: { id: string }[]): Promise<Record<string, unknown>>;
+  bibliography(existing: string, incoming: string, workspaceId: string): Promise<{ text: string }>;
+}
