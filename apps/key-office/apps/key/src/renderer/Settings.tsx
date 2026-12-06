@@ -374,6 +374,14 @@ function General({
           </select>
         </Row>
       </Group>
+      <Group title="Tabs">
+        <Row label="New tabs open">
+          <select className="kx-settings-select" aria-label="New tabs open" value={settings.newTabPosition ?? "next"} onChange={(e) => onSettings({ newTabPosition: e.target.value as "next" | "end" })}>
+            <option value="next">After the active tab</option>
+            <option value="end">At the end</option>
+          </select>
+        </Row>
+      </Group>
       <Group title="Reading" footer="Key remembers the view you used last for each kind of source. Switch with ⇧⌘R while reading.">
         <Row label="Open PDFs in reading mode" help="settings.reading.mode" detail="The text, reflowed in your font and size. Highlights stay on the PDF.">
           <input

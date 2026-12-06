@@ -149,6 +149,15 @@ export function addWorkspaceTab(
   return activate ? { ...next, activeGroupId: groupId } : next;
 }
 
+/** Where a new tab goes in a group (`activeGroup` when not given): right after its active tab
+ *  for `next` (Settings › General), at the end for `end` (undefined: `addWorkspaceTab`'s end). */
+export function newTabIndex(state: WorkspaceTabsState, position: "next" | "end", groupId?: string): number | undefined {
+  if (position === "end") return undefined;
+  const group = state.groups.find((g) => g.id === groupId) ?? activeGroup(state);
+  const at = group?.tabs.findIndex((t) => t.id === group.activeTabId) ?? -1;
+  return at < 0 ? undefined : at + 1;
+}
+
 /** Removes a tab. Its group shows the tab beside it; an emptied group closes (unless it is
  * the last), handing its width and focus to its neighbour. */
 export function closeWorkspaceTab(state: WorkspaceTabsState, tabId: string): WorkspaceTabsState {

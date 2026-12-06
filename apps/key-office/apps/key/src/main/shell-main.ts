@@ -107,6 +107,7 @@ import {
   activeWorkspaceTab,
   addGroupWithTab,
   addWorkspaceTab,
+  newTabIndex,
   allTabs,
   closeWorkspaceTab,
   emptyTabsState,
@@ -2047,7 +2048,9 @@ function add(record: OwnedView, w: ShellWindow = focusedShell(), options: { grou
     layout(w);
     return record.view;
   }
-  w.state = addWorkspaceTab(w.state, tab, options);
+  // S1: next to the active tab (Settings › General › New tabs open), unless told where.
+  const index = options.index ?? newTabIndex(w.state, appSettings?.get().newTabPosition ?? "next", options.groupId);
+  w.state = addWorkspaceTab(w.state, tab, { ...options, index });
   layout(w);
   return record.view;
 }
