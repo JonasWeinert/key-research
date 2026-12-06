@@ -252,6 +252,7 @@ pub const ALIASES: &[(&str, &str)] = &[
     ("citations.field", "office.citation.field"),
     ("citations.read", "office.citation.read"),
     ("citations.pick", "office.citation.pick"),
+    ("citations.match", "office.citation.match"),
     ("citations.open", "office.citation.open"),
     // One action for every citation format (Key's, Zotero's, EndNote's): the Zotero-only one
     // maps to it with `format: "zotero"`.

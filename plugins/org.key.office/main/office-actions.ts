@@ -7,6 +7,8 @@
 // (name, title, description, kinds, mutates, JSON Schema params and result), so whatever exposes
 // the catalogue later lists both without telling them apart.
 
+import { matchQuery } from "../ui/work-query";
+
 /** One action as the catalogue describes it (the host's `Spec::describe`). */
 export interface ActionSpec {
   name: string;
@@ -122,6 +124,16 @@ const KEY_ACTIONS: (ActionSpec & { run(r: OfficeActions, p: Params): Promise<unk
     run: async (r, p) => ({ items: await r.pick(p) }),
   },
   {
+    name: "citations.match",
+    title: "Match works with the library",
+    description: "Finds which library work each given work is, as Key does for other managers' citations in its own documents: certain by identifier (DOI, PMID, PMCID, ISBN, link), Key id or the Zotero item Key synced; likely by title, first author and year. Each work is CSL-JSON as other managers' citations carry it; a Zotero item URI as its `id` or in `uris` is enough for a work Key synced from Zotero. Answers one match per work, in order: the library id, or null.",
+    kinds: ["docx"],
+    mutates: false,
+    params: { type: "object", properties: { workspaceId: workspace, works: { type: "array", items: { type: "object" }, description: "CSL-JSON works (from a Zotero, Mendeley or EndNote citation, or a document's citation data)" } }, required: ["workspaceId", "works"], additionalProperties: false },
+    result: { type: "object", properties: { matches: { type: "array", items: { type: "object", properties: { id: { type: ["string", "null"], description: "The library work, or null when none matched" }, certain: { type: "boolean", description: "false: only title, first author and year agree" }, title: str("") }, required: ["id", "certain"] } } }, required: ["matches"] },
+    run: (r, p) => r.match(p),
+  },
+  {
     name: "citations.open",
     title: "Open a cited work in Key",
     description: "Shows a cited work in Key, as a click on a citation in Key's own documents does: `href` is the citation's `key://source/…` link (or a work's). Key comes to the front with it. For an app Key does not edit (Key Cite in Word).",
@@ -204,6 +216,15 @@ export class OfficeActions {
     if (!this.hosts.openLink) throw new Error("Key cannot show the work from here");
     this.hosts.openLink(href);
     return {};
+  }
+  async match(p: Params): Promise<{ matches: { id: string | null; certain: boolean; title?: string }[] }> {
+    const { workspaceId, works } = p as { workspaceId: string; works: unknown[] };
+    if (!Array.isArray(works)) throw Error("citations.match: `works` must be a list of CSL-JSON works");
+    if (!works.length) return { matches: [] };
+    const queries = works.map((w, i) => matchQuery((w && typeof w === "object" ? w : {}) as Record<string, unknown>, String(i)));
+    const hits = await this.hosts.library<{ key: string; sourceId: string; title: string; certain: boolean }[]>("store_match_identifiers", { works: queries }, workspaceId);
+    const found = new Map(hits.map((h) => [Number(h.key), h]));
+    return { matches: works.map((_, i) => { const h = found.get(i); return h ? { id: h.sourceId, certain: !!h.certain, title: h.title } : { id: null, certain: false }; }) };
   }
   async pick(p: Params): Promise<unknown[] | null> {
     if (!this.hosts.pick) throw new Error("Key's citation finder cannot be opened from here");

@@ -16,6 +16,7 @@
     "citations.list": "office.citation.list",
     "citations.read": "office.citation.read",
     "citations.pick": "office.citation.pick",
+    "citations.match": "office.citation.match",
     "citations.open": "office.citation.open",
     "citations.refresh": "office.citation.refresh",
     "citations.remove": "office.citation.remove",

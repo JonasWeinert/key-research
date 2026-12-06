@@ -40,7 +40,7 @@ describe("OfficeActions", () => {
   it("lists the host's actions and Key's beside them, in one shape", async () => {
     const { actions } = fake();
     const names = (await actions.list()).map((a) => a.name);
-    expect(names).toEqual(["document.info", "citations.refresh", "citations.cite", "citations.scan", "citations.pick", "citations.open", "addins.status", "addins.install", "addins.uninstall", "addins.setup"]);
+    expect(names).toEqual(["document.info", "citations.refresh", "citations.cite", "citations.scan", "citations.pick", "citations.match", "citations.open", "addins.status", "addins.install", "addins.uninstall", "addins.setup"]);
     const cite = (await actions.list("pptx")).find((a) => a.name === "citations.cite")!;
     expect(cite.params).toMatchObject({ type: "object", required: ["doc", "workspaceId", "items"] });
   });
@@ -120,6 +120,23 @@ describe("OfficeActions", () => {
     await actions.run("citations.open", { href: "key://source/w1?cite=x" });
     expect(opened).toEqual(["key://source/w1?cite=x"]);
     await expect(actions.run("citations.open", { href: "https://example.com" })).rejects.toThrow("key://source/");
+  });
+
+  it("matches other managers' works with the library: a Zotero item Key synced, a DOI, none", async () => {
+    const asked: unknown[] = [];
+    const actions = new OfficeActions({
+      office: async () => ({ result: {} }),
+      library: async (command: string, args: { works: { key: string }[] }) => (asked.push([command, args]), [{ key: "0", sourceId: "s-z", title: "Z", certain: true }, { key: "1", sourceId: "s-doi", title: "D", certain: false }]),
+    } as never);
+    const works = [{ id: "http://zotero.org/users/1/items/ABCD1234" }, { DOI: "10.1/x", title: "D" }, { title: "Nowhere" }];
+    await expect(actions.run("citations.match", { workspaceId: "ws", works })).resolves.toEqual({
+      matches: [{ id: "s-z", certain: true, title: "Z" }, { id: "s-doi", certain: false, title: "D" }, { id: null, certain: false }],
+    });
+    const [command, args] = asked[0] as [string, { works: Record<string, unknown>[] }];
+    expect(command).toBe("store_match_identifiers");
+    expect(args.works[0]).toMatchObject({ key: "0", zotero: "http://zotero.org/users/1/items/ABCD1234", id: undefined });
+    expect(args.works[1]).toMatchObject({ key: "1", doi: "10.1/x" });
+    await expect(actions.run("citations.match", { workspaceId: "ws", works: [] })).resolves.toEqual({ matches: [] });
   });
 
   it("scans plain-text citations: looks the named authors up, matches, and converts one in place", async () => {
