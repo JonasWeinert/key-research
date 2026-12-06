@@ -27,7 +27,7 @@ import { useDismiss } from "@key-reader/ui/dismiss";
 import { CommentNoteEditor, withinNoteEditor } from "../../../apps/key-office/apps/key/src/renderer/note-editing";
 import { markdownToPlainText } from "../../../apps/key-office/apps/key/src/renderer/markdown-plain-text";
 import { announce } from "../../../apps/key-office/apps/key/src/renderer/a11y";
-import { annotationsLabel, spokenColor } from "./reading-a11y";
+import { annotationsLabel, spokenColor } from "../../../apps/key-office/apps/key/src/renderer/annotations/spoken";
 import { useAnchoredOverlay, type Anchor } from "@key/design-system/anchored";
 import { SegmentedTabs } from "@key-reader/ui/SegmentedTabs";
 import { MarkKindToggle, SelectionMenu, contributedTools, type ReaderMark, type ReaderMarkMenu, type ReaderPassage, type ReaderSelectionActions, type ReaderSelectionMode } from "@key-reader/ui/SelectionMenu";
@@ -1192,7 +1192,7 @@ const ReadingMode = forwardRef<ReadingModeHandle, Props>(function ReadingMode(
       </>,
     );
   else if (doc) {
-    // Every block's annotations, for its annotations button (reading-a11y.ts).
+    // Every block's annotations, for its annotations button (annotations/spoken.ts).
     const marked = new Map<number, Mark[]>();
     for (const mark of marks) marked.set(mark.item, [...(marked.get(mark.item) ?? []), mark]);
     const colorName = (color: string) => spokenColor(palette.entries.find((e) => e.id === paletteId(color)), color);

@@ -1,10 +1,10 @@
-// X1: what reading mode says to a screen reader about its annotations. Highlights draw as CSS
-// Custom Highlights, which assistive tech does not see, so each annotated block has a button
-// (ReadingMode.tsx) whose name says its annotations in words: the colour by its palette name (and
-// meaning), underline or strikethrough, the words marked, and the comment. The colour is never
-// the only signal (docs/design/accessibility.md).
-import { markKindOf } from "../../../apps/key-office/apps/key/src/renderer/annotations/mark-kind";
-import { markdownToPlainText } from "../../../apps/key-office/apps/key/src/renderer/markdown-plain-text";
+// X1: what the readers say to a screen reader about an annotation. Highlights are drawn where
+// assistive tech does not see them (CSS Custom Highlights, overlays), so each has a button
+// (reading mode's per block; the PDF and web page views' margin markers) whose name says it in
+// words: the colour by its palette name (and meaning), underline or strikethrough, the words
+// marked, and the comment. The colour is never the only signal (docs/design/accessibility.md).
+import { markKindOf } from "./mark-kind";
+import { markdownToPlainText } from "../markdown-plain-text";
 
 /** An annotation on reading mode's text: where it is and how it looks. */
 export interface ReadingAnnotation {

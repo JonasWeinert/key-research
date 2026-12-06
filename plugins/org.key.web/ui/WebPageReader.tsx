@@ -29,7 +29,9 @@ import { writeQuoteClipboard } from "./deps";
 import { quoteAttribution } from "./deps";
 import { AnnotationText } from "./deps";
 import { drawHighlightMarkers, inFrameView } from "./web-highlight-markers";
-import { colorRgb, paletteLabel, usePalette } from "../../../apps/key-office/apps/key/src/renderer/annotations/palette";
+import { colorRgb, paletteId, paletteLabel, usePalette } from "../../../apps/key-office/apps/key/src/renderer/annotations/palette";
+import { annotationPhrase, spokenColor } from "../../../apps/key-office/apps/key/src/renderer/annotations/spoken";
+import { announce } from "../../../apps/key-office/apps/key/src/renderer/a11y";
 import { markKindOf, storedMarkKind, useMarkKind } from "../../../apps/key-office/apps/key/src/renderer/annotations/mark-kind";
 import { highlightUsage } from "./deps";
 import { openNoteAt } from "./deps";
@@ -223,6 +225,7 @@ function WebPageReaderBody({
 }: WebPageReaderProps & { pdf: PdfReading | undefined }) {
   const anchorKind = book?.anchorKind ?? "web";
   const palette = usePalette(workspaceId);
+  const spokenName = (color: string) => spokenColor(palette.entries.find((e) => e.id === paletteId(color)), color);
   const [markKind, setMarkKind] = useMarkKind();
   const [source, setSource] = useState<Source | null>(null);
   const [page, setPage] = useState<{ html: string; info: { url?: string; capturedAt?: string } } | null>(null);
@@ -358,10 +361,23 @@ function WebPageReaderBody({
       });
     }
     setOrder(placed);
-    return drawHighlightMarkers(doc, MARK, PAGE_RGB, (id, rect) => {
-      setDraft(null);
-      setContext({ kind: "annotation", id, rect: toBody(rect) });
-    });
+    const byIdNow = new Map(annotations.map((a) => [a.id, a]));
+    return drawHighlightMarkers(
+      doc,
+      MARK,
+      PAGE_RGB,
+      (id, rect) => {
+        setDraft(null);
+        setContext({ kind: "annotation", id, rect: toBody(rect) });
+      },
+      {
+        describe: (id) => {
+          const a = byIdNow.get(id);
+          return a ? annotationPhrase({ ...a, start: 0, end: a.text.length }, { text: a.text }, spokenName) : "Highlight";
+        },
+        ring: getComputedStyle(document.documentElement).getPropertyValue("--kx-accent").trim(),
+      },
+    );
   }, [doc, annotations, toBody, palette.version]);
   useEffect(() => {
     if (!doc) return;
@@ -549,6 +565,7 @@ function WebPageReaderBody({
     if (context?.kind === "selection") {
       const created: WebAnnotation = { id: crypto.randomUUID(), documentId: sourceId, kind: markKind, text: context.text, color, anchor: context.anchor, createdAt: now, updatedAt: now, ...(comment ? { comment } : {}) };
       void save([created]);
+      announce(`${spokenName(color)} ${markKind === "strike" ? "strikethrough" : markKind} added${comment ? " with a comment" : ""}`);
       clearSelection();
       setContext(null);
       return created;
@@ -598,12 +615,14 @@ function WebPageReaderBody({
       if (a) void save([{ ...a, comment: comment || undefined, updatedAt: now }]);
     } else if (draft.anchor) {
       void save([{ id: crypto.randomUUID(), documentId: sourceId, text: draft.text, color: draft.color, anchor: draft.anchor, createdAt: now, updatedAt: now, ...(comment ? { comment } : {}) }]);
+      announce(`${spokenName(draft.color)} highlight added${comment ? " with a comment" : ""}`);
       clearSelection();
     }
     setDraft(null);
   };
   const remove = (id: string) => {
     void save([], [id]);
+    announce("Annotation removed");
     setContext(null);
   };
   const url = page?.info.url || source?.url || "";

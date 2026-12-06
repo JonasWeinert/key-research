@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { annotationPhrase, annotationsLabel, partText, spokenColor } from "../../ui/reading-a11y";
+import { annotationPhrase, annotationsLabel, partText, spokenColor } from "./spoken";
 
 const item = {
   text: "Sleep helps memory consolidation in adults. It also helps mood.",

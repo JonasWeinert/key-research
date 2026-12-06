@@ -1,5 +1,5 @@
 import { colorRgb, paletteEntries, paletteId } from '../../../../../apps/key-office/apps/key/src/renderer/annotations/palette';
-import { annotationPhrase, spokenColor } from '../../reading-a11y';
+import { annotationPhrase, spokenColor } from '../../../../../apps/key-office/apps/key/src/renderer/annotations/spoken';
 import { markKindOf } from '../../../../../apps/key-office/apps/key/src/renderer/annotations/mark-kind';
 import type {
   NativeBounds,
@@ -548,7 +548,7 @@ export class PdfJsTextOverlayManager {
     marker.dataset.id = annotation.id;
     marker.style.setProperty('--annotation-color', colorRgb(annotation.color));
     marker.title = annotation.comment ? 'Highlight with a comment' : 'Highlight';
-    // X1: a button for the keyboard and screen readers, named for what it marks (reading-a11y.ts);
+    // X1: a button for the keyboard and screen readers, named for what it marks (annotations/spoken.ts);
     // Enter or Space opens its card, as a click does.
     marker.tabIndex = 0;
     marker.setAttribute('role', 'button');
