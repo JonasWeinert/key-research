@@ -30,7 +30,7 @@ const CONTRACT_LANES = 8;
 /** The office host's own command name for a register name. */
 const officeHost = (name: string) => !name.startsWith("office.") ? name : Object.entries(ACTION_ALIASES).find(([, current]) => current === name)?.[0] ?? name.slice("office.".length);
 const officeRegister = (host: string) => ACTION_ALIASES[host] ?? `office.${host}`;
-const composed = ["office.citation.cite", "office.citation.refresh"];
+const composed = ["office.citation.cite", "office.citation.refresh", "office.citation.scan"];
 afterEach(async () => { if (fixtureDirectory) await rm(fixtureDirectory, { recursive: true, force: true }); });
 const root = new URL("../../../", import.meta.url);
 const catalogue: ActionCatalogue = JSON.parse(readFileSync(new URL("docs/api/catalogue.json", root), "utf8"));
@@ -57,7 +57,7 @@ describe("exhaustive REST / SDK MCP catalogue contract", () => {
   it("rejects a closed input for every exported action with identical Rust/Office/UI errors", async () => {
     const dir = await mkdtemp(join(tmpdir(), "key-api-contract-files-")), path = join(dir, "input.docx"); fixtureDirectory = dir; await writeFile(path, "No engine may open this fixture");
     const cases = new Map(catalogue.actions.map(spec => [spec.name, { $b2_unknown: true, ...minimum(spec.params) as object, ...(spec.params.properties && Object.hasOwn(spec.params.properties as object, "workspaceId") ? { workspaceId: "w1" } : {}), ...(Object.hasOwn((spec.params.properties ?? {}) as object, "path") && (spec.params.required as string[] | undefined)?.includes("path") ? { path } : {}) }]));
-    const rustNames = catalogue.actions.filter(spec => spec.target !== "renderer" && !spec.name.startsWith("ui.") && !["office.citation.cite", "office.citation.refresh"].includes(spec.name));
+    const rustNames = catalogue.actions.filter(spec => spec.target !== "renderer" && !spec.name.startsWith("ui.") && !composed.includes(spec.name));
     // Built once per run by vitest's global setup (KEY_CONTRACT_FIXTURE); run alone, the script builds it.
     const rustFixture: [string, string[]] = process.env.KEY_CONTRACT_FIXTURE ? [process.env.KEY_CONTRACT_FIXTURE, []] : [process.execPath, [fileURLToPath(new URL("apps/key-office/scripts/api-contract-fixture.mjs", root))]];
     const rust = JSON.parse(execFileSync(rustFixture[0], rustFixture[1], { input: JSON.stringify(rustNames.map(spec => ({ name: officeHost(spec.name), target: spec.target, params: cases.get(spec.name) }))), encoding: "utf8", maxBuffer: 4 * 1024 * 1024 }));

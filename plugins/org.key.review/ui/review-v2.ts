@@ -6,7 +6,7 @@ import { bridge } from "../../../apps/key-office/apps/key/src/renderer/library-a
 
 export type Phase = "tiab" | "ft";
 export type Runner = "key" | "r" | "python";
-export type Target = "docx" | "note" | "latex" | "googleDocs" | "generic";
+export type Target = "docx" | "note" | "latex" | "googleDocs" | "generic" | "file" | "wordDesktop";
 export type Person = { id: string; name: string; role: "lead" | "reviewer" | "arbiter" };
 export type ReviewSpec = {
   id: string;
@@ -22,7 +22,7 @@ export type ReviewSpec = {
 export type Decided = { rowId: string; phase: Phase; state: "empty" | "pending" | "agree" | "conflict"; finalDecision: string | null; stage: string };
 /** An output to render: `{kind: "prisma" | "studyTable" | "coverage" | "rob" | "forest" | "funnel" | "sof" | "snippet", …options}`. */
 export type Output = { kind: string; id?: string; [option: string]: unknown };
-export type Payload = { target: Target; marker: string; bookmark: string; link: string; html?: string; text?: string; latex?: string; preamble: string[]; figure?: { format: "svg" | "png"; svg: string; pngBase64?: string; width: number; height: number; alt: string }; fileName?: string; citations: string[] };
+export type Payload = { target: Target; marker: string; bookmark: string; link: string; html?: string; text?: string; latex?: string; preamble: string[]; figure?: { format: "svg" | "png"; svg: string; pngBase64?: string; width: number; height: number; alt: string }; fileName?: string; citations: string[]; placed?: { path: string; replaced: boolean; files: string[] } };
 
 export type ReviewV2 = ReturnType<typeof reviewV2>;
 
@@ -64,8 +64,8 @@ export function reviewV2(workspaceId: string) {
     robJudge: (reviewId: string, toolId: string, rowId: string, person: string, domain: string, level: string | null, reason?: string, support?: string) => call("review.rob.judge", { reviewId, toolId, rowId, person, domain, level, reason, support }),
     robAssessments: (reviewId: string, toolId: string) => call("review.rob.assessments", { reviewId, toolId }),
     robReport: (reviewId: string, toolId: string, detail?: boolean) => call<{ markdown: string; html: string }>("review.rob.report", { reviewId, toolId, detail }),
-    render: (reviewId: string, output: Output, target?: Target) => call<Payload>("review.output.render", { reviewId, output, target }),
-    insert: (reviewId: string, output: Output, target?: Target, anchor?: string) => call<Payload>("review.output.insert", { reviewId, output, target, anchor }),
+    render: (reviewId: string, output: Output, target?: Target, path?: string) => call<Payload>("review.output.render", { reviewId, output, target, path }),
+    insert: (reviewId: string, output: Output, target?: Target, anchor?: string, path?: string) => call<Payload>("review.output.insert", { reviewId, output, target, anchor, path }),
     refresh: (reviewId: string, document: string, target?: Target) => call<{ document: string; refreshed: string[] }>("review.output.refresh", { reviewId, document, target }),
     snippet: (reviewId: string, section: string) => call<{ section: string; text: string; html: string; latex: string; citations: string[] }>("review.output.snippet", { reviewId, section }),
     // engine ports (review-v2 agent): generated from the manifest; one method per ported action.

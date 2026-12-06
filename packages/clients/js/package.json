@@ -1,0 +1,19 @@
+{
+  "name": "@key/api-client",
+  "version": "0.1.0",
+  "description": "A thin client for Key's local API",
+  "license": "MIT",
+  "type": "module",
+  "main": "src/index.js",
+  "types": "src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.js"
+    }
+  },
+  "files": ["src"],
+  "engines": {
+    "node": ">=18"
+  }
+}

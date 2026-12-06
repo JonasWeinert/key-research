@@ -11,6 +11,8 @@
     "citations.list": "office.citation.list",
     "citations.refresh": "office.citation.refresh",
     "citations.remove": "office.citation.remove",
+    "citations.scan": "office.citation.scan",
+    "citations.scanText": "office.citation.scanText",
     "citations.setData": "office.citation.data.set",
     "citations.update": "office.citation.update",
     "citations.useKeyFormat": "office.citation.adoptKeyFormat",

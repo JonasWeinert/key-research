@@ -1,7 +1,8 @@
 //! Insertion payloads for documents and the link back that lets "refresh from review" find an
 //! inserted output and replace it. Targets: Key's DOCX editor (HTML paste or an image in a
 //! bookmark named for the output), notes (HTML), and through the browser add-on Overleaf
-//! (LaTeX/TikZ), Google Docs and generic editors (HTML). The engine builds payloads and
+//! (LaTeX/TikZ), Google Docs and generic editors (HTML), linked files (`.tex`, `.md`) and Word
+//! on the desktop through its add-in. The engine builds payloads and
 //! replaces marked blocks in text; the editors place them.
 use super::Figure;
 use serde::{Deserialize, Serialize};
@@ -19,11 +20,15 @@ pub enum Target {
     GoogleDocs,
     /// Any other editor the add-on reaches (HTML paste, plain text fallback).
     Generic,
+    /// A linked text file (.tex, .md): the marked block is found and replaced in the file.
+    File,
+    /// Word on the desktop, through Key's Word add-in (HTML in a content control).
+    WordDesktop,
 }
 
 impl Target {
     pub fn parse(text: &str) -> Result<Self, String> {
-        serde_json::from_value(json!(text)).map_err(|_| format!("Unknown target {text}: docx, note, latex, googleDocs or generic"))
+        serde_json::from_value(json!(text)).map_err(|_| format!("Unknown target {text}: docx, note, latex, googleDocs, generic, file or wordDesktop"))
     }
     /// Whether the target takes SVG images (Google Docs does not).
     pub fn takes_svg(self) -> bool {
@@ -67,6 +72,9 @@ pub struct Payload {
     pub file_name: Option<String>,
     /// Citation keys the content uses (the editor adds them to its bibliography).
     pub citations: Vec<String>,
+    /// For a file target: what the engine wrote (it places these itself).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub placed: Option<super::file::Placed>,
 }
 
 pub fn wrap_html(marker: &str, link: &str, html: &str) -> String {
@@ -151,5 +159,7 @@ mod tests {
         assert_eq!(bookmark("forest-1"), "_KeyReview_forest_1");
         assert_eq!(Target::parse("googleDocs").unwrap(), Target::GoogleDocs);
         assert!(!Target::GoogleDocs.takes_svg());
+        assert_eq!(Target::parse("file").unwrap(), Target::File);
+        assert_eq!(Target::parse("wordDesktop").unwrap(), Target::WordDesktop);
     }
 }

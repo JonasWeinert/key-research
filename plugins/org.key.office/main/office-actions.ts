@@ -67,6 +67,7 @@ const KEY_ACTIONS: (ActionSpec & { run(r: OfficeActions, p: Params): Promise<unk
         slide: { type: ["integer", "string"], description: "PPTX: index or slide:<key>" },
         shape: { type: ["integer", "string"], description: "PPTX: id, name, title, body, subtitle" },
         notes: { type: "boolean", description: "PPTX: in the speaker notes" },
+        replace: { type: "object", properties: { text: str("Plain text the citation takes the place of, exactly as in the document (citations.scan)"), occurrence: { type: "integer", description: "Which match of it in the body, 0-based (default 0)" } }, required: ["text"], description: "DOCX: in place of plain text" },
         ...styleProps,
         bibliography: bibliographyMode,
       },
@@ -75,6 +76,16 @@ const KEY_ACTIONS: (ActionSpec & { run(r: OfficeActions, p: Params): Promise<unk
     },
     result: { type: "object", properties: { id: str("The new citation"), href: str(""), text: str("Its text after the refresh"), updated: { type: "integer" }, bibliography: { type: "string" } } },
     run: (r, p) => r.cite(p),
+  },
+  {
+    name: "citations.scan",
+    title: "Scan for plain-text citations",
+    description: "Finds citations typed as plain text in a Word document (author-year \"(Doe & Roe, 2020)\", \"Doe (2020)\", numeric \"[3]\" against its reference list) and matches them against the library: each with its status (matched, ambiguous, unmatched) and the works it can mean. citations.cite with `replace` turns one into a live Key citation.",
+    kinds: ["docx"],
+    mutates: false,
+    params: { type: "object", properties: { doc, workspaceId: workspace }, required: ["doc", "workspaceId"], additionalProperties: false },
+    result: { type: "object", properties: { found: { type: "array", items: { type: "object" } }, references: { type: "array", items: { type: "object" } }, works: { type: "object", description: "The matched works by id: title, authors, year" } } },
+    run: (r, p) => r.scan(p),
   },
 ];
 
@@ -130,18 +141,45 @@ export class OfficeActions {
     return { updated: updates.length, bibliography, missing: rendered.missing ?? [] };
   }
 
+  /** Plain-text citations matched against the library: the host finds them and names the
+   *  authors to look up, the library answers those authors' works, and the host matches. */
+  async scan(p: Params): Promise<unknown> {
+    const { doc, workspaceId } = p as { doc: number; workspaceId: string };
+    const first = (await this.run("citations.scanText", { doc })) as Scanned;
+    const ids = new Set<string>();
+    for (const name of first.names.slice(0, 200)) {
+      const found = await this.hosts.library<{ hits?: { sourceId?: string; source?: { id?: string } }[] }>("store_search", { text: name, mode: "keyword", limit: 50, passagesPerSource: 0, filters: [{ field: "creator", value: name, op: "contains" }] }, workspaceId).catch(() => ({ hits: [] }));
+      for (const hit of found.hits ?? []) {
+        const id = hit.sourceId ?? hit.source?.id;
+        if (id) ids.add(id);
+      }
+    }
+    const library = ids.size ? await this.hosts.library<Csl[]>("store_cite_items", { ids: [...ids] }, workspaceId) : [];
+    const scanned = (await this.run("citations.scanText", { doc, library })) as Scanned;
+    const used = new Set(scanned.found.flatMap((f) => f.cites.flatMap((c) => c.matches)));
+    const works = Object.fromEntries(
+      library
+        .filter((w) => used.has(w.id))
+        .map((w) => [w.id, { title: w.title ?? "", authors: (w.author ?? []).map((a) => a.family ?? a.literal ?? "").filter(Boolean), year: w.issued?.["date-parts"]?.[0]?.[0] ?? null }]),
+    );
+    return { found: scanned.found, references: scanned.references, works };
+  }
+
   async cite(p: Params): Promise<unknown> {
     const { doc, workspaceId, items } = p as { doc: number; workspaceId: string; items: CiteItem[] };
     if (!items.length) throw Error("citations.cite: `items` needs at least one work");
     const one = await this.render(workspaceId, { citations: [{ items }], bibliography: false, ...style(p) });
     const kind = ((await this.run("document.info", { doc })) as { kind?: string }).kind;
-    const place = Object.fromEntries(["anchor", "position", "slide", "shape", "notes"].filter((k) => p[k] !== undefined).map((k) => [k, p[k]]));
+    const place = Object.fromEntries(["anchor", "position", "slide", "shape", "notes", "replace"].filter((k) => p[k] !== undefined).map((k) => [k, p[k]]));
     const inserted = (await this.run("citations.insert", { doc, items, ...(one.hrefs?.[0] ? { href: one.hrefs[0] } : {}), text: one.citations[0]?.text || "(…)", ...place, ...(one.noteStyle && kind === "docx" ? { note: 1 } : {}) })) as { id: string; href: string };
     const refreshed = await this.refresh({ doc, workspaceId, ...style(p), ...(p.bibliography ? { bibliography: p.bibliography } : {}) });
     const now = ((await this.run("citations.list", { doc })) as Listed).citations.find((c) => c.id === inserted.id);
     return { ...inserted, text: now?.text ?? "", ...refreshed };
   }
 }
+
+type Scanned = { found: { cites: { matches: string[] }[] }[]; names: string[]; references: unknown[] };
+type Csl = { id: string; title?: string; author?: { family?: string; literal?: string }[]; issued?: { "date-parts"?: unknown[][] } };
 
 const style = (p: Params) => ({ ...(typeof p.style === "string" ? { style: p.style } : {}), ...(typeof p.locale === "string" ? { locale: p.locale } : {}) });
 

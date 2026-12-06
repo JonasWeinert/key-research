@@ -52,11 +52,22 @@ pub struct ModelOptions {
     pub method: String,
     pub hartung_knapp: bool,
     pub level: f64,
+    /// Further analyses on the same studies; each answers its own section of the result.
+    /// Meta-regression on the mapped moderators (`metaReg` in `metareg.rs`).
+    pub meta_regression: bool,
+    /// The three-level model, estimates nested in the mapped cluster (`DepResult`).
+    pub multilevel: bool,
+    /// Trim and fill with this estimator, `L0` or `R0` (`TrimFill` in `pubbias.rs`).
+    pub trim_fill: Option<String>,
+    /// Network meta-analysis of the mapped treatment contrasts (R and Python).
+    pub network: bool,
+    /// The network's reference treatment (the first in alphabetical order when unset).
+    pub reference: Option<String>,
 }
 
 impl Default for ModelOptions {
     fn default() -> Self {
-        ModelOptions { measure: "RR".into(), method: "reml".into(), hartung_knapp: false, level: 0.95 }
+        ModelOptions { measure: "RR".into(), method: "reml".into(), hartung_knapp: false, level: 0.95, meta_regression: false, multilevel: false, trim_fill: None, network: false, reference: None }
     }
 }
 
@@ -83,6 +94,40 @@ pub struct AnalysisInput {
     pub label: String,
     pub options: ModelOptions,
     pub studies: Vec<StudyData>,
+    /// Moderators, one value per study (empty when none are mapped).
+    pub moderators: Vec<crate::metareg::Moderator>,
+    /// The cluster (study) of each estimate, for the multilevel model (empty when unmapped).
+    pub cluster: Vec<String>,
+    /// Each row's contrast, treatment against comparator, for a network (empty when unmapped).
+    pub treatments: Vec<(String, String)>,
+}
+
+/// A network meta-analysis (contrast-based, random effects with one τ²): each treatment
+/// against the reference, on the analysis scale.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Network {
+    pub reference: String,
+    pub treatments: Vec<String>,
+    pub estimates: Vec<NetworkEstimate>,
+    pub tau2: f64,
+    /// The generalised Cochran's Q of the whole network.
+    pub q: f64,
+    pub q_df: f64,
+    pub q_p: f64,
+    pub k: usize,
+    pub warnings: Vec<String>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct NetworkEstimate {
+    pub treatment: String,
+    pub estimate: f64,
+    pub se: f64,
+    pub ci_low: f64,
+    pub ci_high: f64,
+    pub p: f64,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
@@ -189,6 +234,11 @@ pub struct AnalysisResult {
     pub subgroup_test: Option<Test>,
     pub egger: Option<Egger>,
     pub leave_one_out: Vec<LeaveOneOut>,
+    /// The further analyses the options asked for, in the shapes of Key's own engine.
+    pub meta_regression: Option<crate::metareg::MetaReg>,
+    pub multilevel: Option<crate::dependence::DepResult>,
+    pub trim_fill: Option<crate::pubbias::TrimFill>,
+    pub network: Option<Network>,
     pub warnings: Vec<String>,
     /// The run's log file (R and Python), relative to the project folder.
     pub log: Option<String>,

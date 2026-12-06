@@ -2209,6 +2209,7 @@ dependencies = [
  "key-office-docx",
  "key-office-kit",
  "key-office-pptx",
+ "regex",
  "serde_json",
  "wordcraft-doc",
  "wordcraft-engine",

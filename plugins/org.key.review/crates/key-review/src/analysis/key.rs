@@ -19,7 +19,7 @@ impl Runner for KeyRunner {
     fn run(&self, input: &AnalysisInput) -> Result<AnalysisResult, String> {
         let options = input.options.meta()?;
         let a = meta::analyse(&input.studies, &options)?;
-        Ok(AnalysisResult {
+        let mut result = AnalysisResult {
             shape: SHAPE,
             runner: RunnerKind::Key,
             engine: format!("key-review {}", env!("CARGO_PKG_VERSION")),
@@ -45,7 +45,69 @@ impl Runner for KeyRunner {
             warnings: Vec::new(),
             log: None,
             script_hash: None,
-        })
+            ..Default::default()
+        };
+        extras(input, &a, &options, &mut result);
+        Ok(result)
+    }
+}
+
+/// The further analyses the options ask for, on the studies the main model used. A section
+/// that cannot be fitted leaves a warning instead.
+fn extras(input: &AnalysisInput, a: &meta::Analysis, options: &meta::Options, out: &mut AnalysisResult) {
+    let o = &input.options;
+    let index: Vec<usize> = a.studies.iter().filter_map(|s| input.studies.iter().position(|d| d.id == s.id)).collect();
+    if index.len() != a.studies.len() {
+        out.warnings.push("Some studies could not be matched to their data; the further analyses were skipped".into());
+        return;
+    }
+    let ids: Vec<String> = a.studies.iter().map(|s| s.id.clone()).collect();
+    let labels: Vec<String> = a.studies.iter().map(|s| s.label.clone()).collect();
+    let y: Vec<f64> = a.studies.iter().map(|s| s.yi).collect();
+    let v: Vec<f64> = a.studies.iter().map(|s| s.vi).collect();
+    let mods: Vec<crate::metareg::Moderator> = input
+        .moderators
+        .iter()
+        .map(|m| crate::metareg::Moderator { values: index.iter().map(|i| m.values.get(*i).cloned().unwrap_or(crate::metareg::ModValue::Missing)).collect(), ..m.clone() })
+        .collect();
+    let mut warn = |what: &str, e: String| out.warnings.push(format!("{what}: {e}"));
+    let method = match options.method {
+        meta::Method::Fe => "fe",
+        meta::Method::Dl => "dl",
+        meta::Method::Reml => "reml",
+    };
+    if o.meta_regression {
+        if mods.is_empty() {
+            warn("Meta-regression", "map at least one moderator column".into());
+        } else {
+            let reg = crate::metareg::RegOptions { method: method.into(), knapp_hartung: o.hartung_knapp, level: o.level, ..Default::default() };
+            match crate::metareg::metareg(&ids, &labels, &y, &v, &mods, &reg) {
+                Ok(r) => out.meta_regression = Some(r),
+                Err(e) => warn("Meta-regression", e),
+            }
+        }
+    }
+    if o.multilevel {
+        if input.cluster.len() != input.studies.len() {
+            warn("Multilevel model", "map the column that names each estimate's study".into());
+        } else {
+            let cluster: Vec<String> = index.iter().map(|i| input.cluster[*i].clone()).collect();
+            let dep = crate::dependence::DepOptions { model: "three-level".into(), robust: false, hartung_knapp: o.hartung_knapp, level: o.level, ..Default::default() };
+            match crate::dependence::analyse(&ids, &cluster, &y, &v, &[], &dep) {
+                Ok(r) => out.multilevel = Some(r),
+                Err(e) => warn("Multilevel model", e),
+            }
+        }
+    }
+    if let Some(estimator) = &o.trim_fill {
+        let estimator = if estimator.eq_ignore_ascii_case("R0") { "R0" } else { "L0" };
+        match crate::pubbias::trim_fill(&y, &v, options.method, estimator) {
+            Ok(r) => out.trim_fill = Some(r),
+            Err(e) => warn("Trim and fill", e),
+        }
+    }
+    if o.network {
+        out.warnings.push("Network meta-analysis runs with R (metafor) or Python; choose one of them as the runner".into());
     }
 }
 
@@ -74,7 +136,7 @@ pub(crate) mod tests {
         AnalysisInput {
             id: "bcg".into(),
             label: "BCG vaccine".into(),
-            options: ModelOptions { measure: measure.into(), method: method.into(), hartung_knapp: false, level: 0.95 },
+            options: ModelOptions { measure: measure.into(), method: method.into(), ..Default::default() },
             studies: BCG
                 .iter()
                 .enumerate()
@@ -89,6 +151,7 @@ pub(crate) mod tests {
                     ..Default::default()
                 })
                 .collect(),
+            ..Default::default()
         }
     }
 
@@ -138,5 +201,51 @@ pub(crate) mod tests {
         let funnel = funnel(&r);
         assert_eq!(funnel.points.len(), 13);
         close(funnel.center, -0.4303, "funnel centre is the FE estimate");
+    }
+
+    /// V3: the further analyses come back in the same shapes from Key's engine and from the
+    /// R template (a result written by templates/analysis.R with metafor 5.2.1 on dat.bcg,
+    /// latitude as moderator, allocation as cluster and a made-up three-treatment network).
+    #[test]
+    fn further_analyses_answer_the_engine_shapes() {
+        const ABLAT: [f64; 13] = [44., 55., 42., 52., 13., 44., 19., 13., 27., 42., 18., 33., 33.];
+        let mut input = bcg_input("RR", "reml");
+        input.options.meta_regression = true;
+        input.options.multilevel = true;
+        input.options.trim_fill = Some("L0".into());
+        input.options.network = true;
+        input.moderators = vec![crate::metareg::Moderator { name: "Latitude".into(), kind: "continuous".into(), values: ABLAT.iter().map(|v| crate::metareg::ModValue::Num(*v)).collect() }];
+        input.cluster = input.studies.iter().map(|s| s.subgroup.clone().unwrap()).collect();
+        let key = KeyRunner.run(&input).unwrap();
+        let reg = key.meta_regression.as_ref().unwrap();
+        close(reg.coefficients[1].estimate, -0.0291016609, "latitude slope");
+        close(reg.tau2, 0.0763546947, "residual tau2");
+        assert_eq!(key.trim_fill.as_ref().unwrap().k0, 1);
+        assert!(key.multilevel.is_some() && key.network.is_none() && key.warnings.iter().any(|w| w.contains("Network")));
+
+        let r: AnalysisResult = serde_json::from_str(include_str!("../../tests/fixtures/r-further-analyses.json")).unwrap();
+        r.validate().unwrap();
+        let rr = r.meta_regression.as_ref().unwrap();
+        close(rr.coefficients[1].estimate, reg.coefficients[1].estimate, "R latitude slope");
+        let (rt, kt) = (r.trim_fill.as_ref().unwrap(), key.trim_fill.as_ref().unwrap());
+        assert_eq!((rt.k0, rt.side.as_str()), (kt.k0, kt.side.as_str()));
+        close(rt.pooled.estimate, kt.pooled.estimate, "trim and fill estimate");
+        let (rm, km) = (r.multilevel.as_ref().unwrap(), key.multilevel.as_ref().unwrap());
+        close(rm.coefficients[0].estimate, km.coefficients[0].estimate, "three-level estimate");
+        let n = r.network.as_ref().unwrap();
+        assert_eq!((n.reference.as_str(), n.estimates.len()), ("A", 2));
+        close(n.tau2, 0.2864271798, "network tau2");
+    }
+
+    /// The export writes the mapped extra columns and names the moderators in spec.json.
+    #[test]
+    fn export_writes_the_further_columns() {
+        let mut input = bcg_input("RR", "reml");
+        input.moderators = vec![crate::metareg::Moderator { name: "Allocation".into(), kind: "categorical".into(), values: input.studies.iter().map(|s| crate::metareg::ModValue::Cat(s.subgroup.clone().unwrap())).collect() }];
+        input.cluster = input.studies.iter().map(|s| s.id.clone()).collect();
+        let csv = crate::analysis::project::studies_csv(&input);
+        assert!(csv.lines().next().unwrap().ends_with(",ratio,cluster,mod1"));
+        assert!(csv.lines().nth(1).unwrap().ends_with(",FALSE,s1,random"));
+        assert_eq!(crate::analysis::project::moderator_spec(&input)[0]["kind"], "categorical");
     }
 }

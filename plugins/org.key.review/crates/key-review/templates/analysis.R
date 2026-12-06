@@ -78,6 +78,115 @@ if (nrow(d) > 2) {
   loo <- lapply(seq_len(nrow(d)), function(i) list(id = as.character(d$id[i]), label = d$label[i], estimate = l$estimate[i], ciLow = l$ci.lb[i], ciHigh = l$ci.ub[i], i2 = l$I2[i]))
 }
 
+# Further analyses, in the shapes of Key's own engine (metareg.rs, dependence.rs, pubbias.rs).
+warn <- character()
+mods <- if (length(spec$moderators)) as.data.frame(spec$moderators, stringsAsFactors = FALSE) else NULL
+coef_list <- function(f, names) lapply(seq_along(names), function(i) list(
+  name = names[i], estimate = f$beta[i, 1], se = f$se[i], statistic = f$zval[i],
+  df = if (identical(f$test, "z")) NULL else as.numeric(f$ddf[min(i, length(f$ddf))]),
+  p = f$pval[i], lower = f$ci.lb[i], upper = f$ci.ub[i]))
+design <- function(rows) {
+  X <- matrix(1, length(rows), 1)
+  names <- "Intercept"
+  for (j in seq_len(nrow(mods))) {
+    col <- d[[mods$column[j]]][rows]
+    if (mods$kind[j] == "continuous") {
+      X <- cbind(X, as.numeric(col)); names <- c(names, mods$name[j])
+    } else {
+      lv <- sort(unique(as.character(col)))
+      for (l in lv[-1]) { X <- cbind(X, as.numeric(col == l)); names <- c(names, paste0(mods$name[j], ": ", l)) }
+    }
+  }
+  list(X = X, names = names)
+}
+pooled_full <- function(f) {
+  pr <- predict(f, level = level)
+  list(estimate = as.numeric(f$b), se = f$se, lower = f$ci.lb, upper = f$ci.ub, statistic = f$zval, p = f$pval,
+    tau2 = f$tau2, tau = sqrt(f$tau2), q = f$QE, df = as.integer(f$k - 1), qP = f$QEp, i2 = f$I2, h2 = f$H2,
+    piLower = if (f$method != "FE") pr$pi.lb else NULL, piUpper = if (f$method != "FE") pr$pi.ub else NULL,
+    k = as.integer(f$k), method = tolower(f$method), hartungKnapp = identical(f$test, "knha"))
+}
+
+metaRegression <- NULL
+if (isTRUE(opt$metaRegression)) {
+  if (is.null(mods)) warn <- c(warn, "Meta-regression: map at least one moderator column") else {
+    r <- try({
+      rows <- which(complete.cases(d[, mods$column, drop = FALSE]))
+      dz <- design(rows)
+      p <- ncol(dz$X)
+      test <- if (hk && method != "FE") "knha" else "z"
+      f <- rma(es$yi[rows], es$vi[rows], mods = dz$X, intercept = FALSE, btt = seq_len(p)[-1], method = method, test = test, level = level)
+      f0 <- if (method != "FE") rma(es$yi[rows], es$vi[rows], method = method) else NULL
+      bubble <- NULL
+      if (nrow(mods) == 1 && mods$kind[1] == "continuous") {
+        x <- dz$X[, 2]
+        grid <- seq(min(x), max(x), length.out = 50)
+        pg <- predict(f, newmods = cbind(1, grid), level = level)
+        wt <- weights(f)
+        bubble <- list(moderator = mods$name[1],
+          points = lapply(seq_along(rows), function(i) list(id = as.character(d$id[rows[i]]), label = d$label[rows[i]], x = x[i], yi = es$yi[rows[i]], weight = unname(wt[i]))),
+          line = lapply(seq_along(grid), function(i) list(x = grid[i], fit = pg$pred[i], lower = pg$ci.lb[i], upper = pg$ci.ub[i])))
+      }
+      list(coefficients = coef_list(f, dz$names), method = tolower(method), test = test, k = as.integer(f$k), p = as.integer(p),
+        tau2 = f$tau2, i2 = f$I2, h2 = f$H2,
+        r2 = if (is.null(f0)) NULL else if (f0$tau2 > 0) max(0, 100 * (f0$tau2 - f$tau2) / f0$tau2) else 0,
+        qe = f$QE, qeDf = as.integer(f$k - p), qeP = f$QEp, qm = f$QM,
+        qmDf = list(as.integer(p - 1), if (test == "knha") as.integer(f$k - p) else NULL), qmP = f$QMp,
+        permutation = NULL, bubble = bubble, leftOut = as.list(d$label[-rows]), warnings = list())
+    }, silent = TRUE)
+    if (inherits(r, "try-error")) warn <- c(warn, paste("Meta-regression:", conditionMessage(attr(r, "condition")))) else metaRegression <- r
+  }
+}
+
+multilevel <- NULL
+if (isTRUE(opt$multilevel)) {
+  if (is.null(d$cluster)) warn <- c(warn, "Multilevel model: map the column that names each estimate's study") else {
+    r <- try({
+      ml <- data.frame(cluster = as.character(d$cluster), estimate = seq_len(nrow(d)))
+      f <- rma.mv(es$yi, es$vi, random = ~ 1 | cluster / estimate, data = ml, method = "REML", test = if (hk) "t" else "z", level = level)
+      list(model = "three-level", modelLabel = "Three-level random-effects model (REML)", k = as.integer(f$k),
+        studies = length(unique(ml$cluster)), coefficients = coef_list(f, "Intercept"), robust = NULL,
+        sigma2 = as.list(f$sigma2), rho = NULL, aggregated = NULL, pooled = NULL, warnings = list())
+    }, silent = TRUE)
+    if (inherits(r, "try-error")) warn <- c(warn, paste("Multilevel model:", conditionMessage(attr(r, "condition")))) else multilevel <- r
+  }
+}
+
+trimFill <- NULL
+if (!is.null(opt$trimFill)) {
+  r <- try({
+    estimator <- if (toupper(opt$trimFill) == "R0") "R0" else "L0"
+    tf <- trimfill(rma(es$yi, es$vi, method = method), estimator = estimator)
+    filled <- which(tf$fill)
+    list(estimator = estimator, side = tf$side, k0 = as.integer(tf$k0), seK0 = tf$se.k0,
+      pK0 = if (estimator == "R0") tf$p.k0 else NULL,
+      filled = lapply(filled, function(i) c(tf$yi[i], tf$vi[i])), pooled = pooled_full(tf))
+  }, silent = TRUE)
+  if (inherits(r, "try-error")) warn <- c(warn, paste("Trim and fill:", conditionMessage(attr(r, "condition")))) else trimFill <- r
+}
+
+network <- NULL
+if (isTRUE(opt$network)) {
+  if (is.null(d$treatment)) warn <- c(warn, "Network meta-analysis: map the treatment and comparator columns") else {
+    r <- try({
+      tr <- sort(unique(c(as.character(d$treatment), as.character(d$comparator))))
+      ref <- if (!is.null(opt$reference) && opt$reference %in% tr) opt$reference else tr[1]
+      others <- setdiff(tr, ref)
+      X <- matrix(sapply(others, function(t) (d$treatment == t) - (d$comparator == t)), nrow = nrow(d))
+      # Contrast-based, one tau^2 (metafor's rma.mv, as in its network meta-analysis examples).
+      f <- if (method == "FE") rma(es$yi, es$vi, mods = X, intercept = FALSE, method = "FE", level = level) else
+        rma.mv(es$yi, es$vi, mods = X, intercept = FALSE, random = ~ 1 | contrast, data = data.frame(contrast = seq_len(nrow(d))), method = "REML", test = if (hk) "t" else "z", level = level)
+      tau2 <- if (method == "FE") 0 else f$sigma2[1]
+      nw <- character()
+      if (!is.null(d$cluster) && any(duplicated(d$cluster))) nw <- c(nw, "Some studies give several contrasts; they are treated as independent")
+      list(reference = ref, treatments = as.list(tr),
+        estimates = lapply(seq_along(others), function(i) list(treatment = others[i], estimate = f$beta[i, 1], se = f$se[i], ciLow = f$ci.lb[i], ciHigh = f$ci.ub[i], p = f$pval[i])),
+        tau2 = tau2, q = f$QE, qDf = f$k - f$p, qP = f$QEp, k = as.integer(f$k), warnings = as.list(nw))
+    }, silent = TRUE)
+    if (inherits(r, "try-error")) warn <- c(warn, paste("Network meta-analysis:", conditionMessage(attr(r, "condition")))) else network <- r
+  }
+}
+
 result <- list(
   shape = 1, runner = "r",
   engine = paste0("metafor ", packageVersion("metafor"), " (", R.version.string, ")"),
@@ -85,7 +194,9 @@ result <- list(
   transform = if (m %in% c("RR", "OR") || (m == "GEN" && any(d$ratio))) "exp" else "none",
   pooled = pooled(fit), fixed = pooled(fe), heterogeneity = heterogeneity(fit),
   studies = studies, skipped = skipped, subgroups = subgroups, subgroupTest = subgroupTest,
-  egger = egger, leaveOneOut = loo, warnings = list())
+  egger = egger, leaveOneOut = loo,
+  metaRegression = metaRegression, multilevel = multilevel, trimFill = trimFill, network = network,
+  warnings = as.list(warn))
 dir.create(file.path(root, "results"), showWarnings = FALSE)
 write_json(result, file.path(root, "results", "r.json"), auto_unbox = TRUE, digits = NA, null = "null", pretty = TRUE)
 cat("Wrote results/r.json:", m, method, "k =", fit$k, "\n")

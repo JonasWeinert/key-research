@@ -10,6 +10,8 @@ import { provideSeam } from "../../../apps/key-office/apps/key/src/renderer/cont
 import LinkedFolders from "./LinkedFolders";
 import { describeLinkedFile, linkedFile, linkedFolders, openLinkedFile } from "./linked-files";
 import type { FilesItems } from "./api";
+import { provideInsertTargets } from "../../../apps/key-office/apps/key/src/renderer/contributions/insert-targets";
+import { fileInsertTargets } from "./insert-targets";
 
 const OWNER = "org.key.files";
 const TerminalPane = lazyComponent(() => import("./TerminalPane").then((m) => m.default));
@@ -23,3 +25,5 @@ contributeView<ContentSpec>(OWNER, { id: "file", title: "File", icon: "file", op
 );
 
 provideSeam<FilesItems>(OWNER, "org.key.files.items", { LinkedFolders, folders: linkedFolders, file: linkedFile, describe: describeLinkedFile, open: openLinkedFile });
+// The open .tex and Markdown files as places for outputs (`documents.insertTargets`).
+provideInsertTargets(OWNER, "files", fileInsertTargets, 15);

@@ -302,7 +302,7 @@ pub fn effect(s: &StudyData, measure: Measure) -> Result<Effect, String> {
     }
 }
 
-#[derive(Clone, Debug, Serialize, PartialEq)]
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Pooled {
     pub estimate: f64,

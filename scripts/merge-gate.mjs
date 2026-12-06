@@ -38,6 +38,9 @@ export const STEPS = [
   ['rust', node, ['scripts/run-tests.mjs', 'cargo', '--all'], repo],
   ['vitest', node, ['scripts/run-tests.mjs', 'vitest'], repo],
   ['ledger', node, ['apps/key-office/scripts/capability-ledger.mjs', '--check'], repo],
+  // The API clients (packages/clients) against a catalogue regenerated from the code.
+  ['api-clients', node, ['apps/key-office/scripts/api-clients.mjs', '--regenerate', '--check'], repo],
+  ['api-clients-tests', node, ['--test', 'apps/key-office/scripts/api-clients.test.mjs', 'apps/key-office/scripts/api-reference.test.mjs'], repo],
   // Golden screenshots: each group folder in tests/golden/specimens (golden.json + baseline.json).
   ['golden', node, ['scripts/golden-gate.mjs'], office],
   ['behaviour-changes', null, [], repo, { inline: behaviourChanges }],

@@ -3,6 +3,7 @@ import { bridge } from "../../../apps/key-office/apps/key/src/renderer/library-a
 import { libraryAction } from "../../../apps/key-office/apps/key/src/renderer/actions-library";
 import "./actions";
 import { FileController, type FileState } from "./file-controller";
+import { INSERTABLE, setOpenTextFile } from "./insert-targets";
 import { fileCommands } from "./commands";
 import { registerSurfaceCommands } from "../../../apps/key-office/apps/key/src/renderer/commands/surface-commands";
 import DelimitedTable from "./DelimitedTable";
@@ -38,6 +39,22 @@ export default function ConnectedTextFile({ workspaceId, id, name, onBinary, for
     });
     return () => { off(); controller.dispose(); };
   }, [controller, workspaceId]);
+  // A .tex or Markdown file is a place for outputs (`documents.insertTargets`) while it is open.
+  useEffect(() => {
+    if (!INSERTABLE.test(name)) return;
+    let gone = false;
+    void libraryAction("library.file.get", { workspaceId, id }).then((file) => {
+      const absPath = (file as { absPath?: string } | null)?.absPath;
+      if (gone || !absPath) return;
+      setOpenTextFile(id, {
+        name,
+        absPath,
+        flush: () => controller.flush().catch(() => { if (controller.state.dirty || controller.state.conflict) throw Error(`${name} has changes that are not saved yet: save or reload it first`); }),
+        reload: () => controller.diskChanged(),
+      });
+    }).catch(() => {});
+    return () => { gone = true; setOpenTextFile(id, null); };
+  }, [controller, workspaceId, id, name]);
   useEffect(() => { if (state?.error && /binary|valid UTF|Incomplete text BOM/.test(state.error)) onBinary(); }, [state?.error]);
   const doc = state?.document;
   // One toolbar row: the view switch and Run on the left, the editor's own tools on the right.

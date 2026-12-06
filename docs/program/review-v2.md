@@ -329,7 +329,7 @@ citation tokens (`[@key]`), so the document's citation engine formats them.
 
 ### 4.3 Insertion and refresh
 
-`review.output.insert {reviewId, output, target}` returns an insertion payload and records where
+`review.output.insert {reviewId, output, target, path?}` returns an insertion payload and records where
 it was placed (`spec.outputs`); the editor places it (a Rust plugin cannot call the office
 engine or the add-on, so placing is the UI pass's, on the payload):
 
@@ -337,6 +337,9 @@ engine or the add-on, so placing is the UI pass's, on the payload):
   image (figures), wrapped in a bookmark `_KeyReview_<outputId>`; refresh finds the bookmark and
   replaces its content (`office.text.insert` with `anchor: bookmark:<name>`).
 - **Notes**: HTML with a `key://review/<reviewId>/output/<outputId>` link-back attribute.
+- **Linked files** (`target: "file"` with `path`, a `.tex` or Markdown file open in Key): the
+  engine writes it itself (`outputs/file.rs`): the marked block is replaced, or added at the end,
+  and a figure is written beside the file (SVG unless PNG was asked for).
 - **Browser add-on** (Overleaf, Google Docs, generic): the add-on's insertion pipeline
   (`document-api.js` `insert`) gains a `block` payload (`{html, text, latex, image}`) next to
   `citation`; Overleaf takes the LaTeX/TikZ text, Docs and generic editors the HTML paste. The

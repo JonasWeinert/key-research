@@ -122,7 +122,7 @@ pub fn uwls_waap(y: &[f64], v: &[f64]) -> Uwls {
     Uwls { uwls: all, adequately_powered: idx.len(), waap, note }
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, serde::Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct TrimFill {
     pub estimator: String,

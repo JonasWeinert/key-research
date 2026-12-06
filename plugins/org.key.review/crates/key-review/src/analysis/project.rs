@@ -32,11 +32,31 @@ fn num(v: Option<f64>) -> String {
 
 pub const COLUMNS: &[&str] = &["id", "label", "subgroup", "e1", "n1", "e2", "n2", "m1", "sd1", "m2", "sd2", "estimate", "se", "lower", "upper", "ratio"];
 
+/// The further columns, when mapped: each estimate's study (`cluster`), its contrast
+/// (`treatment`, `comparator`) and the moderators (`mod1`, `mod2`, …, named in spec.json).
+fn extra_columns(input: &AnalysisInput) -> Vec<String> {
+    let mut names = Vec::new();
+    if input.cluster.len() == input.studies.len() && !input.cluster.is_empty() {
+        names.push("cluster".to_string());
+    }
+    if input.treatments.len() == input.studies.len() && !input.treatments.is_empty() {
+        names.extend(["treatment".to_string(), "comparator".to_string()]);
+    }
+    names.extend((1..=input.moderators.len()).map(|i| format!("mod{i}")));
+    names
+}
+
+/// What spec.json says about the moderator columns.
+pub fn moderator_spec(input: &AnalysisInput) -> serde_json::Value {
+    serde_json::Value::Array(input.moderators.iter().enumerate().map(|(i, m)| serde_json::json!({ "column": format!("mod{}", i + 1), "name": m.name, "kind": m.kind })).collect())
+}
+
 /// The studies as the scripts read them (NA for missing values).
 pub fn studies_csv(input: &AnalysisInput) -> String {
-    let mut out = COLUMNS.join(",");
+    let extra = extra_columns(input);
+    let mut out = COLUMNS.iter().map(|c| c.to_string()).chain(extra.iter().cloned()).collect::<Vec<_>>().join(",");
     out.push('\n');
-    for s in &input.studies {
+    for (index, s) in input.studies.iter().enumerate() {
         let row = [
             csv_field(&s.id),
             csv_field(&s.label),
@@ -45,6 +65,19 @@ pub fn studies_csv(input: &AnalysisInput) -> String {
             num(s.estimate), num(s.se), num(s.lower), num(s.upper),
             if s.ratio { "TRUE".into() } else { "FALSE".into() },
         ];
+        let mut row = row.to_vec();
+        for name in &extra {
+            row.push(match name.as_str() {
+                "cluster" => csv_field(&input.cluster[index]),
+                "treatment" => csv_field(&input.treatments[index].0),
+                "comparator" => csv_field(&input.treatments[index].1),
+                m => match input.moderators[m[3..].parse::<usize>().unwrap_or(1) - 1].values.get(index) {
+                    Some(crate::metareg::ModValue::Num(v)) => num(Some(*v)),
+                    Some(crate::metareg::ModValue::Cat(c)) => csv_field(c),
+                    _ => "NA".into(),
+                },
+            });
+        }
         out.push_str(&row.join(","));
         out.push('\n');
     }
@@ -85,7 +118,7 @@ impl Project {
             Ok(())
         };
         write(self.root.join("data/studies.csv"), &studies_csv(input), true)?;
-        let spec = serde_json::to_string_pretty(&serde_json::json!({ "id": input.id, "label": input.label, "options": input.options })).map_err(|e| e.to_string())?;
+        let spec = serde_json::to_string_pretty(&serde_json::json!({ "id": input.id, "label": input.label, "options": input.options, "moderators": moderator_spec(input) })).map_err(|e| e.to_string())?;
         write(self.root.join("data/spec.json"), &spec, true)?;
         write(self.root.join("README.md"), &readme(input), false)?;
         write(self.root.join(".gitignore"), "r/renv/library/\nr/renv/staging/\npython/.venv/\n", false)?;
@@ -133,7 +166,7 @@ package: it holds the data Key exported, the scripts, the exact package versions
 every run. You can edit the scripts; Key runs your edited version and records its hash.\n\n\
 | Path | What |\n|---|---|\n\
 | `data/studies.csv` | one row per study, exported from the review's extraction database |\n\
-| `data/spec.json` | the model: measure, method (fe, dl, reml), Hartung–Knapp, level |\n\
+| `data/spec.json` | the model: measure, method (fe, dl, reml), Hartung–Knapp, level, and the further analyses (meta-regression, multilevel, trim and fill, network) |\n\
 | `r/analysis.R` | R: metafor (Viechtbauer 2010); `r/renv.lock` pins every package |\n\
 | `python/analysis.py` | Python: PyMARE, NumPy and SciPy; `python/requirements.lock` pins them |\n\
 | `results/<runner>.json` | the result in Key's shape (the same for Key, R and Python) |\n\

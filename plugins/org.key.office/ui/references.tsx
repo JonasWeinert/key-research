@@ -14,8 +14,9 @@ import { citationsApi, CITATIONS_PANE, type CitationInfo, type CitationsApi, typ
 import { SidePanel } from "@key-reader/ui/SidePanel";
 import { ReferenceList } from "@key-reader/pdfjs/ReferenceList";
 import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
+import { Waiting } from "../../../apps/key-office/apps/key/src/renderer/motion";
 import { showMenu, type MenuEntry } from "../../../apps/key-office/apps/key/src/renderer/item-ui";
-import type { Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import { bridge, type Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 import { WorkAside } from "./deps";
 import { convertEntries as cardConvertEntries, documentLibraryWorks, type CardRequest, type WorkCards } from "./work-card";
 import { prefetchAbstracts } from "./work-details";
@@ -23,11 +24,12 @@ import "../../../apps/key-office/apps/key/src/renderer/reader-panel.css";
 import "../../../apps/key-office/apps/key/src/renderer/reference-aside.css";
 import "./docx.css";
 
-type Tab = "references" | "text";
+type Tab = "references" | "text" | "plain";
 const TAB_KEY = "key.docx.citations.tab";
 const readTab = (): Tab => {
   try {
-    return localStorage.getItem(TAB_KEY) === "text" ? "text" : "references";
+    const tab = localStorage.getItem(TAB_KEY);
+    return tab === "text" || tab === "plain" ? tab : "references";
   } catch {
     return "references";
   }
@@ -52,7 +54,7 @@ export function DocumentCitationsPane({ editor, invoke, workspaceId, cards }: Ci
     editor.togglePane(CITATIONS_PANE, false);
     editor.focus();
   };
-  return <CitationsPanel api={api} invoke={invoke} workspaceId={workspaceId} cards={cards} onKeyDown={onKeyDown} />;
+  return <CitationsPanel api={api} invoke={invoke} workspaceId={workspaceId} cards={cards} onKeyDown={onKeyDown} doc={editor.state.doc} />;
 }
 
 /** Where a citation is: its footnote and page in a document, its slide (or the slide's notes) in a deck. */
@@ -63,9 +65,12 @@ const notIn = (w: WorkInfo) => w.status === "none" || w.status === "likely";
 
 /** The Citations pane over any writing surface's citations (a document, a deck, a note): only
  *  `CitationsApi` drives it. */
-export function CitationsPanel({ api, invoke, workspaceId, cards, onKeyDown }: { api: CitationsApi; invoke: Invoke; workspaceId: string; cards: WorkCards; onKeyDown?: (e: KeyboardEvent<HTMLDivElement>) => void }) {
+export function CitationsPanel({ api, invoke, workspaceId, cards, onKeyDown, doc }: { api: CitationsApi; invoke: Invoke; workspaceId: string; cards: WorkCards; onKeyDown?: (e: KeyboardEvent<HTMLDivElement>) => void; doc?: number }) {
   const snap = useSyncExternalStore(api.subscribe, api.snapshot);
-  const [tab, setTab] = useState<Tab>(readTab);
+  const [tab, setTab] = useState<Tab>(() => {
+    const t = readTab();
+    return t === "plain" && doc === undefined ? "references" : t;
+  });
   const [filter, setFilter] = useState("");
   const [origins, setOrigins] = useState<string[]>([]);
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -95,6 +100,7 @@ export function CitationsPanel({ api, invoke, workspaceId, cards, onKeyDown }: {
         sections={[
           { id: "references", title: "References", badge: snap.works.length || undefined, render: () => <References ctx={ctx} header={header} /> },
           { id: "text", title: "In text", badge: snap.citations.length || undefined, render: () => <InText ctx={ctx} header={header} /> },
+          ...(doc !== undefined ? [{ id: "plain", title: "Plain text", render: () => <PlainText ctx={ctx} doc={doc} /> }] : []),
         ]}
       />
       <Footer api={api} snap={snap} onCheck={() => choose("references")} />
@@ -607,6 +613,101 @@ function citationEntries(ctx: Ctx, c: CitationInfo, works: (WorkInfo | undefined
       { label: `Add ${add.length === 1 ? "its work" : `its ${add.length} works`} to Inbox`, icon: "plus", disabled: !snap.canAdd, run: () => void api.addWorks(add, "inbox") },
     );
   return entries;
+}
+
+// ── citations typed as plain text (office.citation.scan), converted one at a time ──
+type PlainCite = { authors: string[]; year?: string | null; number?: number | null; entry?: string | null; locator?: string | null; matches: string[] };
+type Plain = { text: string; style: string; narrative: boolean; occurrence: number; context: string; status: "matched" | "ambiguous" | "unmatched"; cites: PlainCite[] };
+type PlainWork = { title: string; authors: string[]; year: number | null };
+type PlainScan = { found: Plain[]; works: Record<string, PlainWork> };
+
+const workLine = (w: PlainWork | undefined) => (w ? `${w.authors.slice(0, 2).join(", ")}${w.authors.length > 2 ? " et al." : ""}${w.year ? ` (${w.year})` : ""} · ${w.title}` : "");
+
+function PlainText({ ctx, doc }: { ctx: Ctx; doc: number }) {
+  const { workspaceId } = ctx;
+  const [scan, setScan] = useState<PlainScan | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const run = async () => {
+    setBusy("scan");
+    setError("");
+    try {
+      setScan(await bridge().officeAction<PlainScan>("citations.scan", { doc, workspaceId }));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+  // One at a time: the chosen works replace that occurrence, then the scan runs again (the
+  // occurrences after it count from the text as it now is).
+  const convert = async (f: Plain, ids: string[]) => {
+    setBusy(`${f.text}#${f.occurrence}`);
+    setError("");
+    try {
+      const items = ids.map((id, i) => ({ id, ...(f.cites[i]?.locator ? { locator: f.cites[i].locator!.replace(/^(p|pp)\.?\s*/i, "") } : {}), ...(f.narrative ? { narrative: true } : {}) }));
+      await bridge().officeAction("citations.cite", { doc, workspaceId, items, replace: { text: f.text, occurrence: f.occurrence } });
+      await run();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      setBusy(null);
+    }
+  };
+  const choices = (f: Plain): MenuEntry[] =>
+    f.cites.length === 1 ? f.cites[0].matches.map((id) => ({ label: workLine(scan?.works[id]) || id, icon: "quote", run: () => void convert(f, [id]) })) : [];
+  return (
+    <div className="kx-docx-refs-rows kx-docx-refs-plain">
+      <div className="kx-docx-refs-notice">
+        <span>Citations typed as text, such as (Doe, 2020) or [3], matched against your library.</span>
+        <button type="button" disabled={!!busy} onClick={() => void run()}>
+          {busy === "scan" ? <Waiting kind="search" size={12} aria-label="Scanning" /> : <Icon name="search" size={12} />} {scan ? "Scan again" : "Scan"}
+        </button>
+      </div>
+      {error && <p className="kx-docx-refs-empty">{error}</p>}
+      {scan && (
+        <ReferenceList
+          label="Plain-text citations in document order"
+          references={scan.found.map((f, i) => {
+            const works = f.cites.flatMap((c) => (c.matches.length === 1 ? [scan.works[c.matches[0]]] : []));
+            return {
+              ...f,
+              key: `${f.text}#${f.occurrence}`,
+              number: i + 1,
+              page: undefined,
+              title: f.status === "matched" ? works.map((w) => w?.title || "").join("; ") : f.status === "ambiguous" ? "Several library works match" : "Not found in your library",
+              byline: f.status === "matched" ? works.map(workLine).join("; ") : f.cites.map((c) => c.entry || [c.authors.join(", "), c.year].filter(Boolean).join(" ")).join("; "),
+              text: f.text,
+            };
+          })}
+          keyOf={(f) => f.key}
+          isCurrent={() => false}
+          empty={
+            <div className="key-ref-empty">
+              <Icon name="quote" />
+              <strong>No plain-text citations</strong>
+              <p>Every citation Key can find here is already a live one.</p>
+            </div>
+          }
+          onSelect={() => undefined}
+          aside={(f) => (
+            <div className="key-ref-aside kx-docx-refs-cite">
+              {busy === f.key ? (
+                <Waiting size={12} aria-label="Converting" />
+              ) : f.status === "matched" ? (
+                <button type="button" disabled={!!busy} title="Make it a live Key citation of this work" onClick={() => void convert(f, f.cites.map((c) => c.matches[0]))}>
+                  Convert
+                </button>
+              ) : f.status === "ambiguous" && f.cites.length === 1 ? (
+                <button type="button" disabled={!!busy} aria-haspopup="menu" title="Choose the work it cites" onClick={(e) => menuAt(e.currentTarget, choices(f))}>
+                  Convert <Icon name="chevronDown" size={9} />
+                </button>
+              ) : null}
+            </div>
+          )}
+        />
+      )}
+    </div>
+  );
 }
 
 // ── the document's style and the actions over all citations ──────────────

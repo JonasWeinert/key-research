@@ -246,6 +246,8 @@ pub const ALIASES: &[(&str, &str)] = &[
     ("citations.useKeyFormat", "office.citation.adoptKeyFormat"),
     ("citations.refresh", "office.citation.refresh"),
     ("citations.cite", "office.citation.cite"),
+    ("citations.scan", "office.citation.scan"),
+    ("citations.scanText", "office.citation.scanText"),
 ];
 
 /// Aliases whose old parameters are rewritten for the new action: `ui.source.open` and

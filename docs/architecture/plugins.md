@@ -341,6 +341,7 @@ actions are not interceptable [U]:
 `database.columnTypes`, `database.formula`, `note.editor`, `search.index`, `search.providers`,
 `search.embeddings`, `metadata.extractors`, `metadata.resolvers`, `metadata.fulltext`,
 `media.transcriber`, `files.storage`, `files.importers`, `files.exporters`, `share.targets`,
+`documents.insertTargets`,
 `ai.models`. A plugin may also define seams under its own id (`org.example.x.something`).
 
 **Replacing a core plugin** = installing a provider for its `single` seam and choosing it. Turning

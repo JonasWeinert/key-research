@@ -40,7 +40,7 @@ describe("OfficeActions", () => {
   it("lists the host's actions and Key's beside them, in one shape", async () => {
     const { actions } = fake();
     const names = (await actions.list()).map((a) => a.name);
-    expect(names).toEqual(["document.info", "citations.refresh", "citations.cite"]);
+    expect(names).toEqual(["document.info", "citations.refresh", "citations.cite", "citations.scan"]);
     const cite = (await actions.list("pptx")).find((a) => a.name === "citations.cite")!;
     expect(cite.params).toMatchObject({ type: "object", required: ["doc", "workspaceId", "items"] });
   });
@@ -81,5 +81,37 @@ describe("OfficeActions", () => {
     await expect(actions.run("citations.cite", { doc: 1, items: [] })).rejects.toThrow("`workspaceId` is required");
     await expect(actions.run("citations.refresh", { doc: 1, workspaceId: "ws", colour: 1 })).rejects.toThrow("`colour` is not a parameter here");
     expect(calls).toEqual([]);
+  });
+
+  it("scans plain-text citations: looks the named authors up, matches, and converts one in place", async () => {
+    const calls: { action: string; params: Record<string, unknown> }[] = [];
+    const library: { command: string; args: Record<string, unknown> }[] = [];
+    const doe = { id: "w9", title: "Sleep", author: [{ family: "Doe" }], issued: { "date-parts": [[2020]] } };
+    const hosts: ActionHosts = {
+      office: async (_command, args) => {
+        const { action, params } = args as { action: string; params: Record<string, unknown> };
+        calls.push({ action, params });
+        if (action === "citations.scanText") return { result: { names: ["doe"], references: [], found: [{ text: "(Doe, 2020)", occurrence: 0, cites: [{ matches: params.library ? ["w9"] : [] }] }] } };
+        if (action === "citations.list") return { result: { citations: [], hasBibliography: false } };
+        if (action === "document.info") return { result: { kind: "docx" } };
+        if (action === "citations.insert") return { result: { id: "c1", href: "key://source/w9" } };
+        return { result: {} };
+      },
+      library: async <T,>(command: string, args: Record<string, unknown>) => {
+        library.push({ command, args });
+        if (command === "store_search") return { hits: [{ sourceId: "w9" }] } as T;
+        if (command === "store_cite_items") return [doe] as T;
+        return { citations: [{ text: "(Doe 2020)", html: "" }], noteStyle: false, missing: [] } as T;
+      },
+    };
+    const actions = new OfficeActions(hosts);
+    const scanned = (await actions.run("citations.scan", { doc: 3, workspaceId: "ws" })) as { found: { cites: { matches: string[] }[] }[]; works: Record<string, { title: string; year: number }> };
+    expect(library.slice(0, 2).map((l) => l.command)).toEqual(["store_search", "store_cite_items"]);
+    expect(library[0].args).toMatchObject({ text: "doe", filters: [{ field: "creator", value: "doe", op: "contains" }] });
+    expect(calls.filter((c) => c.action === "citations.scanText")[1].params.library).toEqual([doe]);
+    expect(scanned.found[0].cites[0].matches).toEqual(["w9"]);
+    expect(scanned.works.w9).toEqual({ title: "Sleep", authors: ["Doe"], year: 2020 });
+    await actions.run("citations.cite", { doc: 3, workspaceId: "ws", items: [{ id: "w9" }], replace: { text: "(Doe, 2020)", occurrence: 0 } });
+    expect(calls.find((c) => c.action === "citations.insert")?.params.replace).toEqual({ text: "(Doe, 2020)", occurrence: 0 });
   });
 });

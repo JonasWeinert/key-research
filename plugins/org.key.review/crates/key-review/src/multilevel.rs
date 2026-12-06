@@ -171,7 +171,7 @@ pub fn fit_fixed(d: &Design, s: &[f64]) -> Result<Fit, String> {
     Ok(Fit { beta: cur.beta, vb: cur.vb, sigma2: s.to_vec(), vm: cur.vm, w: cur.w, resid, ll: cur.ll, n, p })
 }
 
-#[derive(Clone, Debug, Serialize, PartialEq)]
+#[derive(Clone, Debug, Serialize, serde::Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Coef {
     pub name: String,
