@@ -1835,6 +1835,7 @@ dependencies = [
  "key-citations",
  "key-connectors",
  "key-databases",
+ "key-discovery",
  "key-endnote",
  "key-favicons",
  "key-feeds",
@@ -1871,6 +1872,16 @@ dependencies = [
  "tokio",
  "unicode-normalization",
  "url",
+]
+
+[[package]]
+name = "key-discovery"
+version = "0.1.0"
+dependencies = [
+ "key-plugin",
+ "key-store",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

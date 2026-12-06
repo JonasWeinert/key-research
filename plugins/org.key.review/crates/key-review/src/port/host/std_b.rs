@@ -13,107 +13,33 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-/// What citation searching asks OpenAlex for (references and abstracts for screening).
-const FIELDS: &str = "id,doi,display_name,publication_year,authorships,primary_location,type,referenced_works,abstract_inverted_index";
-/// Answers are kept this long: a chase repeated the same day (or a round after it) asks again only for what is new.
-const CACHE_FOR: Duration = Duration::from_secs(24 * 60 * 60);
+use key_store::network::{OpenAlexWorks, Works, family_first};
 
-static CACHE: Mutex<Option<HashMap<String, (Instant, Json)>>> = Mutex::new(None);
-
-fn cached_get(path: &str, query: &[(&str, &str)], openalex: &OpenAlex) -> Result<Json, String> {
-    let key = format!("{path}?{}", query.iter().map(|(k, v)| format!("{k}={v}")).collect::<Vec<_>>().join("&"));
-    if let Some((at, v)) = CACHE.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(HashMap::new).get(&key) {
-        if at.elapsed() < CACHE_FOR {
-            return Ok(v.clone());
-        }
-    }
-    let value = match openalex.get(path, query)? {
-        Some(v) => v,
-        None => json!({ "results": [] }),
-    };
-    let mut cache = CACHE.lock().unwrap_or_else(|e| e.into_inner());
-    let map = cache.get_or_insert_with(HashMap::new);
-    if map.len() > 2000 {
-        map.retain(|_, (at, _)| at.elapsed() < CACHE_FOR);
-    }
-    map.insert(key, (Instant::now(), value.clone()));
-    Ok(value)
-}
-
-/// "Ana Rivera" → "Rivera, Ana" (review records keep "Family, Given").
-fn family_first(name: &str) -> String {
-    let name = name.trim();
-    match name.rsplit_once(' ') {
-        Some((given, family)) if !name.contains(',') => format!("{family}, {given}"),
-        _ => name.to_string(),
-    }
-}
-
-fn work_of(v: &Json) -> GraphWork {
-    let short = |s: &str| s.rsplit('/').next().unwrap_or(s).to_string();
-    GraphWork {
-        id: v["id"].as_str().map(short).unwrap_or_default(),
-        doi: v["doi"].as_str().map(|d| key_store::normalize::doi_or_text(d)).unwrap_or_default(),
-        title: v["display_name"].as_str().or(v["title"].as_str()).unwrap_or("").to_string(),
-        year: v["publication_year"].as_i64(),
-        authors: v["authorships"].as_array().into_iter().flatten().filter_map(|a| a["author"]["display_name"].as_str()).map(family_first).collect(),
-        journal: v["primary_location"]["source"]["display_name"].as_str().unwrap_or("").to_string(),
-        abstract_text: key_store::abstract_text(&v["abstract_inverted_index"]).unwrap_or_default(),
-        item_type: match v["type"].as_str().unwrap_or("") {
-            "article" | "" => "journalArticle".into(),
-            "book" => "book".into(),
-            "book-chapter" => "bookSection".into(),
-            "dissertation" => "thesis".into(),
-            "preprint" => "preprint".into(),
-            "report" => "report".into(),
-            other => other.into(),
-        },
-        references: v["referenced_works"].as_array().into_iter().flatten().filter_map(Json::as_str).map(short).collect(),
-    }
-}
-
+/// OpenAlex through the library's client (`key_store::network`: batches, a day's cache), plus
+/// the references Key read from a seed's own full text.
 struct OpenAlexGraph {
     store: key_store::Store,
-    openalex: OpenAlex,
+    works: OpenAlexWorks<'static>,
 }
 
 impl OpenAlexGraph {
-    fn list(&self, filter: &str, per_page: usize) -> Result<Vec<GraphWork>, String> {
-        let per = per_page.to_string();
-        let page = cached_get("works", &[("filter", filter), ("per-page", &per), ("select", FIELDS)], &self.openalex)?;
-        Ok(page["results"].as_array().into_iter().flatten().map(work_of).collect())
+    fn new(store: key_store::Store, openalex: OpenAlex) -> Self {
+        Self { store, works: OpenAlexWorks::new(move |path: &str, query: &[(&str, &str)]| openalex.get(path, query)) }
     }
 }
 
 impl Graph for OpenAlexGraph {
     fn by_dois(&self, dois: &[String]) -> Result<Vec<GraphWork>, String> {
-        self.list(&format!("doi:{}", dois.join("|")), 50)
+        self.works.by_dois(dois)
     }
     fn by_ids(&self, ids: &[String]) -> Result<Vec<GraphWork>, String> {
-        self.list(&format!("openalex:{}", ids.join("|")), 50)
+        self.works.by_ids(ids)
     }
     fn by_title(&self, title: &str) -> Result<Vec<GraphWork>, String> {
-        let clean: String = title.chars().map(|c| if c.is_alphanumeric() || c.is_whitespace() { c } else { ' ' }).collect();
-        self.list(&format!("title.search:{}", clean.split_whitespace().collect::<Vec<_>>().join(" ")), 5)
+        self.works.by_title(title)
     }
     fn citing(&self, ids: &[String], limit: usize) -> Result<Vec<GraphWork>, String> {
-        // Cursor paging, 200 a page, until `limit`.
-        let filter = format!("cites:{}", ids.join("|"));
-        let mut cursor = "*".to_string();
-        let mut out = Vec::new();
-        while out.len() < limit {
-            let page = cached_get("works", &[("filter", &filter), ("per-page", "200"), ("cursor", &cursor), ("select", FIELDS)], &self.openalex)?;
-            let rows: Vec<GraphWork> = page["results"].as_array().into_iter().flatten().map(work_of).collect();
-            let empty = rows.is_empty();
-            out.extend(rows);
-            match page["meta"]["next_cursor"].as_str() {
-                Some(next) if !empty && next != cursor => cursor = next.to_string(),
-                _ => break,
-            }
-            key_store::priority::yield_if_needed();
-        }
-        out.truncate(limit);
-        Ok(out)
+        self.works.citing(ids, limit)
     }
     /// The references Key read from the seed's PDF or saved page (the library's analysis).
     fn local_references(&self, seed: &RecordMeta) -> Vec<RecordMeta> {
@@ -187,7 +113,7 @@ fn start_chase(reviews: &'static Reviews, library: &Library, review: &str, seeds
         .name("key-review-chase".into())
         .spawn(move || {
             key_store::priority::set_thread_class(key_store::priority::Class::Background);
-            let graph = OpenAlexGraph { store, openalex };
+            let graph = OpenAlexGraph::new(store, openalex);
             let answer = chasing::chase(&seed_metas, direction, &graph, &mut |p| {
                 key_store::priority::yield_if_needed();
                 jobs(|j| {
@@ -336,7 +262,7 @@ mod tests {
 
     #[test]
     fn openalex_works_become_graph_works() {
-        let w = work_of(&json!({
+        let w = key_store::network::work_of(&json!({
             "id": "https://openalex.org/W42", "doi": "https://doi.org/10.1/ABC", "display_name": "A title", "publication_year": 2020,
             "authorships": [{ "author": { "display_name": "Ana Rivera" } }], "primary_location": { "source": { "display_name": "J" } },
             "type": "article", "referenced_works": ["https://openalex.org/W1"], "abstract_inverted_index": { "Short": [0], "text": [1] }

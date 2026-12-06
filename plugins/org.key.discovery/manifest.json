@@ -1,0 +1,149 @@
+{
+  "manifestVersion": 1,
+  "id": "org.key.discovery",
+  "name": "Discovery",
+  "version": "0.1.0",
+  "publisher": {
+    "id": "org.key",
+    "name": "Key"
+  },
+  "description": "The citation network around your sources: what they cite and what cites them, with what you already have marked.",
+  "license": "LicenseRef-Key",
+  "layer": "app",
+  "keyApi": "^0.1",
+  "runtime": {
+    "kind": "rust",
+    "crate": "key-discovery"
+  },
+  "contributes": {
+    "actions": [
+      {
+        "name": "library.source.network",
+        "title": "Show the citation network",
+        "description": "The citation network around library sources (seeds): the works they cite (backward: the references Key matched, else OpenAlex's list) and the works citing them (forward, from OpenAlex), stepping out depth times (1 or 2), kept to limit works (default 100, at most 500) ranked by how many of the others they link to. Nodes have the OpenAlex id, title, year, authors, DOI, venue, citation count, whether they are a seed, their depth, their links and the library source they are, if any; edges say which work cites which. unresolved lists seeds OpenAlex does not know and that have no matched references; dropped counts works left out by limit.",
+        "mutates": false,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string",
+              "pattern": "\\S",
+              "not": {
+                "const": "all"
+              },
+              "description": "The explicit workspace id; never the aggregate all scope"
+            },
+            "seeds": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1,
+              "maxItems": 200
+            },
+            "depth": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1,
+              "maximum": 2
+            },
+            "direction": {
+              "enum": [
+                "backward",
+                "forward",
+                "both",
+                null
+              ]
+            },
+            "limit": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1,
+              "maximum": 500
+            }
+          },
+          "required": [
+            "workspaceId",
+            "seeds"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "nodes": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            },
+            "edges": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "type": "string"
+                  },
+                  "to": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "from",
+                  "to"
+                ]
+              }
+            },
+            "unresolved": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "dropped": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "nodes",
+            "edges",
+            "unresolved",
+            "dropped"
+          ]
+        }
+      }
+    ],
+    "menus": [
+      {
+        "menu": "item/context",
+        "action": "library.source.network",
+        "title": "Show Citation Network",
+        "group": "navigation",
+        "when": "item.kind == 'source'"
+      }
+    ]
+  },
+  "scheduling": {
+    "commands": [
+      {
+        "command": "discovery_network",
+        "slow": true
+      }
+    ]
+  },
+  "owns": {
+    "actions": [
+      "library.source.network",
+      "discovery.*"
+    ],
+    "crates": [
+      "key-discovery"
+    ]
+  }
+}
