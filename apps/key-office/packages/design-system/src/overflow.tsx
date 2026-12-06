@@ -217,6 +217,8 @@ const within = (el: Element, row: Element) => {
   const b = row.getBoundingClientRect();
   return r.left >= b.left - 0.5 && r.right <= b.right + 0.5;
 };
+/** Laid out (not display: none). Asked only of a child outside the row: `getComputedStyle` is a
+ *  style recalculation, and fits run after every render. */
 const shown = (el: HTMLElement) => el.offsetParent !== null || getComputedStyle(el).position === "fixed";
 
 /** Calls `fit` now, whenever the row or any child changes size, and after every render. */
@@ -373,7 +375,7 @@ export function OverflowToolbar({
     const grown = () =>
       all.every((it) => !it.dataset.grow || it.hasAttribute("data-ovf-hidden") || it.getBoundingClientRect().width >= parseFloat(it.style.minWidth || "0") - 1);
     const fits = () =>
-      tb.scrollWidth <= tb.clientWidth + 1 && [...tb.children].every((c) => !(c instanceof HTMLElement) || c.hasAttribute("data-ovf-hidden") || !shown(c) || within(c, tb)) && grown();
+      tb.scrollWidth <= tb.clientWidth + 1 && [...tb.children].every((c) => !(c instanceof HTMLElement) || c.hasAttribute("data-ovf-hidden") || within(c, tb) || !shown(c)) && grown();
     if (fits()) return;
     tb.setAttribute("data-overflowing", "");
     const pri = (it: HTMLElement) => Number(it.dataset.priority ?? 1);
@@ -672,7 +674,7 @@ export function ChipRow({
     for (const c of els) c.removeAttribute("data-ovf-hidden");
     r.removeAttribute("data-as-button");
     if (more) more.hidden = true;
-    const ends = () => [...r.children].every((c) => !(c instanceof HTMLElement) || c.hidden || c.hasAttribute("data-ovf-hidden") || !shown(c) || within(c, r));
+    const ends = () => [...r.children].every((c) => !(c instanceof HTMLElement) || c.hidden || c.hasAttribute("data-ovf-hidden") || within(c, r) || !shown(c));
     let hidden = 0;
     let asButton = r.getBoundingClientRect().width < buttonBelow;
     if (!asButton && !ends() && more) {
