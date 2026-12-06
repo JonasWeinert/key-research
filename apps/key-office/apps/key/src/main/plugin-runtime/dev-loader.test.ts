@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { repository } from "../kernel/test-paths";
-import { devRepinIds, installedPluginFolders, loadDevPackage, loadDevPlugin, pinDevPackages } from "./dev-loader";
+import { devRepinIds, installedPluginFolders, loadDevPackage, loadDevPlugin, pinDevPackages, verifiedInstalledFolders } from "./dev-loader";
 
 vi.mock("electron", () => ({ app: { on: vi.fn() }, ipcMain: { handle: vi.fn(), on: vi.fn() }, protocol: {}, session: {}, WebContentsView: class {}, BrowserWindow: class {} }));
 
@@ -76,5 +76,15 @@ describe("installed packages (M2)", () => {
     mkdirSync(join(dir, "dist"), { recursive: true });
     writeFileSync(join(dir, "dist/main.js"), "export {}");
     expect(await loadDevPackage(dir, "sideloaded")).toMatchObject({ kind: "jsWorker", plugin: { manifest: { id: "com.example.local-transcriber" } } });
+  });
+  it("loads an installed package only when the kernel finds its files as installed", async () => {
+    const reason = "Changed changed on disk since it was installed, so Key did not load it. Install it again to use it.";
+    const verify = vi.fn(async (id: string) => (id === "org.example.changed" ? { ok: false as const, reason } : id === "org.example.broken" ? Promise.reject(new Error("kernel down")) : { ok: true as const }));
+    const dir = "/data/kernel/installed-plugins";
+    const checked = await verifiedInstalledFolders([`${dir}/org.example.same`, `${dir}/org.example.changed`, `${dir}/org.example.broken`], verify);
+    expect(verify.mock.calls.map(([id]) => id)).toEqual(["org.example.same", "org.example.changed", "org.example.broken"]);
+    expect(checked.load).toEqual([`${dir}/org.example.same`]);
+    expect(checked.issues[0]).toBe(reason);
+    expect(checked.issues[1]).toMatch(/org\.example\.broken was not loaded: Key could not check its files/);
   });
 });

@@ -98,6 +98,14 @@ export function mergeCatalogues(desktop: ActionCatalogue, office: ActionSpec[], 
   return structuredClone({ version: 1, actions: actions.map(spec => DESTRUCTIVE_ACTIONS.has(spec.name) ? { ...spec, destructive: true } : spec) });
 }
 
+/** M2: when a seam's default provider answered instead of the one the person picked, the reply
+ *  says why (`notice`), beside the result's own fields. */
+export function withNotice<T>(result: T, notice: string | undefined): T {
+  if (!notice) return result;
+  if (result && typeof result === "object" && !Array.isArray(result) && !("notice" in result)) return { ...result, notice } as T;
+  return result;
+}
+
 export class ActionCatalogueService {
   private desktopCatalogue?: Promise<ActionCatalogue>;
   constructor(private readonly hosts: ActionHosts) {}
@@ -230,7 +238,7 @@ export class ActionCatalogueService {
       let result = await this.route<T>(decision, transport, caller);
       for (const { hook } of decision.id ? (decision.hooks ?? []).filter((h) => h.stage === "result") : []) result = await this.rerank(decision, hook, result);
       outcome = "ok";
-      return result;
+      return withNotice(result, decision.notice);
     } catch (error) {
       code = error instanceof ActionRunError ? error.failure.code : "execution_failed";
       throw error;

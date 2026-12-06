@@ -81,6 +81,11 @@ export type KernelDecision = Verdict & {
   /** Operation hooks this call runs (`item.create`, `export.write`, …; crates/key-kernel/src/
    *  operation_hooks.rs): `before` over `{action, params}`, `result` over `{action, params, result}`. */
   hooks?: { hook: string; stage: "before" | "result" }[];
+  /** M2: the seam action the caller named (`media.transcribe`) when the call runs as the chosen
+   *  provider's own action (`action`, owned by `owner`). */
+  seamAction?: string;
+  /** M2: why the seam's default provider answers instead of the one the person picked. */
+  notice?: string;
 };
 
 /** One event on the bus (main/kernel/bus.ts). Facts carry the kernel journal's cursor;
@@ -127,6 +132,14 @@ export interface PluginInfo {
   description?: string; publisher?: string;
   layer: "kernel" | "shell" | "core" | "app" | "user";
   state: PluginState; alwaysOn: boolean; requires: string[]; requiredBy: string[]; effects: number;
+  /** Why Key will not load it: an installed package that changed on disk since it was installed (M2). */
+  blocked?: string;
+}
+/** One seam the kernel knows (`seams.list`): its providers in the order consumers see them, and
+ *  the provider the person picked, kept while it is off. */
+export interface SeamInfo {
+  seam: string; sealed: boolean; cardinality: "single" | "multi" | "chain" | null;
+  providers: { plugin: string; version: string; priority: number }[]; consumers: string[]; chosen?: string;
 }
 export type KernelEffect =
   | { kind: "seam"; seam: string }

@@ -169,3 +169,7 @@
   height: 0.5px;
   background: var(--kx-line-strong);
 }
+/* An installed package that changed on disk: the row says why it is off (M2). */
+.kx-plugins-text small.kx-plugins-refused {
+  color: var(--kx-red);
+}

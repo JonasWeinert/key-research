@@ -234,6 +234,30 @@ impl Manifest {
                 c.fail(&path, format!("needs a provide permission for {}", p.seam));
             }
             c.when(format!("{path}.when"), &p.when);
+            // M2: which of the provider's own actions answers each of the seam's actions.
+            let callable = crate::SEAM_ACTIONS.iter().any(|(seam, _)| *seam == p.seam);
+            if !p.actions.is_empty() && !callable {
+                c.fail(format!("{path}.actions"), format!("{} has no actions to map", p.seam));
+            }
+            for (seam_action, own) in &p.actions {
+                let at = format!("{path}.actions.{seam_action}");
+                if !callable {
+                    break;
+                }
+                if seam_action.contains('*') || crate::seam_of_action(seam_action) != Some(p.seam.as_str()) {
+                    c.fail(&at, format!("{seam_action} is not one of {}'s actions", p.seam));
+                }
+                let declared = m.contributes.actions.iter().any(|a| &a.name == own)
+                    || (c.first_party() && m.owns.as_ref().is_some_and(|o| o.actions.iter().any(|a| a == own)));
+                if !own.starts_with(&format!("{}.", m.id)) && !c.first_party() {
+                    c.fail(&at, format!("{own} is not under the plugin's own id {}", m.id));
+                } else if !declared {
+                    c.fail(&at, format!("{own} is not among the plugin's contributed actions"));
+                }
+            }
+            if callable && p.actions.is_empty() && !c.first_party() {
+                c.fail(format!("{path}.actions"), format!("name which of the plugin's actions answers each of {}'s actions", p.seam));
+            }
         }
         for (i, u) in m.consumes.iter().enumerate() {
             c.req(format!("consumes[{i}].version"), &u.version);

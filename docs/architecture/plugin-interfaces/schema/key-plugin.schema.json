@@ -298,6 +298,13 @@
             "null"
           ],
           "description": "For `chain` and `multi` seams: when this provider applies, e.g. `url.host == 'link.springer.com'`."
+        },
+        "actions": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "For an open seam with a call surface (`SEAM_ACTIONS`): which of this plugin's own actions\nanswers each of the seam's actions, e.g. `{\"media.transcribe\":\n\"com.example.local-transcriber.transcribe\"}`. When the person picks this provider, the\nkernel runs a call to a seam action as the mapped action; one it does not map is answered\nby the seam's default provider."
         }
       },
       "required": [

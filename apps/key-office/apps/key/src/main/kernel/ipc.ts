@@ -4,12 +4,12 @@
 import type { IpcMain } from "electron";
 import type { KernelClient } from "./client";
 
-export const KERNEL_CHANNELS = ["key:kernel-status", "key:kernel-plugins", "key:kernel-plugin-set", "key:kernel-site-grants", "key:kernel-site-revoke", "key:kernel-plugin-secrets", "key:kernel-plugin-secret-set"] as const;
+export const KERNEL_CHANNELS = ["key:kernel-status", "key:kernel-plugins", "key:kernel-plugin-set", "key:kernel-site-grants", "key:kernel-site-revoke", "key:kernel-plugin-secrets", "key:kernel-plugin-secret-set", "key:kernel-seams", "key:kernel-seam-choose"] as const;
 
 /** The sites each plugin may use page capabilities on: plugin id → origins. */
 export type SiteGrants = Record<string, string[]>;
 
-export function registerKernelIpc(ipc: Pick<IpcMain, "handle" | "removeHandler">, kernel: () => Pick<KernelClient, "isDown" | "restarts" | "plugins" | "enable" | "disable" | "invoke">, requireShell: (sender: number) => void): () => void {
+export function registerKernelIpc(ipc: Pick<IpcMain, "handle" | "removeHandler">, kernel: () => Pick<KernelClient, "isDown" | "restarts" | "plugins" | "enable" | "disable" | "invoke" | "seams" | "chooseProvider">, requireShell: (sender: number) => void): () => void {
   ipc.handle(KERNEL_CHANNELS[0], (event) => {
     requireShell(event.sender.id);
     const client = kernel();
@@ -42,6 +42,15 @@ export function registerKernelIpc(ipc: Pick<IpcMain, "handle" | "removeHandler">
     requireShell(event.sender.id);
     if (typeof pluginId !== "string" || typeof name !== "string" || typeof value !== "string") throw Error("Name a plugin, a secret and its value");
     return (await kernel().invoke<{ secrets: unknown[] }>("secrets.plugin.set", { pluginId, name, value })).secrets;
+  });
+  // Seams and their providers, and the person's pick for a `single` seam (M2: another
+  // transcriber answers `media.transcribe*` once picked).
+  ipc.handle(KERNEL_CHANNELS[7], async (event) => { requireShell(event.sender.id); return (await kernel().seams()).seams; });
+  ipc.handle(KERNEL_CHANNELS[8], async (event, seam: unknown, plugin: unknown) => {
+    requireShell(event.sender.id);
+    if (typeof seam !== "string" || !seam || typeof plugin !== "string" || !plugin) throw Error("Name a seam and the plugin to provide it");
+    await kernel().chooseProvider(seam, plugin);
+    return (await kernel().seams()).seams;
   });
   return () => KERNEL_CHANNELS.forEach((channel) => ipc.removeHandler(channel));
 }

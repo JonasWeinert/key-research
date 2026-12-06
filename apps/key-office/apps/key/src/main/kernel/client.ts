@@ -9,7 +9,7 @@ import { RustHost, type HostRequest } from "../rust-bridge";
 import type { ApiClient, ApiGrant } from "../../../../../../../plugins/org.key.api/ui/api";
 import {
   KERNEL_UNAVAILABLE, type AgentSessionInfo, type AuditEntry, type Caller, type CallerActivity, type KernelCall, type KernelDecision, type KernelEffect,
-  type OsMail, type OsPrepared, type PluginGrant, type PluginInfo, type PluginWorkspaces, type SecretInfo, type SecretsStatus, type SpecFacts, type Verdict, type WindowFacts,
+  type OsMail, type OsPrepared, type PluginGrant, type PluginInfo, type SeamInfo, type PluginWorkspaces, type SecretInfo, type SecretsStatus, type SpecFacts, type Verdict, type WindowFacts,
   type BusEvent, type EventFilter, type FactBatch, type HookBegun, type HookResult, type HookStepped, type KernelFact,
 } from "../../shared/kernel";
 
@@ -219,12 +219,14 @@ export class KernelClient {
   }
   async enable(id: string): Promise<string[]> { return (await this.invoke<{ enabled: string[] }>("plugins.enable", { id })).enabled; }
   async disable(id: string): Promise<string[]> { return (await this.invoke<{ disabled: string[] }>("plugins.disable", { id })).disabled; }
+  /** M2: an installed package checked against the digest recorded at install, before its code loads. */
+  verifyInstalled(id: string): Promise<{ ok: true } | { ok: false; reason: string }> { return this.invoke("plugins.verifyInstalled", { id }); }
   activate(id: string): Promise<void> { return this.invoke("plugins.activate", { id }); }
   idle(id: string): Promise<void> { return this.invoke("plugins.idle", { id }); }
   /** The ledger's activity; asking also ticks idle unload (`plugin.stateChanged` events follow). */
   activity(): Promise<unknown> { return this.invoke("scheduler.activity.list"); }
   register(plugin: string, effect: KernelEffect): Promise<{ effects: KernelEffect[] }> { return this.invoke("plugins.register", { plugin, effect }); }
-  seams(): Promise<{ seams: { seam: string; sealed: boolean; providers: { plugin: string }[]; consumers: string[] }[] }> { return this.invoke("seams.list"); }
+  seams(): Promise<{ seams: SeamInfo[] }> { return this.invoke("seams.list"); }
   chooseProvider(seam: string, plugin: string): Promise<void> { return this.invoke("seams.choose", { seam, plugin }); }
   audit(after?: number, limit = 100): Promise<{ entries: AuditEntry[]; last: number }> { return this.invoke("audit.read", { ...(after === undefined ? {} : { after }), limit }); }
   /** The event bus (K6): facts journaled with cursors, read and acknowledged by consumers. */

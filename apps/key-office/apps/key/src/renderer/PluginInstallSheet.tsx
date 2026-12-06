@@ -11,8 +11,9 @@ import type { Permission } from "@key/plugin-api";
 import { Drawer } from "./motion/Drawer";
 import { SheetFooter, SheetHeader } from "./sheet";
 import { Waiting } from "./motion";
+import { Icon } from "./icons";
 import { bridge } from "./library-api";
-import { permissionLabel } from "./plugin-permissions";
+import { permissionLabel, seamWords } from "./plugin-permissions";
 import type { InstallAnswer, SchedulerBridge } from "../shared/scheduler";
 import "./plugin-uninstall.css";
 import "./plugin-install.css";
@@ -94,7 +95,7 @@ export function PluginInstallSheet({ path, onClose, onDone, nameOf = (id) => id,
     );
   };
   const title = preview ? `Install “${preview.name}”?` : "Install a plugin";
-  const uses = [...(preview?.consumes ?? []).map((s) => `Uses ${s}`), ...(preview?.provides ?? []).map((s) => `Offers ${s}`)];
+  const uses = [...(preview?.consumes ?? []).map((s) => `Uses ${seamWords(s)}`), ...(preview?.provides ?? []).map((s) => `Offers itself as ${seamWords(s)}`)];
   return createPortal(
     <div className="kx-uninstall-layer">
       <Drawer open={!!path} presentation="sheet" label={title} onClose={close} onExitComplete={() => setShown(undefined)}>
@@ -115,7 +116,12 @@ export function PluginInstallSheet({ path, onClose, onDone, nameOf = (id) => id,
               {preview && (
                 <>
                   <p className="kx-install-description">{preview.description}</p>
-                  <h3 className="kx-install-heading">It asks to</h3>
+                  {/* Sideloaded packages carry no signature: who made it is the publisher's word. */}
+                  <p className="kx-install-unsigned" role="note">
+                    <Icon name="warning" size={12} aria-hidden="true" />
+                    <span>Key can't confirm who made this plugin: it isn't signed. “{preview.publisher}” is the name its package gives.</span>
+                  </p>
+                  <h3 className="kx-install-heading">If you install it and turn it on, it may</h3>
                   {preview.permissions.length ? (
                     <ul className="kx-install-permissions" aria-label="Permissions">
                       {preview.permissions.map((p, i) => (
@@ -129,7 +135,7 @@ export function PluginInstallSheet({ path, onClose, onDone, nameOf = (id) => id,
                     <p className="kx-install-none">Nothing beyond its own data.</p>
                   )}
                   {uses.length > 0 && <p className="kx-install-seams">{uses.join(" · ")}</p>}
-                  <p className="kx-install-trust">Key has not reviewed this plugin. Install it only if you trust where it came from.</p>
+                  <p className="kx-install-trust">Key has not reviewed this plugin. Install it only if you trust where it came from. If its files change after you install it, Key stops loading it until you install it again.</p>
                 </>
               )}
               {error && <p className="kx-uninstall-error" role="alert">{error}</p>}

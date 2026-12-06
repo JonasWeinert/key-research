@@ -13,11 +13,13 @@ function setup(sites: Record<string, string[]> = { "org.key.springer": ["https:/
     }
     return { sites: grants } as never;
   });
-  const kernel = { isDown: () => false, restarts: 0, plugins: vi.fn(), enable: vi.fn(), disable: vi.fn(), invoke };
+  const seams = [{ seam: "media.transcriber", sealed: false, cardinality: "single", providers: [{ plugin: "org.key.transcribe", version: "1.0.0", priority: 0 }, { plugin: "com.example.local-transcriber", version: "1.0.0", priority: 0 }], consumers: [] as string[], chosen: undefined as string | undefined }];
+  const chooseProvider = vi.fn(async (_seam: string, plugin: string) => { seams[0].chosen = plugin; });
+  const kernel = { isDown: () => false, restarts: 0, plugins: vi.fn(), enable: vi.fn(), disable: vi.fn(), invoke, seams: vi.fn(async () => ({ seams })), chooseProvider };
   const requireShell = vi.fn((sender: number) => { if (sender !== 1) throw Error("Only a workspace shell may ask"); });
   const stop = registerKernelIpc(ipc, () => kernel as never, requireShell);
   const call = (channel: string, sender: number, ...args: unknown[]) => handlers.get(channel)!({ sender: { id: sender } }, ...args);
-  return { call, invoke, stop, handlers };
+  return { call, invoke, stop, handlers, chooseProvider };
 }
 
 describe("Settings › Plugins' site access in main", () => {
@@ -36,6 +38,16 @@ describe("Settings › Plugins' site access in main", () => {
     expect(s.invoke).toHaveBeenLastCalledWith("browser.revoke", { pluginId: "org.key.springer" });
     await expect(s.call("key:kernel-site-revoke", 1, "", undefined)).rejects.toThrow("Name a plugin");
     await expect(s.call("key:kernel-site-revoke", 1, "org.key.springer", 7)).rejects.toThrow("Name a plugin");
+  });
+
+  it("lists seams and picks a seam's provider for a workspace shell only", async () => {
+    const s = setup();
+    expect((await s.call("key:kernel-seams", 1) as { seam: string }[])[0].seam).toBe("media.transcriber");
+    const after = await s.call("key:kernel-seam-choose", 1, "media.transcriber", "com.example.local-transcriber") as { chosen?: string }[];
+    expect(s.chooseProvider).toHaveBeenCalledWith("media.transcriber", "com.example.local-transcriber");
+    expect(after[0].chosen).toBe("com.example.local-transcriber");
+    await expect(s.call("key:kernel-seam-choose", 1, "media.transcriber", "")).rejects.toThrow("Name a seam");
+    await expect(s.call("key:kernel-seams", 2)).rejects.toThrow("workspace shell");
   });
 
   it("removes every channel it added", () => {

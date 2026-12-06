@@ -600,6 +600,12 @@ impl Host {
             }
             "plugins.enable" => json!({"enabled": k.enable(&args::<Id>(a)?.id)?}),
             "plugins.disable" => json!({"disabled": k.disable(&args::<Id>(a)?.id)?}),
+            // M2: main asks before it loads an installed package's code; a changed package is
+            // turned off and kept listed with the reason.
+            "plugins.verifyInstalled" => match k.verify_installed(&args::<Id>(a)?.id) {
+                Ok(()) => json!({"ok": true}),
+                Err(reason) => json!({"ok": false, "reason": reason}),
+            },
             "plugins.activate" => {
                 k.activate(&args::<Id>(a)?.id)?;
                 json!({})
@@ -902,7 +908,7 @@ impl Host {
             "seams.list" => json!({"seams": k.seams.list()}),
             "seams.choose" => {
                 let c: Choose = args(a)?;
-                k.seams.choose(&c.seam, &c.plugin)?;
+                k.choose_provider(&c.seam, &c.plugin)?;
                 json!({})
             }
             "audit.read" => {

@@ -182,3 +182,110 @@ fn plugins_call_the_transcriber_seam_only_when_they_declare_it() {
     k.disable("org.key.transcribe").unwrap();
     assert!(decide(&mut k, "org.example.user", "media.transcribe").starts_with("plugin_disabled"));
 }
+
+fn engine_provider(mapping: serde_json::Value) -> Manifest {
+    third_party("org.example.engine", json!({
+        "provides": [{"seam": "media.transcriber", "version": "1.0.0", "actions": mapping}],
+        "permissions": [{"permission": {"kind": "provide", "seams": ["media.transcriber"]}, "reason": "Offers itself as a transcriber."}],
+        "contributes": {"actions": [
+            {"name": "org.example.engine.transcribe", "title": "Transcribe", "description": "Transcribes.", "mutates": true, "params": {"type": "object"}, "result": {"type": "object"}},
+            {"name": "org.example.engine.models", "title": "Models", "description": "Lists models.", "mutates": false, "params": {"type": "object"}, "result": {"type": "object"}}
+        ]}
+    }))
+}
+
+/// M2: picking another `media.transcriber` provider sends the seam's actions to the actions its
+/// manifest maps them to; one it does not map, or every one while it is off or uninstalled, goes
+/// to Key's own transcriber with a notice saying why.
+#[test]
+fn the_chosen_transcriber_answers_the_seam_and_the_default_takes_over_when_it_is_off() {
+    use key_kernel::policy::Call;
+    let user = third_party("org.example.user", json!({
+        "consumes": [{"seam": "media.transcriber", "version": "^1", "optional": true}],
+        "permissions": [
+            {"permission": {"kind": "actions", "patterns": ["media.transcribe", "media.transcribe.*"]}, "reason": "Transcribes your recordings."},
+            {"permission": {"kind": "itemsWrite", "kinds": ["source"]}, "reason": "Keeps the transcript on the source."}
+        ]
+    }));
+    let engine = engine_provider(json!({"media.transcribe": "org.example.engine.transcribe", "media.transcribe.models": "org.example.engine.models"}));
+    let mut k = kernel_with(vec![user, engine]);
+    let decide = |k: &mut Kernel, action: &str| {
+        let call: Call = serde_json::from_value(json!({
+            "caller": {"kind": "plugin", "pluginId": "org.example.user"}, "action": action,
+            "params": {"workspaceId": "w1", "source": "s1"}, "workspaceId": "w1", "confirmed": true
+        }))
+        .unwrap();
+        k.decide(call)
+    };
+    // Nothing picked: Key's own transcriber answers.
+    let d = decide(&mut k, "media.transcribe");
+    assert_eq!((d.action.as_str(), d.owner.as_deref(), d.notice.as_deref()), ("media.transcribe", Some("org.key.transcribe"), None));
+
+    k.choose_provider("media.transcriber", "org.example.engine").unwrap();
+    let d = decide(&mut k, "media.transcribe");
+    assert_eq!(d.verdict, Verdict::Allow);
+    assert_eq!(d.action, "org.example.engine.transcribe");
+    assert_eq!(d.owner.as_deref(), Some("org.example.engine"));
+    assert_eq!(d.route, Some(key_kernel::register::Route::Plugin));
+    assert_eq!(d.seam_action.as_deref(), Some("media.transcribe"));
+    assert!(d.notice.is_none());
+    assert_eq!(decide(&mut k, "media.transcribe.models").action, "org.example.engine.models");
+    // An action the provider does not map: the default answers, and says so.
+    let d = decide(&mut k, "media.transcribe.cancel");
+    assert_eq!(d.action, "media.transcribe.cancel");
+    assert_eq!(d.owner.as_deref(), Some("org.key.transcribe"));
+    assert!(d.notice.as_deref().is_some_and(|n| n.contains("does not offer media.transcribe.cancel")), "{:?}", d.notice);
+    // The chosen provider runs even while Key's own transcriber is off.
+    k.disable("org.key.transcribe").unwrap();
+    assert_eq!(decide(&mut k, "media.transcribe").verdict, Verdict::Allow);
+    k.enable("org.key.transcribe").unwrap();
+
+    // Off: the default answers with a notice; the choice is kept for when it is back on.
+    k.disable("org.example.engine").unwrap();
+    let d = decide(&mut k, "media.transcribe");
+    assert_eq!(d.verdict, Verdict::Allow);
+    assert_eq!((d.action.as_str(), d.owner.as_deref()), ("media.transcribe", Some("org.key.transcribe")));
+    let notice = d.notice.unwrap();
+    assert!(notice.contains("turned off") && notice.contains("Key's Transcription"), "{notice}");
+    assert_eq!(k.seams.chosen("media.transcriber"), Some("org.example.engine"));
+    k.enable("org.example.engine").unwrap();
+    assert_eq!(decide(&mut k, "media.transcribe").action, "org.example.engine.transcribe");
+
+    // Uninstalled: the default answers and says so.
+    k.uninstall("org.example.engine", key_kernel::DataChoice::Keep).unwrap();
+    let d = decide(&mut k, "media.transcribe");
+    assert_eq!(d.action, "media.transcribe");
+    assert!(d.notice.as_deref().is_some_and(|n| n.contains("no longer installed")), "{:?}", d.notice);
+
+    // Picking Key's own again clears the notice.
+    k.choose_provider("media.transcriber", "org.key.transcribe").unwrap();
+    assert!(decide(&mut k, "media.transcribe").notice.is_none());
+}
+
+/// M2: the provider's mapping is checked in its manifest: seam actions only, its own declared
+/// actions only, and a third-party provider of a callable seam names them.
+#[test]
+fn seam_action_mappings_are_checked_in_the_manifest() {
+    let parse = |mapping: serde_json::Value, contributes: serde_json::Value| -> Vec<String> {
+        let m: Manifest = serde_json::from_value(json!({
+            "manifestVersion": 1, "id": "org.example.engine", "name": "E", "version": "1.0.0",
+            "publisher": {"id": "org.example", "name": "Example"}, "description": "T", "license": "MIT",
+            "layer": "user", "keyApi": "^0.1", "runtime": {"kind": "jsWorker", "entry": "main.js"},
+            "provides": [{"seam": "media.transcriber", "version": "1.0.0", "actions": mapping}],
+            "permissions": [{"permission": {"kind": "provide", "seams": ["media.transcriber"]}, "reason": "Offers itself."}],
+            "contributes": {"actions": contributes}
+        }))
+        .unwrap();
+        m.validate().err().unwrap_or_default().into_iter().map(|i| format!("{}: {}", i.path, i.message)).collect()
+    };
+    let own = json!([{"name": "org.example.engine.transcribe", "title": "T", "description": "T.", "mutates": true, "params": {"type": "object"}, "result": {"type": "object"}}]);
+    assert!(parse(json!({"media.transcribe": "org.example.engine.transcribe"}), own.clone()).is_empty());
+    let missing = parse(json!({}), own.clone());
+    assert!(missing.iter().any(|i| i.contains("name which of the plugin's actions")), "{missing:?}");
+    let other = parse(json!({"media.transcribe": "org.key.transcribe.run"}), own.clone());
+    assert!(other.iter().any(|i| i.contains("not under the plugin's own id")), "{other:?}");
+    let undeclared = parse(json!({"media.transcribe": "org.example.engine.other"}), own.clone());
+    assert!(undeclared.iter().any(|i| i.contains("not among the plugin's contributed actions")), "{undeclared:?}");
+    let foreign = parse(json!({"pdf.ocr": "org.example.engine.transcribe"}), own);
+    assert!(foreign.iter().any(|i| i.contains("is not one of media.transcriber's actions")), "{foreign:?}");
+}

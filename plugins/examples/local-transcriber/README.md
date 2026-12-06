@@ -8,8 +8,12 @@ run yourself on this Mac. It shows two things:
   `localhost`, `[::1]`) for this plugin and nothing else on this Mac or the local network. The
   install sheet shows the port and the reason before you install it.
 - **Providing a seam.** `media.transcriber` has one active provider. Key's own Transcription
-  plugin (`org.key.transcribe`) is the default; pick this one in Settings › Plugins when you
-  prefer your own engine.
+  plugin (`org.key.transcribe`) is the default; pick this one on its page in Settings › Plugins
+  (Provides › Use This Plugin) when you prefer your own engine. The manifest's
+  `provides[].actions` names the plugin's own action for each of the seam's: from then on
+  `media.transcribe`, `media.transcribe.models` and `media.transcribe.cancel`, from any caller,
+  run as `com.example.local-transcriber.transcribe`, `.models` and `.cancel`. While the plugin
+  is off or uninstalled Key's own transcriber answers, and the reply's `notice` says why.
 
 It contributes an item context-menu action, *Transcribe with local engine*
 (`com.example.local-transcriber.transcribe {workspaceId, source, language?}`), which reads the
@@ -61,6 +65,8 @@ node plugins/examples/local-transcriber/build.mjs
 
 - **Install:** Settings › Plugins › Install Plugin… (or *Install Plugin…* in the command
   palette), choose `plugins/examples/local-transcriber`, read what it asks for, Install. It is
-  added turned off: switch it on in the list. Its code loads the next time Key starts.
+  added turned off: switch it on in the list. Its code loads the next time Key starts. Key
+  copies the package and records its digest: a rebuild here does not reach the copy (uninstall,
+  then install again), and if the copy's files change, Key stops loading it.
 - **Developer mode:**
   `KEY_PLUGIN_DEV=$PWD/plugins/examples/local-transcriber npm run start -w @key/electron`

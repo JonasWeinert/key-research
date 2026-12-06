@@ -110,6 +110,10 @@ struct Choices {
     /// The theme and density the person chose in Settings › Appearance (themes.rs).
     #[serde(default)]
     appearance: themes::AppearanceChoice,
+    /// The provider the person picked for each `single` seam (Settings › Plugins), kept while
+    /// that provider is off or uninstalled so calls can say why Key's own answered (M2).
+    #[serde(default)]
+    providers: BTreeMap<String, String>,
 }
 
 struct Pending {
@@ -147,6 +151,17 @@ fn caller_key_plugin(key: &str) -> Option<&'static str> {
     } else {
         None
     }
+}
+
+/// Where a call to an open seam's action goes ([`Kernel::seam_route`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SeamRoute {
+    /// Not a seam action, or no other provider chosen: the action's owner answers.
+    Own,
+    /// The chosen provider answers, as its own `action`.
+    Provider { action: String, plugin: String },
+    /// The chosen provider cannot answer; the default does, and `notice` says why.
+    Fallback { notice: String },
 }
 
 /// The app plugin an external caller belongs to: turning it off refuses its callers.
@@ -195,6 +210,9 @@ pub struct Kernel {
     pub workspace_grants: workspaces::WorkspaceGrants,
     /// Install-time digest pins of third-party WASM packages (K7).
     pub package_pins: pins::PackagePins,
+    /// The digest of each package installed through `plugin.install` (M2), taken at install
+    /// over its files and checked before Key loads it.
+    pub installed_digests: pins::PackagePins,
     /// The hosts' background permits, waiting or running in [`Kernel::scheduler`].
     pub permits: ledger::Permits,
     /// The event bus: the fact journal, consumers and their cursors (K6).
@@ -268,6 +286,7 @@ impl Kernel {
             .unwrap_or_default();
         let workspace_grants = workspaces::WorkspaceGrants::open(choices_path.as_ref().and_then(|p| p.parent()).map(|d| d.join("workspace-grants.json")));
         let package_pins = pins::PackagePins::open(choices_path.as_ref().and_then(|p| p.parent()).map(|d| d.join("package-pins.json")));
+        let installed_digests = pins::PackagePins::open(choices_path.as_ref().and_then(|p| p.parent()).map(|d| d.join("installed-digests.json")));
         let settings = choices_path.as_ref().and_then(|p| p.parent()).map_or_else(plugin_settings::SettingsStore::memory, |d| plugin_settings::SettingsStore::open(d.join("plugin-settings.json")));
         let conflicts = choices_path.as_ref().and_then(|p| p.parent()).map_or_else(conflicts::Conflicts::memory, |d| conflicts::Conflicts::open(d.join("sync-conflicts.json")));
         let mut kernel = Kernel {
@@ -286,6 +305,7 @@ impl Kernel {
             memory_site_grants: BTreeMap::new(),
             workspace_grants,
             package_pins,
+            installed_digests,
             permits: ledger::Permits::default(),
             bus,
             hooks: Hooks::new(),
@@ -296,6 +316,9 @@ impl Kernel {
             system_fonts: std::sync::OnceLock::new(),
         };
         kernel.install_fonts();
+        for (seam, plugin) in kernel.choices.providers.clone() {
+            kernel.seams.restore(&seam, &plugin);
+        }
         for id in kernel.registry.order().to_vec() {
             let m = kernel.registry.manifest(&id).cloned().expect("declared");
             kernel.register.declare(&id, &declared_actions(&m));
@@ -310,7 +333,9 @@ impl Kernel {
                 // A third-party plugin's actions run in its runtime; its manifest states their facts.
                 kernel.register.declare_facts(&m.contributes.actions);
             }
-            if kernel.wanted(&id) && kernel.registry.requires(&id).iter().all(|d| kernel.registry.is_on(d)) {
+            // An installed package whose files changed since it was installed stays off (M2).
+            let changed = kernel.verify_installed(&id).is_err();
+            if !changed && kernel.wanted(&id) && kernel.registry.requires(&id).iter().all(|d| kernel.registry.is_on(d)) {
                 let _ = kernel.turn_on(&id);
             } else {
                 kernel.registry.set_state(&id, PluginState::Disabled);
@@ -480,6 +505,7 @@ impl Kernel {
 
     /// Turns a plugin on, with the plugins it requires. Returns every plugin turned on.
     pub fn enable(&mut self, id: &str) -> Result<Vec<String>, String> {
+        self.verify_installed(id)?;
         let m = self.registry.manifest(id).ok_or_else(|| format!("No plugin {id}"))?;
         let user = m.layer == Layer::User;
         if self.registry.is_on(id) {
@@ -544,6 +570,7 @@ impl Kernel {
         turned_off.retain(|o| o != id);
         self.scheduler.unregister(id);
         self.package_pins.forget(id)?;
+        self.installed_digests.forget(id)?;
         self.settings.forget(id)?;
         self.workspace_grants.forget(id);
         if self.site_grants().contains_key(id) {
@@ -830,11 +857,66 @@ impl Kernel {
         Some(format!("{} does not declare that it uses {seam}; add it to the manifest's consumes", m.name))
     }
 
+    /// Picks the active provider of a `single` seam (Settings › Plugins) and keeps the choice.
+    /// Picking the seam's default provider again clears it.
+    pub fn choose_provider(&mut self, seam: &str, plugin: &str) -> Result<(), String> {
+        self.seams.choose(seam, plugin)?;
+        self.choices.providers.insert(seam.into(), plugin.into());
+        self.save_choices();
+        self.audit.append("lifecycle", "main", seam, None, "providerChosen", Some(plugin.into()));
+        Ok(())
+    }
+
+    /// M2: where a call to an open seam's action (`media.transcribe*`) goes. With no choice, or
+    /// the default provider chosen, it stays with the action's owner. With another provider
+    /// chosen it runs as the action that provider maps it to in its manifest
+    /// (`provides[].actions`); when that provider is off, uninstalled or does not offer the
+    /// action, the default answers and the notice says why.
+    pub fn seam_route(&self, action: &str) -> SeamRoute {
+        let Some(seam) = key_plugin_api::seam_of_action(action) else { return SeamRoute::Own };
+        let Some(chosen) = self.seams.chosen(seam) else { return SeamRoute::Own };
+        let default = self.register.owner(action);
+        if default == Some(chosen) {
+            return SeamRoute::Own;
+        }
+        let fallback = default.and_then(|d| self.registry.manifest(d)).map_or_else(|| "Key's own provider".to_string(), |m| format!("Key's {}", m.name));
+        let Some(m) = self.registry.manifest(chosen) else {
+            return SeamRoute::Fallback { notice: format!("{chosen}, the {seam} you picked, is no longer installed, so {fallback} answered {action}. Pick another in Settings › Plugins.") };
+        };
+        if !self.registry.is_on(chosen) {
+            return SeamRoute::Fallback { notice: format!("{}, the {seam} you picked, is turned off, so {fallback} answered {action}. Turn it on in Settings › Plugins to use it again.", m.name) };
+        }
+        match m.provides.iter().find(|p| p.seam == seam).and_then(|p| p.actions.get(action)) {
+            Some(target) => SeamRoute::Provider { action: target.clone(), plugin: chosen.to_string() },
+            None => SeamRoute::Fallback { notice: format!("{} does not offer {action}, so {fallback} answered it.", m.name) },
+        }
+    }
+
+    /// The owner and route a call executes on: the action's own, or the chosen seam
+    /// provider's mapped action.
+    fn execution(&self, action: &str) -> (String, Option<String>, Option<Route>, Option<String>) {
+        match self.seam_route(action) {
+            SeamRoute::Provider { action: target, .. } => {
+                let owner = self.register.owner(&target).map(str::to_string);
+                let route = self.register.route(&target);
+                (target, owner, route, None)
+            }
+            other => {
+                let notice = match other {
+                    SeamRoute::Fallback { notice } => Some(notice),
+                    _ => None,
+                };
+                (action.to_string(), self.register.owner(action).map(str::to_string), self.register.route(action), notice)
+            }
+        }
+    }
+
     /// The decision for one call, recorded in the audit log.
     pub fn decide(&mut self, call: Call) -> Decision {
         let (action, params) = register::resolve_call(&call.action, call.params.clone());
-        let owner = self.register.owner(&action).map(str::to_string);
-        let route = self.register.route(&action);
+        // The caller's grant is checked for the action it named; the call runs where the
+        // seam's chosen provider answers it (M2).
+        let (target, owner, route, notice) = self.execution(&action);
         let facts = self.register.facts(&action, call.spec.as_ref());
         let verdict = self.verdict(&call, &action, &params, owner.as_deref(), facts.as_ref(), route);
         let caller = call.caller.to_string();
@@ -865,7 +947,13 @@ impl Kernel {
         let allowed = matches!(verdict, Verdict::Allow);
         let interceptors = if allowed { self.interceptors(&action) } else { Vec::new() };
         let hooks = if allowed { self.operation_hooks(&action) } else { Vec::new() };
-        Decision { id, action, params, owner, route, known: facts.is_some(), mutates: facts.is_some_and(|f| f.mutates), verdict, interceptors, hooks }
+        if let Some(notice) = &notice
+            && allowed
+        {
+            self.audit.append("decision", "kernel", &action, call.workspace_id.as_deref(), "fallback", Some(notice.clone()));
+        }
+        let seam_action = (target != action).then(|| action.clone());
+        Decision { id, action: target, params, owner, route, known: facts.is_some(), mutates: facts.is_some_and(|f| f.mutates), verdict, interceptors, hooks, seam_action, notice }
     }
 
     fn verdict(&mut self, call: &Call, action: &str, params: &Value, owner: Option<&str>, facts: Option<&register::Facts>, route: Option<Route>) -> Verdict {
@@ -1275,9 +1363,8 @@ impl Kernel {
             let mut call = pending.call.clone();
             call.params = value.get("params").cloned().unwrap_or_else(bus::object);
             let action = call.action.clone();
-            let owner = self.register.owner(&action).map(str::to_string);
+            let (_, owner, route, _) = self.execution(&action);
             let facts = self.register.facts(&action, call.spec.as_ref());
-            let route = self.register.route(&action);
             if !matches!(self.verdict(&call, &action, &call.params, owner.as_deref(), facts.as_ref(), route), Verdict::Allow) {
                 stepped.done = Some(Outcome::Vetoed { reason: "The rewritten parameters need the caller's approval again or are outside its grant".into(), by: plugin.into() });
             } else if let Some(p) = self.pending.get_mut(&decision) {
