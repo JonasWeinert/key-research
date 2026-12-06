@@ -71,7 +71,8 @@ import { CitationCardBody, ExternalWorkCardBody } from './CitationCard';
 import type { LibraryWorks } from './library-works';
 import { ReferenceList } from './ReferenceList';
 import { SidePanel } from '../ui/SidePanel';
-import { SelectionMenu, type ReaderMark, type ReaderMarkMenu, type ReaderPassage, type ReaderSelectionActions, type ReaderSelectionMode } from '../ui/SelectionMenu';
+import { useTextSelectionMenu } from '../../../../../apps/key-office/apps/key/src/renderer/contributions/menus';
+import { SelectionMenu, contributedTools, type ReaderMark, type ReaderMarkMenu, type ReaderPassage, type ReaderSelectionActions, type ReaderSelectionMode } from '../ui/SelectionMenu';
 import {
   HoverCardBridge,
   anchoredFloatingCardPosition,
@@ -2924,6 +2925,12 @@ function PdfJsBenchmarkApp({
   }, [activeAnnotation, selection]);
 
   /** The passage under the selection toolbar: its text, first page and boxes there. */
+  // Features' entries on any text selection (text/selection: Look up, plugins' actions).
+  const textSelection = useMemo(
+    () => (selection?.text.trim() ? { text: selection.text, surface: 'pdf' as const, page: selection.range.start.page, anchor: { range: selection.range } } : null),
+    [selection],
+  );
+  const textMenu = useTextSelectionMenu(textSelection);
   const selectedPassage = useCallback(() => {
     const range = selection?.range ?? activeAnnotation?.range;
     const text = (selection?.text ?? activeAnnotation?.text ?? '').trim();
@@ -3801,6 +3808,11 @@ function PdfJsBenchmarkApp({
               }
             : { id: 'comment', label: activeAnnotation?.comment ? 'Edit note' : 'Add note', icon: 'comment' as const, run: openCommentEditor },
           ...(activeAnnotation ? [{ id: 'delete', label: 'Delete annotation', title: 'Delete', icon: 'trash' as const, danger: true, run: removeActiveAnnotation }] : []),
+          ...contributedTools(textMenu, () => {
+            overlayRef.current?.clearBrowserSelection();
+            setSelection(null);
+            setContextRect(null);
+          }),
         ]}
         onDone={() => {
           overlayRef.current?.clearBrowserSelection();

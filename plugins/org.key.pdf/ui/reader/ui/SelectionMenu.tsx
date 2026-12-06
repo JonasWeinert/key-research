@@ -35,7 +35,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Glyph } from './Glyph';
-import type { GlyphName } from './glyphs';
+import { glyphs, type GlyphName } from './glyphs';
 import { clipArea, filterItems, grouped, keyLabel, keyMatches, moveIndex, placeMenu, type Box, type Placement } from './selection-menu-layout';
 import './selection-menu.css';
 
@@ -126,12 +126,30 @@ export interface SelectionColor {
 export interface SelectionTool {
   id: string;
   label: string;
-  icon: GlyphName;
+  /** Contributed entries may have none (they show their label). */
+  icon?: GlyphName;
   title?: string;
   /** Shown with its label (else an icon button). */
   text?: boolean;
   danger?: boolean;
   run(): void;
+}
+
+/** The `text/selection` menu's rows (the shell's useTextSelectionMenu) as text tools after the
+ *  reader's own; `done` lets go of the selection once one ran. */
+export function contributedTools(rows: ReadonlyArray<{ label: string; icon?: string; disabled?: boolean; run(): void }>, done?: () => void): SelectionTool[] {
+  return rows
+    .filter(row => !row.disabled)
+    .map((row, index) => ({
+      id: `contributed-${index}`,
+      label: row.label,
+      ...(row.icon && row.icon in glyphs ? { icon: row.icon as GlyphName } : {}),
+      text: true,
+      run: () => {
+        row.run();
+        done?.();
+      },
+    }));
 }
 
 interface Props {
@@ -422,7 +440,7 @@ export function SelectionMenu(props: Props) {
         {colors.length > 0 && tools.length > 0 && <span className="ksm-divider" aria-hidden="true" />}
         {tools.map(t => (
           <button key={t.id} type="button" className="ksm-tool" data-tool={t.id} data-text={t.text || undefined} data-danger={t.danger || undefined} aria-label={t.label} title={t.title ?? t.label} onClick={() => t.run()}>
-            <Glyph name={t.icon} size={14} />
+            {t.icon && <Glyph name={t.icon} size={14} />}
             {t.text && <span>{t.label}</span>}
           </button>
         ))}

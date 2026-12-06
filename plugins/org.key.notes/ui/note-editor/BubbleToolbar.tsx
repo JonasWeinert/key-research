@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { Editor } from "@tiptap/core";
 import { NodeSelection } from "@tiptap/pm/state";
@@ -6,6 +6,7 @@ import { useEditorState } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
 import { Icon } from "../../../../apps/key-office/apps/key/src/renderer/icons";
 import { useDismiss } from "@key-reader/ui/dismiss";
+import { useTextSelectionMenu } from "../../../../apps/key-office/apps/key/src/renderer/contributions/menus";
 
 type BlockKind = "paragraph" | "h1" | "h2" | "h3" | "quote";
 const BLOCK_LABEL: Record<BlockKind, string> = { paragraph: "Text", h1: "Heading 1", h2: "Heading 2", h3: "Heading 3", quote: "Quote" };
@@ -90,6 +91,14 @@ export function BubbleToolbar({ editor, compact = false }: { editor: Editor; com
   // The "Turn into" menu closes on outside presses, scrolling away and Escape (ui/dismiss).
   const blockRef = useRef<HTMLDivElement>(null);
   useDismiss(blockOpen, { refs: [blockRef], onDismiss: () => setBlockOpen(false) });
+
+  // Features' entries on any text selection (text/selection: Look up, plugins' actions).
+  const textMenu = useTextSelectionMenu(
+    useMemo(() => {
+      const text = state.from < state.to ? editor.state.doc.textBetween(state.from, state.to, " ") : "";
+      return text.trim() ? { text, surface: "note" as const } : null;
+    }, [editor, state.from, state.to]),
+  );
 
   // a new selection closes the sub-panels
   useEffect(() => {
@@ -221,6 +230,12 @@ export function BubbleToolbar({ editor, compact = false }: { editor: Editor; com
           >
             <Icon name="link" size={14} />
           </ToolButton>
+          {textMenu.length > 0 && <span className="ne-bubble-sep" />}
+          {textMenu.map((row) => (
+            <button key={row.label} type="button" className="ne-tool ne-tool-text" disabled={row.disabled} onMouseDown={(e) => e.preventDefault()} onClick={() => row.run()}>
+              {row.label}
+            </button>
+          ))}
         </div>
       )}
     </BubbleMenu>

@@ -10,7 +10,7 @@ Queue from `docs/program/roadmap-2026-12.md` §2.7, in order.
 - [x] R11 Two-page view (commands `pdf.single-page`, `pdf.two-pages`; their View › Page Layout places come with app S9)
 - [x] F4a Text-selection contribution, shell half
 - [x] S3 Look up selected text (⌘⇧E, Edit menu "Look Up Selection"; ⌘⇧L was taken by the notes library)
-- [ ] F4b Text-selection contribution, reader half
+- [x] F4b Text-selection contribution, reader half (PDF, reading mode, web reader, note bubble; no `SelectionTools` move: the PDF reader gained a few lines only. The DOCX overlays and database cells draw `useTextSelectionMenu` when their owners next touch them)
 - [ ] R13 Dictionary lookup from a selection
 - [ ] R4 Your own highlight colours
 - [ ] R5 Strikethrough and underline

@@ -20,7 +20,8 @@ import { openItemAt, toast } from "../../../apps/key-office/apps/key/src/rendere
 import { describeRange, locate, offsetOf, rangeFor, textIndex, unwrap, wrapRange, type WebAnchor } from "./web-anchors";
 import type { Annotation } from "../../org.key.annotations/ui/annotation";
 import { takeWebFocus, webPanelStatusItems, WEB_FOCUS_EVENT, type WebFocus } from "./web-page-open";
-import { SelectionMenu } from "@key-reader/ui/SelectionMenu";
+import { SelectionMenu, contributedTools } from "@key-reader/ui/SelectionMenu";
+import { useTextSelectionMenu } from "../../../apps/key-office/apps/key/src/renderer/contributions/menus";
 import type { ReadingModeHandle, ReadingModeState, ReadingReply, ReadingSelection, ReaderSelectionAction, Stretch, Typography, WebReadingBackend } from "../../org.key.pdf/ui/api";
 import type { PdfReading } from "../../org.key.pdf/ui/api";
 import { useSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
@@ -189,6 +190,8 @@ function WebPageReaderBody({
   const [error, setError] = useState("");
   const [annotations, setAnnotations] = useState<WebAnnotation[]>([]);
   const [context, setContext] = useState<Context | null>(null);
+  // Features' entries on any text selection (text/selection: Look up, plugins' actions).
+  const textMenu = useTextSelectionMenu(useMemo(() => (context?.kind === "selection" && context.text.trim() ? { text: context.text, surface: "web" as const, anchor: context.anchor } : null), [context]));
   const [draft, setDraft] = useState<Draft | null>(null);
   const [doc, setDoc] = useState<Document | null>(null);
   const [order, setOrder] = useState<Map<string, number>>(new Map());
@@ -1010,6 +1013,10 @@ function WebPageReaderBody({
             { id: "copy", label: "Copy", icon: "copy", run: () => void copy() },
             { id: "cite", label: "Cite", title: "Copy as a quote with its source", icon: "cite", run: () => void cite() },
             { id: "comment", label: "Add comment", icon: "comment", run: openComment },
+            ...contributedTools(textMenu, () => {
+              clearSelection();
+              setContext(null);
+            }),
           ]}
           onDone={() => {
             clearSelection();

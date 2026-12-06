@@ -15,7 +15,8 @@ import { HIGHLIGHT_COLORS, HIGHLIGHT_COLOR_RGB, type HighlightColor } from "@key
 import { useDismiss } from "@key-reader/ui/dismiss";
 import { useAnchoredOverlay, type Anchor } from "@key/design-system/anchored";
 import { SegmentedTabs } from "@key-reader/ui/SegmentedTabs";
-import { SelectionMenu, type ReaderMark, type ReaderMarkMenu, type ReaderPassage, type ReaderSelectionActions, type ReaderSelectionMode } from "@key-reader/ui/SelectionMenu";
+import { SelectionMenu, contributedTools, type ReaderMark, type ReaderMarkMenu, type ReaderPassage, type ReaderSelectionActions, type ReaderSelectionMode } from "@key-reader/ui/SelectionMenu";
+import { useTextSelectionMenu } from "../../../apps/key-office/apps/key/src/renderer/contributions/menus";
 import { markAt, paintTextMarks } from "@key-reader/ui/text-marks";
 import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import "./reading-mode.css";
@@ -883,6 +884,8 @@ const ReadingMode = forwardRef<ReadingModeHandle, Props>(function ReadingMode(
 
   // A selection in one block: highlight, cite, add to the note, or show it in the original.
   const [selection, setSelection] = useState<(ReadingSelection & { caption: boolean; rect: DOMRect }) | null>(null);
+  // Features' entries on any text selection (text/selection: Look up, plugins' actions).
+  const textMenu = useTextSelectionMenu(useMemo(() => (selection?.text.trim() ? { text: selection.text, surface: "reading" as const } : null), [selection]));
   const toolbar = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const host = article.current;
@@ -1356,6 +1359,10 @@ const ReadingMode = forwardRef<ReadingModeHandle, Props>(function ReadingMode(
           ...(onCite || web ? [{ id: "cite", label: "Cite", title: web ? "Copy as a quote with its source" : "Copy as a quote that links back here", icon: "cite" as const, run: () => void cite() }] : []),
           ...(onAddToNote ? [{ id: "to-note", label: "Add to note", title: "Add to this source’s note", icon: "note" as const, run: () => void addToNote() }] : []),
           { id: "original", label: web ? "Show in original view" : "Show in page view", title: web ? "Show this passage on the saved page" : "Show this passage in the page view", icon: (web ? "globe" : "filePdf") as "globe" | "filePdf", run: () => void showInOriginal() },
+          ...contributedTools(textMenu, () => {
+            document.getSelection()?.removeAllRanges();
+            setSelection(null);
+          }),
         ]}
         portal={portalRoot()}
         onDone={() => {
