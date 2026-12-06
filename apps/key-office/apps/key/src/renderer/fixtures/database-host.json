@@ -1049,6 +1049,12 @@
         "of": "source"
       },
       {
+        "id": "originalTitle",
+        "name": "Original Title",
+        "type": "text",
+        "of": "source"
+      },
+      {
         "id": "date",
         "name": "Date",
         "type": "date",
