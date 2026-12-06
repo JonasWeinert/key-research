@@ -129,6 +129,10 @@ pub const READER_EMBEDDINGS: &str = "arctic-embed-xs-q";
 pub const SPEECH_ENGINE: &str = "nemo-speech";
 pub const SPEECH_EUROPEAN: &str = "parakeet-tdt-0.6b-v3-q8";
 pub const SPEECH_MULTILINGUAL: &str = "nemotron-3.5-asr-0.6b-q8";
+/// Text recognition's fallback engine where macOS Vision is not there (org.key.ocr). No build
+/// is mirrored yet: until `engines[]` has one, org.key.ocr uses a Tesseract installed on the
+/// computer.
+pub const OCR_ENGINE: &str = "tesseract";
 
 /// The plugin a model serves, which its automatic downloads are booked to on the kernel's ledger:
 /// the search models are org.key.search's, the layout model PDF analysis' (org.key.pdf); an
@@ -140,6 +144,7 @@ pub fn used_by(id: &str) -> &'static str {
     match id {
         LAYOUT => "org.key.pdf",
         SPEECH_EUROPEAN | SPEECH_MULTILINGUAL => "org.key.transcribe",
+        OCR_ENGINE => "org.key.ocr",
         _ => "org.key.search",
     }
 }

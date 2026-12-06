@@ -31,6 +31,10 @@ sha1 = { workspace = true }
 memmap2 = { workspace = true }
 # Proofing the engines share (proof.rs): craft-proof, and macOS's own spell checker.
 craft-proof = { workspace = true }
+# Rich comments (comment.rs): the CommonMark reader the DOCX engine imports Markdown with, at the
+# craft-libs revision both forks pin.
+craft-markdown = { workspace = true }
+craft-flow = { workspace = true }
 key-office-macspell = { workspace = true }
 
 # Lowers `--extract`'s priority (safe API: the workspace forbids unsafe code).

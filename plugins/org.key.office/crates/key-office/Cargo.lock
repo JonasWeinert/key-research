@@ -2254,6 +2254,8 @@ name = "key-office-kit"
 version = "0.1.0"
 dependencies = [
  "base64 0.23.1",
+ "craft-flow",
+ "craft-markdown",
  "craft-proof",
  "key-citation-links",
  "key-office-macspell",

@@ -28,6 +28,7 @@ import { PdfRail } from "./PdfRail";
 import type { OutlineEntry } from "./reader/pdfjs/OutlinePanel";
 import type { AnalysisReport } from "../../org.key.search/ui/api";
 import { AnalysisStatus, ReferenceAside, highlightUsage, useReaderLibraryWorks, working } from "./deps";
+import { RecognizeOffer, useRecognizeText } from "./recognize-text";
 import { writeQuoteClipboard } from "../../../apps/key-office/apps/key/src/renderer/quote-clipboard";
 import { useFloatingChrome } from "./reader-chrome";
 import type { WebPdfInfo, WebReaderSeam } from "../../org.key.web/ui/api";
@@ -488,6 +489,24 @@ export default function PdfReader() {
     setNotice(message);
     setTimeout(() => setNotice(""), 5000);
   }, []);
+  // Recognize Text (org.key.ocr, while it is on): a scanned PDF's recognised pages read in, and
+  // the offer where its analysis found no text.
+  const ocrSourceId = useCallback(async () => {
+    const typed = typedWorkspace(document?.initial.workspaceId);
+    if (!typed || !document) return undefined;
+    const found = (await libraryAction("library.source.list", { workspaceId: typed, ids: [document.initial.source.hash], limit: 1, scope: "all" })) as unknown as { items: { id: string }[] };
+    return found.items[0]?.id;
+  }, [document]);
+  const recognize = useRecognizeText({
+    hash: inLibrary ? document?.initial.source.hash : undefined,
+    workspaceId: typedWorkspace(document?.initial.workspaceId),
+    sourceId: ocrSourceId,
+    reload: (pages) => reader.current?.reloadText(pages),
+    onNotice: (message) => {
+      flash(message);
+      refreshAnalysis();
+    },
+  });
   const surface = useRef<HTMLElement>(null);
   const chromeRef = useRef<HTMLDivElement>(null);
   const chromeHidden = useFloatingChrome(surface, chromeRef, showSearch || !!target || !!reading, !!document);
@@ -513,6 +532,7 @@ export default function PdfReader() {
     { id: "pdf.bookmarks", title: "Bookmarks", category: "PDF", enabled: () => inLibrary && !reading, run: () => reader.current?.togglePanel("bookmarks") },
     { id: "pdf.draw", title: "Draw on the page", category: "PDF", enabled: () => inLibrary && !reading, run: () => reader.current?.setDrawTool("ink") },
     { id: "pdf.markArea", title: "Mark an area", category: "PDF", enabled: () => inLibrary && !reading, run: () => reader.current?.setDrawTool("region") },
+    { id: "pdf.recognizeText", title: "Recognize Text (OCR)", category: "PDF", enabled: () => recognize.available && !recognize.running, run: () => void recognize.run() },
   ].map(spec => ({ ...spec, ownsDefaultKeys: true }));
   useCommands(pdfCommands);
   // Hover texts show each command's shortcut as the person has it, in the formatter's order.
@@ -776,6 +796,7 @@ export default function PdfReader() {
           )}
         </div>
         <WebPdfControlSlot info={document.initial.web} />
+        {(report?.indexStatus === "no_text" || recognize.running) && <RecognizeOffer recognize={recognize} />}
         {notice && (
           <div className="key-pdf-notice" role="alert">
             {notice}

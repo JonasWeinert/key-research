@@ -947,3 +947,70 @@ fn insert_cells_shifts_right_through_the_host() {
     let info = call(&mut c, "query", json!({"doc": d, "name": "table.info"}));
     assert!(info.to_string().contains('3') || info.is_object(), "{info}");
 }
+
+/// R21: Word comments take note Markdown: bold, italic, code, hyperlinks and Key citations are
+/// runs, hyperlinks and citation links in the comment, they survive saving and reopening, and the
+/// list gives the Markdown back; replies and edits too. Plain `text` still works.
+#[test]
+fn comments_take_rich_markdown_and_read_it_back_after_a_save() {
+    let (mut c, _) = core();
+    let d = new_doc(&mut c);
+    call(&mut c, "input.text", json!({"doc": d, "text": "Glazes crack in the kiln"}));
+    let cite = "key://source/abc?cite=%5B%7B%22id%22%3A%22abc%22%2C%22locator%22%3A%224%22%7D%5D";
+    let md = format!("A **bold** claim, *see* `cone 6` and [the guide](https://example.org/glaze) [(Doe, 2020, p. 4)]({cite})");
+    let made = call(&mut c, "cmd.run", json!({"doc": d, "id": "review.newComment", "params": {"markdown": md}}));
+    let id = made["value"]["id"].as_u64().unwrap();
+    let r = call(&mut c, "cmd.run", json!({"doc": d, "id": "review.reply", "params": {"id": id, "markdown": "Agreed, **firmly**."}}));
+    let reply = r["value"]["id"].as_u64().unwrap();
+    call(&mut c, "cmd.run", json!({"doc": d, "id": "review.newComment", "params": {"text": "Plain *stays* plain"}}));
+
+    // The comment's runs: formatting, a hyperlink with Word's Hyperlink style, a citation link.
+    {
+        let s = &c.docs.get(&d).unwrap().s;
+        let part = s.doc.comments[&(id as u32)].part;
+        let story = wordcraft_doc::StoryRef::Part(part);
+        assert_eq!(s.doc.plain_text(story), "A bold claim, see cone 6 and the guide (Doe, 2020, p. 4)");
+        let p = s.doc.para(story, &s.doc.para_paths(story)[0]).unwrap();
+        let props = |t: &str| p.props_of_char(p.text.find(t).unwrap()).clone();
+        assert_eq!(props("bold").bold, Some(true));
+        assert_eq!(props("see").italic, Some(true));
+        assert_eq!(props("cone").font.as_deref(), Some(key_office_docx::comments::CODE_FONT));
+        assert_eq!((props("guide").link.as_deref(), props("guide").style.as_deref()), (Some("https://example.org/glaze"), Some("Hyperlink")));
+        assert_eq!((props("Doe").link.as_deref(), props("Doe").style.as_deref()), (Some(cite), None));
+    }
+    // The citation in the comment is one of the document's citations.
+    let cites = call(&mut c, "cite.list", json!({"doc": d}));
+    assert!(cites.as_array().unwrap().iter().any(|f| f["text"] == json!("(Doe, 2020, p. 4)") && f["href"] == json!(cite)), "{cites}");
+
+    // Saved, reopened: the same runs, read back as the same Markdown.
+    let path = tmp("rich-comments.docx");
+    call(&mut c, "doc.save", json!({"doc": d, "path": path.to_str().unwrap()}));
+    let d2 = call(&mut c, "doc.open", json!({"path": path.to_str().unwrap()}))["doc"].as_u64().unwrap();
+    let list = call(&mut c, "query", json!({"doc": d2, "name": "review.comments"}));
+    let list = list.as_array().unwrap();
+    let by_text = |t: &str| list.iter().find(|x| x["text"].as_str().is_some_and(|s| s.starts_with(t))).unwrap_or_else(|| panic!("{t}: {list:?}")).clone();
+    let first = by_text("A bold");
+    assert_eq!(first["markdown"], json!(md), "{first}");
+    assert_eq!(by_text("Agreed")["markdown"], json!("Agreed, **firmly**."));
+    assert_eq!(by_text("Plain")["markdown"], json!("Plain \\*stays\\* plain"));
+    let cites = call(&mut c, "cite.list", json!({"doc": d2}));
+    assert!(cites.as_array().unwrap().iter().any(|f| f["href"] == json!(cite)), "{cites}");
+
+    // Edit with Markdown (one undo step), then the list through `cmd.run` too.
+    let first_id = first["id"].as_u64().unwrap();
+    call(&mut c, "cmd.run", json!({"doc": d2, "id": "review.editComment", "params": {"id": first_id, "markdown": "Now *only* [(Doe, 2020)](key://source/abc)\n\nSecond paragraph"}}));
+    let listed = call(&mut c, "cmd.run", json!({"doc": d2, "id": "review.comments"}))["value"].clone();
+    let edited = listed.as_array().unwrap().iter().find(|x| x["id"].as_u64() == Some(first_id)).unwrap().clone();
+    assert_eq!(edited["markdown"], json!("Now *only* [(Doe, 2020)](key://source/abc)\n\nSecond paragraph"));
+    assert_eq!(edited["text"], json!("Now only (Doe, 2020)\nSecond paragraph"));
+    call(&mut c, "cmd.run", json!({"doc": d2, "id": "edit.undo"}));
+    let back = call(&mut c, "query", json!({"doc": d2, "name": "review.comments"}));
+    let back = back.as_array().unwrap().iter().find(|x| x["id"].as_u64() == Some(first_id)).unwrap().clone();
+    assert_eq!(back["markdown"], json!(md));
+    let _ = reply;
+
+    // `commands.list` documents the new parameter.
+    let cmds = call(&mut c, "commands.list", json!({}));
+    let p = cmds.as_array().unwrap().iter().find(|x| x["id"] == json!("review.newComment")).unwrap()["params"].as_str().unwrap().to_string();
+    assert!(p.contains("markdown"), "{p}");
+}

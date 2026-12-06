@@ -1062,7 +1062,7 @@ impl Indexer {
         if !self.store.needs_refinement(id)? {
             return Ok(());
         }
-        let body = chunk_layout(&layout.blocks);
+        let body = with_recognised(&self.store, &hash, chunk_layout(&layout.blocks))?;
         let status = if body.is_empty() { "no_text" } else { "ready" };
         let mut chunks: Vec<ChunkInput> = abstract_chunk(&source).into_iter().chain(body).collect();
         let vectors = self.store.chunk_vectors_by_text(id)?;
@@ -1419,6 +1419,8 @@ impl Indexer {
                     (chunk_pages(&pages), pages.len(), engine.to_string(), None)
                 }
             };
+            // A scanned PDF's pages: the text OCR recognised in them (key_store::ocr).
+            let body = if source.kind == "pdf" { with_recognised(&self.store, &hash, body)? } else { body };
             if source.kind == "pdf" {
                 patch.insert("pageCount".into(), serde_json::Value::from(page_count));
             }
@@ -1752,6 +1754,25 @@ fn backfill_pause(took: Duration) -> Duration {
 
 /// A linked file's passages: Markdown by blocks like a note, text as paragraphs, PDFs by page,
 /// documents by heading.
+/// A PDF's passages with the text OCR recognised (key_store::ocr, org.key.ocr) on the pages
+/// that have none of their own: a scanned PDF is searched like any other, and its passages
+/// carry the recognised lines' places, so a hit opens at them.
+pub fn with_recognised(store: &Store, hash: &str, mut body: Vec<ChunkInput>) -> Result<Vec<ChunkInput>> {
+    let recognised = store.ocr_pages(hash)?;
+    if recognised.is_empty() {
+        return Ok(body);
+    }
+    let read: std::collections::HashSet<i64> = body.iter().filter(|c| !c.text.trim().is_empty()).filter_map(|c| c.page).collect();
+    let pages: Vec<PageText> = recognised
+        .into_iter()
+        .filter(|p| !read.contains(&(p.text.page as i64)))
+        .map(|p| PageText { page: Some(p.text.page as i64), chars: p.text.chars.into_iter().map(|(value, bounds)| TextChar { value, bounds }).collect() })
+        .collect();
+    body.extend(chunk_pages(&pages));
+    body.sort_by_key(|c| c.page.unwrap_or(i64::MAX));
+    Ok(body)
+}
+
 fn linked_chunks(file: &LinkedFile, pdf: &dyn PdfText) -> Result<Vec<ChunkInput>> {
     let path = Path::new(&file.abs_path);
     match file.kind.as_str() {
@@ -2260,6 +2281,40 @@ mod tests {
         let source = store.insert_source(input).unwrap();
         store.set_identification(&source.id, &Identification { placeholder: Some(name.into()), ..Default::default() }).unwrap();
         source
+    }
+
+    /// A scanned PDF: PDFium finds no text on its one page.
+    struct Scanned;
+    impl PdfText for Scanned {
+        fn pages(&self, _: &Path, _: &str, _: &dyn Fn(usize, usize)) -> Result<Vec<PageText>> {
+            Ok(vec![PageText { page: Some(0), chars: vec![TextChar { value: " ".into(), bounds: None }] }])
+        }
+    }
+
+    #[test]
+    fn a_scanned_pdf_is_no_text_until_ocr_recognises_it_and_then_search_finds_its_words() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path().join(".key")).unwrap();
+        let indexer = idle(&store, dir.path());
+        let source = add_pdf(&store, dir.path(), "Scan");
+        let prepared = indexer.prepare(&source.id, &Scanned).unwrap().unwrap();
+        indexer.embed(prepared).unwrap();
+        // The analysis status that offers OCR.
+        assert_eq!(store.source(&source.id).unwrap().unwrap().index_status, "no_text");
+        // OCR recognised the page (two lines, one Chinese): indexed again, its words are found.
+        let hash = file_hash(&source.file_path().unwrap()).unwrap();
+        let line = |text: &str, top: f32| text.chars().enumerate().map(|(i, c)| (c.to_string(), Some([0.1 + i as f32 * 0.01, top, 0.11 + i as f32 * 0.01, top + 0.02]))).collect::<Vec<_>>();
+        let chars = line("Malaria incidence fell.", 0.1).into_iter().chain([("\n".to_string(), None)]).chain(line("疟疾发病率下降", 0.2)).collect();
+        store.set_ocr_pages(&hash, "vision", &[], &[key_store::reanchor::PageChars { page: 0, chars }]).unwrap();
+        let prepared = indexer.prepare(&source.id, &Scanned).unwrap().unwrap();
+        indexer.embed(prepared).unwrap();
+        assert_eq!(store.source(&source.id).unwrap().unwrap().index_status, "ready");
+        let query = key_store::SearchQuery { text: "malaria incidence".into(), mode: Some("keyword".into()), ..Default::default() };
+        let hits = store.search(&query, None).unwrap().hits;
+        let hit = hits.iter().find(|h| h.source_id == source.id).expect("search finds the recognised text");
+        assert!(hit.passages.iter().any(|p| p.page == Some(0) && p.text.contains("Malaria")), "{:?}", hit.passages);
+        let chunks = store.source_chunks_without_vectors(&source.id, 10).unwrap();
+        assert!(chunks.iter().any(|(_, text)| text.contains("疟疾发病率下降")), "{chunks:?}");
     }
 
     #[test]

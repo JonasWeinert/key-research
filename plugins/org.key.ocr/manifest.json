@@ -1,0 +1,285 @@
+{
+  "manifestVersion": 1,
+  "id": "org.key.ocr",
+  "name": "Text Recognition",
+  "version": "0.1.0",
+  "publisher": {
+    "id": "org.key",
+    "name": "Key"
+  },
+  "description": "Recognises the text in scanned PDFs on this computer, so their pages can be selected, searched, highlighted and cited.",
+  "license": "LicenseRef-Key",
+  "layer": "core",
+  "keyApi": "^0.1",
+  "runtime": {
+    "kind": "rust",
+    "crate": "key-ocr"
+  },
+  "provides": [
+    {
+      "seam": "ocr.engine",
+      "version": "1.0.0"
+    }
+  ],
+  "permissions": [
+    {
+      "permission": {
+        "kind": "provide",
+        "seams": [
+          "ocr.engine"
+        ]
+      },
+      "reason": "The PDF reader asks it for the text of pages that are only images; the pages are read on this computer (macOS Vision, or Tesseract) and never leave it."
+    },
+    {
+      "permission": {
+        "kind": "background"
+      },
+      "reason": "While the computer is idle, reads the text of PDFs in the library that have none, one at a time, with macOS Vision."
+    }
+  ],
+  "scheduling": {
+    "commands": [
+      {
+        "command": "ocr_recognize",
+        "class": "background",
+        "slow": true,
+        "notices": [
+          {
+            "channel": "library-changed"
+          }
+        ]
+      },
+      {
+        "command": "ocr_sweep",
+        "class": "idle",
+        "slow": true,
+        "notices": [
+          {
+            "channel": "library-changed"
+          }
+        ]
+      },
+      {
+        "command": "ocr_text"
+      },
+      {
+        "command": "ocr_engines"
+      },
+      {
+        "command": "ocr_cancel",
+        "immediate": true
+      }
+    ],
+    "jobs": [
+      {
+        "id": "recognizeScans",
+        "action": "pdf.ocr.sweep",
+        "everySecs": 600,
+        "class": "idle"
+      }
+    ]
+  },
+  "owns": {
+    "actions": [
+      "pdf.ocr",
+      "pdf.ocr.*"
+    ],
+    "commands": [
+      "ocr.*"
+    ],
+    "crates": [
+      "key-ocr"
+    ]
+  },
+  "contributes": {
+    "actions": [
+      {
+        "name": "pdf.ocr",
+        "title": "Recognize the text of a PDF",
+        "description": "Reads the text in a PDF source's page images on this computer (macOS Vision first, Tesseract where Vision is not there) and keeps it as the text of the pages that have none, so they can be selected, searched and highlighted; the source is indexed again. Takes a few seconds a page.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            },
+            "source": {
+              "type": "string",
+              "description": "The PDF source"
+            },
+            "pages": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "description": "Zero-based pages to read; by default every page without text of its own"
+            },
+            "languages": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string"
+              },
+              "description": "BCP 47 codes tried first (en, de, ru, uk, zh-Hans, zh-Hant, ja, ko, ar …); by default the engine finds the language itself"
+            },
+            "engine": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "enum": [
+                "vision",
+                "tesseract",
+                null
+              ],
+              "description": "vision (macOS) or tesseract; by default the first ready one that reads the languages"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "source"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "pdf.ocr.text",
+        "title": "Recognized text of a PDF",
+        "description": "The text recognised in a PDF's pages, page by page with each character's box (fractions of the page), as the reader reads page text.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            },
+            "source": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The PDF source"
+            },
+            "hash": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Or the PDF file's SHA-256"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "pdf.ocr.cancel",
+        "title": "Stop recognizing text",
+        "description": "Stops the text recognition running for a source; what it kept before stays.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            },
+            "source": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "source"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "pdf.ocr.engines",
+        "title": "Text recognition engines",
+        "description": "The text recognition engines on this computer, whether each is ready, and the languages macOS Vision reads.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "pdf.ocr.sweep",
+        "title": "Recognize the next scanned PDF",
+        "description": "Reads the text of the newest PDF in the library whose analysis found none and that has not been tried, with macOS Vision. Run by the idle job.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      }
+    ]
+  }
+}

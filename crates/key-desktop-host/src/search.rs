@@ -140,7 +140,7 @@ fn indexing(native: &NativePdfService, request: Request) -> Result<Reply, String
 }
 
 /// `pdf.text`: what Search reads files with. PDFs page by page through the host's PDFium service
-/// (`open`, `page`, `close`), their layout through the layout helper (`layout`, with
+/// (`open`, `page`, `close`; `render` draws a page off screen for text recognition), their layout through the layout helper (`layout`, with
 /// `layoutProgress` while it runs and `layoutClass` when the document's class changes; the
 /// first need of the layout model asks for it, and `layoutModelReady` says whether it is on
 /// disk), the first
@@ -155,8 +155,25 @@ pub(super) fn text_seam(native: NativePdfService, request_layout: Arc<dyn Fn() +
             let Reply::Document(document) = indexing(&native, Request::OpenFile { id: id.clone(), path }).map_err(ServiceError::from)? else {
                 return Err(ServiceError::from("Unexpected PDF open reply".to_string()));
             };
-            // The contents (PDFium's outline), for splitting a book into chapters.
-            Ok(json!({ "id": id, "pages": document.pages.len(), "title": document.title, "metadata": document.metadata, "toc": document.toc }))
+            // The contents (PDFium's outline), for splitting a book into chapters; page sizes for OCR.
+            let sizes: Vec<[f32; 2]> = document.pages.iter().map(|p| [p.width, p.height]).collect();
+            Ok(json!({ "id": id, "pages": document.pages.len(), "sizes": sizes, "title": document.title, "metadata": document.metadata, "toc": document.toc }))
+        }
+        // A page of the open PDF as pixels for text recognition (org.key.ocr): BGRA,
+        // premultiplied, written to a file of the host's own choosing in the temp folder, which
+        // the caller reads and deletes. Off screen; the reader draws with PDF.js.
+        "render" => {
+            let id = args["id"].as_str().ok_or_else(|| ServiceError::from("Name the open PDF".to_string()))?.to_string();
+            let page = args["page"].as_u64().ok_or_else(|| ServiceError::from("Name a page".to_string()))? as usize;
+            let dimension = |key: &str| args[key].as_u64().filter(|v| (1..=8192).contains(v)).map(|v| v as u32).ok_or_else(|| ServiceError::from(format!("Name a {key} up to 8192 pixels")));
+            let (width, height) = (dimension("width")?, dimension("height")?);
+            let Reply::Pixels(pixels) = indexing(&native, Request::Render { id, page, width, height }).map_err(ServiceError::from)? else {
+                return Err(ServiceError::from("Unexpected PDF render reply".to_string()));
+            };
+            static NEXT: AtomicU64 = AtomicU64::new(1);
+            let path = std::env::temp_dir().join(format!("key-page-{}-{}.bgra", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
+            std::fs::write(&path, &pixels).map_err(|e| ServiceError::from(e.to_string()))?;
+            Ok(json!({ "path": path, "width": width, "height": height, "format": "bgra-premultiplied" }))
         }
         "page" => {
             let id = args["id"].as_str().ok_or_else(|| ServiceError::from("Name the open PDF".to_string()))?.to_string();

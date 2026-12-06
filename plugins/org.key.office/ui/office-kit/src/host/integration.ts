@@ -253,6 +253,18 @@ export interface HostIntegration {
      *  paste cites at the caret instead of pasting their text; null for anything else. */
     citation?(data: Pick<DataTransfer, "getData">): CiteItemRef[] | null;
   };
+  /** The host's entries for a text selection (Key: its `text/selection` menu: Look up, plugins'
+   *  actions), drawn after the editor's own in the mini toolbar. A React hook: called on every
+   *  render with the selected text, or null without one. */
+  useSelectionMenu?(text: string | null): readonly SelectionMenuEntry[];
+}
+
+/** One host entry for a text selection. */
+export interface SelectionMenuEntry {
+  label: string;
+  icon?: string;
+  disabled?: boolean;
+  run(): void;
 }
 
 export type { DocCitation };

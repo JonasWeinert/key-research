@@ -5,6 +5,7 @@
 
 pub mod anchors;
 pub mod cite;
+pub mod comments;
 pub mod crop;
 pub mod doc;
 pub mod extract;

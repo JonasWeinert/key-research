@@ -6,6 +6,7 @@
 #![deny(clippy::unwrap_used, clippy::expect_used)]
 
 pub mod cite;
+pub mod comment;
 pub mod host;
 pub mod ipc;
 pub mod proof;

@@ -62,7 +62,13 @@ impl Annotations {
         let path = source.file_path().filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf"))).ok_or("This source has no PDF")?;
         let text = self.text.as_ref().ok_or("PDF text is not available here")?;
         let call = |method: &str, args: &Json| text(method, args).map_err(|e| e.message);
-        key_store::reanchor::read_pdf(&call, &path.to_string_lossy())
+        let pages = key_store::reanchor::read_pdf(&call, &path.to_string_lossy())?;
+        // A scanned page's text is what OCR recognised in it (key_store::ocr), as the reader shows.
+        let recognised = match source.file_hash() {
+            Some(hash) => self.store.ocr_pages(hash)?,
+            None => Vec::new(),
+        };
+        Ok(key_store::reanchor::with_ocr(pages, &recognised))
     }
 
     /// `annotation.reanchor`: a source's PDF annotations found again in its current PDF.

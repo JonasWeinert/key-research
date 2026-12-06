@@ -141,7 +141,7 @@ pub fn is_sealed(id: &str) -> bool {
 /// The catalogue actions through which other plugins call an open seam's active provider. A
 /// third-party plugin runs them only when its manifest `consumes` the seam (and its `actions`
 /// permission names them); the seam's providers run their own.
-pub const SEAM_ACTIONS: &[(&str, &[&str])] = &[("media.transcriber", &["media.transcribe", "media.transcribe.*"])];
+pub const SEAM_ACTIONS: &[(&str, &[&str])] = &[("media.transcriber", &["media.transcribe", "media.transcribe.*"]), ("ocr.engine", &["pdf.ocr", "pdf.ocr.*"])];
 
 /// The open seam whose call surface `action` is, if any.
 pub fn seam_of_action(action: &str) -> Option<&'static str> {

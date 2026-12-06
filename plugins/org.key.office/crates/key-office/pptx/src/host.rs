@@ -381,36 +381,7 @@ impl Core {
         }
         match command {
             "hello" => j(json!({"version": env!("CARGO_PKG_VERSION"), "engine": "deckcraft-engine"})),
-            "commands.list" => {
-                let mut list: Vec<CommandInfo> = deckcraft_engine::command_specs()
-                    .iter()
-                    .filter(|c| !crate::states::declined(c.id))
-                    .map(|c| CommandInfo {
-                        id: c.id.into(),
-                        label: c.label.into(),
-                        location: c.menu.join(" › "),
-                        shortcut: c.shortcut.unwrap_or("").replace("Cmd+", "Mod+"),
-                        params: c.params.into(),
-                        mutates: c.undoable,
-                    })
-                    .collect();
-                for (id, label, params, mutates) in [
-                    ("picture.cropMode", "Crop", "{value?: bool} (crop marks on the selected picture; off without value toggles)", false),
-                    ("slide.setTitle", "Slide Title", "{index? | id? | key?, text} (the slide's title placeholder)", true),
-                    ("tool.select", "Pointer Tool", "{tool: select|textBox|shape|pen|highlighter|eraser|<preset>, preset?}", false),
-                    ("view.prefs", "Snapping", "{snapToGrid?, gridSpacing?: pt, smartGuides?: bool}", false),
-                ] {
-                    list.push(CommandInfo {
-                        id: id.into(),
-                        label: label.into(),
-                        location: String::new(),
-                        shortcut: String::new(),
-                        params: params.into(),
-                        mutates,
-                    });
-                }
-                j(to_json(&list))
-            }
+            "commands.list" => j(commands_list()),
             "doc.new" => {
                 let mut s = Session::new();
                 let mut params = json!({});
@@ -753,21 +724,24 @@ impl Core {
                 r["patch"] = to_json(&self.patch_of(a, false, true)?);
                 j(r)
             }
-            c if c.starts_with("cite.") => {
-                let e = self.entry(a)?;
-                let mut v = crate::cite::dispatch(e, c, a)?;
-                if c != "cite.list" && c != "cite.at" && c != "cite.getData" && c != "cite.context" {
-                    let patch = to_json(&self.patch_of(a, false, matches!(c, "cite.select" | "cite.insert"))?);
-                    if let Some(o) = v.as_object_mut() {
-                        o.insert("patch".into(), patch);
-                    }
-                }
-                j(v)
-            }
+            c if c.starts_with("cite.") => self.cite_command(c, a),
             c if c.starts_with("show.") => self.show_command(c, a),
             c if c.starts_with("proof.") => self.proof_command(c, a),
             other => Err(format!("`{other}` is not in the presentation editor's commands")),
         }
+    }
+
+    /// `cite.*` ([`crate::cite::dispatch`]), with the patch after the ones that change something.
+    fn cite_command(&mut self, c: &str, a: &Value) -> Result<Reply, String> {
+        let e = self.entry(a)?;
+        let mut v = crate::cite::dispatch(e, c, a)?;
+        if c != "cite.list" && c != "cite.at" && c != "cite.getData" && c != "cite.context" {
+            let patch = to_json(&self.patch_of(a, false, matches!(c, "cite.select" | "cite.insert"))?);
+            if let Some(o) = v.as_object_mut() {
+                o.insert("patch".into(), patch);
+            }
+        }
+        Ok(Reply::json(v))
     }
 
     /// `proof.*` ([`crate::spell::dispatch`]), with the patch after the ones that change something.
@@ -889,7 +863,44 @@ impl Core {
 
 /// Commands the host runs itself through `cmd.run` (`states::HOST_COMMANDS`); `None` for the
 /// engine's.
+/// `commands.list`: the engine's commands Key keeps (the comment commands' params with `markdown`)
+/// and the host's own.
+fn commands_list() -> Value {
+    let mut list: Vec<CommandInfo> = deckcraft_engine::command_specs()
+        .iter()
+        .filter(|c| !crate::states::declined(c.id))
+        .map(|c| CommandInfo {
+            id: c.id.into(),
+            label: c.label.into(),
+            location: c.menu.join(" › "),
+            shortcut: c.shortcut.unwrap_or("").replace("Cmd+", "Mod+"),
+            params: crate::comments::params_doc(c.id).unwrap_or(c.params).into(),
+            mutates: c.undoable,
+        })
+        .collect();
+    for (id, label, params, mutates) in [
+        ("picture.cropMode", "Crop", "{value?: bool} (crop marks on the selected picture; off without value toggles)", false),
+        ("slide.setTitle", "Slide Title", "{index? | id? | key?, text} (the slide's title placeholder)", true),
+        ("tool.select", "Pointer Tool", "{tool: select|textBox|shape|pen|highlighter|eraser|<preset>, preset?}", false),
+        ("view.prefs", "Snapping", "{snapToGrid?, gridSpacing?: pt, smartGuides?: bool}", false),
+    ] {
+        list.push(CommandInfo {
+            id: id.into(),
+            label: label.into(),
+            location: String::new(),
+            shortcut: String::new(),
+            params: params.into(),
+            mutates,
+        });
+    }
+    to_json(&list)
+}
+
 fn host_command(e: &mut DocEntry, id: &str, p: &Value) -> Result<Option<Value>, String> {
+    // Rich comments (R21): `markdown` on New Comment and Reply; the list with keys and Markdown.
+    if let Some(v) = crate::comments::run(&mut e.s, id, p)? {
+        return Ok(Some(v));
+    }
     if let Some(mode) = crate::modes::mode_of(id, p) {
         e.crop = None;
         return crate::modes::toggle(&mut e.mode, &e.s, mode, p.get("value").and_then(Value::as_bool)).map(Some);
@@ -964,6 +975,9 @@ fn preview(s: &mut Session, id: &str, params: &Value) -> Option<Arc<Presentation
 fn query(s: &mut Session, name: &str, params: &Value) -> Result<Value, String> {
     if crate::states::declined(name) {
         return Err(crate::states::KEY_OWNS_FILES.into());
+    }
+    if name == "comment.list" {
+        return crate::comments::list(s, params);
     }
     let before = s.active().ok_or("no presentation open")?.clone();
     let requests = s.ui_requests.len();
