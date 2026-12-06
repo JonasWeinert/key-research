@@ -165,7 +165,7 @@ pub fn schema(spec: &ReviewSpec) -> Schema {
                 "filter": { "kind": "condition", "column": "stage", "op": "is", "value": "included" },
                 "columns": shown(&["title", "authors", "year", "venue", "doi", "fulltext"]) }),
     ];
-    Schema { columns, title_column: "title".into(), done_column: None, roles: Default::default(), container: None, adopts: None, views }
+    Schema { columns, title_column: "title".into(), done_column: None, roles: Default::default(), container: None, adopts: None, add_template: None, views }
 }
 
 /// Columns whose config follows the spec (team, reasons, searches, labels).

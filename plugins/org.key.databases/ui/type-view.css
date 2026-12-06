@@ -1,9 +1,9 @@
 .key-type-view { padding: 24px 24px 48px; color: var(--kx-text); }
 .key-type-view-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
-.key-type-view-head h1 { margin: 0; font-size: 20px; font-weight: 600; }
-.key-type-view-type { display: inline-flex; align-items: center; gap: 8px; color: var(--kx-text-2); font-size: 13px; }
-.key-type-view-note { color: var(--kx-text-2); font-size: 13px; }
-.key-type-view-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.key-type-view-head h1 { margin: 0; font-size: var(--kx-font-size-title1); font-weight: 600; }
+.key-type-view-type { display: inline-flex; align-items: center; gap: 8px; color: var(--kx-text-2); font-size: var(--kx-font-size-body); }
+.key-type-view-note { color: var(--kx-text-2); font-size: var(--kx-font-size-body); }
+.key-type-view-table { width: 100%; border-collapse: collapse; font-size: var(--kx-font-size-body); }
 .key-type-view-table th { text-align: left; font-weight: 500; color: var(--kx-text-2); padding: 6px 8px; border-bottom: 1px solid var(--kx-line); }
 .key-type-view-table td { padding: 2px 8px; border-bottom: 1px solid var(--kx-line); height: 32px; }
 .key-type-view-table td input[type="checkbox"] { accent-color: var(--kx-accent); }

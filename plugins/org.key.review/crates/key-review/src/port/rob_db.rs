@@ -58,7 +58,7 @@ fn ensure(dbs: &dyn Databases, spec: &mut ReviewSpec, state: &State, t: &v1::Too
     let id = match spec.databases.rob.get(&conv.id) {
         Some(id) => id.clone(),
         None => {
-            let schema = Schema { columns: cols, title_column: "study".into(), done_column: None, roles: Default::default(), container: None, adopts: None, views: base.views };
+            let schema = Schema { columns: cols, title_column: "study".into(), done_column: None, roles: Default::default(), container: None, adopts: None, add_template: None, views: base.views };
             let id = dbs.create(&format!("{} · {}", spec.title, t.name), &schema)?;
             spec.databases.rob.insert(conv.id.clone(), id.clone());
             return Ok((id, schema, conv));

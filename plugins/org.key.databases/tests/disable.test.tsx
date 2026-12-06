@@ -53,7 +53,7 @@ it("loads from the package through the shell's plugin index", async () => {
   expect(Object.keys(pluginModules).some((file) => file.endsWith("plugins/org.key.databases/ui/index.tsx"))).toBe(true);
   expect(Object.keys(pluginModules).some((file) => file.endsWith("renderer/plugins/databases.tsx"))).toBe(false);
   expect(pages()).toMatchObject({ UserDatabasePage: expect.any(Function) });
-  expect(views.all().filter((v) => v.owner === DATABASES).map((v) => v.data.id).sort()).toEqual(["record", "records"]);
+  expect(views.all().filter((v) => v.owner === DATABASES).map((v) => v.data.id).sort()).toEqual(["record", "records", "tasks"]);
   expect(activityItems.all().some((c) => c.owner === DATABASES && c.data.id === "databases")).toBe(true);
   expect(menus.all().some((c) => c.owner === DATABASES && c.data.action === "database.new")).toBe(true);
 });

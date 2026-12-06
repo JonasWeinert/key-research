@@ -21,6 +21,8 @@ export interface DatabaseTaskFilter { includeDone?: boolean; assignee?: string; 
 export interface DatabaseTypeField { key: string; name: string; type: string; config?: unknown }
 export interface DatabaseSharedType { id: string; name: string; fields: DatabaseTypeField[]; revision: number }
 export interface DatabaseTypeView { view: import("./actions-library").LibraryRecord; type: DatabaseSharedType; window: DatabaseWindow; databases: Record<string, string>; databaseTitles: Record<string, string> }
+/** A template (B4): rows a database makes in another (or itself) for each new row. */
+export interface DatabaseTemplate { id: string; name: string; database: string; relation?: string; rows: { cells: Record<string, unknown> }[]; revision: number }
 export interface DatabaseSchema { columns: DatabaseColumn[]; titleColumn: string; doneColumn?: string | null; roles?: Partial<Record<DatabaseRole, string>>; /** The container this table is in (B1). */ container?: string | null; views: Record<string, unknown>[] }
 export interface DatabaseRow { id: string; rank: string; subject: DatabaseRef | null; cells: Record<string, unknown>; revision: number; createdAt: number; updatedAt: number }
 export interface DatabaseWindowRow extends DatabaseRow { parentId: string | null; depth: number; childCount: number; childDone: number; context: boolean }
@@ -138,7 +140,7 @@ export interface DatabaseTypes {
   DatabaseRollupField: DatabaseRollupField; DatabaseOp: DatabaseOp; DatabaseApply: DatabaseApply; DatabaseResidency: DatabaseResidency;
   DatabaseAddChoices: DatabaseAddChoices; DatabaseFilterToken: DatabaseFilterToken; DatabaseAddResult: DatabaseAddResult; DatabaseAutoAddRule: DatabaseAutoAddRule; ItemView: ItemView;
   DatabaseTaskFilter: DatabaseTaskFilter; DatabaseTasks: DatabaseTasks;
-  DatabaseSharedType: DatabaseSharedType; DatabaseTypeView: DatabaseTypeView;
+  DatabaseSharedType: DatabaseSharedType; DatabaseTypeView: DatabaseTypeView; DatabaseTemplate: DatabaseTemplate;
 }
 
 /** Apply schema operations only; row ordering and membership remain host-owned. */

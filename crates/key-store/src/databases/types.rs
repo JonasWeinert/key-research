@@ -157,7 +157,7 @@ impl Types<'_> {
         let shared = self.get(id)?.ok_or("No such type")?;
         let mut columns = vec![Column { id: TITLE.into(), name: "Name".into(), kind: "title".into(), config: Json::Object(Map::new()) }];
         columns.extend(shared.fields.iter().map(|f| Column { id: f.key.clone(), name: f.name.clone(), kind: f.kind.clone(), config: f.config.clone() }));
-        let schema = Schema { columns, title_column: TITLE.into(), done_column: None, roles: Default::default(), container: None, adopts: None, views: vec![] };
+        let schema = Schema { columns, title_column: TITLE.into(), done_column: None, roles: Default::default(), container: None, adopts: None, add_template: None, views: vec![] };
         let db = self.0.read()?;
         let tx = db.unchecked_transaction().map_err(e)?;
         let mut statement = tx.prepare("SELECT id,schema,revision,updated_at FROM db_databases WHERE json_extract(schema,'$.adopts.type')=?1 ORDER BY id").map_err(e)?;

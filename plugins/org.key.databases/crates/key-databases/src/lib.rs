@@ -61,6 +61,9 @@ key_plugin::register! {
         "database.typeView.save" => "store_database_type_view_save",
         "database.typeView.window" => "store_database_type_view",
         "database.typeView.setCell" => "store_database_type_view_set_cell",
+        "database.template.list" => "store_database_templates",
+        "database.template.save" => "store_database_template_save",
+        "database.template.delete" => "store_database_template_delete",
     },
 }
 
@@ -222,6 +225,12 @@ impl Databases {
                 out(databases.type_view(store, library, &arg::<String>(args, "id")?, view.as_ref(), arg(args, "offset")?, arg(args, "limit")?)?)
             }
             "store_database_type_view_set_cell" => out(databases.type_view_set_cell(store, library, &arg::<String>(args, "rowId")?, &arg::<String>(args, "field")?, arg(args, "value")?)?),
+            "store_database_templates" => out(key_store::databases::Templates(store).list()?),
+            "store_database_template_save" => {
+                let template: key_store::databases::Template = arg(args, "template")?;
+                out(key_store::databases::Templates(store).save(&template, arg(args, "expectedRevision")?)?)
+            }
+            "store_database_template_delete" => out(key_store::databases::Templates(store).delete(&arg::<String>(args, "id")?)?),
             "store_database_tasks" => {
                 let filter: key_store::databases::TaskFilter = serde_json::from_value(args.clone()).map_err(|error| error.to_string())?;
                 out(databases.tasks(store, library, &filter)?)

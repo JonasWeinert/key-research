@@ -74,6 +74,18 @@
             "fields"
           ]
         }
+      },
+      {
+        "name": "templates",
+        "scope": "plugin",
+        "schema": {
+          "type": "object",
+          "required": [
+            "name",
+            "database",
+            "rows"
+          ]
+        }
       }
     ]
   },
@@ -1389,6 +1401,26 @@
                       },
                       "type": {
                         "const": "adoptType",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "templateId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "The template made for each new row of this database; null stops it"
+                      },
+                      "type": {
+                        "const": "setAddTemplate",
                         "type": "string"
                       }
                     },
@@ -2722,6 +2754,140 @@
           "type": "object",
           "description": "The row's database's apply result"
         }
+      },
+      {
+        "name": "database.template.list",
+        "title": "List templates",
+        "description": "The templates a database can make for each new row, by name.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "description": "A template: id, name, database, relation, rows, revision"
+          }
+        }
+      },
+      {
+        "name": "database.template.save",
+        "title": "Save a template",
+        "description": "Create a template (no id) or update one (give expectedRevision): rows to make in a database, with placeholders filled from the new row and today's date. A database runs it for each new row after a setAddTemplate op.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "template": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Absent for a new template"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "database": {
+                  "type": "string",
+                  "description": "The database the rows go into"
+                },
+                "relation": {
+                  "type": "string",
+                  "description": "A relation column there that points each made row at the new row"
+                },
+                "rows": {
+                  "type": "array",
+                  "maxItems": 200,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "cells": {
+                        "type": "object",
+                        "description": "Column id → value; strings may hold {{parent.title}}, {{parent.<column>}}, {{today}} or {{today+N}}"
+                      }
+                    }
+                  }
+                },
+                "revision": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "name",
+                "database",
+                "rows"
+              ]
+            },
+            "expectedRevision": {
+              "type": "integer"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "template"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object",
+          "description": "A template: id, name, database, relation, rows, revision"
+        }
+      },
+      {
+        "name": "database.template.delete",
+        "title": "Delete a template",
+        "description": "Delete a template no database makes for its new rows.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "boolean"
+        }
       }
     ],
     "help": [
@@ -2770,7 +2936,10 @@
       "database.type.delete",
       "database.typeView.save",
       "database.typeView.window",
-      "database.typeView.setCell"
+      "database.typeView.setCell",
+      "database.template.list",
+      "database.template.save",
+      "database.template.delete"
     ],
     "commands": [
       "database.*"
@@ -3022,6 +3191,29 @@
       },
       {
         "command": "store_database_type_view_set_cell",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "library-changed"
+          }
+        ]
+      },
+      {
+        "command": "store_database_templates",
+        "class": "interactive",
+        "keepsGeneration": true
+      },
+      {
+        "command": "store_database_template_save",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "library-changed"
+          }
+        ]
+      },
+      {
+        "command": "store_database_template_delete",
         "class": "interactive",
         "notices": [
           {

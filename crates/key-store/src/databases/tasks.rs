@@ -64,7 +64,8 @@ pub fn declaration() -> Declaration {
             { "name": "database", "paths": ["$.database"] }
         ] },
         { "name": STATE, "scope": "plugin", "schema": { "type": "object" } },
-        { "name": "types", "scope": "plugin", "schema": { "type": "object", "required": ["name", "fields"] } }
+        { "name": "types", "scope": "plugin", "schema": { "type": "object", "required": ["name", "fields"] } },
+        { "name": "templates", "scope": "plugin", "schema": { "type": "object", "required": ["name", "database", "rows"] } }
     ] }))
     .expect("the databases' data declaration")
 }

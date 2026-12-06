@@ -28,6 +28,9 @@ pub struct Schema {
     /// fields. Its title is always the database's title column.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub adopts: Option<Adoption>,
+    /// The template made for each new row (B4), inside the same write.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub add_template: Option<String>,
     #[serde(default)]
     pub views: Vec<Json>,
 }

@@ -246,6 +246,40 @@ fn a_view_of_a_type_shows_every_adopting_database_and_edits_go_home() {
     assert!(run("database.type.delete", json!({"workspaceId": "w1", "id": type_id})).is_err(), "two databases use it");
 }
 
+/// B4: a projects database makes a template's tasks for each new project, in the shared Tasks
+/// database through a two-way relation; they join the task list (B2) at once.
+#[test]
+fn a_new_project_makes_its_template_tasks_in_the_task_list() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    let library = key_library::Library::open(dir.path()).unwrap();
+    let plugins = Plugins::new(vec![key_databases::plugin()], Host::new(store.clone()).provide("library.records", records(library.clone())));
+    let run = |name: &str, params: Value| {
+        let call = plugins.prepare(name, params).unwrap().map_err(|e| format!("{e:?}"))?;
+        plugins.dispatch(call.command, &call.args).unwrap()
+    };
+    let create = |title: &str| run("database.create", json!({"workspaceId": "w1", "title": title})).unwrap()["id"].as_str().unwrap().to_string();
+    let apply = |id: &str, ops: Value| {
+        let revision = store.database(id).unwrap().unwrap().revision;
+        run("database.apply", json!({"workspaceId": "w1", "databaseId": id, "baseRevision": revision, "ops": ops})).unwrap()
+    };
+    let (projects, tasks) = (create("Projects"), create("Tasks"));
+    apply(&tasks, json!([
+        {"type": "addColumn", "column": {"id": "fin", "name": "Done", "type": "checkbox", "config": {}}},
+        {"type": "setRole", "role": "done", "columnId": "fin"},
+        {"type": "addColumn", "column": {"id": "project", "name": "Project", "type": "relation", "config": {"targetDatabase": projects, "kinds": ["record"], "twoWay": true, "reverseName": "Tasks"}}}
+    ]));
+    let title = store.database(&tasks).unwrap().unwrap().schema.title_column;
+    let template = run("database.template.save", json!({"workspaceId": "w1", "template": {"name": "Kickoff", "database": tasks, "relation": "project", "rows": [{"cells": {title.clone(): "Brief for {{parent.title}}"}}]}})).unwrap();
+    apply(&projects, json!([{"type": "setAddTemplate", "templateId": template["id"]}]));
+    let project_title = store.database(&projects).unwrap().unwrap().schema.title_column;
+    apply(&projects, json!([{"type": "addRow", "rowId": "p1", "rank": "a", "cells": {project_title: "Wetlands"}}]));
+    let listed = run("database.tasks.list", json!({"workspaceId": "w1"})).unwrap();
+    let titles: Vec<&str> = listed["tasks"].as_array().unwrap().iter().map(|t| t["title"].as_str().unwrap()).collect();
+    assert_eq!(titles, ["Brief for Wetlands"]);
+    assert!(run("database.template.delete", json!({"workspaceId": "w1", "id": template["id"]})).is_err(), "Projects still makes it");
+}
+
 /// B1: each table in a container points back at it (its schema's `container`); a table moved
 /// to another container leaves the first; "New table" adds one at the end; the idle sweep
 /// mends a pointer at a container that no longer lists the table and a container's gone member.

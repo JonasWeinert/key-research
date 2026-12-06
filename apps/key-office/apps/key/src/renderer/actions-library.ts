@@ -140,6 +140,10 @@ export interface LibraryActionContract {
   "database.typeView.save": [{ id?: string; title: string; typeId: string; expectedRevision?: number }, LibraryRecord];
   "database.typeView.window": [{ id: string; offset: number; limit: number }, DB["DatabaseTypeView"]];
   "database.typeView.setCell": [{ rowId: string; field: string; value: unknown }, DB["DatabaseApply"]];
+  // Templates made for each new row (B4).
+  "database.template.list": [Record<string, never>, DB["DatabaseTemplate"][]];
+  "database.template.save": [{ template: Omit<DB["DatabaseTemplate"], "id" | "revision"> & { id?: string }; expectedRevision?: number }, DB["DatabaseTemplate"]];
+  "database.template.delete": [{ id: string }, boolean];
   "library.item.view": [{ item: DB["DatabaseRef"] }, DB["ItemView"]];
   "link.highlightUses": [{ sourceId: string; highlightId: string }, LibraryHighlightUse[]];
   "fill.recipe.list": [Empty, Recipe[]];
