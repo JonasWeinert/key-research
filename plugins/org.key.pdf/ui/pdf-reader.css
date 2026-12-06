@@ -183,6 +183,55 @@
   height: 13px;
   color: var(--key-ui-success);
 }
+/* Read Aloud's player (ReadAloudBar.tsx), above notices at the foot of the reader. */
+.key-pdf-read-aloud {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  z-index: 21;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  max-width: calc(100% - 32px);
+  padding: 4px;
+  border-radius: var(--kx-radius-lg);
+  background: var(--key-pdf-material);
+  -webkit-backdrop-filter: blur(18px) saturate(1.8);
+  backdrop-filter: blur(18px) saturate(1.8);
+  box-shadow: var(--key-pdf-material-shadow);
+  color: var(--key-ui-text);
+  font-size: var(--kx-font-size-small);
+  translate: -50% 0;
+  animation: key-pdf-result-in 180ms var(--key-ui-ease, ease-out);
+}
+.key-pdf-read-aloud ~ .key-pdf-notice,
+.key-pdf-read-aloud ~ .key-pdf-toast {
+  bottom: 64px;
+}
+.key-pdf-read-aloud-speed {
+  height: 28px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--kx-radius-md);
+  background: transparent;
+  color: var(--key-ui-muted);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.key-pdf-read-aloud-place {
+  min-width: 64px;
+  padding: 0 6px;
+  color: var(--key-ui-muted);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.key-pdf-read-aloud-error {
+  flex-basis: 100%;
+  margin: 2px 8px 4px;
+  color: var(--key-ui-danger);
+}
 .key-pdf-surface {
   position: relative;
   flex: 1;

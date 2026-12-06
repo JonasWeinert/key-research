@@ -409,10 +409,15 @@
 :root {
   --kx-reading-flash: rgb(255 185 60 / 0.3);
   --kx-reading-passage: rgb(255 185 60 / 0.48);
+  --kx-reading-aloud: color-mix(in srgb, var(--kx-accent) 24%, transparent);
   --kx-reading-mono: var(--kx-font-mono);
 }
 ::highlight(kx-reading-passage) {
   background-color: var(--kx-reading-passage);
+}
+/* The sentence Read Aloud is reading. */
+::highlight(kx-reading-aloud) {
+  background-color: var(--kx-reading-aloud);
 }
 .kx-reading[data-source="web"] .kx-reading-text {
   white-space: pre-line;

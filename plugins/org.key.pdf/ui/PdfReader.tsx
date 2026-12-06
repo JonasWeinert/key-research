@@ -33,6 +33,8 @@ import { useFloatingChrome } from "./reader-chrome";
 import type { WebPdfInfo, WebReaderSeam } from "../../org.key.web/ui/api";
 import type { HighlightUsage } from "@key-reader/pdfjs/HighlightInfo";
 import { useReaderSettings } from "./use-reader-settings";
+import { sentenceMarks, useReadAloud } from "./read-aloud";
+import { ReadAloudBar } from "./ReadAloudBar";
 import { FirstUseTip } from "../../../apps/key-office/apps/key/src/renderer/explain";
 import ReadingMode, { ContentsPopover, TypographyPopover, useTypography, type ReadingModeHandle, type ReadingModeState } from "./ReadingMode";
 import { opensInReadingMode, rememberReadingMode } from "./reading-preference";
@@ -442,6 +444,14 @@ export default function PdfReader() {
   const [typography, setTypography] = useTypography();
   const [popover, setPopover] = useState<{ kind: "type" | "contents"; anchor: HTMLElement }>();
   const inLibrary = !!bridge().invoke && !(document?.initial.web && "url" in document.initial.web);
+  // Read Aloud (read-aloud.ts): the PDF's text, sentence by sentence, in both views.
+  const readAloud = useReadAloud({
+    workspaceId: inLibrary ? typedWorkspace(document?.initial.workspaceId) : undefined,
+    reader: `pdf:${document?.initial.source.hash ?? ""}`,
+    hash: document?.initial.source.hash,
+    settings: readerSettings.readAloud,
+    invoke: bridge().invoke ? <T,>(command: string, args?: unknown) => bridge().invoke!(command, args) as Promise<T> : undefined,
+  });
   const enterReading = useCallback(() => {
     const state = latestState.current;
     setReading({ page: state?.pageIndex ?? 0, fraction: state?.pageOffsetFraction ?? 0 });
@@ -488,6 +498,32 @@ export default function PdfReader() {
     setNotice(message);
     setTimeout(() => setNotice(""), 5000);
   }, []);
+  const readAloudFailed = (e: unknown) => flash(String(e).replace(/^Error: (Error invoking remote method '[^']+': )?(Error: )?/, ""));
+  // From the top of the page in view; while reading, pause or carry on.
+  const toggleReadAloud = () => {
+    if (readAloud.live) return void readAloud.control("playPause").catch(readAloudFailed);
+    const page = reading ? (readingState?.page ?? reading.page) : (latestState.current?.pageIndex ?? 0);
+    void readAloud.start(page).catch(readAloudFailed);
+  };
+  const speaking = readAloud.sentence;
+  const speakingMarks = useMemo(
+    () => (speaking ? sentenceMarks(readAloud.item, speaking.start, speaking.end) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [speaking?.item, speaking?.start, speaking?.end, readAloud.item],
+  );
+  // The page view follows the reading to the next page; reading mode lights the sentence itself.
+  const followedPage = useRef(-1);
+  useEffect(() => {
+    if (reading) {
+      readingRef.current?.showSpeaking(speaking ? { item: speaking.item, start: speaking.start, end: speaking.end } : null);
+      return;
+    }
+    const first = speakingMarks[0];
+    if (!first) return void (followedPage.current = -1);
+    if (first.page === followedPage.current) return;
+    followedPage.current = first.page;
+    if (latestState.current?.pageIndex !== first.page) reader.current?.goTo(first.page, Math.max(0, (first.rects[0]?.[1] ?? 0) / 65535 - 0.1));
+  }, [reading, speaking, speakingMarks]);
   const surface = useRef<HTMLElement>(null);
   const chromeRef = useRef<HTMLDivElement>(null);
   const chromeHidden = useFloatingChrome(surface, chromeRef, showSearch || !!target || !!reading, !!document);
@@ -513,6 +549,9 @@ export default function PdfReader() {
     { id: "pdf.bookmarks", title: "Bookmarks", category: "PDF", enabled: () => inLibrary && !reading, run: () => reader.current?.togglePanel("bookmarks") },
     { id: "pdf.draw", title: "Draw on the page", category: "PDF", enabled: () => inLibrary && !reading, run: () => reader.current?.setDrawTool("ink") },
     { id: "pdf.markArea", title: "Mark an area", category: "PDF", enabled: () => inLibrary && !reading, run: () => reader.current?.setDrawTool("region") },
+    // Annotate › Read Aloud (menu places come with S9).
+    { id: "pdf.readAloud", title: "Read aloud", category: "PDF", keys: { mac: ["Mod+Alt+Space"], windows: ["Mod+Alt+Space"], linux: ["Mod+Alt+Space"] }, enabled: () => readAloud.available, run: toggleReadAloud },
+    { id: "pdf.stopReadingAloud", title: "Stop reading aloud", category: "PDF", enabled: () => readAloud.open, run: () => void readAloud.close().catch(readAloudFailed) },
   ].map(spec => ({ ...spec, ownsDefaultKeys: true }));
   useCommands(pdfCommands);
   // Hover texts show each command's shortcut as the person has it, in the formatter's order.
@@ -605,6 +644,18 @@ export default function PdfReader() {
                   onClick={toggleReading}
                 >
                   <Icon name="readingMode" />
+                </button>
+              )}
+              {readAloud.available && (
+                <button
+                  className="key-pdf-tool"
+                  data-command-id="pdf.readAloud"
+                  aria-label="Read aloud"
+                  aria-pressed={readAloud.live}
+                  title={tip(readAloud.live ? "Pause or carry on reading aloud" : "Read aloud from this page", "pdf.readAloud")}
+                  onClick={toggleReadAloud}
+                >
+                  <Icon name="readAloud" />
                 </button>
               )}
               <button
@@ -776,6 +827,9 @@ export default function PdfReader() {
           )}
         </div>
         <WebPdfControlSlot info={document.initial.web} />
+        {readAloud.open && readAloud.status && (
+          <ReadAloudBar status={readAloud.status} onControl={(action, rate) => void readAloud.control(action, rate).catch(readAloudFailed)} onClose={() => void readAloud.close().catch(readAloudFailed)} />
+        )}
         {notice && (
           <div className="key-pdf-notice" role="alert">
             {notice}
@@ -803,6 +857,7 @@ export default function PdfReader() {
           outlineStore={outlineStore}
           hoverCards={readerSettings.citationHover}
           linkMarks={readerSettings.linkHighlights}
+          marks={speakingMarks.length ? speakingMarks : undefined}
           onRequestControlMode={(mode) => {
             setShowSearch(mode === "search");
           }}

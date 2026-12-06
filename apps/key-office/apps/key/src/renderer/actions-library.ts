@@ -19,6 +19,7 @@ import type { Suggestion, TagIndex } from "../../../../../../plugins/org.key.lib
 import type { ApplyResult, ManagerPlan, PlannedChange, TagOperation } from "../../../../../../plugins/org.key.library/ui/tag-plan";
 import type { PropertyDefinition } from "./PropertySheets";
 import type { OutlineEntry } from "../../../../../../plugins/org.key.pdf/ui/reader/pdfjs/OutlinePanel";
+import type { ReadAloudItem, ReadAloudSkip, ReadAloudStatus, ReadAloudVoice } from "../../../../../../plugins/org.key.pdf/ui/read-aloud";
 import type { Cell as FillCell, CellMark as FillCellMark, Estimate as FillEstimate, Item as FillItem, Marks as FillMarks, Passage as FillPassage, Recipe as FillRecipe, RunSummary as FillRunSummary } from "../../../../../../plugins/org.key.fill/ui/api";
 export interface LibraryFilter {
   field: string; value: string; op?: string | null; key?: string | null;
@@ -95,6 +96,11 @@ export interface LibraryActionContract {
   "library.property.setValue": [{ hash: string; name: string; value: unknown }, null];
   "library.outline.get": [Id, OutlineEntry[] | null];
   "library.outline.set": [{ id: string; entries: OutlineEntry[] | null }, OutlineEntry[] | null];
+  // Read Aloud in the PDF reader and reading mode (org.key.pdf read_aloud.rs).
+  "pdf.readAloud.start": [{ reader: string; items: ReadAloudItem[]; skip?: ReadAloudSkip; from?: { item: number; offset?: number } | null; rate?: number | null; voice?: string | null; command?: string | null }, ReadAloudStatus];
+  "pdf.readAloud.control": [{ action: "playPause" | "next" | "previous" | "stop" | "rate"; rate?: number | null }, ReadAloudStatus];
+  "pdf.readAloud.status": [Empty, ReadAloudStatus];
+  "pdf.readAloud.voices": [Empty, { voices: ReadAloudVoice[] }];
   // User databases (crates/key-actions/src/databases.rs).
   "database.create": [{ title: string }, DB["DatabaseRecord"]];
   "database.open": [DatabaseId, DB["DatabaseOpen"]];

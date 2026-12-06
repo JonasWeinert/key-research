@@ -604,6 +604,8 @@ export class PdfJsTextOverlayManager {
     for (const mark of this.hostMarks) {
       if (mark.page !== page || !mark.bounds.length) continue;
       this.paintBounds(layer, mark.bounds, `pdfjs-host-mark tone-${mark.tone}${mark.id === this.flashMarkId ? ' flash' : ''}`, mark.id);
+      // A mark without a label (the sentence Read Aloud is reading) has no tag.
+      if (!mark.label) continue;
       // Its label at the start, in the margin's colour: what the passage is for.
       const first = mark.bounds.reduce((a, b) => (b.top < a.top - 0.002 || (Math.abs(b.top - a.top) <= 0.002 && b.left < a.left) ? b : a));
       const tag = document.createElement('div');

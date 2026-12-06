@@ -245,6 +245,7 @@
  "strikethrough": {"label":"Strikethrough","ink":"M11 2.75H6.5A2.25 2.25 0 0 0 4.4 5.8M9.5 8A2.625 2.625 0 0 1 9.5 13.25H4.75","caret":"M2.5 8H13.5"},
  "underline": {"label":"Underline","ink":"M4.5 2.25V7A3.5 3.5 0 0 0 11.5 7V2.25","caret":"M3.5 13.75H12.5"},
  "area": {"label":"Area annotation","ink":"M2.75 5.5V2.75H5.5M10.5 2.75H13.25V5.5M13.25 10.5V13.25H10.5M5.5 13.25H2.75V10.5","caret":"M6 8H10"},
+ "readAloud": {"label":"Read aloud","ink":"M2.75 9.75V6.25H4.75L8 3.5V12.5L4.75 9.75Z","caret":"M10.25 6.25A2.5 2.5 0 0 1 10.25 9.75M12 4.5A5 5 0 0 1 12 11.5"},
  "pending": {"label":"Waiting","ink":"M9.49 2.45A5.75 5.75 0 0 1 13.55 6.51M13.55 9.49A5.75 5.75 0 0 1 9.49 13.55M6.51 13.55A5.75 5.75 0 0 1 2.45 9.49M2.45 6.51A5.75 5.75 0 0 1 6.51 2.45"},
  "skipped": {"label":"Skipped","ink":"M8 12H8.01","caret":"M3 9.75A5 5 0 0 1 13 9.75M13 6.5V9.75H9.75"}
 }

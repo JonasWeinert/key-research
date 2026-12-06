@@ -1,5 +1,6 @@
 import { libraryAction } from "./actions-library";
-import { sanitizeReader } from "../shared/reader-settings";
+import { sanitizeReader, type ReadAloudSettings } from "../shared/reader-settings";
+import type { ReadAloudVoice } from "../../../../../../plugins/org.key.pdf/ui/read-aloud";
 import { PaletteEditor } from "@key-reader/ui/PaletteEditor";
 import KeyboardSettings from "./commands/KeyboardSettings";
 // Key Settings: a window-sized sheet with a sidebar of sections in groups, like macOS System
@@ -431,6 +432,7 @@ function General({
           />
         </Row>
       </Group>
+      <ReadAloudSettingsGroup workspaceId={workspaceId} value={reader.readAloud} onChange={(readAloud) => onSettings({ reader: { ...reader, readAloud } })} />
       <Group title="Highlight colours" footer="This workspace's colours, in every reader. A removed colour's highlights keep it. Press a colour's key with text selected to highlight in it.">
         <div className="kx-settings-row kx-settings-row-wide">
           <PaletteEditor workspaceId={workspaceId} />
@@ -668,5 +670,73 @@ function About({ info }: { info: AppInfo }) {
         </Row>
       </Group>
     </>
+  );
+}
+
+/** Read Aloud in the PDF reader and reading mode: the voice, a speech program of the user's own,
+ *  the speed and what a reading leaves out (shared/reader-settings.ts). */
+function ReadAloudSettingsGroup({ workspaceId, value, onChange }: { workspaceId?: string; value: ReadAloudSettings; onChange(next: ReadAloudSettings): void }) {
+  const [voices, setVoices] = useState<ReadAloudVoice[] | null>(null);
+  const [command, setCommand] = useState(value.command);
+  useEffect(() => setCommand(value.command), [value.command]);
+  useEffect(() => {
+    if (!workspaceId) return;
+    let live = true;
+    void libraryAction("pdf.readAloud.voices", { workspaceId })
+      .then((reply) => live && setVoices(reply.voices))
+      .catch(() => live && setVoices([]));
+    return () => {
+      live = false;
+    };
+  }, [workspaceId]);
+  const set = (patch: Partial<ReadAloudSettings>) => onChange({ ...value, ...patch });
+  const skips: [keyof ReadAloudSettings, string, string][] = [
+    ["skipHeadings", "Skip headings", "Section titles are left out. Running headers and page numbers are never read."],
+    ["skipFootnotes", "Skip footnotes", "Notes at the foot of the page are left out."],
+    ["skipLineNumbers", "Skip line numbers", "Numbered lines, as in preprints and manuscripts, are read without their numbers."],
+    ["skipCitations", "Skip citations and references", "\u201c(Smith et al., 2020)\u201d, \u201c[3]\u201d and the reference list are left out."],
+  ];
+  return (
+    <Group title="Read Aloud" footer="Start it with the speaker button in a PDF, or ⌥⌘Space. It reads from the top of the page in view. Figures, tables and equations are not read.">
+      <Row label="Voice" detail="Without a choice, each sentence gets a voice for its language when one is installed.">
+        <select className="kx-settings-select" aria-label="Read Aloud voice" value={value.voice} disabled={!!value.command} onChange={(e) => set({ voice: e.target.value })}>
+          <option value="">For each sentence's language</option>
+          {value.voice && !voices?.some((voice) => voice.id === value.voice) && <option value={value.voice}>{value.voice}</option>}
+          {(voices ?? []).map((voice) => (
+            <option key={voice.id} value={voice.id}>
+              {voice.name} ({voice.lang})
+            </option>
+          ))}
+        </select>
+      </Row>
+      <Row label="Speed">
+        <select className="kx-settings-select" aria-label="Read Aloud speed" value={value.rate} onChange={(e) => set({ rate: Number(e.target.value) })}>
+          {[0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3].map((rate) => (
+            <option key={rate} value={rate}>
+              {rate === 1 ? "Normal" : `${rate}×`}
+            </option>
+          ))}
+        </select>
+      </Row>
+      {skips.map(([key, label, detail]) => (
+        <Row key={key} label={label} detail={detail}>
+          <input type="checkbox" className="kx-switch" aria-label={label} checked={value[key] === true} onChange={(e) => set({ [key]: e.target.checked })} />
+        </Row>
+      ))}
+      <Row
+        label="Your own speech program"
+        detail="A command for a local or self-hosted text-to-speech program, such as Piper. It gets each sentence on its input, and KEY_SPEECH_LANG, KEY_SPEECH_RATE, KEY_SPEECH_WPM and KEY_SPEECH_VOICE. Empty: the system's voices."
+      >
+        <input
+          className="kx-settings-select"
+          aria-label="Your own speech program"
+          spellCheck={false}
+          placeholder="piper --model en_US-amy-medium.onnx --output-raw | aplay -r 22050 -f S16_LE"
+          value={command}
+          onChange={(e) => setCommand(e.target.value)}
+          onBlur={() => command.trim() !== value.command && set({ command: command.trim() })}
+        />
+      </Row>
+    </Group>
   );
 }
