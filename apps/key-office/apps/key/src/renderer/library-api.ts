@@ -469,7 +469,7 @@ export interface Bridge extends Partial<RendererActionBridge> {
   setAppSettings(patch: Partial<AppSettings>): Promise<AppSettings>;
   workspaces(): Promise<WorkspaceSummary[]>;
   addWorkspace(): Promise<WorkspaceSummary | null>;
-  /** Moves a workspace's folder (Workspace Settings › Location); null when cancelled. */
+  /** Moves a workspace's folder (Settings › This workspace › Location); null when cancelled. */
   moveWorkspace(workspaceId: string): Promise<WorkspaceSummary | null>;
   /** Forgets a workspace (its folder stays); answers with the workspace this window now shows. */
   removeWorkspace?(workspaceId: string): Promise<{ workspaceId: string }>;

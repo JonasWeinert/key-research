@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // Turning org.key.bibtex off and on (docs/architecture/plugin-packages.md, "Disabling"), in the
-// renderer and main: the JabRef / BibDesk tile and its .bib panel and the linked files' section of Workspace Settings › Zotero go at once, the rest of the Add sheet
+// renderer and main: the JabRef / BibDesk tile and its .bib panel and the linked files' section of Settings › This workspace › Reference managers go at once, the rest of the Add sheet
 // keeps working, main's sync timer stops and its host prelude (which starts the auto-export
 // watcher in each host) goes, and turning it on brings all of it back without a reload. The
 // kernel's and the host's halves are tested in crates/key-bibsync/tests/lifecycle.rs.
@@ -27,10 +27,10 @@ const ID = "org.key.bibtex";
 const surfaces = () => ({
   add: addManagers.all().filter((c) => c.owner === ID).map((c) => c.data.id),
   settings: contributedSettingsSections("workspace", "zotero").some((s) => s.id === "workspace.zotero.bib"),
-  // Automatic exports: their section of Citations & export, the failing-export status item and
+  // Automatic exports: their section of Export, the failing-export status item and
   // the export sheet's "Keep exported…" (the seam).
   autoExport: [
-    contributedSettingsSections("workspace", "citations").some((s) => s.id === "workspace.citations.autoexport"),
+    contributedSettingsSections("workspace", "export").some((s) => s.id === "workspace.export.autoexport"),
     statusItems.all().some((s) => s.owner === ID && s.data.id === "autoexport"),
     !!seam("org.key.bibtex.autoExport"),
   ],
@@ -110,7 +110,7 @@ it("keeps citation keys, which are the core citations plugin's, while it is off"
   expect(seam("org.key.citations.keys")).toBeDefined();
   expect(seam("org.key.citations.export")).toBeDefined();
   await kernelPlugins.setEnabled({ pluginId: ID, enabled: true });
-  expect(contributedSettingsSections("workspace", "citations").map((s) => s.id)).toEqual(["workspace.citations.style", "workspace.citations.keys", "workspace.citations.autoexport"]);
+  expect(contributedSettingsSections("workspace", "citations").map((s) => s.id)).toEqual(["workspace.citations.style", "workspace.citations.keys"]);
 });
 
 it("offers the export sheet's \"Keep exported…\" only while it is on", async () => {

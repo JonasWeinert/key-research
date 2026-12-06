@@ -18,7 +18,7 @@ describe("org.key.agent contributions", () => {
     expect(views.all().some((v) => v.data.id === "agent" && v.owner === "org.key.agent")).toBe(true);
     // One AI & agents page: the shell's, with the agent's section.
     expect(settingsPages.all().some((p) => p.data.id === "app.ai" && p.owner === "org.key.shell")).toBe(true);
-    expect(contributedSettingsSections("app", "ai").map((s) => s.id)).toContain("app.ai.agent");
+    expect(contributedSettingsSections("app", "agents").map((s) => s.id)).toContain("app.agents.agent");
 
     const cx: PaletteContext = { panelOpen: () => false, togglePanel: () => {} };
     const rows = contributedMenu("palette", { view: "sources" }).filter((e) => e.owner === "org.key.agent");

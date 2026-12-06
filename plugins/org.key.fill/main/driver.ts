@@ -24,9 +24,9 @@ interface ActiveRun {
   summary?: any;
 }
 
-const NO_PROVIDER = "Choose an AI provider in Key Settings › AI assistant";
+const NO_PROVIDER = "Choose an AI provider in Settings › Key’s AI";
 /** While org.key.ai is off its seam is gone: AI recipes wait, rule recipes still run. */
-const AI_OFF = "AI providers is turned off in Key Settings › Plugins";
+const AI_OFF = "AI providers is turned off in Settings › Plugins";
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /** Requests at most `limit` at a time, spaced; slower after the provider says so (429). */

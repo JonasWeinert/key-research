@@ -4,7 +4,9 @@ body { margin: 0; }
 body.popup { width: 348px; }
 header { display: flex; align-items: center; gap: 9px; padding: 16px 20px; border-bottom: 1px solid var(--kx-line); }
 h1 { font-size: 16px; margin: 0; letter-spacing: -.02em; }
-.mark { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 7px; background: var(--kx-accent); color: var(--kx-accent-ink); font-weight: 650; }
+/* Key's logo, the Caret K: the chevron in the text colour, the caret in the accent. */
+.mark { flex: none; width: 24px; height: 24px; color: var(--kx-text); }
+.mark .caret { fill: var(--kx-accent); }
 header button { margin-left: auto; }
 main { padding: 4px 20px 20px; }
 h2 { font-size: 12px; font-weight: 600; margin: 0 0 8px; }

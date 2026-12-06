@@ -109,7 +109,7 @@ export function toolsOpener(sessions: () => ApiSessions | undefined, core: Agent
       workspaceId,
       // The thread's working folder, which the user chose, is the caller's only file grant.
       folder,
-      // Settings › Local API › Stop ends the thread too.
+      // Settings › Local API & command line › Stop ends the thread too.
       stop: async () => { await service.stop(threadId); },
       // The gate passes B2's own specs and replies through, filtered: B2's shapes, typed structurally here.
       // The card lists the items a call touches by title; unticked ones are left out of the call.

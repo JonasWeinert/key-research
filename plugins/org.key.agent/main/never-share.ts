@@ -1,4 +1,4 @@
-// Settings › AI & agents › Never share: tags and collections whose items the agent is never shown.
+// Settings › Agents › Never share: tags and collections whose items the agent is never shown.
 // Kept as JSON in the plugin's data folder so main enforces it on the agent's own Key tools (the
 // renderer also drops such items from the context chips). Reads of the library drop withheld items
 // and say how many; a get or an edit naming one is refused.
@@ -101,7 +101,7 @@ export function withholding(inner: AgentCatalogueSource, lookup: AgentCatalogueS
         const labels = await Promise.all(ids.slice(0, 200).map((id) => labelsById(clientId, workspaceId, id)));
         const held = labels.filter((l) => neverShared(l, never)).length;
         if (held) {
-          return { ok: false, error: { action: name, code: "execution_failed", message: `Refused: ${withheldNote(held)} (the never-share list in Settings › AI & agents).` } };
+          return { ok: false, error: { action: name, code: "execution_failed", message: `Refused: ${withheldNote(held)} (the never-share list in Settings › Agents).` } };
         }
       }
       const reply = await inner.run(clientId, workspaceId, name, input, signal);

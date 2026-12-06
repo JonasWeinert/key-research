@@ -1,4 +1,4 @@
-// org.key.endnote in Workspace Settings › Zotero, beside Zotero's rows: the EndNote library Key
+// org.key.endnote in Settings › This workspace › Reference managers, beside Zotero's rows: the EndNote library Key
 // follows, with a quiet status and ways to update now, pause and stop. Setting one up happens in
 // the Add sheet's EndNote panel. A host without these commands shows nothing.
 import { useEffect, useState } from "react";

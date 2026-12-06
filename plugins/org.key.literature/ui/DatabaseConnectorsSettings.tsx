@@ -1,4 +1,4 @@
-// Settings → Services & API keys → Database connectors (drawn by Settings from the
+// Settings → Accounts & API keys → Database connectors (drawn by Settings from the
 // `org.key.literature.settings` seam): which connectors the database search
 // uses (built in, or a downloaded update), whether that update is signed, and a manual check.
 // Signing is postponed: an unsigned update is accepted and said to be unsigned here.

@@ -227,7 +227,7 @@ export function RowView({ row, index, selected, ctx, on }: { row: Row; index: nu
         <span className="kx-spot-title">
           <span className="kx-spot-name">Search online for “{ctx.query}”</span>
           <span className="kx-spot-sub">
-            {ctx.mode === "cite" ? "OpenAlex and the catalogues on in Settings › Search; a work you pick joins your library and the citation" : "In scholarly catalogues such as OpenAlex. Only the words and filters are sent."}
+            {ctx.mode === "cite" ? "OpenAlex and the catalogues on in Settings › Web search; a work you pick joins your library and the citation" : "In scholarly catalogues such as OpenAlex. Only the words and filters are sent."}
           </span>
         </span>
         <kbd className="kx-palette-kbd">⇥</kbd>

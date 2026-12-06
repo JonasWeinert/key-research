@@ -39,3 +39,17 @@ node scripts/build-app-icon.mjs
 
 electron-builder turns that PNG into the bundle's icon when packaging (`build.mac.icon` in
 `apps/key-office/apps/key/package.json`).
+
+The browser extension's icons (`apps/key-office/extensions/key-browser/src/icons/key-16.png`,
+`-32`, `-48`, `-128`) are the same Graphite tile without the macOS margin and shadow, so it fills
+a toolbar button; at 16 and 32 the rim is left out and the mark is a little larger. Both
+manifests name them, and `build.mjs` copies them into each package:
+
+```sh
+cd apps/key-office
+node scripts/build-extension-icons.mjs
+```
+
+The extension's popup, options page and floating button draw the mark itself (chevron in the
+text colour, caret in `--kx-accent`): inline in `popup.html` and `options.html`, and
+`K.keyMark` in `src/panel-icons.js` for the floating button.

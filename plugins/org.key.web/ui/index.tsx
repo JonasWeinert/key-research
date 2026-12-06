@@ -1,5 +1,5 @@
 // org.key.web in the renderer: the web reader's tab, its docked details panel, a browser tab's
-// bar, Key Settings › Web & browser, and the seams the search page, the search picker, a source's
+// bar, Settings › Web search, and the seams the search page, the search picker, a source's
 // page, notes and the PDF reader draw web search and saved pages through.
 import { contributeView } from "../../../apps/key-office/apps/key/src/renderer/contributions/views";
 import { WebPageReader } from "./WebPageReader";
@@ -9,9 +9,9 @@ import { WebReaderPanel, type WebPanelTab } from "./WebReaderPanel";
 import { BrowserBar, type WebBarState } from "./BrowserBar";
 import { shellUi } from "../../../apps/key-office/apps/key/src/renderer/actions-shell";
 import { provideSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
-import { contributeSettingsPage } from "../../../apps/key-office/apps/key/src/renderer/settings-catalog";
+import { contributeSettingsPage, contributeSettingsSection } from "../../../apps/key-office/apps/key/src/renderer/settings-catalog";
 import WebSearchSettings from "./WebSearchSettings";
-import BrowserSettings from "./BrowserSettings";
+import BrowserSettings, { SignInSettings } from "./BrowserSettings";
 import { errorText, openWebLink, useWebSearch, webTokenNote } from "./web-search";
 import { useWebAdd, WebAddButton } from "./WebAddButton";
 import WebResults, { copyCitation, WebPill } from "./WebResults";
@@ -63,16 +63,14 @@ export interface WebBrowserBar {
 }
 provideSeam<WebBrowserBar>("org.key.web", "org.key.web.browserBar", { BrowserBar });
 
-// Key Settings › Web & browser: the web search providers and engines, then the browser. Right
-// after Privacy & network, where the shell listed it before the package.
-contributeSettingsPage(OWNER, "app", 2, { id: "web", label: "Web & browser", icon: "globe", after: "privacy", keywords: "web search providers semantic scholar crossref browsing data cookies sign-in passkey" }, ({ invoke, workspaceId, settings, onSettings, onSection }) =>
-  invoke && settings && onSettings ? (
-    <>
-      <WebSearchSettings invoke={invoke} workspaceId={workspaceId} settings={settings} onSettings={onSettings} onOpenServices={onSection ? () => onSection("services") : undefined} />
-      <BrowserSettings settings={settings} onSettings={onSettings} />
-    </>
-  ) : null,
+// Settings › Web search: the scholarly sources and the web search engines. Key's browser's data
+// is cleared from Privacy, and the browser a linked project signs in with is chosen on Browser
+// extension: both are this package's sections of those pages.
+contributeSettingsPage(OWNER, "app", 2, { id: "web", label: "Web search", icon: "globe", keywords: "web search providers engines semantic scholar crossref openalex tavily exa brave searxng scholarly" }, ({ invoke, workspaceId, settings, onSettings, onSection }) =>
+  invoke && settings && onSettings ? <WebSearchSettings invoke={invoke} workspaceId={workspaceId} settings={settings} onSettings={onSettings} onOpenServices={onSection ? () => onSection("services") : undefined} /> : null,
 );
+contributeSettingsSection(OWNER, "app", "privacy", "browsing-data", 10, () => <BrowserSettings />);
+contributeSettingsSection(OWNER, "app", "extension", "sign-in", 20, ({ settings, onSettings }) => (settings && onSettings ? <SignInSettings settings={settings} onSettings={onSettings} /> : null));
 
 provideSeam<WebSearchSeam>(OWNER, "org.key.web.search", { useWebSearch, useWebAdd, webTokenNote, openWebLink, errorText, WebPill, WebResults, WebPreview, WebAddButton, EnginePicker, copyCitation, snippetOf, shortAuthors });
 provideSeam<WebReaderSeam>(OWNER, "org.key.web.reader", { openWebPage, openWebSearchHit, SavePageOffer, saveSourceWebPage, WebPdfControl });

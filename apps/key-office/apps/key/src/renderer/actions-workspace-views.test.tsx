@@ -50,7 +50,7 @@ function fixture() {
   } };
   (window as unknown as { key: unknown }).key = key;
   const changed = vi.fn();
-  const view = (section: "workspace" | "indexing" = "workspace") => <WorkspaceSettings section={section} onSection={() => {}} workspaceId={workspace.id} onWorkspace={() => {}} invoke={invoke} workspaces={[{ id: "other", name: "Other", root: "/fixture/Other" }, workspace]} settings={specimenSettings} info={specimenInfo} onSettings={() => {}} onClose={() => {}} onWorkspacesChanged={changed} onRemoved={() => {}} />;
+  const view = (section: "workspace" | "sources" | "indexing" = "workspace") => <WorkspaceSettings section={section} onSection={() => {}} workspaceId={workspace.id} onWorkspace={() => {}} invoke={invoke} workspaces={[{ id: "other", name: "Other", root: "/fixture/Other" }, workspace]} settings={specimenSettings} info={specimenInfo} onSettings={() => {}} onClose={() => {}} onWorkspacesChanged={changed} onRemoved={() => {}} />;
   return { invoke, calls, fail, state, changed, view };
 }
 let root: Root, container: HTMLDivElement;
@@ -102,7 +102,7 @@ it("preserves settings helper reads, empty patches, false values, reset nulls an
 });
 
 it("keeps optimistic adding-source preferences and failed-write feedback", async () => {
-  const f = fixture(); await render(f.view());
+  const f = fixture(); await render(f.view("sources"));
   const label = "Where sources added from another source go";
   await input(label, "origin");
   expect(f.calls.at(-1)).toEqual({ command: "store_workspace_settings", args: { patch: { addFromSource: "origin" } }, workspaceId: workspace.id });

@@ -7,7 +7,7 @@ export function keyMenu(host: MenubarHost): MenuItem {
     submenu: [
       { role: "about" },
       { type: "separator" },
-      { id: "command:settings", label: "Key Settings…", accelerator: "CmdOrCtrl+,", click: () => host.emit("open-settings") },
+      { id: "command:settings", label: "Settings…", accelerator: "CmdOrCtrl+,", click: () => host.emit("open-settings") },
       { id: "command:workspace-settings", label: "Workspace Settings…", accelerator: "CmdOrCtrl+Alt+,", click: () => host.emit("open-workspace-settings") },
       { type: "separator" },
       { role: "services" },

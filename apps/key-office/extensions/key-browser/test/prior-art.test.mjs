@@ -32,7 +32,8 @@ test("anything ported or vendored carries its revision, notice, patches and upda
   for (const p of record.projects.filter((p) => ["ported", "vendored"].includes(p.decision)))
     assert.ok([...record.ported, ...record.vendored].some((e) => e.name === p.name), `${p.name} has no ported/vendored record`);
   // Shipped sources carry no third-party copyright header that the record does not explain.
-  for (const file of readdirSync(join(root, "src"))) {
+  // (src/icons holds Key's own logo as PNGs, rendered by scripts/build-extension-icons.mjs.)
+  for (const file of readdirSync(join(root, "src"), { withFileTypes: true }).filter((e) => e.isFile()).map((e) => e.name)) {
     const head = readFileSync(join(root, "src", file), "utf8").slice(0, 2000);
     if (/copyright|SPDX-License-Identifier|licensed under/i.test(head))
       assert.ok([...record.ported, ...record.vendored].some((e) => (e.files ?? []).includes(`src/${file}`)), `src/${file} has a licence header but no record`);

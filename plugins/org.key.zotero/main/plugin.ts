@@ -26,7 +26,7 @@ export interface ZoteroPluginControls {
 }
 
 /** The Zotero Web API key for the hosts (in memory there, never written): from Key's secret
- *  store (`service:zotero`, Settings › Services or the Zotero sheet). */
+ *  store (`service:zotero`, Settings › Accounts & API keys or the Zotero sheet). */
 export function zoteroKeyRequest(): HostRequest | undefined {
   const known = hostKeys();
   if (!known) return undefined;

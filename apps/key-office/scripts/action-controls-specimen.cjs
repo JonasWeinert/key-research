@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const { launchBrowser, serveStatic, shot, blockAppActivation } = require('./specimen-harness.cjs');
 const cases = {
-  'workspace-general': ['[data-workspace]', 'Works added from a source'],
+  'workspace-general': ['[data-workspace]', 'Remove from Key'],
   'workspace-indexing': ['[data-workspace]', '2 PDFs use an older analysis'],
   'fill-gallery': ['.kx-fill', 'Start from a recipe'],
   'fill-review': ['.kx-fill', 'Memory, sleep and learning'],

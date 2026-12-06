@@ -298,7 +298,7 @@
       "Only works with an Expanded API key issued to your institution; a Starter key is refused.",
       "The licence caps how many records a year can be downloaded; Key shows what is left when Clarivate reports it."
     ],
-    "credentials": "Required: ask your library or research office for a Web of Science Expanded API key, then paste it in Key Settings, Services & API keys, Web of Science Expanded.",
+    "credentials": "Required: ask your library or research office for a Web of Science Expanded API key, then paste it in Settings, Accounts & API keys, Web of Science Expanded.",
     "tips": [
       "If you have both keys, prefer this connector: it returns abstracts, so the screening step has more to go on."
     ]

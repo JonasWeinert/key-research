@@ -1,6 +1,6 @@
 // Web search engines in search results (the popup's Web pill and the Search tab): which engine
 // answered, which failed before it, and a menu to ask a particular engine for this query.
-// The engines, their order and fallback are set in Key Settings › Web & browser › Web search
+// The engines, their order and fallback are set in Settings › Web search › Web search
 // engines (WebSearchSettings.tsx); the host's "web" chain asks them (web_search/mod.rs).
 import { useRef, useState } from "react";
 import { useDismiss } from "@key-reader/ui/dismiss";

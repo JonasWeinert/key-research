@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
-// Before/after behaviour of the settings-page contribution point on the real Key Settings
-// window: its sidebar groups, search, "Found in Workspace Settings" and where section ids lead.
-// B1_BEFORE=1 runs it on the code before the contribution point.
+// The settings-page contribution point on the real Settings view: its sidebar's two parts (Key
+// on this Mac, this workspace) in groups, the search over both, and where section ids lead.
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -23,11 +22,11 @@ afterEach(async () => {
 });
 
 const nav = () =>
-  [...document.querySelectorAll(".kx-settings-nav-group")].map((group) => [...group.querySelectorAll("h4, button")].map((el) => `${el.getAttribute("data-section") ?? el.getAttribute("data-elsewhere") ?? el.tagName.toLowerCase()}:${el.textContent?.trim()}`));
+  [...document.querySelectorAll(".kx-settings-nav-group")].map((group) => [...group.querySelectorAll("button")].map((el) => `${el.getAttribute("data-page")}:${el.textContent?.trim()}`));
 
-it("lists Key Settings' pages in groups and finds pages of both windows", async () => {
+it("lists Key's pages and the workspace's in groups and finds pages of both", async () => {
   const info = { version: "1.0.0", electron: "1", userData: "/Users/x/Key", workspaceParent: "/Users/x/Libraries", modelDir: "/Users/x/Models" } as never;
-  const props = { section: "about" as const, onSection: () => {}, invoke: (async () => null) as never, workspaces: [], settings: {} as never, info, onSettings: () => {}, onClose: () => {}, onShowWelcome: () => {}, onOpenLibrary: () => {}, onWorkspacesChanged: () => {} };
+  const props = { section: "about" as const, onSection: () => {}, invoke: (async () => null) as never, workspaceId: "w1", workspaces: [{ id: "w1", name: "Research", root: "/Users/x/Research" }] as never, settings: {} as never, info, onSettings: () => {}, onClose: () => {}, onShowWelcome: () => {}, onOpenLibrary: () => {}, onWorkspacesChanged: () => {} };
   await act(async () => root.render(<Settings {...props} />));
   const all = nav();
   const search = document.querySelector<HTMLInputElement>(".kx-settings-search input")!;
@@ -41,5 +40,6 @@ it("lists Key Settings' pages in groups and finds pages of both windows", async 
     found[query] = nav();
   }
   expect({ all, found, heading: document.querySelector(".kx-settings-body h1")?.textContent }).toMatchSnapshot();
-  expect(["general", "libraries", "zotero", "feeds", "about", "nope", { window: "workspace", section: "citations" }, { section: "citations" }].map(settingsTarget)).toMatchSnapshot();
+  expect(document.querySelector(".kx-settings-back")?.textContent).toBe("Back to Researchesc");
+  expect(["general", "libraries", "zotero", "feeds", "about", "nope", "workspaces", "markdown", "command-line", { window: "workspace", section: "citations" }, { section: "citations" }, { window: "workspace", section: "markdown" }].map(settingsTarget)).toMatchSnapshot();
 });

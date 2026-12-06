@@ -9,7 +9,7 @@ export const CITATIONS_HELP = {
   "citations.what": explain(
     "Citations",
     [
-      "Key formats citations and reference lists in any citation style (CSL): choose a default in Key Settings › Citations, and give a workspace its own in Workspace Settings › Citations & export.",
+      "Key formats citations and reference lists in any citation style (CSL): choose a default in Settings › Citations, and give a workspace its own in Settings › This workspace › Citations.",
       "Copy reference (⌘⇧C) and Copy in-text citation (⌘⇧A) work on sources and highlights anywhere in Key. In notes and documents, Insert citation finds works in your library or online.",
       "Each source has a citation key for LaTeX and Pandoc, made from a pattern you can change. Bibliographies import and export as BibTeX, BibLaTeX, RIS, CSL-JSON, EndNote and CSV.",
       "Turned off in Settings › Plugins, citations already in your notes and documents keep their text and links, and keys stay with your sources; inserting and copying citations waits until it is on again.",

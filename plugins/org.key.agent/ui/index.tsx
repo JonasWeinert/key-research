@@ -1,7 +1,7 @@
 // org.key.agent in the renderer (docs/architecture/plugins.md §8): the inspector's Agent tab (A),
 // the bottom panel (E), a thread as a tab and the agent window (the `agent` view, D), the ask
 // bar (B: a field in the title band, answers in a strip under it), the floating card (C, an
-// app host), the status item, the palette commands and its section of Settings › AI & agents. The shell draws each of them through its contribution
+// app host), the status item, the palette commands and its section of Settings › Agents. The shell draws each of them through its contribution
 // points; nothing in the shell names the agent.
 import { contributeActivityItem } from "../../../apps/key-office/apps/key/src/renderer/contributions/activity";
 import { contributeHost } from "../../../apps/key-office/apps/key/src/renderer/contributions/hosts";
@@ -77,9 +77,9 @@ contributeMenu<PaletteContext>(OWNER, { menu: "palette", action: "agent.thread.n
   run: (cx) => void (cx.workspaceId && openAgentWindow(cx.workspaceId, null).catch(() => undefined)),
 });
 
-// Settings › AI & agents (the shell's page): the agent's section, before Key's own AI. Which
+// Settings › Agents (the shell's page): the agent's section. Which
 // agents are installed is app-wide (`scope: "app"` actions): no workspace is named.
-contributeSettingsSection(OWNER, "app", "ai", "agent", 0, ({ workspaceId, workspaces, onSection }) => {
+contributeSettingsSection(OWNER, "app", "agents", "agent", 0, ({ workspaceId, workspaces, onSection }) => {
   const api = agentApi();
   return api ? <AgentSettings api={api} workspaceId={workspaceId} workspaces={workspaces} onSection={onSection} /> : null;
 });

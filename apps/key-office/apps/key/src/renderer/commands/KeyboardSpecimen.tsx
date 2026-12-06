@@ -39,7 +39,7 @@ function Specimen() {
     { id: "library", label: "Show library", icon: "books", run: () => setNotice("Library command ran") },
     { id: "inspector", label: "Show inspector", icon: "panelRight", run: () => setNotice("Inspector command ran") },
     { id: "sidebar", label: "Hide sidebar", icon: "sidebar", run: () => setNotice("Sidebar command ran") },
-    { id: "settings", label: "Key Settings", icon: "gear", run: () => setMode("settings") },
+    { id: "settings", label: "Settings", icon: "gear", run: () => setMode("settings") },
     { id: "shortcuts", label: "Keyboard shortcuts", icon: "keyboard", run: () => setMode("settings") },
     { id: "split", label: "Split right", icon: "split", run: () => setNotice("Split command ran") },
   ].map(command => commandSpec(command as Parameters<typeof commandSpec>[0])));
@@ -50,7 +50,7 @@ function Specimen() {
   return <main className="a5-specimen key-ui-root">
     <aside><strong>Key</strong><span>Keyboard specimen</span><button onClick={() => setMode("settings")} aria-current={mode === "settings" ? "page" : undefined}>Shortcuts</button><button onClick={() => setMode("navigation")} aria-current={mode === "navigation" ? "page" : undefined}>Navigation</button></aside>
     <div className="a5-specimen-body">
-      <header><span>Key Settings / Keyboard</span><div>{["search", "palette", "inspector"].map(id => <button key={id} data-command-id={id} onClick={() => void commandRegistry.execute(id)}>{commandRegistry.get(id)?.title}</button>)}</div></header>
+      <header><span>Settings / Keyboard</span><div>{["search", "palette", "inspector"].map(id => <button key={id} data-command-id={id} onClick={() => void commandRegistry.execute(id)}>{commandRegistry.get(id)?.title}</button>)}</div></header>
       <div className="a5-specimen-content">
         {mode === "settings" ? <div role="dialog" aria-modal="true" aria-label="Keyboard settings"><h1>Keyboard shortcuts</h1><KeyboardSettings keyboard={prefs} onChange={update} /></div> : <><h1>Research library</h1><p>Arrow keys move. Enable Vim navigation in Shortcuts to use j/k, gg/G and :.</p><label>Text input <input aria-label="Protected text input" /></label>
           <DatabaseView rows={rows} rowId={id => id} state={{ layout: "table", columns: [], sorts: [] }} onChange={() => {}} columns={[{ id: "title", label: "Title", width: 420, render: id => `Research project ${id.slice(4).padStart(3, "0")}` }]}

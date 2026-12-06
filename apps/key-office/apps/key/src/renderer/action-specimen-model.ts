@@ -64,7 +64,7 @@ export function specimenPdf(): Uint8Array {
   return new TextEncoder().encode(pdf);
 }
 
-/** Key Settings › AI assistant: Anthropic chosen with a key set, two others to choose from. */
+/** Settings › Key’s AI: Anthropic chosen with a key set, two others to choose from. */
 const specimenAiModels = [
   { id: "claude-haiku-4-5", label: "Claude Haiku", summary: "Fast and inexpensive. Good for most fill recipes.", price: [1, 5] as [number, number], recommended: true },
   { id: "claude-sonnet-4-5", label: "Claude Sonnet", summary: "More careful with hard extractions; slower and costs more.", price: [3, 15] as [number, number] },
@@ -79,7 +79,7 @@ const specimenAiListing = {
     { id: "ollama", name: "Ollama (on this Mac)", summary: "Models that run on this Mac. Nothing leaves it.", protocol: "openai", local: true, editableUrl: true, keyRequired: false, baseUrl: "http://127.0.0.1:11434/v1", defaultBaseUrl: "http://127.0.0.1:11434/v1", model: "llama3.1", models: [{ id: "llama3.1", label: "Llama 3.1 8B", summary: "Runs locally; nothing leaves this Mac. Slower than cloud models.", price: [0, 0], recommended: true }], key: { set: false } },
   ],
 };
-/** Key Settings › Web & browser: three catalogues and the web chain with one engine. */
+/** Settings › Web & browser: three catalogues and the web chain with one engine. */
 const specimenWebProviders = [
   { id: "openalex", label: "OpenAlex", icon: "databaseSearch", apiKey: false, enabled: true, lookup: true, filters: ["year", "type", "openAccess"], kind: "catalogue" },
   { id: "semanticscholar", label: "Semantic Scholar", icon: "databaseSearch", apiKey: true, keyHelp: "Optional. A key raises the rate limit.", enabled: true, lookup: true, filters: ["year"], kind: "catalogue" },
@@ -136,7 +136,7 @@ export function createActionSpecimenHost(options: { sources?: Source[]; counts?:
       case "store_bib_links": result = { links: [] }; break;
       // No agent made anything in the specimen library.
       case "store_agent_provenance": result = { fields: {}, tags: {}, changes: [] }; break;
-      // Workspace Settings › Citations & export: the style, the key pattern and one file kept exported.
+      // Settings › This workspace › Export: the style, the key pattern and one file kept exported.
       case "store_cite_styles": result = { styles: [
         { id: "apa", title: "American Psychological Association 7th edition", shortTitle: "APA", format: "author-date", class: "in-text", bundled: true, fields: ["psychology", "generic-base"] },
         { id: "chicago-author-date", title: "Chicago Manual of Style 17th edition (author-date)", format: "author-date", class: "in-text", bundled: true, fields: ["generic-base"] },
@@ -157,7 +157,7 @@ export function createActionSpecimenHost(options: { sources?: Source[]; counts?:
       case "workspace_attributes": result = [{ name: "Status", type: "select", options: ["Reading", "Done"] }]; break;
       case "store_fill_marks": result = { cells: {}, recipes: [] }; break;
       case "store_fill_source_cells": result = {}; break;
-      // Settings › Services: no keys stored yet, and the connectors built into Key.
+      // Settings › Accounts & API keys: no keys stored yet, and the connectors built into Key.
       case "services_list": result = { storage: { backend: "keychain", reason: "", locked: false }, services: [] }; break;
       case "db_connectors_status": result = { sequence: 0, origin: "baseline", updatesConfigured: true, connectors: 26, lastCheckAt: Date.parse("2026-11-29T09:00:00Z"), lastResult: "current" }; break;
       case "review_links_for_source": case "review_link_suggestions_for_source": result = []; break;
@@ -180,7 +180,7 @@ export function createActionSpecimenHost(options: { sources?: Source[]; counts?:
         if (args?.hash !== "specimen-pdf" || !Number.isInteger(args.offset) || !Number.isInteger(args.length)) throw Error("Invalid PDF range request");
         result = pdf.slice(Number(args.offset), Number(args.offset) + Number(args.length)).buffer; break;
       }
-      // Key Settings › AI assistant, Web & browser and the on-device models.
+      // Settings › Key’s AI, Web & browser and the on-device models.
       case "ai_providers": result = specimenAiListing; break;
       case "ai_models": result = { suggested: specimenAiListing.providers[0].models, live: ["claude-haiku-4-5", "claude-sonnet-4-5", "claude-opus-4-1"] }; break;
       case "web_providers": result = specimenWebProviders; break;
@@ -220,16 +220,16 @@ export function createActionSpecimenHost(options: { sources?: Source[]; counts?:
         "library.canvas.list": "store_canvases", "library.canvas.get": "store_canvas", "library.canvas.save": "store_canvas_save", "library.canvas.delete": "store_canvas_delete",
         "library.source.details": "library_metadata_details",
         "library.review.linksForSource": "review_links_for_source", "review.links.forSource": "review_links_for_source", "review.links.suggestionsForSource": "review_link_suggestions_for_source", "library.review.linkSuggestionsForSource": "review_link_suggestions_for_source",
-        // Settings › Services: database search's connectors (org.key.literature).
+        // Settings › Accounts & API keys: database search's connectors (org.key.literature).
         "literature.connector.status": "db_connectors_status",
-        // Key Settings › Web & browser (org.key.web).
+        // Settings › Web & browser (org.key.web).
         "web.providers": "web_providers",
-        // Key Settings › AI assistant and the on-device models (org.key.ai).
+        // Settings › Key’s AI and the on-device models (org.key.ai).
         "ai.providers": "ai_providers", "ai.models": "ai_models", "models.list": "store_models",
       };
       // The shell's own window chrome: overlays draw no native frames here; titles change nothing.
       if (name === "ui.overlay.open") return { frames: [] } as T;
-      // Settings › AI & agents: no agents installed, no threads, the balanced permissions.
+      // Settings › Agents: no agents installed, no threads, the balanced permissions.
       if (name === "agent.providers" || name === "agent.threads") return [] as T;
       if (name === "agent.neverShare") return { tags: [], collections: [] } as T;
       if (name === "agent.permissions") return { policy: { library: "allow", notes: "ask", files: "ask", commands: "ask", tools: "ask", permanent: "ask" }, preset: "balanced", grants: [], decisions: [] } as T;
@@ -243,6 +243,16 @@ export function createActionSpecimenHost(options: { sources?: Source[]; counts?:
       if (name === "pdf.ocr.text") return { pages: [] } as T;
       if (name === "pdf.readAloud.voices") return { voices: [] } as T;
       if (name === "annotation.palette.list") return [] as T;
+      // The workspace's Sources and Export pages: nobody to merge, Markdown export off, no
+      // device folder chosen (org.key.library, org.key.ereader).
+      if (name === "library.person.merge.suggestions") return [] as T;
+      if (name === "library.export.markdown.config") {
+        const config = { folder: null, filePattern: "{{authors}} {{year}} - {{title}}", template: null, frontMatter: ["title", "authors", "year", "citekey", "doi"], groupBy: "page", sortBy: "page", mode: "off", yourNotes: true, deleted: "mark", collectionId: null, exportNotes: false, notesFolder: null, pandoc: false };
+        return { config, defaults: { template: "# {{title}}\n", pattern: config.filePattern, fields: ["title", "authors", "year", "citekey", "journal", "doi", "tags", "collections"] } } as T;
+      }
+      if (name === "library.export.markdown.status") return { mode: "off", folder: null, last: null, conflicts: [], removed: [] } as T;
+      if (name === "library.export.markdown.preview") return { empty: true } as T;
+      if (name === "ereader.device.folder") return { folder: null } as T;
       // No highlight of the fixture PDF is an idea yet (org.key.ideas's promoted marks).
       if (name === "ideas.promoted") return [] as T;
       // No reading lists yet (org.key.reading): the library shows no Reading lists tab.

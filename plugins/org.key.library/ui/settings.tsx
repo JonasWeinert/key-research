@@ -22,11 +22,14 @@ import type { Collection } from "../../../apps/key-office/apps/key/src/renderer/
 
 const OWNER = "org.key.library";
 
-/** General's library groups: where works added from a source go, and the workspace's tags. */
-function LibraryGeneral({ ws, workspaceId, onClose }: { ws: NonNullable<SettingsPageContext["workspaceSettings"]>; workspaceId: string; onClose: () => void }) {
+/** Sources' library groups: where new sources go, and tidying tags and people. */
+function LibrarySources({ ws, workspaceId, invoke, onClose }: { ws: NonNullable<SettingsPageContext["workspaceSettings"]>; workspaceId: string; invoke?: Invoke; onClose: () => void }) {
   return (
     <>
-      <Group title="Adding sources">
+      <Group title="Where new sources go">
+        <Row label="New imports go to" detail="Files, web pages, clips and identifiers you add without choosing a collection. The Inbox and Add to library start from it too.">
+          <DefaultCollection ws={ws} workspaceId={workspaceId} />
+        </Row>
         <Row label="Works added from a source" help="settings.libraries.add-from-source" detail="From its references, related works or a citation in its PDF: which collections they join.">
           <select
             className="kx-settings-select"
@@ -42,11 +45,8 @@ function LibraryGeneral({ ws, workspaceId, onClose }: { ws: NonNullable<Settings
             ))}
           </select>
         </Row>
-        <Row label="New imports go to" detail="Files, web pages, clips and identifiers you add without choosing a collection. The Inbox and Add to library start from it too.">
-          <DefaultCollection ws={ws} workspaceId={workspaceId} />
-        </Row>
       </Group>
-      <Group title="Organise">
+      <Group title="Clean up">
         <Row label="Tags" detail="Rename, merge and tidy this workspace’s tags.">
           <button
             className="kx-settings-button"
@@ -58,6 +58,7 @@ function LibraryGeneral({ ws, workspaceId, onClose }: { ws: NonNullable<Settings
             Organise tags…
           </button>
         </Row>
+        {invoke && <PossibleDuplicates invoke={invoke} workspaceId={workspaceId} />}
       </Group>
     </>
   );
@@ -120,14 +121,13 @@ function PossibleDuplicates({ invoke, workspaceId }: { invoke: Invoke; workspace
 }
 
 export function contributeLibrarySettings() {
-  contributeSettingsSection(OWNER, "workspace", "workspace", "library", 10, ({ workspaceSettings, workspaceId, onClose }) =>
-    workspaceSettings && workspaceId ? <LibraryGeneral ws={workspaceSettings} workspaceId={workspaceId} onClose={onClose ?? (() => {})} /> : null,
+  // Sources (after the shell's "When a source is added"): where new sources go, tags, people.
+  contributeSettingsSection(OWNER, "workspace", "sources", "library", 10, ({ workspaceSettings, workspaceId, invoke, onClose }) =>
+    workspaceSettings && workspaceId ? <LibrarySources ws={workspaceSettings} workspaceId={workspaceId} invoke={invoke} onClose={onClose ?? (() => {})} /> : null,
   );
-  contributeSettingsSection(OWNER, "workspace", "indexing", "duplicates", 10, ({ invoke, workspaceId }) => (invoke && workspaceId ? <PossibleDuplicates invoke={invoke} workspaceId={workspaceId} /> : null));
-  contributeSettingsPage(OWNER, "workspace", 2, { id: "markdown", label: "Markdown export", icon: "fileMarkdown", keywords: "obsidian logseq vault highlights annotations notes template front matter yaml sync pandoc", after: "citations" }, ({ invoke, workspaceId }) =>
-    invoke && workspaceId ? <MarkdownExportSettings invoke={invoke} workspaceId={workspaceId} /> : null,
-  );
-  contributeSettingsPage(OWNER, "workspace", 2, { id: "files", label: "Files", icon: "file", keywords: "file names rename rules template mirror folder hard links finder devonthink ipad drag", after: "markdown" }, ({ invoke, workspaceId }) =>
+  // Export: Markdown, after the automatic bibliography files (org.key.bibtex).
+  contributeSettingsSection(OWNER, "workspace", "export", "markdown", 20, ({ invoke, workspaceId }) => (invoke && workspaceId ? <MarkdownExportSettings invoke={invoke} workspaceId={workspaceId} /> : null));
+  contributeSettingsPage(OWNER, "workspace", 2, { id: "files", label: "Files", icon: "file", keywords: "file names rename rules template mirror folder hard links finder devonthink ipad drag" }, ({ invoke, workspaceId }) =>
     invoke && workspaceId ? <FileSettings invoke={invoke} workspaceId={workspaceId} /> : null,
   );
   contributeSettingsPage(OWNER, "workspace", 2, { id: "history", label: "History", icon: "changeHistory", keywords: "history changes undo roll back retention keep pinned checkpoints size", after: "files" }, ({ workspaceId, onClose }) =>

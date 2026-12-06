@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // Turning org.key.endnote off and on (docs/architecture/plugin-packages.md, "Disabling"), in the
-// renderer and main: the EndNote tile and panel and the followed library's section of Workspace Settings › Zotero go at once, the rest of the Add sheet
+// renderer and main: the EndNote tile and panel and the followed library's section of Settings › This workspace › Reference managers go at once, the rest of the Add sheet
 // keeps working, main's sync timer stops, and turning it on brings all of it back without a reload. The
 // kernel's and the host's halves are tested in crates/key-endnote/tests/lifecycle.rs.
 import { afterEach, expect, it, vi } from "vitest";

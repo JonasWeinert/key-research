@@ -329,7 +329,7 @@
       "Without a key, everyone on your network shares one small daily budget; when it runs out Key stops and tells you when it resets.",
       "Records without an abstract can only match on their title."
     ],
-    "credentials": "Optional. Get a free key at openalex.org/settings/api (sign in, then copy the key) and paste it in Key Settings, Services & API keys, OpenAlex.",
+    "credentials": "Optional. Get a free key at openalex.org/settings/api (sign in, then copy the key) and paste it in Settings, Accounts & API keys, OpenAlex.",
     "tips": [
       "Choose 'Preprints and working papers' under Document types to search grey literature such as World Bank, IMF or university working papers.",
       "Very long queries are split into several requests; each uses part of the daily budget."

@@ -39,7 +39,7 @@ These already meet the bar, so match them when in doubt.
 
 | Surface | Why it is the reference |
 |---|---|
-| Key Settings (`Settings.tsx`, `settings.css`) | It has System Settings structure: a sidebar source list with inset rounded selection, grouped inset form rows with hairline dividers, 13px labels with 11px explanations, and controls aligned to a trailing edge. |
+| Settings (`SettingsView.tsx`, `Settings.tsx`, `settings.css`) | It fills the window and has System Settings structure: one sidebar source list (Key on this Mac, then This workspace) with plain icons and inset rounded selection, a page title with one sentence saying what the page is for, grouped inset form rows with hairline dividers, 13px labels with 11px explanations, and controls aligned to a trailing edge. |
 | Item context menu (`item-ui.tsx`, `menu.css`) | It follows NSMenu: 24px rows, 16px icons in a fixed leading column, shortcuts right-aligned in secondary text, hairline group separators, and a 12px radius with a pop shadow. |
 | PDF reader toolbar (`pdf-reader.css`) | It is a single floating capsule of 28px icon buttons with 1px separators between groups, and nothing else on the page. |
 | Library list (`reference-library.css`, after this pass) | It has 58px two-line rows with full-bleed hover and selection bands, a 30×34 kind badge, trailing tabular metadata, and a 20px gutter shared with the header. |

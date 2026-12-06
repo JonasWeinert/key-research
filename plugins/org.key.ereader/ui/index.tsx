@@ -1,7 +1,7 @@
 // org.key.ereader in the renderer (docs/architecture/plugin-packages.md): loaded by the shell from
 // the packages' ui/index.tsx, never imported. The palette's Import KOReader highlights…, the item
 // menu's Send to device and Import KOReader highlights… (into the source right-clicked), and the
-// device folder's section of Workspace Settings › General. Switched off, all of it goes at once.
+// device folder's section of Settings › This workspace › General. Switched off, all of it goes at once.
 import { createElement } from "react";
 import { contributeMenu, type PaletteContext } from "../../../apps/key-office/apps/key/src/renderer/contributions/menus";
 import type { ItemMenuContext } from "../../../apps/key-office/apps/key/src/renderer/item-menu";
@@ -29,5 +29,5 @@ contributeMenu<ItemMenuContext>(OWNER, { menu: "item/context", action: "ereader-
   shortcut: false,
 });
 
-// Workspace Settings › General, after the workspace's own sections.
-contributeSettingsSection(OWNER, "workspace", "workspace", "device", 50, ({ workspaceId }) => (workspaceId ? createElement(DeviceSettings, { workspaceId }) : null));
+// Settings › the workspace's Export, after the bibliography and Markdown exports.
+contributeSettingsSection(OWNER, "workspace", "export", "device", 50, ({ workspaceId }) => (workspaceId ? createElement(DeviceSettings, { workspaceId }) : null));

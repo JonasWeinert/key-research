@@ -62,24 +62,24 @@ export const HELP = {
   "settings.general.glossary": hint("Words Key uses, in plain terms."),
 
   "settings.scope.app": explain(
-    "Key Settings and Workspace Settings",
+    "Key on this Mac and This workspace",
     [
-      "Key Settings apply to Key on this Mac, whichever workspace is open: appearance, models, privacy, web, API keys and the AI assistant.",
-      "Workspace Settings apply to one workspace only: its Zotero link, indexing, citation keys, exports, files and feeds. Open them from a workspace’s window or from Workspaces here.",
+      "The pages under Key on this Mac apply whichever workspace is open: appearance, reading, models, privacy, web search, API keys and AI.",
+      "The pages under This workspace apply to one workspace only: its sources, reference managers, indexing, citation keys, exports, files and feeds. Choose another workspace at the top of that list.",
     ],
   ),
   "settings.scope.workspace": explain(
     "Settings for this workspace",
     [
       "These settings belong to this workspace alone and travel with its folder. Other workspaces keep their own.",
-      "Where a row says Using app default, the workspace follows Key Settings until you choose Change.",
+      "Where a row says Using Key’s default, the workspace follows the setting under Key on this Mac until you choose Change.",
     ],
   ),
   "settings.override": explain(
-    "App default or this workspace’s own",
+    "Key’s default or this workspace’s own",
     [
-      "Some settings, such as the citation style or automatic lookups, have a default in Key Settings that every workspace follows.",
-      "Change gives this workspace its own value without touching the others. Use app default makes it follow Key Settings again.",
+      "Some settings, such as the citation style or automatic lookups, have a default under Key on this Mac that every workspace follows.",
+      "Change gives this workspace its own value without touching the others. Use Key’s default makes it follow that again.",
     ],
   ),
 
@@ -159,7 +159,7 @@ export const HELP = {
     "Web search",
     [
       "Web search looks for works you do not have yet, in scholarly catalogues such as OpenAlex, Semantic Scholar, Crossref and arXiv. Results show which ones are already in your library.",
-      "Turn off a catalogue to stop asking it. Some, like Google Scholar, need an API key; see Services & API keys.",
+      "Turn off a catalogue to stop asking it. Some, like Google Scholar, need an API key; see Accounts & API keys.",
     ],
     { privacy: "Only what you type in the search field is sent, and only when you search the web." },
   ),
@@ -202,7 +202,7 @@ export const HELP = {
   ),
   "source.no-pdf.page": hint("Key kept a copy of the publisher’s page from Find PDF. Save it as the full text, or look for the PDF again."),
 
-  // ── Settings: Services & API keys ───────────────────────────────────────────────────
+  // ── Settings: Accounts & API keys ───────────────────────────────────────────────────
   "settings.services.intro": hint("Optional keys that give Key a higher allowance at some scholarly services. Key works without them."),
   "settings.services.api-key": explain(
     "What is an API key?",
@@ -318,7 +318,7 @@ export const HELP = {
     "A Tavily key",
     ["Tavily is a search engine built for research and AI tools. It searches the whole web and answers with the most relevant pages. It has a free monthly allowance; larger plans cost money. Each basic search uses one credit."],
     {
-      steps: ["Open tavily.com and sign up (an e-mail address is enough).", "Your key is shown on the dashboard's home page; copy it.", "Paste it here and press Save. Testing it reads your usage and runs no search.", "Turn Tavily on under Web & browser › Web search engines."],
+      steps: ["Open tavily.com and sign up (an e-mail address is enough).", "Your key is shown on the dashboard's home page; copy it.", "Paste it here and press Save. Testing it reads your usage and runs no search.", "Turn Tavily on under Web search › Web search engines."],
       links: [
         { label: "Get a key at tavily.com", url: "https://app.tavily.com/home" },
         { label: "Tavily pricing", url: "https://www.tavily.com/pricing" },
@@ -333,7 +333,7 @@ export const HELP = {
       "It has a free allowance of credits; more costs money. A search or a saved page uses credits.",
     ],
     {
-      steps: ["Open firecrawl.dev and sign up.", "Open API Keys in your dashboard and copy the key.", "Paste it here and press Save. Testing it reads your credits and runs no search.", "Turn Firecrawl on under Web & browser › Web search engines."],
+      steps: ["Open firecrawl.dev and sign up.", "Open API Keys in your dashboard and copy the key.", "Paste it here and press Save. Testing it reads your credits and runs no search.", "Turn Firecrawl on under Web search › Web search engines."],
       links: [
         { label: "Get a key at firecrawl.dev", url: "https://www.firecrawl.dev/app/api-keys" },
         { label: "Firecrawl pricing", url: "https://www.firecrawl.dev/pricing" },
@@ -345,7 +345,7 @@ export const HELP = {
     "An Exa key",
     ["Exa finds pages by what they mean rather than by matching words, and can keep to scholarly publications. New accounts get some free credit; after that it is paid per search."],
     {
-      steps: ["Open exa.ai and sign up.", "Open API Keys in the dashboard and create a key.", "Paste it here and press Save. Testing it runs one small search, which uses a little credit.", "Turn Exa on under Web & browser › Web search engines."],
+      steps: ["Open exa.ai and sign up.", "Open API Keys in the dashboard and create a key.", "Paste it here and press Save. Testing it runs one small search, which uses a little credit.", "Turn Exa on under Web search › Web search engines."],
       links: [
         { label: "Get a key at exa.ai", url: "https://dashboard.exa.ai/api-keys" },
         { label: "Exa pricing", url: "https://exa.ai/pricing" },
@@ -393,7 +393,7 @@ export const HELP = {
     "A Jina key",
     ["Jina Search finds pages on the web, and Jina Reader turns a page into clean text, which Key can use to save a page it cannot open itself. A new key comes with free tokens; a search uses far more of them than reading a page."],
     {
-      steps: ["Open jina.ai; a key with free tokens is shown on the Reader page.", "Copy it, paste it here and press Save. Testing it reads one small page, a few tokens.", "Turn Jina on under Web & browser › Web search engines."],
+      steps: ["Open jina.ai; a key with free tokens is shown on the Reader page.", "Copy it, paste it here and press Save. Testing it reads one small page, a few tokens.", "Turn Jina on under Web search › Web search engines."],
       links: [
         { label: "Get a key at jina.ai", url: "https://jina.ai/api-dashboard/key-manager" },
         { label: "Jina pricing", url: "https://jina.ai/reader/#pricing" },
@@ -431,7 +431,7 @@ export const HELP = {
   ),
   "formula.describe": explain(
     "Drafting a formula from words",
-    ["Describe what you want, and the AI assistant drafts a formula from Key’s list of functions and your property names. Check the preview before you use it; you can still change every part."],
+    ["Describe what you want, and Key’s AI drafts a formula from Key’s list of functions and your property names. Check the preview before you use it; you can still change every part."],
     { privacy: "Your description and the names of your properties go to the AI provider you chose. No source content is sent." },
   ),
   "formula.text": hint("Type { for fields and properties, or a few letters for functions. Errors point to the exact spot."),

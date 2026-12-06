@@ -648,7 +648,7 @@ function SingleRecord(props: StageProps & { stage: Stage; filter: string; focus?
           small
           icon="wand"
           disabled={askingAi}
-          title="Ask the AI model chosen in Key Settings › AI assistant for a suggestion. It is never a decision."
+          title="Ask the AI model chosen in Settings › Key’s AI for a suggestion. It is never a decision."
           onClick={() => {
             setAskingAi(true);
             api

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // Turning org.key.web off and on (docs/architecture/plugin-packages.md, "Disabling"), in the
-// renderer and main: the web reader's tab and panel, a browser tab's bar, Key Settings › Web &
+// renderer and main: the web reader's tab and panel, a browser tab's bar, Settings › Web &
 // browser and the seams the search page, the search picker, a source's page and the PDF reader
 // draw web search and saved pages through all go at once; the search page keeps searching the
 // workspace without its Web pill; main's web.* handlers go and the kernel's routing answers that

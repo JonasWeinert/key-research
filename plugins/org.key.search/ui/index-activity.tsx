@@ -142,8 +142,8 @@ export function ActivityPanel({
       <p className="kx-activity-note">
         {activity.held && !activity.paused
           ? power?.held === "low-power"
-            ? "Low Power Mode is on, so Key waits to index the rest. Sources you open or select are still indexed. Change this in Workspace Settings › Indexing & lookups."
-            : "To save battery, Key waits to index the rest until this Mac is plugged in. Sources you open or select are still indexed. Change this in Workspace Settings › Indexing & lookups."
+            ? "Low Power Mode is on, so Key waits to index the rest. Sources you open or select are still indexed. Change this in Settings › This workspace › Indexing."
+            : "To save battery, Key waits to index the rest until this Mac is plugged in. Sources you open or select are still indexed. Change this in Settings › This workspace › Indexing."
           : activity.vectorsPending > 0 && !modelReady
           ? `${activity.vectorsPending.toLocaleString()} passages are searchable by words now and gain meaning search once the search model is ready.`
           : activity.vectorsPending > 0 && !activity.reading

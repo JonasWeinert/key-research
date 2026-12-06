@@ -10,6 +10,8 @@ import { bridge } from "../../../apps/key-office/apps/key/src/renderer/library-a
 import { shellUi } from "../../../apps/key-office/apps/key/src/renderer/actions-shell";
 import { documentEditors, onDocumentEditors } from "./editors";
 import { provideInsertTargets } from "../../../apps/key-office/apps/key/src/renderer/contributions/insert-targets";
+import { contributeSettingsPage } from "../../../apps/key-office/apps/key/src/renderer/settings-catalog";
+import { AddinSettings } from "./AddinSettings";
 import { addinInsertTargets, docxInsertTargets } from "./insert-targets";
 import { CitationsPanel } from "./references";
 import { DocumentWorkCard } from "./work-card";
@@ -79,6 +81,11 @@ for (const [app, name, order] of [["word", "Word", 0], ["libreoffice", "LibreOff
     run: () => bridge().officeAction("addins.setup", { app }).finally(() => keyCitePlaces.refresh()),
   });
 }
+
+// Settings › MS Word and LibreOffice: the add-ins' state, Install and Update.
+contributeSettingsPage("org.key.office", "app", 1, { id: "addins", label: "MS Word and LibreOffice", icon: "wordProcessorAddin", keywords: "word libreoffice writer add-in addin key cite citations plugin install update microsoft office zotero fields" }, ({ onSection }) => (
+  <AddinSettings onSection={onSection} />
+));
 
 /** `org.key.office.documents`: which files open in Key's document and presentation editors, and
  *  opening one where it is (a linked folder's document, org.key.files). */

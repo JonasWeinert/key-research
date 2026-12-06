@@ -155,7 +155,7 @@ export default function WebResults({
       {!web.online ? (
         <p className="kx-web-note">This Mac is offline, so Key cannot search the web. Your library still searches; web results come back when you reconnect.</p>
       ) : web.none ? (
-        <p className="kx-web-note">Every web source is turned off in Key Settings › Web & browser.</p>
+        <p className="kx-web-note">Every web source is turned off in Settings › Web search.</p>
       ) : query.trim().length < 2 && !web.filtered ? (
         <p className="kx-web-note">Type to search {names || "the web"}.</p>
       ) : (

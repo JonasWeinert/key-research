@@ -15,7 +15,7 @@ export const API_HELP = {
       "MCP clients, such as AI assistants, connect the same way and see Key's actions as tools. Revoking a client ends its access at once.",
     ],
     {
-      steps: ["Open Key Settings › Local API and turn the server on", "Choose New client, then pick its workspaces and permissions", "Copy the token into the client's secret storage: Key shows it once"],
+      steps: ["Open Settings › Local API & command line and turn the server on", "Choose New client, then pick its workspaces and permissions", "Copy the token into the client's secret storage: Key shows it once"],
       privacy: "Nothing leaves this Mac through the local API. Key lists each call with its outcome, never what it sent.",
     },
   ),

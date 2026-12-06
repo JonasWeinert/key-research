@@ -1,4 +1,4 @@
-// org.key.cli in main: the Settings › Command Line page's install and uninstall.
+// org.key.cli in main: the Settings › Local API & command line page's install and uninstall.
 import { app } from "electron";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
@@ -18,7 +18,7 @@ const plugin: MainPlugin = {
   id: "org.key.cli",
   async activate(context) {
     const installer = new CliInstaller({ binary: bundledBinary(), home: homedir(), shell: process.env.SHELL || "/bin/zsh", shellPath: () => loginShellPath() });
-    // Settings › Command Line: the manifest's user-only actions, for the person's windows only
+    // Settings › Local API & command line: the manifest's user-only actions, for the person's windows only
     // (no API, MCP, CLI, agent or plugin caller may write to the shell's PATH).
     const stop = context.actions({
       "cli.install.status": () => installer.status(),

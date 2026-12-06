@@ -27,7 +27,7 @@ export interface WebProviderInfo {
 }
 
 export interface WebEngineInfo {
-  /** Its key's service under Services & API keys. */
+  /** Its key's service under Accounts & API keys. */
   service?: string;
   hasKey: boolean;
   /** The user's own switch (a key alone never turns an engine on). */

@@ -214,7 +214,7 @@ describe("fill's main part", () => {
     const { default: fill } = await import("../main/plugin");
     const invoked: [string, string, Record<string, unknown>][] = [];
     const plugins = new MainPlugins([fill]);
-    plugins.provideHost("org.key.ai.completion", { ask: async () => ({ content: "", tokensIn: 0, tokensOut: 0, model: "" }), status: () => ({ available: false, reason: "Choose an AI provider in Key Settings › AI assistant" }) } satisfies AiCompletionSeam);
+    plugins.provideHost("org.key.ai.completion", { ask: async () => ({ content: "", tokensIn: 0, tokensOut: 0, model: "" }), status: () => ({ available: false, reason: "Choose an AI provider in Settings › Key’s AI" }) } satisfies AiCompletionSeam);
     await plugins.activate(() => ({ invoke: async (ws: string, command: string, args: Record<string, unknown>) => (invoked.push([ws, command, args]), command === "store_fill_runs" ? [] : null) }) as never);
     expect(plugins.handlesAction("fill.driver.auto")).toBe(true);
     expect(await plugins.runAction("fill.driver.active", { workspaceId: "w1" })).toEqual([]);

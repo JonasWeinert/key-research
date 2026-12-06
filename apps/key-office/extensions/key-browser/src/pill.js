@@ -13,8 +13,9 @@
       border-radius: 18px 0 0 18px; background: var(--kx-bg-raised); color: var(--kx-text); box-shadow: var(--kx-shadow-pop), inset 0 0 0 1px var(--kx-line);
       font: 500 13px/1 var(--kx-font); -webkit-font-smoothing: antialiased; transform: translateY(-50%); }
     .pill[hidden] { display: none; }
-    .mark { position: relative; flex: 0 0 auto; width: 28px; height: 28px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 14px; background: var(--kx-text); color: var(--kx-bg);
+    .mark { position: relative; flex: 0 0 auto; width: 28px; height: 28px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 14px; background: transparent; color: var(--kx-text);
       font: 700 14px/1 var(--kx-font-display, var(--kx-font)); cursor: grab; touch-action: none; }
+    .mark:hover { background: var(--kx-fill-2); } .mark svg { display: block; pointer-events: none; }
     .mark:active { cursor: grabbing; }
     .badge { position: absolute; top: -2px; right: -2px; width: 10px; height: 10px; border-radius: 5px; background: var(--kx-accent); box-shadow: 0 0 0 2px var(--kx-bg-raised); }
     .badge[data-tone="done"] { background: var(--kx-green); } .badge[data-tone="attention"] { background: var(--kx-amber); } .badge[hidden] { display: none; }
@@ -68,7 +69,7 @@
     if (storage.tokens) { const link = doc.createElement('link'); link.rel = 'stylesheet'; link.href = storage.tokens; shadow.append(link); }
     const style = doc.createElement('style'); style.textContent = CSS; shadow.append(style);
     const pill = doc.createElement('div'); pill.className = 'pill'; pill.hidden = true; pill.setAttribute('role', 'group'); pill.setAttribute('aria-label', 'Key');
-    const mark = doc.createElement('button'); mark.type = 'button'; mark.className = 'mark'; mark.textContent = 'K'; mark.setAttribute('aria-label', 'Open Key’s panel (drag to move)'); mark.title = 'Key';
+    const mark = doc.createElement('button'); mark.type = 'button'; mark.className = 'mark'; if (K.keyMark) mark.append(K.keyMark(doc, 20)); else mark.textContent = 'K'; mark.setAttribute('aria-label', 'Open Key’s panel (drag to move)'); mark.title = 'Key';
     const badge = doc.createElement('span'); badge.className = 'badge'; badge.hidden = true; mark.append(badge);
     const body = doc.createElement('div'); body.className = 'body';
     const more = doc.createElement('button'); more.type = 'button'; more.className = 'more'; if (K.panelIcon) more.append(K.panelIcon(doc, 'more', 16)); else more.textContent = '⋯'; more.setAttribute('aria-label', 'More Key options'); more.setAttribute('aria-haspopup', 'menu'); more.setAttribute('aria-expanded', 'false');

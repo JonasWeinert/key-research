@@ -1,4 +1,4 @@
-// Key Settings › Spelling & AutoCorrect: the one setup notes, text fields, canvas text and the
+// Settings › Spelling & AutoCorrect: the one setup notes, text fields, canvas text and the
 // office editors share (main/spelling.ts, docs/spelling.md): the spell checker, checking as you
 // type and grammar, Key's dictionary, the words ignored this session, and the AutoCorrect list.
 // The office editors' Proofing options, AutoCorrect Options and Custom Dictionary open here.

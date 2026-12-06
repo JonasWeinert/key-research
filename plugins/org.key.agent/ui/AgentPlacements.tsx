@@ -1,4 +1,4 @@
-// Where the agent opens (Settings › AI & agents › Where it opens): Show agent (⌘J, the palette,
+// Where the agent opens (Settings › Agents › Where it opens): Show agent (⌘J, the palette,
 // the activity bar and the status item) picks the placement for the focused view and the
 // window's width, and hides whichever surface shows. The ask bar (B) is a field in the title
 // band (the shell's `app.title` host) whose answers open as a strip under the band (the

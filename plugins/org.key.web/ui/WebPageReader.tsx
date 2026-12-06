@@ -767,7 +767,7 @@ function WebPageReaderBody({
     },
     [goTo, scrollPageTo],
   );
-  // The user switching views: remembered for saved pages (Key Settings › General › Reading).
+  // The user switching views: remembered for saved pages (Settings › General › Reading).
   const toggleReading = useCallback(() => {
     if (!pdf) return;
     void pdf?.rememberReadingMode("web", !reading);

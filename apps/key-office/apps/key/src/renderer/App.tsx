@@ -50,8 +50,7 @@ import { withShortcut } from "./contributions/shortcuts";
 import "./contributions/help";
 import { LiveRegions } from "./a11y";
 // Loaded on first use: most sessions never open these.
-const Settings = lazyComponent(() => import("./Settings").then((m) => m.default));
-const WorkspaceSettings = lazyComponent(() => import("./WorkspaceSettings").then((m) => m.default));
+const SettingsView = lazyComponent(() => import("./SettingsView").then((m) => m.default));
 const Onboarding = lazyComponent(() => import("./Onboarding").then((m) => m.default));
 interface Workspace {
   id: string;
@@ -335,7 +334,7 @@ export default function App() {
     void task(async () => { await shellUi.openContent(payload); });
   // App preferences, Settings and the first-run welcome.
   const [prefs, setPrefs] = useState<{ settings: AppSettings; info: AppInfo }>();
-  // Key Settings (⌘,) and Workspace Settings (⌥⌘,): one of them at a time.
+  // Settings (⌘,; ⌥⌘, opens it at the workspace's pages): one view, at a page of Key's part or of a workspace's.
   const [settingsSection, setSettingsSectionState] = useState<SettingsSection>();
   const [workspaceSettings, setWorkspaceSettings] = useState<{ section: WorkspaceSettingsSection; workspaceId?: string }>();
   const setSettingsSection = (section: SettingsSection | undefined) => {
@@ -358,7 +357,7 @@ export default function App() {
         if (!loaded.settings.onboarded) setWelcome(true);
       })
       .catch((e) => setError(String(e)));
-    // The menu's Key Settings…, or a section (a text field's spelling menu opens "spelling").
+    // The menu's Settings…, or a section (a text field's spelling menu opens "spelling").
     const offApp = api().on("open-settings", (section) => (typeof section === "string" ? openSettingsTarget(settingsTarget(section)) : setSettingsSection("general")));
     const offWorkspace = api().on("open-workspace-settings", () => openSettingsTarget({ window: "workspace", section: "workspace" }));
     return () => {
@@ -1192,7 +1191,7 @@ export default function App() {
           { id: "layout.settings", label: "Layout settings…", icon: "layout", keywords: "layout presets shell composition classic focus compact vertical tabs activity bar", run: () => setSettingsSection("layout") },
           { id: "split", label: "Split right", icon: "split", run: () => tabs.activeTabId ? layoutTask(() => shellLayout.splitRight(tabs.activeTabId)) : layoutTask(() => shellUi.splitRight()) },
           { id: "capture", label: "Quick capture", icon: "quickCapture", run: () => layoutTask(() => shellUi.quickCapture()) },
-          { id: "settings", label: "Key Settings", icon: "gear", run: () => setSettingsSection("general") },
+          { id: "settings", label: "Settings", icon: "gear", run: () => setSettingsSection("general") },
           { id: "workspace-settings", label: "Workspace settings…", icon: "workspace", run: () => openSettingsTarget({ window: "workspace", section: "workspace" }) },
           { id: "shortcuts", label: "Keyboard shortcuts", icon: "keyboard", run: () => window.dispatchEvent(new CustomEvent("key:shortcuts")) },
           { id: "all-tabs", label: "Show all tabs", icon: "tabs", keywords: "switch tab overview open tabs", run: () => setTimeout(() => layoutTask(() => shellUi.tabSwitcher("open"))) },
@@ -1203,26 +1202,10 @@ export default function App() {
       {customising && (
         <CustomiseBars bar={customising} layout={shell} workspaceId={workspaceId} workspaceName={selectedWorkspace?.name} choose={chooseLayout} onClose={() => setCustomising(undefined)} />
       )}
-      {prefs && workspaceSettings && !welcome && workspaces.length > 0 && (
-        <WorkspaceSettings
-          section={workspaceSettings.section}
-          onSection={(section) => setWorkspaceSettings((s) => s && { ...s, section })}
-          workspaceId={workspaceSettings.workspaceId ?? workspaceId ?? workspaces[0].id}
-          onWorkspace={(id) => setWorkspaceSettings((s) => s && { ...s, workspaceId: id })}
-          invoke={invoke}
-          workspaces={workspaces}
-          settings={prefs.settings}
-          info={prefs.info}
-          onSettings={updatePrefs}
-          onClose={() => setWorkspaceSettings(undefined)}
-          onWorkspacesChanged={refreshWorkspaces}
-          onRemoved={(shown) => setWorkspaceSettings((s) => s && { ...s, workspaceId: shown, section: "workspace" })}
-        />
-      )}
-      {prefs && settingsSection && !welcome && (
-        <Settings
-          section={settingsSection}
-          onSection={setSettingsSectionState}
+      {prefs && (settingsSection || (workspaceSettings && workspaces.length > 0)) && !welcome && (
+        <SettingsView
+          target={settingsSection ? { window: "app", section: settingsSection } : { window: "workspace", section: workspaceSettings!.section, workspaceId: workspaceSettings!.workspaceId }}
+          onTarget={openSettingsTarget}
           invoke={invoke}
           workspaceId={workspaceId}
           workspaces={workspaces}
@@ -1240,6 +1223,7 @@ export default function App() {
             else void switchWorkspace(id);
           }}
           onWorkspacesChanged={refreshWorkspaces}
+          onRemoved={(shown) => setWorkspaceSettings((s) => s && { ...s, workspaceId: shown, section: "workspace" })}
         />
       )}
       {prefs && welcome && (

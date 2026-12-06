@@ -11,9 +11,9 @@ export const CLI_HELP = {
     "The key command",
     [
       "The key command searches, adds, cites and opens your library from Terminal, and runs any action in Key. Agents can use it too.",
-      "Install it from Key Settings › Command Line: it goes in a folder on your shell's PATH. Before it reaches your library it pairs with Key, with a code you compare in Key and in Terminal.",
+      "Install it from Settings › Local API & command line: it goes in a folder on your shell's PATH. Before it reaches your library it pairs with Key, with a code you compare in Key and in Terminal.",
     ],
-    { steps: ["Install it in Key Settings › Command Line", "Run key login in Terminal and compare the code Key shows", "Run key --help to see every command"] },
+    { steps: ["Install it in Settings › Local API & command line", "Run key login in Terminal and compare the code Key shows", "Run key --help to see every command"] },
   ),
 } satisfies Record<string, HelpEntry>;
 

@@ -1,4 +1,4 @@
-// Settings → Services & API keys: a key for each scholarly service that takes one (the list
+// Settings → Accounts & API keys: a key for each scholarly service that takes one (the list
 // comes from main/services/registry.ts), how it is used and how often. The page never sees a
 // key: main answers whether one is set and its last four characters.
 import { useCallback, useEffect, useState } from "react";

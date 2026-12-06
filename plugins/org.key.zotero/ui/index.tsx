@@ -1,7 +1,7 @@
 // org.key.zotero in the renderer (docs/architecture/plugin-packages.md): loaded by the shell from
 // the packages' ui/index.tsx, never imported. The status bar's Zotero item and the Zotero sheet it
 // opens (from the bar, the Add sheet or the library's Add menu, over any tab), the Add sheet's
-// Zotero tile, its section of Workspace Settings › Zotero, and the marks the library draws
+// Zotero tile, its section of Settings › This workspace › Reference managers, and the marks the library draws
 // through the `org.key.zotero.marks` seam. Switched off, all of it goes at once.
 import { createElement, useEffect, useState } from "react";
 import { lazyComponent } from "../../../apps/key-office/apps/key/src/renderer/lazy";
@@ -55,7 +55,7 @@ contributeHost(OWNER, { id: "zotero-sheet", slot: "app.end", order: 40 }, { rend
 
 contributeAddManager(OWNER, { id: "zotero", order: 10, badge: "Z", icon: "zotero", name: "Zotero", detail: "Import, or keep in sync", title: "Zotero" }, { Panel: ZoteroPanel });
 
-// First on Workspace Settings › Zotero.
+// First on Settings › This workspace › Reference managers.
 contributeSettingsSection(OWNER, "workspace", "zotero", "zotero", 10, ({ invoke, workspaceId, workspaces, info, settings, onSettings, onWorkspace, onWorkspacesChanged }) => {
   const workspace = workspaces.find((w) => w.id === workspaceId);
   if (!invoke || !workspace || !info || !settings) return null;

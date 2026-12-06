@@ -1,4 +1,4 @@
-// org.key.ereader in Workspace Settings › General: the folder Send to device copies books into
+// org.key.ereader in Settings › This workspace › General: the folder Send to device copies books into
 // (a Boox or Kindle sync folder), with Choose… and Forget. A host without the plugin's actions
 // shows nothing.
 import { useEffect, useState } from "react";

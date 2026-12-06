@@ -150,7 +150,7 @@ function Shell() {
 function Settings() {
   return (
     <main className="key-shell key-ui-root">
-      <SettingsFrame label="Key Settings" title={<strong>Key Settings</strong>} scope="Applies to Key on this Mac" groups={[[{ id: "general", label: "General", icon: "gear", keywords: "" }, { id: "appearance", label: "Appearance", icon: "sun", keywords: "" }]]} section="appearance" onSection={noop} elsewhere={{ label: "Workspace Settings", sections: [], open: noop }} onClose={noop}>
+      <SettingsFrame place={{ window: "app", section: "appearance" }} onPlace={noop} workspaces={[]} onClose={noop}>
         <AppearanceSettings api={api} />
       </SettingsFrame>
       <GlobalDrawerHost />

@@ -1,13 +1,30 @@
-/* Settings (Settings.tsx and the section files that use its Group and Row): a window-sized
-   sheet in the manner of macOS System Settings. A sidebar of grouped sections with a search
-   field; a content pane of inset groups whose rows put the label left and the control right. */
+/* Settings (Settings.tsx and the section files that use its Group and Row): a view that fills the
+   window. A sidebar with the way back, a search field and the pages in two parts (Key on this
+   Mac, this workspace); a content pane of inset groups whose rows put the label left and the
+   control right. */
 .key-global-drawer.key-global-window {
   overflow: hidden;
   background: var(--kx-bg);
 }
+/* The whole window, edge to edge: no gap, no rounding, no shadow of a sheet. */
+.key-global-drawer.key-modal[data-presentation="window"]:has(> .kx-settings) {
+  --kx-modal-gap: 0px;
+  --kx-modal-top: 0px;
+  --kx-modal-width: 100vw;
+  --kx-modal-max-width: 100vw;
+  --kx-modal-min-height: 100vh;
+  --kx-modal-max-height: 100vh;
+  top: 0;
+  bottom: 0;
+  height: 100vh;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
 .kx-settings {
   display: grid;
-  grid-template-columns: 216px 1fr;
+  grid-template-columns: 248px 1fr;
   grid-template-rows: minmax(0, 1fr);
   height: 100%;
 }
@@ -19,16 +36,71 @@
   gap: 12px;
   min-height: 0;
   overflow-y: auto;
-  padding: 16px 12px;
+  /* Clear of the traffic lights. */
+  padding: 44px 12px 16px;
   border-right: 0.5px solid var(--kx-line-strong);
   background: var(--kx-bg-sunken);
+}
+/* Back to the app: the first thing in the sidebar. */
+.kx-settings-nav > .kx-settings-back {
+  gap: 6px;
+  margin: 0 0 -2px;
+  font-weight: 500;
+}
+.kx-settings-back > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kx-settings-back > kbd {
+  flex: none;
+  padding: 1px 5px;
+  border-radius: var(--kx-radius-sm);
+  box-shadow: inset 0 0 0 0.5px var(--kx-line-strong);
+  color: var(--kx-text-3);
+  font: var(--kx-font-size-caption) var(--kx-font);
+}
+/* The two parts of the sidebar: Key on this Mac, then this workspace. */
+.kx-settings-part {
+  display: grid;
+  gap: 10px;
+}
+.kx-settings-part + .kx-settings-part {
+  padding-top: 12px;
+  border-top: 0.5px solid var(--kx-line-strong);
+}
+.kx-settings-part-title {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 6px -4px;
+  color: var(--kx-text-2);
+  font-size: var(--kx-font-size-caption);
+  font-weight: 600;
+}
+.kx-settings-part-title > small {
+  color: var(--kx-text-3);
+  font-size: inherit;
+  font-weight: 400;
+}
+.kx-settings-nav .kx-settings-part-title .kx-explain-trigger {
+  display: inline-grid;
+  width: 16px;
+  height: 16px;
+  margin: 0 0 0 auto;
+  padding: 0;
+  color: var(--kx-text-3);
 }
 .kx-settings-search {
   display: flex;
   align-items: center;
   gap: 6px;
-  height: 26px;
-  margin-bottom: 2px;
+  flex: none;
+  height: 28px;
+  min-height: 28px;
+  margin-bottom: 6px;
   padding: 0 8px;
   border-radius: var(--kx-radius-sm);
   background: var(--kx-fill-2);
@@ -93,56 +165,13 @@
   color: var(--kx-text-3);
   font-size: var(--kx-font-size-small);
 }
-/* Coloured tiles, as System Settings marks its panes. */
-.kx-settings-glyph {
-  --glyph: var(--kx-text-2);
-  display: grid;
-  place-items: center;
+/* The pages' icons are plain: ink with the teal caret, no tile behind them. */
+.kx-settings-nav-group > button > svg {
   flex: none;
-  width: 20px;
-  height: 20px;
-  border-radius: var(--kx-radius-sm);
-  background: var(--glyph);
-  color: var(--kx-accent-ink);
+  color: var(--kx-text-2);
 }
-.kx-settings-glyph[data-section="libraries"] {
-  --glyph: var(--kx-accent);
-}
-.kx-settings-glyph[data-section="zotero"] {
-  --glyph: var(--kx-red);
-}
-.kx-settings-glyph[data-section="citations"] {
-  --glyph: var(--kx-amber);
-}
-.kx-settings-glyph[data-section="markdown"] {
-  --glyph: var(--kx-map-tag);
-}
-.kx-settings-glyph[data-section="files"] {
-  --glyph: var(--kx-accent);
-}
-.kx-settings-glyph[data-section="spelling"] {
-  --glyph: var(--kx-red);
-}
-.kx-settings-glyph[data-section="search"] {
-  --glyph: var(--kx-indigo);
-}
-.kx-settings-glyph[data-section="web"] {
-  --glyph: var(--kx-green);
-}
-.kx-settings-glyph[data-section="access"] {
-  --glyph: var(--kx-indigo);
-}
-.kx-settings-glyph[data-section="services"] {
-  --glyph: var(--kx-amber);
-}
-.kx-settings-glyph[data-section="ai"] {
-  --glyph: var(--kx-map-tag);
-}
-.kx-settings-glyph[data-section="plugins"] {
-  --glyph: var(--kx-indigo);
-}
-.kx-settings-glyph[data-section="about"] {
-  --glyph: var(--kx-text-3);
+.kx-settings-nav-group > button[aria-current="page"] > svg {
+  color: inherit;
 }
 
 /* Content pane */
@@ -153,36 +182,89 @@
   min-height: 0;
 }
 .kx-settings-body > header {
-  position: relative;
   display: flex;
   flex: none;
   align-items: center;
-  height: 52px;
-  padding: 0 24px;
+  gap: 12px;
+  height: 44px;
+  padding: 0 20px;
   border-bottom: 0.5px solid var(--kx-line);
 }
-.kx-settings-body h1 {
-  margin: 0;
-  font: 600 var(--kx-font-size-title3)/1.2 var(--kx-font-display);
-  letter-spacing: -0.005em;
+/* Where this page is: Settings › Key › General. */
+.kx-settings-crumbs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--kx-text-2);
+  font-size: var(--kx-font-size-small);
+  white-space: nowrap;
 }
-.kx-settings-body .kx-sheet-close {
-  top: 15px;
-  right: 16px;
+.kx-settings-crumbs > svg {
+  flex: none;
+  color: var(--kx-text-3);
+  --kx-glyph-caret: currentColor;
+}
+.kx-settings-crumbs > strong {
+  overflow: hidden;
+  color: var(--kx-text);
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+/* Who the page's settings apply to. */
+.kx-settings-chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  margin-left: auto;
+  padding: 0 9px;
+  border-radius: 11px;
+  background: var(--kx-fill);
+  color: var(--kx-text-2);
+  font-size: var(--kx-font-size-caption);
+  --kx-glyph-caret: currentColor;
+}
+.kx-settings-body h1 {
+  margin: 0 0 6px;
+  font: 600 var(--kx-font-size-title1)/1.2 var(--kx-font-display);
+  letter-spacing: -0.01em;
+}
+/* What the page is for. */
+.kx-settings-lead {
+  max-width: 70ch;
+  margin: 0 0 22px;
+  color: var(--kx-text-2);
+  font-size: var(--kx-font-size-body);
+  line-height: 1.45;
+}
+.kx-settings-body h1:last-child,
+.kx-settings-body h1 + :not(.kx-settings-lead) {
+  margin-top: 16px;
 }
 .kx-settings-scroll {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 16px 24px 28px;
+  padding: 28px 32px 40px;
   animation: kx-settings-in 180ms var(--kx-ease);
+}
+/* One column, as wide as a line of text reads well. */
+.kx-settings-page {
+  max-width: 680px;
+  margin: 0 auto;
+}
+/* A setting the search found. */
+.kx-settings-row[data-found] {
+  background: var(--kx-accent-soft);
 }
 @keyframes kx-settings-in {
   from {
     opacity: 0;
   }
 }
-.kx-settings-scroll > :last-child {
+.kx-settings-page > :last-child {
   margin-bottom: 0;
 }
 
@@ -417,6 +499,9 @@ input.kx-settings-select::placeholder {
   color: var(--kx-text-3);
   font-size: var(--kx-font-size-small);
 }
+.kx-settings-badge[data-tone="ok"] {
+  color: var(--kx-green);
+}
 /* One badge style for every small label next to a row's title. */
 .kx-settings-badge,
 .kx-service-badge,
@@ -647,39 +732,19 @@ input.kx-settings-select::placeholder {
   font-weight: 600;
 }
 
-/* The window's head in the sidebar: its name (or, in Workspace Settings, the workspace being
-   edited, with a picker) and who its settings apply to. */
-.kx-settings-scope {
-  display: grid;
-  gap: 2px;
-  padding: 0 6px 2px;
-}
-.kx-settings-scope > small {
-  /* Clip long text but leave room for the help button's focus ring. */
-  overflow: clip;
-  overflow-clip-margin: 4px;
-  color: var(--kx-text-3);
-  font-size: var(--kx-font-size-caption);
-  line-height: 1.3;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.kx-settings-title,
+/* The workspace whose pages the sidebar's second part lists, with a picker. */
 .kx-settings-picker {
   display: flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
-  height: 24px;
+  height: 26px;
   color: var(--kx-text);
   font: 600 var(--kx-font-size-body) var(--kx-font);
 }
-.kx-settings-title svg {
-  color: var(--kx-text-2);
-}
 .kx-settings-picker {
   position: relative;
-  margin: 0 -6px;
+  margin: 0;
   padding: 0 6px;
   border-radius: var(--kx-radius-sm);
 }
@@ -705,20 +770,6 @@ input.kx-settings-select::placeholder {
   inset: 0;
   width: 100%;
   opacity: 0;
-}
-/* A search's matches in the other settings window. */
-.kx-settings-elsewhere > h4 {
-  margin: 4px 6px;
-  color: var(--kx-text-3);
-  font-size: var(--kx-font-size-caption);
-  font-weight: 500;
-}
-.kx-settings-nav .kx-settings-elsewhere button {
-  color: var(--kx-text-2);
-}
-.kx-settings-elsewhere button > svg:last-child {
-  margin-left: auto;
-  color: var(--kx-text-3);
 }
 /* "Using app default · APA" with Change, or the workspace's own control and a way back. */
 .kx-settings-default {
@@ -767,20 +818,6 @@ input.kx-settings-select::placeholder {
 .kx-settings-button.kx-settings-danger {
   color: var(--kx-red);
 }
-.kx-settings-glyph[data-section="workspaces"],
-.kx-settings-glyph[data-section="workspace"] {
-  --glyph: var(--kx-accent);
-}
-.kx-settings-glyph[data-section="indexing"] {
-  --glyph: var(--kx-indigo);
-}
-.kx-settings-glyph[data-section="privacy"] {
-  --glyph: var(--kx-text-2);
-}
-.kx-settings-glyph[data-section="feeds"] {
-  --glyph: var(--kx-amber);
-}
-
 @media (prefers-reduced-motion: reduce) {
   .kx-settings-scroll {
     animation: none;

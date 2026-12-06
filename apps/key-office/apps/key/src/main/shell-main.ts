@@ -4502,7 +4502,7 @@ async function start(services: KernelServices): Promise<unknown> {
     await refreshWorkspaces();
     return added;
   });
-  // Workspace Settings › Remove from Key: the folder and its files stay where they are.
+  // Settings › This workspace › Remove from Key: the folder and its files stay where they are.
   // The asking window moves to another workspace first; another window showing it stops it.
   ipcMain.handle("key:remove-workspace", async (event, workspaceId: string) => {
     const w = shell(event.sender.id);
@@ -4522,7 +4522,7 @@ async function start(services: KernelServices): Promise<unknown> {
     await refreshWorkspaces();
     return { workspaceId: w.workspaceId };
   });
-  // Workspace Settings › Location › Move…: the folder moves on the same disk; the window's
+  // Settings › This workspace › Location › Move…: the folder moves on the same disk; the window's
   // tabs on it close first (asking about unsaved work) and come back afterwards.
   ipcMain.handle("key:move-workspace", async (event, workspaceId: string) => {
     const w = shell(event.sender.id);

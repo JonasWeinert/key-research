@@ -287,7 +287,7 @@
       "Very long searches are split, because Web of Science limits the number of operators in one query.",
       "The Web of Science Expanded API (full records with abstracts) needs a separate paid licence; use the Web of Science Expanded connector if your institution has one."
     ],
-    "credentials": "Required. Sign in at developer.clarivate.com, open 'Web of Science Starter API', choose a plan (Free Trial for anyone, or Institutional Member if your organisation subscribes), register an application and copy its API key into Key Settings, Services & API keys, Web of Science.",
+    "credentials": "Required. Sign in at developer.clarivate.com, open 'Web of Science Starter API', choose a plan (Free Trial for anyone, or Institutional Member if your organisation subscribes), register an application and copy its API key into Settings, Accounts & API keys, Web of Science.",
     "tips": [
       "Run the estimate first to see the number of hits; each page of 50 records is one request from your daily budget."
     ]

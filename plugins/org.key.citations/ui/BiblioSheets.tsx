@@ -745,7 +745,7 @@ function ExportSheet({ invoke, workspaceId, request, onClose }: { invoke: Invoke
         if (!autoExport) return;
         const target = await autoExport.keep(workspaceId!, { collectionId: scope === "collection" ? collectionId : null, format, path, options });
         if (target.lastError) throw new Error(target.lastError);
-        setNotice("Key keeps this file up to date. Change it in Workspace Settings › Citations & export.");
+        setNotice("Key keeps this file up to date. Change it in Settings › This workspace › Export.");
       }
     } catch (e) {
       setError(message(e));

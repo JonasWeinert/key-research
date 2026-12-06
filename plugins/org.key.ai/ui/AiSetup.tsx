@@ -1,4 +1,4 @@
-// Key Settings › AI assistant: three steps. Choose a provider, connect it (paste a key, or
+// Settings › Key’s AI: three steps. Choose a provider, connect it (paste a key, or
 // for a model on this Mac check that it runs), and pick the default model. Keys live in the
 // secret store in the main process (the package's main/service.ts); this page only sees whether one is
 // set and its last four characters.

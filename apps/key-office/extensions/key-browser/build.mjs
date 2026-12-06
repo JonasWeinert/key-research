@@ -16,6 +16,9 @@ fingerprint.update(registryJs);
 fingerprint.update(linksJs);
 for (const browser of ["chrome", "firefox"]) fingerprint.update(readFileSync(`${root}manifest.${browser}.json`));
 for (const file of files) fingerprint.update(readFileSync(`${root}src/${file}`));
+// The toolbar and store icons, rendered from the logo by scripts/build-extension-icons.mjs.
+const icons = [16, 32, 48, 128].map((size) => `icons/key-${size}.png`);
+for (const icon of icons) fingerprint.update(readFileSync(`${root}src/${icon}`));
 const nativeCss = readFileSync(`${root}../../apps/key/src/renderer/native.css`, "utf8");
 // Copy only the token blocks, keeping Key's light/dark/system values as the source of truth.
 const tokenCss = nativeCss.slice(0, nativeCss.indexOf("\n}", nativeCss.indexOf("@media (prefers-color-scheme: dark)")) + 2);
@@ -26,6 +29,8 @@ for (const browser of ["chrome", "firefox"]) {
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
   for (const file of files) cpSync(`${root}src/${file}`, `${out}/${file}`);
+  mkdirSync(`${out}/icons`);
+  for (const icon of icons) cpSync(`${root}src/${icon}`, `${out}/${icon}`);
   cpSync(`${root}manifest.${browser}.json`, `${out}/manifest.json`);
   writeFileSync(`${out}/registry.js`, registryJs);
   writeFileSync(`${out}/citation-links.js`, linksJs);

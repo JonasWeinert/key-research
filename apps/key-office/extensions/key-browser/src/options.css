@@ -16,7 +16,9 @@ code { font: 12px/1.4 var(--kx-font-mono); padding: 0 4px; border-radius: var(--
 /* The header stays at the top while the page scrolls. */
 .page-header { position: sticky; top: 0; z-index: 2; background: color-mix(in srgb, var(--kx-bg-sunken), transparent 8%); backdrop-filter: saturate(1.4) blur(16px); border-bottom: 1px solid var(--kx-line); }
 .page-header-inner { max-width: 768px; margin: 0 auto; height: 56px; padding: 0 24px; display: flex; align-items: center; gap: 12px; }
-.mark { width: 28px; height: 28px; display: grid; place-items: center; border-radius: var(--kx-radius-sm); background: var(--kx-text); color: var(--kx-bg); font: 700 15px/1 var(--kx-font-display); }
+/* Key's logo, the Caret K: the chevron in the text colour, the caret in the accent. */
+.mark { flex: none; width: 26px; height: 26px; color: var(--kx-text); }
+.mark .caret { fill: var(--kx-accent); }
 .page-header h1 { font: 600 17px/1.2 var(--kx-font-display); letter-spacing: -.01em; }
 .connection { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; color: var(--kx-text-2); font-size: 12px; font-weight: 500; }
 .connection .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--kx-text-3); }

@@ -1,4 +1,4 @@
-// org.key.zotero in Workspace Settings › Zotero: importing into, and syncing with, any workspace,
+// org.key.zotero in Settings › This workspace › Reference managers: importing into, and syncing with, any workspace,
 // the dedicated one (the folder named Zotero, as before) or this one. The import dialogue takes the
 // place of the page while it is open.
 import { useEffect, useState } from "react";

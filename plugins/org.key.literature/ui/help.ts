@@ -46,7 +46,7 @@ export const LITERATURE_HELP = {
     "Choosing databases",
     [
       "A systematic search uses several databases, because none covers everything: PubMed for medicine, Scopus or Web of Science across fields, working-paper series for economics.",
-      "Scopus and Web of Science need an API key from your institution, added in Key Settings › Services & API keys. Manual databases have no API: Key writes the query and opens their search page for you.",
+      "Scopus and Web of Science need an API key from your institution, added in Settings › Accounts & API keys. Manual databases have no API: Key writes the query and opens their search page for you.",
       "Save a set you use often, and make it this library's default.",
     ],
   ),

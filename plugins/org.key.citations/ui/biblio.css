@@ -487,9 +487,6 @@
   color: var(--kx-red);
   font-size: var(--kx-font-size-caption);
 }
-.kx-settings-glyph[data-section="export"] {
-  --glyph: var(--kx-indigo);
-}
 input.kx-settings-select.kx-citekey-pattern {
   width: 240px;
   font: var(--kx-font-size-small) var(--kx-font-mono);

@@ -11,7 +11,7 @@ export const SEARCH_HELP = {
     "Search",
     [
       "Search everything (⌘⇧F) finds notes, sources, highlights, canvases and pages by their titles and details, their full text and, with the on-device search model, what they mean. Open quickly (⌘P) jumps to one by its title.",
-      "Key makes your library searchable in the background: it reads each PDF, document and saved page, finds its structure and references, and indexes its passages. Settings › Search & indexing shows the progress and can pause it.",
+      "Key makes your library searchable in the background: it reads each PDF, document and saved page, finds its structure and references, and indexes its passages. Settings › This workspace › Indexing shows the progress and can pause it.",
       "Turned off in Settings › Plugins, the search window, the search tab and indexing stop; the commands (⌘K) still work. What is already indexed stays on disk and is used again as soon as Search is turned on.",
     ],
   ),

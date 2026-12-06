@@ -25,7 +25,7 @@ afterEach(resetPluginsForTest);
 
 const owned = (point: { all(): readonly { owner: string; data: object }[] }) => point.all().filter((c) => c.owner === AGENT).map((c) => (c.data as { id?: string; action?: string }).id ?? (c.data as { action: string }).action);
 const surfaces = () => ({ panels: owned(panels), views: owned(views), menus: owned(menus), settings: owned(settingsSectionsPoint), activity: owned(activityItems) });
-const ON = { panels: ["agent", "agent.bottom"], views: ["agent"], menus: ["agent.panel.toggle", "agent.thread.newTab"], settings: ["app.ai.agent"], activity: ["agent"] };
+const ON = { panels: ["agent", "agent.bottom"], views: ["agent"], menus: ["agent.panel.toggle", "agent.thread.newTab"], settings: ["app.agents.agent"], activity: ["agent"] };
 
 it("loads from the package through the shell's plugin index", async () => {
   expect(Object.keys(pluginModules).some((file) => file.endsWith("plugins/org.key.agent/ui/index.tsx"))).toBe(true);

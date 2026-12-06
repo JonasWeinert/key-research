@@ -676,7 +676,7 @@ function Gallery({
             )}
           </>
         ) : (
-          <small>Set up the AI assistant in Key Settings to draft a formula from a sentence.</small>
+          <small>Set up Key’s AI in Settings to draft a formula from a sentence.</small>
         )}
       </div>}
     </section>

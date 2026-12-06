@@ -1,4 +1,4 @@
-// Settings → Services & API keys, in the main process: the keys (SecretStore), how each is
+// Settings → Accounts & API keys, in the main process: the keys (SecretStore), how each is
 // used (fallback or always) and how often (UsageStore). The renderer asks through
 // `services_*` commands on key:invoke and only ever sees whether a key is set, its last four
 // characters and the counters, never a key.

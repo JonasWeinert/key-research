@@ -11,7 +11,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { isPluginEnabled, kernelPlugins, resetPluginsForTest } from "../../../apps/key-office/apps/key/src/renderer/contributions/lifecycle";
 import { hosts } from "../../../apps/key-office/apps/key/src/renderer/contributions/hosts";
-import { contributedSettingsPage, settingsSections } from "../../../apps/key-office/apps/key/src/renderer/settings-catalog";
+import { contributedSettingsPage, contributedSettingsSections, settingsSections } from "../../../apps/key-office/apps/key/src/renderer/settings-catalog";
 import { specimenSettings } from "../../../apps/key-office/apps/key/src/renderer/action-specimen-model";
 import { BROWSER_ACCESS, type BrowserAccessSeam } from "../../../apps/key-office/apps/key/src/main/browser/access-seam";
 import { ACCESS_ROUTE, type AccessRouteSeam } from "../main/api";
@@ -53,7 +53,7 @@ it("loads from the package through the shell's plugin index, with its page where
   expect(Object.keys(pluginModules).some((file) => file.endsWith("plugins/org.key.access/ui/index.tsx"))).toBe(true);
   expect(surfaces()).toEqual({ settings: true, hosts: ["app.end needs-you"] });
   const pages = appPages();
-  expect(pages.slice(pages.indexOf("web"), pages.indexOf("web") + 3)).toEqual(["web", "access", "services"]);
+  expect(pages.slice(pages.indexOf("web"), pages.indexOf("web") + 3)).toEqual(["web", "access", "extension"]);
 });
 
 it("hides every access surface while it is off, keeps the rest of Settings, and brings them back", async () => {
@@ -77,9 +77,25 @@ it("draws Settings › Library access with the plugin's typed actions only", asy
   await act(async () => root.render(<>{render({ workspaces: [], workspaceId: "w1", settings: specimenSettings, onSettings: () => {} })}</>));
   await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
   expect(host.textContent).toContain("Your institution");
+  // Whether a browser is connected is said here; the browsers themselves are on Browser extension.
+  expect(host.textContent).toContain("Browser extensionConnected in");
+  expect(asked.map((a) => a.name).sort()).toEqual(["access.platform.list", "access.proxy.list", "access.status.get"]);
+  expect(asked.every((a) => a.params.workspaceId === "w1")).toBe(true);
+  await act(async () => root.unmount());
+  host.remove();
+});
+
+it("draws its browsers on Settings › Browser extension", async () => {
+  const section = contributedSettingsSections("app", "extension").find((s) => s.id === "app.extension.browsers")!;
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  asked.length = 0;
+  await act(async () => root.render(<>{section.render({ workspaces: [], workspaceId: "w1", settings: specimenSettings, onSettings: () => {} })}</>));
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
   expect(host.textContent).toContain("Connected · extension 1.4.0");
   // The extension's floating button settings are the browser bridge's (app-scoped: no workspace).
-  expect(asked.map((a) => a.name).sort()).toEqual(["access.platform.list", "access.proxy.list", "access.status.get", "browserBridge.pill.get"]);
+  expect(asked.map((a) => a.name).sort()).toEqual(["access.status.get", "browserBridge.pill.get"]);
   expect(asked.every((a) => a.name.startsWith("browserBridge.") || a.params.workspaceId === "w1")).toBe(true);
   await act(async () => root.unmount());
   host.remove();

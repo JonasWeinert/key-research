@@ -1,6 +1,6 @@
 // org.key.endnote in the renderer (docs/architecture/plugin-packages.md): loaded by the shell from
 // the packages' ui/index.tsx, never imported. The Add sheet's EndNote tile and panel (a dropped
-// .enl library opens it) and the followed library's section of Workspace Settings › Zotero.
+// .enl library opens it) and the followed library's section of Settings › This workspace › Reference managers.
 // Switched off, both go at once.
 import { createElement } from "react";
 import { contributeAddManager } from "../../../apps/key-office/apps/key/src/renderer/contributions/add-managers";

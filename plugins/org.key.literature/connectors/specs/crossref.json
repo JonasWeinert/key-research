@@ -256,7 +256,7 @@
       "Records without an abstract can only match title words.",
       "No wildcards; write out the word forms you need."
     ],
-    "credentials": "No key needed. Setting your e-mail address under Key Settings lets Key use Crossref's faster 'polite' pool.",
+    "credentials": "No key needed. Setting your e-mail address in Settings lets Key use Crossref's faster 'polite' pool.",
     "tips": [
       "To sweep one journal, type its ISSN under 'One journal (ISSN)' and search a broad word or a date range.",
       "Combine with OpenAlex: OpenAlex has more abstracts, Crossref is more complete for DOIs."

@@ -1,4 +1,4 @@
-/** Settings › Command Line (org.key.cli): putting the bundled `key` tool on the shell's PATH. */
+/** Settings › Local API & command line (org.key.cli): putting the bundled `key` tool on the shell's PATH. */
 export interface CliLocation {
   /** The folder the `key` link goes in. */
   dir: string;

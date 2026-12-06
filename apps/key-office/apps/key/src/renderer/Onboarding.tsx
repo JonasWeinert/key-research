@@ -32,7 +32,7 @@ export default function Onboarding({
   info: AppInfo;
   theme: Theme;
   onTheme: (theme: Theme) => void;
-  /** Download on-device models when first needed (Settings › Search & indexing). */
+  /** Download on-device models when first needed (Settings › This workspace › Indexing). */
   autoDownload?: boolean;
   onAutoDownload?: (value: boolean) => void;
   /** Called with the library to open, if any. */
@@ -157,11 +157,11 @@ export default function Onboarding({
                 </p>
               )}
               {error && <p className="kx-inline-error">{error}</p>}
-              {info.zoteroFound && !imported && <p className="kx-onboarding-note">Importing copies your library once. To have later changes in Zotero follow into Key, turn on sync in Workspace Settings › Zotero.</p>}
+              {info.zoteroFound && !imported && <p className="kx-onboarding-note">Importing copies your library once. To have later changes in Zotero follow into Key, turn on sync in Settings › This workspace › Reference managers.</p>}
             </Copy>
           )}
           {step === "appearance" && (
-            <Copy eyebrow="Appearance" title="Choose a look" lead="Change it any time in Key Settings.">
+            <Copy eyebrow="Appearance" title="Choose a look" lead="Change it any time in Settings.">
               <ThemePicker value={theme} onChange={onTheme} />
             </Copy>
           )}

@@ -379,7 +379,7 @@ function StudyWorkspace(props: StageProps & { study: StudyRow; onSaved: () => vo
           <MenuButton
             label="Suggest values with AI"
             icon="wand"
-            title="Ask the AI model chosen in Key Settings for values from the abstract and full text, each with its quote and page. Suggestions are not values until you use them."
+            title="Ask the AI model chosen in Settings › Key’s AI for values from the abstract and full text, each with its quote and page. Suggestions are not values until you use them."
             items={v.forms.map((f) => ({
               label: f.name,
               run: () => {

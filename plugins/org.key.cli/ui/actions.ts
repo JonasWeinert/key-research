@@ -1,4 +1,4 @@
-// Settings › Command Line's calls: the package's person-only actions (manifest `personOnly`), run
+// Settings › Local API & command line's calls: the package's person-only actions (manifest `personOnly`), run
 // as the person's window in the Settings window's workspace and decided by the kernel. No preload
 // bridge names this plugin.
 import { bridge } from "../../../apps/key-office/apps/key/src/renderer/library-api";

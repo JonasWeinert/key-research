@@ -139,7 +139,7 @@ export function PickerDetail({ row, ctx, on, invoke, workspaceId }: { row: Row |
       <div className="kx-spot-preview-plain">
         <Icon name="globe" size={22} />
         <h2>Search online</h2>
-        <p>Looks for works you do not have yet in OpenAlex, Semantic Scholar and the other catalogues and engines on in Settings › Search. Press ⇥ or choose Online above.</p>
+        <p>Looks for works you do not have yet in OpenAlex, Semantic Scholar and the other catalogues and engines on in Settings › Web search. Press ⇥ or choose Online above.</p>
       </div>
     );
   return (

@@ -460,7 +460,7 @@ export default function FillSheet({
   // The AI provider, from org.key.ai while it is on; off, an AI recipe says why it cannot run.
   const assist = useSeam<AiAssist>("org.key.ai.assist");
   useEffect(() => {
-    if (!assist) return setAi({ configured: false, reason: "AI providers is turned off in Key Settings › Plugins" });
+    if (!assist) return setAi({ configured: false, reason: "AI providers is turned off in Settings › Plugins" });
     void assist.status(workspaceId).then(setAi).catch(() => setAi({ configured: false }));
   }, [assist, workspaceId]);
   const loadRecipes = useCallback(() => void libraryAction("fill.recipe.list", { workspaceId }).then(setSaved).catch(() => {}), [invoke, workspaceId]);
@@ -574,7 +574,7 @@ export default function FillSheet({
     true,
   ];
   const canNext = ready.slice(0, step + 1).every(Boolean);
-  const providerLine = recipe.method === "rule" ? "Worked out on this Mac by the rule; nothing is sent." : ai?.configured ? `${ai.providerName} · ${ai.model}${ai.local ? " (on this Mac)" : ""}` : ai?.reason || "Set up the AI assistant in Key Settings";
+  const providerLine = recipe.method === "rule" ? "Worked out on this Mac by the rule; nothing is sent." : ai?.configured ? `${ai.providerName} · ${ai.model}${ai.local ? " (on this Mac)" : ""}` : ai?.reason || "Set up Key’s AI in Settings";
 
   return (
     <GlobalDrawer presentation="window" label="Fill a property" onClose={onClose} busy={busy}>

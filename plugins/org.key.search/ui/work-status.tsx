@@ -57,7 +57,7 @@ export function workItem(status: LibraryStatus | undefined): StatusItem | undefi
       title: held
         ? "Key waits to index the rest to save power; sources you open are still indexed. Click for Continue anyway."
         : activity.paused
-        ? "Indexing is paused. Search works on what is already indexed. Resume in Settings › Search & indexing."
+        ? "Indexing is paused. Search works on what is already indexed. Resume in Settings › This workspace › Indexing."
         : `Reading ${activity.reading?.title ?? activity.embedding?.title ?? "your sources"} so search can find it. This runs on this Mac.`,
       priority: 90,
     };

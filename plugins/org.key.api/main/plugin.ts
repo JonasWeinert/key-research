@@ -51,7 +51,7 @@ const plugin: MainPlugin = {
     });
     const stopSessions = context.provide(API_SESSIONS_SEAM, sessions);
     runtime.settings.useSessions(sessions);
-    // Settings › Local API: the manifest's user-only actions, for the person's windows only.
+    // Settings › Local API & command line: the manifest's user-only actions, for the person's windows only.
     const stopSettings = context.actions(apiSettingsActions(runtime.settings));
     const stopChanges = context.onWorkspaceChange((workspaceId, name, seq) => runtime?.changed(workspaceId, name, seq));
     const stopStarts = context.onOfficeHostStart(() => runtime?.office.reset());

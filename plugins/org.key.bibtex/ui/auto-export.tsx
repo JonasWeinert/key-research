@@ -34,7 +34,7 @@ const ago = (at?: number | null) => {
   return new Date(at).toLocaleDateString();
 };
 
-/** Workspace Settings › Citations & export: the files kept exported, after the key pattern. */
+/** Settings › This workspace › Export: the files kept exported, after the key pattern. */
 export function AutoExportSettings({ workspaceId }: { workspaceId?: string }) {
   const exporter = useSeam<BibExportSeam>("org.key.citations.export");
   const [targets, setTargets] = useState<AutoExportTarget[]>([]);
@@ -123,7 +123,7 @@ export function useAutoExportStatus(workspaceId?: string): StatusItem | undefine
     id: "autoexport",
     label: failing.length === 1 ? `Export to ${name} failed` : `${failing.length} auto-exports failed`,
     tone: "error",
-    title: `${failing.map((t) => `${t.path}: ${t.lastError}`).join("\n")}\n\nOpen Workspace Settings › Citations & export`,
+    title: `${failing.map((t) => `${t.path}: ${t.lastError}`).join("\n")}\n\nOpen Settings › This workspace › Export`,
     priority: 60,
   };
 }

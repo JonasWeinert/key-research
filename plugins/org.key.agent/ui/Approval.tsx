@@ -351,7 +351,7 @@ export function AllowedButton({ agent }: { agent: AgentState }) {
               <ul className="is-plain">{neverKinds.map((k) => <li key={k}><span className="kx-agent-allowed-text"><span>{KIND_LABEL[k].title}</span></span></li>)}</ul>
             </section>
           )}
-          <p className="kx-agent-allowed-foot">Reading never asks. Change the defaults in Settings › Agent.</p>
+          <p className="kx-agent-allowed-foot">Reading never asks. Change the defaults in Settings › Agents.</p>
         </Popover>
       )}
     </>

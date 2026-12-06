@@ -1,5 +1,5 @@
 // The workspace's change history (history v2, key-store journal/history.rs) as the History
-// section of a source page, the History view and Workspace Settings › History read and change
+// section of a source page, the History view and Settings › This workspace › History read and change
 // it. Everything goes through the journal's actions: history.list (newest first, a page at a time
 // with the values each change wrote; `next` reads the page after), history.undoEntry (one change on
 // its own), history.revert (an undone change applied again) and history.rollback (every later

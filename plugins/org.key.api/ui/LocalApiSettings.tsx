@@ -1,4 +1,4 @@
-// Settings › Local API (org.key.api): the server switch, the clients (each a caller with grants,
+// Settings › Local API & command line (org.key.api): the server switch, the clients (each a caller with grants,
 // docs/architecture/plugins.md §8) and the sheet-free form that issues a client's token.
 import { useEffect, useState } from "react";
 import { Group, Row } from "../../../apps/key-office/apps/key/src/renderer/Settings";

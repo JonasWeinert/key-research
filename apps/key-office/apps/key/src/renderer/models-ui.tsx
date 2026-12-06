@@ -87,7 +87,7 @@ function ModelState({ model, busy, onDownload, onRemove }: { model: ModelInfo; b
   );
 }
 
-/** Settings › Search & indexing: every model, the automatic-download switch, disk use and
+/** Settings › Search & models: every model, the automatic-download switch, disk use and
  *  the air-gapped way in (a file downloaded by hand, checked against its hash). */
 export function ModelsGroup({
   workspaceId,
@@ -202,7 +202,7 @@ export function ModelsGroup({
   );
 }
 
-/** Settings › Search & indexing's models group: fresh on open and after each action; the library
+/** Settings › Search & models' models group: fresh on open and after each action; the library
  *  status the page polls keeps progress moving. */
 export function LocalModels({ workspaceId, statusModels, ...rest }: Omit<Parameters<typeof ModelsGroup>[0], "listing" | "onChanged"> & { statusModels?: ModelsListing }) {
   const [fetched, setFetched] = useState<ModelsListing>();

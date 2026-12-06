@@ -3,7 +3,7 @@
 // followed, grouped by kind, each with how it is doing in plain words (last checked, last new
 // item, what went wrong and how to fix it), how often it is checked, pause, "also add to a
 // collection" and remove; OPML in and out; how long items are kept. Shown as a sheet from the
-// Inbox and as Workspace Settings › Feeds & alerts.
+// Inbox and as Settings › This workspace › Feeds & alerts.
 import { FieldRow, SectionHeader } from "@key/design-system";
 import { useCallback, useEffect, useState } from "react";
 import { GlobalDrawer } from "../../../apps/key-office/apps/key/src/renderer/GlobalDrawer";

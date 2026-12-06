@@ -1,4 +1,4 @@
-// Services the user can give an API key to (Settings → Services & API keys).
+// Services the user can give an API key to (Settings → Accounts & API keys).
 //
 // To add one: an entry here (where to get a key, how to check it, what it is used for) and,
 // when it searches, a web provider whose `capabilities.service` names this id. The key is

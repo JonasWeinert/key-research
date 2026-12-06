@@ -98,28 +98,44 @@ function SettingsPlugin({ host }: Props) {
   sessionStorage.setItem("key.settings.plugins.selected", "org.key.cli");
   return <AppSettings host={host} initial="plugins" />;
 }
-/** Settings › Services & API keys, with the database connectors' group. */
+/** Settings › Accounts & API keys, with the database connectors' group. */
 function SettingsServices({ host }: Props) {
   return <AppSettings host={host} initial="services" />;
 }
-/** Key Settings › Citations: the style picker, installed styles and citation links (org.key.citations). */
+/** Settings › Citations: the style picker, installed styles and citation links (org.key.citations). */
 function SettingsCitations({ host }: Props) {
   return <AppSettings host={host} initial="citations" />;
 }
-/** Workspace Settings › Citations & export with Citations off: BibTeX files' automatic exports stay. */
+/** The workspace's Export with Citations off: BibTeX files' automatic exports stay. */
 function WorkspaceSettingsCiteOff({ host }: Props) {
   turnOff("org.key.citations");
-  return <WorkspaceSettingsZotero host={host} initial="citations" />;
+  return <WorkspaceSettingsZotero host={host} initial="export" />;
 }
-/** Key Settings › AI assistant with Anthropic chosen and a key set (org.key.ai's gate). */
+/** The workspace's Export: automatic bibliography files, Markdown and the device folder. */
+function WorkspaceSettingsExport({ host }: Props) {
+  return <WorkspaceSettingsZotero host={host} initial="export" />;
+}
+/** The workspace's Sources: lookups, Find PDF, where new sources go, tags and people. */
+function WorkspaceSettingsSources({ host }: Props) {
+  return <WorkspaceSettingsZotero host={host} initial="sources" />;
+}
+/** Settings › Reading: reading mode, the PDF reader's options and Read Aloud. */
+function SettingsReading({ host }: Props) {
+  return <AppSettings host={host} initial="reading" />;
+}
+/** Settings › Privacy: what leaves this Mac, lookups and Key's browser's data. */
+function SettingsPrivacy({ host }: Props) {
+  return <AppSettings host={host} initial="privacy" />;
+}
+/** Settings › Key’s AI with Anthropic chosen and a key set (org.key.ai's gate). */
 function SettingsAi({ host }: Props) {
   return <AppSettings host={host} initial="ai" />;
 }
-/** Key Settings › Web & browser: the catalogues, the web engines and the browser (org.key.web's gate). */
+/** Settings › Web & browser: the catalogues, the web engines and the browser (org.key.web's gate). */
 function SettingsWeb({ host }: Props) {
   return <AppSettings host={host} initial="web" />;
 }
-/** Key Settings › Search & indexing: the on-device models (org.key.ai's) and PDF analysis. */
+/** Settings › Search & indexing: the on-device models (org.key.ai's) and PDF analysis. */
 function SettingsSearch({ host }: Props) {
   return <AppSettings host={host} initial="search" />;
 }
@@ -129,8 +145,12 @@ function SettingsSearchAiOff({ host }: Props) {
   return <AppSettings host={host} initial="search" />;
 }
 /** Settings › Library access: an institution chosen, one browser connected, a proxy from Zotero. */
-function SettingsAccess({ host }: Props) {
-  return <AppSettings host={host} initial="access" extra={{ access: { institution: { entityId: "https://idp.lse.example/idp", name: "London School of Economics", domain: "lse.example" }, browserRoute: true, pace: { default: [2, 3], publishers: { elsevier: [5, 7] } } } }} />;
+function SettingsAccess({ host, initial = "access" }: Props & { initial?: SettingsSection }) {
+  return <AppSettings host={host} initial={initial} extra={{ access: { institution: { entityId: "https://idp.lse.example/idp", name: "London School of Economics", domain: "lse.example" }, browserRoute: true, pace: { default: [2, 3], publishers: { elsevier: [5, 7] } } } }} />;
+}
+/** Settings › Browser extension: the same browser, connected, and the floating button. */
+function SettingsExtension(props: Props) {
+  return <SettingsAccess {...props} initial="extension" />;
 }
 /** A browser tab whose page needs a sign-in: the bar offers the person's own browser. */
 function WebSigninCapture() {
@@ -141,8 +161,8 @@ function AppSheet({ host }: Props) {
   const library = useLibrary();
   return <>{library && <library.AddSheet invoke={host.invoke} workspaceId={specimenWorkspace} collectionId="reading" collectionName="Reading" onClose={noop} onAdded={noop} onChanged={noop} onBlank={noop} />}<GlobalDrawerHost /></>;
 }
-/** Workspace Settings › Zotero: Zotero, then the EndNote library and .bib files it follows. */
-/** Workspace Settings › Citations & export: the key pattern, then BibTeX files' automatic exports. */
+/** Settings › This workspace › Reference managers: Zotero, then the EndNote library and .bib files it follows. */
+/** Settings › This workspace › Export: the key pattern, then BibTeX files' automatic exports. */
 function WorkspaceSettingsCitations({ host }: Props) {
   return <WorkspaceSettingsZotero host={host} initial="citations" />;
 }
@@ -202,6 +222,11 @@ export const actionSpecimenBuilders = {
   "settings-plugin": SettingsPlugin,
   "settings-services": SettingsServices,
   "settings-access": SettingsAccess,
+  "settings-extension": SettingsExtension,
+  "settings-reading": SettingsReading,
+  "settings-privacy": SettingsPrivacy,
+  "workspace-settings-sources": WorkspaceSettingsSources,
+  "workspace-settings-export": WorkspaceSettingsExport,
   "web-signin-capture": WebSigninCapture,
   "app-sheet-endnote": AppSheet,
   "app-sheet-bib": AppSheet,

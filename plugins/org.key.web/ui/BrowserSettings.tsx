@@ -17,7 +17,7 @@ const BROWSERS: Array<[NonNullable<AppSettings["signInBrowser"]>, string]> = [
 ];
 
 /** Sign-ins: the browser a linked project's sign-in is copied from (main/browser/sign-in.ts). */
-function SignInSettings({ settings, onSettings }: { settings: AppSettings; onSettings(patch: Partial<AppSettings>): void }) {
+export function SignInSettings({ settings, onSettings }: { settings: AppSettings; onSettings(patch: Partial<AppSettings>): void }) {
   return (
     <Group title="Sign-in" help="settings.web.signin">
       <Row label="Linked projects sign in with" detail={hintText("settings.web.signin-browser")}>
@@ -40,7 +40,7 @@ function SignInSettings({ settings, onSettings }: { settings: AppSettings; onSet
 
 /** The in-app browser keeps one profile (logins, cookies, cache) for as long as it can; this
  * is the only way to wipe it. A second press confirms. */
-export default function BrowserSettings({ settings, onSettings }: { settings?: AppSettings; onSettings?(patch: Partial<AppSettings>): void }) {
+export default function BrowserSettings() {
   const [state, setState] = useState<"idle" | "confirm" | "clearing" | "done">("idle");
   const [error, setError] = useState("");
   useEffect(() => {
@@ -61,15 +61,12 @@ export default function BrowserSettings({ settings, onSettings }: { settings?: A
       });
   };
   return (
-    <>
-    <Group title="Browser" intro="settings.web.browser" footer={error || undefined}>
+    <Group title="Key’s browser" intro="settings.web.browser" footer={error || undefined}>
       <Row label="Browsing data" detail="Cookies, sign-ins, cached pages and downloaded PDFs. Clearing signs you out of every site in Key’s browser.">
         <button className="kx-settings-button" disabled={state === "clearing"} onClick={press}>
           {state === "confirm" ? "Clear everything" : state === "clearing" ? "Clearing…" : state === "done" ? "Cleared" : "Clear browsing data…"}
         </button>
       </Row>
     </Group>
-    {settings && onSettings && <SignInSettings settings={settings} onSettings={onSettings} />}
-    </>
   );
 }

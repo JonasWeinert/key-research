@@ -1483,7 +1483,7 @@ const SearchResults = memo(function SearchResults({
     <div className="kx-results" role="listbox" aria-label="Search results" aria-multiselectable tabIndex={0} data-busy={search.busy}>
       {search.error ? (
         <p className="kx-results-empty" role="alert">
-          Search did not finish: {search.error}. Try again in a moment; Settings › Search & indexing shows whether the index needs attention.
+          Search did not finish: {search.error}. Try again in a moment; Settings › This workspace › Indexing shows whether the index needs attention.
         </p>
       ) : result ? (
         // With nothing found, the single message below says so.

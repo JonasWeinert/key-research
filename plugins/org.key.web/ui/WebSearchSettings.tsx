@@ -1,7 +1,7 @@
 // Settings → Web & browser → Web search: the scholarly catalogues (asked side by side), on or
 // off; and the general web search engines (Tavily, Firecrawl …), each turned on by the user,
 // in an order they drag, with what happens when one fails or runs out of credits. Engines'
-// keys live under Services & API keys; queries go only to the engines turned on here.
+// keys live under Accounts & API keys; queries go only to the engines turned on here.
 import { webAction } from "./actions";
 import { Fragment, useCallback, useEffect, useState } from "react";
 import type { WebProviderInfo } from "./web-hits";
@@ -25,7 +25,7 @@ export default function WebSearchSettings({ invoke, workspaceId, settings, onSet
       .then(setProviders)
       .catch(() => setProviders([]));
   }, [workspaceId]);
-  // Read again once the hosts have new settings or keys (a key added under Services & API keys).
+  // Read again once the hosts have new settings or keys (a key added under Accounts & API keys).
   useEffect(() => {
     reload();
     return bridge().on("web-providers-changed", reload);

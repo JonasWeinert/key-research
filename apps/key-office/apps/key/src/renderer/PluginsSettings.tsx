@@ -1,4 +1,4 @@
-// Key Settings › Plugins (docs/architecture/plugins.md §10): every core and app plugin with its
+// Settings › Plugins (docs/architecture/plugins.md §10): every core and app plugin with its
 // layer, publisher, version, what it contributes and the permissions it asks for, a switch for
 // each app plugin, and a page per plugin. What a plugin contributes is read from the shell's
 // contribution points, so it is what the plugin really adds to this window. The switches go to
@@ -49,7 +49,7 @@ function contributions(id: string): { label: string; items: string[] }[] {
     { label: "Status bar", items: of(statusItems, (d) => d.id) },
     { label: "Inspector", items: of(inspectorSections, (d) => d.title) },
     { label: "Database columns", items: of(columnTypes, (d) => d.title) },
-    { label: "Settings", items: pages.map((c) => `${c.native.window === "workspace" ? "Workspace Settings" : "Key Settings"} › ${c.data.title}`) },
+    { label: "Settings", items: pages.map((c) => `Settings › ${c.native.window === "workspace" ? "This workspace › " : ""}${c.data.title}`) },
     { label: "Commands and menus", items: [...new Set(of(menus, (d) => d.title ?? d.action))] },
     { label: "Share", items: shareTargets ? of(shareTargets, (d) => d.title) : [] },
   ];

@@ -39,7 +39,7 @@ it.each(["workspace-general", "workspace-indexing", "fill-gallery", "fill-review
     : surface.startsWith("workspace-")
     ? <WorkspaceSettings section={surface === "workspace-indexing" ? "indexing" : "workspace"} onSection={noop} workspaceId={specimenWorkspace} onWorkspace={noop} invoke={host.invoke} workspaces={[controlWorkspace]} settings={specimenSettings} info={specimenInfo} onSettings={noop} onClose={noop} onWorkspacesChanged={noop} onRemoved={noop} />
     : <FillSheetOf invoke={host.invoke} workspaceId={specimenWorkspace} targets={[]} runId={surface === "fill-review" ? controlRun.id : undefined} onSaved={noop} onClose={noop} />));
-  const text = { "workspace-general": "Works added from a source", "workspace-indexing": "2 PDFs use an older analysis", "fill-gallery": "Start from a recipe", "fill-review": "Memory, sleep and learning", "record-page": "Revision 4", "shell-tabs": "Research questions" }[surface];
+  const text = { "workspace-general": "Remove from Key", "workspace-indexing": "2 PDFs use an older analysis", "fill-gallery": "Start from a recipe", "fill-review": "Memory, sleep and learning", "record-page": "Revision 4", "shell-tabs": "Research questions" }[surface];
   expect(container.textContent).toContain(text);
   // F10: every control the surface draws has a name a screen reader can say.
   expect(unnamedControls(container)).toEqual([]);

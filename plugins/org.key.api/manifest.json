@@ -57,7 +57,7 @@
       {
         "name": "api.status",
         "title": "Local API status",
-        "description": "Settings › Local API: whether the server listens, its port, the clients, their live use and the agent sessions.",
+        "description": "Settings › Local API & command line: whether the server listens, its port, the clients, their live use and the agent sessions.",
         "mutates": false,
         "target": "main",
         "params": {
@@ -79,7 +79,7 @@
       {
         "name": "api.configure",
         "title": "Configure the local API",
-        "description": "Settings › Local API: turn local connections on or off and choose the port.",
+        "description": "Settings › Local API & command line: turn local connections on or off and choose the port.",
         "mutates": true,
         "personOnly": true,
         "shellOnly": true,
@@ -111,7 +111,7 @@
       {
         "name": "api.clients.issue",
         "title": "Add an API client",
-        "description": "Settings › Local API: make a client with its grant and show its token once.",
+        "description": "Settings › Local API & command line: make a client with its grant and show its token once.",
         "mutates": true,
         "personOnly": true,
         "shellOnly": true,
@@ -143,7 +143,7 @@
       {
         "name": "api.clients.update",
         "title": "Change an API client's access",
-        "description": "Settings › Local API: change what a client may do; it applies from the client's next request.",
+        "description": "Settings › Local API & command line: change what a client may do; it applies from the client's next request.",
         "mutates": true,
         "personOnly": true,
         "shellOnly": true,
@@ -177,7 +177,7 @@
       {
         "name": "api.clients.revoke",
         "title": "Revoke an API client",
-        "description": "Settings › Local API: end a client's access; its streams close and later requests are refused.",
+        "description": "Settings › Local API & command line: end a client's access; its streams close and later requests are refused.",
         "mutates": true,
         "destructive": true,
         "personOnly": true,
@@ -208,7 +208,7 @@
       {
         "name": "api.clients.activity",
         "title": "API client activity",
-        "description": "Settings › Local API: a client's recent calls over REST, MCP and the CLI, from the audit log.",
+        "description": "Settings › Local API & command line: a client's recent calls over REST, MCP and the CLI, from the audit log.",
         "mutates": false,
         "personOnly": true,
         "shellOnly": true,
@@ -238,7 +238,7 @@
       {
         "name": "api.sessions.stop",
         "title": "Stop an agent session",
-        "description": "Settings › Local API: revoke an agent session's caller and stop its thread.",
+        "description": "Settings › Local API & command line: revoke an agent session's caller and stop its thread.",
         "mutates": true,
         "destructive": true,
         "personOnly": true,

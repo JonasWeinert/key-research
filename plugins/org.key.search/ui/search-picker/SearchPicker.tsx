@@ -275,7 +275,7 @@ function SearchPickerBody(props: SearchPickerProps & { webUi: WebSearchSeam | un
         label: "Online",
         icon: "globe",
         rows: hits.slice(0, citing ? 12 : 30).map((hit) => ({ type: "web", key: `web:${hit.key}`, hit })),
-        note: loading ? "Searching…" : web.none ? "No web catalogue is on (Settings › Search)" : !web.online ? "Offline" : !hits.length ? "Nothing found online" : undefined,
+        note: loading ? "Searching…" : web.none ? "No web catalogue is on (Settings › Web search)" : !web.online ? "Offline" : !hits.length ? "Nothing found online" : undefined,
       });
       return out;
     }
@@ -608,9 +608,9 @@ function SearchPickerBody(props: SearchPickerProps & { webUi: WebSearchSeam | un
   const emptyText = online
     ? webQuery.trim()
       ? web.none
-        ? "No web catalogue is on (Settings › Search)"
+        ? "No web catalogue is on (Settings › Web search)"
         : "Searching…"
-      : "Type to search OpenAlex, Semantic Scholar and the engines on in Settings › Search. Only the words and filters are sent."
+      : "Type to search OpenAlex, Semantic Scholar and the engines on in Settings › Web search. Only the words and filters are sent."
     : citing
       ? "Search your library by title, author, year, DOI, journal or tag. Add a page with “p. 12”."
       : empty

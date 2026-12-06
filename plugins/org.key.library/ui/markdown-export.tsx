@@ -109,7 +109,7 @@ async function chooseFolder(title: string, current?: string | null) {
   return shellUi.choosePath({ mode: "folder", title, defaultPath: current ?? undefined });
 }
 
-/** Workspace Settings › Markdown export. */
+/** Settings › This workspace › Export. */
 /** For one workspace (Workspace Settings keys it by workspace, so state starts fresh). */
 export function MarkdownExportSettings({ invoke, workspaceId }: { invoke: Invoke; workspaceId?: string }) {
   const [config, setConfig] = useState<MarkdownConfig>();
@@ -421,14 +421,14 @@ function HighlightExportSheet({ invoke, workspaceId, request, onClose }: { invok
       <div className="key-property-editor kx-md-export" role="dialog" aria-label="Export highlights" data-modal-view="highlights">
         <header>
           <h2>Export highlights</h2>
-          <p>The highlights and comments of {what} as Markdown, from the template in Workspace Settings › Markdown export.</p>
+          <p>The highlights and comments of {what} as Markdown, from the template in Settings › This workspace › Export.</p>
           <button className="kx-sheet-close" aria-label="Close" onClick={onClose}>
             <Icon name="close" size={10} />
           </button>
         </header>
         <div className="key-property-body">
           <div className="kx-md-export-choices">
-            <button type="button" disabled={busy || folder === undefined} onClick={() => (folder ? void act("folder") : (onClose(), openWorkspaceSettings("markdown", workspaceId)))}>
+            <button type="button" disabled={busy || folder === undefined} onClick={() => (folder ? void act("folder") : (onClose(), openWorkspaceSettings("export", workspaceId)))}>
               <Icon name="folder" size={16} />
               <span>
                 <strong>{folder ? "Update in the export folder" : "Set up an export folder…"}</strong>
@@ -502,7 +502,7 @@ export function useMarkdownExportStatus(invoke: Invoke, workspaceId?: string): S
   }, [invoke, workspaceId]);
   if (!status || status.mode === "off" || !status.folder) return undefined;
   const last = status.last;
-  const open = "\n\nOpen Workspace Settings › Markdown export";
+  const open = "\n\nOpen Settings › This workspace › Export";
   if (status.conflicts.length)
     return {
       id: "md-export",

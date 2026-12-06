@@ -5,9 +5,9 @@
 // switched on.
 import { createElement, useEffect } from "react";
 import { contributeHost } from "../../../apps/key-office/apps/key/src/renderer/contributions/hosts";
-import { contributeSettingsPage } from "../../../apps/key-office/apps/key/src/renderer/settings-catalog";
+import { contributeSettingsPage, contributeSettingsSection } from "../../../apps/key-office/apps/key/src/renderer/settings-catalog";
 import { endToast, stayingToast } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
-import { InstitutionalAccess } from "./InstitutionalAccess";
+import { BrowserExtension, InstitutionalAccess } from "./InstitutionalAccess";
 import { accessAction } from "./actions";
 
 const OWNER = "org.key.access";
@@ -16,9 +16,12 @@ contributeSettingsPage(
   OWNER,
   "app",
   2,
-  // Where the shell had it: after Web & browser, before Services & API keys.
-  { id: "access", label: "Library access", icon: "institution", after: "web", keywords: "institution university library access proxy ezproxy openathens full text browser extension chrome firefox edge connect find pdf publisher elsevier pause interval" },
-  ({ workspaceId, settings, onSettings }) => (workspaceId && settings && onSettings ? createElement(InstitutionalAccess, { workspaceId, settings, onSettings }) : null),
+  { id: "access", label: "Library access", icon: "institution", keywords: "institution university library access proxy ezproxy openathens full text find pdf publisher elsevier pause interval paywall" },
+  ({ workspaceId, settings, onSettings, onSection }) => (workspaceId && settings && onSettings ? createElement(InstitutionalAccess, { workspaceId, settings, onSettings, onSection }) : null),
+);
+// Settings › Browser extension (the shell's page): the browsers and the floating button.
+contributeSettingsSection(OWNER, "app", "extension", "browsers", 0, ({ workspaceId, settings, onSettings, onSection }) =>
+  workspaceId && settings && onSettings ? createElement(BrowserExtension, { workspaceId, settings, onSettings, onSection }) : null,
 );
 
 /** A PDF fetched through the person's browser waits for them there (a sign-in, a check, a click

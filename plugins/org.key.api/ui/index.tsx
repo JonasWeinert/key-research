@@ -1,5 +1,5 @@
-// org.key.api in the renderer: its page in Key Settings.
-import { contributeSettingsPage } from "../../../apps/key-office/apps/key/src/renderer/settings-catalog";
+// org.key.api in the renderer: its section of Settings › Local API & command line (the shell's page).
+import { contributeSettingsSection } from "../../../apps/key-office/apps/key/src/renderer/settings-catalog";
 import LocalApiSettings from "./LocalApiSettings";
 
-contributeSettingsPage("org.key.api", "app", 2, { id: "local-api", label: "Local API", icon: "key", keywords: "local api mcp agents clients tokens permissions port automation" }, ({ workspaces, workspaceId }) => <LocalApiSettings workspaces={workspaces} workspaceId={workspaceId} />);
+contributeSettingsSection("org.key.api", "app", "local-api", "api", 0, ({ workspaces, workspaceId }) => <LocalApiSettings workspaces={workspaces} workspaceId={workspaceId} />);

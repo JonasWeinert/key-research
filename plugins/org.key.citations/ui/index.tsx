@@ -1,5 +1,5 @@
-// org.key.citations in the renderer: Key Settings › Citations (the style picker and installed
-// styles), the workspace's citation style and citation keys on Workspace Settings › Citations &
+// org.key.citations in the renderer: Settings › Citations (the style picker and installed
+// styles), the workspace's citation style and citation keys on Settings › This workspace › Citations &
 // export, the bibliography import and export sheets, following a public citation link, and the
 // seams the rest of the app cites through (ui/api.ts): `.copy` (citations, references and quotes
 // in the window's style, public links, a cited work's card), `.export` (the sheets), `.works`,
@@ -32,16 +32,16 @@ contributeHost(OWNER, { id: "biblio-sheets", slot: "app.end", order: 10 }, { ren
 // A public citation link opened in Key: its source here, or the offer to add it.
 contributeHost(OWNER, { id: "citation-links", slot: "app.end", order: 11 }, { render: ({ invoke, workspaceId }) => (invoke ? <CitationLinkHost invoke={invoke} workspaceId={workspaceId} /> : null) });
 
-// Key Settings › Citations, in its place after Workspaces.
+// Settings › Citations (Key's default style and the installed styles).
 contributeSettingsPage(
   OWNER,
   "app",
   1,
-  { id: "citations", label: "Citations", icon: "cite", after: "workspaces", keywords: "default citation style csl apa chicago mla harvard ieee vancouver bibliography reference locale language install styles quick copy" },
+  { id: "citations", label: "Citations", icon: "cite", keywords: "default citation style csl apa chicago mla harvard ieee vancouver bibliography reference locale language install styles quick copy" },
   ({ invoke, workspaceId, settings, onSettings }) =>
     invoke && settings ? <CitationSettings invoke={invoke} workspaceId={workspaceId} style={settings.citationStyle || "apa"} locale={settings.citationLocale || "en-US"} onChange={(patch) => onSettings?.(patch)} /> : null,
 );
-// Workspace Settings › Citations & export (the library's page): the style, then the key pattern.
+// Settings › the workspace's Citations (the library's page): the style, then the key pattern.
 contributeSettingsSection(OWNER, "workspace", "citations", "style", 0, ({ invoke, workspaceId }) => (invoke && workspaceId ? <WorkspaceCitationStyle invoke={invoke} workspaceId={workspaceId} /> : null));
 contributeSettingsSection(OWNER, "workspace", "citations", "keys", 10, ({ invoke, workspaceId }) => (invoke ? <CitationKeySettings invoke={invoke} workspaceId={workspaceId} /> : null));
 

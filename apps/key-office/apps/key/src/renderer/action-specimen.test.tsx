@@ -30,7 +30,7 @@ beforeAll(async () => {
   // The PDF reader (org.key.pdf) is a PDF tab's own page; elsewhere it loads when first drawn.
   await import("../../../../../../plugins/org.key.pdf/ui/PdfReader");
   // As the specimen page does (shell-specimen.tsx): the plugins' contributions, the reference
-  // managers' sections of Workspace Settings › Zotero among them.
+  // managers' sections of Settings › This workspace › Reference managers among them.
   await import("./plugin-index");
   vi.stubGlobal("ResizeObserver", class {
     constructor(private callback: ResizeObserverCallback) {}

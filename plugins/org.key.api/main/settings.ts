@@ -31,7 +31,7 @@ export class ApiSettings implements LocalApiSettingsBridge {
   }
   async revoke(id: string) { if (typeof id !== "string" || !id || id.length > 128) throw Error("Name the API client to revoke"); await this.credentials.revoke(id); }
 }
-/** Settings › Local API as the package's user-only actions (manifest `userOnly`): the kernel lets
+/** Settings › Local API & command line as the package's user-only actions (manifest `userOnly`): the kernel lets
  *  only the person's windows run them and main takes them only from a workspace shell, so no API,
  *  MCP, CLI, agent or plugin caller can mint a token or change the listener. */
 export function apiSettingsActions(settings: LocalApiSettingsBridge): Record<string, (params: Record<string, unknown>) => Promise<unknown>> {

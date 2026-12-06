@@ -1,5 +1,5 @@
 // org.key.ai's explanations, contributed to the shell's help registry (help-content.ts) when the
-// package loads: Key Settings › AI assistant's hints and explanations. Typed for the shell through `ContributedHelp`, so a wrong id
+// package loads: Settings › Key’s AI's hints and explanations. Typed for the shell through `ContributedHelp`, so a wrong id
 // fails the typecheck.
 import { contributeHelp, helpEntries, type HelpEntry } from "../../../apps/key-office/apps/key/src/renderer/help-content";
 
@@ -9,7 +9,7 @@ export const AI_HELP = {
   // ── Settings: AI ─────────────────────────────────────────────────────────────────────
   "settings.ai.intro": hint("Three steps: choose a provider, connect it, pick a model. Key uses it only for tasks you start, such as Fill with AI."),
   "settings.ai.provider": explain(
-    "AI assistant",
+    "Key’s AI",
     [
       "Some tasks, like filling a property from each source’s abstract or drafting a formula from a sentence, can use a large language model. You choose which one: a local app such as Ollama or LM Studio that runs on this Mac, or a hosted service you have an account with.",
       "Nothing is sent until you start such a task, and then only the passages that task needs. A fill recipe shows exactly which parts of each source it sends before it runs.",
@@ -47,7 +47,7 @@ export const AI_HELP = {
     ],
   ),
   "settings.ai.privacy": explain(
-    "What the AI assistant sends",
+    "What Key’s AI sends",
     [
       "Only what a task you start needs. For a fill recipe that is, per source, the parts you chose: metadata, abstract, the beginning of the PDF’s text or named sections, your notes or highlights. For a drafted formula, your description and the names of your properties.",
       "Key never sends your whole library in the background, and never sends files.",

@@ -1,6 +1,7 @@
-// Settings › Library access: the person's institution (for the publishers' institutional
-// sign-in and the library's proxy), their browser with the Key extension (where Find PDF
-// fetches what a library pays for), and the pause between fetches per publisher.
+// Settings › Library access: whether it is ready, the person's institution (for the publishers'
+// institutional sign-in and the library's proxy) and the pause between fetches per publisher.
+// Settings › Browser extension (BrowserExtension below): their browser with the Key extension,
+// where Find PDF fetches what a library pays for.
 // Every step is one of the plugin's typed actions (actions.ts): the host's for institutions and
 // publishers (key-access, over key-scholar-access), main's for browsers and proxies
 // (main/plugin.ts, main/access-route.ts, browser-bridge).
@@ -64,36 +65,64 @@ function InstitutionMark({ logo }: { logo?: string }) {
   );
 }
 
-export function InstitutionalAccess({ workspaceId, settings, onSettings }: { workspaceId: string; settings: AppSettings; onSettings(patch: Partial<AppSettings>): void }) {
-  const access: AccessSetting = settings.access ?? DEFAULT_ACCESS;
-  const change = (patch: Partial<AccessSetting>) => onSettings({ access: { ...access, ...patch } });
+/** What both of the plugin's pages read: its status (asked again as browsers come and go), the
+ *  last error, and the steps that change it. */
+function useAccess(workspaceId: string) {
   const [status, setStatus] = useState<AccessStatus | null>(null);
   const [error, setError] = useState("");
+  const [pairing, setPairing] = useState("");
+  const loadStatus = () => accessAction("access.status.get", { workspaceId }).then(setStatus, () => undefined);
+  useEffect(() => {
+    const load = () => void loadStatus();
+    load();
+    const off = api().on("access-changed", load);
+    // A browser's extension checks in every twenty seconds or so: its state is asked again.
+    const timer = setInterval(load, 5000);
+    return () => (off(), clearInterval(timer));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [workspaceId]);
+  const act = (step: () => Promise<unknown>): Promise<void> =>
+    step()
+      .then(() => (setError(""), void loadStatus()))
+      .catch((e) => setError(message(e)));
+  const connect = (id: string) => {
+    if (!id) return;
+    setPairing(id);
+    void act(() => accessAction("browserBridge.pair", { browser: id })).finally(() => setTimeout(() => setPairing(""), 6000));
+  };
+  const paired = status?.browsers ?? [];
+  return { status, error, setError, pairing, act, connect, paired, anyConnected: paired.some((b) => b.connected) };
+}
+
+/** A link to another page of Settings, at the end of a row. */
+function PageLink({ label, onClick }: { label: string; onClick(): void }) {
+  return (
+    <button className="kx-settings-link" onClick={onClick}>
+      {label}
+      <Icon name="chevronRight" size={10} />
+    </button>
+  );
+}
+
+export function InstitutionalAccess({ workspaceId, settings, onSettings, onSection }: { workspaceId: string; settings: AppSettings; onSettings(patch: Partial<AppSettings>): void; onSection?(section: string): void }) {
+  const access: AccessSetting = settings.access ?? DEFAULT_ACCESS;
+  const change = (patch: Partial<AccessSetting>) => onSettings({ access: { ...access, ...patch } });
+  const { status, error, setError, act, paired, anyConnected } = useAccess(workspaceId);
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<AccessInstitution[] | null>(null);
   const [searching, setSearching] = useState(false);
   const [choosing, setChoosing] = useState(false);
   const [platforms, setPlatforms] = useState<{ id: string; name: string }[]>([]);
-  const [pairing, setPairing] = useState("");
-  const [pick, setPick] = useState("");
   // The person's own library proxies, found in Zotero and its browser connector.
   const [proxies, setProxies] = useState<LibraryProxy[] | null>(null);
   const [checking, setChecking] = useState(false);
   const latest = useRef(0);
-  const loadStatus = () => accessAction("access.status.get", { workspaceId }).then(setStatus, () => undefined);
 
   useEffect(() => {
-    const load = () => void loadStatus();
-    load();
     void accessAction("access.platform.list", { workspaceId }).then((p) => setPlatforms(p?.platforms ?? []), () => undefined);
     const loadProxies = () => void accessAction("access.proxy.list", { workspaceId }).then((d) => setProxies(d?.proxies ?? []), () => undefined);
     loadProxies();
-    const offProxies = api().on("proxies-changed", loadProxies);
-    const off = api().on("access-changed", load);
-    // A browser's extension checks in every twenty seconds or so: its state is asked again.
-    const timer = setInterval(load, 5000);
-    return () => (off(), offProxies(), clearInterval(timer));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    return api().on("proxies-changed", loadProxies);
   }, [workspaceId]);
   // The institution lookup, as the person types.
   useEffect(() => {
@@ -114,30 +143,52 @@ export function InstitutionalAccess({ workspaceId, settings, onSettings }: { wor
     return () => clearTimeout(timer);
   }, [query]);
 
-  const act = (step: () => Promise<unknown>): Promise<void> =>
-    step()
-      .then(() => (setError(""), void loadStatus()))
-      .catch((e) => setError(message(e)));
-  const connect = (id: string) => {
-    if (!id) return;
-    setPairing(id);
-    void act(() => accessAction("browserBridge.pair", { browser: id })).finally(() => setTimeout(() => setPairing(""), 6000));
-  };
-
-  const paired = status?.browsers ?? [];
-  const others = (status?.installed ?? []).filter((i) => !paired.some((b) => b.id === i.id));
-  const chosen = others.find((b) => b.id === pick) ?? others[0];
-  const anyConnected = paired.some((b) => b.connected);
   const overrides = Object.entries(access.pace.publishers);
   const nameOf = (id: string) => platforms.find((p) => p.id === id)?.name ?? id;
   const addable = platforms.filter((p) => !(p.id in access.pace.publishers));
   const searchOpen = choosing || !access.institution;
+  const connected = paired.filter((b) => b.connected);
+  const ready = !!access.institution && anyConnected;
+  const toExtension = onSection ? <PageLink label="Browser extension" onClick={() => onSection("extension")} /> : null;
 
   return (
     <>
-      <p className="kx-settings-footnote kx-access-lede">
-        Accessing full texts through your institution requires the Key browser extension. Find PDF then fetches an article in your own browser, where you are signed in to your library.
-      </p>
+      <Group title="Status" footer={error || undefined}>
+        <Row
+          label="Library access"
+          detail={
+            ready
+              ? `Key can get articles through ${access.institution!.name}.`
+              : !access.institution
+                ? "Choose your institution below."
+                : status?.bridge === false
+                  ? "The browser bridge is turned off in Settings › Plugins."
+                  : "Connect your browser with Key’s extension. Find PDF then fetches an article in your own browser, where you are signed in to your library."
+          }
+        >
+          <span className="kx-settings-badge" data-tone={ready ? "ok" : undefined}>
+            {ready ? "Ready" : "Not ready"}
+          </span>
+        </Row>
+        <Row label="Institution" detail={access.institution?.name ?? "Not chosen."}>
+          <span className="kx-settings-badge" data-tone={access.institution ? "ok" : undefined}>
+            {access.institution ? "Chosen" : "Missing"}
+          </span>
+        </Row>
+        <Row label="Library proxy" detail={proxies === null ? "Looking…" : proxies.length ? "Found in Zotero." : "None found in Zotero. Key then uses the publisher's institutional sign-in."}>
+          {proxies !== null && (
+            <span className="kx-settings-badge" data-tone={proxies.length ? "ok" : undefined}>
+              {proxies.length ? "Found" : "None"}
+            </span>
+          )}
+        </Row>
+        <Row label="Browser extension" detail={connected.length ? `Connected in ${connected.map((b) => b.name).join(", ")}.` : paired.length ? "Not running, or its extension is off." : "No browser is connected."}>
+          <span className="kx-settings-badge" data-tone={connected.length ? "ok" : undefined}>
+            {connected.length ? "Connected" : "Not connected"}
+          </span>
+          {toExtension}
+        </Row>
+      </Group>
 
       <Group title="Your institution" help="access.what" footer="Key uses it to send articles through your library’s proxy or the publisher’s institutional sign-in. What opens still depends on what your library subscribes to.">
         {access.institution && !choosing ? (
@@ -206,13 +257,69 @@ export function InstitutionalAccess({ workspaceId, settings, onSettings }: { wor
         </Row>
       </Group>
 
+      <Group title="Pause between articles" footer="Fetching many articles from one publisher in quick succession can get your library’s access suspended for everyone. Key waits a random time within these limits between two articles from the same publisher, and leaves a publisher alone for a while after it refuses a request.">
+        <Row label="Every publisher" detail={`Unless set below. ${seconds(DEFAULT_ACCESS.pace.default)} unless you change it.`}>
+          <PaceFields label="Every publisher" value={access.pace.default} onChange={(next) => change({ pace: { ...access.pace, default: next } })} />
+        </Row>
+        {overrides.map(([id, range]) => (
+          <Row key={id} label={nameOf(id)}>
+            <PaceFields label={nameOf(id)} value={range} onChange={(next) => change({ pace: { ...access.pace, publishers: { ...access.pace.publishers, [id]: next } } })} />
+            <button
+              className="kx-settings-button"
+              aria-label={`Use the general pause for ${nameOf(id)}`}
+              onClick={() => change({ pace: { ...access.pace, publishers: Object.fromEntries(overrides.filter(([other]) => other !== id)) } })}
+            >
+              Remove
+            </button>
+          </Row>
+        ))}
+        {!!addable.length && (
+          <Row label="Another publisher">
+            <select
+              className="kx-settings-select"
+              aria-label="Set a pause for another publisher"
+              value=""
+              onChange={(e) => e.target.value && change({ pace: { ...access.pace, publishers: { ...access.pace.publishers, [e.target.value]: access.pace.default } } })}
+            >
+              <option value="">Choose…</option>
+              {addable.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </Row>
+        )}
+        {anyConnected && (
+          <Row label="Publishers left alone for now" detail="After a refusal, or a sign-in nobody answered.">
+            <button className="kx-settings-button" onClick={() => void act(() => accessAction("access.publisher.retry", { workspaceId }))}>
+              Ask again now
+            </button>
+          </Row>
+        )}
+      </Group>
+    </>
+  );
+}
+
+/** Settings › Browser extension: the person's browsers with Key’s extension (where Find PDF
+ *  fetches what a library pays for), whether a browser downloads PDFs, and the floating button. */
+export function BrowserExtension({ workspaceId, settings, onSettings, onSection }: { workspaceId: string; settings: AppSettings; onSettings(patch: Partial<AppSettings>): void; onSection?(section: string): void }) {
+  const access: AccessSetting = settings.access ?? DEFAULT_ACCESS;
+  const change = (patch: Partial<AccessSetting>) => onSettings({ access: { ...access, ...patch } });
+  const { status, error, pairing, act, connect, paired, anyConnected } = useAccess(workspaceId);
+  const [pick, setPick] = useState("");
+  const others = (status?.installed ?? []).filter((i) => !paired.some((b) => b.id === i.id));
+  const chosen = others.find((b) => b.id === pick) ?? others[0];
+  return (
+    <>
       {status?.bridge === false ? (
-        <Group title="Key browser extension" footer="Some publishers, Elsevier among them, refuse Key’s own browser. Without the extension, a publisher’s page opens in Key, where only what is freely available or open on your network can be had.">
+        <Group title="Browsers" footer="Some publishers, Elsevier among them, refuse Key’s own browser. Without the extension, a publisher’s page opens in Key, where only what is freely available or open on your network can be had.">
           <Row label="The browser bridge is turned off" detail="Turn it on in Settings › Plugins to connect your browser." />
         </Group>
       ) : (
       <Group
-        title="Key browser extension"
+        title="Browsers"
         footer={
           error ||
           (status && !status.listening
@@ -283,47 +390,13 @@ export function InstitutionalAccess({ workspaceId, settings, onSettings }: { wor
       )}
       {status?.bridge !== false && <FloatingButton />}
 
-      <Group title="Pause between articles" footer="Fetching many articles from one publisher in quick succession can get your library’s access suspended for everyone. Key waits a random time within these limits between two articles from the same publisher, and leaves a publisher alone for a while after it refuses a request.">
-        <Row label="Every publisher" detail={`Unless set below. ${seconds(DEFAULT_ACCESS.pace.default)} unless you change it.`}>
-          <PaceFields label="Every publisher" value={access.pace.default} onChange={(next) => change({ pace: { ...access.pace, default: next } })} />
-        </Row>
-        {overrides.map(([id, range]) => (
-          <Row key={id} label={nameOf(id)}>
-            <PaceFields label={nameOf(id)} value={range} onChange={(next) => change({ pace: { ...access.pace, publishers: { ...access.pace.publishers, [id]: next } } })} />
-            <button
-              className="kx-settings-button"
-              aria-label={`Use the general pause for ${nameOf(id)}`}
-              onClick={() => change({ pace: { ...access.pace, publishers: Object.fromEntries(overrides.filter(([other]) => other !== id)) } })}
-            >
-              Remove
-            </button>
+      {onSection && (
+        <Group>
+          <Row label="Library access" detail="The extension downloads articles through your institution.">
+            <PageLink label="Library access" onClick={() => onSection("access")} />
           </Row>
-        ))}
-        {!!addable.length && (
-          <Row label="Another publisher">
-            <select
-              className="kx-settings-select"
-              aria-label="Set a pause for another publisher"
-              value=""
-              onChange={(e) => e.target.value && change({ pace: { ...access.pace, publishers: { ...access.pace.publishers, [e.target.value]: access.pace.default } } })}
-            >
-              <option value="">Choose…</option>
-              {addable.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-          </Row>
-        )}
-        {anyConnected && (
-          <Row label="Publishers left alone for now" detail="After a refusal, or a sign-in nobody answered.">
-            <button className="kx-settings-button" onClick={() => void act(() => accessAction("access.publisher.retry", { workspaceId }))}>
-              Ask again now
-            </button>
-          </Row>
-        )}
-      </Group>
+        </Group>
+      )}
     </>
   );
 }

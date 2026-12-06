@@ -1,4 +1,4 @@
-// org.key.bibtex in Workspace Settings › Zotero: linked .bib files (JabRef, BibDesk), each with a
+// org.key.bibtex in Settings › This workspace › Reference managers: linked .bib files (JabRef, BibDesk), each with a
 // quiet status and ways to update now, pause and unlink. Linking one happens in the Add sheet's
 // .bib panel. A host without these commands shows nothing.
 import { useEffect, useState } from "react";

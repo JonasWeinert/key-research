@@ -899,7 +899,7 @@ export default function InboxPage({ invoke, workspaceId, viewId, active }: { inv
                   </OverflowItem>
                 )}
                 <OverflowItem id="settings" priority={5} collapse="icon" label="Inbox settings…" icon={<Icon name="gear" size={13} />}>
-                  <button className="kx-page-action" onClick={() => openWorkspaceSettings("feeds", workspaceId)} title="How long Inbox items are kept, and Feeds & alerts in Workspace Settings">
+                  <button className="kx-page-action" onClick={() => openWorkspaceSettings("feeds", workspaceId)} title="How long Inbox items are kept, and this workspace’s Feeds & alerts settings">
                     <Icon name="gear" size={12} /> <span data-ovf-label>Inbox settings…</span>
                   </button>
                 </OverflowItem>

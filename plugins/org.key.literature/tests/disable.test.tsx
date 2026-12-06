@@ -2,8 +2,8 @@
 // Turning org.key.literature off and on (docs/architecture/plugin-packages.md, "Disabling"), in
 // the renderer: every database search surface goes at once (the Database search tab and its
 // palette row, the "Databases" pill and the search picker's button, the connectors' group in
-// Settings › Services, the query builder a review's searches use), what is left keeps working
-// (Settings › Services still lists the service keys; a review keeps its searches and says that
+// Settings › Accounts & API keys, the query builder a review's searches use), what is left keeps working
+// (Settings › Accounts & API keys still lists the service keys; a review keeps its searches and says that
 // database search is off), and turning it on brings all of it back without a reload. The
 // kernel's and the host's halves are tested in crates/key-connectors/tests/lifecycle.rs.
 import React, { act } from "react";
@@ -76,7 +76,7 @@ it("hides every database search surface while it is off and brings them back", a
   expect(surfaces()).toEqual(ON);
 });
 
-it("leaves Settings › Services working without the connectors' group, and asks nothing of it", async () => {
+it("leaves Settings › Accounts & API keys working without the connectors' group, and asks nothing of it", async () => {
   const { default: Settings } = await import("../../../apps/key-office/apps/key/src/renderer/Settings");
   const settings = () =>
     draw(

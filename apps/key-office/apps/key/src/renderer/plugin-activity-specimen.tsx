@@ -42,7 +42,7 @@ const api: SchedulerBridge = { activity: async () => structuredClone(activity), 
 Object.assign(window, { key: { automation: true, scheduler: api, on: () => noop, actionWindowId: () => 1, action: async (name: string) => (name === "ui.overlay.open" ? { frames: [] } : {}) } });
 localStorage.setItem("key.tips", JSON.stringify({ off: true, seen: [] }));
 createRoot(document.getElementById("root")!).render(<main className="key-shell key-ui-root">
-  <SettingsFrame label="Key Settings" title={<strong>Key Settings</strong>} scope="Applies to Key on this Mac" groups={[[{ id: "local-api", label: "Local API", icon: "key", keywords: "" }, { id: "command-line", label: "Command Line", icon: "chip", keywords: "" }, { id: "plugin-activity", label: "Plugin activity", icon: "activity", keywords: "" }]]} section="plugin-activity" onSection={noop} elsewhere={{ label: "Workspace Settings", sections: [], open: noop }} onClose={noop}>
+  <SettingsFrame place={{ window: "app", section: "plugins" }} onPlace={noop} workspaces={[]} onClose={noop}>
     <PluginActivity api={api} interval={60_000} />
   </SettingsFrame><GlobalDrawerHost />
 </main>);

@@ -7,7 +7,7 @@
     "id": "org.key",
     "name": "Key"
   },
-  "description": "The key command-line tool over the local API (a client:<id> caller with grants), and Settings › Command Line, which installs it.",
+  "description": "The key command-line tool over the local API (a client:<id> caller with grants), and Settings › Local API & command line, which installs it.",
   "license": "LicenseRef-Key",
   "layer": "app",
   "keyApi": "^0.1",
@@ -40,7 +40,7 @@
       {
         "name": "cli.install.status",
         "title": "Command-line tool status",
-        "description": "Settings › Command Line: the bundled key tool, where it can be linked, and whether those folders are on the PATH.",
+        "description": "Settings › Local API & command line: the bundled key tool, where it can be linked, and whether those folders are on the PATH.",
         "mutates": false,
         "target": "main",
         "params": {
@@ -62,7 +62,7 @@
       {
         "name": "cli.install.add",
         "title": "Install the command-line tool",
-        "description": "Settings › Command Line: link the bundled key tool into a folder.",
+        "description": "Settings › Local API & command line: link the bundled key tool into a folder.",
         "mutates": true,
         "personOnly": true,
         "shellOnly": true,
@@ -90,7 +90,7 @@
       {
         "name": "cli.install.remove",
         "title": "Uninstall the command-line tool",
-        "description": "Settings › Command Line: remove Key's key link from a folder.",
+        "description": "Settings › Local API & command line: remove Key's key link from a folder.",
         "mutates": true,
         "destructive": true,
         "personOnly": true,

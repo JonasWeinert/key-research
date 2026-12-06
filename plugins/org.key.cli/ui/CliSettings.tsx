@@ -1,4 +1,4 @@
-// Settings › Command Line (org.key.cli): installs the `key` tool Key ships into a folder on
+// Settings › Local API & command line (org.key.cli): installs the `key` tool Key ships into a folder on
 // the shell's PATH, with the Terminal commands for what Key can't do itself.
 import { useEffect, useState } from "react";
 import { Group, Row } from "../../../apps/key-office/apps/key/src/renderer/Settings";

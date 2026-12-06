@@ -1,4 +1,4 @@
-// Settings › AI & agents, the agent's section (org.key.agent): the default agent and model, the
+// Settings › Agents, the agent's section (org.key.agent): the default agent and model, the
 // ACP command, where the agent opens and its shortcut, what it sees and never sees, the
 // permissions new threads start with, standing instructions and the working folder of each
 // workspace, and how threads are kept. Key's own AI follows it (org.key.ai's section).
@@ -209,7 +209,7 @@ export function AgentSettings({ api, workspaceId, workspaces, onSection }: {
         )}
       </Group>
 
-      <Group title="Key’s tools" footer="Each thread gets its own connection to Key, limited to its workspace and its folder and closed when the thread stops. Running threads are listed in Settings › Local API.">
+      <Group title="Key’s tools" footer="Each thread gets its own connection to Key, limited to its workspace and its folder and closed when the thread stops. Running threads are listed in Settings › Local API & command line.">
         <Row label="What the agent can use" detail="The actions that fit the view you are in: library tools in the library, document tools in a document." />
         <Row label="Changes" detail="Every change to your library or documents asks on the thread first. Moving to another view withdraws a question you have not answered." />
         <Row label="Files" detail="Only in the thread’s folder: documents and files elsewhere are refused." />

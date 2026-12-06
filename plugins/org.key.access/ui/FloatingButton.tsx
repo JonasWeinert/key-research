@@ -101,7 +101,7 @@ export function FloatingButton() {
         </div>
       </Row>
       <SiteList id="allow" label="Always show on" detail="Sites such as nature.com, *.ac.uk or example.org/journals." sites={pill.allow} onChange={(allow, added) => save({ ...pill, allow }, added)} />
-      <SiteList id="block" label="Never show on" detail="Wins over everything above. “Hide on this site” adds here." sites={pill.block} onChange={(block, added) => save({ ...pill, block }, added)} />
+      <SiteList id="block" label="Never show on" detail="The button never shows on these sites, whatever is set above. “Hide on this site” adds a site here." sites={pill.block} onChange={(block, added) => save({ ...pill, block }, added)} />
     </Group>
   );
 }

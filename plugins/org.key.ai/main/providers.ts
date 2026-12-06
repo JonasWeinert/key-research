@@ -1,4 +1,4 @@
-// The AI providers Key can use (Key Settings › AI assistant): how each is reached, where a
+// The AI providers Key can use (Settings › Key’s AI): how each is reached, where a
 // key comes from, and a few suggested models with a plain word on cost and speed. Any other
 // model id the provider offers can be typed or picked from its live list. Prices are rough
 // list prices in US dollars per million tokens, for the up-front estimate only.

@@ -21,7 +21,7 @@ export interface LiteratureEntry {
   PickerDatabasesButton: ComponentType<{ workspaceId: string; text: string; onOpen: () => void }>;
 }
 
-/** `org.key.literature.settings`: the database connectors' group in Settings › Services. */
+/** `org.key.literature.settings`: the database connectors' group in Settings › Accounts & API keys. */
 export interface LiteratureSettings {
   ConnectorsGroup: ComponentType<{ workspaceId?: string }>;
 }

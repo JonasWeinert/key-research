@@ -87,13 +87,13 @@ export class ApiSessionHost implements ApiSessions {
     }
   }
 
-  /** The open sessions, for Settings › Local API: the kernel's list of agent callers. */
+  /** The open sessions, for Settings › Local API & command line: the kernel's list of agent callers. */
   async list(): Promise<ApiSessionInfo[]> {
     const agents = await (this.deps.kernel ?? processKernel)().agentSessions();
     return agents.map((a) => ({ id: a.sessionId, name: a.name, workspaceId: a.workspaceId, startedAt: a.openedAt, fileRoots: a.folder ? [a.folder] : [] }));
   }
 
-  /** Settings › Local API › Stop: the caller is revoked at once, then its process is stopped. */
+  /** Settings › Local API & command line › Stop: the caller is revoked at once, then its process is stopped. */
   async stopSession(id: string): Promise<void> {
     const entry = this.sessions.get(id);
     if (!entry) throw new Error("That session has already ended");

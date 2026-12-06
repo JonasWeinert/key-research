@@ -28,7 +28,7 @@ const plugin: MainPlugin = {
   async activate(context: MainPluginContext) {
     const repo = resolve(app.getAppPath(), "../../../..");
     let parts: { core: AgentHost; runtime: AgentRuntime; service: AgentService } | undefined;
-    // Settings › AI & agents › Never share: main reads it for every Key tool call.
+    // Settings › Agents › Never share: main reads it for every Key tool call.
     const neverShare = NeverShareStore.at(context.directory);
     const agent = () => {
       if (parts) return parts.service;

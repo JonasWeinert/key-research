@@ -63,7 +63,7 @@
       {
         "name": "ai.providers",
         "title": "List AI providers",
-        "description": "Key Settings › AI assistant: every provider, the chosen one, its address and model, and whether a key is saved (its last four characters only).",
+        "description": "Settings › Key’s AI: every provider, the chosen one, its address and model, and whether a key is saved (its last four characters only).",
         "mutates": false,
         "target": "main",
         "params": {

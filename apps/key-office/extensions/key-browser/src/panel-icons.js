@@ -75,6 +75,16 @@
     if (shape.caret) add(shape.caret, `stroke:${K.panelIconCaret}`);
     return svg;
   };
+  /** Key's logo, the Caret K (assets/logo): the chevron in the text colour, the caret in the accent. */
+  K.keyMark = function (doc, size = 18) {
+    const ns = 'http://www.w3.org/2000/svg', svg = doc.createElementNS(ns, 'svg');
+    for (const [k, v] of Object.entries({ viewBox: '0 0 120 120', width: size, height: size, 'aria-hidden': 'true', class: 'key-mark' })) svg.setAttribute(k, String(v));
+    const caret = doc.createElementNS(ns, 'rect'), chevron = doc.createElementNS(ns, 'path');
+    for (const [k, v] of Object.entries({ x: 30, y: 22, width: 11, height: 76, rx: 5.5, style: 'fill:var(--kx-accent, currentColor)' })) caret.setAttribute(k, String(v));
+    for (const [k, v] of Object.entries({ d: 'M84 28 52 60 84 92', fill: 'none', stroke: 'currentColor', 'stroke-width': 12, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })) chevron.setAttribute(k, String(v));
+    svg.append(caret, chevron);
+    return svg;
+  };
   K.panelIconNames = Object.keys(shapes);
   if (typeof module !== 'undefined') module.exports = K;
 })(globalThis);

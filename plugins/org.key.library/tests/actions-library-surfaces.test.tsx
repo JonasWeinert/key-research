@@ -14,7 +14,7 @@ import WorkspaceSwitcher from "../../../apps/key-office/apps/key/src/renderer/Wo
 import EntityPage from "../ui/EntityPage";
 import MergeReview from "../ui/MergeReview";
 import HighlightsPage from "../ui/HighlightsPage";
-import Settings from "../../../apps/key-office/apps/key/src/renderer/Settings";
+import SettingsView from "../../../apps/key-office/apps/key/src/renderer/SettingsView";
 import { describeItem, forgetItems, setShellContext } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
 import { itemMenuEntries, type MenuEntry } from "../../../apps/key-office/apps/key/src/renderer/item-ui";
 import { specimenInfo, specimenSettings, specimenSources } from "../../../apps/key-office/apps/key/src/renderer/action-specimen-model";
@@ -115,7 +115,10 @@ it("all highlights come from annotation.query, paged until the last, with no per
 it("Settings counts every workspace's sources by its own id", async () => {
   const fixture = host({ store_status: { counts: { all: 41 } } });
   const workspaces = [{ id: "w1", name: "One", root: "/one" }, { id: "w2", name: "Two", root: "/two" }] as never;
-  await act(async () => root.render(<Settings section="workspaces" onSection={() => {}} invoke={fixture.invoke} workspaceId="w1" workspaces={workspaces} settings={specimenSettings} info={specimenInfo} onSettings={() => {}} onClose={() => {}} onShowWelcome={() => {}} onOpenLibrary={() => {}} onWorkspacesChanged={() => {}} />));
+  // The page is one of the workspace's own, so its settings are read with it (not a library action).
+  const library = fixture.action.getMockImplementation()!;
+  fixture.action.mockImplementation(((name: string, params: Record<string, unknown>) => (name.startsWith("workspace.") ? Promise.resolve(null) : library(name, params))) as never);
+  await act(async () => root.render(<SettingsView target={{ window: "workspace", section: "workspaces" }} onTarget={() => {}} invoke={fixture.invoke} workspaceId="w1" workspaces={workspaces} settings={specimenSettings} info={specimenInfo} onSettings={() => {}} onClose={() => {}} onShowWelcome={() => {}} onOpenLibrary={() => {}} onWorkspacesChanged={() => {}} onRemoved={() => {}} />));
   await flush();
   expect(fixture.of("store_status")).toEqual([{ command: "store_status", args: {}, workspace: "w1" }, { command: "store_status", args: {}, workspace: "w2" }]);
   expect(container.textContent).toContain("41");

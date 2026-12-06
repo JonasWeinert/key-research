@@ -1,4 +1,4 @@
-// Workspace Settings › Citations & export: the workspace's citation style, Key Settings' default
+// Settings › This workspace › Export: the workspace's citation style, Key Settings' default
 // or one of its own (the first section of the library's page; keys and BibTeX files' automatic
 // exports follow).
 import { useEffect, useState } from "react";
@@ -24,7 +24,7 @@ export function WorkspaceCitationStyle({ invoke, workspaceId }: { invoke: Invoke
   if (!state) return null;
   if (!own)
     return (
-      <Group title="Citation style" footer="Citations, bibliographies and quotes in this workspace use Key Settings’ style unless it has its own.">
+      <Group title="Citation style" footer="Citations, bibliographies and quotes in this workspace use Key’s default style unless it has its own.">
         <Row label="Style">
           <Overridable own={false} fallback={title ?? "…"} onOwn={() => void ws.patch({ citationStyle: state.app.citationStyle, citationLocale: state.app.citationLocale })} onReset={() => {}}>
             {null}
@@ -32,7 +32,7 @@ export function WorkspaceCitationStyle({ invoke, workspaceId }: { invoke: Invoke
         </Row>
         <Row label="Default style for every workspace">
           <button className="kx-settings-link" onClick={() => openKeySettings("citations")}>
-            Key Settings › Citations
+            Settings › Citations
           </button>
         </Row>
       </Group>
@@ -46,13 +46,13 @@ export function WorkspaceCitationStyle({ invoke, workspaceId }: { invoke: Invoke
         locale={state.effective.citationLocale}
         installed={false}
         title="Citation style for this workspace"
-        footer="Citations, bibliographies and quotes in this workspace use this style instead of Key Settings’ default."
+        footer="Citations, bibliographies and quotes in this workspace use this style instead of Key’s default."
         onChange={(patch) => void ws.patch(patch)}
       />
       <Group>
-        <Row label="Use Key Settings’ default instead">
+        <Row label="Use Key’s default instead">
           <button className="kx-settings-button" onClick={() => void ws.patch({ citationStyle: null, citationLocale: null })}>
-            Use app default
+            Use Key’s default
           </button>
         </Row>
       </Group>

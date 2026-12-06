@@ -20,7 +20,7 @@ export const FILL_HELP = {
       "Choose what the model reads for each source: its metadata, the abstract, the beginning of the PDF’s text, named sections such as Methods (found when the PDF was indexed), your notes or your highlights.",
       "Less text is faster and cheaper; sections are the best way to point the model at the right part of a paper.",
     ],
-    { privacy: "Only the parts you tick are sent, to the provider in Key Settings › AI assistant. With a local model nothing leaves this Mac." },
+    { privacy: "Only the parts you tick are sent, to the provider in Settings › Key’s AI. With a local model nothing leaves this Mac." },
   ),
   "fill.shape": explain(
     "The shape of the answer",

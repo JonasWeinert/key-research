@@ -41,7 +41,7 @@ export function keySearch(workspaceId: string): MentionSearch {
   };
 }
 
-/** The agent's API with Settings › AI & agents applied to new threads: the workspace's working
+/** The agent's API with Settings › Agents applied to new threads: the workspace's working
  *  folder and the standing instructions (Key's, then the workspace's). */
 export function withSettings(api: AgentApi): AgentApi {
   return {
@@ -102,7 +102,7 @@ function useWithheld(workspaceId: string, ids: string[]): Set<string> | null {
 }
 
 /** What the agent sees as chips: the view and the selection, each of which the user can withhold;
- *  Settings › AI & agents decides what is shared by default and what is never shared. */
+ *  Settings › Agents decides what is shared by default and what is never shared. */
 export function useContextChips(context: AgentViewContext) {
   usePrefs();
   const defaults = sees();
@@ -132,7 +132,7 @@ export function useContextChips(context: AgentViewContext) {
   }
   const held = withheld?.size ?? 0;
   if (held && noticeHidden !== selectionKey) {
-    chips.push({ id: "withheld", icon: "lock", label: held === 1 ? "1 item not shared" : `${held} items not shared`, title: "A tag or collection on Settings › AI & agents’ never-share list keeps these from the agent", onRemove: () => setNoticeHidden(selectionKey), removeLabel: "Hide this note" });
+    chips.push({ id: "withheld", icon: "lock", label: held === 1 ? "1 item not shared" : `${held} items not shared`, title: "A tag or collection on the never-share list in Settings › Agents keeps these from the agent", onRemove: () => setNoticeHidden(selectionKey), removeLabel: "Hide this note" });
   }
   return { shared, chips };
 }

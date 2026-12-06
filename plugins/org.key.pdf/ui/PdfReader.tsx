@@ -273,7 +273,7 @@ export default function PdfReader() {
         call<{ items: { collections?: string[] }[] }>("store_sources", { ids: [initial.source.hash], limit: 1, scope: "all" }).then(
           (found) => found.items[0]?.collections ?? [],
         ),
-      // Asks which collections, beside this PDF's by default (Workspace Settings › General).
+      // Asks which collections, beside this PDF's by default (Settings › This workspace › General).
       addFrom:
         workspaceId && bridge().addFromSource
           ? async (work) => {
@@ -476,7 +476,7 @@ export default function PdfReader() {
       else reader.current?.goTo(at.page, at.top ?? 0);
     });
   }, []);
-  // The user switching views: remembered for PDFs (Key Settings › General › Reading).
+  // The user switching views: remembered for PDFs (Settings › General › Reading).
   const toggleReading = useCallback(() => {
     void rememberReadingMode("pdf", !reading);
     if (reading) exitReading();

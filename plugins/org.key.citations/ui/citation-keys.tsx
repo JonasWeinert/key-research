@@ -97,7 +97,7 @@ export function CitationKeyRow({ invoke, workspaceId, source, onChanged }: { inv
   );
 }
 
-/** Workspace Settings › Citations & export. */
+/** Settings › This workspace › Export. */
 /** For one workspace (Workspace Settings keys it by workspace, so state starts fresh). */
 export function CitationKeySettings({ invoke, workspaceId }: { invoke: Invoke; workspaceId?: string }) {
   const [pattern, setPattern] = useState("");

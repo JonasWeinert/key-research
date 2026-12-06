@@ -1,4 +1,4 @@
-// Settings › AI & agents, the agent's half: where the agent opens, what it may see, the standing
+// Settings › Agents, the agent's half: where the agent opens, what it may see, the standing
 // instructions and folder of each workspace, and how threads are kept. Stored on this Mac
 // (localStorage, like the default agent); every surface reads them from here. The never-share list
 // is kept by main (the agent plugin's data folder, `agent.neverShare`), which enforces it on the

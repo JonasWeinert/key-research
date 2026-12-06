@@ -325,7 +325,7 @@
       "Scopus treats a phrase in double quotes loosely (word forms and punctuation vary); Key does not use Scopus's exact-phrase braces.",
       "Proximity uses Scopus's W/n operator between the words of a term."
     ],
-    "credentials": "Required: an Elsevier API key. Sign in at dev.elsevier.com with your institutional e-mail, choose 'Create API key', accept the API terms, and paste the key in Key Settings, Services & API keys, Scopus. Optional: an institutional token from your library for use off campus.",
+    "credentials": "Required: an Elsevier API key. Sign in at dev.elsevier.com with your institutional e-mail, choose 'Create API key', accept the API terms, and paste the key in Settings, Accounts & API keys, Scopus. Optional: an institutional token from your library for use off campus.",
     "tips": [
       "Check the number of hits with the estimate before you run a large search, so you do not spend the weekly quota by accident.",
       "If you only have web access to Scopus, use the Scopus (web) connector: Key writes the search for you and imports the exported file."

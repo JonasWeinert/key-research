@@ -301,7 +301,7 @@ contributeActivityItem(OWNER, { id: "inbox", title: "Inbox", icon: "inbox", orde
 contributeStatusItem(OWNER, { id: "md-export", order: 200 }, {
   use: ({ invoke, workspaceId }) => {
     const item = useMarkdownExportStatus(invoke, workspaceId);
-    return item && { item, onClick: () => openWorkspaceSettings("markdown", workspaceId) };
+    return item && { item, onClick: () => openWorkspaceSettings("export", workspaceId) };
   },
 });
 contributeHost(OWNER, { id: "tracked-file", slot: "app.start", order: 10 }, { render: () => <TrackedFileSheetHost /> });

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Turning org.key.zotero off and on (docs/architecture/plugin-packages.md, "Disabling"), in the
 // renderer and main: every Zotero surface goes at once (the status item, the Zotero sheet's host,
-// the Add sheet's Zotero tile, its section of Workspace Settings › Zotero and the marks the library
+// the Add sheet's Zotero tile, its section of Settings › This workspace › Reference managers and the marks the library
 // draws), what is left keeps working (the Add sheet's other managers, EndNote's and .bib's
 // sections), main's half stops (the Key Sync timer, its window-focus listener, the installer's IPC
 // and seam), and turning it on brings all of it back without a reload. The kernel's and the
@@ -51,14 +51,14 @@ it("hides every Zotero surface while it is off and brings them back", async () =
   await kernelPlugins.setEnabled({ pluginId: ZOTERO, enabled: false });
   expect(isPluginEnabled(ZOTERO)).toBe(false);
   expect(surfaces()).toEqual({ status: [], hosts: [], add: [], settings: ["workspace.zotero.endnote", "workspace.zotero.bib"], marks: false });
-  // The rest of the Add sheet and of Workspace Settings › Zotero stays.
+  // The rest of the Add sheet and of Settings › This workspace › Reference managers stays.
   expect(addManagers.all().map((m) => m.data.id)).toEqual(["endnote", "bib", "mendeley", "other"]);
   expect(settingsSections("workspace").some((s) => s.id === "zotero")).toBe(true);
   await kernelPlugins.setEnabled({ pluginId: ZOTERO, enabled: true });
   expect(surfaces()).toEqual(ON);
 });
 
-it("hides Workspace Settings › Zotero only when no reference manager is on", async () => {
+it("hides Settings › This workspace › Reference managers only when no reference manager is on", async () => {
   const managers = [ZOTERO, "org.key.endnote", "org.key.bibtex"];
   for (const pluginId of managers) await kernelPlugins.setEnabled({ pluginId, enabled: false });
   expect(settingsSections("workspace").some((s) => s.id === "zotero")).toBe(false);

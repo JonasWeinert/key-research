@@ -2,7 +2,7 @@ import { useOverlayFrames } from "../../../apps/key-office/apps/key/src/renderer
 // Adding a work to the library from another source's context: its references or related
 // works, a citation card in its PDF, a web result opened from it. A small chooser asks which
 // collections (the origin source's by default, several allowed) unless "Don't ask again" was
-// chosen; Workspace Settings › General turns asking back on or picks the silent default
+// chosen; Settings › This workspace › General turns asking back on or picks the silent default
 // (per workspace: its collections are its own).
 //
 // One entry point for every caller:
@@ -248,7 +248,7 @@ function Chooser({ request, onDone }: { request: Request; onDone: (choice: Choic
         />
         <p className="kx-add-chooser-hint">{selected.size ? `Into ${selected.size === 1 ? "1 collection" : `${selected.size} collections`}` : "Into the library, in no collection"}</p>
         <footer>
-          <label className="kx-add-chooser-dontask" title="Then sources added like this go to the same collections as the source they came from. Workspace Settings › General turns asking back on.">
+          <label className="kx-add-chooser-dontask" title="Then sources added like this go to the same collections as the source they came from. Settings › This workspace › Sources turns asking back on.">
             <input type="checkbox" checked={dontAsk} onChange={(e) => setDontAsk(e.target.checked)} />
             Don’t ask again
           </label>

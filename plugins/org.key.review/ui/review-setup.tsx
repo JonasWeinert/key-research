@@ -371,7 +371,7 @@ function TeamSection({ summary, api, viewer, notify, onChanged, draft, change }:
         <Row label="Show rule suggestions" hint="Criteria linked to metadata suggest an exclusion beside each record.">
           <Toggle label="Rule suggestions" checked={r.suggestions} onChange={(v) => change((p) => void (p.rules.suggestions = v))} />
         </Row>
-        <Row label="AI assistance" hint="Off by default. A suggestion with its rationale from the AI provider in Key Settings; never a decision, never a reviewer. Titles and abstracts are sent to that provider.">
+        <Row label="AI assistance" hint="Off by default. A suggestion with its rationale from the AI provider in Settings › Key’s AI; never a decision, never a reviewer. Titles and abstracts are sent to that provider.">
           <Toggle label="AI assistance" checked={r.aiAssist} onChange={(v) => change((p) => void (p.rules.aiAssist = v))} />
         </Row>
         <Row label="Also keep review marks as my highlights on library copies" hint="Off by default. Evidence, value sources and support passages in full texts that are library sources also become your highlights there, labelled with what they are for; they follow the marks when those change or go.">

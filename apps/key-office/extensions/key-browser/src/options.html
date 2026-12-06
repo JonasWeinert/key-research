@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Key extension settings</title><link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="options.css"></head>
 <body>
 <header class="page-header"><div class="page-header-inner">
-  <span class="mark" aria-hidden="true">K</span>
+  <svg class="mark" viewBox="0 0 120 120" aria-hidden="true"><rect class="caret" x="30" y="22" width="11" height="76" rx="5.5"/><path d="M84 28 52 60 84 92" fill="none" stroke="currentColor" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></svg>
   <h1>Key extension</h1>
   <span id="connection" class="connection" role="status" data-state="connecting"><span class="dot" aria-hidden="true"></span><span id="connection-label">Connecting</span></span>
 </div></header>
@@ -46,7 +46,7 @@
         <label><input type="checkbox" data-category="editors"> Editors</label>
       </div></div>
       <div class="row sites"><div class="row-text"><span class="row-label" id="allow-label">Always show on</span><span class="row-detail">Sites such as nature.com, *.ac.uk or example.org/journals.</span></div><div class="chip-editor" id="allow" role="group" aria-labelledby="allow-label"></div></div>
-      <div class="row sites"><div class="row-text"><span class="row-label" id="block-label">Never show on</span><span class="row-detail">Wins over everything above. “Hide on this site” adds here.</span></div><div class="chip-editor" id="block" role="group" aria-labelledby="block-label"></div></div>
+      <div class="row sites"><div class="row-text"><span class="row-label" id="block-label">Never show on</span><span class="row-detail">The button never shows on these sites, whatever is set above. “Hide on this site” adds a site here.</span></div><div class="chip-editor" id="block" role="group" aria-labelledby="block-label"></div></div>
     </div>
     <p class="section-note">To decide, the extension reads the page’s address and its metadata tags here in the browser. Only when that is not enough, and only for the kinds turned on above, is the page sent to Key on this Mac to recognise it. Nothing leaves this computer.</p>
   </section>

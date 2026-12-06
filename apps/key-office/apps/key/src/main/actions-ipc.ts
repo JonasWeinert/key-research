@@ -5,7 +5,7 @@ import type { ActionTransportOptions } from "../shared/actions";
 /** The renderer's actions. `authorize` checks the sender and answers the window it belongs to:
  *  main stamps that window as the caller (`ui:window:<id>`) and the kernel decides. `origin`
  *  says whether the sender is the window's workspace shell or a view in it; the kernel lets only
- *  the shell run a manifest's `shellOnly` actions (Settings › Local API, › Command Line). */
+ *  the shell run a manifest's `shellOnly` actions (Settings › Local API & command line). */
 export function registerActionIpc(ipc: Pick<IpcMain, "handle">, catalogue: ActionCatalogueService, authorize: (sender: number, workspaceId?: string, action?: string) => number | void, origin?: (sender: number) => "shell" | "view"): void {
   ipc.handle("key:actions", (event, workspaceId: unknown) => {
     const workspace = actionWorkspace("actions.list", workspaceId);

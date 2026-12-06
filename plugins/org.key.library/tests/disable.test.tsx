@@ -60,10 +60,9 @@ it("loads from the package through the shell's plugin index, with what the shell
   expect(menus.all().filter((c) => c.owner === LIBRARY).map((c) => c.data.action)).toEqual(expect.arrayContaining(["entity.search", "entity.overview", "item.renameFiles", "item.trash"]));
   // Its inspector sections, once the shell's Inspector.tsx's.
   expect(inspectorSections.all().filter((c) => c.owner === LIBRARY).map((c) => c.data.id).sort()).toEqual(["facts", "linked-from", "links-to", "plugin-fields", "source-extras"]);
-  // Its Workspace Settings parts: General's groups, Indexing's duplicates, Markdown export, Files.
-  expect(contributedSettingsSections("workspace", "workspace").map((s) => s.id)).toContain("workspace.workspace.library");
-  expect(contributedSettingsSections("workspace", "indexing").map((s) => s.id)).toContain("workspace.indexing.duplicates");
-  expect(contributedSettingsPage("workspace", "markdown")).toBeDefined();
+  // Its parts of a workspace's settings: Sources (duplicates with it), Markdown on Export, Files.
+  expect(contributedSettingsSections("workspace", "sources").map((s) => s.id)).toContain("workspace.sources.library");
+  expect(contributedSettingsSections("workspace", "export").map((s) => s.id)).toContain("workspace.export.markdown");
   expect(contributedSettingsPage("workspace", "files")).toBeDefined();
 });
 
@@ -75,8 +74,8 @@ it("takes its views, entries, sections, settings and seams away while off, and b
   expect(isPluginEnabled(LIBRARY)).toBe(false);
   for (const id of SEAMS) expect(seam(id), id).toBeUndefined();
   expect(counts()).toEqual({ views: 0, menus: 0, inspector: 0, pages: 0, sections: 0 });
-  expect(contributedSettingsSections("workspace", "workspace").map((s) => s.id)).not.toContain("workspace.workspace.library");
-  expect(contributedSettingsPage("workspace", "markdown")).toBeUndefined();
+  expect(contributedSettingsSections("workspace", "sources").map((s) => s.id)).not.toContain("workspace.sources.library");
+  expect(contributedSettingsSections("workspace", "export").map((s) => s.id)).not.toContain("workspace.export.markdown");
   // Settings › Plugins still lists what it would add.
   expect(views.registered().some((c) => c.owner === LIBRARY)).toBe(true);
   // Other plugins' inspector sections and pages stay.
@@ -120,7 +119,6 @@ it("takes the Inbox, the Markdown export and file renaming away while off, and b
   // An open Inbox tab keeps its place and says the library is off.
   expect(offViewFor("inbox", { section: "inbox" })?.owner).toBe(LIBRARY);
   expect(contributedSettingsPage("workspace", "files")).toBeUndefined();
-  expect(contributedSettingsSections("workspace", "indexing").map((s) => s.id)).not.toContain("workspace.indexing.duplicates");
 
   await kernelPlugins.setEnabled({ pluginId: LIBRARY, enabled: true });
   expect(ids(activityItems)).toEqual(expect.arrayContaining(["inbox"]));

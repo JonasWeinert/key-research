@@ -92,7 +92,7 @@
     "settings": [
       {
         "id": "app.ai.agent",
-        "title": "AI & agents › Agents",
+        "title": "Agents",
         "icon": "sparkle",
         "schema": {
           "type": "object"

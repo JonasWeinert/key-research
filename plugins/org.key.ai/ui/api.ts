@@ -24,4 +24,4 @@ export interface AiAssist {
 export const AI_ASSIST_SEAM = "org.key.ai.assist";
 
 /** What a caller says when it needs AI while the plugin is off. */
-export const AI_OFF = "AI providers is turned off in Key Settings › Plugins.";
+export const AI_OFF = "AI providers is turned off in Settings › Plugins.";

@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 // Turning org.key.ai off and on (docs/architecture/plugin-packages.md, "Disabling"), in the
-// renderer and main: Key Settings › AI assistant and the seam other areas draw AI through go at
+// renderer and main: Settings › Key’s AI and the seam other areas draw AI through go at
 // once; a database formula offers no "Describe it in words" and fill's sheet says why an AI recipe
 // cannot run, while rule recipes stay, and so do the on-device models (the kernel's model store:
-// Settings › Search & indexing's group, the model card and the sidebar's model line); main's ai.* handlers and the `org.key.ai.completion` seam go, so fill's and the
+// Settings › This workspace › Indexing's group, the model card and the sidebar's model line); main's ai.* handlers and the `org.key.ai.completion` seam go, so fill's and the
 // review's AI steps say the plugin is off. Keys stay in the secret store, which lends the plugin
 // only its own `ai:` names. Turning it on brings all of it back. The kernel's half is
 // crates/key-kernel/tests/ai_package.rs.
@@ -68,14 +68,13 @@ it("loads from the package through the shell's plugin index", async () => {
 it("hides every AI surface while it is off and brings them back, in place", async () => {
   const order = () => settingsSections("app").map((s) => s.id);
   const before = order();
-  // AI & agents, right after Services & API keys: one page for Key's own AI and the agent.
-  expect(before.slice(before.indexOf("services"), before.indexOf("services") + 2)).toEqual(["services", "ai"]);
-  expect(before).not.toContain("agent");
+  // Key's AI and Agents, right after Accounts & API keys: a page each.
+  expect(before.slice(before.indexOf("services"), before.indexOf("services") + 3)).toEqual(["services", "ai", "agents"]);
   await kernelPlugins.setEnabled({ pluginId: AI, enabled: false });
   expect(isPluginEnabled(AI)).toBe(false);
   expect(surfaces()).toEqual({ settings: false, assist: false, modelLine: true });
-  // The rest of Settings stays, the page included: the agent's section is still on it.
-  expect(order()).toEqual(before);
+  // The rest of Settings stays, Agents included; Key's AI has nothing left on it and goes.
+  expect(order()).toEqual(before.filter((id) => id !== "ai"));
   await kernelPlugins.setEnabled({ pluginId: AI, enabled: true });
   expect(surfaces()).toEqual(ON);
   expect(order()).toEqual(before);

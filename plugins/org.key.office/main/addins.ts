@@ -167,7 +167,7 @@ export class OfficeAddins {
     const title = NAMES[app];
     let status = this.status(app);
     if (!ask) return status;
-    const apiNote = status.localApi.enabled ? "" : "\n\nKey Cite talks to Key through the local API, which is off: turn it on in Settings › Local API.";
+    const apiNote = status.localApi.enabled ? "" : "\n\nKey Cite talks to Key through the local API, which is off: turn it on in Settings › Local API & command line.";
     const where = app === "word" ? "Word lists it under Home › Add-ins." : "Writer gets a Key menu.";
     if (status.state === "no-app") {
       await ask({ message: `${title} is not on this Mac`, detail: `Key Cite needs ${title} in the Applications folder.`, buttons: ["OK"], defaultId: 0, cancelId: 0 });

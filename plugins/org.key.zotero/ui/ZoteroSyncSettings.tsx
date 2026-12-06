@@ -166,7 +166,7 @@ export function ZoteroSettings({
           help="zotero.plugin"
           detail={
             route === "webApi"
-              ? `zotero.org${web?.username ? ` as ${web.username}` : ""}${web?.hasKey ? "" : ". Add the API key in Settings › Services."}`
+              ? `zotero.org${web?.username ? ` as ${web.username}` : ""}${web?.hasKey ? "" : ". Add the API key in Settings › Accounts & API keys."}`
               : "The Key Sync plugin in Zotero on this Mac."
           }
         >

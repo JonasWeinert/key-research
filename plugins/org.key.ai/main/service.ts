@@ -1,4 +1,4 @@
-// Key Settings › AI assistant and everything that asks a model, in the main process: which
+// Settings › Key’s AI and everything that asks a model, in the main process: which
 // provider and model (ai-settings.json, never a key), the keys (the secret store, `ai:<id>`),
 // and sending the requests the library host builds; plugins ask it through the
 // `org.key.ai.completion` seam (org.key.fill's driver runs fill runs in the background with it).
@@ -139,14 +139,14 @@ export class AiService {
   /** The endpoint to use, or why there is none. */
   private endpoint(provider = this.settings.provider ?? ""): { endpoint?: Endpoint; reason?: string; name: string } {
     const info = providerInfo(provider);
-    if (!info) return { reason: "Choose an AI provider in Key Settings › AI assistant", name: "The AI provider" };
+    if (!info) return { reason: "Choose an AI provider in Settings › Key’s AI", name: "The AI provider" };
     const saved = this.settings.providers[provider] ?? {};
     const baseUrl = saved.baseUrl || info.baseUrl;
     const apiKey = this.key(provider);
     const model = saved.model || info.models.find((m) => m.recommended)?.id || "";
-    if (!baseUrl) return { reason: "Enter the server's address in Key Settings › AI assistant", name: info.name };
-    if (info.keyRequired && !apiKey) return { reason: `Paste your ${info.name} key in Key Settings › AI assistant`, name: info.name };
-    if (!model) return { reason: "Choose a model in Key Settings › AI assistant", name: info.name };
+    if (!baseUrl) return { reason: "Enter the server's address in Settings › Key’s AI", name: info.name };
+    if (info.keyRequired && !apiKey) return { reason: `Paste your ${info.name} key in Settings › Key’s AI`, name: info.name };
+    if (!model) return { reason: "Choose a model in Settings › Key’s AI", name: info.name };
     return { endpoint: { protocol: info.protocol, baseUrl, model, apiKey, local: info.local }, name: info.name };
   }
 

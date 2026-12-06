@@ -6,10 +6,6 @@
   color: var(--kx-accent);
 }
 
-/* Feeds & alerts */
-.kx-settings-glyph[data-section="feeds"] {
-  --glyph: var(--kx-red);
-}
 .kx-feeds-sheet {
   --kx-modal-width: 700px;
 }

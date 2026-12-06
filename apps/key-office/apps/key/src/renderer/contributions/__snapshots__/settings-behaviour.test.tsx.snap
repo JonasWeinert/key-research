@@ -1,59 +1,82 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`lists Key Settings' pages in groups and finds pages of both windows 1`] = `
+exports[`lists Key's pages and the workspace's in groups and finds pages of both 1`] = `
 {
   "all": [
     [
-      "general:General",
-      "appearance:Appearance",
-      "layout:Layout",
+      "app.general:General",
+      "app.appearance:Appearance",
+      "app.layout:Layout",
+      "app.keyboard:Keyboard",
     ],
     [
-      "keyboard:Keyboard shortcuts",
-      "workspaces:Workspaces",
-      "citations:Citations",
-      "spelling:Spelling & AutoCorrect",
-      "search:Search & indexing",
+      "app.reading:Reading",
+      "app.citations:Citations",
+      "app.addins:MS Word and LibreOffice",
+      "app.spelling:Spelling & AutoCorrect",
+      "app.search:Search & models",
     ],
     [
-      "privacy:Privacy & network",
-      "web:Web & browser",
-      "access:Library access",
-      "services:Services & API keys",
-      "ai:AI & agents",
-      "local-api:Local API",
-      "command-line:Command Line",
+      "app.privacy:Privacy",
+      "app.web:Web search",
+      "app.access:Library access",
+      "app.extension:Browser extension",
+      "app.services:Accounts & API keys",
     ],
     [
-      "plugins:Plugins",
-      "about:About Key",
+      "app.ai:Key’s AI",
+      "app.agents:Agents",
+    ],
+    [
+      "app.plugins:Plugins",
+      "app.local-api:Local API & command line",
+      "app.about:About Key",
+    ],
+    [
+      "workspace.workspace:General",
+      "workspace.sources:Sources",
+      "workspace.highlights:Highlights",
+      "workspace.zotero:Reference managers",
+      "workspace.indexing:Indexing",
+    ],
+    [
+      "workspace.citations:Citations",
+      "workspace.export:Export",
+      "workspace.files:Files",
+      "workspace.history:History",
+      "workspace.feeds:Feeds & alerts",
+    ],
+    [
+      "workspace.workspaces:All workspaces",
     ],
   ],
   "found": {
     "citation": [
       [
-        "citations:Citations",
+        "app.reading:Reading",
+        "app.citations:Citations",
+        "app.addins:MS Word and LibreOffice",
       ],
       [
-        "h4:Found in Workspace Settings",
-        "citations:Citations & export",
-        "feeds:Feeds & alerts",
+        "workspace.citations:Citations",
+        "workspace.feeds:Feeds & alerts",
       ],
     ],
     "keys": [
       [
-        "services:Services & API keys",
+        "app.services:Accounts & API keys",
       ],
       [
-        "h4:Found in Workspace Settings",
-        "citations:Citations & export",
+        "workspace.citations:Citations",
       ],
     ],
     "nothing-matches": [],
     "zotero": [
       [
-        "h4:Found in Workspace Settings",
-        "zotero:Zotero",
+        "app.addins:MS Word and LibreOffice",
+      ],
+      [
+        "workspace.zotero:Reference managers",
       ],
     ],
   },
@@ -61,7 +84,7 @@ exports[`lists Key Settings' pages in groups and finds pages of both windows 1`]
 }
 `;
 
-exports[`lists Key Settings' pages in groups and finds pages of both windows 2`] = `
+exports[`lists Key's pages and the workspace's in groups and finds pages of both 2`] = `
 [
   {
     "section": "general",
@@ -88,6 +111,18 @@ exports[`lists Key Settings' pages in groups and finds pages of both windows 2`]
     "window": "app",
   },
   {
+    "section": "workspaces",
+    "window": "workspace",
+  },
+  {
+    "section": "export",
+    "window": "workspace",
+  },
+  {
+    "section": "local-api",
+    "window": "app",
+  },
+  {
     "section": "citations",
     "window": "workspace",
     "workspaceId": undefined,
@@ -95,6 +130,10 @@ exports[`lists Key Settings' pages in groups and finds pages of both windows 2`]
   {
     "section": "citations",
     "window": "app",
+  },
+  {
+    "section": "export",
+    "window": "workspace",
   },
 ]
 `;

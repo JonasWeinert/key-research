@@ -43,7 +43,7 @@ const api: LocalApiSettingsBridge = {
 Object.assign(window, { key: { automation: true, on: () => noop, actionWindowId: () => 1, action: async (name: string) => (name === "ui.overlay.open" ? { frames: [] } : {}) } });
 localStorage.setItem("key.tips", JSON.stringify({ off: true, seen: [] }));
 createRoot(document.getElementById("root")!).render(<main className="key-shell key-ui-root">
-  <SettingsFrame label="Key Settings" title={<strong>Key Settings</strong>} scope="Applies to Key on this Mac" groups={[[{ id: "local-api", label: "Local API", icon: "key", keywords: "" }]]} section="local-api" onSection={noop} elsewhere={{ label: "Workspace Settings", sections: [], open: noop }} onClose={noop}>
+  <SettingsFrame place={{ window: "app", section: "local-api" }} onPlace={noop} workspaces={[]} onWorkspace={noop} onClose={noop}>
     <LocalApiSettings workspaces={[{ id: "research", name: "Research", root: "/sample/research" }, { id: "writing", name: "Writing", root: "/sample/writing" }]} api={api} />
   </SettingsFrame><GlobalDrawerHost />
 </main>);

@@ -15,7 +15,7 @@ export const ACCESS_HELP = {
       "Key waits a while between two articles from the same publisher, so your library’s access is not suspended for fetching too fast.",
     ],
     {
-      steps: ["Choose your institution in Key Settings › Library access", "Connect your browser with the Key extension", "Choose Find PDF on a source"],
+      steps: ["Choose your institution in Settings › Library access", "Connect your browser with the Key extension", "Choose Find PDF on a source"],
       privacy: "Key sends your institution’s name only to find its sign-in. Articles are fetched by your own browser, with your own sign-in.",
     },
   ),

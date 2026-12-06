@@ -1,4 +1,4 @@
-// org.key.ai in the renderer: Key Settings › AI & agents' "Key's own AI" section and the seam other areas draw AI through,
+// org.key.ai in the renderer: Settings › Agents' "Key's own AI" section and the seam other areas draw AI through,
 // `org.key.ai.assist` (a drafted formula, fill's status and costs). All of it leaves while the plugin
 // is off. The on-device models (search, PDF layout) are the kernel's model store's, not this
 // plugin's: their settings, card and sidebar line stay while it is off.
@@ -10,11 +10,10 @@ import { AI_ASSIST_SEAM, type AiAssist } from "./api";
 
 const OWNER = "org.key.ai";
 
-// Key Settings › AI & agents (the shell's page): Key's own AI, after the agent's section.
+// Settings › Key's AI (the shell's page): the provider and model Key itself uses. The agents
+// have their own page.
 contributeSettingsSection(OWNER, "app", "ai", "key-ai", 100, ({ workspaceId }) => (
-  <section className="kx-ai-section" aria-labelledby="kx-ai-section-title">
-    <h2 id="kx-ai-section-title" className="kx-ai-section-title">Key’s own AI</h2>
-    <p className="kx-ai-section-intro">The model Key itself uses for fills, formulas and tag suggestions. It is separate from the coding agents.</p>
+  <section className="kx-ai-section" aria-label="Key’s AI">
     <AiSetup workspaceId={workspaceId} />
   </section>
 ));

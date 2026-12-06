@@ -1,4 +1,4 @@
-// Workspace Settings › History: how long the workspace's changes are kept, the most space they
+// Settings › This workspace › History: how long the workspace's changes are kept, the most space they
 // may take, when old ones are combined, and the history's size now (history.settings.get/set,
 // history.stats). Where this window does not offer those actions the page says what is kept.
 import { useEffect, useState } from "react";

@@ -14,7 +14,7 @@ const RULES: [RegExp, string][] = [
   ],
   [/ECONNREFUSED|ECONNRESET|socket hang up|connection (was )?(reset|refused|closed)|EPIPE/i, "The connection to the service was cut off. Try again in a moment; if it keeps happening, the service may be down."],
   [/ETIMEDOUT|timed? ?out|deadline has elapsed/i, "The service took too long to answer. Try again; a slow or busy network can cause this."],
-  [/\b(401|403)\b|unauthori[sz]ed|forbidden|invalid api key|api key (is )?(invalid|missing|wrong)/i, "The service turned the request down. Its API key may be missing, wrong or expired: check it in Key Settings › Services."],
+  [/\b(401|403)\b|unauthori[sz]ed|forbidden|invalid api key|api key (is )?(invalid|missing|wrong)/i, "The service turned the request down. Its API key may be missing, wrong or expired: check it in Settings › Accounts & API keys."],
   [/\b429\b|too many requests|rate.?limit/i, "The service asked Key to slow down. Wait a minute, then try again."],
   [/\b50[0234]\b|bad gateway|service unavailable|internal server error/i, "The service had a problem on its side. Nothing is wrong with your library; try again later."],
   [/ENOSPC|no space left/i, "This Mac’s disk is full. Free up some space, then try again."],

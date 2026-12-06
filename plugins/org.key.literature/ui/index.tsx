@@ -1,7 +1,7 @@
 // org.key.literature in the renderer (docs/architecture/plugin-packages.md): loaded by the shell
 // from the packages' ui/index.tsx, never imported. Everything it shows is a contribution: the
 // Database search tab and its palette row, and the seams other plugins draw from (the ways in
-// from other searches, the connectors' group in Settings › Services, and the query builder a
+// from other searches, the connectors' group in Settings › Accounts & API keys, and the query builder a
 // review's searches use). Switched off, every one of them goes at once and comes back when it
 // is switched on.
 import { lazyComponent } from "../../../apps/key-office/apps/key/src/renderer/lazy";

@@ -1,4 +1,4 @@
-// Settings › Local API and › Command Line. Every action is exposed to clients (2026-12-04). The
+// Settings › Local API & command line and › Command Line. Every action is exposed to clients (2026-12-04). The
 // changes (tokens, the listener, sessions, the shell's PATH) are shell-only (manifest `shellOnly`,
 // which implies `personOnly`): in Key's windows only a workspace shell runs them, not a view in it,
 // a plugin's page window or main; the local API, MCP and the CLI see them and may call them, and

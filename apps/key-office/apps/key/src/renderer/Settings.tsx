@@ -1,14 +1,13 @@
 import { libraryAction } from "./actions-library";
 import { sanitizeReader, type ReadAloudSettings } from "../shared/reader-settings";
 import type { ReadAloudVoice } from "../../../../../../plugins/org.key.pdf/ui/read-aloud";
-import { PaletteEditor } from "@key-reader/ui/PaletteEditor";
 import KeyboardSettings from "./commands/KeyboardSettings";
 // Key Settings: a window-sized sheet with a sidebar of sections in groups, like macOS System
 // Settings, with a search over the sections. Everything here applies to Key on this Mac;
 // what belongs to one workspace is in Workspace Settings (WorkspaceSettings.tsx), which uses
 // the same frame. Sections are listed in settings-catalog.ts. Styles in settings.css.
 import { FieldRow, SectionHeader } from "@key/design-system";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { LINK_PLACEMENTS, linkContextsPoint, rememberLinkPlacement } from "./link-contexts";
 import type { Placement } from "./item-actions";
 import { GlobalDrawer } from "./GlobalDrawer";
@@ -23,7 +22,8 @@ import { useSeam } from "./contributions/seams";
 import type { MetadataLookups } from "../../../../../../plugins/org.key.metadata/ui/api";
 import type { LiteratureSettings } from "../../../../../../plugins/org.key.literature/ui/api";
 import SpellingSettings from "./SpellingSettings";
-import { contributedSettingsPage, settingsGroups, settingsSections, matches, openWorkspaceSettings, type SectionInfo, type SettingsSection } from "./settings-catalog";
+import { contributedSettingsPage, contributedSettingsSections, settingsGroups, settingsPages, settingsSections, settingsSectionsPoint, matches, openWorkspaceSettings, type SectionInfo, type SettingsSection } from "./settings-catalog";
+import { useContributionPoint } from "./contributions/registry";
 import { Explain, Glossary, Hint, resetTips, setTipsShown, useTips } from "./explain";
 import { hintText, type ExplainId, type HintId } from "./help-content";
 import { shellUi } from "./actions-shell";
@@ -33,60 +33,83 @@ import "./plugin-index";
 
 export type { SettingsSection } from "./settings-catalog";
 
-/** The frame both settings windows share: the sidebar (window title, scope caption, search,
- *  sections, and the other window's matches) and the content pane. */
-export function SettingsFrame<Id extends string>({
-  label,
-  title,
-  scope,
-  scopeHelp,
-  groups,
-  section,
-  onSection,
-  elsewhere,
+/** Where Settings is: a page of Key's part of the sidebar, or of the workspace's. */
+export type SettingsPlace = { window: "app" | "workspace"; section: string };
+
+/** Settings' frame: it fills the window. A sidebar with the way back to the app, a search over
+ *  every page, Key's pages and then the open workspace's; and the page beside it, under its
+ *  title and a sentence on what it is for. */
+export function SettingsFrame({
+  place,
+  onPlace,
+  workspaces,
+  workspaceId,
+  onWorkspace,
   onClose,
   children,
 }: {
-  label: string;
-  /** The window's name in the sidebar's head (Workspace Settings puts its picker here). */
-  title: ReactNode;
-  /** Who the settings apply to: "Applies to Key on this Mac" / "Applies to Thesis". */
-  scope: string;
-  /** What that scope means, one click away. */
-  scopeHelp?: ExplainId;
-  groups: SectionInfo<Id>[][];
-  section: Id;
-  onSection: (id: Id) => void;
-  /** The other window's sections, offered when a search matches them. */
-  elsewhere: { label: string; sections: SectionInfo[]; open: (id: string) => void };
+  place: SettingsPlace;
+  onPlace: (place: SettingsPlace) => void;
+  workspaces: WorkspaceSummary[];
+  /** The workspace whose pages the sidebar's second part lists; none hides that part. */
+  workspaceId?: string;
+  onWorkspace?: (workspaceId: string) => void;
   onClose: () => void;
   children: ReactNode;
 }) {
   const [query, setQuery] = useState("");
   const nav = useRef<HTMLElement>(null);
-  const all = groups.flat();
-  const visible = query.trim() ? all.filter((s) => matches(s, query)) : all;
-  const other = query.trim() ? elsewhere.sections.filter((s) => matches(s, query)) : [];
-  // Searching moves to the first section that matches, as System Settings does.
+  const body = useRef<HTMLDivElement>(null);
+  useContributionPoint(settingsPages);
+  useContributionPoint(settingsSectionsPoint);
+  const workspace = workspaces.find((w) => w.id === workspaceId) ?? (workspaceId ? undefined : workspaces[0]);
+  const parts: { window: SettingsPlace["window"]; groups: SectionInfo[][] }[] = [{ window: "app", groups: settingsGroups("app") }, ...(workspace ? [{ window: "workspace" as const, groups: settingsGroups("workspace") }] : [])];
+  const all = parts.flatMap((part) => part.groups.flat().map((s) => ({ ...s, window: part.window })));
+  const searching = !!query.trim();
+  const visible = searching ? all.filter((s) => matches(s, query)) : all;
+  const at = (s: { window: string; id: string }) => s.window === place.window && s.id === place.section;
+  const current = all.find(at) ?? all[0];
+  // Searching moves to the first page that matches, as System Settings does.
   useEffect(() => {
-    if (query.trim() && visible.length && !visible.some((s) => s.id === section)) onSection(visible[0].id);
+    if (searching && visible.length && !visible.some(at)) onPlace({ window: visible[0].window, section: visible[0].id });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query]);
+  // The settings on the page that match the search are marked, and the first is brought into view.
+  useEffect(() => {
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+    const mark = () => {
+      let first: Element | undefined;
+      for (const row of body.current?.querySelectorAll(".kx-settings-row") ?? []) {
+        const text = (row.textContent ?? "").toLowerCase();
+        const hit = words.length > 0 && words.every((w) => text.includes(w));
+        row.toggleAttribute("data-found", hit);
+        if (hit) first ??= row;
+      }
+      (first as HTMLElement | undefined)?.scrollIntoView?.({ block: "nearest" });
+    };
+    mark();
+    // A page that loads when it is opened draws its rows a moment later.
+    const timer = setTimeout(mark, 350);
+    return () => clearTimeout(timer);
+  }, [query, place.window, place.section]);
+  // The page shown is in view in the sidebar, also when a link elsewhere opened it.
+  useEffect(() => {
+    nav.current?.querySelector<HTMLElement>(`[data-page="${place.window}.${place.section}"]`)?.scrollIntoView?.({ block: "nearest" });
+  }, [place.window, place.section]);
   const step = (by: number) => {
-    const list = visible.map((s) => s.id);
-    const next = list[(list.indexOf(section) + by + list.length) % list.length];
+    const next = visible[(visible.findIndex(at) + by + visible.length) % visible.length];
     if (!next) return;
-    onSection(next);
-    nav.current?.querySelector<HTMLButtonElement>(`[data-section="${next}"]`)?.focus();
+    onPlace({ window: next.window, section: next.id });
+    requestAnimationFrame(() => nav.current?.querySelector<HTMLButtonElement>(`[data-page="${next.window}.${next.id}"]`)?.focus());
   };
-  const current = all.find((s) => s.id === section) ?? all[0];
+  const scope = current?.window === "workspace" && workspace ? `Applies to ${workspace.name}` : "Applies to Key on this Mac";
   return (
-    <GlobalDrawer presentation="window" label={label} onClose={onClose}>
-      <div className="kx-settings" data-modal-view={section}>
+    <GlobalDrawer presentation="window" label="Settings" onClose={onClose}>
+      <div className="kx-settings" data-modal-view="settings" data-settings-page={current ? `${current.window}.${current.id}` : undefined}>
         <nav
           ref={nav}
           className="kx-settings-nav"
-          aria-label={`${label} sections`}
+          aria-label="Settings pages"
           onKeyDown={(e) => {
             if ((e.key === "ArrowDown" || e.key === "ArrowUp") && (e.target as HTMLElement).tagName !== "SELECT") {
               e.preventDefault();
@@ -94,21 +117,19 @@ export function SettingsFrame<Id extends string>({
             }
           }}
         >
-          <div className="kx-settings-scope">
-            {title}
-            <small data-settings-scope>
-              {scope}
-              {scopeHelp && <Explain help={scopeHelp} />}
-            </small>
-          </div>
+          <button className="kx-settings-back" tabIndex={-1} onClick={onClose}>
+            <Icon name="chevronLeft" size={12} />
+            <span>Back to {workspace?.name ?? "Key"}</span>
+            <kbd>esc</kbd>
+          </button>
           <label className="kx-settings-search">
             <Icon name="search" size={12} />
-            {/* Settings open with the search field focused, never the scope's help button. */}
+            {/* Settings open with the search field focused. */}
             <input
               type="search"
               data-autofocus
-              placeholder="Search"
-              aria-label={`Search ${label}`}
+              placeholder="Search settings"
+              aria-label="Search settings"
               value={query}
               spellCheck={false}
               onChange={(e) => setQuery(e.target.value)}
@@ -124,43 +145,80 @@ export function SettingsFrame<Id extends string>({
               }}
             />
           </label>
-          {groups.map((group, i) => {
-            const shown = group.filter((s) => visible.includes(s));
-            if (!shown.length) return null;
+          {parts.map((part) => {
+            const groups = part.groups.map((group) => group.filter((s) => visible.some((v) => v.window === part.window && v.id === s.id))).filter((group) => group.length);
+            if (!groups.length) return null;
             return (
-              <div className="kx-settings-nav-group" key={i}>
-                {shown.map(({ id, label, icon }) => (
-                  <button key={id} data-section={id} aria-current={section === id ? "page" : undefined} tabIndex={section === id ? 0 : -1} onClick={() => onSection(id)}>
-                    <SectionGlyph id={id} icon={icon} />
-                    {label}
-                  </button>
+              <div className="kx-settings-part" key={part.window} data-settings-part={part.window} role="group" aria-label={part.window === "app" ? "Key on this Mac" : "This workspace"}>
+                {part.window === "app" ? (
+                  <h4 className="kx-settings-part-title">
+                    Key <small>on this Mac</small>
+                    <Explain help="settings.scope.app" />
+                  </h4>
+                ) : (
+                  <>
+                    <h4 className="kx-settings-part-title">
+                      This workspace
+                      <Explain help="settings.scope.workspace" />
+                    </h4>
+                    {workspace && (
+                      <label className="kx-settings-picker" title="Choose the workspace to change">
+                        <span className="kx-settings-swatch" style={{ background: workspace.color || undefined }}>
+                          {workspace.icon || <Icon name="workspace" size={12} />}
+                        </span>
+                        <strong>{workspace.name}</strong>
+                        {workspaces.length > 1 && onWorkspace && <Icon name="chevronUpDown" size={10} />}
+                        {workspaces.length > 1 && onWorkspace && (
+                          <select aria-label="Workspace to change" tabIndex={-1} value={workspace.id} onChange={(e) => onWorkspace(e.target.value)}>
+                            {workspaces.map((w) => (
+                              <option key={w.id} value={w.id}>
+                                {w.name}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                      </label>
+                    )}
+                  </>
+                )}
+                {groups.map((group, i) => (
+                  <div className="kx-settings-nav-group" key={i}>
+                    {group.map(({ id, label, icon }) => {
+                      const on = !!current && current.window === part.window && current.id === id;
+                      return (
+                        <button key={id} data-section={id} data-page={`${part.window}.${id}`} aria-current={on ? "page" : undefined} tabIndex={on ? 0 : -1} onClick={() => onPlace({ window: part.window, section: id })}>
+                          <Icon name={icon} size={16} />
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
                 ))}
               </div>
             );
           })}
-          {!visible.length && !other.length && <p className="kx-settings-nav-empty">No results</p>}
-          {!!other.length && (
-            <div className="kx-settings-nav-group kx-settings-elsewhere" role="group" aria-label={`Found in ${elsewhere.label}`}>
-              <h4>Found in {elsewhere.label}</h4>
-              {other.map(({ id, label, icon }) => (
-                <button key={id} data-elsewhere={id} tabIndex={-1} onClick={() => elsewhere.open(id)}>
-                  <SectionGlyph id={id} icon={icon} />
-                  {label}
-                  <Icon name="arrowRight" size={10} />
-                </button>
-              ))}
-            </div>
-          )}
+          {!visible.length && <p className="kx-settings-nav-empty">No setting matches. Try fewer words.</p>}
         </nav>
         <div className="kx-settings-body">
           <header>
-            <h1>{current.label}</h1>
-            <button className="kx-sheet-close" aria-label={`Close ${label}`} onClick={onClose}>
-              <Icon name="close" size={10} />
-            </button>
+            <span className="kx-settings-crumbs">
+              Settings
+              <Icon name="chevronRight" size={10} />
+              {current?.window === "workspace" && workspace ? workspace.name : "Key"}
+              <Icon name="chevronRight" size={10} />
+              <strong>{current?.label}</strong>
+            </span>
+            <span className="kx-settings-chip" data-settings-scope>
+              <Icon name={current?.window === "workspace" ? "workspace" : "display"} size={12} />
+              {scope}
+            </span>
           </header>
-          <div className="kx-settings-scroll" key={section}>
-            {children}
+          <div className="kx-settings-scroll" key={current ? `${current.window}.${current.id}` : ""} ref={body}>
+            <div className="kx-settings-page">
+              <h1>{current?.label}</h1>
+              {current?.lead && <p className="kx-settings-lead">{current.lead}</p>}
+              {children}
+            </div>
           </div>
         </div>
       </div>
@@ -168,25 +226,19 @@ export function SettingsFrame<Id extends string>({
   );
 }
 
-const SectionGlyph = ({ id, icon }: { id: string; icon: IconName }) => (
-  <span className="kx-settings-glyph" data-section={id}>
-    <Icon name={icon} size={12} />
-  </span>
-);
-
-/** A setting a workspace can take its own value for, else the app's default: "Using app
+/** A setting a workspace can take its own value for, else the app's default: "Using Key's
  *  default · Change", or its own control with a way back to the default. */
 export function Overridable({ own, fallback, onOwn, onReset, children }: { own: boolean; fallback: ReactNode; onOwn: () => void; onReset: () => void; children: ReactNode }) {
   return own ? (
     <>
       {children}
       <button className="kx-settings-link kx-settings-reset" onClick={onReset}>
-        Use app default
+        Use Key’s default
       </button>
     </>
   ) : (
     <span className="kx-settings-default" data-default>
-      <span>Using app default · {fallback}</span>
+      <span>Using Key’s default · {fallback}</span>
       <Explain help="settings.override" />
       <button className="kx-settings-button" onClick={onOwn}>
         Change
@@ -195,20 +247,7 @@ export function Overridable({ own, fallback, onOwn, onReset, children }: { own: 
   );
 }
 
-export default function Settings({
-  section,
-  onSection,
-  invoke,
-  workspaceId,
-  workspaces,
-  settings,
-  info,
-  onSettings,
-  onClose,
-  onShowWelcome,
-  onOpenLibrary,
-  onWorkspacesChanged,
-}: {
+export interface AppSettingsProps {
   section: SettingsSection;
   onSection: (section: SettingsSection) => void;
   invoke: Invoke;
@@ -222,34 +261,25 @@ export default function Settings({
   onShowWelcome: () => void;
   onOpenLibrary: (workspaceId: string) => void;
   onWorkspacesChanged: () => void;
-}) {
+}
+
+/** The pages of Key's part of Settings (what applies to Key on this Mac), without the frame. */
+export function AppSettingsPages({ section, onSection, invoke, workspaceId, workspaces, settings, info, onSettings, onClose, onShowWelcome }: AppSettingsProps) {
   const host = workspaceId ?? workspaces[0]?.id;
   // The database connectors' group (org.key.literature), while it is on.
   const literature = useSeam<LiteratureSettings>("org.key.literature.settings");
+  const cx = { workspaces, workspaceId: host, invoke, info, settings, onSettings, onSection, onClose };
   return (
-    <SettingsFrame
-      label="Key Settings"
-      title={
-        <strong className="kx-settings-title">
-          <Icon name="gear" size={13} />
-          Key Settings
-        </strong>
-      }
-      scope="Applies to Key on this Mac"
-      scopeHelp="settings.scope.app"
-      groups={settingsGroups<SettingsSection>("app")}
-      section={settingsSections("app").some((s) => s.id === section) ? section : "general"}
-      onSection={onSection}
-      elsewhere={{ label: "Workspace Settings", sections: settingsSections("workspace"), open: (id) => openWorkspaceSettings(id as never) }}
-      onClose={onClose}
-    >
-      {contributedSettingsPage("app", section)?.({ workspaces, workspaceId: host, invoke, info, settings, onSettings, onSection })}
+    <>
+      {section === "privacy" && <PrivacySettings settings={settings} onSettings={onSettings} onSection={onSection} />}
+      {contributedSettingsPage("app", section)?.(cx)}
       {section === "keyboard" && <KeyboardSettings keyboard={settings.keyboard} onChange={(keyboard) => onSettings({ keyboard })} />}
-      {section === "general" && <General settings={settings} workspaceId={host} onSettings={onSettings} onShowWelcome={onShowWelcome} onClose={onClose} />}
-      {section === "workspaces" && <Workspaces invoke={invoke} workspaces={workspaces} onOpenLibrary={onOpenLibrary} onChanged={onWorkspacesChanged} />}
+      {section === "general" && <General settings={settings} onSettings={onSettings} onShowWelcome={onShowWelcome} onSection={onSection} />}
+      {section === "reading" && <Reading settings={settings} workspaceId={host} onSettings={onSettings} />}
       {section === "spelling" && <SpellingSettings />}
       {section === "search" && <SearchSettings invoke={invoke} workspaceId={host} info={info} settings={settings} onSettings={onSettings} />}
-      {section === "privacy" && <PrivacySettings settings={settings} onSettings={onSettings} />}
+      {/* What other plugins add to Privacy: the browser's data (org.key.web). */}
+      {section === "privacy" && contributedSettingsSections("app", "privacy").map(({ id, render }) => <Fragment key={id}>{render(cx)}</Fragment>)}
       {section === "services" && (
         <>
           <ServiceKeys invoke={invoke} />
@@ -257,6 +287,24 @@ export default function Settings({
         </>
       )}
       {section === "about" && <About info={info} />}
+    </>
+  );
+}
+
+/** Settings at one of Key's pages, in the frame. The workspace's pages are listed too; choosing
+ *  one asks the window for it (`openWorkspaceSettings`). The app draws both parts in one frame
+ *  with SettingsView. */
+export default function Settings(props: AppSettingsProps) {
+  const section = settingsSections("app").some((s) => s.id === props.section) ? props.section : "general";
+  return (
+    <SettingsFrame
+      place={{ window: "app", section }}
+      onPlace={(place) => (place.window === "app" ? props.onSection(place.section) : openWorkspaceSettings(place.section as never))}
+      workspaces={props.workspaces}
+      workspaceId={props.workspaceId}
+      onClose={props.onClose}
+    >
+      <AppSettingsPages {...props} section={section} />
     </SettingsFrame>
   );
 }
@@ -337,41 +385,36 @@ export function ThemePicker({ value, onChange }: { value: Theme; onChange: (them
   );
 }
 
-const SHORTCUTS: [string, string][] = [
-  ["Search everything", "⌘⇧F"],
-  ["Open quickly", "⌘P"],
-  ["New tab", "⌘T"],
-  ["Commands", "⌘K"],
-  ["Key Settings", "⌘,"],
-  ["Workspace Settings", "⌥⌘,"],
-];
-
 type OpenAtLaunch = "workspaces" | "restore" | "last";
 const OPEN_AT_LAUNCH: [OpenAtLaunch, string][] = [
   ["workspaces", "Show workspaces"],
   ["restore", "Reopen windows from last time"],
   ["last", "Open the last workspace"],
 ];
+/** What each kind of link is, under its name in Tabs and links. */
+const LINK_CONTEXT_DETAIL: Record<string, string> = {
+  notes: "A link to a source, note or page inside a note.",
+  embeds: "An item shown inside a note or document.",
+  backlinks: "The list of items that link to the one you are reading.",
+};
 
 function General({
   settings,
-  workspaceId,
   onSettings,
   onShowWelcome,
-  onClose,
+  onSection,
 }: {
   settings: AppSettings;
-  workspaceId?: string;
   onSettings: (patch: Partial<AppSettings>) => void;
   onShowWelcome: () => void;
-  onClose: () => void;
+  onSection: (section: SettingsSection) => void;
 }) {
   const mac = typeof navigator === "undefined" || /Mac/.test(navigator.platform);
   const trayPlace = mac ? "menu bar" : "notification area";
   const linkContexts = useSyncExternalStore(linkContextsPoint.subscribe, linkContextsPoint.all);
   // Added by the workspace launcher; older builds' settings files do not have it.
   const openAtLaunch = (settings as AppSettings & { openAtLaunch?: OpenAtLaunch }).openAtLaunch ?? "workspaces";
-  const reader = sanitizeReader(settings.reader);
+  const [glossary, setGlossary] = useState(false);
   return (
     <>
       <Group title="Startup">
@@ -391,7 +434,7 @@ function General({
           <input type="checkbox" className="kx-switch" aria-label={`Show Key in the ${trayPlace}`} checked={settings.menuBarExtra === true} onChange={(e) => onSettings({ menuBarExtra: e.target.checked })} />
         </Row>
       </Group>
-      <Group title="Tabs">
+      <Group title="Tabs and links">
         <Row label="New tabs open">
           <select className="kx-settings-select" aria-label="New tabs open" value={settings.newTabPosition ?? "next"} onChange={(e) => onSettings({ newTabPosition: e.target.value as "next" | "end" })}>
             <option value="next">After the active tab</option>
@@ -399,7 +442,7 @@ function General({
           </select>
         </Row>
         {linkContexts.map(({ data: c }) => (
-          <Row key={c.id} label={c.label}>
+          <Row key={c.id} label={c.label} detail={LINK_CONTEXT_DETAIL[c.id]}>
             <select
               className="kx-settings-select"
               aria-label={`${c.label} open`}
@@ -419,7 +462,49 @@ function General({
           </Row>
         ))}
       </Group>
-      <Group title="Reading" footer="Key remembers the view you used last for each kind of source. Switch with ⇧⌘R while reading.">
+      <Group title="Help">
+        <TipsRow />
+        <Row label="Welcome tour" detail="Run the first-time setup again: a library, Zotero and appearance.">
+          <button className="kx-settings-button" onClick={onShowWelcome}>
+            Show welcome
+          </button>
+        </Row>
+        <Row label="Glossary" detail={hintText("settings.general.glossary")}>
+          <button className="kx-settings-button" aria-expanded={glossary} onClick={() => setGlossary(!glossary)}>
+            {glossary ? "Hide" : "Show"}
+          </button>
+        </Row>
+        {glossary && (
+          <div className="kx-settings-row kx-settings-row-wide kx-settings-glossary">
+            <Glossary />
+          </div>
+        )}
+        <Row label="Keyboard shortcuts" detail="See and change the shortcut for every command.">
+          <button className="kx-settings-link" onClick={() => onSection("keyboard")}>
+            Keyboard
+            <Icon name="chevronRight" size={10} />
+          </button>
+        </Row>
+      </Group>
+      <Group>
+        <Row label="Reading mode, PDFs and Read Aloud">
+          <button className="kx-settings-link" onClick={() => onSection("reading")}>
+            Reading
+            <Icon name="chevronRight" size={10} />
+          </button>
+        </Row>
+      </Group>
+    </>
+  );
+}
+
+/** Reading: how PDFs and saved pages open, what the PDF reader marks, and Read Aloud. The
+ *  highlight colours are the workspace's (Workspace › Highlights). */
+function Reading({ settings, workspaceId, onSettings }: { settings: AppSettings; workspaceId?: string; onSettings: (patch: Partial<AppSettings>) => void }) {
+  const reader = sanitizeReader(settings.reader);
+  return (
+    <>
+      <Group title="Reading mode" footer="Key reopens each kind of source in the view you last used. Press ⇧⌘R to switch.">
         <Row label="Open PDFs in reading mode" help="settings.reading.mode" detail="The text, reflowed in your font and size. Highlights stay on the PDF.">
           <input
             type="checkbox"
@@ -438,13 +523,15 @@ function General({
             onChange={(e) => onSettings({ readingMode: { pdf: settings.readingMode?.pdf === true, web: e.target.checked } })}
           />
         </Row>
+      </Group>
+      <Group title="PDFs">
         <Row label="Open PDFs at" detail="The zoom a PDF opens at the first time. After that it opens where you left it.">
           <select className="kx-settings-select" aria-label="Open PDFs at" value={reader.fit} onChange={(e) => onSettings({ reader: { ...reader, fit: e.target.value === "page" ? "page" : "width" } })}>
             <option value="width">Page width</option>
             <option value="page">Whole page</option>
           </select>
         </Row>
-        <Row label="Show citation cards on hover" detail="A card for a citation or link when the pointer rests on it. Clicking still shows it.">
+        <Row label="Show citation cards on hover" detail="A card with the cited work when the pointer rests on a citation or link. Clicking still shows it.">
           <input
             type="checkbox"
             className="kx-switch"
@@ -453,7 +540,7 @@ function General({
             onChange={(e) => onSettings({ reader: { ...reader, citationHover: e.target.checked } })}
           />
         </Row>
-        <Row label="Mark links and citations" detail="A faint underline under links and citations in PDFs. Unmarked, they still open when clicked.">
+        <Row label="Mark links and citations" detail="A faint underline under links and citations. Without it, they still open when clicked.">
           <input
             type="checkbox"
             className="kx-switch"
@@ -464,48 +551,13 @@ function General({
         </Row>
       </Group>
       <ReadAloudSettingsGroup workspaceId={workspaceId} value={reader.readAloud} onChange={(readAloud) => onSettings({ reader: { ...reader, readAloud } })} />
-      <Group title="Highlight colours" footer="This workspace's colours, in every reader. A removed colour's highlights keep it. Press a colour's key with text selected to highlight in it.">
-        <div className="kx-settings-row kx-settings-row-wide">
-          <PaletteEditor workspaceId={workspaceId} />
-        </div>
-      </Group>
-      <Group title="Keyboard">
-        <div className="kx-settings-row kx-settings-row-wide">
-          <dl className="kx-settings-keys">
-            {SHORTCUTS.map(([label, keys]) => (
-              <div key={label}>
-                <dt>{label}</dt>
-                <dd>
-                  <kbd>{keys}</kbd>
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-        <Row label="All keyboard shortcuts">
-          <button
-            className="kx-settings-button"
-            onClick={() => {
-              onClose();
-              window.dispatchEvent(new CustomEvent("key:shortcuts"));
-            }}
-          >
-            Show all
+      <Group>
+        <Row label="Highlight colours" detail="Each workspace has its own colours.">
+          <button className="kx-settings-link" onClick={() => openWorkspaceSettings("highlights")}>
+            Highlights
+            <Icon name="chevronRight" size={10} />
           </button>
         </Row>
-      </Group>
-      <Group title="Getting started">
-        <Row label="Welcome tour" detail="Set up a library, Zotero and appearance again.">
-          <button className="kx-settings-button" onClick={onShowWelcome}>
-            Show welcome
-          </button>
-        </Row>
-        <TipsRow />
-      </Group>
-      <Group title="Glossary" intro="settings.general.glossary">
-        <div className="kx-settings-row kx-settings-row-wide kx-settings-glossary">
-          <Glossary />
-        </div>
       </Group>
     </>
   );
@@ -515,65 +567,12 @@ function General({
 function TipsRow() {
   const tips = useTips();
   return (
-    <Row label="Show tips" detail={hintText("settings.general.tips")}>
+    <Row label="Tips" detail={hintText("settings.general.tips")}>
       <button className="kx-settings-button" disabled={tips.off || !tips.seen.length} onClick={resetTips}>
         Show again
       </button>
       <input type="checkbox" className="kx-switch" aria-label="Show tips" checked={!tips.off} onChange={(e) => setTipsShown(e.target.checked)} />
     </Row>
-  );
-}
-
-/** Every workspace on this Mac; what belongs to one is in its Workspace Settings. */
-function Workspaces({
-  invoke,
-  workspaces,
-  onOpenLibrary,
-  onChanged,
-}: {
-  invoke: Invoke;
-  workspaces: WorkspaceSummary[];
-  onOpenLibrary: (workspaceId: string) => void;
-  onChanged: () => void;
-}) {
-  const [counts, setCounts] = useState<Record<string, number>>({});
-  useEffect(() => {
-    for (const w of workspaces)
-      void libraryAction("library.status.get", { workspaceId: w.id })
-        .then((s) => setCounts((c) => ({ ...c, [w.id]: s.counts.all })))
-        .catch(() => {});
-  }, [invoke, workspaces]);
-  return (
-    <Group title="Your workspaces" help="settings.libraries.what" intro="settings.libraries.intro" footer="Each workspace is a folder on this Mac with its own settings. Files you link stay where they are.">
-      {workspaces.map((w) => (
-        <Row
-          key={w.id}
-          label={
-            <>
-              <span className="kx-settings-swatch" style={{ background: w.color || undefined }}>
-                {w.icon || w.name.slice(0, 1)}
-              </span>
-              {w.name}
-            </>
-          }
-          path
-          detail={`${counts[w.id] === undefined ? "…" : `${counts[w.id].toLocaleString()} sources`} · ${w.root.replace(/^\/Users\/[^/]+/, "~")}`}
-        >
-          <button className="kx-settings-button" aria-label={`Settings for ${w.name}`} onClick={() => openWorkspaceSettings("workspace", w.id)}>
-            Settings…
-          </button>
-          <button className="kx-settings-button" onClick={() => onOpenLibrary(w.id)}>
-            Open
-          </button>
-        </Row>
-      ))}
-      <div className="kx-settings-row kx-settings-row-action">
-        <button className="kx-settings-link" onClick={() => void bridge().addWorkspace().then((added) => added && onChanged())}>
-          <Icon name="plus" size={11} />
-          Add workspace…
-        </button>
-      </div>
-    </Group>
   );
 }
 
@@ -616,10 +615,11 @@ function SearchSettings({
           />
         </Row>
       </Group>
-      <Group footer="Indexing progress, pausing and analysing PDFs again are per workspace.">
-        <Row label="Indexing in this workspace">
-          <button className="kx-settings-button" onClick={() => openWorkspaceSettings("indexing")}>
-            Workspace Settings…
+      <Group>
+        <Row label="Indexing progress and pausing" detail="Each workspace has its own.">
+          <button className="kx-settings-link" onClick={() => openWorkspaceSettings("indexing")}>
+            Indexing
+            <Icon name="chevronRight" size={10} />
           </button>
         </Row>
       </Group>
@@ -627,14 +627,46 @@ function SearchSettings({
   );
 }
 
-/** What leaves this Mac, and the default for automatic lookups. */
-function PrivacySettings({ settings, onSettings }: { settings: AppSettings; onSettings: (patch: Partial<AppSettings>) => void }) {
+/** What leaves this Mac, each with whether it is on and the page that changes it, and the
+ *  default for automatic lookups. */
+function PrivacySettings({ settings, onSettings, onSection }: { settings: AppSettings; onSettings: (patch: Partial<AppSettings>) => void; onSection: (section: SettingsSection) => void }) {
   // The lookups' settings are org.key.metadata's: they leave with it and keep their values.
   const metadata = useSeam<MetadataLookups>("org.key.metadata.lookups");
+  const pages = new Set(settingsSections("app").map((s) => s.id));
+  const to = (section: SettingsSection, label: string) =>
+    pages.has(section) && (
+      <button className="kx-settings-link" onClick={() => onSection(section)}>
+        {label}
+        <Icon name="chevronRight" size={10} />
+      </button>
+    );
+  const state = (text: string) => <span className="kx-settings-badge">{text}</span>;
   return (
     <>
-      {metadata && <Group title="Metadata lookups" help="settings.search.metadata" footer="Only identifiers and titles are sent to OpenAlex and Crossref, never your files or notes.">
-        <Row label="Look up new sources automatically" detail="Fills in authors, journal, topics, citation counts and retractions. The default for every workspace; a workspace can choose its own.">
+      <Group title="What leaves this Mac">
+        <Row label="Identifiers and titles" detail="Sent to OpenAlex and Crossref to look up a source's details, when lookups are on or you ask.">
+          {metadata && state(settings.openalex ? "On" : "Only when you ask")}
+        </Row>
+        <Row label="Web searches" detail="Your search text goes to the scholarly sources and search engines you turned on.">
+          {to("web", "Web search")}
+        </Row>
+        <Row label="Text you send to Key’s AI" detail="Sent to the provider you chose, only when you ask, with just the passages the task needs.">
+          {to("ai", "Key’s AI")}
+        </Row>
+        <Row label="Agents" detail="An agent sends what it reads to its own provider.">
+          {to("agents", "Agents")}
+        </Row>
+        <Row label="Article downloads" detail="Go through your browser and your library's proxy.">
+          {to("access", "Library access")}
+        </Row>
+        <Row label="Your files, notes and highlights" detail="Stay on this Mac. Search runs on a model on this Mac.">
+          <span className="kx-settings-badge" data-tone="ok">
+            Not sent
+          </span>
+        </Row>
+      </Group>
+      {metadata && <Group title="Lookups" help="settings.search.metadata" footer="Only identifiers and titles are sent to OpenAlex and Crossref, never your files or notes.">
+        <Row label="Look up new sources automatically" detail="Fills in authors, journal, topics, citation counts and retractions. A workspace can turn this off for itself.">
           <input
             type="checkbox"
             className="kx-switch"
@@ -654,12 +686,6 @@ function PrivacySettings({ settings, onSettings }: { settings: AppSettings; onSe
           />
         </Row>
       </Group>}
-      <Group title="What leaves this Mac">
-        <Row label="Your files, notes and searches" detail="Stay on this Mac. Search runs on a local model." />
-        <Row label="Identifiers and titles" detail="To OpenAlex and Crossref, when lookups are on or you ask." />
-        <Row label="Web searches" detail="To the providers turned on in Web & browser." />
-        <Row label="AI assistant" detail="Only when you ask, with just the passages a task needs." />
-      </Group>
     </>
   );
 }
@@ -682,8 +708,8 @@ function About({ info }: { info: AppInfo }) {
       <Group title="Where your data lives">
         {[
           ["App settings", info.userData],
-          ["Libraries", info.workspaceParent],
-          ["Search model", info.modelDir],
+          ["Workspaces", info.workspaceParent],
+          ["Search models", info.modelDir],
         ].map(([label, path]) => (
           <Row key={label} label={label} path detail={home(path)}>
             <button className="kx-settings-button" onClick={() => void shellUi.revealPath(path)}>
@@ -693,7 +719,7 @@ function About({ info }: { info: AppInfo }) {
         ))}
       </Group>
       <Group title="Licences">
-        <Row label="Key" detail="MIT licence." />
+        <Row label="Key" detail="MIT licence. Free and non-commercial." />
         <Row label="Acknowledgements" detail="Open-source software, fonts, models and citation styles Key includes.">
           <button className="kx-settings-button" disabled={!info.notices} onClick={() => info.notices && void shellUi.openPath(info.notices)}>
             Open

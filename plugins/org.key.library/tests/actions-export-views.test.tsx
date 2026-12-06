@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Item 13c: Workspace Settings › Files and › Markdown on their real controls, and the readable
+// Item 13c: Settings › This workspace › Files and › Markdown on their real controls, and the readable
 // paths a drag out uses. One fake host answers the legacy commands and their typed actions;
 // unless B1_LEGACY is set, the migrated legacy commands are refused (test-action-host.ts).
 import React, { act } from "react";

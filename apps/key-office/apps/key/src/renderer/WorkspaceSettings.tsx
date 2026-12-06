@@ -1,10 +1,12 @@
-// Workspace Settings: what belongs to one workspace (its name and folder, Zotero, indexing and
-// lookups, citations and exports, file names, feeds), in the same frame as Key Settings. Every
-// value here is stored in that workspace's own library; where Key Settings holds a default
-// (citation style, lookups) the workspace uses it until it chooses its own.
+// The workspace's part of Settings: what belongs to one workspace (its name and folder, sources,
+// highlight colours, reference managers, indexing, citations, exports, file names, history,
+// feeds), in the same frame as Key's part. Every value here is stored in that workspace's own
+// library; where Key's part holds a default (citation style, lookups) the workspace uses it
+// until it chooses its own.
 import { Fragment, useEffect, useState } from "react";
 import { Icon } from "./icons";
 import { useLibraryStatus } from "./status-poll";
+import { PaletteEditor } from "@key-reader/ui/PaletteEditor";
 import { ActivityPanel, olderSources } from "./contributions/search";
 import { bridge, type AppInfo, type AppSettings, type Invoke, type WorkspaceSummary } from "./library-api";
 import { Group, Overridable, Row, SettingsFrame } from "./Settings";
@@ -66,23 +68,10 @@ export function useWorkspaceSettings(invoke: Invoke, workspaceId: string) {
   return { state, patch, error };
 }
 
-export default function WorkspaceSettings({
-  section,
-  onSection,
-  workspaceId,
-  onWorkspace,
-  invoke,
-  workspaces,
-  settings,
-  info,
-  onSettings,
-  onClose,
-  onWorkspacesChanged,
-  onRemoved,
-}: {
+export interface WorkspaceSettingsProps {
   section: WorkspaceSettingsSection;
   onSection: (section: WorkspaceSettingsSection) => void;
-  /** The workspace being edited (the window's own unless another was picked). */
+  /** The workspace being changed (the window's own unless another was picked). */
   workspaceId: string;
   onWorkspace: (workspaceId: string) => void;
   invoke: Invoke;
@@ -94,59 +83,70 @@ export default function WorkspaceSettings({
   onWorkspacesChanged: () => void;
   /** After Remove from Key: the workspace the window now shows. */
   onRemoved: (shown: string) => void;
-}) {
+  /** All workspaces › Open: shows that workspace in the window. */
+  onOpenLibrary?: (workspaceId: string) => void;
+}
+
+/** The pages of the workspace's part of Settings, without the frame. */
+export function WorkspaceSettingsPages({ section, workspaceId, onWorkspace, invoke, workspaces, settings, info, onSettings, onClose, onWorkspacesChanged, onRemoved, onOpenLibrary }: WorkspaceSettingsProps) {
   const workspace = workspaces.find((w) => w.id === workspaceId) ?? workspaces[0];
   const ws = useWorkspaceSettings(invoke, workspace?.id ?? "");
   useContributionPoint(settingsSectionsPoint);
   if (!workspace) return null;
   const id = workspace.id;
   const current = settingsSections("workspace").some((s) => s.id === section) ? section : "workspace";
+  const cx = { workspaces, workspaceId: id, invoke, info, settings, onSettings, onWorkspace, onWorkspacesChanged, workspaceSettings: ws, onClose };
+  const sections = (page: string) => contributedSettingsSections("workspace", page).map(({ id: key, render }) => <Fragment key={key}>{render(cx)}</Fragment>);
+  return (
+    <div key={id} className="kx-settings-workspace" data-workspace={id}>
+      {ws.error && (
+        <p className="kx-settings-footnote kx-cite-error" role="alert">
+          {ws.error}
+        </p>
+      )}
+      {current === "workspace" && <General invoke={invoke} workspace={workspace} ws={ws} onClose={onClose} onChanged={onWorkspacesChanged} onRemoved={onRemoved} />}
+      {/* Sources: looking a new source up and finding its PDF, then the library's groups
+          (org.key.library): where new sources go, tags and possible duplicate people. */}
+      {current === "sources" && <WhenAdded invoke={invoke} workspaceId={id} ws={ws} />}
+      {current === "sources" && sections("sources")}
+      {current === "highlights" && (
+        <Group title="Highlight colours" footer="With text selected, press a colour's key to highlight in it. Highlights in a colour you remove keep that colour. To change the colour of existing highlights, select them in the Highlights view and choose Recolour.">
+          <div className="kx-settings-row kx-settings-row-wide">
+            <PaletteEditor workspaceId={id} />
+          </div>
+        </Group>
+      )}
+      {/* Reference managers (org.key.zotero, org.key.endnote, org.key.bibtex): Zotero, then the
+          others this workspace follows, each showing nothing until one is set up. */}
+      {current === "zotero" && sections("zotero")}
+      {current === "indexing" && <Indexing invoke={invoke} workspaceId={id} ws={ws} />}
+      {/* The citation style and citation keys (org.key.citations). */}
+      {current === "citations" && sections("citations")}
+      {/* Pages plugin packages draw (Export from its sections, the library's Files and History,
+          org.key.feeds's Feeds & alerts). */}
+      {contributedSettingsPage("workspace", current)?.(cx)}
+      {current === "workspaces" && <Workspaces invoke={invoke} workspaces={workspaces} current={id} onWorkspace={onWorkspace} onOpenLibrary={onOpenLibrary} onChanged={onWorkspacesChanged} />}
+    </div>
+  );
+}
+
+/** Settings at one of a workspace's pages, in the frame. Key's pages are listed too; choosing one
+ *  asks the window for it (`openKeySettings`). The app draws both parts in one frame with
+ *  SettingsView. */
+export default function WorkspaceSettings(props: WorkspaceSettingsProps) {
+  const workspace = props.workspaces.find((w) => w.id === props.workspaceId) ?? props.workspaces[0];
+  if (!workspace) return null;
+  const section = settingsSections("workspace").some((s) => s.id === props.section) ? props.section : "workspace";
   return (
     <SettingsFrame
-      label="Workspace Settings"
-      title={
-        <label className="kx-settings-picker" title="Choose which workspace to edit">
-          <span className="kx-settings-swatch" style={{ background: workspace.color || undefined }}>
-            {workspace.icon || <Icon name="workspace" size={12} />}
-          </span>
-          <strong>{workspace.name}</strong>
-          {workspaces.length > 1 && <Icon name="chevronUpDown" size={10} />}
-          {workspaces.length > 1 && (
-            <select aria-label="Workspace to edit" value={id} onChange={(e) => onWorkspace(e.target.value)}>
-              {workspaces.map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.name}
-                </option>
-              ))}
-            </select>
-          )}
-        </label>
-      }
-      scope={`Applies to ${workspace.name}`}
-      scopeHelp="settings.scope.workspace"
-      groups={settingsGroups<WorkspaceSettingsSection>("workspace")}
-      section={current}
-      onSection={onSection}
-      elsewhere={{ label: "Key Settings", sections: settingsSections("app"), open: (s) => openKeySettings(s as never) }}
-      onClose={onClose}
+      place={{ window: "workspace", section }}
+      onPlace={(place) => (place.window === "workspace" ? props.onSection(place.section as WorkspaceSettingsSection) : openKeySettings(place.section as never))}
+      workspaces={props.workspaces}
+      workspaceId={workspace.id}
+      onWorkspace={props.onWorkspace}
+      onClose={props.onClose}
     >
-      <div key={id} className="kx-settings-workspace" data-workspace={id}>
-        {ws.error && (
-          <p className="kx-settings-footnote kx-cite-error" role="alert">
-            {ws.error}
-          </p>
-        )}
-        {current === "workspace" && <General invoke={invoke} workspace={workspace} ws={ws} onClose={onClose} onChanged={onWorkspacesChanged} onRemoved={onRemoved} />}
-        {/* Reference managers (org.key.zotero, org.key.endnote, org.key.bibtex): Zotero, then the
-            others this workspace follows, each showing nothing until one is set up. */}
-        {current === "zotero" && contributedSettingsSections("workspace", "zotero").map(({ id: key, render }) => <Fragment key={key}>{render({ workspaces, workspaceId: id, invoke, info, settings, onSettings, onWorkspace, onWorkspacesChanged })}</Fragment>)}
-        {current === "indexing" && <Indexing invoke={invoke} workspaceId={id} ws={ws} />}
-        {/* The citation style and citation keys (org.key.citations), then automatic exports
-            (org.key.bibtex): each gone while its plugin is off. */}
-        {current === "citations" && contributedSettingsSections("workspace", "citations").map(({ id: key, render }) => <Fragment key={key}>{render({ workspaces, workspaceId: id, invoke, info, settings, onSettings, onWorkspace, onWorkspacesChanged })}</Fragment>)}
-        {/* Pages plugin packages draw (the library's Markdown export and Files, org.key.feeds's Feeds & alerts). */}
-        {contributedSettingsPage("workspace", current)?.({ workspaces, workspaceId: id, invoke })}
-      </div>
+      <WorkspaceSettingsPages {...props} section={section} />
     </SettingsFrame>
   );
 }
@@ -232,7 +232,7 @@ function General({ invoke, workspace, ws, onClose, onChanged, onRemoved }: { inv
           </span>
         </Row>
       </Group>
-      <Group title="Location" footer="Move… takes the folder and everything in it to another folder on the same disk; its tabs close and reopen.">
+      <Group title="Location" footer="Move takes the folder and everything in it to another place on the same disk. Its tabs close and reopen.">
         <Row label="Folder" path detail={home(workspace.root)}>
           <button className="kx-settings-button" onClick={() => void shellUi.revealPath(workspace.root)}>
             Show in Finder
@@ -251,10 +251,10 @@ function General({ invoke, workspace, ws, onClose, onChanged, onRemoved }: { inv
         </Row>
         {moveError && <p className="kx-settings-footnote kx-cite-error" role="alert">{moveError}</p>}
       </Group>
-      {/* The library's groups (org.key.library): where works added from a source go, and its tags. */}
+      {/* What plugins add to General. */}
       {contributedSettingsSections("workspace", "workspace").map(({ id: key, render }) => <Fragment key={key}>{render({ workspaces: [workspace], workspaceId: workspace.id, invoke, workspaceSettings: ws, onClose })}</Fragment>)}
       <Group title="Remove">
-        <Row label="Remove from Key" detail="Only Key forgets the workspace. Nothing in its folder is deleted.">
+        <Row label="Remove from Key" detail="Removes the workspace from Key. The folder and its files stay on this Mac.">
           <button className="kx-settings-button kx-settings-danger" disabled={removing} onClick={() => void remove()}>
             Remove…
           </button>
@@ -292,12 +292,6 @@ function Indexing({ invoke, workspaceId, ws }: { invoke: Invoke; workspaceId: st
   const references = (status as { references?: { title?: string; stage: string; done: number; total: number } | null } | undefined)?.references;
   const counts = status?.counts;
   const failed = counts?.attention ?? 0;
-  const lookups = ws.state?.effective.lookups ?? true;
-  const ownLookups = ws.state?.own.lookups;
-  // Looking sources up is org.key.metadata's: its row leaves with it, its choice is kept.
-  const metadata = useSeam<MetadataLookups>("org.key.metadata.lookups");
-  // Find PDF is org.key.pdf's: while it is off the switch is off limits and says why.
-  const pdfFinder = usePdfFinder();
   return (
     <>
       <Group title="Indexing" help="settings.search.indexing" footer={message || "Indexing reads each source once so search can find it. Sources you open or scroll to go first."}>
@@ -402,17 +396,41 @@ function Indexing({ invoke, workspaceId, ws }: { invoke: Invoke; workspaceId: st
           </button>
         </Row>
       </Group>
-      <Group title="Lookups" help="settings.search.metadata" footer="Only identifiers and titles are sent to OpenAlex and Crossref, never your files or notes.">
-        {metadata && <Row
-          label="Look up new sources in OpenAlex"
+      <Group>
+        <Row label="Models and PDF layout" detail="Shared by every workspace.">
+          <button className="kx-settings-link" onClick={() => openKeySettings("search")}>
+            Search &amp; models
+            <Icon name="chevronRight" size={10} />
+          </button>
+        </Row>
+      </Group>
+    </>
+  );
+}
+
+/** Sources › When a source is added: looking it up (org.key.metadata) and finding its PDF
+ *  (org.key.pdf). */
+function WhenAdded({ invoke, workspaceId, ws }: { invoke: Invoke; workspaceId: string; ws: Ws }) {
+  const status = useLibraryStatus(invoke, workspaceId);
+  const lookups = ws.state?.effective.lookups ?? true;
+  const ownLookups = ws.state?.own.lookups;
+  // Looking sources up is org.key.metadata's: its row leaves with it, its choice is kept.
+  const metadata = useSeam<MetadataLookups>("org.key.metadata.lookups");
+  // Find PDF is org.key.pdf's: while it is off the switch is off limits and says why.
+  const pdfFinder = usePdfFinder();
+  return (
+    <Group title="When a source is added" help="settings.search.metadata" footer="Only identifiers and titles are sent to OpenAlex and Crossref, never your files or notes.">
+      {metadata && (
+        <Row
+          label="Look up its details"
           detail={
             !lookups
-              ? "Only when you ask"
+              ? "Only when you ask."
               : status?.enrichment
                 ? `${status.enrichment.toLocaleString()} waiting`
                 : olderSources(status?.backfill)
                   ? `${olderSources(status?.backfill).toLocaleString()} older sources when idle`
-                  : "Authors, journal, topics, citations and retraction checks"
+                  : "Authors, journal, topics, citation counts and retraction checks, from OpenAlex."
           }
         >
           {ws.state && (
@@ -420,24 +438,85 @@ function Indexing({ invoke, workspaceId, ws }: { invoke: Invoke; workspaceId: st
               <input type="checkbox" className="kx-switch" aria-label="Look up new sources in OpenAlex" checked={lookups} onChange={(e) => void ws.patch({ lookups: e.target.checked })} />
             </Overridable>
           )}
-        </Row>}
-        <Row
-          label="Find PDFs automatically"
-          help="settings.libraries.find-pdf"
-          detail={pdfFinder ? "Look for a free, legal (open-access) PDF when a reference without one is added." : "PDF is turned off in Settings › Plugins. Your choice is kept for when it is on again."}
-        >
-          <input
-            type="checkbox"
-            className="kx-switch"
-            aria-label="Find PDFs automatically when adding"
-            disabled={!ws.state || !pdfFinder}
-            checked={ws.state?.effective.findPdfOnAdd === true}
-            onChange={(e) => void ws.patch({ findPdfOnAdd: e.target.checked })}
-          />
         </Row>
-        {/* The library's (org.key.library): possible duplicate people to review. */}
-        {contributedSettingsSections("workspace", "indexing").map(({ id: key, render }) => <Fragment key={key}>{render({ workspaces: [], workspaceId, invoke, workspaceSettings: ws })}</Fragment>)}
-      </Group>
-    </>
+      )}
+      <Row
+        label="Find its PDF"
+        help="settings.libraries.find-pdf"
+        detail={pdfFinder ? "Look for a free, legal (open-access) PDF when a reference without one is added." : "PDF is turned off in Settings › Plugins. Your choice is kept for when it is on again."}
+      >
+        <input
+          type="checkbox"
+          className="kx-switch"
+          aria-label="Find PDFs automatically when adding"
+          disabled={!ws.state || !pdfFinder}
+          checked={ws.state?.effective.findPdfOnAdd === true}
+          onChange={(e) => void ws.patch({ findPdfOnAdd: e.target.checked })}
+        />
+      </Row>
+    </Group>
+  );
+}
+
+/** Every workspace on this Mac: open one, change its settings here, or add another. */
+function Workspaces({
+  invoke,
+  workspaces,
+  current,
+  onWorkspace,
+  onOpenLibrary,
+  onChanged,
+}: {
+  invoke: Invoke;
+  workspaces: WorkspaceSummary[];
+  current: string;
+  onWorkspace: (workspaceId: string) => void;
+  onOpenLibrary?: (workspaceId: string) => void;
+  onChanged: () => void;
+}) {
+  const [counts, setCounts] = useState<Record<string, number>>({});
+  useEffect(() => {
+    for (const w of workspaces)
+      void libraryAction("library.status.get", { workspaceId: w.id })
+        .then((s) => setCounts((c) => ({ ...c, [w.id]: s.counts.all })))
+        .catch(() => {});
+  }, [invoke, workspaces]);
+  return (
+    <Group title="Your workspaces" help="settings.libraries.what" intro="settings.libraries.intro" footer="Each workspace is a folder on this Mac with its own settings. Files you link stay where they are.">
+      {workspaces.map((w) => (
+        <Row
+          key={w.id}
+          label={
+            <>
+              <span className="kx-settings-swatch" style={{ background: w.color || undefined }}>
+                {w.icon || w.name.slice(0, 1)}
+              </span>
+              {w.name}
+            </>
+          }
+          path
+          detail={`${counts[w.id] === undefined ? "…" : `${counts[w.id].toLocaleString()} sources`} · ${home(w.root)}`}
+        >
+          {w.id === current ? (
+            <span className="kx-settings-badge">Shown here</span>
+          ) : (
+            <button className="kx-settings-button" aria-label={`Settings for ${w.name}`} onClick={() => onWorkspace(w.id)}>
+              Settings
+            </button>
+          )}
+          {onOpenLibrary && (
+            <button className="kx-settings-button" aria-label={`Open ${w.name}`} onClick={() => onOpenLibrary(w.id)}>
+              Open
+            </button>
+          )}
+        </Row>
+      ))}
+      <div className="kx-settings-row kx-settings-row-action">
+        <button className="kx-settings-link" onClick={() => void bridge().addWorkspace().then((added) => added && onChanged())}>
+          <Icon name="plus" size={11} />
+          Add workspace…
+        </button>
+      </div>
+    </Group>
   );
 }

@@ -1,5 +1,5 @@
 // File naming rules and the readable mirror folder (key-biblio filenames.rs, file_mirror.rs
-// in the host): Workspace Settings › Files, the rename confirmation (in Settings, or a sheet for the
+// in the host): Settings › This workspace › Files, the rename confirmation (in Settings, or a sheet for the
 // library's selection), and readable names for files dragged out of the app.
 import { openWorkspaceSettings } from "../../../apps/key-office/apps/key/src/renderer/settings-catalog";
 import { libraryAction } from "../../../apps/key-office/apps/key/src/renderer/actions-library";
@@ -117,7 +117,7 @@ async function applyRenames(workspaceId: string | undefined, plan: Plan) {
   );
 }
 
-/** Workspace Settings › Files. */
+/** Settings › This workspace › Files. */
 /** For one workspace (Workspace Settings keys it by workspace, so state starts fresh). */
 export function FileSettings({ invoke, workspaceId }: { invoke: Invoke; workspaceId?: string }) {
   const [rules, setRules] = useState<NamingRules>();
@@ -352,7 +352,7 @@ function RenameSheet({ invoke, workspaceId, ids, onClose }: { invoke: Invoke; wo
       <div className="key-property-editor kx-files-rename" role="dialog" aria-label="Rename files" data-modal-view="rename">
         <header>
           <h2>{plan?.renames.length ? `Rename ${plural(plan.renames.length, "file")}?` : "Rename files"}</h2>
-          <p>By the rule in Workspace Settings › Files. Linked files are renamed where they are; Undo puts the names back.</p>
+          <p>By the rule in Settings › This workspace › Files. Linked files are renamed where they are; Undo puts the names back.</p>
           <button className="kx-sheet-close" aria-label="Close" onClick={onClose}>
             <Icon name="close" size={10} />
           </button>

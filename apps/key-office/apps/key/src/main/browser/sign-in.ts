@@ -335,7 +335,7 @@ export class SignInService {
       await sheet({
         type: "info",
         message: `Key can’t read ${handoff.appName}’s sign-ins`,
-        detail: "Key can bring sign-ins over from Chrome, Edge, Brave, Arc, Vivaldi, Firefox and Safari. Choose one of them under Settings › Web & browser, then try again.",
+        detail: "Key can bring sign-ins over from Chrome, Edge, Brave, Arc, Vivaldi, Firefox and Safari. Choose one of them under Settings › Browser extension, then try again.",
         buttons: ["OK"],
       });
       return "failed";
@@ -347,7 +347,7 @@ export class SignInService {
         type: "info",
         message: "Key needs Full Disk Access to read Safari’s sign-ins",
         detail:
-          "macOS keeps Safari’s cookies private. To bring this sign-in over, turn Key on under System Settings › Privacy & Security › Full Disk Access, reopen Key and try again. Or choose another browser under Settings › Web & browser.",
+          "macOS keeps Safari’s cookies private. To bring this sign-in over, turn Key on under System Settings › Privacy & Security › Full Disk Access, reopen Key and try again. Or choose another browser under Settings › Browser extension.",
         buttons: ["Open Privacy & Security", "Cancel"],
         cancelId: 1,
       });
