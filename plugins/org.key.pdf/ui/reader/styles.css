@@ -3644,7 +3644,7 @@
 .pdfjs-draw-bar-done {
   height: 26px;
   margin-left: 4px;
-  padding: 0 10px;
+  padding: 0 8px;
   border: 0;
   border-radius: var(--kx-radius-sm, 6px);
   color: var(--key-accent);

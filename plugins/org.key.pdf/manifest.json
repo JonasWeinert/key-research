@@ -79,6 +79,7 @@
       "key-pdf-runtime",
       "key-pdfium",
       "key-sidecar-store",
+      "key-speech",
       "opendataloader-pdf-rs"
     ],
     "actions": [
