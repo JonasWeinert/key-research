@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const { pairCode, pair, client, search, cite, gather, read, fieldOoxml, linksOoxml, citationOoxml, describe, waiting, KeyCiteError } = require("../src/key-cite-core.js");
+const { pairCode, pair, client, search, cite, gather, read, fieldOoxml, linksOoxml, citationOoxml, describe, waiting, KeyCiteError, htmlRuns, bibliographyOoxml, escapeXml, unescapeXml } = require("../src/key-cite-core.js");
 
 function stub(routes) {
   const calls = [];
@@ -104,4 +104,26 @@ test("review outputs Key sent to Word wait until placed", async () => {
   const found = await waiting(key, "wordDesktop", ["r1/forest@1"]);
   assert.deepEqual(calls[0].body, { workspaceId: "w1", target: "wordDesktop" });
   assert.deepEqual(found, [{ id: "r1/prisma@2", label: "Sleep review · PRISMA flow diagram", marker: "key-review:r1/prisma", html: "<figure/>", text: "", at: 2 }]);
+});
+
+test("writes the bibliography as Key's documents keep it: styled runs in its hidden bookmark", () => {
+  const runs = htmlRuns('<div class="csl-left-margin">[1]</div><div class="csl-right-inline">Doe, J. <i>Sleep &amp; memory</i>. <span style="font-variant:small-caps;">Nat</span> 2<sup>nd</sup></div>');
+  assert.deepEqual(runs, [
+    { text: "[1]" },
+    { text: "\t" },
+    { text: "Doe, J. " },
+    { text: "Sleep & memory", i: true },
+    { text: ". " },
+    { text: "Nat", sc: true },
+    { text: " 2" },
+    { text: "nd", sup: true },
+  ]);
+  const xml = bibliographyOoxml([{ id: "a", html: "Doe <i>A</i>" }, { id: "b", text: "Roe <B>" }], true, "_Key_Bibliography");
+  assert.match(xml, /<w:bookmarkStart w:id="0" w:name="_Key_Bibliography"\/><w:r><w:t xml:space="preserve">Doe <\/w:t><\/w:r><w:r><w:rPr><w:i\/><\/w:rPr>/);
+  assert.match(xml, /Roe &lt;B&gt;<\/w:t><\/w:r><w:bookmarkEnd w:id="0"\/><\/w:p>/);
+  assert.equal((xml.match(/<w:pStyle w:val="Bibliography"\/><w:ind w:left="720" w:hanging="720"\/>/g) || []).length, 2);
+  assert.match(xml, /w:styleId="Bibliography"/);
+  // No entries yet: an empty paragraph keeps the bookmark, so the next update finds it.
+  assert.match(bibliographyOoxml([], false, "_Key_Bibliography"), /<w:bookmarkStart[^>]*\/><w:r><\/w:r><w:bookmarkEnd/);
+  assert.equal(unescapeXml(escapeXml('{"a":"<&>"}')), '{"a":"<&>"}');
 });

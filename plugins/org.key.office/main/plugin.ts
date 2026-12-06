@@ -38,6 +38,8 @@ export async function startOffice(app: OfficeAppServices, extras: { addins?: Act
     office: (command, args) => host.invoke(command, args),
     library: (command, args, workspaceId) => app.library(command, args, workspaceId),
     addins: extras.addins,
+    pick: app.citeFinder,
+    openLink: app.openItemLink,
   });
   documents = new DocumentFiles({
     host,

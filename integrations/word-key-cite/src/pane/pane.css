@@ -1,0 +1,180 @@
+/* Key Cite's task pane: Key's pane column (office-kit's panes.css and citations.css) filling
+   Word's task pane, in Key's tokens, which follow the system's light or dark look as Word does. */
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+body {
+  background: var(--kx-bg);
+  color: var(--kx-text);
+  font: var(--kx-font-size-body) / 1.4 var(--kx-font);
+  -webkit-font-smoothing: antialiased;
+}
+.kc-app {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* The panes, as tabs: the task pane is one narrow column. */
+.kc-panes {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.kc-tabs {
+  /* Word puts its add-in options button over the pane's top right corner. */
+  padding: 10px 44px 0 10px;
+}
+.kc-tabs .kdxp-tabs {
+  margin: 0;
+}
+.kc-pane {
+  flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 8px 10px 16px;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Connect. */
+.kc-connect {
+  margin: auto;
+  max-width: 300px;
+  padding: 24px 18px;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  text-align: center;
+  color: var(--kx-text);
+  --kx-glyph-caret: var(--kx-accent);
+}
+.kc-connect h1 {
+  margin: 4px 0 0;
+  font: 600 var(--kx-font-size-title3) / 1.3 var(--kx-font-display);
+}
+.kc-connect p {
+  margin: 0;
+  color: var(--kx-text-2);
+}
+.kc-primary,
+.kc-button {
+  font: inherit;
+  border: 0;
+  border-radius: var(--kx-radius-sm);
+  cursor: default;
+}
+.kc-primary {
+  margin-top: 6px;
+  padding: 7px 16px;
+  background: var(--kx-accent);
+  color: var(--kx-accent-ink);
+  font-weight: 600;
+}
+.kc-primary:hover {
+  filter: brightness(1.06);
+}
+.kc-primary:focus-visible,
+.kc-button:focus-visible,
+.kc-link:focus-visible {
+  outline: 2px solid var(--kx-accent);
+  outline-offset: 2px;
+}
+.kc-code {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: var(--kx-radius-sm);
+  background: var(--kx-accent-soft);
+  color: var(--kx-text);
+}
+.kc-code strong {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.06em;
+}
+.kc-problem {
+  color: var(--kx-red-text);
+}
+.kc-note,
+.kc-connect .kc-note {
+  color: var(--kx-text-2);
+  font-size: var(--kx-font-size-caption);
+}
+
+/* From Key. */
+.kc-outputs {
+  display: grid;
+  gap: 10px;
+}
+.kc-outputs .kc-note {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.kc-output-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+.kc-output-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: var(--kx-radius-sm);
+}
+.kc-output-list li:hover {
+  background: var(--kx-fill);
+}
+.kc-button {
+  padding: 3px 10px;
+  background: var(--kx-fill-2);
+  color: var(--kx-text);
+}
+.kc-button:disabled {
+  opacity: 0.5;
+}
+.kc-empty {
+  margin: 0;
+  padding: 18px 0;
+  text-align: center;
+  color: var(--kx-text-3);
+}
+.kc-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.kc-link {
+  font: inherit;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--kx-accent-text);
+  cursor: default;
+}
+
+/* Messages. */
+.kc-toast {
+  margin: 0 10px 10px;
+  padding: 8px 10px;
+  border-radius: var(--kx-radius-sm);
+  background: var(--kx-bg-raised);
+  box-shadow: var(--kx-shadow-card);
+  color: var(--kx-text);
+  font-size: var(--kx-font-size-small);
+}
+.kc-toast[data-kind="error"] {
+  box-shadow: inset 3px 0 0 var(--kx-red), var(--kx-shadow-card);
+}

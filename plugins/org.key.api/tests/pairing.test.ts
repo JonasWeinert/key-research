@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ApiCredentials } from "../main/credentials";
 import { ApiHttpHandler } from "../main/http";
-import { ADDIN_ACTIONS, ApiPairing, addinGrant, pairingGrant, validatePairing, type PairingAnswer, type PairingPrompt } from "../main/pairing";
+import { ADDIN_ACTIONS, ApiPairing, addinGrant, pairingGrant, refreshAddinGrants, validatePairing, type PairingAnswer, type PairingPrompt } from "../main/pairing";
 import { LocalApiServer } from "../main/server";
 import { addinFile } from "../main/runtime";
 import { request, MemoryResponse } from "../main/http-testing";
@@ -136,6 +136,8 @@ describe("pairing a command-line client", () => {
     // Word opens the pane with its own query added.
     expect((await get("/addins/word-key-cite/taskpane.html?_host_Info=Word$Mac$16.01$en-US$$$$0")).statusCode).toBe(200);
     expect((await get("/addins/word-key-cite/taskpane.html", "POST")).statusCode).toBe(405);
+    // Word checks the ribbon's icons with HEAD.
+    expect((await get("/addins/word-key-cite/taskpane.html", "HEAD")).statusCode).toBe(200);
     for (const bad of ["/addins/word-key-cite/../secret.json", "/addins/word-key-cite/..%2Fsecret.json", "/addins/word-key-cite/nope.js"]) {
       expect((await get(bad)).statusCode, bad).not.toBe(200);
     }
@@ -152,6 +154,24 @@ describe("pairing a command-line client", () => {
     expect((await send("/v1/session", undefined, "DELETE", auth)).body).toEqual({ revoked: true });
     expect(await credentials.current(client.id)).toBeUndefined();
     expect((await send("/v1/session", undefined, "GET", auth)).statusCode).toBe(401);
+  });
+});
+
+describe("add-in grants after an update", () => {
+  it("gives an add-in paired earlier what it needs now, and leaves other clients alone", async () => {
+    const old = { ...addinGrant(["w1"]), actionNames: ["office.citation.*", "library.cite.render"] };
+    const clients = [
+      { id: "a", name: "Key Cite for Word", grant: old },
+      { id: "b", name: "Key Cite for Word", grant: addinGrant(["w1"]) },
+      { id: "c", name: "cli", grant: pairingGrant(false, null) },
+    ];
+    const update = vi.fn(async () => ({}) as never);
+    expect(await refreshAddinGrants({ list: async () => clients as never, update })).toBe(1);
+    expect(update).toHaveBeenCalledTimes(1);
+    const [id, grant] = update.mock.calls[0] as unknown as [string, typeof old];
+    expect(id).toBe("a");
+    expect(grant).toMatchObject({ readOnly: true, workspaceIds: ["w1"] });
+    expect(new Set(grant.actionNames)).toEqual(new Set(ADDIN_ACTIONS));
   });
 });
 

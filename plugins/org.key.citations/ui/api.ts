@@ -6,7 +6,7 @@ import type { writeQuoteClipboard } from "../../../apps/key-office/apps/key/src/
 import type { FloatingWorkCard } from "./floating-work-card";
 import type { citationHrefs, itemHrefs } from "./public-citations";
 import type { BibExportSeam, ExportRequest, ImportRequest } from "./BiblioSheets";
-import type { CiteFinder } from "./cite-finder/CiteFinder";
+import type { CiteFinder, CiteFinderPanel } from "./cite-finder/CiteFinder";
 import type { noteCitationFinder } from "./cite-finder/lazy";
 import type { cleanItem, locatorText, parseCiteQuery, LOCATOR_LABELS } from "./cite-finder/query";
 import type { cslWork, describeWorks, openWorkIds, previewCitation, recentWorkIds, recentlyAdded, rememberCited, workOf } from "./cite-finder/library";
@@ -63,6 +63,8 @@ export interface CitationWorks {
  *  the works it shows. */
 export interface CitationsFinder {
   CiteFinder: typeof CiteFinder;
+  /** The finder without its window over the app: a window of its own (Key Cite in Word asks for it). */
+  CiteFinderPanel: typeof CiteFinderPanel;
   noteCitationFinder: typeof noteCitationFinder;
   LOCATOR_LABELS: typeof LOCATOR_LABELS;
   locatorText: typeof locatorText;

@@ -15,6 +15,7 @@ import { flagsOf, switchToKeyFormat } from "./overlays";
 import { useCiteState, useCiteUi, useController } from "./hooks";
 import { InlineIcon as Icon } from "../../icons";
 import { LibBadge, OriginBadge } from "./status";
+import { insertHint } from "../hint";
 
 type ConvertMode = "keep" | "library" | "inbox";
 
@@ -218,7 +219,7 @@ function InText({ c, all, filter, origins, flags, picked, setPicked }: { c: Cita
       <div className="kd-cpane-empty">
         <Icon name="cite" size={22} />
         <p>No citations yet.</p>
-        <p className="kd-cpane-hint">Type @ in the text or press ⌃⌘C to cite a source.</p>
+        <p className="kd-cpane-hint">{insertHint(c.editor.registry)}</p>
       </div>
     );
   const status = (a: AnyCitation) => c.library.citationStatus(a.c.id);

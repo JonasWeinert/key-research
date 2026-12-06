@@ -51,8 +51,9 @@
       "@key/design-system/*": ["../../packages/design-system/src/*"]
     }
   },
-  // Plugin packages' ui/, main/ and tests/ (docs/architecture/plugin-packages.md).
-  "include": ["src", "electron.vite.config.ts", "../../../../plugins/org.key.*/ui", "../../../../plugins/org.key.*/main", "../../../../plugins/org.key.*/tests"],
+  // Plugin packages' ui/, main/ and tests/ (docs/architecture/plugin-packages.md), and Key Cite's
+  // Word pane, which is built from the editor's parts.
+  "include": ["src", "electron.vite.config.ts", "../../../../plugins/org.key.*/ui", "../../../../plugins/org.key.*/main", "../../../../plugins/org.key.*/tests", "../../../../integrations/word-key-cite/src/pane"],
   // org.key.pdf's reader (ui/reader) is checked through what the app imports from @key-reader;
   // org.key.office's editor harnesses (ui/*/dev) are browser pages with tooling of their own.
   "exclude": ["../../../../plugins/org.key.pdf/ui/reader", "../../../../plugins/org.key.office/ui/*/dev"]

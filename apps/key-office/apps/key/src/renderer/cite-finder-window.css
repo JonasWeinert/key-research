@@ -1,0 +1,41 @@
+/* Key's citation finder in its own window over another app (CiteFinderWindow.tsx): the finder
+   panel as the documents' dialog shows it, on the window's own translucent ground. */
+html:has(.kx-cite-window),
+html:has(.kx-cite-window) body {
+  height: 100%;
+  margin: 0;
+  background: transparent;
+}
+html:has(.kx-cite-window) #root {
+  height: 100%;
+}
+.kx-cite-window {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 0 16px 14px;
+  border-radius: var(--kx-radius-lg);
+  background: color-mix(in srgb, var(--kx-bg-raised) 92%, transparent);
+  color: var(--kx-text);
+  font: var(--kx-font-size-body) var(--kx-font);
+  overflow: hidden;
+}
+.kx-cite-window > :last-child {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+/* The window has no title bar: this strip moves it. */
+.kx-cite-window-grip {
+  flex: none;
+  height: 14px;
+  -webkit-app-region: drag;
+}
+.kx-cite-window-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--kx-text-2);
+}

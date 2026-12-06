@@ -8,6 +8,7 @@ import { provideOverflowTabs } from "@key-reader/ui/SegmentedTabs";
 import App from "./App";
 import { shellUi } from "./actions-shell";
 import QuickCapture from "./QuickCapture";
+import CiteFinderWindow from "./CiteFinderWindow";
 import { ContributedPage } from "./contributions/views";
 // First-party plugins' renderer parts: their panels, views, palette rows and settings pages.
 import "./plugin-index";
@@ -42,7 +43,7 @@ function start() {
   const slideShow = location.hash === "#view/show";
   // Key's one AutoCorrect list in every text field and editable text (the note editor does its own).
   if (!slideShow) installAutoCorrect();
-  if (location.hash !== "#capture" && !slideShow) void registerSandboxedPlugins();
+  if (location.hash !== "#capture" && location.hash !== "#cite-finder" && !slideShow) void registerSandboxedPlugins();
   // <details> menus close like every other overlay (outside press, scrolling away, Escape).
   trackDetailsMenus("details.kx-menu, details.key-library-tools-menu");
   // …and hang from their summary: flipped at the window's edge, kept on screen, following it.
@@ -62,6 +63,8 @@ function start() {
     <React.StrictMode>
       {location.hash === "#capture" ? (
         <QuickCapture />
+      ) : location.hash === "#cite-finder" ? (
+        <CiteFinderWindow />
       ) : location.hash.startsWith("#view/") ? (
         <ContributedPage hash={location.hash} />
       ) : (

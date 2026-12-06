@@ -2036,6 +2036,7 @@ dependencies = [
 name = "key-library-app"
 version = "0.1.0"
 dependencies = [
+ "key-citation-links",
  "key-library",
  "key-plugin",
  "key-store",

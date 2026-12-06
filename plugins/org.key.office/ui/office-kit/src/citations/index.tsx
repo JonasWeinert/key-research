@@ -3,6 +3,7 @@
 // the formatted citation; every citation and the bibliography are formatted in one batch per
 // document whenever they or the style change. Other managers' citations stay as they are until
 // converted. Everything Key-specific comes through `HostIntegration.citations`.
+import { setInsertHint } from "./hint";
 import { useEffect, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useEditor, type EditorController, type EditorRegistry } from "../state/editor";
@@ -25,7 +26,8 @@ export type { CitationTarget } from "./model";
 /** Gives an editor kind citations: the ribbon's Citations group on `where.tab` (after the group
  *  `where.after`), the Citations and Check References panes, the convert dialog and the `ui.cite*`
  *  commands, all in `registry`. Its `citationTarget` says how its document holds citations. */
-export function registerCitations(registry: EditorRegistry, where: { tab: string; after?: string }): void {
+export function registerCitations(registry: EditorRegistry, where: { tab: string; after?: string; insertHint?: string }): void {
+  if (where.insertHint) setInsertHint(registry, where.insertHint);
   registry.registerRibbonGroup({ tab: where.tab, id: "key-citations", title: "Citations", after: where.after, compact: true, component: CitationsGroup });
   registry.registerPane({ id: CITATIONS_PANE, title: "Citations", side: "right", component: CitationsPane });
   registry.registerPane({ id: CHECK_PANE, title: "Check References", side: "right", component: CheckPane });

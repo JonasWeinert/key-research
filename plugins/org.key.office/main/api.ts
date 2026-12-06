@@ -39,6 +39,11 @@ export interface OfficeAppServices {
   tabs: DocumentTabServices;
   /** Slide shows: the app's windows for them. */
   shows: Omit<SlideShowOptions, "keepTimings">;
+  /** Key's citation finder in a window of its own, over another app (Key Cite in Word): the works
+   *  picked in order, `[]` to remove the citation (edit), or null when it was cancelled. */
+  citeFinder?(request: { workspaceId: string; options: Record<string, unknown> }): Promise<unknown[] | null>;
+  /** Shows a `key://` link in the front (or the link's) workspace window. */
+  openItemLink?(url: string): void;
 }
 
 /** A tab, as main/shell-main.ts keeps it: what documents' tabs read and set. */

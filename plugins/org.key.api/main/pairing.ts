@@ -45,8 +45,24 @@ export const pairingGrant = (readOnly: boolean, workspaceIds: string[] | null): 
 
 /** What an add-in may call: Office's citation actions (the Zotero field it inserts), searching the
  *  library and formatting citations of what it finds, and review outputs to place. */
-export const ADDIN_ACTIONS = ["office.citation.*", "library.source.search", "library.cite.items", "library.cite.render", "review.output.*"];
+// Key Cite's pane is Key's own Citations pane: it also lists the styles, checks the cited works,
+// reads a source's details for its cards, and groups and links citations as Key does. The finder
+// (office.citation.pick) opens in Key, where the person picks.
+export const ADDIN_ACTIONS = ["office.citation.*", "library.source.search", "library.source.get", "library.source.list", "library.cite.items", "library.cite.render", "library.cite.styles", "library.cite.check", "library.cite.links", "library.cite.group", "review.output.*"];
 export const addinGrant = (workspaceIds: string[] | null): ApiGrant => ({ ...pairingGrant(true, workspaceIds), actionNames: [...ADDIN_ACTIONS] });
+/** An add-in's grant follows the add-in Key carries: one paired before an update widened what
+ *  it needs (Key Cite's pane lists works and checks references) gets the current actions, with
+ *  its workspaces and read-only kept. Add-in grants are the ones naming `office.citation.*`. */
+export async function refreshAddinGrants(credentials: Pick<ApiCredentials, "list" | "update">): Promise<number> {
+  let updated = 0;
+  for (const client of await credentials.list()) {
+    const names = client.grant?.actionNames;
+    if (!names?.includes("office.citation.*") || ADDIN_ACTIONS.every((n) => names.includes(n))) continue;
+    await credentials.update(client.id, { ...client.grant, actionNames: [...new Set([...names, ...ADDIN_ACTIONS])] });
+    updated++;
+  }
+  return updated;
+}
 
 export class ApiPairing {
   private pending = false;

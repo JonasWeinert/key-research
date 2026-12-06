@@ -4,9 +4,11 @@
 // format, is Key's too (office.citation.read): this file only gathers the links and field codes
 // from Word's package. The task pane (taskpane.js) adds Word; the tests (test/core.test.mjs) run
 // this file in Node.
+// Both: in a bundle (the pane), a `module` in scope may be another bundled module's.
 (function (root, factory) {
-  if (typeof module === "object" && module.exports) module.exports = factory();
-  else root.KeyCite = factory();
+  const api = factory();
+  if (root) root.KeyCite = api;
+  if (typeof module === "object" && module && module.exports && typeof window === "undefined") module.exports = api;
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
@@ -210,6 +212,99 @@
     );
   }
 
+
+  const unxmlAll = (s) =>
+    String(s)
+      .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+      .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
+      .replace(/&nbsp;/g, " ")
+      .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
+
+  /**
+   * A formatted entry's HTML (citeproc's: <i>, <b>, <sup>, <sub>, small caps, a numeric style's
+   * label column) as Word runs: `[{text, i?, b?, sup?, sub?, sc?, u?}]`. Tags it does not know
+   * are dropped and their text kept; a label column (`csl-left-margin`) ends with a tab.
+   */
+  function htmlRuns(html) {
+    const runs = [];
+    const open = [];
+    const push = (text) => {
+      if (!text) return;
+      const run = { text };
+      for (const o of open) for (const k of o.marks) run[k] = true;
+      runs.push(run);
+    };
+    for (const t of String(html).matchAll(/<(\/?)([a-z0-9]+)([^>]*)>|([^<]+)/gi)) {
+      if (t[4] !== undefined) {
+        push(unxmlAll(t[4]));
+        continue;
+      }
+      const tag = t[2].toLowerCase();
+      if (tag === "br" || /\/$/.test(t[3] || "")) continue;
+      if (t[1]) {
+        const at = open.map((o) => o.tag).lastIndexOf(tag);
+        if (at < 0) continue;
+        const closed = open.splice(at);
+        if (closed[0].tab) push("\t");
+        continue;
+      }
+      const attrs = t[3] || "";
+      const marks = [];
+      if (tag === "i" || tag === "em" || /font-style:\s*italic/i.test(attrs)) marks.push("i");
+      if (tag === "b" || tag === "strong" || /font-weight:\s*bold/i.test(attrs)) marks.push("b");
+      if (tag === "sup") marks.push("sup");
+      if (tag === "sub") marks.push("sub");
+      if (tag === "u") marks.push("u");
+      if (/font-variant:\s*small-caps/i.test(attrs)) marks.push("sc");
+      open.push({ tag, marks, tab: tag === "div" && /csl-left-margin/.test(attrs) });
+    }
+    return runs;
+  }
+
+  /** A run of `htmlRuns` as WordprocessingML. */
+  function runXml(run) {
+    const props =
+      (run.i ? "<w:i/>" : "") + (run.b ? "<w:b/>" : "") + (run.sc ? "<w:smallCaps/>" : "") + (run.u ? '<w:u w:val="single"/>' : "") +
+      (run.sup ? '<w:vertAlign w:val="superscript"/>' : run.sub ? '<w:vertAlign w:val="subscript"/>' : "");
+    const parts = String(run.text).split("\t");
+    const body = parts.map((p, i) => (i ? "<w:tab/>" : "") + (p ? `<w:t xml:space="preserve">${xml(p)}</w:t>` : "")).join("");
+    return `<w:r>${props ? `<w:rPr>${props}</w:rPr>` : ""}${body}</w:r>`;
+  }
+
+  /**
+   * The bibliography as Key's documents keep it, in the flat package `insertOoxml` takes: one
+   * paragraph per entry in the "Bibliography" style (hanging indent when the style has one),
+   * all inside the hidden bookmark `bookmark`, so Key and this pane find it again.
+   */
+  function bibliographyOoxml(entries, hangingIndent, bookmark) {
+    const ind = hangingIndent ? '<w:ind w:left="720" w:hanging="720"/>' : "";
+    const list = entries && entries.length ? entries : [{ text: "" }];
+    const paras = list.map((e, i) => {
+      const runs = e.html ? htmlRuns(e.html) : [{ text: e.text || "" }];
+      const start = i === 0 ? `<w:bookmarkStart w:id="0" w:name="${xml(bookmark)}"/>` : "";
+      const end = i === list.length - 1 ? '<w:bookmarkEnd w:id="0"/>' : "";
+      return `<w:p><w:pPr><w:pStyle w:val="Bibliography"/>${ind}</w:pPr>${start}${runs.map(runXml).join("")}${end}</w:p>`;
+    });
+    const style =
+      '<w:style w:type="paragraph" w:styleId="Bibliography"><w:name w:val="Bibliography"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:uiPriority w:val="37"/><w:unhideWhenUsed/>' +
+      `<w:pPr><w:spacing w:after="120"/>${ind}</w:pPr></w:style>`;
+    return (
+      '<pkg:package xmlns:pkg="http://schemas.microsoft.com/office/2006/xmlPackage">' +
+      '<pkg:part pkg:name="/_rels/.rels" pkg:contentType="application/vnd.openxmlformats-package.relationships+xml"><pkg:xmlData>' +
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>' +
+      "</pkg:xmlData></pkg:part>" +
+      '<pkg:part pkg:name="/word/_rels/document.xml.rels" pkg:contentType="application/vnd.openxmlformats-package.relationships+xml"><pkg:xmlData>' +
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>' +
+      "</pkg:xmlData></pkg:part>" +
+      '<pkg:part pkg:name="/word/document.xml" pkg:contentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"><pkg:xmlData>' +
+      `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${paras.join("")}</w:body></w:document>` +
+      "</pkg:xmlData></pkg:part>" +
+      '<pkg:part pkg:name="/word/styles.xml" pkg:contentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"><pkg:xmlData>' +
+      `<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">${style}</w:styles>` +
+      "</pkg:xmlData></pkg:part></pkg:package>"
+    );
+  }
+
   /** What `cite` returned, as the package Word inserts: Key's links or the manager's field. */
   function citationOoxml(cited) {
     return cited.format === "key" ? linksOoxml(cited.pieces) : fieldOoxml(cited.code, cited.text);
@@ -235,5 +330,5 @@
       .filter((item) => !done.has(item.id) && (item.html || item.text));
   }
 
-  return { FORMATS, pairCode, pair, client, search, describe, cite, gather, read, fieldOoxml, linksOoxml, citationOoxml, waiting, KeyCiteError };
+  return { FORMATS, pairCode, pair, client, search, describe, cite, gather, read, fieldOoxml, linksOoxml, citationOoxml, htmlRuns, bibliographyOoxml, escapeXml: xml, unescapeXml: unxmlAll, waiting, KeyCiteError };
 });

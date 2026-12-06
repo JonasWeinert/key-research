@@ -19,7 +19,7 @@ import { bibliography, inTextCitation, listStyles, prepareReferences, preparedRe
 import { citationHrefs, itemHrefs } from "./public-citations";
 import { writeQuoteClipboard } from "../../../apps/key-office/apps/key/src/renderer/quote-clipboard";
 import { FloatingWorkCard } from "./floating-work-card";
-import { CiteFinder } from "./cite-finder/CiteFinder";
+import { CiteFinder, CiteFinderPanel } from "./cite-finder/CiteFinder";
 import { noteCitationFinder } from "./cite-finder/lazy";
 import { LOCATOR_LABELS, cleanItem, locatorText, parseCiteQuery } from "./cite-finder/query";
 import { cslWork, openWorkIds, previewCitation, recentWorkIds, recentlyAdded, rememberCited, workOf } from "./cite-finder/library";
@@ -69,6 +69,7 @@ provideSeam<CitationWorks>(OWNER, "org.key.citations.works", {
 });
 provideSeam<CitationsFinder>(OWNER, "org.key.citations.finder", {
   CiteFinder,
+  CiteFinderPanel,
   noteCitationFinder,
   LOCATOR_LABELS,
   locatorText,

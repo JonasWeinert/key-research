@@ -1,13 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Key Cite for Word. Key writes this file into Word's sideload folder with {{ORIGIN}} set to its
-     local API (http://localhost:<port>), which serves the task pane. -->
-<OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:type="TaskPaneApp">
+     local API (http://127.0.0.1:<port>), which serves the task pane and the ribbon's icons. The Key
+     tab on Word's ribbon has the editor's References › Citations commands; they run in the task
+     pane's page (a shared runtime), on the same citations as the pane. -->
+<OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bt="http://schemas.microsoft.com/office/officeappbasictypes/1.0" xmlns:ov="http://schemas.microsoft.com/office/taskpaneappversionoverrides" xsi:type="TaskPaneApp">
   <Id>9f8d6ca0-6ba5-42bc-a63b-f2f2dc8b2084</Id>
-  <Version>1.0.0.0</Version>
+  <Version>2.0.1.3</Version>
   <ProviderName>Key</ProviderName>
   <DefaultLocale>en-US</DefaultLocale>
   <DisplayName DefaultValue="Key Cite"/>
-  <Description DefaultValue="Cite works from your Key library. Citations are saved as Zotero writes them, so Zotero and Key both read them."/>
+  <Description DefaultValue="Cite works from your Key library in Key’s format, with the bibliography and reference checks of Key’s own documents. Zotero’s or EndNote’s format can be chosen per document."/>
   <IconUrl DefaultValue="{{ORIGIN}}/addins/word-key-cite/icon-32.png"/>
   <HighResolutionIconUrl DefaultValue="{{ORIGIN}}/addins/word-key-cite/icon-64.png"/>
   <SupportUrl DefaultValue="{{ORIGIN}}/addins/word-key-cite/taskpane.html"/>
@@ -17,8 +19,178 @@
   <Hosts>
     <Host Name="Document"/>
   </Hosts>
+  <Requirements>
+    <Sets DefaultMinVersion="1.1">
+      <Set Name="SharedRuntime" MinVersion="1.1"/>
+    </Sets>
+  </Requirements>
   <DefaultSettings>
     <SourceLocation DefaultValue="{{ORIGIN}}/addins/word-key-cite/taskpane.html"/>
   </DefaultSettings>
   <Permissions>ReadWriteDocument</Permissions>
+  <VersionOverrides xmlns="http://schemas.microsoft.com/office/taskpaneappversionoverrides" xsi:type="VersionOverridesV1_0">
+    <Hosts>
+      <Host xsi:type="Document">
+        <Runtimes>
+          <Runtime resid="Taskpane.Url" lifetime="long"/>
+        </Runtimes>
+        <DesktopFormFactor>
+          <GetStarted>
+            <Title resid="GetStarted.Title"/>
+            <Description resid="GetStarted.Description"/>
+            <LearnMoreUrl resid="Taskpane.Url"/>
+          </GetStarted>
+          <FunctionFile resid="Taskpane.Url"/>
+          <ExtensionPoint xsi:type="PrimaryCommandSurface">
+            <CustomTab id="Key.Tab">
+              <Group id="Key.CitationsGroup">
+                <Label resid="Group.Citations"/>
+                <Icon>
+                  <bt:Image size="16" resid="Citations.16"/>
+                  <bt:Image size="32" resid="Citations.32"/>
+                  <bt:Image size="80" resid="Citations.80"/>
+                </Icon>
+              <Control xsi:type="Button" id="Key.Insert">
+                <Label resid="Insert.Label"/>
+                <Supertip>
+                  <Title resid="Insert.Label"/>
+                  <Description resid="Insert.Tip"/>
+                </Supertip>
+                <Icon>
+                  <bt:Image size="16" resid="Insert.16"/>
+                  <bt:Image size="32" resid="Insert.32"/>
+                  <bt:Image size="80" resid="Insert.80"/>
+                </Icon>
+                <Action xsi:type="ExecuteFunction">
+                  <FunctionName>keyInsertCitation</FunctionName>
+                </Action>
+              </Control>
+              <Control xsi:type="Button" id="Key.Citations">
+                <Label resid="Citations.Label"/>
+                <Supertip>
+                  <Title resid="Citations.Label"/>
+                  <Description resid="Citations.Tip"/>
+                </Supertip>
+                <Icon>
+                  <bt:Image size="16" resid="Citations.16"/>
+                  <bt:Image size="32" resid="Citations.32"/>
+                  <bt:Image size="80" resid="Citations.80"/>
+                </Icon>
+                <Action xsi:type="ExecuteFunction">
+                  <FunctionName>keyCitations</FunctionName>
+                </Action>
+              </Control>
+              <Control xsi:type="Button" id="Key.Bibliography">
+                <Label resid="Bibliography.Label"/>
+                <Supertip>
+                  <Title resid="Bibliography.Label"/>
+                  <Description resid="Bibliography.Tip"/>
+                </Supertip>
+                <Icon>
+                  <bt:Image size="16" resid="Bibliography.16"/>
+                  <bt:Image size="32" resid="Bibliography.32"/>
+                  <bt:Image size="80" resid="Bibliography.80"/>
+                </Icon>
+                <Action xsi:type="ExecuteFunction">
+                  <FunctionName>keyBibliography</FunctionName>
+                </Action>
+              </Control>
+              <Control xsi:type="Button" id="Key.Refresh">
+                <Label resid="Refresh.Label"/>
+                <Supertip>
+                  <Title resid="Refresh.Label"/>
+                  <Description resid="Refresh.Tip"/>
+                </Supertip>
+                <Icon>
+                  <bt:Image size="16" resid="Refresh.16"/>
+                  <bt:Image size="32" resid="Refresh.32"/>
+                  <bt:Image size="80" resid="Refresh.80"/>
+                </Icon>
+                <Action xsi:type="ExecuteFunction">
+                  <FunctionName>keyRefresh</FunctionName>
+                </Action>
+              </Control>
+              <Control xsi:type="Button" id="Key.Check">
+                <Label resid="Check.Label"/>
+                <Supertip>
+                  <Title resid="Check.Label"/>
+                  <Description resid="Check.Tip"/>
+                </Supertip>
+                <Icon>
+                  <bt:Image size="16" resid="Check.16"/>
+                  <bt:Image size="32" resid="Check.32"/>
+                  <bt:Image size="80" resid="Check.80"/>
+                </Icon>
+                <Action xsi:type="ExecuteFunction">
+                  <FunctionName>keyCheck</FunctionName>
+                </Action>
+              </Control>
+              <Control xsi:type="Button" id="Key.Convert">
+                <Label resid="Convert.Label"/>
+                <Supertip>
+                  <Title resid="Convert.Label"/>
+                  <Description resid="Convert.Tip"/>
+                </Supertip>
+                <Icon>
+                  <bt:Image size="16" resid="Convert.16"/>
+                  <bt:Image size="32" resid="Convert.32"/>
+                  <bt:Image size="80" resid="Convert.80"/>
+                </Icon>
+                <Action xsi:type="ExecuteFunction">
+                  <FunctionName>keyConvert</FunctionName>
+                </Action>
+              </Control>
+              </Group>
+              <Label resid="Tab.Key"/>
+            </CustomTab>
+          </ExtensionPoint>
+        </DesktopFormFactor>
+      </Host>
+    </Hosts>
+    <Resources>
+      <bt:Images>
+        <bt:Image id="Insert.16" DefaultValue="https://key-cite.jonas-weinert.workers.dev/addin/word/insert-16.png"/>
+        <bt:Image id="Insert.32" DefaultValue="https://key-cite.jonas-weinert.workers.dev/addin/word/insert-32.png"/>
+        <bt:Image id="Insert.80" DefaultValue="https://key-cite.jonas-weinert.workers.dev/addin/word/insert-80.png"/>
+        <bt:Image id="Citations.16" DefaultValue="https://key-cite.jonas-weinert.workers.dev/addin/word/citations-16.png"/>
+        <bt:Image id="Citations.32" DefaultValue="https://key-cite.jonas-weinert.workers.dev/addin/word/citations-32.png"/>
+        <bt:Image id="Citations.80" DefaultValue="https://key-cite.jonas-weinert.workers.dev/addin/word/citations-80.png"/>
+        <bt:Image id="Bibliography.16" DefaultValue="https://key-cite.jonas-weinert.workers.dev/addin/word/bibliography-16.png"/>
+        <bt:Image id="Bibliography.32" DefaultValue="https://key-cite.jonas-weinert.workers.dev/addin/word/bibliography-32.png"/>
+        <bt:Image id="Bibliography.80" DefaultValue="https://key-cite.jonas-weinert.workers.dev/addin/word/bibliography-80.png"/>
+        <bt:Image id="Refresh.16" DefaultValue="https://key-cite.jonas-weinert.workers.dev/addin/word/refresh-16.png"/>
+        <bt:Image id="Refresh.32" DefaultValue="https://key-cite.jonas-weinert.workers.dev/addin/word/refresh-32.png"/>
+        <bt:Image id="Refresh.80" DefaultValue="https://key-cite.jonas-weinert.workers.dev/addin/word/refresh-80.png"/>
+        <bt:Image id="Check.16" DefaultValue="https://key-cite.jonas-weinert.workers.dev/addin/word/check-16.png"/>
+        <bt:Image id="Check.32" DefaultValue="https://key-cite.jonas-weinert.workers.dev/addin/word/check-32.png"/>
+        <bt:Image id="Check.80" DefaultValue="https://key-cite.jonas-weinert.workers.dev/addin/word/check-80.png"/>
+        <bt:Image id="Convert.16" DefaultValue="https://key-cite.jonas-weinert.workers.dev/addin/word/convert-16.png"/>
+        <bt:Image id="Convert.32" DefaultValue="https://key-cite.jonas-weinert.workers.dev/addin/word/convert-32.png"/>
+        <bt:Image id="Convert.80" DefaultValue="https://key-cite.jonas-weinert.workers.dev/addin/word/convert-80.png"/>
+      </bt:Images>
+      <bt:Urls>
+        <bt:Url id="Taskpane.Url" DefaultValue="{{ORIGIN}}/addins/word-key-cite/taskpane.html"/>
+      </bt:Urls>
+      <bt:ShortStrings>
+        <bt:String id="Tab.Key" DefaultValue="Key"/>
+        <bt:String id="Group.Citations" DefaultValue="Citations"/>
+        <bt:String id="GetStarted.Title" DefaultValue="Cite from Key"/>
+        <bt:String id="Insert.Label" DefaultValue="Insert Citation"/>
+        <bt:String id="Citations.Label" DefaultValue="Citations"/>
+        <bt:String id="Bibliography.Label" DefaultValue="Bibliography"/>
+        <bt:String id="Refresh.Label" DefaultValue="Refresh"/>
+        <bt:String id="Check.Label" DefaultValue="Check References"/>
+        <bt:String id="Convert.Label" DefaultValue="Convert Citations"/>
+      </bt:ShortStrings>
+      <bt:LongStrings>
+        <bt:String id="GetStarted.Description" DefaultValue="Open the Key tab and choose Insert Citation."/>
+        <bt:String id="Insert.Tip" DefaultValue="Cite works from your Key library here. Key’s finder opens over Word: search, pick several works and set each one’s page."/>
+        <bt:String id="Citations.Tip" DefaultValue="Every citation and source in this document, with the citation style, language and format."/>
+        <bt:String id="Bibliography.Tip" DefaultValue="Insert the bibliography here, or update the one in the document."/>
+        <bt:String id="Refresh.Tip" DefaultValue="Format every citation and the bibliography again."/>
+        <bt:String id="Check.Tip" DefaultValue="Find retracted works, missing details and preprints that have been published."/>
+        <bt:String id="Convert.Tip" DefaultValue="Turn Zotero, Mendeley, EndNote, Citavi and Word citations into Key citations."/>
+      </bt:LongStrings>
+    </Resources>
+  </VersionOverrides>
 </OfficeApp>

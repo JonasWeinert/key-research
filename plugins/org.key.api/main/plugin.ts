@@ -3,6 +3,7 @@ import { app } from "electron";
 import type { MainPlugin } from "../../../apps/key-office/apps/key/src/main/app-plugins";
 import { bundledAddin } from "../../../integrations/installer/external-addin";
 import { approvalDetails } from "./approval";
+import { refreshAddinGrants } from "./pairing";
 import { LocalApiRuntime } from "./runtime";
 import { apiSettingsActions } from "./settings";
 import { ApiSessionHost } from "./sessions";
@@ -56,6 +57,8 @@ const plugin: MainPlugin = {
     const stopChanges = context.onWorkspaceChange((workspaceId, name, seq) => runtime?.changed(workspaceId, name, seq));
     const stopStarts = context.onOfficeHostStart(() => runtime?.office.reset());
     await runtime.start().catch(() => console.warn("Local API could not start; check Local API Settings"));
+    // Add-ins paired before Key updated them get what the add-in now needs.
+    void refreshAddinGrants(runtime.credentials).catch(() => undefined);
     return {
       async stop() {
         stopSessions(); stopSettings(); stopChanges(); stopStarts();

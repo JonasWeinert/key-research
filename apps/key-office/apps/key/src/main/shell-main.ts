@@ -2667,6 +2667,56 @@ function quickCapture() {
   if (process.env.ELECTRON_RENDERER_URL) void win.loadURL(`${process.env.ELECTRON_RENDERER_URL}#capture`);
   else void win.loadFile(join(renderer, "index.html"), { hash: "capture" });
 }
+/** Key's citation finder in a window of its own, over another app: Key Cite in Word asks for it
+ *  (office.citation.pick), as Zotero's quick format bar comes up over Word. One at a time: a new
+ *  request cancels the one still open. Picked or cancelled, Key steps back to the app that asked
+ *  when it was not in front before. */
+interface CiteFinderRequest { workspaceId: string; options: Record<string, unknown> }
+let citeFinder: { window: BrowserWindow; request: CiteFinderRequest; settle(items: unknown[] | null): void } | undefined;
+/** The citation finder's own window: it searches every workspace, as the picker does in Key. */
+const isCiteFinder = (sender: number) => !!citeFinder && !citeFinder.window.isDestroyed() && citeFinder.window.webContents.id === sender;
+function openCiteFinder(request: CiteFinderRequest): Promise<unknown[] | null> {
+  citeFinder?.settle(null);
+  const wasInFront = BrowserWindow.getFocusedWindow() !== null;
+  const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+  const width = Math.min(820, area.width - 40),
+    height = Math.min(600, area.height - 40);
+  const win = new BrowserWindow({
+    width,
+    height,
+    minWidth: 560,
+    minHeight: 380,
+    x: Math.round(area.x + (area.width - width) / 2),
+    y: Math.round(area.y + Math.max(20, area.height * 0.14)),
+    frame: false,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    show: false,
+    title: request.options.mode === "edit" ? "Edit citation" : "Insert citation",
+    ...(process.platform === "darwin" ? { vibrancy: "hud" as const, visualEffectState: "active" as const, backgroundColor: "#00000000", roundedCorners: true } : {}),
+    webPreferences: WINDOW_OPTIONS.webPreferences,
+  });
+  return new Promise((resolve) => {
+    let done = false;
+    const settle = (items: unknown[] | null) => {
+      if (done) return;
+      done = true;
+      if (citeFinder?.window === win) citeFinder = undefined;
+      resolve(items);
+      if (!win.isDestroyed()) win.close();
+      if (!wasInFront && process.platform === "darwin" && !BrowserWindow.getAllWindows().some((w) => w !== win && w.isFocused())) app.hide();
+    };
+    citeFinder = { window: win, request, settle };
+    win.once("ready-to-show", () => {
+      win.show();
+      if (process.platform === "darwin") app.focus({ steal: true });
+      win.focus();
+    });
+    win.on("closed", () => settle(null));
+    if (process.env.ELECTRON_RENDERER_URL) void win.loadURL(`${process.env.ELECTRON_RENDERER_URL}#cite-finder`);
+    else void win.loadFile(join(renderer, "index.html"), { hash: "cite-finder" });
+  });
+}
 /** Saves a capture to the focused window's workspace: a link joins the Inbox, text becomes a note. */
 async function saveCapture(text: string) {
   const workspaceId = focusedShell()?.workspaceId || knownWorkspaces[0]?.id;
@@ -4134,6 +4184,12 @@ async function start(services: KernelServices): Promise<unknown> {
       requireWorkspaceActionOwner(action, false);
       return page.id;
     }
+    // The citation finder's own window (Key Cite in Word) searches every workspace, as in Key.
+    if (isCiteFinder(sender)) {
+      if (registry.isHidden(workspaceId ?? citeFinder!.request.workspaceId)) throw Error("Workspace is not registered");
+      requireWorkspaceActionOwner(action, false);
+      return citeFinder!.window.id;
+    }
     const record = bound(sender);
     const window = shellBySender(sender) ?? (record ? shellOfView(record.id) : undefined);
     if (!record && !shellBySender(sender)) throw Error("Unknown view");
@@ -4219,6 +4275,9 @@ async function start(services: KernelServices): Promise<unknown> {
       operationError: (message) => emit("operation-error", message),
       withPlacement: async (params, open) => void (await withPlacement(params, open)),
     },
+    // Key Cite in Word: the citation finder over Word (office.citation.pick).
+    citeFinder: openCiteFinder,
+    openItemLink: (url) => void sendItemLink(url),
     shows: {
       load: async (window, hash) => {
         if (process.env.ELECTRON_RENDERER_URL) await window.loadURL(`${process.env.ELECTRON_RENDERER_URL}#${hash}`);
@@ -4297,7 +4356,10 @@ async function start(services: KernelServices): Promise<unknown> {
     async (event, command, args, workspaceId, options) => {
       const record = bound(event.sender.id);
       const from = record ? shellOfView(record.id) : shellBySender(event.sender.id);
-      if (!record && !from) throw Error("Unknown view");
+      // The citation finder's own window (Key Cite in Word): any workspace, Word's by default.
+      const finder = isCiteFinder(event.sender.id);
+      if (finder && !workspaceId) workspaceId = citeFinder!.request.workspaceId;
+      if (!record && !from && !finder) throw Error("Unknown view");
       const targetWorkspace = record?.workspaceId ?? workspaceId;
       // The browser's scratch library is the readers' own; the shell never reaches it.
       if (!record && registry.isHidden(workspaceId)) throw Error("Workspace is not registered");
@@ -4487,7 +4549,7 @@ async function start(services: KernelServices): Promise<unknown> {
     return publicSettings(next);
   });
   ipcMain.handle("key:workspaces", async (event) => {
-    shell(event.sender.id);
+    if (!isCiteFinder(event.sender.id)) shell(event.sender.id);
     await firstWorkspace;
     // Kept current for window titles and the File menu (onboarding and imports add workspaces).
     const list = await registry.list();
@@ -4705,6 +4767,15 @@ async function start(services: KernelServices): Promise<unknown> {
     if (!captureWindow || event.sender !== captureWindow.webContents) throw Error("Not the capture window");
     await saveCapture(String(text ?? ""));
     captureWindow.close();
+  });
+  // The citation finder's window: what it is asked, and the works picked ([] removes, null cancels).
+  ipcMain.handle("key:cite-finder-request", (event) => {
+    if (!citeFinder || event.sender !== citeFinder.window.webContents) throw Error("Not the citation finder");
+    return citeFinder.request;
+  });
+  ipcMain.handle("key:cite-finder-done", (event, items: unknown) => {
+    if (!citeFinder || event.sender !== citeFinder.window.webContents) throw Error("Not the citation finder");
+    citeFinder.settle(Array.isArray(items) ? items : null);
   });
   globalShortcut.register("Control+Alt+Space", quickCapture);
   app.on("will-quit", () => globalShortcut.unregisterAll());

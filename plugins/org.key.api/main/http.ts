@@ -45,11 +45,14 @@ export class ApiHttpHandler {
       // Office adds its own query to a task pane's address (`?_host_Info=Word$Mac$…`): ignored,
       // as these are the same static files whatever is asked.
       if (addin && this.deps.addins && !addin[2].includes("..")) {
-        if (request.method !== "GET") return this.method(response, "GET");
+        if (request.method !== "GET" && request.method !== "HEAD") return this.method(response, "GET, HEAD");
         const file = await this.deps.addins.file(addin[1], addin[2]);
         if (!file) return rejectRequest(404, "not_found", "No such add-in file");
-        response.writeHead(200, { "Content-Type": file.type, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
-        return void response.end(file.body);
+        // Office keeps the ribbon's icons in a cache of its own and shows none it may not store;
+        // the pages stay uncached, so a new Key brings its new pane at once.
+        const cache = file.type.startsWith("image/") ? "public, max-age=86400" : "no-store";
+        response.writeHead(200, { "Content-Type": file.type, "Content-Length": file.body.byteLength, "Cache-Control": cache, "X-Content-Type-Options": "nosniff" });
+        return void response.end(request.method === "HEAD" ? undefined : file.body);
       }
       const client = await this.deps.credentials.authenticate(bearer(request));
       if (!client) return rejectRequest(401, "unauthorized", "Invalid or revoked API token");
