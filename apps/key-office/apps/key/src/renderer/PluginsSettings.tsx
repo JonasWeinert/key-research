@@ -54,11 +54,11 @@ function contributions(id: string): { label: string; items: string[] }[] {
 
 /** First-party plugins' icons: what each is about. */
 const ICONS: Record<string, IconName> = {
-  "org.key.ai": "sparkle", "org.key.citations": "quote", "org.key.databases": "database", "org.key.office": "fileDoc", "org.key.files": "folder",
+  "org.key.ai": "chip", "org.key.citations": "cite", "org.key.databases": "database", "org.key.office": "fileDoc", "org.key.files": "folder",
   "org.key.media": "image", "org.key.metadata": "tag", "org.key.notes": "note", "org.key.pdf": "filePdf", "org.key.search": "search", "org.key.web": "globe",
-  "org.key.access": "institution", "org.key.agent": "sparkle", "org.key.api": "key", "org.key.bibtex": "fileDoc", "org.key.canvas": "canvas", "org.key.cli": "chip",
-  "org.key.endnote": "book", "org.key.feeds": "feed", "org.key.fill": "function", "org.key.library": "books", "org.key.literature": "database",
-  "org.key.reading": "bookmark", "org.key.review": "checklist", "org.key.zotero": "zotero",
+  "org.key.access": "institution", "org.key.agent": "sparkle", "org.key.api": "key", "org.key.bibtex": "bibliography", "org.key.canvas": "canvas", "org.key.cli": "terminal",
+  "org.key.endnote": "references", "org.key.feeds": "feed", "org.key.fill": "wand", "org.key.library": "books", "org.key.literature": "databaseSearch",
+  "org.key.reading": "bookmark", "org.key.review": "review", "org.key.zotero": "zotero",
 };
 /** The icon a plugin shows as: its own, else its settings page's or first tab's, else a puzzle piece. */
 function pluginIcon(id: string): IconName {

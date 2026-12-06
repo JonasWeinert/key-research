@@ -133,6 +133,7 @@
   width: 24px;
   border-radius: 0 var(--kx-radius-sm) var(--kx-radius-sm) 0;
   background: var(--kx-accent);
+  --kx-glyph-caret: currentColor;
   color: var(--kx-accent-ink);
   box-shadow: inset 1px 0 0 var(--kx-on-accent);
 }
@@ -176,6 +177,7 @@
 }
 .kx-menu-popover > button:hover {
   background: var(--kx-accent);
+  --kx-glyph-caret: currentColor;
   color: var(--kx-accent-ink);
 }
 .kx-menu-popover hr {
@@ -357,6 +359,7 @@
 .kx-tag-popover > div > button:hover,
 .kx-tag-popover > div > button[aria-pressed="true"] {
   background: var(--kx-accent);
+  --kx-glyph-caret: currentColor;
   color: var(--kx-accent-ink);
 }
 .kx-tag-popover > div > button:hover small {
@@ -440,6 +443,7 @@
 .kx-list:focus-within .kx-row[aria-selected="true"] {
   --key-ui-hover: var(--kx-selection);
   background: var(--kx-selection);
+  --kx-glyph-caret: currentColor;
   color: var(--kx-selection-ink);
 }
 .kx-list:focus-within .kx-row[aria-selected="true"] .kui-row-detail,
@@ -592,13 +596,6 @@
   right: 30px;
   width: 12px;
   height: 12px;
-  border: 1.5px solid var(--kx-line);
-  border-top-color: var(--kx-accent);
-  border-radius: 50%;
-  animation: kx-spin 0.7s linear infinite;
-}
-@keyframes kx-spin {
-  to { transform: rotate(360deg); }
 }
 .kx-search-clear {
   position: absolute;
@@ -1967,6 +1964,7 @@
 }
 .kx-page-action-primary {
   background: var(--kx-accent);
+  --kx-glyph-caret: currentColor;
   color: var(--kx-accent-ink);
 }
 .kx-page-action-primary:hover {

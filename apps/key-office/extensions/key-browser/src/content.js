@@ -47,6 +47,7 @@
     .toast button { font: inherit; font-size: 12px; color: var(--kx-text); background: var(--kx-bg); border: 1px solid var(--kx-line); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
     .toast button.primary { background: var(--kx-accent); color: var(--kx-accent-ink); border-color: transparent; }
     .toast button.close { border: 0; background: transparent; color: var(--kx-text-2); padding: 0 2px; font-size: 16px; line-height: 1; }
+    .toast button.close svg { display: block; }
     .toast button:focus-visible { outline: 2px solid var(--kx-accent); outline-offset: 2px; }
     @keyframes in { from { opacity: 0; transform: translateY(4px); } }
     @media (prefers-reduced-motion: reduce) { .trigger, .toast { transition: none; animation: none; } }`;
@@ -63,7 +64,7 @@
     host.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:2147483647';
     const card = document.createElement('div'); card.className = 'toast'; card.setAttribute('role', 'status');
     const message = document.createElement('p'); message.textContent = text;
-    const close = document.createElement('button'); close.className = 'close'; close.textContent = '×'; close.setAttribute('aria-label', 'Dismiss'); close.onclick = () => { noticeHost?.remove(); noticeHost = undefined; };
+    const close = document.createElement('button'); close.className = 'close'; if (K.panelIcon) close.append(K.panelIcon(document, 'close', 14)); else close.textContent = '×'; close.setAttribute('aria-label', 'Dismiss'); close.onclick = () => { noticeHost?.remove(); noticeHost = undefined; };
     card.append(message, close);
     const actions = document.createElement('div'); actions.className = 'actions';
     if (copyText) {

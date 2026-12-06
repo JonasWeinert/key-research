@@ -92,7 +92,7 @@ export function AdvancedSynthesis({ props, base, plots, pooled, funnelSection }:
           </Btn>
           <MenuButton
             label="Export for others"
-            icon="download"
+            icon="export"
             width={300}
             items={[
               { label: "R script reproducing this analysis (.zip)", icon: "function", run: () => void api.exportR(spec()).then(saveBase64).catch((e) => notify(errorText(e), "error")) },
@@ -549,7 +549,7 @@ function Figure({ title, name, svg, children }: { title: string; name: string; s
     <figure className="kx-rv-more-figure">
       <figcaption>
         <h3 className="kx-rv-more-h3">{title}</h3>
-        <MenuButton label={`Export ${title.toLowerCase()}`} icon="download" items={[{ label: "SVG image", run: () => svg.current && saveFile(name, svgMarkup(svg.current)) }]} />
+        <MenuButton label={`Export ${title.toLowerCase()}`} icon="export" items={[{ label: "SVG image", run: () => svg.current && saveFile(name, svgMarkup(svg.current)) }]} />
       </figcaption>
       {children}
     </figure>

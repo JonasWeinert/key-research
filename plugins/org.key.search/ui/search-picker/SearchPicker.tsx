@@ -146,7 +146,7 @@ function useWide(min = WIDE) {
   return [wide, setNode] as const;
 }
 
-const GROUP_ICON: Record<FindKind, Group["icon"]> = { source: "book", note: "note", highlight: "highlight", record: "doc", canvas: "canvas" };
+const GROUP_ICON: Record<FindKind, Group["icon"]> = { source: "books", note: "note", highlight: "highlight", record: "doc", canvas: "canvas" };
 const KIND_ORDER: FindKind[] = ["source", "note", "highlight", "record", "canvas"];
 const OTHER_LABEL: Record<string, string> = { person: "People", venue: "Journals", topic: "Topics", tag: "Tags", journal: "Journals" };
 const CITE_KINDS: FindKind[] = ["source", "highlight"];
@@ -279,11 +279,11 @@ function SearchPickerBody(props: SearchPickerProps & { webUi: WebSearchSeam | un
         const shown = new Set<string>();
         const take = (ids: string[], max: number) => ids.filter((id) => !shown.has(id) && (shown.add(id), true)).slice(0, max);
         const citedRows = take(citedIds, 12);
-        if (citedRows.length) out.push({ id: "cited", label: "Cited in this document", icon: "quote", rows: citedRows.map((id) => work(id, "cited")) });
+        if (citedRows.length) out.push({ id: "cited", label: "Cited in this document", icon: "cite", rows: citedRows.map((id) => work(id, "cited")) });
         const openRows = take(cite.openIds, 6);
         if (openRows.length) out.push({ id: "open", label: "Open now", icon: "tabs", rows: openRows.map((id) => work(id, "open")) });
         const recentRows = take(cite.recent.ids, 6);
-        if (recentRows.length) out.push({ id: "recent", label: cite.recent.label, icon: "clock", rows: recentRows.map((id) => work(id, "recent")) });
+        if (recentRows.length) out.push({ id: "recent", label: cite.recent.label, icon: "history", rows: recentRows.map((id) => work(id, "recent")) });
         return out;
       }
       const seen = new Set<string>();
@@ -315,10 +315,10 @@ function SearchPickerBody(props: SearchPickerProps & { webUi: WebSearchSeam | un
         ? commands
         : [];
     const shownCommands = scored.slice(0, commandsFirst ? 14 : 4);
-    if (shownCommands.length) out.push({ id: "commands", label: "Commands", icon: "gear", rows: shownCommands.map((command) => ({ type: "command", key: `command:${command.id}`, command })) });
+    if (shownCommands.length) out.push({ id: "commands", label: "Commands", icon: "command", rows: shownCommands.map((command) => ({ type: "command", key: `command:${command.id}`, command })) });
     if (empty && !commandsFirst) {
-      if (recents.searches.length) out.push({ id: "recent-searches", label: "Recent searches", icon: "clock", rows: recents.searches.map((t) => ({ type: "recent", key: `recent:${t}`, text: t })) });
-      if (recents.opened.length) out.push({ id: "recent-opened", label: "Recently opened", icon: "clock", rows: byItem(recents.opened).map((group) => ({ type: "item", key: `opened:${group.key}`, group })) });
+      if (recents.searches.length) out.push({ id: "recent-searches", label: "Recent searches", icon: "history", rows: recents.searches.map((t) => ({ type: "recent", key: `recent:${t}`, text: t })) });
+      if (recents.opened.length) out.push({ id: "recent-opened", label: "Recently opened", icon: "history", rows: byItem(recents.opened).map((group) => ({ type: "item", key: `opened:${group.key}`, group })) });
       return out;
     }
     const all = [...result.found.titles, ...result.found.text, ...result.found.meaning];
@@ -362,7 +362,7 @@ function SearchPickerBody(props: SearchPickerProps & { webUi: WebSearchSeam | un
           if (!row) return [];
           const id = row.type === "work" ? row.id : row.type === "web" ? web.inLibrary[row.hit.key] : row.type === "item" ? row.group.item.id : undefined;
           const cited = !!id && cite.has(id);
-          return [{ id: "cite", label: cited ? "Take out of the citation" : "Add to the citation", icon: "quote", primary: !cited, run: () => toggle(row) }];
+          return [{ id: "cite", label: cited ? "Take out of the citation" : "Add to the citation", icon: "cite", primary: !cited, run: () => toggle(row) }];
         }
       : undefined,
   });

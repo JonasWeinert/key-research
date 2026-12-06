@@ -1,4 +1,5 @@
 import { shellUi } from "../../../apps/key-office/apps/key/src/renderer/actions-shell";
+import { sourceKindIcon, sourceTypeIcon } from "./type-icons";
 import { libraryAction, patchSource } from "../../../apps/key-office/apps/key/src/renderer/actions-library";
 // A source as one document, like a Notion page: its title and authors, a compact grid of
 // bibliographic fields and the user's own properties, the abstract, then the note itself,
@@ -17,7 +18,7 @@ import { ContainerIcon, SourceIcon, iconUrl, venueIcon } from "../../../apps/key
 import { ProgressRing } from "../../../apps/key-office/apps/key/src/renderer/progress-ring";
 import { useSourceProgress } from "../../../apps/key-office/apps/key/src/renderer/contributions/search";
 import { ItemPage } from "./ItemPage";
-import { ITEM_TYPES, KIND_ICON, OA_LABEL, bridge as libraryBridge, fetchedAgo, formatBytes, itemTypeLabel, shortCreators, type Collection, type Facet, type Invoke, type Note, type Source, type SourceGraph } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import { ITEM_TYPES, OA_LABEL, bridge as libraryBridge, fetchedAgo, formatBytes, itemTypeLabel, shortCreators, type Collection, type Facet, type Invoke, type Note, type Source, type SourceGraph } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 import { libraryChanged, onLibraryChanged } from "../../../apps/key-office/apps/key/src/renderer/library-nav";
 import { FilterButton, FilterLink, FilterLinks, fieldFilter, showInLibrary, sourceFilter } from "./filter-links";
 import { EntityLink } from "./entity-ui";
@@ -46,6 +47,7 @@ import { AutoText, Creators, DEFAULT_FIELDS, FIELDS, FieldRow, MORE_FIELDS, TagE
 import MetadataUpdateSheet from "./MetadataUpdateSheet";
 import { ConflictsLine, RetractionNotice, VersionsLine } from "./source-notices";
 import { Explain, FirstUseTip } from "../../../apps/key-office/apps/key/src/renderer/explain";
+import { ProgressBar, StarMark, Waiting } from "../../../apps/key-office/apps/key/src/renderer/motion";
 
 interface Highlight {
   id: string;
@@ -584,7 +586,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
             <div className="kx-chips">
               {source.collections.map((id) => (
                 <span className="kx-chip" key={id}>
-                  <Icon name="folder" size={11} />
+                  <Icon name="collection" size={11} />
                   <FilterLink filter={sourceFilter.collection(id, names.get(id) ?? "Collection")}>{names.get(id) ?? "Collection"}</FilterLink>
                   {zotero && collections.some((c) => c.id === id && isZoteroCollection(c)) && <ZoteroMark status={zotero} what="Collection" size={10} />}
                   <button
@@ -680,7 +682,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
               {source.filePath ? (
                 <>
                   <div className="kx-file-name" title={managed ? `Saved in this workspace${readableName ? ` as ${readableName}` : ""}` : source.filePath}>
-                    <Icon name={KIND_ICON[source.kind] ?? "doc"} size={14} />
+                    <Icon name={sourceKindIcon(source.kind)} size={14} />
                     <span>{managed ? (readableName ?? "Saved in this workspace") : source.filePath.split("/").pop()}</span>
                   </div>
                   <small>{[source.pageCount ? `${source.pageCount} pages` : "", formatBytes(source.fileSize), source.mime].filter(Boolean).join(" · ")}</small>
@@ -693,9 +695,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
                 <span>{progress ? progress.label : status.label}</span>
               </div>
               {progress && (
-                <div className="kx-meter">
-                  <span style={{ width: `${progress.fraction * 100}%` }} />
-                </div>
+                <ProgressBar slim className="kx-meter" value={progress.fraction} />
               )}
               {!progress && live.references ? (
                 <>
@@ -703,15 +703,13 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
                     <ProgressRing fraction={live.references.fraction} size={14} />
                     <span>{live.references.label}</span>
                   </div>
-                  <div className="kx-meter" data-indeterminate={live.references.fraction === undefined}>
-                    <span style={{ width: live.references.fraction === undefined ? "28%" : `${live.references.fraction * 100}%` }} />
-                  </div>
+                  <ProgressBar slim className="kx-meter" value={live.references.fraction} />
                 </>
               ) : (
                 !progress &&
                 live.summary && (
                   <div className="kx-index-line kx-references-line" data-tone="idle">
-                    <Icon name="quote" size={12} />
+                    <Icon name="references" size={12} />
                     <span>{live.summary}</span>
                   </div>
                 )
@@ -720,7 +718,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
               <span className="kx-file-card-actions">
                 {source.filePath && (
                   <button className="kx-icon-button" title="Show in Finder" aria-label="Show in Finder" onClick={() => void shellUi.revealPath(source.filePath!)}>
-                    <Icon name="folder" size={13} />
+                    <Icon name="reveal" size={13} />
                   </button>
                 )}
                 {source.indexStatus !== "skipped" && (
@@ -782,12 +780,12 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
       appearance={readAppearance(source.appearance)}
       onAppearance={(appearance) => void save({ appearance })}
       media={sources.media}
-      defaultIcon={KIND_ICON[source.kind] ?? "doc"}
+      defaultIcon={sourceTypeIcon(source)}
       bar={
         // Like a note's: what it is on the left, a few quiet actions on the right, the rest under "More".
         <header className="kx-note-page-head kx-source-page-bar">
           <span className="kx-note-source kx-kind-badge" data-kind={source.kind}>
-            <SourceIcon source={source} size={12} className="kx-kind-badge-icon" typeIconName={KIND_ICON[source.kind]} />
+            <SourceIcon source={source} size={12} className="kx-kind-badge-icon" typeIconName={sourceTypeIcon(source)} />
             <select aria-label="Item type" value={source.itemType || "document"} onChange={(e) => void save({ itemType: e.target.value })}>
               {!ITEM_TYPES.some(([id]) => id === source.itemType) && <option value={source.itemType}>{itemTypeLabel(source.itemType)}</option>}
               {ITEM_TYPES.map(([id, label]) => (
@@ -811,12 +809,12 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
           )}
           {docked ? null : isPdf ? (
             <button className="kx-page-action" onClick={openReader} title="Read the PDF beside this page" aria-label="Read">
-              <Icon name="book" size={13} />
+              <Icon name="fullText" size={13} />
               <span className="kx-page-action-label">Read</span>
             </button>
           ) : readable ? (
             <button className="kx-page-action" onClick={() => readPage()} title="Read the saved page beside this one" aria-label="Read">
-              <Icon name="book" size={13} />
+              <Icon name="fullText" size={13} />
               <span className="kx-page-action-label">Read</span>
             </button>
           ) : source.filePath ? (
@@ -826,13 +824,13 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
           ) : (
             (source.url || source.doi) && (
               <button className="kx-icon-button" title="Open link" aria-label="Open link" onClick={() => window.open(source.url || `https://doi.org/${source.doi}`, "_blank")}>
-                <Icon name="globe" size={14} />
+                <Icon name="external" size={14} />
               </button>
             )
           )}
           {reading && <reading.SourceStatus invoke={invoke} workspaceId={workspaceId} sourceId={sourceId} />}
           <button className="kx-icon-button" data-active={source.starred} aria-pressed={source.starred} title={source.starred ? "Unstar" : "Star"} onClick={() => void save({ starred: !source.starred })}>
-            <Icon name="star" size={14} filled={!!source.starred} />
+            <StarMark on={!!source.starred} size={14} scope={sourceId} />
           </button>
           <details className="kx-menu kx-source-more">
             <summary className="kx-icon-button" title="More" aria-label="More">
@@ -885,7 +883,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
           {side && (
             <>
               <button className="kx-icon-button" title="Open as page" aria-label="Open as page" onClick={() => side.onOpenPage(source)}>
-                <Icon name="doc" size={14} />
+                <Icon name="expand" size={14} />
               </button>
               <button className="kx-icon-button" title="Close details" aria-label="Close details" onClick={side.onClose}>
                 <Icon name="close" size={13} />
@@ -924,7 +922,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
         {error && <p className="kx-inline-error">{error}</p>}
         {(!source.filePath || (isSavedPage && !hasPdf)) && canFindPdf && (
           <div className="kx-find-pdf" role="group" aria-label="PDF" data-busy={finding === "busy" || inRun || undefined}>
-            {finding === "busy" || inRun ? <span className="kx-search-spinner" aria-hidden="true" /> : <Icon name="filePdf" size={14} />}
+            {finding === "busy" || inRun ? <Waiting kind="search" size={12} className="kx-search-spinner" /> : <Icon name="filePdf" size={14} />}
             <span role="status">{finding === "busy" || inRun ? finder?.findingPdfLabel(accessBrowser) : finding || (isSavedPage ? "The saved page is the full text. No PDF yet." : "No PDF yet.")}</span>
             <Explain help="findpdf.where" />
             {landingPage && finding !== "busy" && (
@@ -1000,7 +998,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
                       </button>
                       {isPdf && (
                         <button onClick={() => sources.onOpenSource(sourceId, pageIndex, h.id)}>
-                          <Icon name="book" size={11} /> Show in PDF
+                          <Icon name="filePdf" size={11} /> Show in PDF
                         </button>
                       )}
                       {readable && (
@@ -1013,7 +1011,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
                           title={`From review “${h.reviewLink.reviewName ?? ""}”: open it at this record and passage`}
                           onClick={() => void shellUi.openContent({ section: "review", workspaceId, entityId: h.reviewLink!.reviewId, title: h.reviewLink!.reviewName || "Review", recordId: h.reviewLink!.recordId, stage: h.reviewLink!.stage, page: h.reviewLink!.page, quote: h.reviewLink!.quote, markId: h.reviewLink!.markId })}
                         >
-                          <Icon name="checklist" size={11} /> In review
+                          <Icon name="review" size={11} /> In review
                         </button>
                       )}
                     </footer>

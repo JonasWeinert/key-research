@@ -31,7 +31,7 @@ export function SearchesPanel(cx: ReviewContext) {
           count={cx.spec.searches.length}
           actions={
             <>
-              <Btn small quiet icon="upload" onClick={() => cx.open({ kind: "import" })}>
+              <Btn small quiet icon="import" onClick={() => cx.open({ kind: "import" })}>
                 Import…
               </Btn>
               {db && (
@@ -61,7 +61,7 @@ export function SearchesPanel(cx: ReviewContext) {
 function SearchRow({ search: s }: { search: Search }) {
   return (
     <ListRow
-      leading={<Icon name={s.kind === "library" ? "books" : s.kind === "citations" ? "relations" : s.kind === "register" ? "list" : "database"} size={16} />}
+      leading={<Icon name={s.kind === "library" ? "books" : s.kind === "citations" ? "citationSearch" : s.kind === "register" ? "register" : "databaseSearch"} size={16} />}
       detail={<span className="kx-truncate">{[KIND_LABEL[s.kind] ?? s.kind, s.connector, s.query, formatDate(s.at)].filter(Boolean).join(" · ")}</span>}
       trailing={
         <span className="kx-review-num kx-review-muted" title={`${s.found.toLocaleString()} found, ${s.added.toLocaleString()} added after de-duplication`}>
@@ -214,7 +214,7 @@ function SearchBuilder({ cx, db, onDone }: { cx: ReviewContext; db: LiteratureSe
             </p>
             <div className="kx-review-toolbar kx-review-wrap">
               <input className="kx-review-input" aria-label="Name of this search" placeholder="Name this search" value={name} onChange={(e) => setName(e.target.value)} />
-              <Btn disabled={empty} icon="bookmark" onClick={() => void save().then(() => (cx.notify("Search saved with the review"), cx.reload(), onDone()), (e) => setError(errorText(e)))}>
+              <Btn disabled={empty} icon="save" onClick={() => void save().then(() => (cx.notify("Search saved with the review"), cx.reload(), onDone()), (e) => setError(errorText(e)))}>
                 Save
               </Btn>
               <span className="kx-review-spacer" />

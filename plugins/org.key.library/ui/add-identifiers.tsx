@@ -12,6 +12,7 @@ import { openItemAt } from "../../../apps/key-office/apps/key/src/renderer/item-
 import type { Invoke, Source } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 import { libraryChanged } from "../../../apps/key-office/apps/key/src/renderer/library-nav";
 import { moveSource } from "./source-move";
+import { Waiting } from "../../../apps/key-office/apps/key/src/renderer/motion";
 
 export type IdKind = "doi" | "arxiv" | "pmid" | "pmcid" | "isbn";
 type TokenKind = IdKind | "url";
@@ -42,18 +43,18 @@ export interface IdToken {
 }
 
 const KIND: Record<TokenKind, { label: string; icon: IconName }> = {
-  doi: { label: "DOI", icon: "link" },
-  arxiv: { label: "arXiv", icon: "doc" },
-  pmid: { label: "PMID", icon: "hash" },
-  pmcid: { label: "PMCID", icon: "hash" },
-  isbn: { label: "ISBN", icon: "book" },
-  url: { label: "Link", icon: "globe" },
+  doi: { label: "DOI", icon: "doi" },
+  arxiv: { label: "arXiv", icon: "doi" },
+  pmid: { label: "PMID", icon: "doi" },
+  pmcid: { label: "PMCID", icon: "doi" },
+  isbn: { label: "ISBN", icon: "isbn" },
+  url: { label: "Link", icon: "link" },
 };
 const STATUS: Record<Exclude<TokenState, "ready">, { label: string; icon: IconName; tone: string }> = {
   looking: { label: "Looking it up…", icon: "sync", tone: "busy" },
   added: { label: "Added", icon: "check", tone: "ok" },
-  exists: { label: "Already in library", icon: "book", tone: "info" },
-  notFound: { label: "Not found", icon: "info", tone: "muted" },
+  exists: { label: "Already in library", icon: "books", tone: "info" },
+  notFound: { label: "Not found", icon: "notFound", tone: "muted" },
   invalid: { label: "Not an identifier", icon: "warning", tone: "muted" },
   failed: { label: "Couldn’t look it up", icon: "warning", tone: "warn" },
 };
@@ -265,7 +266,7 @@ export const IdentifierField = forwardRef<
           const state = t.state === "ready" ? undefined : STATUS[t.state];
           return (
             <span key={t.id} className="kx-token kx-add-token" data-kind={t.kind} data-state={t.state} data-tone={state?.tone} title={[`${kind.label} ${t.value}`, state?.label, t.title].filter(Boolean).join(" · ")}>
-              {t.state === "looking" ? <span className="kx-add-spinner" aria-hidden="true" /> : <Icon name={state?.icon ?? kind.icon} size={11} />}
+              {t.state === "looking" ? <Waiting kind="details" size={10} className="kx-add-spinner" /> : <Icon name={state?.icon ?? kind.icon} size={11} />}
               <span className="kx-token-scope">{kind.label}</span>
               <span className="kx-token-value">{t.kind === "url" ? t.value.replace(/^https?:\/\/(www\.)?/i, "") : t.value}</span>
               <button type="button" aria-label={`Remove ${kind.label} ${t.value}`} disabled={t.state === "looking"} onClick={() => (setTokens(tokens.filter((other) => other !== t)), input.current?.focus())}>
@@ -343,7 +344,7 @@ export const IdentifierField = forwardRef<
               const label = `${KIND[t.kind].label} ${t.value}`;
               return (
                 <li key={t.id} data-status={t.state} data-tone={state.tone}>
-                  {t.state === "looking" ? <span className="kx-add-spinner" aria-hidden="true" /> : <Icon name={state.icon} size={13} />}
+                  {t.state === "looking" ? <Waiting kind="details" size={11} className="kx-add-spinner" /> : <Icon name={state.icon} size={13} />}
                   <span className="kx-identifier-row-text">
                     <strong>{t.title || t.value}</strong>
                     <small>{[label, t.message || state.label, t.state === "added" && t.pdf ? "with PDF" : ""].filter(Boolean).join(" · ")}</small>

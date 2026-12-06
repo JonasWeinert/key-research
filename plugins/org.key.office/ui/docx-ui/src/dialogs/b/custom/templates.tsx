@@ -2,6 +2,7 @@
 import { useState } from "react";
 import type { DialogComponent, EditorController } from "../../../state/editor";
 import { arr, bool, Btn, Check, dialog, engine, errorText, ListBox, obj, Row, Section, Sheet, str, TextField, useAsync } from "../kit";
+import { InlineIcon as Icon } from "@key/office-kit/icons";
 
 const TEMPLATE_FILTERS = [{ name: "Word templates", extensions: ["dotx", "dotm", "docx", "docm"] }];
 
@@ -117,7 +118,7 @@ const Organizer: DialogComponent = ({ editor, props, close }) => {
           <ListBox items={mine.map((s) => ({ key: s.id, label: s.name, detail: glyph(s.type) }))} value={left} onChange={setLeft} height={280} label="Document" />
         </Section>
         <div className="kdxb-stack" style={{ marginTop: 40 }}>
-          <Btn disabled={!right} onClick={() => act("styles.copyFrom", { path: file, styles: [right] })}>← Copy</Btn>
+          <Btn disabled={!right} onClick={() => act("styles.copyFrom", { path: file, styles: [right] })}><Icon name="chevronLeft" size={10} /> Copy</Btn>
           <Btn disabled={!leftStyle || leftStyle.builtIn} onClick={() => (act("styles.delete", { style: left }), setLeft(null))}>Delete</Btn>
           <Btn disabled={!leftStyle || leftStyle.builtIn} onClick={() => setRename(leftStyle?.name ?? "")}>Rename…</Btn>
         </div>

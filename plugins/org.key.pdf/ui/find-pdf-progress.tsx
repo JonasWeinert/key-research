@@ -23,17 +23,18 @@ import {
   type FindPdfRowState,
 } from "./find-pdf";
 import "./find-pdf.css";
+import { ActionMark, ProgressBar, Waiting, useActionOn } from "../../../apps/key-office/apps/key/src/renderer/motion";
 
 const ICON: Record<FindPdfRowState, IconName> = {
-  waiting: "circle",
+  waiting: "pending",
   looking: "sync",
   "needs-you": "user",
   found: "check",
   page: "globe",
   saved: "globe",
-  none: "minus",
+  none: "notFound",
   failed: "warning",
-  skipped: "minus",
+  skipped: "skipped",
 };
 
 function counts(p: FindPdfProgress) {
@@ -53,9 +54,11 @@ export function progressSummary(p: FindPdfProgress) {
 function Row({ row, workspaceId }: { row: FindPdfRow; workspaceId: string }) {
   const show = () => void bridge().action("browserBridge.show", { jobId: row.jobId }).catch(() => undefined);
   const open = () => void shellUi.openSource({ workspaceId, sourceId: row.id, title: row.title }).catch(() => undefined);
+  // The lock opens once, when this row's PDF arrives while the list is showing.
+  const found = useActionOn(row.state === "found");
   return (
     <li className="kx-find-progress-row" data-state={row.state} data-source={row.id}>
-      <Icon name={ICON[row.state]} size={12} />
+      {row.state === "looking" ? <Waiting kind="search" size={12} /> : found ? <ActionMark kind="pdfFound" size={12} /> : <Icon name={ICON[row.state]} size={12} />}
       <span className="kx-find-progress-text">
         <span className="kx-find-progress-title" title={row.title}>
           {row.title}
@@ -110,7 +113,7 @@ function ProgressBody({ progress, onMinimise }: { progress: FindPdfProgress; onM
         )}
       </header>
       <div className="kx-find-progress-bar" role="progressbar" aria-valuemin={0} aria-valuemax={progress.total} aria-valuenow={progress.done} aria-label="Sources looked at">
-        <span style={{ width: `${Math.round(fraction * 100)}%` }} data-running={progress.running || undefined} />
+        <ProgressBar slim value={fraction} />
       </div>
       <ul className="kx-find-progress-rows">
         {rows.map((row) => (

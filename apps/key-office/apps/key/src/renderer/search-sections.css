@@ -62,6 +62,7 @@
 }
 .kx-found-row[aria-selected="true"] {
   background: var(--kx-accent);
+  --kx-glyph-caret: currentColor;
   color: var(--kx-accent-ink);
 }
 .kx-found-row[aria-selected="true"] :is(.kx-found-detail, .kx-found-where, .kx-found-icon) {

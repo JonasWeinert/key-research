@@ -5,7 +5,7 @@
 // the returned function to take it away again):
 //
 //   registerSelectionAction("org.key.review", { id: "review.send", label: "Send to review…",
-//     icon: "checklist", group: "organise", kinds: ["library", "inbox"], run: ({ workspaceId, sourceIds }) => … });
+//     icon: "review", group: "organise", kinds: ["library", "inbox"], run: ({ workspaceId, sourceIds }) => … });
 import type { IconName } from "./icons";
 import { contributedMenu, contributeMenu, entryBinding, entryLabel } from "./contributions/menus";
 import { useContributionPoint, type PluginId } from "./contributions/registry";

@@ -14,6 +14,7 @@ import type { Collection } from "../../../apps/key-office/apps/key/src/renderer/
 import { feedsAction, workspaceCollections } from "./actions";
 import { EmptyState, Explain, Hint } from "../../../apps/key-office/apps/key/src/renderer/explain";
 import { hintText } from "../../../apps/key-office/apps/key/src/renderer/help-content";
+import { Waiting } from "../../../apps/key-office/apps/key/src/renderer/motion";
 
 export interface Suggestion {
   kind: FeedKind;
@@ -267,7 +268,7 @@ function FollowPreview({ workspaceId, pick, collections, onBack, onFollowed }: {
           Cancel
         </button>
         <button type="button" className="kx-button-primary" disabled={busy || (!!error && !preview) || preview?.following} onClick={follow}>
-          <Icon name={preview?.following ? "check" : "bell"} size={12} /> {preview?.following ? "Following" : busy ? "Following…" : "Follow"}
+          <Icon name={preview?.following ? "check" : "follow"} size={12} /> {preview?.following ? "Following" : busy ? "Following…" : "Follow"}
         </button>
       </footer>
     </div>
@@ -347,7 +348,7 @@ export function FollowFinder({ workspaceId, onImportOpml }: { workspaceId: strin
             }
           }}
         />
-        {searching && <span className="kx-search-spinner" aria-label="Searching" />}
+        {searching && <Waiting kind="search" size={12} className="kx-search-spinner" aria-label="Searching" />}
       </label>
       <Hint help="feeds.follow-search" />
       {found && !found.address ? (
@@ -422,7 +423,7 @@ export function FollowFinder({ workspaceId, onImportOpml }: { workspaceId: strin
             </FieldRow>
             <FieldRow className="kx-settings-row" label={<span className="kx-settings-label">{"From another feed reader"}</span>} hint={hintText("feeds.opml")}>
               <button type="button" className="kx-settings-button" onClick={onImportOpml}>
-                <Icon name="download" size={12} /> Import OPML…
+                <Icon name="import" size={12} /> Import OPML…
               </button>
             </FieldRow>
           </div>

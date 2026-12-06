@@ -4,6 +4,7 @@
 import type { ReactNode } from "react";
 import { useContext, useEffect, useRef, useState } from "react";
 import { useAnchoredOverlay } from "@key/design-system/anchored";
+import { InlineIcon as Icon } from "../icons";
 import { EditorContext, type EditorController, type EditorRegistry } from "../state/editor";
 
 /** `#RRGGBB`, `auto`, `none`, or `""` when mixed. */
@@ -157,7 +158,7 @@ export function ColorInput({ value, onChange, empty = "auto", emptyLabel, autoCo
       <button ref={button} type="button" className="kdx-color-button" data-compact={compact || undefined} disabled={disabled} aria-label={label} aria-haspopup="dialog" aria-expanded={open} onClick={toggle}>
         <span className="kdx-color-chip" data-empty={shown === null || undefined} style={shown ? { background: shown } : undefined} />
         {!compact && <span className="kdx-color-name">{name}</span>}
-        <svg width="8" height="5" viewBox="0 0 8 5" aria-hidden="true"><path d="M1 1l3 3 3-3" fill="none" stroke="currentColor" strokeWidth="1.3" /></svg>
+        <Icon name="chevronDown" size={10} />
       </button>
       {open && (
         <div ref={palette} className="kdx-palette" role="dialog" aria-label={label ?? "Colors"} onMouseLeave={() => onPreview?.(null)} onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), setOpen(false))}>

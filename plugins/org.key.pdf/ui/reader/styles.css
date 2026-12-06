@@ -680,10 +680,6 @@
   width: 11px;
   height: 11px;
   flex: 0 0 auto;
-  border: 1.5px solid rgb(var(--key-border) / 18%);
-  border-top-color: var(--key-accent);
-  border-radius: 50%;
-  animation: pdfjs-loading-spin 650ms linear infinite;
 }
 
 @keyframes pdfjs-loading-spin {
@@ -1560,10 +1556,6 @@
   .pdfjs-loading-veil {
     transition-duration: 1ms;
   }
-
-  .pdfjs-loading-spinner {
-    animation-duration: 1.4s;
-  }
 }
 
 .pdfjs-workspace-pane.secondary {
@@ -1943,10 +1935,7 @@
 .pdfjs-search-spinner {
   width: 12px;
   height: 12px;
-  border: 2px solid #6f7a82;
-  border-top-color: white;
-  border-radius: 50%;
-  animation: spin .7s linear infinite;
+  flex: 0 0 auto;
 }
 
 .pdfjs-text-layer,

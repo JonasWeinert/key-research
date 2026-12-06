@@ -151,6 +151,7 @@
 }
 .kx-rv-btn[data-primary] {
   background: var(--kx-accent);
+  --kx-glyph-caret: currentColor;
   box-shadow: 0 0.5px 1px var(--kx-line-strong);
   color: var(--kx-accent-ink);
 }
@@ -159,6 +160,7 @@
 }
 .kx-rv-btn[data-danger] {
   background: var(--kx-red);
+  --kx-glyph-caret: currentColor;
   box-shadow: none;
   color: var(--kx-accent-ink);
 }
@@ -653,6 +655,7 @@ kbd,
   height: 36px;
   border-radius: var(--kx-radius-md);
   background: var(--kx-accent);
+  --kx-glyph-caret: currentColor;
   color: var(--kx-accent-ink);
 }
 .kx-rv-stage-bar {

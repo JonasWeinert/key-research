@@ -44,8 +44,8 @@ const script = (target: PointAt, options: { scroll: boolean; accent: string }) =
     '@keyframes k{50%{box-shadow:0 0 0 3px rgba(255,255,255,.92),0 0 0 13px ' + accent + '1f}}' +
     '.tag{position:fixed;display:flex;align-items:center;gap:3px;height:20px;padding:0 7px 0 6px;border-radius:10px;background:' + accent + ';color:#fff;' +
     'font:600 11px/1 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;letter-spacing:.02em;box-shadow:0 0 0 2px rgba(255,255,255,.92),0 2px 6px rgba(0,0,0,.25);white-space:nowrap}' +
-    '.tag svg{width:10px;height:10px}' +
-    '</style><div class="ring"></div><div class="tag"><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 1.5v7M2 5.5 5 8.5 8 5.5"/></svg>PDF</div>';
+    '.tag svg{width:12px;height:12px}' +
+    '</style><div class="ring"></div><div class="tag"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.75V13.25M3.75 9L8 13.25L12.25 9"/></svg>PDF</div>';
   document.documentElement.appendChild(host);
   const ring = root.querySelector(".ring"), tag = root.querySelector(".tag");
   let frame = 0;

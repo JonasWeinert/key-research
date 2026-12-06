@@ -89,11 +89,11 @@ export function contributedSettingsSections(window: SettingsPageBinding["window"
 }
 const page = contributeSettingsPage;
 page("org.key.shell", "app", 0, { id: "general", label: "General", icon: "gear", keywords: "welcome tour keyboard shortcuts startup when key opens launch reopen windows" });
-page("org.key.shell", "app", 1, { id: "keyboard", label: "Keyboard shortcuts", icon: "key", keywords: "keyboard shortcuts keybindings remap reset vim commands keymap" });
-page("org.key.shell", "app", 1, { id: "workspaces", label: "Workspaces", icon: "books", keywords: "library libraries folder add workspace list open" });
+page("org.key.shell", "app", 1, { id: "keyboard", label: "Keyboard shortcuts", icon: "keyboard", keywords: "keyboard shortcuts keybindings remap reset vim commands keymap" });
+page("org.key.shell", "app", 1, { id: "workspaces", label: "Workspaces", icon: "workspace", keywords: "library libraries folder add workspace list open" });
 page("org.key.shell", "app", 1, { id: "spelling", label: "Spelling & AutoCorrect", icon: "typography", keywords: "spell checker spelling check as you type grammar proofing dictionary custom dictionary add to dictionary ignore all autocorrect auto correct text replacements language languages browser chromium macos system" });
 page("org.key.search", "app", 1, { id: "search", label: "Search & indexing", icon: "search", keywords: "model models embedding download hugging face layout analysis pdf model folder" });
-page("org.key.metadata", "app", 2, { id: "privacy", label: "Privacy & network", icon: "lock", keywords: "privacy network leaves mac openalex crossref automatic lookups metadata default contact email" });
+page("org.key.metadata", "app", 2, { id: "privacy", label: "Privacy & network", icon: "shield", keywords: "privacy network leaves mac openalex crossref automatic lookups metadata default contact email" });
 page("org.key.shell", "app", 2, { id: "services", label: "Services & API keys", icon: "key", keywords: "api key keychain serpapi openalex google scholar usage integrations" });
 // AI & agents: the shell's page, its sections the agent's (org.key.agent) and Key's own AI's
 // (org.key.ai); it hides only while both are off.
@@ -101,13 +101,13 @@ page("org.key.shell", "app", 2, { id: "ai", label: "AI & agents", icon: "sparkle
   createElement(Fragment, null, ...contributedSettingsSections("app", "ai").map(({ id, render }) => createElement(Fragment, { key: id }, render(cx)))), true);
 page("org.key.shell", "app", 3, { id: "plugins", label: "Plugins", icon: "puzzle", keywords: "plugins extensions add-ons switch off disable enable core app permissions activity monitor cpu memory network tokens wake-ups resident background scheduler pause limits idle battery energy" }, () => createElement(PluginsSettings));
 page("org.key.shell", "app", 3, { id: "about", label: "About Key", icon: "info", keywords: "version data folder electron licences licenses acknowledgements" });
-page("org.key.shell", "workspace", 0, { id: "workspace", label: "General", icon: "folder", keywords: "name rename icon colour color location folder finder adding sources collections tags organise remove danger" });
+page("org.key.shell", "workspace", 0, { id: "workspace", label: "General", icon: "workspace", keywords: "name rename icon colour color location folder finder adding sources collections tags organise remove danger" });
 // Reference managers: the page is the library's, its sections the managers' plugins'.
 page("org.key.library", "workspace", 1, { id: "zotero", label: "Zotero", icon: "zotero", keywords: "import sync plugin conflicts" }, undefined, true);
-page("org.key.search", "workspace", 1, { id: "indexing", label: "Indexing & lookups", icon: "search", keywords: "index pause retry analyse again openalex metadata automatic lookups doi older sources retractions find pdfs automatically duplicates people" });
+page("org.key.search", "workspace", 1, { id: "indexing", label: "Indexing & lookups", icon: "indexing", keywords: "index pause retry analyse again openalex metadata automatic lookups doi older sources retractions find pdfs automatically duplicates people" });
 // Citations & export: the library's page, its sections org.key.citations' (style, keys) and
 // org.key.bibtex's (automatic exports); it hides only while both are off.
-page("org.key.library", "workspace", 2, { id: "citations", label: "Citations & export", icon: "upload", keywords: "citation style override bibtex biblatex ris csl json csv citekey citation keys pattern auto-export overleaf latex pandoc" }, undefined, true);
+page("org.key.library", "workspace", 2, { id: "citations", label: "Citations & export", icon: "cite", keywords: "citation style override bibtex biblatex ris csl json csv citekey citation keys pattern auto-export overleaf latex pandoc" }, undefined, true);
 // Packages add their own pages (plugins/<id>/ui): the library's "Markdown export" and "Files" (after
 // Citations & export), org.key.citations' "Citations" (after Workspaces),
 // org.key.feeds's "Feeds & alerts", org.key.web's

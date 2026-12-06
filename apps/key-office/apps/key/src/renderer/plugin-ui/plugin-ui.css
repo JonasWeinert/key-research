@@ -203,30 +203,6 @@
   color: var(--kx-text-2);
   font-size: var(--kx-font-size-caption);
 }
-.kx-kit-progress-track {
-  position: relative;
-  display: block;
-  height: 4px;
-  overflow: hidden;
-  border-radius: var(--kx-radius-pill);
-  background: var(--kx-fill-2);
-}
-.kx-kit-progress-track > span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--kx-accent);
-  transition: width var(--kx-duration) var(--kx-ease, ease-out);
-}
-.kx-kit-progress-track[data-indeterminate] > span {
-  width: 30%;
-  animation: kx-kit-indeterminate 1.2s ease-in-out infinite;
-}
-@keyframes kx-kit-indeterminate {
-  from { transform: translateX(-100%); }
-  to { transform: translateX(340%); }
-}
-
 .kx-kit-spinner {
   display: inline-flex;
   align-items: center;

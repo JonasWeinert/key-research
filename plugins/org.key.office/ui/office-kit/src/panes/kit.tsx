@@ -5,6 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import type { EditorController, PaneDefinition } from "../state/editor";
 import { kitRegistry, type EditorRegistry } from "../state/editor";
 import { engine } from "../dialogs/form";
+import { InlineIcon as Icon, type AppIconName, type IconName } from "../icons";
 
 export interface PaneSpec extends PaneDefinition {
   /** Engine command whose `checked` state (and `{value}` param) shows the pane. */
@@ -125,10 +126,7 @@ export function Placeholder({ children }: { children: ReactNode }) {
 export function SearchBox({ value, onChange, placeholder, autoFocus, onKeyDown, inputRef }: { value: string; onChange: (v: string) => void; placeholder: string; autoFocus?: boolean; onKeyDown?: (e: React.KeyboardEvent<HTMLInputElement>) => void; inputRef?: React.Ref<HTMLInputElement> }) {
   return (
     <label className="kdxp-search">
-      <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
-        <circle cx="5" cy="5" r="3.6" fill="none" stroke="currentColor" strokeWidth="1.3" />
-        <path d="M7.8 7.8L11 11" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
-      </svg>
+      <Icon name="search" size={12} />
       <input ref={inputRef} type="text" value={value} placeholder={placeholder} autoFocus={autoFocus} aria-label={placeholder} onChange={(e) => onChange(e.target.value)} onKeyDown={onKeyDown} spellCheck={false} />
       {value && (
         <button type="button" className="kdxp-icon" aria-label="Clear" onClick={() => onChange("")} style={{ width: 16, height: 16 }}>
@@ -151,39 +149,9 @@ export function PaneTabs<T extends string>({ value, tabs, onChange }: { value: T
   );
 }
 
-/** A small set of line glyphs in Key's style (1.3px strokes, currentColor). */
-export function Glyph({ name, size = 12 }: { name: "close" | "chevron" | "swap" | "eye" | "eyeOff" | "up" | "down" | "play" | "pause" | "prev" | "next" | "stop" | "check" | "reply" | "trash" | "jump" | "refresh" | "plus"; size?: number }) {
-  const p = { fill: "none", stroke: "currentColor", strokeWidth: 1.3, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
-  const paths: Record<string, ReactNode> = {
-    close: <path d="M3 3l6 6M9 3L3 9" {...p} />,
-    chevron: <path d="M4.5 2.5L8 6l-3.5 3.5" {...p} />,
-    swap: <path d="M2 4h8M7.5 1.5L10 4 7.5 6.5M10 8H2M4.5 5.5L2 8l2.5 2.5" {...p} />,
-    eye: (
-      <>
-        <path d="M1 6s1.8-3.5 5-3.5S11 6 11 6 9.2 9.5 6 9.5 1 6 1 6z" {...p} />
-        <circle cx="6" cy="6" r="1.5" {...p} />
-      </>
-    ),
-    eyeOff: <path d="M1 6s1.8-3.5 5-3.5S11 6 11 6 9.2 9.5 6 9.5 1 6 1 6zM2 10L10 2" {...p} />,
-    up: <path d="M3 7.5L6 4.5l3 3" {...p} />,
-    down: <path d="M3 4.5L6 7.5l3-3" {...p} />,
-    play: <path d="M3.5 2.2v7.6L9.8 6z" fill="currentColor" />,
-    pause: <path d="M3.5 2.5v7M8.5 2.5v7" {...p} strokeWidth={2} />,
-    prev: <path d="M9 2.5L4.5 6 9 9.5zM3 2.5v7" {...p} />,
-    next: <path d="M3 2.5L7.5 6 3 9.5zM9 2.5v7" {...p} />,
-    stop: <rect x="3" y="3" width="6" height="6" rx="1" fill="currentColor" />,
-    check: <path d="M2.5 6.5l2.3 2.3L9.5 3.5" {...p} />,
-    reply: <path d="M5 3L2 6l3 3M2 6h5a3 3 0 013 3" {...p} />,
-    trash: <path d="M2.5 3.5h7M5 3.5V2h2v1.5M3.5 3.5l.5 6.5h4l.5-6.5" {...p} />,
-    jump: <path d="M4 2.5h5.5V8M9.5 2.5L3 9" {...p} />,
-    refresh: <path d="M10 6a4 4 0 11-1.2-2.8M10 1.8v2.4H7.6" {...p} />,
-    plus: <path d="M6 2.5v7M2.5 6h7" {...p} />,
-  };
-  return (
-    <svg width={size} height={size} viewBox="0 0 12 12" aria-hidden="true">
-      {paths[name]}
-    </svg>
-  );
+/** An icon at the size panes use beside small text (12px): the editor's set, and the app's icons by name. */
+export function Glyph({ name, size = 12 }: { name: IconName | AppIconName; size?: number }) {
+  return <Icon name={name} size={size} />;
 }
 
 /** Re-runs `load` on mount and whenever the document changes (debounced), for lists that follow it. */

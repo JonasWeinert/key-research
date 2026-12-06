@@ -73,7 +73,7 @@ export function WebPdfControl({ info }: { info?: WebPdfInfo }) {
           title={info.attachTo ? `Make this PDF the file of “${info.attachTo}”` : "Add this PDF to the library, with the page it came from"}
           onClick={() => run(() => bridge().readerAddToLibrary?.())}
         >
-          <Icon name={info.attachTo ? "filePdf" : "plus"} size={12} />
+          <Icon name={info.attachTo ? "attach" : "addToLibrary"} size={12} />
           {busy ? (info.attachTo ? "Attaching…" : "Adding…") : info.attachTo ? "Attach to source" : "Add to library"}
         </button>
       )}

@@ -46,17 +46,17 @@ export const ONE_ENTITY = "item.isEntity && selection.count == 1";
 // Open (an entity offers the library's two choices instead).
 contributeMenu<ItemMenuContext>("org.key.shell", { menu: "item/context", action: "item.open", title: "Open", icon: "arrowRight", group: "open", order: 2, when: `!(${ONE_ENTITY})` }, { run: ({ items: [first] }) => openItemAt(first.item, "tab", first.title), shortcut: { key: "↩" } });
 contributeMenu<ItemMenuContext>("org.key.shell", { menu: "item/context", action: "selection.open-beside", title: "Open beside", icon: "split", group: "open", order: 3 }, { run: ({ items: [first] }) => openItemAt(first.item, "split", first.title) });
-contributeMenu<ItemMenuContext>("org.key.shell", { menu: "item/context", action: "selection.quick-look", title: "Quick Look", icon: "search", group: "open", order: 4 }, { run: ({ items: [first], from }) => quickLook({ ...first.item, title: first.title }, { from: from ?? undefined }) });
+contributeMenu<ItemMenuContext>("org.key.shell", { menu: "item/context", action: "selection.quick-look", title: "Quick Look", icon: "quickLook", group: "open", order: 4 }, { run: ({ items: [first], from }) => quickLook({ ...first.item, title: first.title }, { from: from ?? undefined }) });
 
 // Copy and share.
 contributeMenu<ItemMenuContext>("org.key.shell", { menu: "item/context", action: "copy-link", title: "Copy link", icon: "link", group: "copy", order: 0 }, { label: ({ items }) => (items.length > 1 ? `Copy ${items.length} links` : "Copy link"), run: ({ items }) => void copyItemLink(items) });
-contributeMenu<ItemMenuContext>("org.key.citations", { menu: "item/context", action: "copy-citation", title: "Copy reference", icon: "quote", group: "copy", order: 1, when: "selection.hasSource" }, { run: ({ items, invoke, workspaceId }) => invoke && workspaceId && void copyCitation(invoke, workspaceId, items.map((i) => i.item)) });
-contributeMenu<ItemMenuContext>("org.key.citations", { menu: "item/context", action: "copy-in-text", title: "Copy in-text citation", icon: "quote", group: "copy", order: 2, when: "selection.hasSource" }, { run: ({ items, invoke, workspaceId }) => invoke && workspaceId && void copyInTextCitation(invoke, workspaceId, items.map((i) => i.item)) });
+contributeMenu<ItemMenuContext>("org.key.citations", { menu: "item/context", action: "copy-citation", title: "Copy reference", icon: "cite", group: "copy", order: 1, when: "selection.hasSource" }, { run: ({ items, invoke, workspaceId }) => invoke && workspaceId && void copyCitation(invoke, workspaceId, items.map((i) => i.item)) });
+contributeMenu<ItemMenuContext>("org.key.citations", { menu: "item/context", action: "copy-in-text", title: "Copy in-text citation", icon: "cite", group: "copy", order: 2, when: "selection.hasSource" }, { run: ({ items, invoke, workspaceId }) => invoke && workspaceId && void copyInTextCitation(invoke, workspaceId, items.map((i) => i.item)) });
 // Every way to send, export or copy it, in one place (renderer/share).
 contributeMenu<ItemMenuContext>("org.key.shell", { menu: "item/context", action: "share", title: "Share…", icon: "share", group: "copy", order: 4 }, { run: ({ items, workspaceId }) => void shareItems(items, workspaceId), shortcut: { native: "share" } });
 
 // Send and inspect.
-contributeMenu<ItemMenuContext>("org.key.shell", { menu: "item/context", action: "send-to", title: "Send to canvas or note…", icon: "canvas", group: "send", order: 0 }, { run: (cx) => sendTo(dragged(cx)) });
+contributeMenu<ItemMenuContext>("org.key.shell", { menu: "item/context", action: "send-to", title: "Send to canvas or note…", icon: "send", group: "send", order: 0 }, { run: (cx) => sendTo(dragged(cx)) });
 contributeMenu<ItemMenuContext>("org.key.shell", { menu: "item/context", action: "selection.inspect", title: "Show in inspector", icon: "panelRight", group: "send", order: 1 }, { run: (cx) => showInInspector(dragged(cx)), shortcut: { command: "inspector" } });
 
 /** The item menu's rows for these items, in the shell's group order. */

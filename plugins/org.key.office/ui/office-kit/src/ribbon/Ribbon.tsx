@@ -460,7 +460,7 @@ export function Ribbon() {
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => setMoreOpen(true)}
               >
-                »
+                <Icon name="more" size={14} />
               </button>
             )}
           </div>

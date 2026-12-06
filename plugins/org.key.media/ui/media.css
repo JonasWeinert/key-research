@@ -67,14 +67,12 @@
 .kx-mv-btn.icon.sm { width: var(--kx-control-h-sm); padding: 0; }
 .kx-mv-btn.accent { color: var(--kx-accent-text); }
 .kx-mv-btn[aria-pressed="true"] { background: var(--kx-accent-soft); color: var(--kx-accent-text); }
-.kx-mv-btn.primary { background: var(--kx-accent); color: var(--kx-accent-ink); font-weight: var(--kx-weight-medium); }
+.kx-mv-btn.primary { background: var(--kx-accent); color: var(--kx-accent-ink); --kx-glyph-caret: currentColor; font-weight: var(--kx-weight-medium); }
 .kx-mv-btn.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--kx-accent) 88%, var(--kx-text)); color: var(--kx-accent-ink); }
 .kx-mv-btn.primary kbd { background: rgb(255 255 255 / 0.18); color: inherit; box-shadow: none; }
 .kx-mv-btn.sel { color: var(--kx-text); height: var(--kx-control-h-sm); padding: 0 8px; font-size: var(--kx-font-size-small); }
 .kx-mv-btn.primary:not(.sm) { height: var(--kx-control-h-sm); padding: 0 10px; font-size: var(--kx-font-size-small); }
 .kx-mv :is(button, input, select, [tabindex]):focus-visible { outline: var(--kx-focus-width) solid var(--kx-accent); outline-offset: var(--kx-focus-offset); }
-.kx-mv-skip { position: relative; display: inline-grid; place-items: center; }
-.kx-mv-skip b { position: absolute; font: 600 6px/1 var(--kx-font); margin-top: 1px; }
 
 /* Stage: the picture as large as the pane allows, at its own proportions. */
 .kx-mv-viewer { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; outline: none; }

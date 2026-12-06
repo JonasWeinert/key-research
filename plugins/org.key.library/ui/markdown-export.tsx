@@ -205,7 +205,7 @@ export function MarkdownExportSettings({ invoke, workspaceId }: { invoke: Invoke
         <Row label="Folder" detail={config.folder ? home(config.folder) : "Choose your vault or a folder in it"} path>
           {config.folder && (
             <button className="kx-settings-button" aria-label="Show the folder in Finder" onClick={() => void shellUi.revealPath(config.folder!)}>
-              <Icon name="folder" size={12} />
+              <Icon name="reveal" size={12} />
             </button>
           )}
           <button className="kx-settings-button" onClick={() => void chooseFolder("Export highlights to", config.folder).then((folder) => void (folder && save({ folder })))}>

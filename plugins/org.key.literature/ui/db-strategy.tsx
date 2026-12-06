@@ -74,7 +74,7 @@ export function StrategySheet({ api, source, onClose }: { api: DbSearchApi; sour
           </button>
           <span className="kx-spacer" />
           <button type="button" className="kx-page-action" disabled={!markdown} onClick={() => void save("markdown")} title="A Markdown file for your methods section">
-            <Icon name="download" size={12} /> .md
+            <Icon name="fileMarkdown" size={12} /> .md
           </button>
           <button type="button" className="kx-page-action" disabled={!markdown} onClick={() => void save("json")} title="Machine-readable; Import query… in Key runs it again">
             .json

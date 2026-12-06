@@ -13,7 +13,7 @@ import type { CiteStatus, DocWork } from "../library";
 import { isDocId, ORIGINS, originName, type Origin } from "../model";
 import { flagsOf, switchToKeyFormat } from "./overlays";
 import { useCiteState, useCiteUi, useController } from "./hooks";
-import { Icon } from "./icons";
+import { InlineIcon as Icon } from "../../icons";
 import { LibBadge, OriginBadge } from "./status";
 
 type ConvertMode = "keep" | "library" | "inbox";
@@ -168,7 +168,7 @@ function ConvertItems({ c, run }: { c: CitationController; run(mode: ConvertMode
   return (
     <>
       <button type="button" role="menuitem" onClick={() => run("keep")} title="Works in your library are cited from it; the others are kept in this document">
-        <Icon name="quote" size={12} /> Convert without adding
+        <Icon name="convert" size={12} /> Convert without adding
       </button>
       <button type="button" role="menuitem" disabled={!c.provider.addWorks} onClick={() => run("library")} title="Works not in your library are added first (no duplicates)">
         <Icon name="plus" size={12} /> Convert and add to library
@@ -216,7 +216,7 @@ function InText({ c, all, filter, origins, flags, picked, setPicked }: { c: Cita
   if (!all.length)
     return (
       <div className="kd-cpane-empty">
-        <Icon name="quote" size={22} />
+        <Icon name="cite" size={22} />
         <p>No citations yet.</p>
         <p className="kd-cpane-hint">Type @ in the text or press ⌃⌘C to cite a source.</p>
       </div>
@@ -288,7 +288,7 @@ function InText({ c, all, filter, origins, flags, picked, setPicked }: { c: Cita
                     <ConvertItems c={c} run={(mode) => (setMenu(null), void c.convertCitations([a.c.id], mode))} />
                   ) : (
                     <button type="button" role="menuitem" onClick={() => (setMenu(null), void c.openBubble(a.c.id, { focus: true }))}>
-                      <Icon name="quote" size={12} /> Edit citation…
+                      <Icon name="cite" size={12} /> Edit citation…
                     </button>
                   )}
                   {add.length > 0 && (
@@ -321,7 +321,7 @@ function Sources({ c, works, filter, origins, flags, picked, setPicked }: { c: C
   if (!works.length)
     return (
       <div className="kd-cpane-empty">
-        <Icon name="book" size={22} />
+        <Icon name="manageSources" size={22} />
         <p>No sources cited yet.</p>
       </div>
     );
@@ -425,12 +425,12 @@ function Sources({ c, works, filter, origins, flags, picked, setPicked }: { c: C
                   {foreign.length > 0 && <ConvertItems c={c} run={(mode) => (setMenu(null), void c.convertCitations(foreign, mode))} />}
                   {w.identity && c.session.state.links[w.identity] && (
                     <button type="button" role="menuitem" onClick={() => (setMenu(null), void c.library.undecide(w))}>
-                      <Icon name="sync" size={12} /> Forget my answer about its library match
+                      <Icon name="undo" size={12} /> Forget my answer about its library match
                     </button>
                   )}
                   {citeId && (
                     <button type="button" role="menuitem" onClick={() => (setMenu(null), void c.citeAgain(citeId))}>
-                      <Icon name="quote" size={12} /> Cite again at the caret
+                      <Icon name="cite" size={12} /> Cite again at the caret
                     </button>
                   )}
                   {w.libraryId && w.status === "certain" && (
@@ -441,10 +441,10 @@ function Sources({ c, works, filter, origins, flags, picked, setPicked }: { c: C
                   {isKeyCited(w) && citeId && (
                     <>
                       <button type="button" role="menuitem" onClick={(e) => (setMenu(null), void c.replaceWork(keyIdOf(c, w), (e.currentTarget as HTMLElement).getBoundingClientRect()))}>
-                        <Icon name="sync" size={12} /> Replace with…
+                        <Icon name="swap" size={12} /> Replace with…
                       </button>
                       <button type="button" role="menuitem" className="is-danger" onClick={() => (setMenu(null), void c.removeWork(keyIdOf(c, w)))}>
-                        <Icon name="close" size={12} /> Remove from Key citations
+                        <Icon name="remove" size={12} /> Remove from Key citations
                       </button>
                     </>
                   )}
@@ -498,7 +498,7 @@ function Footer({ c }: { c: CitationController }) {
       </label>
       <div className="kd-cpane-foot-row">
         <button type="button" onClick={() => void c.session.insertBibliography()} title="Insert the bibliography at the caret, or update it">
-          <Icon name="list" size={12} /> Bibliography
+          <Icon name="bibliography" size={12} /> Bibliography
         </button>
         <button type="button" disabled={state.rendering} onClick={() => void c.session.refresh(true)} title="Format every citation and the bibliography again">
           <Icon name="sync" size={12} /> {state.rendering ? "Refreshing…" : "Refresh"}
@@ -512,7 +512,7 @@ function Footer({ c }: { c: CitationController }) {
           }}
           title="Look for retracted works, missing details and preprints with a published version"
         >
-          <Icon name="warning" size={12} /> {state.checking ? "Checking…" : problems ? `Check (${problems})` : "Check"}
+          <Icon name="references" size={12} /> {state.checking ? "Checking…" : problems ? `Check (${problems})` : "Check"}
         </button>
       </div>
     </div>

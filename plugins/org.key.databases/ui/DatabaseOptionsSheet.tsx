@@ -1,3 +1,4 @@
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { Button, Input, Select } from "@key/design-system";
 import { useState } from "react";
 import { GlobalDrawer } from "../../../apps/key-office/apps/key/src/renderer/GlobalDrawer";
@@ -25,8 +26,8 @@ export function DatabaseOptionsSheet({ column, onSave, onClose }: {
       {options.map((item, index) => <div className="key-db-option" key={item.id}>
         <Input aria-label={`Option ${index + 1} name`} value={item.name} onChange={event => setDraft(withOptions(draft, options.map((old, i) => i === index ? { ...old, name: event.target.value } : old)))} />
         <Select aria-label={`Option ${index + 1} colour`} value={item.color ?? "gray"} onChange={event => setDraft(withOptions(draft, options.map((old, i) => i === index ? { ...old, color: event.target.value } : old)))}>{OPTION_COLORS.map(color => <option key={color} value={color}>{color}</option>)}</Select>
-        <Button type="button" variant="ghost" aria-label={`Move ${item.name} up`} disabled={index === 0} onClick={() => setDraft(withOptions(draft, moveOption(options, index, -1)))}>↑</Button>
-        <Button type="button" variant="ghost" aria-label={`Move ${item.name} down`} disabled={index === options.length - 1} onClick={() => setDraft(withOptions(draft, moveOption(options, index, 1)))}>↓</Button>
+        <Button type="button" variant="ghost" aria-label={`Move ${item.name} up`} disabled={index === 0} onClick={() => setDraft(withOptions(draft, moveOption(options, index, -1)))}><Icon name="arrowUp" size={12} aria-hidden /></Button>
+        <Button type="button" variant="ghost" aria-label={`Move ${item.name} down`} disabled={index === options.length - 1} onClick={() => setDraft(withOptions(draft, moveOption(options, index, 1)))}><Icon name="arrowDown" size={12} aria-hidden /></Button>
         <Button type="button" variant="ghost" aria-label={`Remove ${item.name}`} onClick={() => setDraft(withOptions(draft, options.filter((_, i) => i !== index)))}>Remove</Button>
       </div>)}
       <div className="key-db-option key-db-option-add"><Input aria-label="New option" value={option} onChange={event => setOption(event.target.value)} />

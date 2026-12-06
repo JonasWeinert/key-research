@@ -1,4 +1,5 @@
 import { shellUi } from "../../../apps/key-office/apps/key/src/renderer/actions-shell";
+import { sourceKindIcon, sourceTypeIcon } from "./type-icons";
 import { libraryAction, patchSource } from "../../../apps/key-office/apps/key/src/renderer/actions-library";
 import type { MediaSources } from "../../org.key.media/ui/api";
 import { useNavigation } from "../../../apps/key-office/apps/key/src/renderer/commands/useNavigation";
@@ -18,7 +19,6 @@ import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { SourceIcon } from "../../../apps/key-office/apps/key/src/renderer/source-icon";
 import { RowPicture } from "./row-picture";
 import {
-  KIND_ICON,
   KIND_LABEL,
   bridge,
   relativeDate,
@@ -74,6 +74,7 @@ import { useUiView, visibleActionView } from "../../../apps/key-office/apps/key/
 import { ActionRunError } from "../../../apps/key-office/apps/key/src/shared/actions";
 import { flushSync } from "react-dom";
 import { PLUGIN_FIELD_CHANGED, PluginValues, pluginGroupFields, pluginSortFields, shownPluginKeys, usePluginColumns, usePluginTableColumns, usePluginValueLoader } from "./plugin-fields";
+import { StarMark } from "../../../apps/key-office/apps/key/src/renderer/motion";
 
 const PAGE = 300;
 const groupKey = (source: Source) => JSON.stringify(source.groupValue ?? null);
@@ -175,7 +176,7 @@ export default function ReferenceLibrary({
       registerSelectionAction("org.key.fill", {
         id: "fill.run",
         label: "Fill with AI…",
-        icon: "sparkle",
+        icon: "wand",
         group: "ai",
         kinds: ["library"],
         title: "Fill a property with AI or a rule",
@@ -198,7 +199,7 @@ export default function ReferenceLibrary({
       registerSelectionAction("org.key.library", {
         id: "library.cleanup",
         label: "Clean up fields…",
-        icon: "checklist",
+        icon: "wand",
         group: "metadata",
         kinds: ["library"],
         title: "Fix volumes, issues, pages, DOIs and titles in the wrong shape",
@@ -430,7 +431,7 @@ export default function ReferenceLibrary({
       ? [{ id: "duplicates", label: `${duplicateCount.toLocaleString()} possible ${duplicateCount === 1 ? "duplicate" : "duplicates"}`, icon: "layers", priority: 40, title: "Review possible duplicates" }]
       : []),
     ...(flagged > 0
-      ? [{ id: "retractions", label: `${flagged} newly retracted`, icon: "warning", tone: "warning" as const, priority: 45, title: "Sources in your library were retracted or flagged. Click to see them." }]
+      ? [{ id: "retractions", label: `${flagged} newly retracted`, icon: "retracted", tone: "warning" as const, priority: 45, title: "Sources in your library were retracted or flagged. Click to see them." }]
       : []),
     {
       id: "count",
@@ -441,7 +442,7 @@ export default function ReferenceLibrary({
     ...(selected.size > 1 ? [{ id: "selected", label: `${selected.size.toLocaleString()} selected`, text: true, priority: 55 }] : []),
     // A Find PDFs run shows in its panel, its card or the bar's own item (org.key.pdf).
     ...(status && !isActive(activity) && !activity?.paused
-      ? [{ id: "searchable", label: `${status.counts.ready.toLocaleString()} searchable`, icon: "search", text: true, priority: 30, title: "Sources searchable by their full text" }]
+      ? [{ id: "searchable", label: `${status.counts.ready.toLocaleString()} searchable`, icon: "indexing", text: true, priority: 30, title: "Sources searchable by their full text" }]
       : []),
   ], (id) => {
     if (id === "duplicates") setScope("duplicates");
@@ -938,7 +939,7 @@ export default function ReferenceLibrary({
                 ...facets.kinds.map((k) => ({
                   id: k.value,
                   label: KIND_LABEL[k.value] ?? k.value,
-                  icon: <Icon name={KIND_ICON[k.value] ?? "doc"} size={12} />,
+                  icon: <Icon name={sourceKindIcon(k.value)} size={12} />,
                   count: k.count.toLocaleString(),
                   pressed: kind === k.value,
                   onToggle: () => setKind(kind === k.value ? undefined : k.value),
@@ -1283,7 +1284,7 @@ export function SourceRow({
       draggable
       onDragStart={onDragStart}
       {...itemAttrs({ kind: "source", id: source.id, title: source.title || "Untitled" })}
-      leading={<><SourceIcon source={source} size={15} typeIconName={KIND_ICON[source.kind]} /><RowPicture source={source} /></>}
+      leading={<><SourceIcon source={source} size={15} typeIconName={sourceTypeIcon(source)} /><RowPicture source={source} /></>}
       detail={
         <>
           {progress && <b className="kx-row-stage">{progress.label}</b>}
@@ -1326,7 +1327,7 @@ export function SourceRow({
           onMouseDown={(e) => e.stopPropagation()}
           onClick={onStar}
         >
-          <Icon name="star" size={13} filled={!!source.starred} />
+          <StarMark on={!!source.starred} size={13} scope={source.id} />
         </button>
       </span>
       }
@@ -1511,7 +1512,7 @@ const SearchHitRow = memo(function SearchHitRow({
               if (!(e.target as HTMLElement).closest(".kx-passage")) handlers.onOpen(source);
             }}
           >
-            <SourceIcon source={source} size={15} typeIconName={KIND_ICON[source.kind]} />
+            <SourceIcon source={source} size={15} typeIconName={sourceTypeIcon(source)} />
             <RowPicture source={source} />
             <div className="kx-hit-body">
               <strong className="kx-hit-title">
@@ -1653,16 +1654,16 @@ function AddMenu({
             <Icon name="upload" size={13} /> Add files…
           </button>
           <button onClick={onBlank}>
-            <Icon name="quote" size={13} /> New reference…
+            <Icon name="reference" size={13} /> New reference…
           </button>
           <button onClick={onZotero}>
-            <Icon name="books" size={13} /> Import from Zotero…
+            <Icon name="zotero" size={13} /> Import from Zotero…
           </button>
           {onExport && (
             <>
               <hr />
               <button onClick={onExport}>
-                <Icon name="upload" size={13} /> Export…
+                <Icon name="export" size={13} /> Export…
               </button>
             </>
           )}

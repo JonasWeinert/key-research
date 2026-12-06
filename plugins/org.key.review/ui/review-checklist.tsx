@@ -237,7 +237,7 @@ function MethodsSheet({ methods, results, onClose, onSave, notify }: { methods: 
           </section>
         </div>
         <div className="kx-rv-dialog-actions">
-          <Btn icon="download" onClick={onSave}>
+          <Btn icon="fileMarkdown" onClick={onSave}>
             Save as Markdown…
           </Btn>
           <Btn icon="copy" onClick={() => void copyText(plain).then((ok) => notify(ok ? "Methods copied" : "Could not copy", ok ? "ok" : "error"))}>
@@ -295,13 +295,13 @@ export function ChecklistPage(props: StageProps & { initialList?: string; onView
         </Btn>
         <MenuButton
           label="Export checklist"
-          icon="download"
+          icon="export"
           items={[
             { label: "Filled checklist (Markdown)", icon: "fileMarkdown", run: () => void exportKind("prisma-checklist") },
             { label: "Filled checklist for Word (HTML)", icon: "fileDoc", run: () => void exportKind("prisma-checklist-html") },
-            { label: "Filled checklist (CSV)", icon: "table", run: () => void exportKind("prisma-checklist-csv") },
+            { label: "Filled checklist (CSV)", icon: "fileCsv", run: () => void exportKind("prisma-checklist-csv") },
             null,
-            { label: "Methods draft (Markdown)", icon: "doc", run: () => void exportKind("methods-draft") },
+            { label: "Methods draft (Markdown)", icon: "fileMarkdown", run: () => void exportKind("methods-draft") },
           ]}
         />
       </div>

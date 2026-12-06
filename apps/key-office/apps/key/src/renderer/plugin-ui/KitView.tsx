@@ -5,6 +5,7 @@ import { createContext, Fragment, useContext, useEffect, useRef, useState, type 
 import { Badge, Button, Checkbox, EmptyState, FieldRow, Input, List, ListRow, Select, Textarea, Toolbar } from "@key/design-system";
 import type { Json, Node } from "@key/plugin-ui/kit";
 import { Icon, isIconName, type IconName } from "../icons";
+import { ProgressBar, Waiting } from "../motion";
 
 export interface KitHost {
   /** Calls a `$handler` with JSON arguments. */
@@ -279,14 +280,12 @@ function KitNode({ node, row }: { node: Node; row?: RowState }) {
       return (
         <div className="kx-kit-progress" role="progressbar" aria-label={str(props.label)} aria-valuemin={0} aria-valuemax={1} aria-valuenow={value}>
           {str(props.label) && <span>{str(props.label)}</span>}
-          <span className="kx-kit-progress-track" data-indeterminate={value === undefined || undefined}>
-            <span style={value === undefined ? undefined : { width: `${Math.max(0, Math.min(1, value)) * 100}%` }} />
-          </span>
+          <ProgressBar slim value={value} />
         </div>
       );
     }
     case "Spinner":
-      return <span className="kx-kit-spinner"><span className="kui-spinner" aria-hidden="true" />{str(props.label)}</span>;
+      return <span className="kx-kit-spinner"><Waiting size={14} />{str(props.label)}</span>;
     default:
       return null;
   }

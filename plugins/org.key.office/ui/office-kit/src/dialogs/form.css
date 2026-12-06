@@ -108,9 +108,9 @@
 .kdxb-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--kx-bg-raised) 92%, var(--kx-text)); }
 .kdxb-btn:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--kx-accent-soft), var(--kx-shadow-sm); }
 .kdxb-btn:disabled { opacity: 0.45; }
-.kdxb-btn[data-variant="primary"] { background: var(--kx-accent); color: var(--kx-accent-ink); }
+.kdxb-btn[data-variant="primary"] { background: var(--kx-accent); color: var(--kx-accent-ink); --kx-glyph-caret: currentColor; }
 .kdxb-btn[data-variant="primary"]:hover:not(:disabled) { filter: brightness(1.06); background: var(--kx-accent); }
-.kdxb-btn[data-variant="danger"] { color: var(--kx-red); }
+.kdxb-btn[data-variant="danger"] { color: var(--kx-red); --kx-glyph-caret: currentColor; }
 .kdxb-btn[data-variant="ghost"] { background: transparent; box-shadow: none; min-width: 0; padding: 0 8px; color: var(--kx-accent-text); }
 .kdxb-btn[data-variant="ghost"]:hover:not(:disabled) { background: var(--kx-fill); }
 .kdxb-btn[data-size="small"] { height: 22px; min-width: 0; padding: 0 8px; font-size: var(--kx-font-size-small); }

@@ -19,7 +19,7 @@ function RowMenu({ thread, agent, onRename, onDelete }: { thread: ThreadSummary;
   const anchor = useRef<HTMLButtonElement>(null);
   const items = [
     { label: "Rename", icon: "pen" as const, run: onRename },
-    { label: thread.archived ? "Move out of archive" : "Archive", icon: "inbox" as const, run: () => void agent.archive(thread.id, !thread.archived) },
+    { label: thread.archived ? "Move out of archive" : "Archive", icon: "archive" as const, run: () => void agent.archive(thread.id, !thread.archived) },
     { label: "Delete…", icon: "trash" as const, run: onDelete },
   ];
   return (
@@ -185,7 +185,7 @@ export function ThreadList({ agent, autoFocusSearch, byState }: { agent: AgentSt
       </div>
       {(archivedCount > 0 || archived) && (
         <button type="button" className="kx-agent-archive-toggle" onClick={() => setArchived(!archived)}>
-          <Icon name={archived ? "arrowLeft" : "inbox"} size={14} />
+          <Icon name={archived ? "arrowLeft" : "archive"} size={14} />
           {archived ? "Back to threads" : `Archived (${archivedCount})`}
         </button>
       )}

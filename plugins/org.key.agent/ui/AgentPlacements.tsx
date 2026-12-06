@@ -20,6 +20,7 @@ import type { ThreadSummary } from "./model";
 import { acpCommand } from "./Setup";
 import { agentApi, defaultAccess, defaultModel, defaultProvider, useAgent, type AgentApi, type AgentState } from "./useAgent";
 import "./agent-placements.css";
+import { ActionMark, Waiting, useActionOn } from "../../../apps/key-office/apps/key/src/renderer/motion";
 
 /** The panels the agent docks as: the inspector's Agent tab (A) and the bottom panel (E). */
 export const INSPECTOR_PANEL = "agent";
@@ -198,6 +199,8 @@ function OverlaySurface({ api, collapsed, context }: { api: AgentApi; collapsed:
   const drag = useRef<{ x: number; y: number; right: number; bottom: number } | null>(null);
   const running = agent.conversation.running;
   const waiting = agent.threads.some((t) => t.status === "waiting");
+  // The spark flares once when the run ends while the capsule is showing.
+  const finished = useActionOn(!running && !waiting);
   useEffect(() => {
     const key = (e: KeyboardEvent) => { if (e.key === "Escape" && !e.defaultPrevented && !running) hideAgent(); };
     window.addEventListener("keydown", key);
@@ -210,7 +213,7 @@ function OverlaySurface({ api, collapsed, context }: { api: AgentApi; collapsed:
     return (
       <button type="button" className="kx-agent-capsule key-ui-root" style={{ right: position.right, bottom: position.bottom }} onClick={() => setOverlay({ kind: "floating", collapsed: false })}
         aria-label="Show agent" title="Show agent">
-        <Icon name="sparkle" size={14} />
+        {running && !waiting ? <Waiting kind="agent" size={14} /> : finished ? <ActionMark kind="agentDone" size={14} /> : <Icon name="sparkle" size={14} />}
         <span>{waiting ? "Needs you" : running ? "Working…" : "Agent"}</span>
         {(waiting || running) && <span className="kx-agent-capsule-dot" data-tone={waiting ? "waiting" : "running"} />}
       </button>

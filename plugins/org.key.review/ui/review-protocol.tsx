@@ -274,7 +274,7 @@ function FieldControl({ field, draft, change, team }: { field: ProtocolField; dr
           <p>{field.suggestion}</p>
           <div>
             <span className="kx-rv-muted">
-              <Icon name="sparkle" size={11} /> From the review: kept up to date until you edit it
+              <Icon name="wand" size={11} /> From the review: kept up to date until you edit it
             </span>
             <Btn small quiet icon="pen" onClick={() => setText(field.suggestion)}>
               Edit
@@ -314,7 +314,7 @@ export function ProtocolSection(props: Props) {
           <Explain help="review.protocol" />
           <MenuButton
             label="Export the protocol"
-            icon="download"
+            icon="export"
             width={280}
             items={[
               { label: "Protocol, PRISMA-P order (Markdown)", icon: "fileMarkdown", run: () => void exportKind("protocol") },
@@ -324,7 +324,7 @@ export function ProtocolSection(props: Props) {
               { label: "PROSPERO fields (Markdown)", icon: "fileMarkdown", run: () => void exportKind("prospero-sheet") },
               { label: "OSF preregistration outline (Markdown)", icon: "fileMarkdown", run: () => void exportKind("osf-prereg") },
               null,
-              { label: "Deviations from protocol (CSV)", icon: "table", run: () => void exportKind("deviations"), disabled: !d.locked },
+              { label: "Deviations from protocol (CSV)", icon: "fileCsv", run: () => void exportKind("deviations"), disabled: !d.locked },
               { label: "Deviations from protocol (Markdown)", icon: "fileMarkdown", run: () => void exportKind("deviations-md"), disabled: !d.locked },
             ]}
           />

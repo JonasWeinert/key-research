@@ -7,7 +7,7 @@ import type { CiteItemRef, DocCitation } from "../../engine/protocol";
 import { CITATIONS_PANE, managerOf, type BubbleState, type CitationController } from "../controller";
 import { describeCsl, isDocId, LOCATOR_LABELS } from "../model";
 import { LibBadge } from "./status";
-import { Icon } from "./icons";
+import { InlineIcon as Icon } from "../../icons";
 import { usePopoverPosition } from "./popover";
 
 const LIVE_MS = 320;
@@ -216,7 +216,7 @@ function ForeignBody({ c, citation }: { c: CitationController; citation: DocCita
   return (
     <>
       <div className="kd-bubble-foreign-head">
-        <Icon name="quote" size={13} />
+        <Icon name="cite" size={13} />
         <span>
           {name} citation <span className="kd-bubble-muted">· read-only</span>
         </span>

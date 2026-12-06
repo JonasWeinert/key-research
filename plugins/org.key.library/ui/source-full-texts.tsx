@@ -60,7 +60,7 @@ export function FullTextList({ invoke, workspaceId, sourceId, fullTexts, onChang
       </div>
       {fullTexts.map((f) => (
         <div key={f.hash} className="kx-full-text" role="listitem" data-primary={f.primary || undefined}>
-          <Icon name={f.kind === "pdf" ? "filePdf" : f.kind === "web" ? "fileHtml" : "doc"} size={13} />
+          <Icon name={f.kind === "pdf" ? "filePdf" : f.kind === "web" ? "fileHtml" : "file"} size={13} />
           <span className="kx-full-text-name">{LABEL[f.kind] ?? "File"}</span>
           {f.primary ? (
             <>

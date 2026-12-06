@@ -67,9 +67,9 @@ export function Snippet({ text }: { text: string }) {
   );
 }
 
-const SOURCE_ICON: Record<string, IconName> = { pdf: "filePdf", web: "globe", video: "video", audio: "audio", image: "image", book: "book", reference: "quote" };
+const SOURCE_ICON: Record<string, IconName> = { pdf: "filePdf", web: "globe", video: "video", audio: "audio", image: "image", book: "book", file: "file", reference: "reference" };
 export function foundIcon(found: Pick<Found, "kind" | "anchor" | "sourceKind" | "group">): IconName {
-  if (found.anchor?.startsWith("highlight:")) return "quote";
+  if (found.anchor?.startsWith("highlight:")) return "highlight";
   if (found.kind === "note") return "note";
   if (found.kind === "canvas") return "canvas";
   if (found.kind === "record") return "doc";

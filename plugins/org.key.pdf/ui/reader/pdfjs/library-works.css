@@ -62,20 +62,6 @@
 .key-work-add-spinner {
   width: 10px;
   height: 10px;
-  border: 1.5px solid currentColor;
-  border-right-color: transparent;
-  border-radius: 50%;
-  animation: key-work-add-spin 0.8s linear infinite;
-}
-@keyframes key-work-add-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .key-work-add-spinner {
-    animation-duration: 2.4s;
-  }
 }
 /* Add to Inbox: secondary to Add to library, quiet until it is used. */
 .key-work-inbox[data-state='inbox'],

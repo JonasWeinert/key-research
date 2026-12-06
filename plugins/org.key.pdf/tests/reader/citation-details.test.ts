@@ -58,11 +58,13 @@ describe('citation detail presentation', () => {
         label: 'Read full text',
         url: 'https://papers.example/full.pdf',
         emphasis: 'primary',
+        icon: 'open_access',
       },
       {
         label: 'Open DOI',
         url: 'https://doi.org/10.1000/example',
         emphasis: 'secondary',
+        icon: 'doi',
       },
     ]);
   });

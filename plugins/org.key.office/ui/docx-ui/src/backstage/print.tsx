@@ -156,7 +156,7 @@ function Preview({ editor, pages, perSheet }: { editor: EditorController; pages:
       </div>
       <div className="kbs-preview-bar">
         <button type="button" aria-label="Previous sheet" disabled={sheet <= 0} onClick={() => setSheet(sheet - 1)}>
-          <Icon name="back" size={14} />
+          <Icon name="chevronLeft" size={14} />
         </button>
         <input
           aria-label="Sheet"
@@ -168,7 +168,7 @@ function Preview({ editor, pages, perSheet }: { editor: EditorController; pages:
         />
         <span>of {sheets}</span>
         <button type="button" aria-label="Next sheet" disabled={sheet >= sheets - 1} onClick={() => setSheet(sheet + 1)}>
-          <span style={{ display: "inline-flex", transform: "scaleX(-1)" }}><Icon name="back" size={14} /></span>
+          <Icon name="chevronRight" size={14} />
         </button>
         <span className="kbs-zoom">
           <input type="range" min={0.3} max={2.5} step={0.05} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} aria-label="Preview zoom" />

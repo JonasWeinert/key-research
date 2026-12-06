@@ -126,10 +126,10 @@ function AnimationPane({ editor }: { editor: EditorController }) {
         </PaneButton>
         <span className="kpxp-grow" />
         <IconButton label="Move Earlier" disabled={current == null || current <= 0} onClick={() => current != null && move(current, current - 1)}>
-          <Glyph name="up" />
+          <Glyph name="moveUp" />
         </IconButton>
         <IconButton label="Move Later" disabled={current == null || current >= effects.length - 1} onClick={() => current != null && move(current, current + 1)}>
-          <Glyph name="down" />
+          <Glyph name="moveDown" />
         </IconButton>
         <IconButton label="Remove" disabled={current == null} onClick={() => current != null && remove(current)}>
           <Glyph name="trash" />
@@ -195,7 +195,7 @@ function AnimationPane({ editor }: { editor: EditorController }) {
                     setMenu(menu?.index === i ? null : { index: i, view: "menu" });
                   }}
                 >
-                  <Glyph name="down" size={10} />
+                  <Glyph name="chevronDown" size={10} />
                 </IconButton>
                 {menu?.index === i && (
                   <RowMenu
@@ -274,7 +274,7 @@ function TimeBar({ bar, effect, pps, width, onTiming }: { bar: Bar; effect: Effe
       onPointerCancel={() => setLive(null)}
     >
       <span className="kpxp-bar-edge" onPointerDown={down("edge")} onPointerMove={(e) => live && setLive({ ...live, dx: e.clientX - live.x })} onPointerUp={up} />
-      {bar.loops && <span className="kpxp-bar-loop">⟳</span>}
+      {bar.loops && <span className="kpxp-bar-loop"><Glyph name="repeat" size={10} /></span>}
     </span>
   );
 }

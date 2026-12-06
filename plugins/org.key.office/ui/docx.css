@@ -28,6 +28,7 @@
   border: 0;
   border-radius: var(--kx-radius-sm);
   background: var(--kx-accent);
+  --kx-glyph-caret: currentColor;
   color: var(--kx-accent-ink);
   font: 500 var(--kx-font-size-small) var(--kx-font);
 }

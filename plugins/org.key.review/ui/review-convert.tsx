@@ -165,7 +165,7 @@ function ConvertSheet({ api, detail, onClose }: { api: ReturnType<typeof synthes
             </dl>
             <p>{result.formula}</p>
             <p>
-              <Icon name="book" size={10} /> {result.citation}
+              <Icon name="references" size={10} /> {result.citation}
             </p>
             {result.warnings.map((w) => (
               <p key={w} className="kx-rv-more-warn">

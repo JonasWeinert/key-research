@@ -10,6 +10,7 @@ import type { Invoke } from "./library-api";
 import { BarChart, Histogram } from "./charts/charts";
 import "./hygiene.css";
 import "./selection-panel.css";
+import { Waiting } from "./motion";
 
 export interface Count {
   value: string;
@@ -103,7 +104,7 @@ export function SelectionFrame({
     <div className="kx-selection" aria-label={label} onScroll={(e) => setPinned(e.currentTarget.scrollTop > 8)}>
       <header className="kx-selection-bar" data-pinned={pinned}>
         <span className="kx-selection-badge">
-          <Icon name="layers" size={12} />
+          <Icon name="selection" size={12} />
           {count.toLocaleString()}
         </span>
         <span className="kx-selection-bar-title">{pinned ? `${plural(count, noun)} selected` : ""}</span>
@@ -121,7 +122,7 @@ export function SelectionFrame({
 
         {notice && (
           <div className="kx-selection-notice" data-tone={notice.tone} role="status" aria-live="polite">
-            {notice.tone === "busy" ? <span className="kx-search-spinner" /> : <Icon name={notice.tone === "error" ? "warning" : "check"} size={13} />}
+            {notice.tone === "busy" ? <Waiting size={12} className="kx-search-spinner" /> : <Icon name={notice.tone === "error" ? "warning" : "check"} size={13} />}
             <span>{notice.text}</span>
             {notice.undo && <button onClick={notice.undo}>Undo</button>}
             {notice.tone === "busy" && notice.stop && <button onClick={notice.stop}>Stop</button>}
@@ -238,7 +239,7 @@ export function SelectionCharts({
  *  panel's buttons: the library's and the Inbox's selection panels draw them alike. */
 export function selectionActionButtons(ctx: SelectionContext, group: SelectionGroup, attempt: (busy: string, work: () => Promise<string | void>) => Promise<void>) {
   return selectionActionsFor(ctx, group).map((a) => (
-    <ActionButton key={a.id} icon={a.icon ?? "sparkle"} label={a.label} title={a.title} onClick={() => void attempt(`${a.label.replace(/…$/, "")}…`, async () => void (await a.run(ctx)))} />
+    <ActionButton key={a.id} icon={a.icon ?? "command"} label={a.label} title={a.title} onClick={() => void attempt(`${a.label.replace(/…$/, "")}…`, async () => void (await a.run(ctx)))} />
   ));
 }
 

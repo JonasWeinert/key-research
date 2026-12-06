@@ -39,7 +39,7 @@ export function CertaintyPanel(cx: ReviewContext) {
   const current = spec.analyses.find((a) => a.id === chosen) ?? spec.analyses[0];
   if (!spec.analyses.length)
     return (
-      <Empty icon="star" title="No outcomes to rate yet" action={<Btn onClick={() => cx.go("analysis")}>Go to analysis</Btn>}>
+      <Empty icon="certainty" title="No outcomes to rate yet" action={<Btn onClick={() => cx.go("analysis")}>Go to analysis</Btn>}>
         Each analysis is an outcome. Rate its certainty once it has been run.
       </Empty>
     );

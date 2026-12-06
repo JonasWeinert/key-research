@@ -100,6 +100,6 @@ export function useFillStatus(invoke: Invoke, workspaceId?: string): { item?: St
     };
   return {
     runId: run.id,
-    item: { id: "fill", label: `${proposed} ${proposed === 1 ? "proposal" : "proposals"} to review`, icon: "sparkle", title: `Fill “${property}” finished. Click to review.`, priority: 60 },
+    item: { id: "fill", label: `${proposed} ${proposed === 1 ? "proposal" : "proposals"} to review`, icon: "wand", title: `Fill “${property}” finished. Click to review.`, priority: 60 },
   };
 }

@@ -6,7 +6,7 @@
  *
  * Native views (PDF reader, browser pages) use the preload bridge:
  *
- *   window.key.setStatusItems([{ id: "refs", label: "12 references", icon: "quote", title: "Show references" }]);
+ *   window.key.setStatusItems([{ id: "refs", label: "12 references", icon: "references", title: "Show references" }]);
  *   const off = window.key.onStatusItem((id) => { if (id === "refs") openReferences(); });
  *
  * Shell (DOM) views call `useStatusItems(viewId, items, onInvoke)` from

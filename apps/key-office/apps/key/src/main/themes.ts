@@ -19,7 +19,7 @@ interface KernelActive extends Omit<ActiveTheme, "fonts"> {
   fonts: { family: string; file: string; weight: number; italic: boolean }[];
 }
 
-export const KEY_THEME: ActiveTheme = { id: null, title: "Key", css: "", colors: {}, slots: [], fonts: [], systemFonts: [], density: "regular", mode: "default", accent: "green", problem: null };
+export const KEY_THEME: ActiveTheme = { id: null, title: "Key", css: "", colors: {}, slots: [], fonts: [], systemFonts: [], density: "regular", mode: "default", accent: "teal", problem: null };
 
 export class ThemeService {
   /** Font id → absolute path the kernel resolved inside the package. */
@@ -93,10 +93,10 @@ export class ThemeService {
   }
 
   /** The accent of the theme Key last applied, for things main draws on pages (the Find PDF
-   *  pointer). Key green when the theme keeps Key's own accent (native.css). */
+   *  pointer). Key teal when the theme keeps Key's own accent (native.css). */
   accent(dark: boolean): string {
     const own = this.last.colors?.[dark ? "dark" : "light"]?.["kx-accent"];
-    return own && /^#[0-9a-f]{6}$/i.test(own) ? own : dark ? "#7fb85a" : "#3e7d2c";
+    return own && /^#[0-9a-f]{6}$/i.test(own) ? own : dark ? "#5cc4c0" : "#177878";
   }
 
   /** The add-on's panel takes colours only (no fonts, no slots): a plugin theme's, or Key's
@@ -105,7 +105,7 @@ export class ThemeService {
     const theme = await this.active().catch(() => KEY_THEME);
     const any = Object.values(theme.colors ?? {}).some((c) => c && Object.keys(c).length > 0);
     if (!theme.id && !any) return undefined;
-    return { id: theme.id ?? `key/${theme.mode ?? "default"}/${theme.accent ?? "green"}`, colors: theme.colors };
+    return { id: theme.id ?? `key/${theme.mode ?? "default"}/${theme.accent ?? "teal"}`, colors: theme.colors };
   }
 }
 

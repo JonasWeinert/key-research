@@ -19,6 +19,7 @@ import LibraryTable, {
   LiteralMatches,
   type SourceColumn,
 } from "./LibraryTable";
+import { ProgressBar } from "../../../apps/key-office/apps/key/src/renderer/motion";
 
 export interface LibrarySource {
   documentId: string;
@@ -751,7 +752,7 @@ export default function LibraryHome({
                 setAgentDialog(true);
               }}
             >
-              <Icon name="sparkle" />Agentic fill
+              <Icon name="wand" />Agentic fill
             </Button>
             <Button
               onClick={() => {
@@ -774,7 +775,7 @@ export default function LibraryHome({
               <Icon name="tag" />PDF tags
             </Button>
             <hr />
-            <Button disabled={!workspaceId} onClick={() => setEntryDialog(true)}><Icon name="link" />Add reference or other source…</Button>
+            <Button disabled={!workspaceId} onClick={() => setEntryDialog(true)}><Icon name="plus" />Add reference or other source…</Button>
             <Button onClick={() => setRoadmap(true)}><Icon name="map" />Feature roadmap</Button>
             </div></details>
             {sourceKind === "pdf" ? (
@@ -862,7 +863,7 @@ export default function LibraryHome({
                     title={v === "table" ? "Table" : "List"}
                     onClick={() => setView(v)}
                   >
-                    <Icon name={v} size={15} />
+                    <Icon name={v} size={15} filled={view === v} />
                   </button>
                 ))}
               </div>
@@ -927,7 +928,7 @@ export default function LibraryHome({
                     })
                   }
                 >
-                  {key}: {value} ×
+                  {key}: {value} <Icon name="close" size={10} aria-hidden />
                 </Button>
               ))}
           </div>
@@ -1072,7 +1073,7 @@ export default function LibraryHome({
 
                       >
                         <span>
-                          Page {hit.page + 1} <span>Open beside results →</span>
+                          Page {hit.page + 1} <span>Open beside results <Icon name="arrowRight" size={11} aria-hidden /></span>
                         </span>
                         <p>
                           <LiteralMatches
@@ -1192,7 +1193,7 @@ export default function LibraryHome({
               onClick={() => setActivity(false)}
               aria-label="Close activity"
             >
-              ×
+              <Icon name="close" size={12} />
             </Button>
           </header>
           <p>
@@ -1208,7 +1209,7 @@ export default function LibraryHome({
               <div className="key-activity-item" key={identity(d)}>
                 <Button onClick={() => setSelected(d)}>{d.title}</Button>
                 <p>{statusText(d)}</p>
-                {d.total > 0 && <progress max={d.total} value={d.completed} />}
+                {d.total > 0 && <ProgressBar slim value={d.completed / d.total} aria-label="Indexing" />}
               </div>
             ))}
           {!documents.some(
@@ -1226,7 +1227,7 @@ export default function LibraryHome({
               aria-label="Close details"
               onClick={() => setSelected(undefined)}
             >
-              ×
+              <Icon name="close" size={12} />
             </Button>
           </header>
           <h2>{selected.title}</h2>
@@ -1248,11 +1249,7 @@ export default function LibraryHome({
                     : onOpenSource(selected)
                 }
               >
-                {selected.status === "needs_source"
-                  ? "Relink original PDF"
-                  : isOpen(selected)
-                    ? "Go to tab ↗"
-                    : "Open PDF ↗"}
+                {selected.status === "needs_source" ? "Relink original PDF" : <>{isOpen(selected) ? "Go to tab" : "Open PDF"} <Icon name="external" size={12} aria-hidden /></>}
               </Button>
             )}
             {(activeStates.has(selected.status) ||
@@ -1523,7 +1520,7 @@ export default function LibraryHome({
                 aria-label="Close roadmap"
                 onClick={() => setRoadmap(false)}
               >
-                ×
+                <Icon name="close" size={12} />
               </Button>
             </header>
             <p>

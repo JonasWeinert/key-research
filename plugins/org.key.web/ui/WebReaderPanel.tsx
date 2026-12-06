@@ -144,7 +144,7 @@ function WebReferences({ invoke, workspaceId, sourceId }: { invoke: Invoke; work
         />
       }
       references={references}
-      empty={<EmptyState help="empty.references-page" icon="book" compact />}
+      empty={<EmptyState help="empty.references-page" icon="references" compact />}
       onSelect={(reference) => webPageEvent(WEB_REFERENCE_EVENT, { sourceId, number: reference.number })}
       aside={(reference) => {
         const meta = reference.metadata;

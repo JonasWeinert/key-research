@@ -1,6 +1,6 @@
 ---
 name: Key
-description: A native-feeling macOS research workspace; quiet system-font chrome with Key's leaf green for action and selection, around documents that keep their own look.
+description: A native-feeling macOS research workspace; quiet system-font chrome with Key teal for action and selection, around documents that keep their own look.
 colors:
   window: "#ffffff"
   raised: "#ffffff"
@@ -14,10 +14,10 @@ colors:
   fill: "rgb(0 0 0 / 0.05)"
   fill-strong: "rgb(0 0 0 / 0.08)"
   field-border: "rgb(0 0 0 / 0.44)"
-  key-green: "#3e7d2c"
-  key-green-text: "#356b25"
-  key-green-soft: "rgb(62 125 44 / 0.11)"
-  selection-inactive: "rgb(62 125 44 / 0.13)"
+  key-teal: "#177878"
+  key-teal-text: "#136a6a"
+  key-teal-soft: "rgb(23 120 120 / 0.11)"
+  selection-inactive: "rgb(23 120 120 / 0.13)"
   on-accent: "#ffffff"
   match: "rgb(255 196 0 / 0.36)"
   status-green: "#1f9d55"
@@ -31,8 +31,8 @@ colors:
   ink-dark: "#f2f2f4"
   ink-secondary-dark: "#a1a1a8"
   ink-tertiary-dark: "#67676d"
-  key-green-dark: "#7fb85a"
-  key-green-text-dark: "#93c96e"
+  key-teal-dark: "#5cc4c0"
+  key-teal-text-dark: "#7dd3cf"
   on-accent-dark: "#111114"
   dense-sunken: "#f4f3ec"
   dense-sidebar: "#e9e7da"
@@ -105,7 +105,7 @@ spacing:
   "12": "48px"
 components:
   button-primary:
-    backgroundColor: "{colors.key-green}"
+    backgroundColor: "{colors.key-teal}"
     textColor: "{colors.on-accent}"
     rounded: "{rounded.sm}"
     padding: "0 12px"
@@ -140,14 +140,14 @@ components:
     padding: "0 20px"
     height: "56px"
   list-row-selected:
-    backgroundColor: "{colors.key-green}"
+    backgroundColor: "{colors.key-teal}"
     textColor: "{colors.on-accent}"
   list-row-selected-inactive:
     backgroundColor: "{colors.selection-inactive}"
     textColor: "{colors.ink}"
   quiet-action:
     backgroundColor: "transparent"
-    textColor: "{colors.key-green-text}"
+    textColor: "{colors.key-teal-text}"
     rounded: "{rounded.sm}"
     height: "26px"
   menu:
@@ -181,7 +181,7 @@ for attention. The interface borrows the grammar of the Mac itself (source-list 
 NSMenu menus, grouped System Settings forms, sheets that drop from the window, a single
 floating capsule toolbar over a document) and sets it in the system font at 13px. Colour is
 almost absent from the chrome: greys built from translucent black or white, one colour (Key's
-leaf green, from the logo) for selection, focus, the one primary action and quiet actions that
+teal, from the logo) for selection, focus, the one primary action and quiet actions that
 are enabled, and tinted kind badges. This is design direction F, "Refined + Key accent"
 (`docs/design/explorer`), chosen on 2026-11-30.
 
@@ -199,7 +199,7 @@ known gaps are listed in `docs/design/ux-review.md`.
 
 **Key Characteristics:**
 - System font, macOS text-style scale (10/11/12/13/15/17/22/26px), no half pixels.
-- Translucent-neutral greys, one accent (Key Green), status colours only for status.
+- Translucent-neutral greys, one accent (Key Teal), status colours only for status.
 - 4px spacing grid with 2px and 6px half-steps inside controls.
 - Full-bleed row bands for content lists; inset rounded selection only in menus, popovers,
   the palette and source lists.
@@ -207,17 +207,17 @@ known gaps are listed in `docs/design/ux-review.md`.
 
 ## Colors
 
-A near-monochrome chrome of translucent greys over white or graphite, with a single green.
+A near-monochrome chrome of translucent greys over white or graphite, with a single teal.
 
 ### Primary
-- **Key Green** (#3e7d2c light, #7fb85a dark; 5:1 and 7:1 on the window): selection bands in
+- **Key Teal** (#177878 light, #5cc4c0 dark; 5.3:1 and 8:1 on the window): selection bands in
   focused lists, focus rings, the one filled primary button per view (white label in light,
   near-black #111114 in dark, both over 4.5:1), checkboxes, switches and segmented selections,
-  pressed toggles (as Key Green Soft).
-- **Key Green Text** (#356b25 / #93c96e): links and quiet actions that are enabled ("Add icon",
+  pressed toggles (as Key Teal Soft).
+- **Key Teal Text** (#136a6a / #7dd3cf): links and quiet actions that are enabled ("Add icon",
   "Add cover", "Add a property", "Edit", "Show all"). Never grey: grey means disabled.
-- **Inactive selection** (green at 13% / 22%): a selected row in a list without focus.
-- **Accent choice:** Settings › Appearance offers Key green (default), Blue, Indigo, Teal,
+- **Inactive selection** (teal at 13% / 22%): a selected row in a list without focus.
+- **Accent choice:** Settings › Appearance offers Key teal (default), Leaf green, Blue, Indigo,
   Orange, Pink and Graphite for Key's own theme; each holds AA on every surface of every mode
   (`KEY_ACCENTS` in `crates/key-plugin-api/src/theme.rs`).
 
@@ -240,9 +240,14 @@ A near-monochrome chrome of translucent greys over white or graphite, with a sin
 ### Status
 - **Green, Amber, Red, Indigo** (#1f9d55, #c77700, #d93a30, #5b5bd6): status capsules,
   retraction and error banners, kind accents. Never decorative.
+- **Magic** (`--kx-magic`, #c81e9e / #ff74d4): the spark of the agent icon, the one colour
+  outside the palette. Nothing else uses it.
+- **Icon caret** (`--kx-glyph-caret`): the caret stroke inside an icon is Key Teal; on
+  disabled, selected, current, pressed and checked controls and on every accent-filled or
+  destructive surface it is `currentColor`, so it never vanishes or misleads.
 
-**The One Green Rule.** Key Green marks selection, focus, the single primary action and
-enabled quiet actions. A second filled green button on the same view is a bug, and green is
+**The One Teal Rule.** Key Teal marks selection, focus, the single primary action and
+enabled quiet actions. A second filled teal button on the same view is a bug, and teal is
 never decoration.
 
 **The Document Is Not Chrome Rule.** User colours, highlight colours and document content
@@ -331,10 +336,10 @@ chips. Content rows are never rounded.
 
 ### Buttons
 - **Toolbar (quiet):** transparent, Secondary Ink, 28px high, 6px radius; Fill on hover,
-  Key Green Soft with Key Green text when pressed.
-- **Quiet action:** transparent, Key Green Text, 12px, 26px high; Fill on hover. For enabled
+  Key Teal Soft with Key Teal text when pressed.
+- **Quiet action:** transparent, Key Teal Text, 12px, 26px high; Fill on hover. For enabled
   page actions ("Add icon", "Add cover", "Add a property").
-- **Primary:** Key Green, its ink (white in light, near-black in dark) at 13px/500, 28px in
+- **Primary:** Key Teal, its ink (white in light, near-black in dark) at 13px/500, 28px in
   toolbars (32px in sheets), 6px radius, a hairline inner highlight.
 - **Icon-only:** square, 28×28 in toolbars and 22×22 in rows, with `aria-label` and tooltip.
 
@@ -343,8 +348,8 @@ chips. Content rows are never rounded.
 
 ### Inputs / Fields
 - **Search field:** field background with the 3:1 field edge (an inset ring, so nothing
-  moves), 28px, magnifier at 9px inset; the edge darkens on hover; Key Green edge plus a 3px
-  Key Green Soft halo on focus.
+  moves), 28px, magnifier at 9px inset; the edge darkens on hover; Key Teal edge plus a 3px
+  Key Teal Soft halo on focus.
 - **Form fields (sheets, settings):** 32px, the same edge, 6px radius and focus.
 
 ### Segmented control
@@ -355,7 +360,7 @@ chips. Content rows are never rounded.
 - **Library row:** `--kx-row-h-library` (56px) two-line full-bleed band, a
   `--kx-badge-w`×`--kx-badge-h` (30×34) kind badge tinted with its kind colour (filled when the
   mode or the person says so), trailing tabular metadata, `--kx-gutter-list` (20px) gutter;
-  Key Green selection when focused, Inactive selection when not.
+  Key Teal selection when focused, Inactive selection when not.
 - **Source list:** grey selection (`--kx-sidebar-selected`), accent icons; filled with the
   accent in Dense.
 
@@ -376,6 +381,41 @@ Settings › Appearance under the theme tiles, with density applied on top:
 - Drop from the window, 12px radius, Pop shadow, at most 840px wide (720px for forms), 24px
   body inset, a hairline footer with Cancel then the default button trailing; the window is
   dimmed, sidebar and tab bar included.
+
+## Icons, logo and motion
+
+One drawing language, taken from the logo: the Caret K is a teal caret bar and one ink chevron,
+so every icon is ink strokes plus one teal caret stroke. Full rules and file formats are in
+`assets/icons/README.md` and `assets/logo/README.md`; the approved drawings are the pages in
+`docs/design/icon-options/` and `docs/design/logo-options/`.
+
+- **Sources.** `assets/icons/key-icons.json` (app) and `assets/icons/key-editor-icons.json`
+  (document and slide editors). `node apps/key-office/scripts/build-icons.mjs` writes the two
+  generated `glyphs.ts` files; never edit those. Draw with `<Icon name>` (`renderer/icons.tsx`)
+  or `<Glyph>` in the reader; the editors use office-kit's `Icon`.
+- **Grid.** 16 by 16, stroke centres within 1.75 to 14.25, one weight (1.5 at 16px, scaled by
+  `glyphStroke`), round caps and joins, container corners 1.5, parallel strokes 2.5 apart,
+  three to five strokes per icon.
+- **Colour.** Ink is `currentColor`. The caret stroke is `--kx-glyph-caret` (Key Teal), and
+  `currentColor` on selected, disabled, accent-filled and destructive controls. Nothing else in
+  an icon is coloured, except the agent's spark (`--kx-magic`).
+- **States.** Rest is outline. Selected is the filled body with the inner strokes cut out;
+  line-only icons get heavier instead.
+- **One icon, one meaning.** Never reuse an icon for a different thing: draw a new one and add
+  it to the JSON. A user's database, a database search and a dataset are three icons; so are
+  cite, quote, references and bibliography.
+- **Fixed metaphors.** The agent is the orbit with its spark; automations and AI fill are the
+  wand; no sparkles for AI. No plain characters or emoji in place of an icon.
+- **Logo.** Files in `assets/logo/`: the mark, the Pearl (light) and Graphite (dark) tiles and
+  the lockups. In the app, draw the mark with `--kx-accent` for the caret and `currentColor`
+  for the chevron. `apps/key-office/scripts/build-app-icon.mjs` makes the app icon PNG.
+- **Motion.** Waits, progress and the mark that answers an action come from
+  `renderer/motion.tsx` (`Waiting`, `ProgressRing`, `ProgressBar`, `ProgressPage`,
+  `ProgressSpines`, `ProgressDots`, `ProgressSteps`, `ProgressStages`, `ProgressChips`,
+  `ActionMark`). Each wait shows what Key is doing (looking up details, searching, reading,
+  indexing, syncing, the agent at work); the plain spinner is for a wait with no story. A new
+  wait gets its own drawing in the grid from the icon's own paths, never a stylesheet spinner
+  or bar. Everything rests on a still frame under reduced motion.
 
 ## Do's and Don'ts
 

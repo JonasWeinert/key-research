@@ -682,7 +682,7 @@ export default function App() {
     const rows = menus.visible(when, (d) => d.menu === "palette").map((entry) => ({
       lead: entry.data.group === PALETTE_LEAD,
       row: {
-        id: entry.data.action, label: entryLabel(entry, cx), icon: (entry.data.icon ?? "info") as "info",
+        id: entry.data.action, label: entryLabel(entry, cx), icon: (entry.data.icon ?? "command") as "command",
         ...(entryBinding(entry).keywords ? { keywords: entryBinding(entry).keywords } : {}),
         run: () => void Promise.resolve().then(() => runEntry(entry, cx)).catch((e) => setError(String(e))),
       },
@@ -1116,17 +1116,17 @@ export default function App() {
           // The layout (Settings › Appearance › Layout), a step at a time.
           { id: "layout.sidebar-side", label: L.sidebar === "right" ? "Move sidebar to the left" : "Move sidebar to the right", icon: "sidebar", keywords: "toggle sidebar side layout left right", run: () => setLayout({ sidebar: L.sidebar === "right" ? "left" : "right" }) },
           { id: "layout.vertical-tabs", label: L.tabs === "side" ? "Show tabs along the top" : "Show tabs down the side", icon: "tabs", keywords: "toggle vertical tabs layout side list", run: () => setLayout({ tabs: L.tabs === "side" ? "top" : "side" }) },
-          { id: "layout.activity-bar", label: L.activityBar === "off" ? "Show the activity bar" : "Hide the activity bar", icon: "columns", keywords: "toggle activity bar layout icons column vs code", run: () => setLayout({ activityBar: L.activityBar === "off" ? (L.sidebar === "right" ? "right" : "left") : "off" }) },
+          { id: "layout.activity-bar", label: L.activityBar === "off" ? "Show the activity bar" : "Hide the activity bar", icon: "layout", keywords: "toggle activity bar layout icons column vs code", run: () => setLayout({ activityBar: L.activityBar === "off" ? (L.sidebar === "right" ? "right" : "left") : "off" }) },
           { id: "layout.floating-tabs", label: L.tabStyle === "floating" ? "Attach tabs to the strip" : "Float tabs on cards", icon: "tabs", keywords: "toggle floating tabs style rounded padding cards layout", run: () => setLayout({ tabStyle: L.tabStyle === "floating" ? "attached" : "floating" }) },
           { id: "layout.inspector-side", label: L.inspector === "right" ? "Move inspector to the left" : "Move inspector to the right", icon: "panelRight", keywords: "toggle inspector side layout", run: () => setLayout({ inspector: L.inspector === "right" ? "left" : "right" }) },
           { id: "layout.panels", label: L.panels === "bottom" ? "Dock panels at the side" : "Dock panels at the bottom", icon: "panelRight", keywords: "agent panel dock bottom side layout", run: () => setLayout({ panels: L.panels === "bottom" ? "right" : "bottom" }) },
-          { id: "layout.status-bar", label: L.statusBar ? "Hide the status bar" : "Show the status bar", icon: "info", keywords: "toggle status bar layout", run: () => setLayout({ statusBar: !L.statusBar }) },
-          { id: "layout.settings", label: "Layout settings…", icon: "columns", keywords: "layout presets shell composition classic focus compact vertical tabs activity bar", run: () => setSettingsSection("layout") },
+          { id: "layout.status-bar", label: L.statusBar ? "Hide the status bar" : "Show the status bar", icon: "layout", keywords: "toggle status bar layout", run: () => setLayout({ statusBar: !L.statusBar }) },
+          { id: "layout.settings", label: "Layout settings…", icon: "layout", keywords: "layout presets shell composition classic focus compact vertical tabs activity bar", run: () => setSettingsSection("layout") },
           { id: "split", label: "Split right", icon: "split", run: () => tabs.activeTabId ? layoutTask(() => shellLayout.splitRight(tabs.activeTabId)) : layoutTask(() => shellUi.splitRight()) },
-          { id: "capture", label: "Quick capture", icon: "plus", run: () => layoutTask(() => shellUi.quickCapture()) },
+          { id: "capture", label: "Quick capture", icon: "quickCapture", run: () => layoutTask(() => shellUi.quickCapture()) },
           { id: "settings", label: "Key Settings", icon: "gear", run: () => setSettingsSection("general") },
-          { id: "workspace-settings", label: "Workspace settings…", icon: "folder", run: () => openSettingsTarget({ window: "workspace", section: "workspace" }) },
-          { id: "shortcuts", label: "Keyboard shortcuts", icon: "info", run: () => window.dispatchEvent(new CustomEvent("key:shortcuts")) },
+          { id: "workspace-settings", label: "Workspace settings…", icon: "workspace", run: () => openSettingsTarget({ window: "workspace", section: "workspace" }) },
+          { id: "shortcuts", label: "Keyboard shortcuts", icon: "keyboard", run: () => window.dispatchEvent(new CustomEvent("key:shortcuts")) },
           { id: "all-tabs", label: "Show all tabs", icon: "tabs", keywords: "switch tab overview open tabs", run: () => setTimeout(() => layoutTask(() => shellUi.tabSwitcher("open"))) },
           // The rest of the rows plugins contribute to the palette (contributions/menus.ts).
           ...paletteRows.rest,

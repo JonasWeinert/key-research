@@ -51,13 +51,13 @@ const plugin: PluginSummary = {
   permissions: [{ permission: { kind: "itemsRead" }, reason: "Reads sources." } as never],
   contributes: {
     panels: [
-      { id: "org.example.reading.side", title: "Pace", icon: "clock", location: "sidebar", ui: tree("Side") },
-      { id: "org.example.reading.inspect", title: "Pace details", icon: "clock", location: "inspector", ui: tree("Inspect") },
-      { id: "org.example.reading.drawer", title: "Reading log", icon: "clock", location: "drawer", ui: tree("Drawer") },
+      { id: "org.example.reading.side", title: "Pace", icon: "timer", location: "sidebar", ui: tree("Side") },
+      { id: "org.example.reading.inspect", title: "Pace details", icon: "timer", location: "inspector", ui: tree("Inspect") },
+      { id: "org.example.reading.drawer", title: "Reading log", icon: "timer", location: "drawer", ui: tree("Drawer") },
       { id: "org.example.reading.agent", title: "Coach", icon: "sparkle", location: "agentSidebar", ui: tree("Coach") },
     ],
     views: [{ id: "org.example.reading.dashboard", title: "Reading dashboard", icon: "activity", ui: tree("Dashboard") }],
-    columnTypes: [{ id: "minutes", title: "Reading time", icon: "clock", value: { type: "object" }, cell: tree("Cell"), editor: tree("Editor"), sortKey: "$.minutes" }],
+    columnTypes: [{ id: "minutes", title: "Reading time", icon: "timer", value: { type: "object" }, cell: tree("Cell"), editor: tree("Editor"), sortKey: "$.minutes" }],
   } as never,
 };
 

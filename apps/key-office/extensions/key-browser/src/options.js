@@ -50,7 +50,7 @@
   };
   const redirect = $('redirect'); redirect.textContent = api.identity?.getRedirectURL?.() ?? '';
 
-  // Site lists as chips: Enter or comma adds, × or Backspace removes.
+  // Site lists as chips: Enter or comma adds, the close button or Backspace removes.
   function chipEditor(id) {
     const box = $(id), input = document.createElement('input');
     input.type = 'text'; input.className = 'chip-input'; input.placeholder = 'Add a site'; input.setAttribute('aria-label', id === 'allow' ? 'Add a site to always show on' : 'Add a site to never show on'); input.spellcheck = false;
@@ -73,7 +73,7 @@
       for (const pattern of settings.pill[id]) {
         const chip = document.createElement('span'); chip.className = 'chip';
         const text = document.createElement('span'); text.textContent = pattern;
-        const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'chip-remove'; remove.setAttribute('aria-label', `Remove ${pattern}`); remove.textContent = '×';
+        const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'chip-remove'; remove.setAttribute('aria-label', `Remove ${pattern}`); remove.append(KeyBrowser.panelIcon(document, 'close', 10));
         remove.onclick = () => { save({ pill: { ...settings.pill, [id]: settings.pill[id].filter(p => p !== pattern) } }, `Removed ${pattern}`); input.focus(); };
         chip.append(text, remove); box.insertBefore(chip, input);
       }

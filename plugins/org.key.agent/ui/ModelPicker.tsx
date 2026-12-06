@@ -34,7 +34,7 @@ export function ModelPicker({ providers, threads, lists, value, inThread, onChoo
         disabled={disabled}
         onClick={() => setOpen(!open)}
       >
-        <Icon name="sparkle" size={12} />
+        <Icon name="chip" size={12} />
         {value.provider && <span className="kx-agent-pill-provider">{PROVIDER_LABEL[value.provider]}</span>}
         <span className="kx-agent-pill-text">{value.provider ? modelLabel(value.provider, value.model, lists?.[value.provider]) : "Choose an agent"}</span>
         <Icon name="chevronDown" size={12} className="kx-agent-pill-chevron" />

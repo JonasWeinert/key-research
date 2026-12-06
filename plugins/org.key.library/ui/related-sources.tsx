@@ -59,7 +59,7 @@ export function RelatedSources({ invoke, workspaceId, source }: { invoke: Invoke
                 actions={
                   removable ? (
                     <button className="kx-page-action" onClick={() => void link(s.id, false).catch((e) => toast(String(e)))}>
-                      <Icon name="close" size={12} /> Unlink
+                      <Icon name="remove" size={12} /> Unlink
                     </button>
                   ) : undefined
                 }

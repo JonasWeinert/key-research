@@ -39,22 +39,22 @@
   },
   "contributes": {
     "panels": [
-      { "id": "com.example.reading-log.today", "title": "Reading today", "icon": "clock", "location": "sidebar", "ui": { "kind": "tree", "render": "Today" }, "when": "workspace.open" },
-      { "id": "com.example.reading-log.selection", "title": "Reading log", "icon": "clock", "location": "inspector", "ui": { "kind": "tree", "render": "Selection" } },
+      { "id": "com.example.reading-log.today", "title": "Reading today", "icon": "timer", "location": "sidebar", "ui": { "kind": "tree", "render": "Today" }, "when": "workspace.open" },
+      { "id": "com.example.reading-log.selection", "title": "Reading log", "icon": "timer", "location": "inspector", "ui": { "kind": "tree", "render": "Selection" } },
       { "id": "com.example.reading-log.sessions", "title": "Reading sessions", "icon": "list", "location": "drawer", "ui": { "kind": "tree", "render": "Sessions" } },
-      { "id": "com.example.reading-log.lookup", "title": "Crossref lookup", "icon": "globe", "location": "agentSidebar", "ui": { "kind": "tree", "render": "Lookup" } }
+      { "id": "com.example.reading-log.lookup", "title": "Crossref lookup", "icon": "databaseSearch", "location": "agentSidebar", "ui": { "kind": "tree", "render": "Lookup" } }
     ],
     "views": [
       { "id": "com.example.reading-log.dashboard", "title": "Reading dashboard", "icon": "activity", "ui": { "kind": "tree", "render": "Dashboard" } }
     ],
     "columnTypes": [
-      { "id": "minutes", "title": "Reading time", "icon": "clock", "value": { "type": "object", "properties": { "minutes": { "type": "number" } } }, "cell": { "kind": "tree", "render": "MinutesCell" }, "editor": { "kind": "tree", "render": "MinutesEditor" }, "sortKey": "$.minutes" }
+      { "id": "minutes", "title": "Reading time", "icon": "timer", "value": { "type": "object", "properties": { "minutes": { "type": "number" } } }, "cell": { "kind": "tree", "render": "MinutesCell" }, "editor": { "kind": "tree", "render": "MinutesEditor" }, "sortKey": "$.minutes" }
     ],
     "settings": [
       {
         "id": "general",
         "title": "Reading Log",
-        "icon": "clock",
+        "icon": "timer",
         "schema": {
           "type": "object",
           "properties": {

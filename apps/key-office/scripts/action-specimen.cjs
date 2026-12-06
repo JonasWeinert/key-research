@@ -43,6 +43,7 @@ async function main() {
         for (const step of fixture.steps ?? []) {
           if (step.dispatch) await page.evaluate(([name, detail]) => window.dispatchEvent(new CustomEvent(name, { detail })), step.dispatch);
           if (step.click) await page.locator(step.within ?? 'body').getByText(step.click, { exact: true }).first().click();
+          if (step.press) await page.locator(step.within ?? 'body').getByRole('button', { name: step.press, exact: true }).first().click();
           if (step.hover) await page.locator(step.within ?? 'body').getByText(step.hover, { exact: true }).first().hover();
           if (step.type) await page.locator(step.type[0]).first().fill(step.type[1]);
           if (step.key) await page.keyboard.press(step.key);

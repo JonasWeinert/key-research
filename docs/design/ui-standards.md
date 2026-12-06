@@ -257,6 +257,9 @@ All type uses the system font (`--kx-font`). Sizes come from the macOS text styl
   - Skeleton rows match the real row height and leading column. They are `--kx-fill`, with a
     1.4s pulse that is off under reduced motion.
   - Spinners only inside buttons and status items.
+  - Waits, progress and the mark that answers an action come from Key's motion set
+    (`renderer/motion.tsx`; see `assets/icons/README.md`, Motion), never from a stylesheet's own
+    spinner or bar.
   - Never show a spinner and a skeleton together.
   - Content that loads in under 150ms shows no loading state.
 - **Error.**

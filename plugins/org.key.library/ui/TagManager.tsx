@@ -21,6 +21,7 @@ import { ancestors, applyPrediction, buildTree, planChange, sortTree, visibleRow
 import "./tag-manager.css";
 import { Explain, FirstUseTip } from "../../../apps/key-office/apps/key/src/renderer/explain";
 import { useTokenPx } from "../../../apps/key-office/apps/key/src/renderer/theme/token-px";
+import { Waiting } from "../../../apps/key-office/apps/key/src/renderer/motion";
 
 
 /** A tag operation's entry in the library's operations journal (the History tab shows those). */
@@ -407,7 +408,7 @@ export default function TagManager({ invoke, workspaceId, onClose, focus }: { in
                   {selection.length > 1 && <ToolButton icon="group" label="Merge…" onClick={() => openForm({ mode: "merge", tags: selection })} />}
                   <ToolButton icon="layers" label="Nest…" onClick={() => openForm({ mode: "nest", tags: selection })} />
                   {selection.some((t) => tree?.nodes.get(key(t))?.parent) && <ToolButton icon="arrowLeft" label="Un-nest" onClick={() => run({ type: "unnest", tags: selection.filter((t) => tree?.nodes.get(key(t))?.parent) })} />}
-                  <ToolButton icon="table" label="Convert…" onClick={() => openForm({ mode: "convert", tags: selection })} />
+                  <ToolButton icon="swap" label="Convert…" onClick={() => openForm({ mode: "convert", tags: selection })} />
                   <ToolButton icon="trash" label="Remove…" onClick={() => openForm({ mode: "delete", tags: selection })} />
                 </>
               ) : (
@@ -465,7 +466,7 @@ export default function TagManager({ invoke, workspaceId, onClose, focus }: { in
               </AnimatePresence>
               {!index ? (
                 <div className="kx-tm-empty">
-                  <span className="kx-tm-spinner" />
+                  <Waiting className="kx-tm-spinner" />
                 </div>
               ) : !rows.length ? (
                 <div className="kx-tm-empty">{query ? "No tags match." : "No tags yet. Tags you add to sources show here."}</div>
@@ -538,7 +539,7 @@ export default function TagManager({ invoke, workspaceId, onClose, focus }: { in
                 <div className="kx-tm-tabs" role="tablist">
                   <button role="tab" aria-selected={panel.mode === "suggestions"} onClick={() => setPanel({ mode: "suggestions" })}>
                     Suggestions {suggestions && <span className="kx-tm-badge">{visible.length}</span>}
-                    {analysing && suggestions && <span className="kx-tm-spinner kx-tm-spinner-small" aria-label="Checking again" />}
+                    {analysing && suggestions && <Waiting size={10} className="kx-tm-spinner kx-tm-spinner-small" aria-label="Checking again" />}
                   </button>
                   <button role="tab" aria-selected={panel.mode === "history"} onClick={() => setPanel({ mode: "history" })}>
                     History {history.length > 0 && <span className="kx-tm-badge">{history.length}</span>}
@@ -550,7 +551,7 @@ export default function TagManager({ invoke, workspaceId, onClose, focus }: { in
                     <History history={history} undoable={undoable} busy={busy} onUndo={() => void undo()} />
                   ) : !suggestions ? (
                     <div className="kx-tm-empty">
-                      <span className="kx-tm-spinner" />
+                      <Waiting className="kx-tm-spinner" />
                       <span>Reading {plural(total, "tag")}…</span>
                     </div>
                   ) : !groups.length ? (
@@ -624,7 +625,7 @@ export default function TagManager({ invoke, workspaceId, onClose, focus }: { in
             </span>
           ) : busy ? (
             <span className="kx-tm-last" role="status">
-              <span className="kx-tm-spinner kx-tm-spinner-small" /> Applying…
+              <Waiting size={10} className="kx-tm-spinner kx-tm-spinner-small" /> Applying…
             </span>
           ) : done ? (
             <motion.span
@@ -1576,7 +1577,7 @@ function ActionPanel({
           Cancel
         </Button>
         <Button type="submit" variant="primary" data-danger={panel.mode === "delete" || undefined} disabled={!ready}>
-          {busy ? <span className="kx-tm-spinner kx-tm-spinner-small kx-tm-spinner-ink" /> : null}
+          {busy ? <Waiting size={10} className="kx-tm-spinner kx-tm-spinner-small kx-tm-spinner-ink" /> : null}
           {panel.mode === "merge" ? "Merge" : panel.mode === "nest" || panel.mode === "hierarchy" ? "Nest" : panel.mode === "delete" ? "Remove" : "Convert"}
         </Button>
       </footer>

@@ -63,17 +63,17 @@ export interface ItemInfo {
 }
 
 const KIND_LABEL: Record<string, string> = { pdf: "PDF", web: "Web page", video: "Video", audio: "Audio", image: "Image", book: "Book", reference: "Reference", file: "File" };
-const SOURCE_ICON: Record<string, IconName> = { pdf: "filePdf", web: "globe", video: "video", audio: "audio", image: "image", book: "book", reference: "quote" };
+const SOURCE_ICON: Record<string, IconName> = { pdf: "filePdf", web: "globe", video: "video", audio: "audio", image: "image", book: "book", reference: "reference" };
 export function itemIcon(item: Pick<ItemLink, "kind" | "anchor">, sourceKind?: string): IconName {
-  if (item.anchor?.startsWith("highlight:")) return "quote";
+  if (item.anchor?.startsWith("highlight:")) return "highlight";
   if (item.kind === "note") return "note";
   if (item.kind === "canvas") return "canvas";
   if (item.kind === "record") return "doc";
-  if (item.kind === "person") return "user";
-  if (item.kind === "venue") return "book";
-  if (item.kind === "topic") return "layers";
-  if (item.kind === "tag") return "hash";
-  if (item.kind === "file") return sourceKind === "markdown" ? "note" : sourceKind === "image" ? "image" : "doc";
+  if (item.kind === "person") return "person";
+  if (item.kind === "venue") return "journal";
+  if (item.kind === "topic") return "topic";
+  if (item.kind === "tag") return "tag";
+  if (item.kind === "file") return sourceKind === "markdown" ? "note" : sourceKind === "image" ? "image" : sourceKind === "pdf" ? "filePdf" : sourceKind === "document" || sourceKind === "text" ? "doc" : "file";
   return SOURCE_ICON[sourceKind ?? ""] ?? "doc";
 }
 
@@ -144,7 +144,7 @@ async function readItem(invoke: Invoke, workspaceId: string, item: ItemLink): Pr
         item,
         title: person.name,
         kindLabel: "Person",
-        icon: "user",
+        icon: "person",
         subtitle: [person.institution?.name, person.orcid && `ORCID ${person.orcid}`].filter(Boolean).join(" · ") || undefined,
         summary: [
           `${person.sourceCount} ${person.sourceCount === 1 ? "source" : "sources"} in your library`,
@@ -165,7 +165,7 @@ async function readItem(invoke: Invoke, workspaceId: string, item: ItemLink): Pr
         item,
         title: venue.name,
         kindLabel: venue.type === "repository" ? "Repository" : venue.type === "conference" ? "Conference" : "Journal",
-        icon: "book",
+        icon: venue.type === "conference" ? "conference" : "journal",
         subtitle: [venue.publisher?.name, venue.issnL && `ISSN ${venue.issnL}`].filter(Boolean).join(" · ") || undefined,
         summary: [`${venue.sourceCount} ${venue.sourceCount === 1 ? "source" : "sources"} in your library`, venue.isOa && "Open access", venue.hIndex != null && `h-index ${venue.hIndex}`]
           .filter(Boolean)
@@ -180,7 +180,7 @@ async function readItem(invoke: Invoke, workspaceId: string, item: ItemLink): Pr
         item,
         title: page.topic.name,
         kindLabel: page.topic.level === "topic" ? "Topic" : page.topic.level[0].toUpperCase() + page.topic.level.slice(1),
-        icon: "layers",
+        icon: "topic",
         subtitle: page.topic.path.map((t) => t.name).join(" › ") || undefined,
         summary: `${page.topic.sourceCount} ${page.topic.sourceCount === 1 ? "source" : "sources"} in your library`,
         exists: true,
@@ -194,7 +194,7 @@ async function readItem(invoke: Invoke, workspaceId: string, item: ItemLink): Pr
         item,
         title: page.name,
         kindLabel: "Tag",
-        icon: "hash",
+        icon: "tag",
         summary: [`${page.sourceCount} ${page.sourceCount === 1 ? "source" : "sources"} in your library`, span].filter(Boolean).join(" · "),
         exists: true,
       };
@@ -219,7 +219,7 @@ async function readItem(invoke: Invoke, workspaceId: string, item: ItemLink): Pr
           item,
           title: (found.text || found.comment || "Highlight").replace(/\s+/g, " ").trim(),
           kindLabel: "Highlight",
-          icon: "quote",
+          icon: "highlight",
           subtitle: [source.title || "Untitled", page !== undefined ? `p. ${page + 1}` : ""].filter(Boolean).join(" · "),
           summary: found.comment,
           source,

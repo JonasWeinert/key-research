@@ -8,7 +8,7 @@ import { useSeam } from "../../../apps/key-office/apps/key/src/renderer/contribu
 import type { AiAssist } from "../../org.key.ai/ui/api";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { GlobalDrawer } from "../../../apps/key-office/apps/key/src/renderer/GlobalDrawer";
-import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
+import { Icon, type IconName } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { libraryAction } from "../../../apps/key-office/apps/key/src/renderer/actions-library";
 import { workspaceAction } from "../../../apps/key-office/apps/key/src/renderer/actions-workspace";
 import { libraryChanged } from "../../../apps/key-office/apps/key/src/renderer/library-nav";
@@ -88,13 +88,13 @@ export interface Estimate {
   sentCharacters: Record<string, number>;
 }
 
-const SHAPES: [string, string, string][] = [
-  ["text", "Text", "Aa"],
-  ["number", "Number", "#"],
-  ["select", "One of these", "1"],
-  ["multiselect", "Several of these", "+"],
-  ["boolean", "Yes or no", "✓"],
-  ["date", "Date", "D"],
+const SHAPES: [string, string, IconName][] = [
+  ["text", "Text", "text"],
+  ["number", "Number", "hash"],
+  ["select", "One of these", "list"],
+  ["multiselect", "Several of these", "tag"],
+  ["boolean", "Yes or no", "check"],
+  ["date", "Date", "calendar"],
 ];
 const INPUTS: [string, string, string][] = [
   ["metadata", "Metadata", "Title, authors, year, journal, type, DOI and tags"],
@@ -634,7 +634,7 @@ export default function FillSheet({
                   {[...saved, ...starters.filter((s) => !saved.some((r) => r.name === s.name))].map((r) => (
                     <button key={r.id || r.name} type="button" className="kx-fill-card" data-recipe={r.name} aria-pressed={recipe.name === r.name} onClick={() => pick(r)}>
                       <span className="kx-fill-card-icon" data-method={r.method}>
-                        <Icon name={r.method === "rule" ? "function" : "sparkle"} size={13} />
+                        <Icon name={r.method === "rule" ? "function" : "wand"} size={13} />
                       </span>
                       <span>
                         <strong>
@@ -752,7 +752,7 @@ export default function FillSheet({
                     </label>
                   )}
                   <div className="kx-fill-privacy" data-local={ai?.local || undefined}>
-                    <Icon name={ai?.local ? "lock" : "info"} size={13} />
+                    <Icon name={ai?.local ? "lock" : "shield"} size={13} />
                     <p>
                       For each source, Key sends{" "}
                       <strong>
@@ -811,7 +811,7 @@ export default function FillSheet({
               <div className="kx-fill-shapes" role="radiogroup" aria-label="Answer shape">
                 {SHAPES.map(([id, label, glyph]) => (
                   <button key={id} type="button" role="radio" aria-checked={recipe.shape === id} disabled={!!lockedShape && lockedShape !== id} data-shape={id} onClick={() => set({ shape: id })}>
-                    <span className="kx-type-glyph">{glyph}</span>
+                    <Icon name={glyph} size={14} />
                     {label}
                   </button>
                 ))}

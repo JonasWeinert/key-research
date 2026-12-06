@@ -130,6 +130,7 @@
 }
 .kx-zotero-mode[aria-checked="true"] .kx-zotero-mode-check {
   background: var(--kx-accent);
+  --kx-glyph-caret: currentColor;
   box-shadow: none;
 }
 /* Step two: what to bring. */
@@ -404,10 +405,10 @@
   padding: 28px 8px 12px;
   text-align: center;
 }
-.kx-zotero-progress progress {
+.kx-zotero-progress .kx-progress-bar {
+  flex: none;
   width: 100%;
   max-width: 340px;
-  accent-color: var(--kx-accent);
 }
 .kx-zotero-progress small {
   color: var(--kx-text-2);

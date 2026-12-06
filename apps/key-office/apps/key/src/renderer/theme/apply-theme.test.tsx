@@ -153,16 +153,16 @@ describe("Settings › Appearance", () => {
 
   it("shows the selected theme's modes, Key's accents and the badge choice", async () => {
     const { default: AppearanceSettings } = await import("./AppearanceSettings");
-    const swatch = { window: "#ffffff", sidebar: "#ececee", raised: "#ffffff", text: "#1d1d1f", secondary: "#67676c", accent: "#3e7d2c", line: "rgb(0 0 0 / 0.08)" };
+    const swatch = { window: "#ffffff", sidebar: "#ececee", raised: "#ffffff", text: "#1d1d1f", secondary: "#67676c", accent: "#177878", line: "rgb(0 0 0 / 0.08)" };
     const flags = { filledBadges: false, solidCapsules: false, filledSelection: false, heavyTitles: false };
     const list: ThemeList = {
-      themes: [], active: null, mode: "default", accent: "green", badges: null, density: "regular", refused: [],
+      themes: [], active: null, mode: "default", accent: "teal", badges: null, density: "regular", refused: [],
       key: {
         modes: [
           { id: "default", name: "Default", description: "Native proportions.", flags, preview: { light: swatch, dark: swatch } },
           { id: "dense", name: "Dense", description: "Smaller rows.", flags: { ...flags, filledBadges: true }, preview: { light: { ...swatch, sidebar: "#e9e7da" }, dark: swatch } },
         ],
-        accents: [{ id: "green", name: "Key green", light: "#3e7d2c", dark: "#7fb85a" }, { id: "blue", name: "Blue", light: "#0a6cff", dark: "#3d8bff" }],
+        accents: [{ id: "teal", name: "Key teal", light: "#177878", dark: "#5cc4c0" }, { id: "blue", name: "Blue", light: "#0a6cff", dark: "#3d8bff" }],
       },
     };
     // The kernel keeps the choice: the next list reflects it.
@@ -183,7 +183,7 @@ describe("Settings › Appearance", () => {
     expect(choose).toHaveBeenLastCalledWith({ mode: "dense" });
     expect(modes[1].getAttribute("aria-checked")).toBe("true");
     const accents = [...host.querySelectorAll<HTMLButtonElement>(".kx-appearance-accent")];
-    expect(accents.map((a) => a.getAttribute("aria-label"))).toEqual(["Key green", "Blue"]);
+    expect(accents.map((a) => a.getAttribute("aria-label"))).toEqual(["Key teal", "Blue"]);
     await act(async () => accents[1].click());
     expect(choose).toHaveBeenLastCalledWith({ accent: "blue" });
     const badges = [...host.querySelectorAll<HTMLButtonElement>("[aria-label='Kind badges'] button")];

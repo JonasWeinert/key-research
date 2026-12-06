@@ -58,7 +58,7 @@ export function ReviewLinks({ invoke, workspaceId, sourceId }: { invoke: Invoke;
           {links.map((l) => (
             <span key={`${l.reviewId}:${l.recordId}`} className="kx-review-link-item">
               <button type="button" className="kx-review-link" title="Open the review (this record shares the source's full text)" onClick={() => open(l.reviewId, l.reviewName)}>
-                <Icon name="checklist" size={11} />
+                <Icon name="review" size={11} />
                 In review {l.reviewName} — {l.state}
               </button>
               <DiffChip count={l.differ ?? 0} onClick={() => setComparing(l)} />
@@ -68,7 +68,7 @@ export function ReviewLinks({ invoke, workspaceId, sourceId }: { invoke: Invoke;
       )}
       {maybe.map((m) => (
         <div key={`${m.reviewId}:${m.recordId}`} className="kx-review-maybe" data-possible-source="">
-          <Icon name="checklist" size={12} />
+          <Icon name="review" size={12} />
           <span>
             Possibly in review {m.reviewName}: <strong>{m.record.title || "Untitled"}</strong> <small>{m.record.byline}</small>
           </span>

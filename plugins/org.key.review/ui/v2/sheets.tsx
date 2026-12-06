@@ -339,7 +339,7 @@ function ImportSheet({ cx, tab: initial, onClose }: { cx: ReviewContext; tab?: "
                   aria-selected={r.runId === runId}
                   selected={r.runId === runId}
                   onClick={() => setRunId(r.runId)}
-                  leading={<Icon name="database" size={16} />}
+                  leading={<Icon name="databaseSearch" size={16} />}
                   detail={<span className="kx-truncate">{[formatTime(r.startedAt), Object.entries(r.perConnector).map(([c, n]) => `${c} ${n.toLocaleString()}`).join(", ")].filter(Boolean).join(" · ")}</span>}
                   trailing={<span className="kx-review-num">{r.total.toLocaleString()}</span>}
                 >
@@ -353,7 +353,7 @@ function ImportSheet({ cx, tab: initial, onClose }: { cx: ReviewContext; tab?: "
         {tab === "file" && (
           <div className="kx-review-file-pick">
             <Btn
-              icon="upload"
+              icon="import"
               onClick={() =>
                 void shellUi
                   .choosePath({ title: "Import records", filters: [{ name: "Records", extensions: FILE_TYPES }] } as never)

@@ -7,6 +7,7 @@ import { useEditorState } from "@key/office-kit/state/editor";
 import { useDeck, type PptxController } from "../state/controller";
 import { moveSlides, sectionAt, sectionMenu, slideMenu } from "../rail/slide-menu";
 import { SlideThumb } from "../rail/thumbs";
+import { InlineIcon as Icon } from "@key/office-kit/icons";
 
 const PAD = 28;
 const GAP_X = 28;
@@ -214,7 +215,7 @@ export function SlideSorter({ editor }: { editor: PptxController }) {
               </span>
               <span className="kpx-sorter-num">
                 {c.index + 1}
-                {s?.hasAnimations || s?.hasTransition ? <span className="kpx-rail-star">★</span> : null}
+                {s?.hasAnimations || s?.hasTransition ? <span className="kpx-rail-star" title="Has animations or a transition"><Icon name="animation" size={11} /></span> : null}
               </span>
             </div>
           );

@@ -43,8 +43,8 @@ afterEach(async () => {
 
 it("builds every item context menu from its entries, in groups, with derived shortcuts", () => {
   const off = [
-    register("org.key.fill", { id: "fill.run", label: "Fill with AI…", icon: "sparkle", group: "ai", kinds: ["library"], title: "Fill a property with AI or a rule", run: () => {} }),
-    register("org.key.review", { id: "review.send", label: "Send to review…", icon: "checklist", group: "organise", kinds: ["library", "inbox"], run: () => {} }),
+    register("org.key.fill", { id: "fill.run", label: "Fill with AI…", icon: "wand", group: "ai", kinds: ["library"], title: "Fill a property with AI or a rule", run: () => {} }),
+    register("org.key.review", { id: "review.send", label: "Send to review…", icon: "review", group: "organise", kinds: ["library", "inbox"], run: () => {} }),
   ];
   try {
     const cases = {
@@ -60,7 +60,7 @@ it("builds every item context menu from its entries, in groups, with derived sho
     };
     const menus = Object.fromEntries(Object.entries(cases).map(([name, items]) => [name, rows(itemMenuEntries(items))]));
     expect(menus).toMatchSnapshot();
-    const extra: MenuEntry = { label: "Remove from canvas", icon: "trash", shortcut: "⌫", run: () => {} };
+    const extra: MenuEntry = { label: "Remove from canvas", icon: "remove", shortcut: "⌫", run: () => {} };
     expect(rows(itemMenuEntries(cases.source, [extra]))).toMatchSnapshot("with a view's own entries");
   } finally {
     off.forEach((dispose) => dispose());
@@ -69,14 +69,14 @@ it("builds every item context menu from its entries, in groups, with derived sho
 
 it("offers selection actions to the panels by kind and group", () => {
   const off = [
-    register("org.key.fill", { id: "fill.run", label: "Fill with AI…", icon: "sparkle", group: "ai", kinds: ["library"], run: () => {} }),
-    register("org.key.review", { id: "review.send", label: "Send to review…", icon: "checklist", group: "organise", kinds: ["library", "inbox"], run: () => {} }),
+    register("org.key.fill", { id: "fill.run", label: "Fill with AI…", icon: "wand", group: "ai", kinds: ["library"], run: () => {} }),
+    register("org.key.review", { id: "review.send", label: "Send to review…", icon: "review", group: "organise", kinds: ["library", "inbox"], run: () => {} }),
   ];
   try {
     const ids = (ctx: selection.SelectionContext, group?: selection.SelectionGroup) => selection.selectionActionsFor(ctx, group).map((a) => `${a.id}:${a.label}:${a.icon}:${a.group ?? ""}`);
-    expect(ids({ workspaceId: "w1", sourceIds: ["s1"] })).toEqual(["fill.run:Fill with AI…:sparkle:ai", "review.send:Send to review…:checklist:organise"]);
-    expect(ids({ workspaceId: "w1", sourceIds: ["s1"] }, "ai")).toEqual(["fill.run:Fill with AI…:sparkle:ai"]);
-    expect(ids({ workspaceId: "w1", kind: "inbox", sourceIds: [], itemIds: ["i1"] })).toEqual(["review.send:Send to review…:checklist:organise"]);
+    expect(ids({ workspaceId: "w1", sourceIds: ["s1"] })).toEqual(["fill.run:Fill with AI…:wand:ai", "review.send:Send to review…:review:organise"]);
+    expect(ids({ workspaceId: "w1", sourceIds: ["s1"] }, "ai")).toEqual(["fill.run:Fill with AI…:wand:ai"]);
+    expect(ids({ workspaceId: "w1", kind: "inbox", sourceIds: [], itemIds: ["i1"] })).toEqual(["review.send:Send to review…:review:organise"]);
   } finally {
     off.forEach((dispose) => dispose());
   }

@@ -2,9 +2,9 @@
 
 <!-- impeccable:product-schema 1 -->
 
-<!-- Written by `impeccable init` on 2026-11-30 without an interview: every fact below is
-inferred from the repository (README.md, docs/, apps/key-office/CLAUDE.md, the owner's recorded
-preferences) and marked "(inferred)" where the repository states it only indirectly. -->
+<!-- Written by `impeccable init` on 2026-11-30 without an interview; Users and Product Purpose
+were corrected on 2026-12-06 after the owner interview recorded in PHILOSOPHY.md. Other facts
+are inferred from the repository and marked "(inferred)" where it states them only indirectly. -->
 
 ## Platform
 
@@ -17,20 +17,25 @@ light/dark/system appearance) as the platform's grammar.
 
 ## Users
 
-- Researchers who work with academic literature: doctoral students, academics and research
-  staff writing papers, theses and systematic reviews (inferred from the feature set:
-  citations, CSL styles, reviews, database search, Zotero/EndNote import).
-- They spend long sessions in the app: reading PDFs, highlighting, taking notes that cite
-  sources, organising a library of hundreds to thousands of sources, and running structured
-  reviews.
-- Many arrive from Zotero or EndNote and keep using them alongside Key for a while.
+Anyone whose work rests on sources (settled in the owner interview, PHILOSOPHY.md):
+academics and research staff, review teams, analysts, lawyers, journalists, and anyone keeping
+a library, notes and databases together. Research is where Key's depth is, not a fence.
+
+- They spend long sessions in the app: reading PDFs, web pages and videos, highlighting,
+  taking notes that cite sources, organising a library of hundreds to tens of thousands of
+  sources, writing documents and running structured reviews, alone or in teams.
+- Many arrive from Zotero, EndNote, Notion or Obsidian and keep using them alongside Key; Key
+  is a permanent hub that connects to those tools rather than asking people to leave.
 
 ## Product Purpose
 
-Key is an open-source reference manager, PDF reader and notes app for macOS. Papers,
-highlights, notes, canvases, databases and reviews live in one local library that is
-searchable by words and by meaning. Success is that a researcher can read, annotate, connect
-and cite the literature they work with in one place, without the library leaving their Mac.
+Key is a free, non-commercial, open-source workspace for working with sources, Mac-first.
+In order: one place for the work, "Cursor for research" in character, a plugin platform in
+architecture. Library, reading, notes, canvases, databases, documents, reviews and agents
+live in one local workspace that can sync to a server the user hosts; there are no Key
+servers. Success is people working with less headache and clutter, projects running end to
+end in one workspace, and others building on Key. PHILOSOPHY.md is the source for audience,
+stance and rules; this file follows it.
 
 ## Positioning
 
@@ -71,7 +76,7 @@ and cite the literature they work with in one place, without the library leaving
 
 ## Brand Commitments
 
-- Name: Key. Logo: assets/readme/key-logo.svg.
+- Name: Key. Logo: "Caret K", masters in assets/logo/ (README header: assets/readme/key-logo.svg).
 - Voice: plain, precise, sentence case, no exclamation marks, no filler (inferred from the
   README and the UI standards' copy rules).
 - The owner's binding bar: a premium native macOS app. Quiet, dense and consistent. Generic

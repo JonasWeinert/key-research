@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { CiteItemRef } from "../../engine/protocol";
 import { LOCATOR_LABELS } from "../model";
-import { Icon } from "./icons";
+import { InlineIcon as Icon } from "../../icons";
 import { useDismiss, usePopoverPosition } from "./popover";
 
 export interface PickerSource {

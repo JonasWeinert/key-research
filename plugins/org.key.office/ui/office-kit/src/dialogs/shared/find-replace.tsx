@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { DialogComponent, EditorController, EditorRegistry } from "../../state/editor";
 import { Button, Check, errorText, Field, ListBox, Section, Sheet, str, TextInput } from "../index";
 import "./insert.css";
+import { InlineIcon as Icon } from "../../icons";
 
 export type FindTab = "find" | "replace" | "goto";
 
@@ -192,7 +193,7 @@ export function FindReplaceBody({ editor, props, close, binding }: { editor: Edi
       title={more ? "Search Options" : undefined}
       aside={
         <button type="button" className="kdx-button" data-variant="ghost" onClick={() => setMore((m) => !m)}>
-          {more ? "Less ▴" : "More ▾"}
+          {more ? "Less" : "More"} <Icon name={more ? "chevronUp" : "chevronDown"} size={10} />
         </button>
       }
       plain={!more}

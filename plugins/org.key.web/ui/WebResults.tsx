@@ -2,7 +2,7 @@
 // merged, each with who found it, whether it is free to read, and "Add to library". A click
 // shows the work in the preview beside the results (WebPreview); its page opens only when asked.
 import type { WebFilterKey } from "./web-filters";
-import { shortAuthors, snippetOf, type WebHit } from "./web-hits";
+import { shortAuthors, snippetOf, workTypeIcon, type WebHit } from "./web-hits";
 import type { CitableSource } from "../../org.key.citations/ui/api";
 import { bibliography, rtfDocument, writeRichClipboard } from "./deps";
 import { Icon, type IconName } from "../../../apps/key-office/apps/key/src/renderer/icons";
@@ -17,6 +17,7 @@ import "./web-search.css";
 import { useSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
 import type { FeedsFollow } from "../../org.key.feeds/ui/api";
 import { couldNot } from "../../../apps/key-office/apps/key/src/shared/plain-error";
+import { Waiting } from "../../../apps/key-office/apps/key/src/renderer/motion";
 
 export function WebPill({ pressed, onClick }: { pressed: boolean; onClick: (e: React.MouseEvent) => void }) {
   return (
@@ -145,7 +146,7 @@ export default function WebResults({
           {web.providers.map((p) => p.info.kind === "chain" && !p.skipped?.length ? <EnginePicker key={p.info.id} web={web} /> : (
             <span key={p.info.id} className="kx-web-source" data-status={p.skipped?.length ? "skipped" : p.status} title={p.error ?? (p.skipped?.length ? `Not asked: it can't filter by ${skipNote(p.skipped)}` : undefined)}>
               {p.info.label}
-              {p.status === "loading" && <span className="kx-search-spinner" aria-hidden="true" />}
+              {p.status === "loading" && <Waiting size={8} className="kx-search-spinner" />}
             </span>
           ))}
         </span>
@@ -186,7 +187,7 @@ export default function WebResults({
                 onClick={(e) => !(e.target as HTMLElement).closest("button, a") && !window.getSelection()?.toString() && onOpen(hit)}
               >
                 <span className="kx-row-kind" data-kind="web">
-                  <Icon name={(hit.type === "book" ? "book" : "doc") as IconName} size={15} />
+                  <Icon name={workTypeIcon(hit.type) as IconName} size={15} />
                 </span>
                 <div className="kx-hit-body">
                   <button
@@ -225,7 +226,7 @@ export default function WebResults({
                     ))}
                     {hit.openAccess && (
                       <span className="kx-web-oa" title={hit.pdfUrl ? "Free to read; the PDF comes along when you add it" : "Free to read"}>
-                        <Icon name="unlock" size={10} />
+                        <Icon name="openAccess" size={10} />
                         Open access
                       </span>
                     )}
@@ -241,7 +242,7 @@ export default function WebResults({
                   <WebAddButton hit={hit} web={web} adder={adder} />
                   <span className="kx-web-tools">
                     <button type="button" aria-label="Copy citation" title="Copy citation" onClick={() => void copyCitation(hit)}>
-                      <Icon name="quote" size={12} />
+                      <Icon name="cite" size={12} />
                     </button>
                     {link && (
                       <button type="button" aria-label="Open the web page" title={`Open ${link}`} onClick={() => openWebLink(link)}>
@@ -285,7 +286,7 @@ export default function WebResults({
           {!loading.length && !web.hits.length && !failed.length && done.length > skipped.length && <p className="kx-web-note">Nothing found on the web.</p>}
           {(web.canLoadMore || web.loadingMore) && web.hits.length > 0 && !loading.length && (
             <button type="button" className="kx-web-more" disabled={web.loadingMore} onClick={web.loadMore}>
-              {web.loadingMore ? <span className="kx-search-spinner" aria-hidden="true" /> : null}
+              {web.loadingMore ? <Waiting kind="search" size={12} className="kx-search-spinner" /> : null}
               {web.loadingMore ? "Loading…" : "Load more"}
             </button>
           )}

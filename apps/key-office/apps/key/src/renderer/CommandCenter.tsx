@@ -130,17 +130,17 @@ export default function CommandCenter({
       }
     };
     const base: Command[] = [
-      { id: "quick-open", label: "Open quickly…", icon: "search", run: () => run("quick-open") },
-      { id: "palette", label: "Commands…", icon: "info", run: () => run("palette") },
+      { id: "quick-open", label: "Open quickly…", icon: "quickOpen", run: () => run("quick-open") },
+      { id: "palette", label: "Commands…", icon: "command", run: () => run("palette") },
       { id: "search", label: "Search everything…", icon: "search", run: () => run("search") },
       { id: "copy-link", label: "Copy link", icon: "link", run: () => run("copy-link") },
-      { id: "copy-citation", label: "Copy reference", icon: "quote", run: () => run("copy-citation") },
-      { id: "copy-in-text", label: "Copy in-text citation", icon: "quote", run: () => run("copy-in-text") },
-      { id: "send-to", label: "Send to…", icon: "arrowRight", run: () => run("send-to") },
+      { id: "copy-citation", label: "Copy reference", icon: "cite", run: () => run("copy-citation") },
+      { id: "copy-in-text", label: "Copy in-text citation", icon: "cite", run: () => run("copy-in-text") },
+      { id: "send-to", label: "Send to…", icon: "send", run: () => run("send-to") },
       { id: "selection.open-beside", label: "Open selection beside", icon: "split", run: () => { const item = current()[0]; if (item) openItemAt(item, "split", item.title); } },
       // Space and ⌘Y preview what the window's keys would (item-ui's quickLookCurrent): the row
       // under the pointer or the focused row before the selection.
-      { id: "selection.quick-look", label: "Quick Look", icon: "search", run: () => { if (quickLookCurrent()) return; const item = current()[0]; if (item) quickLook(item); } },
+      { id: "selection.quick-look", label: "Quick Look", icon: "quickLook", run: () => { if (quickLookCurrent()) return; const item = current()[0]; if (item) quickLook(item); } },
       { id: "selection.inspect", label: "Show selection in inspector", icon: "panelRight", run: () => showInInspector(current()) },
     ];
     const disposers = [...base, ...commands].map(command => commandRegistry.register(commandSpec(command, () => {

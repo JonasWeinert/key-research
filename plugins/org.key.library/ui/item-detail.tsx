@@ -9,6 +9,7 @@
 //
 // `WorkDetail` is the same for a work Key does not hold yet (an Inbox item, a web hit).
 import type { ReactNode } from "react";
+import { itemTypeIcon } from "./type-icons";
 import { ItemBody, ItemHeader, useItemInfo } from "../../../apps/key-office/apps/key/src/renderer/item-ui";
 import { shellContext, type ItemInfo } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
 import { creatorName, itemTypeLabel, type Invoke, type Source } from "../../../apps/key-office/apps/key/src/renderer/library-api";
@@ -137,7 +138,7 @@ function SourceFacts({ source, size }: { source: Source; size: DetailSize }) {
     <>
       {!!source.retracted && (
         <p className="kx-detail-warning" role="note">
-          <Icon name="warning" size={13} /> {source.retractionKind === "expression_of_concern" ? "Expression of concern" : "Retracted"}
+          <Icon name="retracted" size={13} /> {source.retractionKind === "expression_of_concern" ? "Expression of concern" : "Retracted"}
         </p>
       )}
       <Facts rows={rows} />
@@ -182,6 +183,8 @@ export interface DetailWork {
   pdfUrl?: string | null;
   /** "Inbox item", "Web result" … */
   kindLabel?: string;
+  /** Its work type ("article", "preprint" …), for the badge's icon. */
+  type?: string | null;
   /** Why it is here: "From Nature", "Saved from a search". */
   note?: string;
 }
@@ -199,7 +202,7 @@ export function WorkDetail({ work, size = "pane", actions, children }: { work: D
     <div className="kx-detail" data-size={size} data-kind="work">
       <header className="kx-item-head">
         <span className="kx-item-kind" data-kind="work">
-          <Icon name={work.pdfUrl ? "filePdf" : "globe"} size={13} />
+          <Icon name={itemTypeIcon(work.type) ?? (work.pdfUrl ? "filePdf" : "globe")} size={13} />
           {work.kindLabel ?? "Work"}
         </span>
         <strong className="kx-item-title">{work.title || "Untitled"}</strong>

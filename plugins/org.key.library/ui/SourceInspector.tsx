@@ -346,7 +346,7 @@ export function TypedProperties({
             {onFill ? (
               definition.type !== "formula" && (
                 <button className="kx-row-remove" title={`Fill “${definition.name}” with AI`} aria-label={`Fill ${definition.name} with AI`} onClick={() => onFill(definition.name)}>
-                  <Icon name="sparkle" size={11} />
+                  <Icon name="wand" size={11} />
                 </button>
               )
             ) : (

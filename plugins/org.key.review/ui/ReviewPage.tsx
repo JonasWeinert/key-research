@@ -150,7 +150,7 @@ export default function ReviewPage({ invoke, workspaceId, reviewId, viewId, acti
     <div className="kx-rv-page" data-stage={stage}>
       <header className="kx-rv-head">
         <div className="kx-rv-title">
-          <Icon name="checklist" size={18} />
+          <Icon name="review" size={18} />
           {renaming ? (
             <input
               className="kx-rv-title-input"
@@ -191,21 +191,21 @@ export default function ReviewPage({ invoke, workspaceId, reviewId, viewId, acti
             items={[
               { label: "Rename…", icon: "pen", run: () => setRenaming(true) },
               null,
-              { label: "Export review file…", icon: "download", run: () => void exportFile("review") },
-              { label: "Export screening decisions (CSV)", icon: "table", run: () => void exportFile("screening") },
-              { label: "Export audit trail (CSV)", icon: "clock", run: () => void exportFile("audit") },
-              { label: "Save protocol as template…", icon: "copy", run: () => void exportFile("template") },
+              { label: "Export review file…", icon: "export", run: () => void exportFile("review") },
+              { label: "Export screening decisions (CSV)", icon: "fileCsv", run: () => void exportFile("screening") },
+              { label: "Export audit trail (CSV)", icon: "auditTrail", run: () => void exportFile("audit") },
+              { label: "Save protocol as template…", icon: "template", run: () => void exportFile("template") },
               // std-A: reporting
               null,
               { label: "PRISMA checklist…", icon: "checklist", run: () => (setFocus(reviewId, "checklist"), setOpened((n) => n + 1), setStage("overview")) },
               { label: "Export PRISMA checklist (Markdown)", icon: "fileMarkdown", run: () => void exportFile("prisma-checklist") },
-              { label: "Export methods draft (Markdown)", icon: "doc", run: () => void exportFile("methods-draft") },
+              { label: "Export methods draft (Markdown)", icon: "fileMarkdown", run: () => void exportFile("methods-draft") },
               { label: "Export protocol (PRISMA-P)", icon: "fileMarkdown", run: () => void exportFile("protocol") },
               { label: "Export search report (PRISMA-S)", icon: "fileMarkdown", run: () => void exportFile("search-report") },
               // std-D: moving a review in.
-              { label: "Import from Covidence or Rayyan…", icon: "upload", run: openMigrate },
+              { label: "Import from Covidence or Rayyan…", icon: "import", run: openMigrate },
               null,
-              { label: summary.review.archived ? "Restore review" : "Archive review", icon: "disk", run: () => void api.archive(!summary.review.archived, viewer).then(reload) },
+              { label: summary.review.archived ? "Restore review" : "Archive review", icon: "archive", run: () => void api.archive(!summary.review.archived, viewer).then(reload) },
               { label: "Delete review…", icon: "trash", danger: true, run: () => setDeleting(true) },
             ]}
           />

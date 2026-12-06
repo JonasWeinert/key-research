@@ -75,10 +75,10 @@ function CommentsPane({ editor }: { editor: EditorController }) {
           <Glyph name="plus" size={10} /> New Comment
         </PaneButton>
         <PaneButton onClick={() => void act("review.previousComment", {})} aria-label="Previous comment" title="Previous comment">
-          <Glyph name="up" size={10} />
+          <Glyph name="chevronUp" size={10} />
         </PaneButton>
         <PaneButton onClick={() => void act("review.nextComment", {})} aria-label="Next comment" title="Next comment">
-          <Glyph name="down" size={10} />
+          <Glyph name="chevronDown" size={10} />
         </PaneButton>
         <label className="kdxp-check" style={{ marginLeft: "auto" }}>
           <input type="checkbox" checked={showResolved} onChange={(e) => setShowResolved(e.target.checked)} />
@@ -99,7 +99,7 @@ function CommentsPane({ editor }: { editor: EditorController }) {
           <div className="kdxp-actions">
             {root.anchor != null && (
               <PaneButton onClick={() => void act("caret.set", { pos: root.anchor })}>
-                <Glyph name="jump" size={10} /> Go to
+                <Glyph name="arrowRight" size={10} /> Go to
               </PaneButton>
             )}
             <PaneButton onClick={() => void act("review.resolveComment", { id: root.id })}>

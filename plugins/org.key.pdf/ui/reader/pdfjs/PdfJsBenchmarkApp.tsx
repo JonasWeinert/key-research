@@ -76,6 +76,7 @@ import {
   HoverCardBridge,
   anchoredFloatingCardPosition,
 } from './floating-card';
+import { Waiting } from '../ui/Motion';
 
 GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
@@ -3563,7 +3564,7 @@ function PdfJsBenchmarkApp({
             }}
           />
           {searching ? (
-            <span className="pdfjs-search-spinner" aria-label="Searching" />
+            <Waiting kind="search" size={12} className="pdfjs-search-spinner" aria-label="Searching" />
           ) : (
             <span className="pdfjs-search-count">
               {searchQuery
@@ -3588,21 +3589,21 @@ function PdfJsBenchmarkApp({
         </div>
         <div className="pdfjs-toolbar-spacer" />
         <IconButton
-          icon="book"
+          icon="outline"
           label="Document outline"
           selected={activePanel === 'outline'}
           disabled={!ready || !analysis?.document.toc.length}
           onClick={() => setActivePanel(panel => panel === 'outline' ? null : 'outline')}
         />
         <IconButton
-          icon="highlight"
+          icon="references"
           label="Paper references"
           selected={activePanel === 'references'}
           disabled={!ready || !analysis?.references.length}
           onClick={() => setActivePanel(panel => panel === 'references' ? null : 'references')}
         />
         <IconButton
-          icon="comments"
+          icon="comment"
           label={`Comments${comments.length ? ` (${comments.length})` : ''}`}
           selected={activePanel === 'comments'}
           disabled={!ready}
@@ -3629,7 +3630,7 @@ function PdfJsBenchmarkApp({
           />
         )}
         <span>
-          <i className="pdfjs-loading-spinner" aria-hidden="true" />
+          <Waiting size={11} className="pdfjs-loading-spinner" />
           {status}
         </span>
       </div>
@@ -3682,7 +3683,7 @@ function PdfJsBenchmarkApp({
         }))}
         tools={[
           { id: 'copy', label: 'Copy selected text', title: 'Copy', icon: 'copy', run: () => void copyContextText() },
-          ...(onCite ? [{ id: 'cite', label: 'Cite', title: 'Copy as a quote with its source', icon: 'quote' as const, run: citeContext }] : []),
+          ...(onCite ? [{ id: 'cite', label: 'Cite', title: 'Copy as a quote with its source', icon: 'cite' as const, run: citeContext }] : []),
           onAddToNote
             ? {
                 id: 'to-note',
@@ -3876,7 +3877,7 @@ function PdfJsBenchmarkApp({
         <PanelShell
           title="Comments"
           detail={`${comments.length} ${comments.length === 1 ? 'comment' : 'comments'}`}
-          icon="comments"
+          icon="comment"
           onClose={() => setActivePanel(null)}
           className="pdfjs-reader-panel"
         >
@@ -3907,7 +3908,7 @@ function PdfJsBenchmarkApp({
             </div>
           ) : (
             <EmptyState
-              icon="comments"
+              icon="comment"
               title="No comments yet"
               detail="Select text in the PDF and choose Add note to start a comment."
             />
@@ -3918,7 +3919,7 @@ function PdfJsBenchmarkApp({
         <PanelShell
           title="Document outline"
           detail={`${analysis?.document.toc.length ?? 0} sections`}
-          icon="book"
+          icon="outline"
           onClose={() => setActivePanel(null)}
           className="pdfjs-reader-panel"
         >
@@ -3945,7 +3946,7 @@ function PdfJsBenchmarkApp({
             </nav>
           ) : (
             <EmptyState
-              icon="book"
+              icon="outline"
               title="No document outline"
               detail="This PDF does not contain a table of contents."
             />
@@ -4009,7 +4010,7 @@ function PdfJsBenchmarkApp({
         >
           {!commentEditorExpanded ? (
             <>
-              <span><Icon name="comments" /></span>
+              <span><Icon name="comment" /></span>
               <button
                 type="button"
                 className="pdfjs-comment-anchor-open"

@@ -1,3 +1,4 @@
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { libraryAction } from "../../../apps/key-office/apps/key/src/renderer/actions-library";
 import { Button, Input, Select } from "@key/design-system";
 import { useEffect, useId, useState } from "react";
@@ -236,7 +237,7 @@ export function RecordProperties({
           </p>
         </div>
         <Button type="button" disabled={disabled} onClick={() => edit()}>
-          ＋ Add property
+          <Icon name="plus" size={12} aria-hidden /> Add property
         </Button>
       </header>
       {error && <p role="alert">{error}</p>}
@@ -358,7 +359,7 @@ export function RecordProperties({
               disabled={disabled || !own(value, key)}
               onClick={() => remove(key)}
             >
-              ×
+              <Icon name="close" size={11} aria-hidden />
             </Button>
           </div>
         );

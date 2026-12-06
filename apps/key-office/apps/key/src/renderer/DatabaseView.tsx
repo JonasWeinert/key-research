@@ -370,7 +370,7 @@ export function DatabaseColumnMenu<T>({
                   onChange({ columns: updateColumn(resolved, r.column.id, { pinned: !r.pinned }) });
                 }}
               >
-                <Icon name="pin" size={12} />
+                <Icon name="pin" size={12} filled={r.pinned} />
               </Button>
               {r.column.onEdit && (
                 <Button
@@ -988,7 +988,7 @@ function TableHead<T>({
               setMenu({ id: r.column.id, x: e.clientX, y: e.clientY });
             }}
           >
-            {r.pinned && !(r as { held?: boolean }).held && <Icon name="pin" size={10} className="kx-db-pin-mark" />}
+            {r.pinned && !(r as { held?: boolean }).held && <Icon name="pin" size={10} filled className="kx-db-pin-mark" />}
             <span className="kx-db-head-label">
               {r.column.icon && <Icon name={r.column.icon} size={11} className="kx-db-head-icon" />}
               {r.column.mark}
@@ -1055,14 +1055,14 @@ function TableHead<T>({
             return [
               menuColumn.column.onRename && item("Rename", "text", () => startRename(menuColumn.column)),
               menuColumn.column.onType && item("Type", "list", () => menuColumn.column.onType?.({ x: menu.x, y: menu.y })),
-              field && item("Sort ascending", "chevronUpDown", () => sortBy(field, false, false)),
-              field && item("Sort descending", "chevronUpDown", () => sortBy(field, true, false)),
+              field && item("Sort ascending", "arrowUp", () => sortBy(field, false, false)),
+              field && item("Sort descending", "arrowDown", () => sortBy(field, true, false)),
               field && sorts.length > 0 && !(sorts.length === 1 && sorts[0].field === field) && item("Then sort by this", "sort", () => sortBy(field, false, true)),
               menuColumn.column.onFilter && item("Filter", "filter", () => menuColumn.column.onFilter?.()),
               menuColumn.column.onLookup && item("Lookup field", "search", () => menuColumn.column.onLookup?.({ x: menu.x, y: menu.y })),
               field && <hr key="sort-rule" />,
               item(menuColumn.pinned ? "Unpin column" : "Pin column", "pin", () => set(menuColumn.column.id, { pinned: !menuColumn.pinned })),
-              item("Hide column", "close", () => set(menuColumn.column.id, { hidden: true }), visible.length <= 1),
+              item("Hide column", "eyeOff", () => set(menuColumn.column.id, { hidden: true }), visible.length <= 1),
               item("Reset width", "columns", () => set(menuColumn.column.id, { width: menuColumn.column.width })),
               menuColumn.column.onEdit && item(menuColumn.column.editLabel ?? "Edit property…", "gear", () => menuColumn.column.onEdit?.()),
               menuColumn.column.onDelete && item("Delete", "trash", () => menuColumn.column.onDelete?.()),

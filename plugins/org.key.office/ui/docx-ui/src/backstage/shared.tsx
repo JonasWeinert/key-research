@@ -226,36 +226,5 @@ export function useAction() {
   return { busy, error, setError, act };
 }
 
-export function Icon({ name, size = 16 }: { name: keyof typeof ICONS; size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      {ICONS[name]}
-    </svg>
-  );
-}
-
-const ICONS = {
-  back: <path d="M10 3L5 8l5 5" />,
-  home: <path d="M2.5 7.5L8 3l5.5 4.5M4 6.5V13h3V9.5h2V13h3V6.5" />,
-  new: <><path d="M4 2h5l3 3v9H4z" /><path d="M9 2v3h3M8 7.5v4M6 9.5h4" /></>,
-  open: <path d="M2 4.5V12.5h10.5l1.5-5H4.5L3 12.5M2 4.5V3.5h4l1 1h5v3" />,
-  info: <><circle cx="8" cy="8" r="6" /><path d="M8 7.2V11M8 5v.01" /></>,
-  save: <><path d="M3 2.5h8l2 2v9H3z" /><path d="M5 2.5v3h5v-3M5 13.5v-4h6v4" /></>,
-  saveAs: <><path d="M3 2.5h7l2 2V8M3 2.5v11h5" /><path d="M5 2.5v3h4v-3M9.5 13.5l4-4-1.5-1.5-4 4v1.5z" /></>,
-  print: <><path d="M4.5 6V2.5h7V6M4.5 11H2.5V6h11v5h-2" /><path d="M4.5 9h7v4.5h-7z" /></>,
-  export: <><path d="M8 10V2.5M5 5.5l3-3 3 3" /><path d="M3 9v4.5h10V9" /></>,
-  close: <><path d="M4 2h5l3 3v9H4z" /><path d="M6.5 8.5l3 3M9.5 8.5l-3 3" /></>,
-  options: <><circle cx="8" cy="8" r="2" /><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4" /></>,
-  doc: <><path d="M4 1.5h5.5l3 3v10H4z" /><path d="M9.5 1.5v3h3M6 8h4.5M6 10.5h4.5" /></>,
-  search: <><circle cx="7" cy="7" r="4.2" /><path d="M10.2 10.2L13.5 13.5" /></>,
-  x: <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" />,
-  lock: <><rect x="3.5" y="7" width="9" height="6.5" rx="1.2" /><path d="M5.5 7V5a2.5 2.5 0 015 0v2" /></>,
-  shield: <path d="M8 1.8l5 2v4c0 3-2.2 5.2-5 6.4-2.8-1.2-5-3.4-5-6.4v-4z" />,
-  inspect: <><circle cx="7" cy="7" r="4.2" /><path d="M10.2 10.2L13.5 13.5M5.5 7h3" /></>,
-  history: <><path d="M2.5 8a5.5 5.5 0 105.5-5.5A5.6 5.6 0 003.5 5" /><path d="M2.5 2.5V5H5M8 5v3.2l2 1.3" /></>,
-  recover: <><path d="M13.5 8A5.5 5.5 0 113 5" /><path d="M2.5 2v3.2h3.2" /></>,
-  folder: <path d="M2 4V12.5h12V5.5H7.5L6 4z" />,
-  check: <path d="M3.5 8.5l3 3 6-7" />,
-  warn: <><path d="M8 2l6.2 11H1.8z" /><path d="M8 6.5v3M8 11.3v.01" /></>,
-  pencil: <path d="M10.5 2.5l3 3-8 8H2.5v-3z" />,
-} as const;
+/** The backstage draws the editor's icons (and the app's by name: home, folder, print, history…). */
+export { InlineIcon as Icon } from "@key/office-kit/icons";

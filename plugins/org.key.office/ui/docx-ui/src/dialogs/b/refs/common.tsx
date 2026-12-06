@@ -4,6 +4,7 @@ import "./refs.css";
 import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from "react";
 import type { EditorController } from "../../../state/editor";
 import { Btn, query, type Option } from "../kit";
+import { InlineIcon as Icon } from "@key/office-kit/icons";
 
 export const BUILT_IN_LABELS = ["Equation", "Figure", "Table"];
 
@@ -175,7 +176,7 @@ export function Floating({ title, children, onClose, footer, error }: { title: R
       <header>
         <h2 id={titleId}>{title}</h2>
         <button className="kdxb-close" aria-label="Close" onClick={onClose}>
-          <svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true"><path d="M1 1l6 6M7 1L1 7" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" /></svg>
+          <Icon name="close" size={10} />
         </button>
       </header>
       <div className="kdxb-body">

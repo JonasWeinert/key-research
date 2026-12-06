@@ -44,7 +44,7 @@
         "menu": "item/context",
         "action": "com.example.reading-time.tag",
         "title": "Tag by reading time",
-        "icon": "clock",
+        "icon": "timer",
         "when": "selection.hasSource"
       }
     ],
@@ -52,7 +52,7 @@
       {
         "id": "general",
         "title": "Reading Time",
-        "icon": "clock",
+        "icon": "timer",
         "schema": {
           "type": "object",
           "properties": {

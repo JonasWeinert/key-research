@@ -196,12 +196,12 @@ export function InboxSelection({ invoke, workspaceId, ids, loaded, onTriage, onD
     ? [
         ["In library", overview.inLibrary, "books", overview.inLibrary ? undefined : "muted"],
         ["Possibly in library", overview.possiblyInLibrary, "layers", overview.possiblyInLibrary ? undefined : "muted"],
-        ["Open access", overview.openAccess, "unlock", overview.openAccess ? undefined : "muted"],
+        ["Open access", overview.openAccess, "openAccess", overview.openAccess ? undefined : "muted"],
         ["With a PDF link", overview.withPdfLink, "filePdf", overview.withPdfLink ? undefined : "muted"],
-        ["Unread", overview.unread, "book", overview.unread ? undefined : "muted"],
-        ["Retracted", overview.retracted, "warning", overview.retracted ? "warn" : "muted"],
-        ["Missing DOI", overview.missingDoi, "link", overview.missingDoi ? undefined : "muted"],
-        ["Missing abstract", overview.missingAbstract, "text", overview.missingAbstract ? undefined : "muted"],
+        ["Unread", overview.unread, "unread", overview.unread ? undefined : "muted"],
+        ["Retracted", overview.retracted, "retracted", overview.retracted ? "warn" : "muted"],
+        ["Missing DOI", overview.missingDoi, "doi", overview.missingDoi ? undefined : "muted"],
+        ["Missing abstract", overview.missingAbstract, "abstract", overview.missingAbstract ? undefined : "muted"],
       ]
     : [];
   const found = overview ? [...overview.feeds.map((f) => ({ label: f.title, value: f.count })), ...(overview.savedByYou ? [{ label: "Saved by you", value: overview.savedByYou }] : [])] : [];
@@ -288,7 +288,7 @@ export function InboxSelection({ invoke, workspaceId, ids, loaded, onTriage, onD
         </h3>
         <div className="kx-selection-buttons" ref={addButton}>
           <ActionButton
-            icon="plus"
+            icon="addToLibrary"
             primary
             label={overview ? (toAdd.length ? `Add ${toAdd.length.toLocaleString()} to library…` : "All in your library") : "Add to library…"}
             title={toAdd.length < n ? `Those your library has already are skipped` : "Asks which collections, as every add does"}
@@ -318,7 +318,7 @@ export function InboxSelection({ invoke, workspaceId, ids, loaded, onTriage, onD
           <>
             <h3>Cite and export</h3>
             <div className="kx-selection-buttons">
-              <ActionButton icon="quote" label="Copy references" onClick={copyReferences} />
+              <ActionButton icon="references" label="Copy references" onClick={copyReferences} />
               <ActionButton icon="copy" label="Copy BibTeX" onClick={copyBibtex} />
               {actionButtons("cite")}
             </div>

@@ -111,7 +111,7 @@
   white-space: nowrap;
   cursor: default;
 }
-.kpxp-menu-item:hover:not(:disabled), .kpxp-menu-item:focus-visible { outline: none; background: var(--kx-accent); color: var(--kx-accent-ink); }
+.kpxp-menu-item:hover:not(:disabled), .kpxp-menu-item:focus-visible { outline: none; background: var(--kx-accent); --kx-glyph-caret: currentColor; color: var(--kx-accent-ink); }
 .kpxp-menu-item:disabled { color: var(--kx-text-3); }
 .kpxp-menu-check { display: grid; flex: none; place-items: center; width: 14px; }
 .kpxp-form { display: flex; flex-direction: column; gap: 2px; padding: 4px 6px; }

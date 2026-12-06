@@ -5,7 +5,7 @@ import { managerOf, type CitationController, type HoverState, type SuggestState 
 import { describeCsl, describeForeign, locatorLabel } from "../model";
 import type { CitationState } from "../session";
 import { CONVERT_DIALOG } from "./panels";
-import { Icon } from "./icons";
+import { InlineIcon as Icon } from "../../icons";
 import { usePopoverPosition } from "./popover";
 
 export function SuggestMenu({ c, state }: { c: CitationController; state: SuggestState }) {
@@ -139,7 +139,7 @@ export function RoundTripBanner({ c, state }: { c: CitationController; state: Ci
       : `Edits and new citations are saved as ${rt.manager} citations, in the document's own style, so ${rt.manager} keeps working on them.`;
   return (
     <div className="kd-cite-banner is-roundtrip" role="status" title={detail}>
-      <Icon name="quote" size={14} />
+      <Icon name="cite" size={14} />
       <span className="kd-cite-banner-text">
         {rt.manager} document — citations stay {rt.manager}-compatible
       </span>
@@ -165,7 +165,7 @@ export function ForeignBanner({ c, state }: { c: CitationController; state: Cita
   const weak = state.roundTrip?.support === "weak" ? state.roundTrip.notice : undefined;
   return (
     <div className="kd-cite-banner" role="status">
-      <Icon name="quote" size={14} />
+      <Icon name="cite" size={14} />
       <span className="kd-cite-banner-text">{weak ?? `This document has ${describeForeign(state.foreign)}. They stay as they are unless you convert them.`}</span>
       <button type="button" className="kd-cite-banner-action" onClick={() => c.editor.openDialog(CONVERT_DIALOG)}>
         Convert to Key…

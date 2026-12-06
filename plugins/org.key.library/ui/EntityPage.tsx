@@ -256,7 +256,7 @@ export default function EntityPage({ invoke, workspaceId, kind, id, viewId }: { 
         <section className="kx-page-section" aria-label="Citations by year">
           {extra === undefined || typeof extra === "string" ? (
             <button className="kx-page-action" onClick={askOpenAlex}>
-              <Icon name="sparkle" size={12} /> {extra === "loading" ? "Asking OpenAlex…" : "Citations by year"}
+              <Icon name="citedBy" size={12} /> {extra === "loading" ? "Asking OpenAlex…" : "Citations by year"}
             </button>
           ) : (
             <>
@@ -396,7 +396,7 @@ function TopicDetails({ page }: { page: TopicPageData }) {
         <Row label="Within">
           {topic.path.map((t, i) => (
             <span key={t.id}>
-              {i > 0 && "› "}
+              {i > 0 && <><Icon name="chevronRight" size={10} aria-hidden />{" "}</>}
               <EntityLink entity={{ kind: "topic", id: t.id, name: t.name }}>{t.name}</EntityLink>
             </span>
           ))}

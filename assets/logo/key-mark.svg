@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-labelledby="t">
+  <title id="t">Key</title>
+  <!-- Caret K: a text caret as the K's stem, one chevron as its arms. The chevron takes the
+       surrounding text colour; the caret is teal (lighter on dark backgrounds). -->
+  <style>.caret{fill:#177878}@media (prefers-color-scheme:dark){.caret{fill:#5cc4c0}}</style>
+  <rect class="caret" x="30" y="22" width="11" height="76" rx="5.5"/>
+  <path d="M84 28 52 60 84 92" fill="none" stroke="currentColor" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

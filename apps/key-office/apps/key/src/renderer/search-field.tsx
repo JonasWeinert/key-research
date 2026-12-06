@@ -9,6 +9,7 @@ import type { Invoke } from "./library-api";
 import { useDismiss } from "@key-reader/ui/dismiss";
 import type { DetectedKind, Detection } from "../../../../../../plugins/org.key.library/ui/smart-query";
 import "./search-filters.css";
+import { Waiting } from "./motion";
 
 export interface SearchFilter {
   /** creator | container | title | notes | fulltext | tag | collection | year | property */
@@ -80,65 +81,65 @@ export function provideSearchField(source: SearchFieldSource) {
 }
 
 export const FIELD: Record<string, { label: string; icon: IconName }> = {
-  creator: { label: "Author", icon: "user" },
-  container: { label: "Journal", icon: "book" },
-  title: { label: "Title", icon: "doc" },
+  creator: { label: "Author", icon: "person" },
+  container: { label: "Journal", icon: "journal" },
+  title: { label: "Title", icon: "text" },
   notes: { label: "Notes", icon: "note" },
-  fulltext: { label: "Full text", icon: "search" },
+  fulltext: { label: "Full text", icon: "fullText" },
   tag: { label: "Tag", icon: "tag" },
-  collection: { label: "Collection", icon: "folder" },
-  year: { label: "Year", icon: "clock" },
+  collection: { label: "Collection", icon: "collection" },
+  year: { label: "Year", icon: "calendar" },
   property: { label: "Property", icon: "list" },
-  itemType: { label: "Item type", icon: "doc" },
-  kind: { label: "Kind", icon: "doc" },
-  abstract: { label: "Abstract", icon: "doc" },
-  person: { label: "Author", icon: "user" },
-  venue: { label: "Journal", icon: "book" },
-  publisher: { label: "Publisher", icon: "book" },
-  institution: { label: "Institution", icon: "home" },
-  topic: { label: "Topic", icon: "tag" },
+  itemType: { label: "Item type", icon: "itemType" },
+  kind: { label: "Kind", icon: "itemType" },
+  abstract: { label: "Abstract", icon: "abstract" },
+  person: { label: "Author", icon: "person" },
+  venue: { label: "Journal", icon: "journal" },
+  publisher: { label: "Publisher", icon: "publisher" },
+  institution: { label: "Institution", icon: "institution" },
+  topic: { label: "Topic", icon: "topic" },
   keyword: { label: "Keyword", icon: "tag" },
-  funder: { label: "Funder", icon: "star" },
-  citations: { label: "Citations", icon: "quote" },
-  retracted: { label: "Retracted", icon: "info" },
-  oaStatus: { label: "Open access", icon: "globe" },
-  workType: { label: "Work type", icon: "doc" },
-  language: { label: "Language", icon: "globe" },
+  funder: { label: "Funder", icon: "institution" },
+  citations: { label: "Citations", icon: "citedBy" },
+  retracted: { label: "Retracted", icon: "retracted" },
+  oaStatus: { label: "Open access", icon: "openAccess" },
+  workType: { label: "Work type", icon: "itemType" },
+  language: { label: "Language", icon: "language" },
   // "Only in" one note, canvas, page or source (the search tab's sidebar picks).
   item: { label: "Only in", icon: "pin" },
   // Identifiers, read from a pasted DOI, link or number (smart-query.ts).
-  doi: { label: "DOI", icon: "link" },
-  arxiv: { label: "arXiv", icon: "link" },
-  pmid: { label: "PubMed", icon: "link" },
-  pmcid: { label: "PMC", icon: "link" },
-  isbn: { label: "ISBN", icon: "book" },
-  url: { label: "Link", icon: "globe" },
+  doi: { label: "DOI", icon: "doi" },
+  arxiv: { label: "arXiv", icon: "doi" },
+  pmid: { label: "PubMed", icon: "doi" },
+  pmcid: { label: "PMC", icon: "doi" },
+  isbn: { label: "ISBN", icon: "isbn" },
+  url: { label: "Link", icon: "link" },
   // Typed-out filters (field_query.rs).
   any: { label: "Any of", icon: "filter" },
-  volume: { label: "Volume", icon: "book" },
-  issue: { label: "Issue", icon: "book" },
+  volume: { label: "Volume", icon: "issue" },
+  issue: { label: "Issue", icon: "issue" },
   pages: { label: "Pages", icon: "doc" },
   pageCount: { label: "Pages", icon: "doc" },
-  added: { label: "Added", icon: "clock" },
-  modified: { label: "Modified", icon: "clock" },
+  added: { label: "Added", icon: "calendar" },
+  modified: { label: "Modified", icon: "calendar" },
   read: { label: "Last read", icon: "readHalf" },
   status: { label: "Reading", icon: "readHalf" },
-  citationKey: { label: "Citation key", icon: "quote" },
+  citationKey: { label: "Citation key", icon: "citeKey" },
   starred: { label: "Starred", icon: "star" },
   hasPdf: { label: "PDF", icon: "filePdf" },
-  hasFile: { label: "File", icon: "doc" },
-  hasFullText: { label: "Full text", icon: "readingMode" },
+  hasFile: { label: "File", icon: "file" },
+  hasFullText: { label: "Full text", icon: "fullText" },
   hasWebPage: { label: "Saved web page", icon: "fileHtml" },
   zotero: { label: "Zotero", icon: "zotero" },
-  duplicate: { label: "Duplicate", icon: "copy" },
-  openAccess: { label: "Open access", icon: "globe" },
+  duplicate: { label: "Duplicate", icon: "duplicate" },
+  openAccess: { label: "Open access", icon: "openAccess" },
   notesCount: { label: "Notes", icon: "note" },
   highlightsCount: { label: "Highlights", icon: "highlight" },
   commentsCount: { label: "Comments", icon: "comment" },
-  cites: { label: "Cites", icon: "relations" },
-  citedBy: { label: "Cited by", icon: "relations" },
-  related: { label: "Related to", icon: "relations" },
-  publisherName: { label: "Publisher", icon: "book" },
+  cites: { label: "Cites", icon: "cites" },
+  citedBy: { label: "Cited by", icon: "citedBy" },
+  related: { label: "Related to", icon: "related" },
+  publisherName: { label: "Publisher", icon: "publisher" },
 };
 
 export const filterKey = (f: Pick<SearchFilter, "field" | "op" | "value" | "key" | "negate" | "any">): string =>
@@ -355,7 +356,7 @@ export default function SearchField({
           onKeyDown={onKeyDown}
         />
       </div>
-      {busy ? <span className="kx-search-spinner" aria-label="Searching" /> : !text && !filters.length && !inline && <kbd aria-hidden="true">⌘F</kbd>}
+      {busy ? <Waiting kind="search" size={12} className="kx-search-spinner" aria-label="Searching" /> : !text && !filters.length && !inline && <kbd aria-hidden="true">⌘F</kbd>}
       {source?.renderBuilder({
         invoke,
         workspaceId,

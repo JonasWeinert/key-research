@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-labelledby="t">
+  <title id="t">Key app icon, Pearl (light)</title>
+  <!-- macOS icon grid: an 824 tile centred on a 1024 canvas, 100 clear on every side.
+       The inner group is the approved 120-unit drawing (tile x6 y6 108x108 rx25), scaled 824/108. -->
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e2e2e8"/></linearGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="1.3" stdDeviation="1.3" flood-color="#000" flood-opacity="0.3"/></filter>
+  </defs>
+  <g transform="translate(54.2222 54.2222) scale(7.62963)">
+    <rect x="6" y="6" width="108" height="108" rx="25" fill="url(#tile)" filter="url(#shadow)"/>
+    <rect x="6.5" y="6.5" width="107" height="107" rx="24.5" fill="none" stroke="#ffffff" stroke-opacity="0.9" opacity="0.6"/>
+    <g transform="translate(60 60) scale(0.7) translate(-60 -60)">
+      <rect x="30" y="22" width="11" height="76" rx="5.5" fill="#177878"/>
+      <path d="M84 28 52 60 84 92" fill="none" stroke="#1d1d1f" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+  </g>
+</svg>

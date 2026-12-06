@@ -255,7 +255,7 @@ export default function CollectionTree({
           </button>
           {renaming === c.id ? (
             <>
-              <Icon name="folder" />
+              <Icon name="collection" />
               <NameInput
                 initial={c.name}
                 label={`Rename ${c.name}`}
@@ -282,7 +282,7 @@ export default function CollectionTree({
               }}
               title={`${c.name} · double-click to rename, drag to move`}
             >
-              <Icon name="folder" />
+              <Icon name="collection" />
               <span>{c.name}</span>
               {zotero && isZoteroCollection(c) && <ZoteroMark status={zotero} what="Collection" size={10} />}
               <small>{c.sourceCount || ""}</small>
@@ -422,7 +422,7 @@ export default function CollectionTree({
             [
               ["Open library", "books", () => choose(undefined)],
               ["New collection", "plus", () => startCreate()],
-              [sectionOpen ? "Hide collections" : "Show collections", "layers", () => setSectionOpen(!sectionOpen)],
+              [sectionOpen ? "Hide collections" : "Show collections", sectionOpen ? "eyeOff" : "eye", () => setSectionOpen(!sectionOpen)],
             ].map(([text, icon, action]) => (
               <button
                 key={text as string}
@@ -456,11 +456,11 @@ export default function CollectionTree({
               </button>
             );
             return [
-              item("Open", "folder", () => choose(menuCollection.id)),
+              item("Open", "collection", () => choose(menuCollection.id)),
               item("New sub-collection", "plus", () => startCreate(menuCollection.id)),
-              item("Rename", "doc", () => setRenaming(menuCollection.id)),
+              item("Rename", "pen", () => setRenaming(menuCollection.id)),
               menuCollection.parentId && item("Move to top level", "arrowRight", () => place(menuCollection.id, null, "inside")),
-              workspaceId && isPluginEnabled("org.key.citations") && item("Copy bibliography", "quote", () => void copyCollectionBibliography(invoke, workspaceId, menuCollection.id, menuCollection.name)),
+              workspaceId && isPluginEnabled("org.key.citations") && item("Copy bibliography", "bibliography", () => void copyCollectionBibliography(invoke, workspaceId, menuCollection.id, menuCollection.name)),
               // Its references, highlights and bibliography, in Key's one Share (renderer/share).
               workspaceId && item("Share…", "share", () => openShare({ target: { kind: "collection", title: menuCollection.name, workspaceId, collectionId: menuCollection.id }, at: lastPointer() })),
               workspaceId && feeds && item("Alert me to new citations", "bell", () => void feeds.follow(workspaceId, "citing", `Citing “${menuCollection.name}”`, { collectionId: menuCollection.id }).catch((e) => toast(String(e).replace(/^Error: /, "")))),
@@ -502,7 +502,7 @@ function NewRow({ depth, onDone }: { depth: number; onDone: (name: string) => vo
   return (
     <div className="kx-tree-row" style={{ paddingLeft: indent(depth) }}>
       <span className="kx-tree-disclosure" />
-      <Icon name="folder" />
+      <Icon name="collection" />
       <NameInput label="New collection name" onDone={onDone} />
     </div>
   );

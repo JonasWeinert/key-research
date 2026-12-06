@@ -20,7 +20,7 @@ const state: LauncherState = {
     query.get("state") === "welcome"
       ? []
       : [
-          { id: "w1", name: "Thesis", root: "/Users/specimen/Key/Thesis", icon: "T", color: "#3e7d2c", missing: false, open: true, lastOpened: now, sources: 1284, notes: 212 },
+          { id: "w1", name: "Thesis", root: "/Users/specimen/Key/Thesis", icon: "T", color: "#177878", missing: false, open: true, lastOpened: now, sources: 1284, notes: 212 },
           { id: "w2", name: "Sleep and memory review", root: "/Users/specimen/Key/Sleep and memory review", color: "#5b6bd6", missing: false, open: false, lastOpened: now - 2 * day, sources: 356, notes: 41 },
           { id: "w3", name: "Teaching", root: "/Users/specimen/Documents/Teaching", icon: "📚", color: "#c2410c", missing: false, open: false, lastOpened: now - 21 * day, sources: 88, notes: 1 },
           { id: "w4", name: "Old grant", root: "/Volumes/Archive/Grant 2024", missing: true, open: false, lastOpened: now - 400 * day },

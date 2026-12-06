@@ -14,6 +14,7 @@ import { allowedBy, describe, groupLabel, pagesOf, purpose, PURPOSE_LABEL, query
 import { duration, type ReasoningItem, type ToolItem } from "./model";
 import { Markdown } from "./markdown";
 import { CopyButton } from "./markdown";
+import { Waiting } from "../../../apps/key-office/apps/key/src/renderer/motion";
 
 export const CLASS_ICON: Record<ToolClass, AgentIconName> = {
   read: "doc", search: "search", edit: "pen", run: "terminal", web: "globe", key: "key", plan: "checklist", tool: "puzzle",
@@ -55,7 +56,7 @@ function Arguments({ input }: { input: Record<string, unknown> }) {
 }
 
 function Status({ item }: { item: ToolItem }) {
-  if (item.status === "running") return <span className="kx-agent-spinner" role="img" aria-label="Running" />;
+  if (item.status === "running") return <Waiting size={12} className="kx-agent-spinner" role="img" aria-label="Running" />;
   if (item.status === "failed") return <span className="kx-agent-tool-flag is-failed">Failed</span>;
   if (item.status === "declined") return <span className="kx-agent-tool-flag">Declined</span>;
   if (item.decision === "auto") return <span className="kx-agent-tool-flag" title="Allowed by a rule for this thread">Auto-allowed</span>;
@@ -169,7 +170,7 @@ export const TraceStep = memo(function TraceStep({ item }: { item: ToolItem }) {
           {query && item.call?.count !== null && item.call?.count !== undefined && !label.text.includes("—") && <span className="kx-agent-step-meta">{item.call.count} hits</span>}
           {allowed && <span className="kx-agent-step-via">{allowed}</span>}
         </span>
-        {item.status === "running" ? <span className="kx-agent-spinner" role="img" aria-label="Running" /> : time && <span className="kx-agent-tool-time">{time}</span>}
+        {item.status === "running" ? <Waiting size={12} className="kx-agent-spinner" role="img" aria-label="Running" /> : time && <span className="kx-agent-tool-time">{time}</span>}
         <button type="button" className="kx-agent-link kx-agent-step-details" aria-expanded={open} onClick={() => setOpen(!open)}>Details</button>
       </div>
       {reason && <p className="kx-agent-step-reason">{reason}</p>}
@@ -240,7 +241,7 @@ export function LiveStrip({ items, since, onStop }: { items: ToolItem[]; since: 
   const last = items.findLast((i) => i.status !== "running");
   return (
     <div className="kx-agent-live" role="status" aria-live="polite">
-      <span className="kx-agent-dots" aria-hidden="true"><i /><i /><i /></span>
+      <Waiting kind="agent" className="kx-agent-dots" />
       <span className="kx-agent-live-now">{current ? describe(current).text : last ? "Thinking about the next step" : "Starting"}</span>
       {done > 0 && <span className="kx-agent-live-done" title={last ? `Last: ${describe(last).text}` : undefined}>{done} done</span>}
       {since && now - since > 1500 && <span className="kx-agent-working-time">{duration(now - since)}</span>}

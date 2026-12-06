@@ -15,7 +15,7 @@ import { hintText } from "../../../apps/key-office/apps/key/src/renderer/help-co
 
 export type ReadingStatus = "unread" | "reading" | "read";
 export const STATUS_LABEL: Record<ReadingStatus, string> = { unread: "Unread", reading: "In progress", read: "Read" };
-export const STATUS_ICON: Record<ReadingStatus, IconName> = { unread: "circle", reading: "readHalf", read: "check" };
+export const STATUS_ICON: Record<ReadingStatus, IconName> = { unread: "unread", reading: "readHalf", read: "check" };
 export const statusOf = (source: Pick<Source, "readState">): ReadingStatus =>
   source.readState === "reading" || source.readState === "read" ? source.readState : "unread";
 

@@ -136,7 +136,7 @@ function ReaderReferences({ workspaceId, documentHash, onCount }: { workspaceId:
         </>
       }
       references={references?.length || done ? references : undefined}
-      empty={<EmptyState help="empty.references" icon="book" compact />}
+      empty={<EmptyState help="empty.references" icon="references" compact />}
       onSelect={(reference) =>
         void shellUi.readerFocus({ workspaceId, documentHash, page: reference.page, top: reference.yFraction })
       }

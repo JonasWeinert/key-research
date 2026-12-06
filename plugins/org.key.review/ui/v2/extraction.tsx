@@ -43,7 +43,7 @@ export function ExtractionPanel(cx: ReviewContext) {
   if (!forms.length)
     return (
       <div className="kx-review-scroll">
-        <Empty icon="columns" title="No extraction form yet" action={<Btn primary onClick={() => setCreating(true)}>New form…</Btn>}>
+        <Empty icon="extraction" title="No extraction form yet" action={<Btn primary onClick={() => setCreating(true)}>New form…</Btn>}>
           A form is a database: each field a column, each included study a row. Effect data for the analysis comes from its columns.
         </Empty>
         {creating && <NewFormSheet cx={cx} onClose={() => setCreating(false)} onCreated={setChosen} />}
@@ -71,7 +71,7 @@ export function ExtractionPanel(cx: ReviewContext) {
         <Btn icon="external" onClick={() => void openDatabase(cx.workspaceId, current, record.title, cx.viewId).catch(cx.fail)}>
           <span className="kx-review-hide-narrow">Open beside</span>
         </Btn>
-        <Btn primary icon="download" onClick={include} title="Add a row for every included study that has none">
+        <Btn primary icon="plus" onClick={include} title="Add a row for every included study that has none">
           Add included studies
         </Btn>
       </div>

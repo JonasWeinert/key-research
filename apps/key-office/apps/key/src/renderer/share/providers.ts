@@ -45,8 +45,8 @@ function copyActions(t: ShareTarget): ShareAction[] {
     { id: "link", label: items.length > 1 ? `Copy ${items.length} links` : "Copy link", icon: "link", ...shortcut("copy-link"), detail: "Opens it in Key", run: () => copyItemLink(items) },
     ...(cited.length && invoke && workspaceId && citationsCopy()
       ? [
-          { id: "reference", label: cited.length > 1 ? "Copy references" : "Copy reference", icon: "quote" as const, ...shortcut("copy-citation"), detail: "In your citation style", run: () => copyCitation(invoke, workspaceId, cited.map((i) => i.item)) },
-          { id: "in-text", label: "Copy in-text citation", icon: "quote" as const, ...shortcut("copy-in-text"), run: () => copyInTextCitation(invoke, workspaceId, cited.map((i) => i.item)) },
+          { id: "reference", label: cited.length > 1 ? "Copy references" : "Copy reference", icon: "cite" as const, ...shortcut("copy-citation"), detail: "In your citation style", run: () => copyCitation(invoke, workspaceId, cited.map((i) => i.item)) },
+          { id: "in-text", label: "Copy in-text citation", icon: "cite" as const, ...shortcut("copy-in-text"), run: () => copyInTextCitation(invoke, workspaceId, cited.map((i) => i.item)) },
         ]
       : []),
     ...(ids.length && invoke && workspaceId && citationsCopy()
@@ -74,7 +74,7 @@ function sourceExports(t: ShareTarget): ShareAction[] {
   // References are org.key.citations' export sheet (gone while it is off).
   const sheets = citationsExport();
   return [
-    ...(sheets ? [{ id: "references", label: "References…", icon: "quote" as const, detail: "BibTeX, RIS, CSL-JSON, EndNote, CSV", run: () => void sheets.open(request) }] : []),
+    ...(sheets ? [{ id: "references", label: "References…", icon: "references" as const, detail: "BibTeX, RIS, CSL-JSON, EndNote, CSV", run: () => void sheets.open(request) }] : []),
     { id: "highlights", label: "Highlights…", icon: "fileMarkdown", detail: "Markdown, for Obsidian and others", run: () => void openHighlightExport({ ...request, title: ids.length === 1 ? t.title : t.collectionId ? `“${t.title}”` : undefined }) },
   ];
 }
@@ -84,10 +84,10 @@ function fileActions(t: ShareTarget, kindLabel: string): ShareContribution {
   if (!t.path) return {};
   const path = t.path;
   return {
-    send: [{ id: "file", label: `${kindLabel} file`, icon: kindLabel === "PDF" ? "filePdf" : "doc", detail: "Mail, Messages, AirDrop…", run: ({ at }) => shareSheet(at, { paths: [path] }).then(() => undefined) }],
+    send: [{ id: "file", label: `${kindLabel} file`, icon: kindLabel === "PDF" ? "filePdf" : "file", detail: "Mail, Messages, AirDrop…", run: ({ at }) => shareSheet(at, { paths: [path] }).then(() => undefined) }],
     more: [
       ...(/\.pdf$/i.test(path) ? [{ id: "print", label: "Print…", icon: "print" as const, run: reported("print", () => shellUi.sharePrint(path, t.title)) }] : []),
-      { id: "reveal", label: "Show in Finder", icon: "folder", run: () => shellUi.revealPath(path) },
+      { id: "reveal", label: "Show in Finder", icon: "reveal", run: () => shellUi.revealPath(path) },
     ],
   };
 }
@@ -129,7 +129,7 @@ function itemsProvider(t: ShareTarget): ShareContribution {
           {
             id: "files",
             label: ids.length > 1 ? `Their files (${ids.length})` : "Its file",
-            icon: "doc",
+            icon: "file",
             detail: "The sources' PDFs and other files",
             run: reported("share the files", async ({ at }) => {
               const { invoke } = invoker();
@@ -192,7 +192,7 @@ function documentProvider(t: ShareTarget): ShareContribution {
       ...exports.map((f) => ({
         id: `format:${f.id}`,
         label: `${f.label}…`,
-        icon: (f.id === "pdf" || f.id.startsWith("pdf-") ? "filePdf" : f.id === "md" ? "fileMarkdown" : "doc") as ShareAction["icon"],
+        icon: (f.id === "pdf" || f.id.startsWith("pdf-") ? "filePdf" : f.id === "md" ? "fileMarkdown" : f.id === "html" ? "fileHtml" : "doc") as ShareAction["icon"],
         secondary: !primary.has(f.id),
         run: () => shellUi.exportDocument(viewId, f.id).then(() => undefined),
       })),
@@ -201,7 +201,7 @@ function documentProvider(t: ShareTarget): ShareContribution {
         a.options.map((o) => ({
           id: `action:${a.name}:${o.value}`,
           label: `${o.title}…`,
-          icon: "quote" as const,
+          icon: "cite" as const,
           detail: "A Word copy; this document stays as it is",
           run: reported("export the document", () => shellUi.shareOfficeExport({ viewId, action: a.name, option: o.value, label: o.title })),
         })),
@@ -212,7 +212,7 @@ function documentProvider(t: ShareTarget): ShareContribution {
       ...(t.prints?.length
         ? t.prints.map((p, i) => ({ id: `print:${p.id}`, label: i === 0 ? "Print…" : `Print ${p.label.replace(/…$/, "")}…`, icon: "print" as const, secondary: i > 0, run: () => shellUi.printDocument({ viewId, ...JSON.parse(p.id) }).then(() => undefined) }))
         : [{ id: "print", label: "Print…", icon: "print" as const, run: () => shellUi.printDocument({ viewId }).then(() => undefined) }]),
-      ...(t.path ? [{ id: "reveal", label: "Show in Finder", icon: "folder" as const, run: () => shellUi.revealPath(t.path!) }] : []),
+      ...(t.path ? [{ id: "reveal", label: "Show in Finder", icon: "reveal" as const, run: () => shellUi.revealPath(t.path!) }] : []),
     ],
   };
 }
@@ -247,7 +247,7 @@ function collectionProvider(t: ShareTarget): ShareContribution {
   const id = t.collectionId;
   return {
     export: sourceExports(t),
-    copy: id && invoke && workspaceId && citationsCopy() ? [{ id: "bibliography", label: "Copy bibliography", icon: "quote", detail: "In your citation style", run: () => copyCollectionBibliography(invoke, workspaceId, id, t.title) }] : [],
+    copy: id && invoke && workspaceId && citationsCopy() ? [{ id: "bibliography", label: "Copy bibliography", icon: "bibliography", detail: "In your citation style", run: () => copyCollectionBibliography(invoke, workspaceId, id, t.title) }] : [],
   };
 }
 
@@ -255,7 +255,7 @@ function collectionProvider(t: ShareTarget): ShareContribution {
 function libraryProvider(t: ShareTarget): ShareContribution {
   const workspaceId = t.workspaceId ?? invoker().workspaceId;
   const sheets = citationsExport();
-  return { export: sheets ? [{ id: "references", label: "References…", icon: "quote", detail: "The whole library: BibTeX, RIS, CSL-JSON…", run: () => void sheets.open({ workspaceId }) }] : [] };
+  return { export: sheets ? [{ id: "references", label: "References…", icon: "references", detail: "The whole library: BibTeX, RIS, CSL-JSON…", run: () => void sheets.open({ workspaceId }) }] : [] };
 }
 
 /** Canvases, people, venues, topics, tags: a link. */

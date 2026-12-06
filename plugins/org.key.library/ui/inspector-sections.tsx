@@ -125,7 +125,7 @@ function LinksTo({ invoke, workspaceId, item }: { invoke: Invoke; workspaceId: s
             draggable
             onDragStart={(e) => setItemDrag(e.dataTransfer, [to])}
             onClick={(e) => openItemAt(to, e.altKey ? "split" : "tab", to.title)}
-            leading={<Icon name={link.to.kind === "note" ? "note" : link.to.kind === "canvas" ? "canvas" : link.to.anchor?.startsWith("highlight:") ? "quote" : "doc"} size={13} />}
+            leading={<Icon name={link.to.kind === "note" ? "note" : link.to.kind === "canvas" ? "canvas" : link.to.anchor?.startsWith("highlight:") ? "highlight" : "doc"} size={13} />}
           >
             {link.to.title || "Untitled"}
             {link.to.anchorLabel && <small> · {link.to.anchorLabel}</small>}

@@ -347,6 +347,7 @@
    which feeds found the works. */
 .kx-selection-button[data-primary] {
   background: var(--kx-accent);
+  --kx-glyph-caret: currentColor;
   box-shadow: none;
   color: var(--kx-accent-ink);
   font-weight: 500;

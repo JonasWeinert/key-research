@@ -18,6 +18,7 @@ import { databaseCommands, type DatabaseRef, type ResolvedDatabaseRef } from "..
 import type { Invoke } from "../../../../apps/key-office/apps/key/src/renderer/library-api";
 import { kindLabel, LINK_KIND_LABEL, LINK_KIND_ONE, LINK_KINDS, refKey, sameRef, useLinkSearch, type LinkResult } from "./link-search";
 import "./link-picker.css";
+import { Waiting } from "../../../../apps/key-office/apps/key/src/renderer/motion";
 
 export interface LinkPickerProps {
   invoke: Invoke;
@@ -208,7 +209,7 @@ export function LinkPicker(props: LinkPickerProps) {
           <input ref={input} data-autofocus value={query} disabled={busy} aria-label={label} placeholder={props.placeholder ?? (targetDatabase ? "Find a row" : "Find anything in Key")}
             role="combobox" aria-expanded aria-controls="key-link-picker-results" aria-activedescendant={activeOption ? `key-link-option-${active}` : undefined}
             onChange={event => setQuery(event.target.value)} />
-          {loading && <span className="key-link-picker-spinner" aria-hidden />}
+          {loading && <Waiting kind="search" size={12} className="key-link-picker-spinner" />}
         </span>
       </div>
       {/* Kinds that do not fit the picker's width go into a "N more" pop-up (the row used to

@@ -45,7 +45,7 @@ export function DatabasesPill({ onClick, pressed = false }: { onClick: (e: Mouse
         onMouseDown={(e) => e.preventDefault()}
         onClick={onClick}
       >
-        <Icon name="database" size={12} />
+        <Icon name="databaseSearch" size={12} />
         Databases
       </button>
     </div>
@@ -57,7 +57,7 @@ export function DatabasesPill({ onClick, pressed = false }: { onClick: (e: Mouse
 export function PickerDatabasesButton({ workspaceId, text, onOpen }: { workspaceId: string; text: string; onOpen: () => void }) {
   return (
     <button type="button" className="kx-picker-databases" title="Search PubMed, Scopus, OpenAlex and other databases with these words, in the Database search tab" onMouseDown={(e) => e.preventDefault()} onClick={() => (onOpen(), openDatabaseSearch(workspaceId, text.trim()))}>
-      <Icon name="database" size={12} />
+      <Icon name="databaseSearch" size={12} />
       Search literature databases
     </button>
   );

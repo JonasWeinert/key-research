@@ -621,8 +621,8 @@ export const KIND_ICON: Record<string, IconName> = {
   video: "video",
   audio: "audio",
   image: "image",
-  file: "doc",
-  reference: "quote",
+  file: "file",
+  reference: "reference",
   note: "note",
 };
 export const KIND_LABEL: Record<string, string> = {

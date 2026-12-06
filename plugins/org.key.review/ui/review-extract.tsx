@@ -72,7 +72,7 @@ export function Extraction(props: StageProps) {
     return () => window.removeEventListener("keydown", onKey);
   }, [active, move]);
   const exportFile = (kind: string) => api.exportFile(kind, viewer).then((f) => downloadText(f.filename, f.content, f.mime)).catch((e) => notify(errorText(e), "error"));
-  if (!summary.included) return <EmptyState help="empty.review.extraction" icon="table" action={{ label: "Go to full-text screening", onClick: () => props.go("ft") }} learnMore="review.extraction" />;
+  if (!summary.included) return <EmptyState help="empty.review.extraction" icon="extraction" action={{ label: "Go to full-text screening", onClick: () => props.go("ft") }} learnMore="review.extraction" />;
   const study = list.find((s) => s.id === current);
   const at = list.findIndex((s) => s.id === current);
   return (
@@ -104,7 +104,7 @@ export function Extraction(props: StageProps) {
         <ExtractionTools {...props} studyId={current} onPick={setCurrent} />
         <MenuButton
           label="Export extraction"
-          icon="download"
+          icon="export"
           items={[
             { label: "Extraction table (CSV, one row per study, with sources)", run: () => void exportFile("extraction") },
             { label: "Long format (CSV, one row per value)", run: () => void exportFile("extraction-long") },
@@ -231,7 +231,7 @@ function StudyWorkspace(props: StageProps & { study: StudyRow; onSaved: () => vo
       const targets = await targetsFor(p.text, focus);
       const v = latest.current.v;
       const many = (v?.forms.length ?? 0) > 1;
-      const icon = (t: SelectionTarget) => (t.kind === "table" ? (t.newRow ? "plus" : "table") : t.kind === "number" ? "hash" : t.kind === "choice" || t.kind === "multi" ? "list" : t.kind === "date" ? "clock" : t.kind === "yesno" ? "check" : "text");
+      const icon = (t: SelectionTarget) => (t.kind === "table" ? (t.newRow ? "plus" : "table") : t.kind === "number" ? "hash" : t.kind === "choice" || t.kind === "multi" ? "list" : t.kind === "date" ? "calendar" : t.kind === "yesno" ? "check" : "text");
       return targets.slice(0, 60).map((t) => {
         const value = t.kind === "table" && t.fills.length > 1 ? `${t.fills.length} cells` : (t.fills[0]?.display ?? "");
         // A field that has a value shows what changes: old → new (Enter replaces, Esc keeps).
@@ -378,7 +378,7 @@ function StudyWorkspace(props: StageProps & { study: StudyRow; onSaved: () => vo
         <div className="kx-rv-extract-tools">
           <MenuButton
             label="Suggest values with AI"
-            icon="sparkle"
+            icon="wand"
             title="Ask the AI model chosen in Key Settings for values from the abstract and full text, each with its quote and page. Suggestions are not values until you use them."
             items={v.forms.map((f) => ({
               label: f.name,
@@ -703,7 +703,7 @@ function FieldInput({ form, field, slot, onSave, onFocus, onShow, onPick, focuse
         )}
         {slot?.suggestion && !slot.final && JSON.stringify(slot.suggestion.value) !== JSON.stringify(mine?.value) && (
           <div className="kx-rv-xsuggestion">
-            <Icon name="sparkle" size={11} />
+            <Icon name="wand" size={11} />
             <span>
               <strong>AI suggests</strong> {display(slot.suggestion.value)}
               {slot.suggestion.quote ? <small>“{slot.suggestion.quote.slice(0, 160)}”{slot.suggestion.page ? ` p. ${slot.suggestion.page}` : ""}</small> : <small>No quote found in the text: check it</small>}

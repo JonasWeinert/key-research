@@ -7,6 +7,7 @@ import "./models.css";
 import { bridge } from "./library-api";
 import { Group, Row } from "./Settings";
 import { shellUi } from "./actions-shell";
+import { ProgressBar } from "./motion";
 
 /** The kernel's model store actions (key-actions `models.*`), in a workspace's host: any host
  *  answers for the whole Mac. */
@@ -52,9 +53,7 @@ function ModelState({ model, busy, onDownload, onRemove }: { model: ModelInfo; b
   if (model.state === "downloading")
     return (
       <span className="kx-models-progress" role="progressbar" aria-label={`${model.name} download`} aria-valuenow={percent(model)} aria-valuemin={0} aria-valuemax={100}>
-        <span className="kx-meter" aria-hidden="true">
-          <span style={{ width: `${percent(model)}%` }} />
-        </span>
+        <ProgressBar slim value={percent(model) / 100} />
         <b>Downloading {percent(model)}%</b>
       </span>
     );

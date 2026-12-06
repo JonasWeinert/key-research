@@ -67,7 +67,7 @@ export function CiteTray({ cite, options, input, open, onOpen, onCancel, hints }
     <div className="kx-cf-tray">
       <div className="kx-cf-tray-head">
         <span className="kx-cf-mode">
-          <Icon name="quote" size={13} />
+          <Icon name="cite" size={13} />
           {editing ? "Edit citation" : "Insert citation"}
           {options.styleClass === "note" && <span className="kx-cf-mode-note">Footnote</span>}
         </span>

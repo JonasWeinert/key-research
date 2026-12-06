@@ -209,7 +209,7 @@ export default function Launcher() {
             </header>
             {!!state?.pendingFiles.length && (
               <div className="kx-launcher-banner" role="status">
-                <Icon name="doc" size={14} />
+                <Icon name="file" size={14} />
                 <span>
                   Choose a workspace for {state.pendingFiles.length === 1 ? `“${state.pendingFiles[0]}”` : `${state.pendingFiles.length} files`}
                 </span>
@@ -282,7 +282,7 @@ export function WorkspaceIcon({ workspace, size = 36 }: { workspace: Pick<Launch
   const color = workspace.color || "var(--kx-text-2)";
   return (
     <span className="kx-launcher-icon" style={{ width: size, height: size, color, background: `color-mix(in srgb, ${color} 14%, transparent)`, fontSize: Math.round(size * 0.5) }}>
-      {workspace.icon || <Icon name="books" size={Math.round(size * 0.45)} />}
+      {workspace.icon || <Icon name="workspace" size={Math.round(size * 0.45)} />}
     </span>
   );
 }

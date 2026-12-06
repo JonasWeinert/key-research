@@ -121,9 +121,6 @@ button.kx-status-item:active {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.kx-status-item .kx-ring circle {
-  stroke-width: 2;
-}
 .kx-status-item svg.kx-ring {
   opacity: 1;
 }

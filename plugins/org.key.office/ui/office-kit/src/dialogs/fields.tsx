@@ -2,6 +2,7 @@
 // (the selection differs; the field shows empty and OK leaves it alone).
 import type { ReactNode } from "react";
 import { useEffect, useId, useRef, useState } from "react";
+import { InlineIcon as Icon } from "../icons";
 import { clamp, formatLength, lengthUnit, parseLength, parseNumber, type Unit } from "./units";
 
 export function TextInput({ value, onChange, placeholder, disabled, id, autoFocus, width, mono, onEnterOwn, label }: { value: string; onChange: (v: string) => void; placeholder?: string; disabled?: boolean; id?: string; autoFocus?: boolean; width?: number | string; mono?: boolean; onEnterOwn?: boolean; label?: string }) {
@@ -75,10 +76,10 @@ function Committing({ shown, parse, onCommit, step, disabled, width, label, suff
       {step && !disabled && (
         <span className="kdx-stepper" aria-hidden="true">
           <button type="button" tabIndex={-1} onMouseDown={(e) => e.preventDefault()} onClick={() => step(1)}>
-            <svg width="8" height="5" viewBox="0 0 8 5"><path d="M1 4l3-3 3 3" fill="none" stroke="currentColor" strokeWidth="1.3" /></svg>
+            <Icon name="chevronUp" size={9} />
           </button>
           <button type="button" tabIndex={-1} onMouseDown={(e) => e.preventDefault()} onClick={() => step(-1)}>
-            <svg width="8" height="5" viewBox="0 0 8 5"><path d="M1 1l3 3 3-3" fill="none" stroke="currentColor" strokeWidth="1.3" /></svg>
+            <Icon name="chevronDown" size={9} />
           </button>
         </span>
       )}

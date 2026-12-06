@@ -67,7 +67,7 @@ function PilotSheet(props: StageProps & { data: Awaited<ReturnType<ReturnType<ty
           <Explain help="review.xpilot" />
           <div className="kx-sb-sheet-tools">
             {data.pilots.length > 0 && (
-              <Btn small icon="download" onClick={() => void exportReport()}>
+              <Btn small icon="export" onClick={() => void exportReport()}>
                 Calibration report
               </Btn>
             )}

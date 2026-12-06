@@ -81,7 +81,7 @@ function Selection({ workspaceId, selection }: PanelProps) {
       <Image src={`item:${item}`} alt="" width={120} />
       <ItemRow itemId={item} />
       <Stack direction="horizontal" gap="small">
-        <Button title="+15 min" icon="clock" disabled={busy} onPress={() => void add(15)} />
+        <Button title="+15 min" icon="timer" disabled={busy} onPress={() => void add(15)} />
         <Button title="+30 min" variant="ghost" disabled={busy} onPress={() => void add(30)} />
       </Stack>
     </Stack>
@@ -108,7 +108,7 @@ function Sessions({ workspaceId }: PanelProps) {
       {sessions.length ? (
         <List>{sessions.slice(0, 50).map((s, i) => <ItemRow key={`${s.at}-${i}`} itemId={s.item} trailing={<Badge text={`${s.minutes} min`} />} />)}</List>
       ) : (
-        <EmptyState title="No sessions yet" message="Log time on a source from its inspector." icon="clock" />
+        <EmptyState title="No sessions yet" message="Log time on a source from its inspector." icon="timer" />
       )}
       <Stack direction="horizontal" gap="small">
         <Button title="Delete reading log…" icon="trash" variant="danger" disabled={!sessions.length} onPress={() => void clear()} />
@@ -138,10 +138,10 @@ function Lookup({ workspaceId, selection }: PanelProps) {
   return (
     <Section title="Crossref">
       <Stack gap="small">
-        <Button title={id ? "Look up the selected source" : "Look up"} icon="globe" onPress={() => void search()} />
+        <Button title={id ? "Look up the selected source" : "Look up"} icon="databaseSearch" onPress={() => void search()} />
         {found === "error" && <Text text="Crossref could not be reached." style="caption" tone="secondary" />}
         {found === "none" && <Text text="Nothing found." style="caption" tone="secondary" />}
-        {found && typeof found === "object" && <ListRow title={found.title} subtitle={found.doi} icon="link" />}
+        {found && typeof found === "object" && <ListRow title={found.title} subtitle={found.doi} icon="doi" />}
       </Stack>
     </Section>
   );

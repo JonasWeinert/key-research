@@ -1008,7 +1008,7 @@ function WebPageReaderBody({
           colors={HIGHLIGHT_COLORS.map((color) => ({ id: color, label: `${color} highlight`, rgb: PAGE_RGB[color], run: () => highlight(color) }))}
           tools={[
             { id: "copy", label: "Copy", icon: "copy", run: () => void copy() },
-            { id: "cite", label: "Cite", title: "Copy as a quote with its source", icon: "quote", run: () => void cite() },
+            { id: "cite", label: "Cite", title: "Copy as a quote with its source", icon: "cite", run: () => void cite() },
             { id: "comment", label: "Add comment", icon: "comment", run: openComment },
           ]}
           onDone={() => {

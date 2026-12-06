@@ -36,6 +36,7 @@
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
-.kx-models-progress .kx-meter {
+.kx-models-progress .kx-progress-bar {
+  flex: none;
   width: 96px;
 }

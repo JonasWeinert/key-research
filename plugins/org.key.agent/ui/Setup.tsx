@@ -5,6 +5,7 @@ import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { CopyButton } from "./markdown";
 import type { ProviderId, ProviderStatus } from "./model";
 import { PROVIDER_BLURB } from "./models";
+import { Waiting } from "../../../apps/key-office/apps/key/src/renderer/motion";
 
 const ACP_KEY = "key.agent.acp.command";
 /** The ACP agent's command line, as the user gave it (Setup's ACP card). */
@@ -106,7 +107,7 @@ export function Setup({ providers, onHelp, onCheck, focus, onClose }: {
         {onClose && <button type="button" className="kx-agent-button" onClick={onClose}>Done</button>}
         <button type="button" className="kx-agent-button is-primary" disabled={checking}
           onClick={() => { setChecking(true); void onCheck().finally(() => setChecking(false)); }}>
-          {checking ? <><span className="kx-agent-spinner is-inline" aria-hidden="true" />Checking…</> : "Check again"}
+          {checking ? <><Waiting size={12} className="kx-agent-spinner is-inline" />Checking…</> : "Check again"}
         </button>
       </div>
     </div>

@@ -78,7 +78,7 @@ export function WorkReferences({ invoke, workspaceId, sourceId, graph, hasWork, 
         <section className="kx-page-section" aria-label="Related works">
           {!askedExtra ? (
             <button className="kx-page-action" onClick={() => setAskedExtra(true)}>
-              <Icon name="sparkle" size={12} /> Related works and citations by year
+              <Icon name="related" size={12} /> Related works and citations by year
             </button>
           ) : !extra ? (
             extraLookup.status === "missing" || extraLookup.status === "unavailable" ? (

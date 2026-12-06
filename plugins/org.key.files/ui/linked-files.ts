@@ -90,7 +90,7 @@ export async function describeLinkedFile(workspaceId: string, item: ItemLink): P
     item,
     title: file.name,
     kindLabel: KIND_LABEL[shows] ?? "File",
-    icon: shows === "markdown" ? "note" : shows === "image" ? "image" : "doc",
+    icon: shows === "markdown" ? "note" : shows === "image" ? "image" : shows === "pdf" ? "filePdf" : shows === "text" || shows === "document" ? "doc" : "file",
     subtitle: [[folder?.name, dir].filter(Boolean).join("/"), formatSize(file.size)].filter(Boolean).join(" · "),
     body,
     file: { path: file.absPath, kind: shows, folder: folder?.name ?? "", missing: file.missing || !!folder?.missing },

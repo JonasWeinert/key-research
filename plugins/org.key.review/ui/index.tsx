@@ -25,7 +25,7 @@ provideSeam<ReviewV2Seam>(OWNER, "org.key.review.v2", { client: reviewV2 });
 registerSendToReview();
 const ReviewTab = lazyComponent(() => import("./v2/ReviewTab").then((m) => m.ReviewTab));
 
-contributeView<ContentSpec>(OWNER, { id: "review", title: "Review", icon: "checklist", opens: ["review"], ui: { kind: "native", component: "review" } }, ({ invoke, workspaceId, viewId, spec, active }) =>
+contributeView<ContentSpec>(OWNER, { id: "review", title: "Review", icon: "review", opens: ["review"], ui: { kind: "native", component: "review" } }, ({ invoke, workspaceId, viewId, spec, active }) =>
   spec.entityId && workspaceId ? (
     <ReviewTab
       invoke={invoke}
@@ -40,20 +40,20 @@ contributeView<ContentSpec>(OWNER, { id: "review", title: "Review", icon: "check
     />
   ) : null,
 );
-contributeSidebarSection(OWNER, { id: "reviews", title: "Reviews", icon: "checklist", order: 300, when: "workspace.open" }, {
+contributeSidebarSection(OWNER, { id: "reviews", title: "Reviews", icon: "review", order: 300, when: "workspace.open" }, {
   render: (cx) => <ReviewsRow invoke={cx.invoke} workspaceId={cx.workspaceId!} currentId={cx.content?.section === "review" ? (cx.content.entityId as string | undefined) : undefined} />,
 });
 // The activity bar's Reviews: the sidebar's list of reviews.
-contributeActivityItem(OWNER, { id: "reviews", title: "Reviews", icon: "checklist", order: 600, when: "workspace.open" }, {
+contributeActivityItem(OWNER, { id: "reviews", title: "Reviews", icon: "review", order: 600, when: "workspace.open" }, {
   current: (cx) => cx.section === "review",
   run: (cx) => cx.revealSidebar("reviews"),
 });
 contributeHost(OWNER, { id: "review-sheets", slot: "app.start", order: 40 }, { render: () => <ReviewSheetsHost /> });
-contributeMenu<PaletteContext>(OWNER, { menu: "palette", action: "review-new", title: "New systematic review…", icon: "checklist", group: PALETTE_LEAD, order: 60, when: "workspace.open" }, {
+contributeMenu<PaletteContext>(OWNER, { menu: "palette", action: "review-new", title: "New systematic review…", icon: "review", group: PALETTE_LEAD, order: 60, when: "workspace.open" }, {
   keywords: "systematic review screening prisma meta-analysis cochrane covidence rayyan",
   run: ({ workspaceId }) => workspaceId && newReview(workspaceId),
 });
-contributeMenu<PaletteContext>(OWNER, { menu: "palette", action: "review-open", title: "Open review file…", icon: "checklist", group: PALETTE_LEAD, order: 70, when: "workspace.open" }, {
+contributeMenu<PaletteContext>(OWNER, { menu: "palette", action: "review-open", title: "Open review file…", icon: "openFile", group: PALETTE_LEAD, order: 70, when: "workspace.open" }, {
   keywords: "systematic review import merge",
   run: ({ workspaceId }) => workspaceId && openReviewFile(workspaceId),
 });

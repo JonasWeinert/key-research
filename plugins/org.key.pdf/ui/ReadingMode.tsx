@@ -19,6 +19,7 @@ import { SelectionMenu, type ReaderMark, type ReaderMarkMenu, type ReaderPassage
 import { markAt, paintTextMarks } from "@key-reader/ui/text-marks";
 import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import "./reading-mode.css";
+import { Waiting } from "../../../apps/key-office/apps/key/src/renderer/motion";
 
 type Rect = number[];
 interface Run {
@@ -1066,7 +1067,7 @@ const ReadingMode = forwardRef<ReadingModeHandle, Props>(function ReadingMode(
 
   const panel = (title: string, body: string, actions: ReactNode, busy = false) => (
     <div className="kx-reading-state" role="status">
-      <Icon name={busy ? "sync" : "readingMode"} size={22} className={busy ? "kx-reading-spin" : undefined} />
+      {busy ? <Waiting kind="reading" size={22} /> : <Icon name="readingMode" size={22} />}
       <h2>{title}</h2>
       <p>{body}</p>
       <div className="kx-reading-state-actions">{actions}</div>
@@ -1323,7 +1324,7 @@ const ReadingMode = forwardRef<ReadingModeHandle, Props>(function ReadingMode(
       </div>
       {usable && (regions?.status === "running" || regions?.status === "held") && (
         <div className="kx-reading-progress" role="status">
-          {regions.status === "held" ? <Icon name="readingMode" size={12} /> : <Icon name="sync" size={12} className="kx-reading-spin" />}
+          {regions.status === "held" ? <Icon name="readingMode" size={12} /> : <Waiting kind="reading" size={12} />}
           {regions.status === "held"
             ? "Figures and tables wait for power (on battery)"
             : `Finding figures and tables… ${regions.analysed ?? 0} of ${regions.pageCount ?? "?"} pages`}
@@ -1352,7 +1353,7 @@ const ReadingMode = forwardRef<ReadingModeHandle, Props>(function ReadingMode(
               setSelection(null);
             },
           },
-          ...(onCite || web ? [{ id: "cite", label: "Cite", title: web ? "Copy as a quote with its source" : "Copy as a quote that links back here", icon: "quote" as const, run: () => void cite() }] : []),
+          ...(onCite || web ? [{ id: "cite", label: "Cite", title: web ? "Copy as a quote with its source" : "Copy as a quote that links back here", icon: "cite" as const, run: () => void cite() }] : []),
           ...(onAddToNote ? [{ id: "to-note", label: "Add to note", title: "Add to this source’s note", icon: "note" as const, run: () => void addToNote() }] : []),
           { id: "original", label: web ? "Show in original view" : "Show in page view", title: web ? "Show this passage on the saved page" : "Show this passage in the page view", icon: (web ? "globe" : "filePdf") as "globe" | "filePdf", run: () => void showInOriginal() },
         ]}

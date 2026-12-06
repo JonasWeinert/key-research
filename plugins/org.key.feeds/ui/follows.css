@@ -253,6 +253,7 @@
 }
 .kx-followfield-chip[aria-checked="true"] {
   background: var(--kx-accent);
+  --kx-glyph-caret: currentColor;
   color: var(--kx-on-accent);
 }
 .kx-followfield-chip:disabled {
@@ -300,6 +301,7 @@
 }
 .kx-followfield-result[aria-selected="true"] .kx-followfield-tile {
   background: var(--kx-accent);
+  --kx-glyph-caret: currentColor;
   color: var(--kx-on-accent);
 }
 .kx-followfield-text {

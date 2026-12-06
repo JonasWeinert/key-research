@@ -98,7 +98,7 @@ export default function PropertyManager({
                     title="Configure inputs and review proposals for selected sources"
                     onClick={() => onFill(c)}
                   >
-                    <Icon name="sparkle" size={13} />
+                    <Icon name="wand" size={13} />
                     Fill
                   </Button>
                   <Button

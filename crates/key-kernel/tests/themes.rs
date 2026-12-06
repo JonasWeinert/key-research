@@ -135,9 +135,9 @@ fn key_modes_accents_and_badges_are_chosen_kept_and_applied() {
     let modes: Vec<&str> = list["key"]["modes"].as_array().unwrap().iter().map(|m| m["id"].as_str().unwrap()).collect();
     assert_eq!(modes, ["default", "dense"]);
     assert_eq!(list["key"]["modes"][1]["preview"]["light"]["sidebar"], "#e9e7da");
-    assert_eq!(list["key"]["accents"][0]["id"], "green");
+    assert_eq!(list["key"]["accents"][0]["id"], "teal");
     assert_eq!(list["mode"], "default");
-    assert_eq!(list["accent"], "green");
+    assert_eq!(list["accent"], "teal");
     // Paper and High contrast declare only their default mode.
     for t in list["themes"].as_array().unwrap() {
         assert_eq!(t["modes"].as_array().unwrap().len(), 1, "{}", t["id"]);
@@ -180,7 +180,12 @@ fn key_modes_accents_and_badges_are_chosen_kept_and_applied() {
     let active = h.dispatch("themes.choose", json!({"theme": null})).unwrap();
     assert_eq!((active["mode"].as_str(), active["accent"].as_str()), (Some("default"), Some("blue")));
     let active = h.dispatch("themes.choose", json!({"mode": null, "accent": null, "badges": null})).unwrap();
-    assert_eq!((active["mode"].as_str(), active["accent"].as_str()), (Some("default"), Some("green")));
+    assert_eq!((active["mode"].as_str(), active["accent"].as_str()), (Some("default"), Some("teal")));
+    assert!(!active["css"].as_str().unwrap().contains("--kx-accent"), "no stored accent is Key teal, which is native.css");
+    // Leaf green, the earlier default, is an explicit choice like any other.
+    let active = h.dispatch("themes.choose", json!({"accent": "green"})).unwrap();
+    assert_eq!(active["accent"], "green");
+    assert!(active["css"].as_str().unwrap().contains("--kx-accent: #3e7d2c;"), "{}", active["css"]);
 }
 
 #[test]

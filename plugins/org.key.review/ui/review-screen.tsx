@@ -59,10 +59,10 @@ export function Screening(props: StageProps & { stage: Stage }) {
   }, [props.reviewId]);
   const conflicts = counts.conflicts;
   if (!summary.active) {
-    return <EmptyState help="empty.review.screen" icon="checklist" action={{ label: "Add records", icon: "plus", onClick: () => props.go("sources") }} learnMore="review.screening" />;
+    return <EmptyState help="empty.review.screen" icon="screening" action={{ label: "Add records", icon: "plus", onClick: () => props.go("sources") }} learnMore="review.screening" />;
   }
   if (stage === "ft" && !counts.eligible) {
-    return <EmptyState help="empty.review.fulltext" icon="filePdf" action={{ label: "Screen titles and abstracts", onClick: () => props.go("ta") }} learnMore="review.fulltext" />;
+    return <EmptyState help="empty.review.fulltext" icon="fullText" action={{ label: "Screen titles and abstracts", onClick: () => props.go("ta") }} learnMore="review.fulltext" />;
   }
   const labels = Object.entries(summary.labelCounts ?? {}).filter(([, n]) => n > 0);
   const modes: [Mode, string, string][] = [
@@ -575,7 +575,7 @@ function SingleRecord(props: StageProps & { stage: Stage; filter: string; focus?
       )}
       {view.ai && (
         <div className="kx-rv-ai" data-value={view.ai.value}>
-          <Icon name="sparkle" size={11} />
+          <Icon name="wand" size={11} />
           <span>
             <strong>AI suggests {CHOICE_LABEL[view.ai.value].toLowerCase()}</strong>
             {view.ai.score != null && ` · relevance ${Math.round(view.ai.score * 100)}%`} — {view.ai.rationale}
@@ -646,7 +646,7 @@ function SingleRecord(props: StageProps & { stage: Stage; filter: string; focus?
       {summary.protocol.rules.aiAssist && aiOn && (
         <Btn
           small
-          icon="sparkle"
+          icon="wand"
           disabled={askingAi}
           title="Ask the AI model chosen in Key Settings › AI assistant for a suggestion. It is never a decision."
           onClick={() => {
@@ -1023,7 +1023,7 @@ function FullTextMenu({ api, view, viewer, notify, reload, onChanged, invoke, wo
         kept && !view.sourceId
           ? {
               label: "Also add to library",
-              icon: "plus",
+              icon: "addToLibrary",
               run: () =>
                 void api
                   .toLibrary(view.meta.id, viewer)
@@ -1184,14 +1184,14 @@ function NoFullText(props: StageProps & { view: RecordView; reload: () => void }
   const find = () => fetchText();
   return (
     <div className="kx-rv-reader-empty">
-      <Icon name="filePdf" size={28} />
+      <Icon name="fullText" size={28} />
       <h3>No full text yet</h3>
       <p className="kx-rv-muted">{view.fulltext.status === "notRetrieved" ? `Not retrieved: ${view.fulltext.reason}` : "Find it, or attach a PDF or saved page you have. Files are kept with the review, not added to the library."}</p>
       <div className="kx-empty-state-actions">
         <Btn primary icon="search" disabled={busy} onClick={find} title="Looks for an open-access copy and the publisher's PDF">
           {busy ? "Looking…" : "Find full text"}
         </Btn>
-        <Btn icon="link" disabled={busy} onClick={() => fileInput.current?.click()}>
+        <Btn icon="attach" disabled={busy} onClick={() => fileInput.current?.click()}>
           Attach file…
         </Btn>
         {recordPage && (
@@ -1603,7 +1603,7 @@ function ExportLabel({ api, summary, viewer, label, notify, workspaceId, stage }
     <MenuButton
       label={`Send “${label}” records`}
       icon="external"
-      items={[{ label: "Add to library", icon: "plus", run: () => void send().catch((e) => notify(errorText(e), "error")) }]}
+      items={[{ label: "Add to library", icon: "addToLibrary", run: () => void send().catch((e) => notify(errorText(e), "error")) }]}
     />
   );
 }

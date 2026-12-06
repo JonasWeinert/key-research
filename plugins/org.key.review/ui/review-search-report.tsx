@@ -291,12 +291,12 @@ export function SearchReportPage(props: StageProps & { onView: (view: string) =>
         <span className="kx-rp-spacer" />
         <MenuButton
           label="Export search report"
-          icon="download"
+          icon="export"
           items={[
             { label: "Appendix (Markdown)", icon: "fileMarkdown", run: () => void exportKind("search-report") },
             { label: "Appendix for Word (HTML)", icon: "fileDoc", run: () => void exportKind("search-report-html") },
-            { label: "Sources and counts (CSV)", icon: "table", run: () => void exportKind("search-report-csv") },
-            { label: "Machine-readable (JSON)", icon: "database", run: () => void exportKind("search-report-json") },
+            { label: "Sources and counts (CSV)", icon: "fileCsv", run: () => void exportKind("search-report-csv") },
+            { label: "Machine-readable (JSON)", icon: "fileData", run: () => void exportKind("search-report-json") },
           ]}
         />
       </div>

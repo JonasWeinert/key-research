@@ -89,10 +89,6 @@
   flex: none;
   width: 10px;
   height: 10px;
-  border: 1.5px solid var(--kx-line-strong);
-  border-top-color: var(--kx-accent);
-  border-radius: 50%;
-  animation: kx-spin 0.7s linear infinite;
 }
 .kx-add-ids-meta {
   display: flex;
@@ -389,6 +385,7 @@
   padding: 8px 16px;
   border-radius: var(--kx-radius-pill);
   background: var(--kx-accent);
+  --kx-glyph-caret: currentColor;
   color: var(--kx-accent-ink);
   font-weight: 550;
 }
@@ -612,10 +609,10 @@
 .kx-add-progress strong {
   font-weight: 500;
 }
-.kx-add-progress progress {
+.kx-add-progress .kx-progress-bar {
+  flex: none;
   width: 100%;
   height: 6px;
-  accent-color: var(--kx-accent);
 }
 .kx-add-others {
   margin: 0;

@@ -39,7 +39,7 @@ it("lists the packages' manifest topics in the palette, by plugin", () => {
 });
 
 it("puts each topic in the Help menu as a command in the Help category", () => {
-  const spec = commandSpec({ id: helpCommandId("org.key.review", "systematic-reviews"), label: "Help: Systematic reviews", icon: "info", run: () => {} });
+  const spec = commandSpec({ id: helpCommandId("org.key.review", "systematic-reviews"), label: "Help: Systematic reviews", icon: "help", run: () => {} });
   expect(spec.category).toBe("Help");
   const [menu] = helpMenu<{ role?: string; submenu?: { id?: string; label?: string }[] }>(menuCommands([{ id: spec.id, title: spec.title, category: spec.category }, { id: "palette", title: "Commands…", category: "Find" }]));
   expect(menu.role).toBe("help");

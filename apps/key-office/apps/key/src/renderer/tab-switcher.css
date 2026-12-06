@@ -54,6 +54,7 @@
 }
 .kx-switcher-row[aria-selected="true"] {
   background: var(--kx-accent);
+  --kx-glyph-caret: currentColor;
   color: var(--kx-accent-ink);
 }
 .kx-switcher-badge {

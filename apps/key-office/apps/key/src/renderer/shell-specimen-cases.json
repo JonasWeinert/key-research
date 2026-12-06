@@ -86,7 +86,7 @@
     "text": "Sleep spindles and overnight memory consolidation",
     "steps": [
       {
-        "click": "Feeds & alerts…"
+        "press": "Feeds & alerts…"
       },
       {
         "wait": ".kx-feeds-row"

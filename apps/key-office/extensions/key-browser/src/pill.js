@@ -29,6 +29,7 @@
     .act:disabled { opacity: .6; }
     .status { padding: 0 8px; color: var(--kx-text-2); font-size: 12px; white-space: nowrap; }
     .more { width: 24px; height: 28px; padding: 0; border: 0; border-radius: 12px; background: transparent; color: var(--kx-text-2); font: 700 15px/1 var(--kx-font); cursor: default; }
+    .more svg { display: block; margin: auto; }
     .more:hover { background: var(--kx-fill); color: var(--kx-text); }
     .menu { position: absolute; right: 8px; top: calc(100% + 6px); min-width: 196px; padding: 4px; border-radius: 12px; background: var(--kx-bg-raised); box-shadow: var(--kx-shadow-pop), inset 0 0 0 1px var(--kx-line); display: grid; }
     .menu[hidden] { display: none; }
@@ -70,7 +71,7 @@
     const mark = doc.createElement('button'); mark.type = 'button'; mark.className = 'mark'; mark.textContent = 'K'; mark.setAttribute('aria-label', 'Open Key’s panel (drag to move)'); mark.title = 'Key';
     const badge = doc.createElement('span'); badge.className = 'badge'; badge.hidden = true; mark.append(badge);
     const body = doc.createElement('div'); body.className = 'body';
-    const more = doc.createElement('button'); more.type = 'button'; more.className = 'more'; more.textContent = '⋯'; more.setAttribute('aria-label', 'More Key options'); more.setAttribute('aria-haspopup', 'menu'); more.setAttribute('aria-expanded', 'false');
+    const more = doc.createElement('button'); more.type = 'button'; more.className = 'more'; if (K.panelIcon) more.append(K.panelIcon(doc, 'more', 16)); else more.textContent = '⋯'; more.setAttribute('aria-label', 'More Key options'); more.setAttribute('aria-haspopup', 'menu'); more.setAttribute('aria-expanded', 'false');
     const menu = doc.createElement('div'); menu.className = 'menu'; menu.setAttribute('role', 'menu'); menu.hidden = true;
     pill.append(mark, body, more, menu); shadow.append(pill);
     let state, model, timer, top = 50, collapsed = false, gone = false;

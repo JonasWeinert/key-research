@@ -27,17 +27,17 @@ export interface BackstageProps {
 
 const PAGES: [string, string, Parameters<typeof Icon>[0]["name"]][] = [
   ["home", "Home", "home"],
-  ["new", "New", "new"],
-  ["open", "Open", "open"],
+  ["new", "New", "blankPage"],
+  ["open", "Open", "openFile"],
   ["-", "", "home"],
   ["info", "Info", "info"],
   ["save", "Save", "save"],
   ["saveAs", "Save As", "saveAs"],
   ["print", "Print", "print"],
   ["export", "Export", "export"],
-  ["close", "Close", "close"],
+  ["close", "Close", "closeDocument"],
   ["-", "", "home"],
-  ["options", "Options", "options"],
+  ["options", "Options", "gear"],
 ];
 const PAGE_IDS = new Set(["home", "new", "open", "info", "saveAs", "print", "export", "options"]);
 const normalize = (p?: string) => (p === "recover" ? "info" : p && PAGE_IDS.has(p) ? p : "home");
@@ -196,7 +196,7 @@ function BackstageView({ onClose, page, params }: Omit<BackstageProps, "open">) 
     >
       <nav className="kbs-rail" aria-label="File">
         <button type="button" className="kbs-back" onClick={onClose} title="Back to the document (Esc)">
-          <Icon name="back" size={14} /> Back
+          <Icon name="chevronLeft" size={14} /> Back
         </button>
         {!single && <div className="kbs-rail-title">File</div>}
         {PAGES.filter(([id]) => !single || id === current).map(([id, label, icon], i) =>

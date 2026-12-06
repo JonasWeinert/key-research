@@ -73,7 +73,7 @@ export function BriefView({
             <Icon name="plus" size={12} /> Add
           </button>
           <button className="kx-ibx-icon" onClick={() => onLater([item])} aria-label="Later" title="Later (s)">
-            <Icon name="clock" size={13} />
+            <Icon name="snooze" size={13} />
           </button>
           <button className="kx-ibx-icon" onClick={() => onDone([item])} aria-label="Done" title="Done (e)">
             <Icon name="check" size={13} />

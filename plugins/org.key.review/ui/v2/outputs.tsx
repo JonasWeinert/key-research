@@ -20,18 +20,18 @@ type Where = { id: string; label: string; detail: string; icon: IconName; target
 /** The outputs this review can give now. */
 export function outputKinds(cx: ReviewContext): Kind[] {
   const { spec } = cx;
-  const kinds: Kind[] = [{ id: "prisma", label: "PRISMA 2020 flow diagram", icon: "relations", output: { kind: "prisma" }, figure: true }];
+  const kinds: Kind[] = [{ id: "prisma", label: "PRISMA 2020 flow diagram", icon: "flowDiagram", output: { kind: "prisma" }, figure: true }];
   kinds.push({ id: "studyTable", label: "Characteristics of included studies", icon: "table", output: { kind: "studyTable", columns: [{ source: "records", column: "title", label: "Study" }, { source: "records", column: "year", label: "Year" }, { source: "records", column: "venue", label: "Journal" }] }, figure: false });
-  kinds.push({ id: "coverage", label: "Full-text retrieval", icon: "filePdf", output: { kind: "coverage" }, figure: true });
+  kinds.push({ id: "coverage", label: "Full-text retrieval", icon: "fullText", output: { kind: "coverage" }, figure: true });
   for (const toolId of Object.keys(spec.databases.rob)) {
     kinds.push({ id: `rob-${toolId}-traffic`, label: `Risk of bias, traffic-light plot (${toolId})`, icon: "grid", output: { kind: "rob", toolId, as: "traffic" }, figure: true });
     kinds.push({ id: `rob-${toolId}-summary`, label: `Risk of bias, summary plot (${toolId})`, icon: "activity", output: { kind: "rob", toolId, as: "summary" }, figure: true });
   }
   for (const a of spec.analyses) {
-    kinds.push({ id: `forest-${a.id}`, label: `Forest plot · ${a.label || a.id}`, icon: "activity", output: { kind: "forest", analysisId: a.id }, figure: true });
-    kinds.push({ id: `funnel-${a.id}`, label: `Funnel plot · ${a.label || a.id}`, icon: "activity", output: { kind: "funnel", analysisId: a.id }, figure: true });
+    kinds.push({ id: `forest-${a.id}`, label: `Forest plot · ${a.label || a.id}`, icon: "forestPlot", output: { kind: "forest", analysisId: a.id }, figure: true });
+    kinds.push({ id: `funnel-${a.id}`, label: `Funnel plot · ${a.label || a.id}`, icon: "funnelPlot", output: { kind: "funnel", analysisId: a.id }, figure: true });
   }
-  if (spec.analyses.length) kinds.push({ id: "sof", label: "Summary of findings", icon: "star", output: { kind: "sof", ratings: [] }, figure: false });
+  if (spec.analyses.length) kinds.push({ id: "sof", label: "Summary of findings", icon: "certainty", output: { kind: "sof", ratings: [] }, figure: false });
   for (const [section, label] of SNIPPETS) kinds.push({ id: `snippet-${section}`, label, icon: "text", output: { kind: "snippet", section }, figure: false });
   return kinds;
 }
@@ -63,7 +63,7 @@ function usePlaces(calls: ReviewCalls): Where[] {
       places.push({ id: `note:${i}`, label: i === 0 ? "The note you last edited" : `Open note ${i + 1}`, detail: "At the cursor, with a link back to the review", icon: "note", target: "note", run: async (p) => (note.insertHtml!(payloadHtml(p)) ? "Inserted into the note" : Promise.reject(Error("The note did not take it. Click into it and try again."))) });
     });
     places.push(
-      { id: "latex", label: "Overleaf (LaTeX)", detail: "Through Key’s browser extension, at the cursor in the open .tex file", icon: "globe", target: "latex", run: sendToExtension(calls, "overleaf") },
+      { id: "latex", label: "Overleaf (LaTeX)", detail: "Through Key’s browser extension, at the cursor in the open .tex file", icon: "overleaf", target: "latex", run: sendToExtension(calls, "overleaf") },
       { id: "googleDocs", label: "Google Docs", detail: "Through Key’s browser extension, pasted at the cursor", icon: "globe", target: "googleDocs", run: sendToExtension(calls, "googleDocs") },
       { id: "copy", label: "Copy", detail: "HTML and plain text on the clipboard", icon: "copy", target: "generic", run: copyPayload },
     );

@@ -20,12 +20,12 @@ export interface PropertyDraft {
   applyValues: boolean;
 }
 const types: [string, ReactNode, string, string][] = [
-  ["text", <span className="kx-type-glyph">Aa</span>, "Text", "Notes, identifiers and summaries."],
-  ["number", <span className="kx-type-glyph">#</span>, "Number", "Ratings, years and measurements."],
+  ["text", <Icon name="text" size={14} />, "Text", "Notes, identifiers and summaries."],
+  ["number", <Icon name="hash" size={14} />, "Number", "Ratings, years and measurements."],
   ["boolean", <Icon name="check" size={14} />, "Checkbox", "A simple true or false value."],
   ["select", <Icon name="list" size={14} />, "Select", "One choice from a consistent set of options."],
   ["multiselect", <Icon name="tag" size={14} />, "Multiple", "Any number of choices from a set of options."],
-  ["date", <Icon name="clock" size={14} />, "Date", "A day, such as a deadline or when you read it."],
+  ["date", <Icon name="calendar" size={14} />, "Date", "A day, such as a deadline or when you read it."],
   ["formula", <Icon name="function" size={14} />, "Formula", "Worked out from other fields: counts, dates, labels and more."],
 ];
 export default function PropertyEditor({
@@ -429,7 +429,7 @@ export default function PropertyEditor({
                   title="Save this property, then configure inputs and review AI proposals"
                   onClick={() => onSave({ ...draft, applyValues: false }, true)}
                 >
-                  <Icon name="sparkle" size={14} />
+                  <Icon name="wand" size={14} />
                   Configure agent fill…
                 </button>
               )}

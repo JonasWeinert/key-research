@@ -89,7 +89,7 @@ function Look({ icon, color, onIcon, onColor }: { icon: string; color: string; o
 const STARTS: [string, IconName, string, string][] = [
   ["empty", "layers", "Empty", "Add sources as you go"],
   ["zotero", "zotero", "Import from Zotero", "Items, collections, notes and PDFs"],
-  ["files", "doc", "Add PDFs", "Choose files to start with"],
+  ["files", "filePdf", "Add PDFs", "Choose files to start with"],
 ];
 
 function CreateSheet({ state, initialName = "", onClose }: { state: LauncherState; initialName?: string; onClose: () => void }) {

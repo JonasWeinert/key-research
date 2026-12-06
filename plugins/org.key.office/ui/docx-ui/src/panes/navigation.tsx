@@ -206,7 +206,7 @@ function Headings({ editor }: { editor: EditorController }) {
                 toggle(k, e.altKey);
               }}
             >
-              {parent && <Glyph name="chevron" size={9} />}
+              {parent && <Glyph name="chevronRight" size={9} />}
             </span>
             <span className="kdxp-grow" style={{ fontWeight: h.level <= 0 ? 600 : 400 }}>
               {h.text}

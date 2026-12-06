@@ -6,6 +6,7 @@ import type { EditorController } from "../state/editor";
 import { dialogFor, useEditorState } from "../state/editor";
 import { arr, bool, Btn, Choice, engine, errorText, num, obj, Row, Section, setUnits, str, TextField, useAsync, type Unit } from "../dialogs/b/kit";
 import { ErrorLine, hasUi, MAX_RECENT, Page, readPref, writePref } from "./shared";
+import { InlineIcon as Icon } from "@key/office-kit/icons";
 
 export const OPTION_PANES = [
   ["general", "General"],
@@ -306,7 +307,7 @@ function Proofing({ o, options, openTool }: { o: Opts; options: (p: Opts) => Pro
               <span key={w} className="kbs-word">
                 {w}
                 <button type="button" aria-label={`Remove ${w}`} onClick={() => void options({ removeWords: [w] })}>
-                  ×
+                  <Icon name="close" size={8} />
                 </button>
               </span>
             ))}

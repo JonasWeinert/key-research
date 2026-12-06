@@ -14,6 +14,7 @@ import type { CitedWork } from "../../../org.key.citations/ui/api";
 import { citationsFinder } from "../../../../apps/key-office/apps/key/src/renderer/contributions/citations";
 import type { CitationsFinder } from "../../../org.key.citations/ui/api";
 import type { Locator } from "./use-cite";
+import { Waiting } from "../../../../apps/key-office/apps/key/src/renderer/motion";
 
 /** "p. 4": a locator as text (org.key.citations' cite query; nothing while it is off). */
 const locatorText = (locator: Parameters<CitationsFinder["locatorText"]>[0]) => citationsFinder()?.locatorText(locator) ?? "";
@@ -37,16 +38,28 @@ export interface Group {
 /** Rows whose details are worth a pane of their own (one column: a click opens them). */
 export const hasDetail = (row: Row | undefined) => !!row && (row.type === "item" || row.type === "work" || row.type === "web");
 
-/** An icon for a CSL item type. */
+/** An icon for a work's type (CSL's, OpenAlex's and Crossref's words): what the work is. */
 export function typeIcon(type?: string): IconName {
-  if (!type) return "doc";
-  if (/book|chapter/.test(type)) return "book";
-  if (/article|journal|paper|preprint/.test(type)) return "journal";
-  if (/web|post|blog/.test(type)) return "globe";
-  if (/dataset/.test(type)) return "database";
-  if (/video|motion|broadcast/.test(type)) return "video";
-  if (/song|audio|podcast/.test(type)) return "audio";
-  if (/thesis|report|dissertation/.test(type)) return "institution";
+  const t = (type ?? "").toLowerCase();
+  if (!t) return "doc";
+  if (/manuscript/.test(t)) return "manuscript";
+  if (/chapter|section|book-part/.test(t)) return "bookChapter";
+  if (/preprint|posted|working/.test(t)) return "preprint";
+  if (/conference|proceeding/.test(t)) return "conference";
+  if (/thesis|dissertation/.test(t)) return "thesis";
+  if (/report/.test(t)) return "report";
+  if (/dataset/.test(t)) return "dataset";
+  if (/software|code/.test(t)) return "software";
+  if (/news|magazine/.test(t)) return "news";
+  if (/blog|post/.test(t)) return "blog";
+  if (/encyclop|dictionary|reference-entry/.test(t)) return "encyclopedia";
+  if (/podcast/.test(t)) return "podcast";
+  if (/transcript|interview/.test(t)) return "transcript";
+  if (/web/.test(t)) return "globe";
+  if (/video|motion|broadcast|film/.test(t)) return "video";
+  if (/song|audio/.test(t)) return "audio";
+  if (/book|monograph/.test(t)) return "book";
+  if (/article|review|journal|paper/.test(t)) return "article";
   return "doc";
 }
 
@@ -178,7 +191,7 @@ export function RowView({ row, index, selected, ctx, on }: { row: Row; index: nu
           actions={
             <span className="kx-picker-row-actions">
               <RowButton icon="split" title="Open beside (⌘↩)" onClick={() => on.onPrimary(row, { beside: true })} />
-              {citable && <RowButton icon="quote" title="Copy citation (⌘⇧C)" onClick={() => on.onCopyCitation(row)} />}
+              {citable && <RowButton icon="cite" title="Copy citation (⌘⇧C)" onClick={() => on.onCopyCitation(row)} />}
               {ctx.narrow && <RowButton icon="info" title="Details (⌘I)" onClick={() => on.onDetail(row)} />}
             </span>
           }
@@ -197,7 +210,7 @@ export function RowView({ row, index, selected, ctx, on }: { row: Row; index: nu
   if (row.type === "recent")
     return (
       <button type="button" {...common} className="kx-spot-row" onClick={() => on.onPrimary(row)}>
-        <Icon name="search" size={14} />
+        <Icon name="history" size={14} />
         <span className="kx-spot-title">{row.text}</span>
       </button>
     );
@@ -308,7 +321,7 @@ function WebRow({ row, index, selected, ctx, on, common, pick }: { row: Extract<
       {ctx.mode === "cite" ? (
         busy ? (
           <span className="kx-web-progress" role="status">
-            <span className="kx-search-spinner" aria-hidden="true" />
+            <Waiting kind="details" size={12} className="kx-search-spinner" />
             Adding…
           </span>
         ) : (
@@ -322,7 +335,7 @@ function WebRow({ row, index, selected, ctx, on, common, pick }: { row: Extract<
         <span className="kx-picker-row-actions" data-keep={!!ctx.adder.adding[hit.key] || undefined}>
           {(selected || ctx.adder.adding[hit.key]) && !sourceId && <WebAddButton hit={hit} web={web} adder={ctx.adder} />}
           {link && <RowButton icon="external" title={`Open ${displayUrl(link)} (⌘↩)`} onClick={() => on.onSecondary(row)} />}
-          <RowButton icon="quote" title="Copy citation (⌘⇧C)" onClick={() => on.onCopyCitation(row)} />
+          <RowButton icon="cite" title="Copy citation (⌘⇧C)" onClick={() => on.onCopyCitation(row)} />
           {ctx.narrow && <RowButton icon="info" title="Details (⌘I)" onClick={() => on.onDetail(row)} />}
         </span>
       )}

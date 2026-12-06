@@ -226,7 +226,7 @@ function Inspect({ editor, leave, reload }: { editor: EditorController; leave: (
   const rows = found ? INSPECT.map(([key, label, f]) => ({ key, label, detail: f(found) })).filter((r) => r.detail) : [];
   return (
     <div className="kbs-tile" data-tone={rows.length || issues?.items.length ? "warn" : undefined}>
-      <span><Icon name="inspect" size={18} /></span>
+      <span><Icon name="inspectDocument" size={18} /></span>
       <div>
         <h3>Inspect Document</h3>
         <p>Before sharing this file, check for hidden properties, personal information and content people with disabilities might find hard to read.</p>
@@ -422,7 +422,7 @@ function Rename({ editor, info, reload }: { editor: EditorController; info: File
         <button type="button" className="kdxb-btn" data-variant="ghost" style={{ padding: 0, color: "var(--kx-text-2)", gap: 6 }} onClick={() => setName(title)} title="Rename document">
           <span style={{ color: "var(--kx-text)", fontWeight: 500 }}>{info.path ? fileName(info.path) : title}</span>
           {info.path && <span className="kbs-faint">{folderOf(info.path)}</span>}
-          <Icon name="pencil" size={12} />
+          <Icon name="pen" size={12} />
         </button>
       ) : (
         <TextField

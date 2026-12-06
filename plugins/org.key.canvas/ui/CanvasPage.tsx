@@ -75,9 +75,9 @@ const TOOLS: { tool: Tool; icon: IconName; label: string; key: string }[] = [
   { tool: "text", icon: "text", label: "Text", key: "t" },
   { tool: "rect", icon: "square", label: "Rectangle", key: "r" },
   { tool: "ellipse", icon: "circle", label: "Ellipse", key: "o" },
-  { tool: "frame", icon: "grid", label: "Frame", key: "f" },
+  { tool: "frame", icon: "frame", label: "Frame", key: "f" },
   { tool: "connector", icon: "connector", label: "Connector", key: "a" },
-  { tool: "pen", icon: "pen", label: "Draw", key: "p" },
+  { tool: "pen", icon: "draw", label: "Draw", key: "p" },
 ];
 const DELETING = "Deleting…";
 const ITEM_ICON: Record<string, IconName> ={ note: "note", canvas: "canvas", record: "doc", source: "doc" };
@@ -589,14 +589,14 @@ export default function CanvasPage({ invoke, workspaceId, canvasId, viewId }: { 
       ...(node?.type === "item" && node.ref.kind === "note" ? [{ label: "Edit here", icon: "pen" as const, shortcut: "↩", run: () => setEditing(id) }] : []),
       ...(several
         ? [
-            { label: "Tidy up", icon: "grid" as const, run: () => commit(tidyNodes(docRef.current, ids)) },
-            { label: "Align left", icon: "columns" as const, run: () => commit(alignNodes(docRef.current, ids, "left")) },
-            { label: "Align top", icon: "columns" as const, run: () => commit(alignNodes(docRef.current, ids, "top")) },
-            { label: "Frame selection", icon: "square" as const, shortcut: "⌥⌘G", run: () => frameSelection(ids) },
+            { label: "Tidy up", icon: "layout" as const, run: () => commit(tidyNodes(docRef.current, ids)) },
+            { label: "Align left", icon: "alignLeft" as const, run: () => commit(alignNodes(docRef.current, ids, "left")) },
+            { label: "Align top", icon: "alignTop" as const, run: () => commit(alignNodes(docRef.current, ids, "top")) },
+            { label: "Frame selection", icon: "frame" as const, shortcut: "⌥⌘G", run: () => frameSelection(ids) },
           ]
         : []),
-      { label: "Zoom to selection", icon: "search" as const, shortcut: "⇧2", run: () => setTimeout(() => fit(true)) },
-      { label: "Remove from canvas", icon: "trash" as const, shortcut: "⌫", run: () => (commit(removeAll(docRef.current, ids)), setSelected(new Set())) },
+      { label: "Zoom to selection", icon: "zoomSelection" as const, shortcut: "⇧2", run: () => setTimeout(() => fit(true)) },
+      { label: "Remove from canvas", icon: "remove" as const, shortcut: "⌫", run: () => (commit(removeAll(docRef.current, ids)), setSelected(new Set())) },
     ];
     e.preventDefault();
     showMenu({ x: e.clientX, y: e.clientY, entries: items.length ? itemMenuEntries(items.map((n) => ({ item: n.ref, title: live.get(n.id)?.title ?? n.title })), own) : own });
@@ -1100,10 +1100,10 @@ export default function CanvasPage({ invoke, workspaceId, canvasId, viewId }: { 
           ))}
         </div>
         </OverflowItem>
-        <OverflowItem id="group" priority={2} label={grouped ? "Ungroup" : "Group"} icon={<Icon name="group" size={13} />}>
+        <OverflowItem id="group" priority={2} label={grouped ? "Ungroup" : "Group"} icon={<Icon name={grouped ? "ungroup" : "group"} size={13} />}>
         <span className="kx-canvas-sep" />
         <button title={grouped ? "Ungroup (⇧⌘G)" : "Group (⌘G)"} aria-label={grouped ? "Ungroup" : "Group"} disabled={selectedNodes.length < 2 && !grouped} onClick={() => commit(grouped ? ungroup(doc, selected) : group(doc, selected))}>
-          <Icon name="group" size={15} />
+          <Icon name={grouped ? "ungroup" : "group"} size={15} />
         </button>
         </OverflowItem>
         <OverflowItem
@@ -1126,13 +1126,13 @@ export default function CanvasPage({ invoke, workspaceId, canvasId, viewId }: { 
 
       <div className="kx-canvas-chrome kx-canvas-zoom" role="group" aria-label="Zoom">
         <button aria-label="Zoom out" onClick={() => zoomBy(1 / 1.2)}>
-          <Icon name="minus" size={13} />
+          <Icon name="zoomOut" size={13} />
         </button>
         <button className="kx-canvas-zoom-value" title="Fit (⇧1) · zoom to selection (⇧2)" onClick={() => fit(false)}>
           {Math.round(view.zoom * 100)}%
         </button>
         <button aria-label="Zoom in" onClick={() => zoomBy(1.2)}>
-          <Icon name="plus" size={13} />
+          <Icon name="zoomIn" size={13} />
         </button>
       </div>
 
@@ -1145,7 +1145,7 @@ export default function CanvasPage({ invoke, workspaceId, canvasId, viewId }: { 
           placeholder="Add a note, source, highlight, canvas or page…"
           commands={[
             { id: "text", label: "Text", icon: "text", run: () => addText(viewportCentre()) },
-            { id: "frame", label: "Frame", icon: "grid", run: () => setTool("frame") },
+            { id: "frame", label: "Frame", icon: "frame", run: () => setTool("frame") },
             { id: "new-note", label: "New note here", icon: "note", run: () => void newNoteCard() },
           ]}
           onPick={(found, how) => {

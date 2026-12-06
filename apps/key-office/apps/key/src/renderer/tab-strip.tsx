@@ -73,10 +73,10 @@ const KIND_GLYPH: Record<TabKind, IconName> = {
   canvas: "canvas",
   page: "doc",
   database: "database",
-  source: "link",
+  source: "doc",
   pdf: "filePdf",
   web: "globe",
-  review: "checklist",
+  review: "review",
   document: "fileDoc",
   presentation: "fileSlides",
 };

@@ -111,6 +111,7 @@
 }
 .kx-plugins-glyph[data-layer="app"] {
   background: var(--kx-accent);
+  --kx-glyph-caret: currentColor;
 }
 .kx-plugins-glyph-large {
   width: 40px;

@@ -202,7 +202,7 @@ export default function DatabaseSearchPage({ invoke, workspaceId, viewId, active
       ? [
           running
             ? { id: "db-run", label: `Searching ${plural(runPage.progress.length, "database")} · ${countText(runPage.total)}`, progress: fraction, title: "Show the results", priority: 70 }
-            : { id: "db-run", label: `${countText(runPage.total)} works found`, icon: "database", title: "Show the results", priority: 40 },
+            : { id: "db-run", label: `${countText(runPage.total)} works found`, icon: "databaseSearch", title: "Show the results", priority: 40 },
         ]
       : [],
     (id) => id === "db-run" && setView("results"),
@@ -238,7 +238,7 @@ export default function DatabaseSearchPage({ invoke, workspaceId, viewId, active
         />
         <div className="kx-db-head-tools">
           <button type="button" className="kx-page-action" aria-haspopup="menu" onClick={(e) => setMenu({ kind: "templates", anchor: e.currentTarget })}>
-            <Icon name="sparkle" size={12} /> Examples
+            <Icon name="template" size={12} /> Examples
           </button>
           <button type="button" className="kx-db-icon-button" aria-label="More" aria-haspopup="menu" onClick={(e) => setMenu({ kind: "more", anchor: e.currentTarget })}>
             <Icon name="more" size={14} />
@@ -282,7 +282,7 @@ export default function DatabaseSearchPage({ invoke, workspaceId, viewId, active
             <div className="kx-db-run-bar">
               <input className="kx-db-name" aria-label="Name of this search" placeholder="Name this search (optional)" value={name} onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))} />
               <button type="button" className="kx-page-action" disabled={empty || !draft.connectors.length} onClick={() => void save()}>
-                <Icon name="bookmark" size={12} /> {draft.savedId ? "Update saved search" : "Save search"}
+                <Icon name="save" size={12} /> {draft.savedId ? "Update saved search" : "Save search"}
               </button>
               <span className="kx-spacer" />
               {manualOnly && <span className="kx-db-muted">Only manual databases chosen: open each from the panel.</span>}
@@ -332,7 +332,7 @@ export default function DatabaseSearchPage({ invoke, workspaceId, viewId, active
             onReport={() => setReporting(true)}
           />
         ) : (
-          <EmptyState help="empty.dbsearch-results" icon="database" action={{ label: "Build a query", onClick: () => setView("build") }} />
+          <EmptyState help="empty.dbsearch-results" icon="databaseSearch" action={{ label: "Build a query", onClick: () => setView("build") }} />
         ))}
 
       {view === "saved" && (
@@ -342,7 +342,7 @@ export default function DatabaseSearchPage({ invoke, workspaceId, viewId, active
             <Explain help="dbsearch.saved" />
           </div>
           {!saved.length ? (
-            <EmptyState help="empty.dbsearch-saved" icon="bookmark" compact />
+            <EmptyState help="empty.dbsearch-saved" icon="save" compact />
           ) : (
             <ul className="kx-db-saved-list">
               {saved.map((s) => (
@@ -357,7 +357,7 @@ export default function DatabaseSearchPage({ invoke, workspaceId, viewId, active
                   {!!s.newCount && <span className="kx-db-badge" data-tone="accent">{s.newCount} new since last run</span>}
                   {s.lastRunId && (
                     <button type="button" className="kx-page-action" onClick={() => setStrategyOf({ runId: s.lastRunId!, label: s.name })} title="The last run's exact strings, counts and logic">
-                      <Icon name="download" size={12} /> Strategy
+                      <Icon name="export" size={12} /> Strategy
                     </button>
                   )}
                   <button type="button" className="kx-page-action" onClick={() => void start(s)}>
@@ -411,10 +411,10 @@ export default function DatabaseSearchPage({ invoke, workspaceId, viewId, active
       {menu?.kind === "more" && (
         <Popover anchor={menu.anchor} label="More" width={240} onClose={() => setMenu(undefined)}>
           <button type="button" onClick={() => (setMenu(undefined), file.current?.click())}>
-            <Icon name="upload" size={12} /> Import query…
+            <Icon name="import" size={12} /> Import query…
           </button>
           <button type="button" disabled={empty} onClick={() => (setMenu(undefined), downloadText(`${name.trim() || "Database query"}.json`, exportQuery(query, { name, connectors: draft.connectors, overrides }), "application/json"))}>
-            <Icon name="download" size={12} /> Export query…
+            <Icon name="fileData" size={12} /> Export query…
           </button>
           <button
             type="button"
@@ -424,7 +424,7 @@ export default function DatabaseSearchPage({ invoke, workspaceId, viewId, active
               setStrategyOf(run && view === "results" ? { runId: run.runId, label: run.label } : { query: cleanQuery(query), connectors: draft.connectors, overrides, label: name.trim() || undefined });
             }}
           >
-            <Icon name="copy" size={12} /> Copy / export search strategy…
+            <Icon name="export" size={12} /> Copy / export search strategy…
           </button>
           <button
             type="button"
@@ -433,7 +433,7 @@ export default function DatabaseSearchPage({ invoke, workspaceId, viewId, active
               void navigator.clipboard.readText().then((t) => (t.trim() ? pasteQuery(t) : toast("The clipboard is empty")));
             }}
           >
-            <Icon name="copy" size={12} /> Paste a PubMed or Scopus query
+            <Icon name="paste" size={12} /> Paste a PubMed or Scopus query
           </button>
           <hr />
           <button

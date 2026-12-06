@@ -788,10 +788,10 @@ export default function WorkspaceSection({
         ]
       : [
           ...(entry && canRename(key) ? [{ label: "Rename", icon: "pen" as const, shortcut: SHORTCUTS.rename, run: () => setRenaming(key) }] : []),
-          ...(entry && entry.kind !== "record" && entry.kind !== "weblink" ? [{ label: "Duplicate", icon: "copy" as const, shortcut: SHORTCUTS.duplicate, run: () => void duplicate(keys) }] : []),
+          ...(entry && entry.kind !== "record" && entry.kind !== "weblink" ? [{ label: "Duplicate", icon: "duplicate" as const, shortcut: SHORTCUTS.duplicate, run: () => void duplicate(keys) }] : []),
           ...(entry?.kind === "weblink" ? weblinkMenu(entry) : []),
           ...(entry?.kind === "file"
-            ? [{ label: "Remove from folder", icon: "close" as const, shortcut: SHORTCUTS.trash, run: () => void trash(keys) }]
+            ? [{ label: "Remove from folder", icon: "remove" as const, shortcut: SHORTCUTS.trash, run: () => void trash(keys) }]
             : entry && entry.kind !== "record"
               ? [{ label: keys.length > 1 ? `Delete ${keys.length} items` : entry.kind === "weblink" ? "Remove from workspace" : "Delete", icon: "trash" as const, shortcut: SHORTCUTS.trash, run: () => void trash(keys) }]
               : []),
@@ -1259,7 +1259,7 @@ export function WorkspaceSidebar({ cx }: { cx: SidebarContext }) {
                       task(() => shellUi.chooseDocument());
                     }}
                   >
-                    <Icon name="folder" />
+                    <Icon name="openFile" />
                     Open a document or presentation…
                   </button>
                 </>

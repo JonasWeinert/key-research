@@ -807,7 +807,7 @@ async function restoreContentScripts() {
   const tabs = await api.tabs.query({ url: ["http://*/*", "https://*/*"] });
   for (const tab of tabs) {
     if (!Number.isInteger(tab.id) || new URL(tab.url).hostname === "127.0.0.1") continue;
-    await api.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, files: ["citation-links.js", "model.js", "editor.js", "trigger.js", "google-docs-read.js", "document-api.js", "content.js", "pill-detect.js", "pill.js"] }).catch(() => undefined);
+    await api.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, files: ["citation-links.js", "model.js", "editor.js", "trigger.js", "google-docs-read.js", "document-api.js", "panel-icons.js", "content.js", "pill-detect.js", "pill.js"] }).catch(() => undefined);
   }
   await api.storage.session.set({ contentReady: true });
 }

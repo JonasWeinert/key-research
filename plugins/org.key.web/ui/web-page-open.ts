@@ -42,8 +42,8 @@ export const webPageEvent = (name: string, detail: { sourceId: string; number?: 
 export function webPanelStatusItems(panelTab: string | undefined) {
   return [
     { id: "details", label: "Details", icon: "panelRight", active: panelTab === "details", title: "Show or hide this source’s details and note" },
-    { id: "highlights", label: "Highlights", icon: "pen", active: panelTab === "highlights", title: "Show or hide this page’s highlights" },
-    { id: "references", label: "References", icon: "book", active: panelTab === "references", title: "Show or hide the references cited on this page" },
+    { id: "highlights", label: "Highlights", icon: "highlight", active: panelTab === "highlights", title: "Show or hide this page’s highlights" },
+    { id: "references", label: "References", icon: "references", active: panelTab === "references", title: "Show or hide the references cited on this page" },
   ];
 }
 export const toggleWebPanel = (readerViewId: string, tab: string) => shellUi.webPanel(readerViewId, tab);

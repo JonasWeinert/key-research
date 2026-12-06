@@ -159,7 +159,7 @@ function AnalysisView({ cx, analysis, onEdit }: { cx: ReviewContext; analysis: A
           </Btn>
           <span className="kx-review-spacer" />
           <Segmented label="Run with" value={runner} onChange={setRunner} options={RUNNERS} />
-          <Btn quiet icon="folder" onClick={openFolder} title="Write the R and Python project (data, scripts, lock files) and show its folder">
+          <Btn quiet icon="reveal" onClick={openFolder} title="Write the R and Python project (data, scripts, lock files) and show its folder">
             <span className="kx-review-hide-narrow">Open folder</span>
           </Btn>
           {job ? (

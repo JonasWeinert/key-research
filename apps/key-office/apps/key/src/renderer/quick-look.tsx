@@ -328,7 +328,7 @@ function LookActions({ entry, info, request, onOpen }: { entry: LookEntry; info?
       ))}
       {citable && invoke && workspaceId && isPluginEnabled("org.key.citations") && (
         <button type="button" className="kx-look-action" onMouseDown={keep} onClick={() => void copyCitation(invoke, workspaceId, [item!])} title={withShortcut("Copy reference", "copy-citation")}>
-          <Icon name="quote" size={13} /> Copy citation
+          <Icon name="cite" size={13} /> Copy citation
         </button>
       )}
       {item && (
@@ -345,7 +345,7 @@ function LookActions({ entry, info, request, onOpen }: { entry: LookEntry; info?
       )}
       {path && (
         <button type="button" className="kx-look-action kx-look-icon" aria-label="Show in Finder" title="Show in Finder" onMouseDown={keep} onClick={() => void shellUi.revealPath(path)}>
-          <Icon name="folder" size={13} />
+          <Icon name="reveal" size={13} />
         </button>
       )}
       {item && (

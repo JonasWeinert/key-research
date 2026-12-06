@@ -4,6 +4,8 @@ export interface CitationLink {
   label: string;
   url: string;
   emphasis: 'primary' | 'secondary';
+  /** What the link is, when the icon set has a sign for it (else it reads as an external link). */
+  icon?: 'open_access' | 'doi' | 'journal';
 }
 
 export function isScholarlyResourceUrl(value: string) {
@@ -76,6 +78,7 @@ export function citationLinks(metadata?: ScholarlyMetadata): CitationLink[] {
           label: metadata.openAccess ? 'Read full text' : 'View full text',
           url: metadata.fullTextUrl,
           emphasis: 'primary',
+          ...(metadata.openAccess ? { icon: 'open_access' as const } : {}),
         }
       : null,
     metadata.doi
@@ -83,6 +86,7 @@ export function citationLinks(metadata?: ScholarlyMetadata): CitationLink[] {
           label: 'Open DOI',
           url: `https://doi.org/${metadata.doi}`,
           emphasis: 'secondary',
+          icon: 'doi',
         }
       : null,
     metadata.landingUrl
@@ -97,6 +101,7 @@ export function citationLinks(metadata?: ScholarlyMetadata): CitationLink[] {
           label: 'Journal page',
           url: metadata.journalUrl,
           emphasis: 'secondary',
+          icon: 'journal',
         }
       : null,
   ];

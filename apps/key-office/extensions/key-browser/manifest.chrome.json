@@ -47,6 +47,7 @@
         "trigger.js",
         "google-docs-read.js",
         "document-api.js",
+        "panel-icons.js",
         "content.js",
         "pill-detect.js",
         "pill.js"

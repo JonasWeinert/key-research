@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useState, type ComponentType } from "react";
 import { Button, Select } from "@key/design-system";
 import { Group, Row } from "../../../apps/key-office/apps/key/src/renderer/Settings";
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { libraryAction } from "../../../apps/key-office/apps/key/src/renderer/actions-library";
 import { shellUi } from "../../../apps/key-office/apps/key/src/renderer/actions-shell";
 import { shortcutLabel } from "../../../apps/key-office/apps/key/src/renderer/contributions/shortcuts";
@@ -247,7 +248,7 @@ function NeverShareRows({ workspaceId }: { workspaceId?: string }) {
       <Row label="Never share tags">
         <div className="kx-agent-settings-chips">
           {list.tags.map((t) => (
-            <span key={t} className="kx-agent-settings-chip">#{t}<button type="button" aria-label={`Share #${t} again`} onClick={() => setNeverShare({ ...list, tags: list.tags.filter((x) => x !== t) })}>×</button></span>
+            <span key={t} className="kx-agent-settings-chip">#{t}<button type="button" aria-label={`Share #${t} again`} onClick={() => setNeverShare({ ...list, tags: list.tags.filter((x) => x !== t) })}><Icon name="close" size={10} /></button></span>
           ))}
           <input className="kx-agent-settings-field is-short" value={tag} placeholder="Add a tag" aria-label="Add a tag never to share" onChange={(e) => setTag(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addTag(); } }} onBlur={addTag} />
@@ -256,7 +257,7 @@ function NeverShareRows({ workspaceId }: { workspaceId?: string }) {
       <Row label="Never share collections">
         <div className="kx-agent-settings-chips">
           {list.collections.map((c) => (
-            <span key={c.id} className="kx-agent-settings-chip">{c.name}<button type="button" aria-label={`Share ${c.name} again`} onClick={() => setNeverShare({ ...list, collections: list.collections.filter((x) => x.id !== c.id) })}>×</button></span>
+            <span key={c.id} className="kx-agent-settings-chip">{c.name}<button type="button" aria-label={`Share ${c.name} again`} onClick={() => setNeverShare({ ...list, collections: list.collections.filter((x) => x.id !== c.id) })}><Icon name="close" size={10} /></button></span>
           ))}
           {free.length > 0 && (
             <Select aria-label="Add a collection never to share" value="" onChange={(e) => { const c = free.find((x) => x.id === e.target.value); if (c) setNeverShare({ ...list, collections: [...list.collections, c] }); }}>

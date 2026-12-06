@@ -7,6 +7,7 @@
 // L the laser pointer, Esc or - ends the show. A rehearsal times each slide.
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { deckInfo, deckNotes, drawFrame, slideThumb, startShow, type DeckInfo, type Frame, type ShowEngine, type ShowStatus } from "./engine";
+import { InlineIcon as Icon } from "@key/office-kit/icons";
 import "./show.css";
 
 type Init = { id: number; role: "audience" | "presenter"; doc: number; from: number; title: string; rehearse: boolean; presenter: boolean; testMode: boolean };
@@ -423,10 +424,10 @@ function Presenter({ init }: { init: Init }) {
           />
           <div className="kx-presenter-nav">
             <button onClick={() => send({ type: "command", cmd: "prev" })} aria-label="Previous">
-              ‹ Previous
+              <Icon name="chevronLeft" size={12} /> Previous
             </button>
             <button onClick={() => send({ type: "command", cmd: "next" })} aria-label="Next">
-              Next ›
+              Next <Icon name="chevronRight" size={12} />
             </button>
           </div>
         </section>

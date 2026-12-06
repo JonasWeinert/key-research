@@ -19,8 +19,8 @@ const button = (action: string, title: string, icon: string | null, order: numbe
 button("item.open", "Open", null, 0, { show: "label", run: ({ item, info }) => openItemAt(item, "tab", info.title) });
 button("selection.open-beside", "Beside", "split", 1, { show: "both", run: ({ item, info }) => openItemAt(item, "split", info.title) });
 button("copy-link", "Copy link", "link", 2, { show: "icon", hint: "Copy link", ariaLabel: "Copy link", run: ({ items }) => void copyItemLink(items.map((i) => ({ item: i, title: i.title }))) });
-button("copy-citation", "Copy citation", "quote", 3, { show: "icon", hint: "Copy citation", ariaLabel: "Copy citation", run: ({ invoke, workspaceId, items }) => void copyCitation(invoke, workspaceId, items) }, "item.isSource");
-button("send-to", "Send to", "arrowRight", 4, { show: "icon", hint: "Send to a canvas or note", ariaLabel: "Send to", run: ({ items }) => sendTo(items) });
+button("copy-citation", "Copy citation", "cite", 3, { show: "icon", hint: "Copy citation", ariaLabel: "Copy citation", run: ({ invoke, workspaceId, items }) => void copyCitation(invoke, workspaceId, items) }, "item.isSource");
+button("send-to", "Send to", "send", 4, { show: "icon", hint: "Send to a canvas or note", ariaLabel: "Send to", run: ({ items }) => sendTo(items) });
 
 /** `documentViewId`: the inspector shows a document tab (what it is, or nothing else selected):
  *  its Info section comes with it, in place of the editor's File › Info page. */

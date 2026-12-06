@@ -4,6 +4,7 @@
 import type { ReactNode } from "react";
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { InlineIcon as Icon } from "../icons";
 import "./dialogs.css";
 
 export interface SheetProps {
@@ -118,9 +119,7 @@ export function Sheet(props: SheetProps) {
           <h2 id={titleId}>{title}</h2>
           {subtitle && <p>{subtitle}</p>}
           <button type="button" className="kdx-close" aria-label="Close" onClick={close}>
-            <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
-              <path d="M1.5 1.5l7 7M8.5 1.5l-7 7" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-            </svg>
+            <Icon name="close" size={12} />
           </button>
           {tabs && tabs.length > 1 && <Tabs tabs={tabs} value={tab ?? tabs[0].id} onChange={(id) => onTab?.(id)} />}
         </header>

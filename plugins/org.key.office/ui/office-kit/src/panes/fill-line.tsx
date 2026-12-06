@@ -265,7 +265,7 @@ export function TileMenu({ label, tiles, columns, onPick }: { label: string; til
     <span className="kdxp-shape-menu" onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setOpen(false)}>
       <PaneButton aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
         {label}
-        <Glyph name="down" size={10} />
+        <Glyph name="chevronDown" size={10} />
       </PaneButton>
       {open && (
         <div className="kdxp-shape-tiles" role="menu" aria-label={label} style={{ gridTemplateColumns: `repeat(${columns}, 28px)` }} onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>

@@ -137,18 +137,9 @@
   font-weight: 600;
 }
 .kx-find-progress-bar {
+  display: flex;
   height: 4px;
   margin: 6px 0;
-  border-radius: var(--kx-radius-pill, var(--kx-radius-sm));
-  background: var(--kx-line);
-  overflow: hidden;
-}
-.kx-find-progress-bar > span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--kx-accent);
-  transition: width 0.25s ease;
 }
 .kx-find-progress-rows {
   margin: 0;
@@ -175,14 +166,7 @@
 .kx-find-progress-row[data-state="failed"] > svg {
   color: var(--kx-amber-text);
 }
-.kx-find-progress-row[data-state="looking"] > svg {
-  animation: kx-find-progress-spin 1.2s linear infinite;
-}
-@keyframes kx-find-progress-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
+
 @media (prefers-reduced-motion: reduce) {
   .kx-find-progress-row[data-state="looking"] > svg {
     animation: none;

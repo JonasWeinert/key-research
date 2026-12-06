@@ -121,7 +121,7 @@ function Assessments({ cx, toolId, toolIds, onTool, onAdd }: { cx: ReviewContext
       </div>
       {tool.error || list.error ? <LoadError error={tool.error ?? list.error} retry={() => (tool.reload(), list.reload())} /> : null}
       {list.value && !rows.length ? (
-        <Empty icon="warning" title="No studies to assess yet" action={<Btn onClick={() => void calls.includeStudies(spec.id).then(() => list.reload(), cx.fail)}>Add included studies</Btn>}>
+        <Empty icon="riskOfBias" title="No studies to assess yet" action={<Btn onClick={() => void calls.includeStudies(spec.id).then(() => list.reload(), cx.fail)}>Add included studies</Btn>}>
           Studies appear here once they are included at full text.
         </Empty>
       ) : (

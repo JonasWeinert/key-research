@@ -8,6 +8,7 @@ import { libraryChanged } from "../../../apps/key-office/apps/key/src/renderer/l
 import { type Invoke, type Source } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 import { Group, Row } from "../../../apps/key-office/apps/key/src/renderer/Settings";
 import "./biblio.css";
+import { ActionMark } from "../../../apps/key-office/apps/key/src/renderer/motion";
 
 interface KeyInfo {
   key?: string | null;
@@ -76,7 +77,7 @@ export function CitationKeyRow({ invoke, workspaceId, source, onChanged }: { inv
             })
           }
         >
-          <Icon name={copied ? "check" : "copy"} size={12} />
+          {copied ? <ActionMark kind="copied" size={12} /> : <Icon name="copy" size={12} />}
         </button>
         <button
           type="button"

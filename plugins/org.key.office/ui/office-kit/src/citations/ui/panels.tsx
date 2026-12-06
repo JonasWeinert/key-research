@@ -7,7 +7,7 @@ import { StatusItem } from "../../ribbon/status";
 import { Sheet } from "../../dialogs/Sheet";
 import { originName } from "../model";
 import { citationCountLabel, citationsPaneTip } from "../surface";
-import { Icon, type IconName } from "./icons";
+import { InlineIcon as Icon, type AppIconName, type IconName } from "../../icons";
 import { useCiteState, useController } from "./hooks";
 
 export { CONVERT_DIALOG };
@@ -25,7 +25,7 @@ export function CitationsStatusItem() {
   return <StatusItem icon="citation" label={label} pressed={open} tip={citationsPaneTip(open)} onClick={() => editor.togglePane(CITATIONS_PANE)} />;
 }
 
-function GroupButton({ icon, label, title, onClick, disabled, large, badge, pressed, badgeTone, iconOnly }: { icon: IconName; label: string; title?: string; onClick(): void; disabled?: boolean; large?: boolean; badge?: number; pressed?: boolean; badgeTone?: "count"; iconOnly?: boolean }) {
+function GroupButton({ icon, label, title, onClick, disabled, large, badge, pressed, badgeTone, iconOnly }: { icon: IconName | AppIconName; label: string; title?: string; onClick(): void; disabled?: boolean; large?: boolean; badge?: number; pressed?: boolean; badgeTone?: "count"; iconOnly?: boolean }) {
   return (
     <button
       type="button"
@@ -61,7 +61,7 @@ export function CitationsGroup({ editor, compact }: { editor: EditorController; 
     <GroupButton
       large={!compact}
       iconOnly={compact}
-      icon="pane"
+      icon="citation"
       label="Citations"
       title="Citations: every citation and source in this document (⌃⌘⇧C)"
       badge={count}
@@ -70,13 +70,13 @@ export function CitationsGroup({ editor, compact }: { editor: EditorController; 
       onClick={() => editor.togglePane(CITATIONS_PANE)}
     />
   );
-  const bibliography = <GroupButton iconOnly={compact} icon="list" label="Bibliography" title="Insert the bibliography here (or update it)" onClick={() => void c.session.insertBibliography()} />;
+  const bibliography = <GroupButton iconOnly={compact} icon="bibliography" label="Bibliography" title="Insert the bibliography here (or update it)" onClick={() => void c.session.insertBibliography()} />;
   const refresh = <GroupButton iconOnly={compact} icon="sync" label={state.rendering ? "Refreshing…" : "Refresh"} title="Refresh: format every citation and the bibliography again" disabled={state.rendering} onClick={() => void c.session.refresh(true)} />;
-  const check = <GroupButton iconOnly={compact} icon="warning" label="Check References" badge={problems} disabled={!c.provider.check} onClick={() => editor.togglePane(CHECK_PANE)} />;
+  const check = <GroupButton iconOnly={compact} icon="references" label="Check References" badge={problems} disabled={!c.provider.check} onClick={() => editor.togglePane(CHECK_PANE)} />;
   const convert = (
     <GroupButton
       iconOnly={compact}
-      icon="book"
+      icon="convert"
       label="Convert Citations"
       title={state.foreign.length ? "Convert Citations: Zotero, Mendeley, EndNote, Citavi, Word and other citations to Key citations" : "No other managers’ citations in this document"}
       disabled={!state.foreign.length}
@@ -111,7 +111,7 @@ export function CitationsGroup({ editor, compact }: { editor: EditorController; 
       </select>
     </label>
   );
-  const insert = <GroupButton large icon="quote" label="Insert Citation" title="Insert Citation (⌃⌘C), or type @ in the text" onClick={() => void c.insertCitation()} />;
+  const insert = <GroupButton large icon="cite" label="Insert Citation" title="Insert Citation (⌃⌘C), or type @ in the text" onClick={() => void c.insertCitation()} />;
   if (compact)
     return (
       <div className="kd-cite-group is-compact">

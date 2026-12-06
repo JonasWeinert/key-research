@@ -252,14 +252,6 @@
   background: var(--key-ui-focus);
   color: var(--key-ui-bg);
 }
-.kx-reading-spin {
-  animation: kx-reading-spin 1.1s linear infinite;
-}
-@keyframes kx-reading-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
 
 /* The selection's toolbar and the popovers share the reader's floating material. */
 .kx-reading-popover {

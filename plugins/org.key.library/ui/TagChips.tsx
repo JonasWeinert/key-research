@@ -1,5 +1,6 @@
 import { Button, Input } from "@key/design-system";
 import { useState } from "react";
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 export default function TagChips({
   name,
   label,
@@ -41,7 +42,7 @@ export default function TagChips({
             onClick={() => setValues(values.filter((x) => x !== v))}
             aria-label={`Remove ${label} ${v}`}
           >
-            {v} ×
+            {v} <Icon name="close" size={10} aria-hidden />
           </Button>
         ))}
         <Input

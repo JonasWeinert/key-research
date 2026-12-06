@@ -24,21 +24,23 @@
   --kx-field-bg: #ffffff;
   --kx-field-border: rgb(0 0 0 / 0.44);
   --kx-field-placeholder: #67676c;
-  --kx-field-focus: #3e7d2c;
+  --kx-field-focus: #177878;
   --kx-sidebar-selected: rgb(0 0 0 / 0.09);
-  --kx-accent: #3e7d2c;
+  --kx-accent: #177878;
   --kx-accent-ink: #ffffff;
   --kx-on-accent: rgb(255 255 255 / 0.2);
-  --kx-accent-soft: rgb(62 125 44 / 0.11);
+  --kx-accent-soft: rgb(23 120 120 / 0.11);
   --kx-green: #1f9d55;
   --kx-amber: #c77700;
   --kx-red: #d93a30;
   --kx-indigo: #5b5bd6;
+  /* The agent icon's spark: the one colour outside the palette. */
+  --kx-magic: #c81e9e;
   /* Readable roles that hold WCAG AA on every surface (bg, raised, sunken, tinted):
      quiet text that still carries meaning (hints, markers, meta), accent text on its soft
      fill, inline code, and lines that are part of content (rules, table grids, 3:1). */
   --kx-text-muted: #67676c;
-  --kx-accent-text: #356b25;
+  --kx-accent-text: #136a6a;
   --kx-code-ink: #c42f25;
   /* Syntax colours for code in agent answers (Xcode's default palette, adjusted for contrast). */
   --kx-syntax-keyword: #9b2393;
@@ -83,10 +85,10 @@
   --kx-sidebar-selected-ink: #1d1d1f;
   /* The focused list selection and menu highlight: the accent in light, a deeper accent in dark
      so a selected band reads as selection, not as a button. Its ink holds 4.5:1. */
-  --kx-selection: #3e7d2c;
+  --kx-selection: #177878;
   --kx-selection-ink: #ffffff;
   /* Unfocused list selection; hover edge of a field; search fields; disabled controls (fill, ink and edge together). */
-  --kx-selection-inactive: rgb(62 125 44 / 0.13);
+  --kx-selection-inactive: rgb(23 120 120 / 0.13);
   --kx-field-border-hover: rgb(0 0 0 / 0.56);
   --kx-search-bg: #ffffff;
   --kx-search-border: rgb(0 0 0 / 0.44);
@@ -200,16 +202,17 @@
   --kx-field-bg: rgb(255 255 255 / 0.055);
   --kx-field-border: rgb(255 255 255 / 0.36);
   --kx-field-placeholder: #a1a1a8;
-  --kx-field-focus: #7fb85a;
+  --kx-field-focus: #5cc4c0;
   --kx-sidebar-selected: rgb(255 255 255 / 0.11);
-  --kx-accent: #7fb85a;
-  --kx-accent-soft: rgb(127 184 90 / 0.2);
+  --kx-accent: #5cc4c0;
+  --kx-accent-soft: rgb(92 196 192 / 0.2);
   --kx-green: #3bd17f;
   --kx-amber: #ffb340;
   --kx-red: #ff6961;
   --kx-indigo: #8e8cf5;
+  --kx-magic: #ff74d4;
   --kx-text-muted: #929299;
-  --kx-accent-text: #93c96e;
+  --kx-accent-text: #7dd3cf;
   --kx-code-ink: #ff6961;
   --kx-syntax-keyword: #ff7ab2;
   --kx-syntax-string: #ff8170;
@@ -251,9 +254,9 @@
   --kx-title-ink: #f2f2f4;
   --kx-header-bg: #1e1e20;
   --kx-sidebar-selected-ink: #f2f2f4;
-  --kx-selection: #58803e;
+  --kx-selection: #3a7c7a;
   --kx-selection-ink: #ffffff;
-  --kx-selection-inactive: rgb(127 184 90 / 0.22);
+  --kx-selection-inactive: rgb(92 196 192 / 0.22);
   --kx-field-border-hover: rgb(255 255 255 / 0.48);
   --kx-search-bg: rgb(255 255 255 / 0.055);
   --kx-search-border: rgb(255 255 255 / 0.36);
@@ -363,16 +366,17 @@
     --kx-field-bg: rgb(255 255 255 / 0.055);
     --kx-field-border: rgb(255 255 255 / 0.36);
     --kx-field-placeholder: #a1a1a8;
-    --kx-field-focus: #7fb85a;
+    --kx-field-focus: #5cc4c0;
     --kx-sidebar-selected: rgb(255 255 255 / 0.11);
-    --kx-accent: #7fb85a;
-    --kx-accent-soft: rgb(127 184 90 / 0.2);
+    --kx-accent: #5cc4c0;
+    --kx-accent-soft: rgb(92 196 192 / 0.2);
     --kx-green: #3bd17f;
     --kx-amber: #ffb340;
     --kx-red: #ff6961;
     --kx-indigo: #8e8cf5;
+    --kx-magic: #ff74d4;
     --kx-text-muted: #929299;
-    --kx-accent-text: #93c96e;
+    --kx-accent-text: #7dd3cf;
     --kx-code-ink: #ff6961;
     --kx-syntax-keyword: #ff7ab2;
     --kx-syntax-string: #ff8170;
@@ -414,9 +418,9 @@
     --kx-title-ink: #f2f2f4;
     --kx-header-bg: #1e1e20;
     --kx-sidebar-selected-ink: #f2f2f4;
-    --kx-selection: #58803e;
+    --kx-selection: #3a7c7a;
     --kx-selection-ink: #ffffff;
-    --kx-selection-inactive: rgb(127 184 90 / 0.22);
+    --kx-selection-inactive: rgb(92 196 192 / 0.22);
     --kx-field-border-hover: rgb(255 255 255 / 0.48);
     --kx-search-bg: rgb(255 255 255 / 0.055);
     --kx-search-border: rgb(255 255 255 / 0.36);
@@ -573,6 +577,14 @@
   --border-subtle: var(--kx-line);
   --hover: var(--kx-fill);
   --color-brand-secondary: var(--kx-accent);
+}
+
+/* The caret stroke inside an icon is the accent (--kx-glyph-caret, read by the glyph components
+   as var(--kx-glyph-caret, var(--kx-accent, currentColor))). Where the accent would vanish or
+   mislead (disabled, selected, current, pressed or checked controls, and every accent-filled or
+   destructive surface, which set it in their own rules), it follows the text colour instead. */
+:where(:disabled, [aria-disabled="true"], [aria-selected="true"], [aria-current], [aria-pressed="true"], [aria-checked="true"]) {
+  --kx-glyph-caret: currentColor;
 }
 :is(.key-shell, .key-global-drawer) :is(.kui-button, .kui-input, .kui-select) {
   border-radius: var(--kx-radius-sm);
@@ -788,6 +800,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
 }
 .kx-nav-item[aria-current="page"] {
   background: var(--kx-sidebar-selected);
+  --kx-glyph-caret: currentColor;
   color: var(--kx-sidebar-selected-ink);
   font-weight: 500;
 }
@@ -893,6 +906,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
 }
 .key-create-menu > button:hover {
   background: var(--kx-accent);
+  --kx-glyph-caret: currentColor;
   color: var(--kx-accent-ink);
 }
 .key-create-menu > button:hover svg {
@@ -1065,6 +1079,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
 .key-shell .key-workspace-dropdown .kui-button:hover:not(:disabled),
 .key-shell .key-workspace-dropdown .kui-button:focus-visible {
   background: var(--kx-accent);
+  --kx-glyph-caret: currentColor;
   color: var(--kx-accent-ink);
   outline: none;
 }
@@ -1111,6 +1126,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
 /* Over the highlighted row the button takes the row's ink. */
 .key-shell .key-workspace-row:hover > .kui-button {
   background: var(--kx-accent);
+  --kx-glyph-caret: currentColor;
   color: var(--kx-accent-ink);
 }
 .key-workspace-row:hover .key-workspace-new-window {
@@ -1462,51 +1478,14 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   font-size: var(--kx-font-size-small);
   font-variant-numeric: tabular-nums;
 }
+/* A meter is the caret bar (ProgressBar in motion.tsx) in a thin line's room. */
 .kx-meter {
   height: 6px;
-  overflow: hidden;
-  border-radius: var(--kx-radius-pill);
-  background: color-mix(in srgb, var(--kx-accent) 16%, transparent);
-}
-.kx-meter > span {
-  display: block;
-  height: 100%;
-  min-width: 6px;
-  border-radius: inherit;
-  background: var(--kx-accent);
-  transition: width 400ms var(--kx-ease);
-}
-.kx-meter[data-indeterminate="true"] > span {
-  animation: kx-meter-sweep 1.4s var(--kx-ease) infinite;
-}
-@keyframes kx-meter-sweep {
-  from { transform: translateX(-100%); }
-  to { transform: translateX(340%); }
 }
 
 /* Indexing activity: progress ring, footer pill and panel, banner */
 .kx-ring {
   flex: none;
-  transform: rotate(-90deg);
-}
-.kx-ring circle {
-  fill: none;
-  stroke-width: 2.2;
-}
-.kx-ring-track {
-  stroke: color-mix(in srgb, var(--kx-accent) 18%, transparent);
-}
-.kx-ring-value {
-  stroke: var(--kx-accent);
-  stroke-linecap: round;
-  transition: stroke-dashoffset 500ms var(--kx-ease);
-}
-.kx-ring[data-indeterminate="true"] {
-  animation: kx-ring-spin 1s linear infinite;
-}
-@keyframes kx-ring-spin {
-  from { transform: rotate(-90deg); }
-  to { transform: rotate(270deg); }
 }
 .kx-activity-panel {
   display: grid;
@@ -1683,6 +1662,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   height: 34px;
   border-radius: var(--kx-radius-md);
   background: var(--kx-accent);
+  --kx-glyph-caret: currentColor;
   color: var(--kx-accent-ink);
 }
 .kx-model-text {
@@ -1734,6 +1714,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
 }
 .kx-model-card[data-failed="true"] .kx-model-icon {
   background: var(--kx-red);
+  --kx-glyph-caret: currentColor;
 }
 .kx-model-pill {
   display: grid;
@@ -1966,6 +1947,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   border: 0;
   border-radius: var(--kx-radius-sm);
   background: var(--kx-accent);
+  --kx-glyph-caret: currentColor;
   color: var(--kx-accent-ink);
   font: 500 var(--kx-font-size-body) var(--kx-font);
   box-shadow: 0 0.5px 1px rgb(0 0 0 / 0.15), inset 0 0.5px 0 rgb(255 255 255 / 0.18);
@@ -2222,6 +2204,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
 }
 .key-shell .key-library-tools-popover .kui-button:hover:not(:disabled) {
   background: var(--kx-accent);
+  --kx-glyph-caret: currentColor;
   color: var(--kx-accent-ink);
 }
 .key-library-tools-popover .kui-button:hover:not(:disabled) svg {
@@ -2306,6 +2289,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
 }
 .kx-control[aria-pressed="true"] .kx-count {
   background: var(--kx-accent);
+  --kx-glyph-caret: currentColor;
   color: var(--kx-accent-ink);
 }
 .key-library .kx-control-select {
@@ -2541,6 +2525,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
 .key-library .key-beui-table .key-motion-checkbox[data-state="indeterminate"] {
   border-color: var(--kx-accent);
   background: var(--kx-accent);
+  --kx-glyph-caret: currentColor;
   color: var(--kx-accent-ink);
 }
 .key-library .key-source-title {
@@ -2599,11 +2584,10 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
 .key-library .key-source-status.needs_source {
   color: var(--kx-red);
 }
-.key-library .key-source-grid progress {
+.key-library .key-source-grid .kx-progress-bar {
   width: 120px;
   height: 3px;
   margin: 4px 0 0 16px;
-  accent-color: var(--kx-accent);
 }
 .key-shell .key-library .key-table-actions .kui-button,
 .key-shell .key-library .key-source-grid th .kui-button {
@@ -2838,10 +2822,9 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   color: var(--kx-text-2);
   font-size: var(--kx-font-size-small);
 }
-.key-library .key-activity-item progress {
+.key-library .key-activity-item .kx-progress-bar {
   width: 100%;
   height: 4px;
-  accent-color: var(--kx-accent);
 }
 
 /* Passage results */
@@ -2967,8 +2950,6 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   .key-workspace-dropdown,
   .key-library-tools-popover,
   .key-library-detail,
-  .kx-ring,
-  .kx-meter > span,
   .kx-status-dot,
   .kx-skeleton > * {
     animation: none;
@@ -3845,6 +3826,7 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
 }
 .kx-tree-row[data-current="true"] {
   background: var(--kx-sidebar-selected);
+  --kx-glyph-caret: currentColor;
 }
 .kx-tree-row[data-drop="inside"] {
   background: var(--kx-accent-soft);
@@ -4112,6 +4094,7 @@ button.kx-note-source:hover {
 }
 .key-sidebar-section > .kx-section-title.kx-nav-item[aria-current="page"] {
   background: var(--kx-sidebar-selected);
+  --kx-glyph-caret: currentColor;
   color: var(--kx-text);
 }
 

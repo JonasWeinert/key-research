@@ -24,11 +24,11 @@ import "./db-boolean.css";
 const OWNER = "org.key.literature";
 const DatabaseSearchPage = lazyComponent(() => import("./DatabaseSearchPage").then((m) => m.default));
 
-contributeView(OWNER, { id: "databases", title: "Database search", icon: "database", opens: [], ui: { kind: "native", component: "databases" } }, ({ invoke, workspaceId, viewId, active }) => (
+contributeView(OWNER, { id: "databases", title: "Database search", icon: "databaseSearch", opens: [], ui: { kind: "native", component: "databases" } }, ({ invoke, workspaceId, viewId, active }) => (
   <DatabaseSearchPage invoke={invoke} workspaceId={workspaceId} viewId={viewId} active={active} />
 ));
 
-contributeMenu<PaletteContext>(OWNER, { menu: "palette", action: "databases", title: "Search databases…", icon: "database", group: PALETTE_LEAD, order: 50, when: "workspace.open" }, {
+contributeMenu<PaletteContext>(OWNER, { menu: "palette", action: "databases", title: "Search databases…", icon: "databaseSearch", group: PALETTE_LEAD, order: 50, when: "workspace.open" }, {
   keywords: "pubmed scopus web of science openalex systematic review query builder",
   run: ({ workspaceId }) => workspaceId && openDatabaseSearch(workspaceId),
 });

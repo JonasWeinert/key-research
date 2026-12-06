@@ -215,11 +215,11 @@ function LibrarySelection({
   const facts: Fact[] = overview
     ? [
         ["With a PDF", overview.withPdf, "filePdf"],
-        ["Unread", overview.unread, "book"],
+        ["Unread", overview.unread, "unread"],
         ["Starred", overview.starred, "star"],
-        ["Retracted", overview.retracted, "warning", overview.retracted ? "warn" : "muted"],
-        ["Missing DOI", overview.missingDoi, "link", overview.missingDoi ? undefined : "muted"],
-        ["Missing abstract", overview.missingAbstract, "text", overview.missingAbstract ? undefined : "muted"],
+        ["Retracted", overview.retracted, "retracted", overview.retracted ? "warn" : "muted"],
+        ["Missing DOI", overview.missingDoi, "doi", overview.missingDoi ? undefined : "muted"],
+        ["Missing abstract", overview.missingAbstract, "abstract", overview.missingAbstract ? undefined : "muted"],
       ]
     : [];
   const duplicates = overview?.duplicates ?? [];
@@ -343,7 +343,7 @@ function LibrarySelection({
                   <TriChip
                     key={c.id}
                     label={names.get(c.id) ?? c.name}
-                    icon="folder"
+                    icon="collection"
                     count={c.count}
                     total={total}
                     onAdd={() => void edit({ collectionsAdd: [c.id] })}
@@ -373,7 +373,7 @@ function LibrarySelection({
                 />}
                 {lookups && <ActionButton icon="sync" label="Refresh metadata…" title="Compare with the sources' identifiers and choose what to update" onClick={() => onMetadata(ids)} />}
                 {lookups && <ActionButton
-                  icon="globe"
+                  icon="databaseSearch"
                   label="Look up"
                   title="Look the selection up in OpenAlex: authors, journal, topics, funding and citations"
                   onClick={() =>
@@ -384,7 +384,7 @@ function LibrarySelection({
                   }
                 />}
                 {lookups && <ActionButton
-                  icon="warning"
+                  icon="retracted"
                   label="Check retractions"
                   onClick={() =>
                     void attempt("Checking for retractions…", async () => {
@@ -400,12 +400,12 @@ function LibrarySelection({
               {finder && <finder.FindPdfResultsList invoke={invoke} workspaceId={workspaceId} />}
               <h3>AI</h3>
               <div className="kx-selection-buttons">
-                {registered("ai").length ? actionButtons("ai") : <ActionButton icon="sparkle" label="Fill with AI…" title="Fill a property with AI or a rule" onClick={() => onFill(loaded)} />}
+                {registered("ai").length ? actionButtons("ai") : <ActionButton icon="wand" label="Fill with AI…" title="Fill a property with AI or a rule" onClick={() => onFill(loaded)} />}
               </div>
               {sheets && (<><h3>Cite and export</h3>
               <div className="kx-selection-buttons">
-                <ActionButton icon="quote" label="Copy references" onClick={() => void copyCitation(invoke, workspaceId, ids.map((id) => ({ kind: "source", id })))} />
-                <ActionButton icon="quote" label="Copy in-text citation" onClick={() => void copyInTextCitation(invoke, workspaceId, ids.map((id) => ({ kind: "source", id })))} />
+                <ActionButton icon="references" label="Copy references" onClick={() => void copyCitation(invoke, workspaceId, ids.map((id) => ({ kind: "source", id })))} />
+                <ActionButton icon="cite" label="Copy in-text citation" onClick={() => void copyInTextCitation(invoke, workspaceId, ids.map((id) => ({ kind: "source", id })))} />
                 <ActionButton
                   icon="copy"
                   label="Copy BibTeX"
@@ -416,7 +416,7 @@ function LibrarySelection({
                     })
                   }
                 />
-                <ActionButton icon="upload" label="Export…" onClick={() => sheets.open({ workspaceId, ids })} />
+                <ActionButton icon="export" label="Export…" onClick={() => sheets.open({ workspaceId, ids })} />
                 {actionButtons("cite")}
               </div></>)}
               <h3>Organise</h3>
@@ -538,7 +538,7 @@ function BatchField({ label, state, number, onCommit }: { label: string; state: 
 }
 
 /** A chip on all or some of the sources: a partial one adds to all when clicked; × takes it off all. */
-function TriChip({ label, icon, count, total, onAdd, onRemove }: { label: string; icon: "tag" | "folder"; count: number; total: number; onAdd: () => void; onRemove: () => void }) {
+function TriChip({ label, icon, count, total, onAdd, onRemove }: { label: string; icon: "tag" | "collection"; count: number; total: number; onAdd: () => void; onRemove: () => void }) {
   const partial = count < total;
   return (
     <span className="kx-chip kx-tri-chip" data-partial={partial || undefined} title={partial ? `On ${count} of ${total} · click to add to all` : `On all ${total}`}>

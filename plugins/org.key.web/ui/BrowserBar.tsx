@@ -215,7 +215,7 @@ export function BrowserBar({ state, style, onStep, onPage, viewId }: { state: We
   return (
     <nav className="key-web-bar" aria-label="Browser" style={{ ...style, height: WEB_BAR_HEIGHT }} data-loading={state.loading || undefined}>
       <button type="button" disabled={!state.canGoBack} aria-label="Back" title={withKeys("Back", "Mod+[")} onClick={() => onStep(-1)}>
-        <Icon name="chevronRight" size={13} style={{ transform: "scaleX(-1)" }} />
+        <Icon name="chevronLeft" size={13} />
       </button>
       <button type="button" disabled={!state.canGoForward} aria-label="Forward" title={withKeys("Forward", "Mod+]")} onClick={() => onStep(1)}>
         <Icon name="chevronRight" size={13} />
@@ -254,7 +254,7 @@ export function BrowserBar({ state, style, onStep, onPage, viewId }: { state: We
               title={article.doi ? `Add the article this page is about (${article.doi}) as a reference, with its PDF when one is open to you` : "Add the article this page is about as a reference"}
               onClick={() => onPage?.("add-article")}
             >
-              <Icon name="plus" size={12} />
+              <Icon name="addToLibrary" size={12} />
               {article.busy ? "Adding…" : article.possiblyInLibrary ? "Add anyway" : "Add to library"}
             </button>
             {shellContext().invoke && article.title && !article.busy && (

@@ -129,7 +129,7 @@ export function FillCellMark({ sourceId, property, mark: given }: { sourceId: st
           setOpen((o) => !o);
         }}
       >
-        {kind === "stale" ? <Icon name="clock" size={9} /> : kind === "edited" ? <Icon name="pen" size={9} /> : <Icon name="sparkle" size={9} />}
+        {kind === "stale" ? <Icon name="clock" size={9} /> : kind === "edited" ? <Icon name="pen" size={9} /> : <Icon name="wand" size={9} />}
       </button>
       {open && <FillCellPopover anchor={anchor} sourceId={sourceId} property={property} onClose={() => setOpen(false)} />}
     </>
@@ -298,7 +298,7 @@ export function FillCellPopover({ anchor, sourceId, property, onClose }: { ancho
             )}
             <section data-side="ai" aria-label="AI answer">
               <h5>
-                <Icon name={cell.method === "rule" ? "function" : "sparkle"} size={10} /> {cell.method === "rule" ? "Rule's answer" : "AI answer"}
+                <Icon name={cell.method === "rule" ? "function" : "wand"} size={10} /> {cell.method === "rule" ? "Rule's answer" : "AI answer"}
               </h5>
               <div className="kx-fill-cell-value">
                 <Value value={cell.value} />

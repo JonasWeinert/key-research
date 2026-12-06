@@ -11,9 +11,9 @@ it("keeps Search everything's ⌘⇧F, now declared in search's manifest", () =>
 });
 it("keeps citations' copy keys, now declared in its manifest", () => {
   const run = vi.fn();
-  expect(commandSpec({ id: "copy-citation", label: "Copy reference", icon: "quote", run }).keys?.mac).toContain("Meta+Shift+c");
-  expect(commandSpec({ id: "copy-in-text", label: "Copy in-text citation", icon: "quote", run }).keys?.mac).toContain("Meta+Shift+a");
-  expect(commandSpec({ id: "copy-citation", label: "Copy reference", icon: "quote", run }).category).toBe("Selection");
+  expect(commandSpec({ id: "copy-citation", label: "Copy reference", icon: "cite", run }).keys?.mac).toContain("Meta+Shift+c");
+  expect(commandSpec({ id: "copy-in-text", label: "Copy in-text citation", icon: "cite", run }).keys?.mac).toContain("Meta+Shift+a");
+  expect(commandSpec({ id: "copy-citation", label: "Copy reference", icon: "cite", run }).category).toBe("Selection");
 });
 it("keeps the library's Library ⌘⌥L and Highlights ⌘⇧H, now declared in its manifest", () => {
   const run = vi.fn();

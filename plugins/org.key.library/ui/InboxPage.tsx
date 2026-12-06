@@ -426,8 +426,8 @@ export default function InboxPage({ invoke, workspaceId, viewId, active }: { inv
       const item = items.find((i) => `inbox:${i.id}` === entry.key);
       if (!item) return [];
       return [
-        { id: "add", label: item.inLibrary ? "In your library" : destination ? `Add to ${destinationLabel(destination)}` : "Add to library…", icon: "plus" as const, shortcut: "a", disabled: !!item.inLibrary, primary: !item.inLibrary, run: (anchor: HTMLElement | null) => void add([item], anchor) },
-        { id: "save", label: item.saved ? "Back to New" : "Later", icon: "clock" as const, shortcut: "s", run: () => void later([item]) },
+        { id: "add", label: item.inLibrary ? "In your library" : destination ? `Add to ${destinationLabel(destination)}` : "Add to library…", icon: "addToLibrary" as const, shortcut: "a", disabled: !!item.inLibrary, primary: !item.inLibrary, run: (anchor: HTMLElement | null) => void add([item], anchor) },
+        { id: "save", label: item.saved ? "Back to New" : "Later", icon: "snooze" as const, shortcut: "s", run: () => void later([item]) },
         { id: "done", label: "Done", icon: "check" as const, shortcut: "e", run: () => void done([item]) },
       ];
     },
@@ -541,7 +541,7 @@ export default function InboxPage({ invoke, workspaceId, viewId, active }: { inv
     };
     return (
       <div className="kx-ibx-offer">
-        <Icon name="sparkle" size={14} />
+        <Icon name="wand" size={14} />
         <span>
           You’ve added {n} from <b>{f.title}</b> to {name}. Add its new items there straight away?
         </span>
@@ -751,8 +751,8 @@ export default function InboxPage({ invoke, workspaceId, viewId, active }: { inv
                   if (m === "brief" && view !== "unread") setView("unread");
                 }}
                 tabs={[
-                  { id: "list", label: "List", icon: <Icon name="list" size={12} />, title: "The list beside a reading pane" },
-                  { id: "brief", label: "Brief", icon: <Icon name="note" size={12} />, title: "What is new, grouped by what you follow" },
+                  { id: "list", label: "List", icon: <Icon name="list" size={12} filled={mode !== "brief"} />, title: "The list beside a reading pane" },
+                  { id: "brief", label: "Brief", icon: <Icon name="note" size={12} filled={mode === "brief"} />, title: "What is new, grouped by what you follow" },
                 ]}
               />
               <button className="kx-ibx-btn" onClick={() => startReview()} disabled={!reviewable} title="Review one at a time (r)">
@@ -775,7 +775,7 @@ export default function InboxPage({ invoke, workspaceId, viewId, active }: { inv
         <EmptyState className="kx-inbox-empty-state" help="empty.inbox" icon="inbox" action={feeds ? { label: "Follow something…", icon: "plus", onClick: followSomething } : undefined} learnMore={feeds ? "feeds.what" : undefined} />
       )}
       {!nothingAtAll && empty && !query && (
-        <EmptyState className="kx-inbox-empty-state" help={view === "unread" && !filter.savedByYou ? "empty.inbox-caught-up" : view === "saved" || filter.savedByYou ? "empty.inbox-saved" : "empty.inbox-none"} icon={view === "saved" || filter.savedByYou ? "clock" : "check"} />
+        <EmptyState className="kx-inbox-empty-state" help={view === "unread" && !filter.savedByYou ? "empty.inbox-caught-up" : view === "saved" || filter.savedByYou ? "empty.inbox-saved" : "empty.inbox-none"} icon={view === "saved" || filter.savedByYou ? "snooze" : "check"} />
       )}
       {!nothingAtAll && empty && query && (
         <div className="kx-ibx-caught">
@@ -893,7 +893,7 @@ export default function InboxPage({ invoke, workspaceId, viewId, active }: { inv
                 )}
                 {feeds && (
                   <OverflowItem id="feeds" priority={4} collapse="icon" label="Feeds & alerts…" icon={<Icon name="feed" size={13} />}>
-                    <button className="kx-page-action" onClick={() => setManaging(true)} title="Everything you follow, OPML and how long items are kept">
+                    <button className="kx-page-action" aria-label="Feeds & alerts…" onClick={() => setManaging(true)} title="Everything you follow, OPML and how long items are kept">
                       <Icon name="feed" size={12} /> <span data-ovf-label>Feeds &amp; alerts…</span>
                     </button>
                   </OverflowItem>
@@ -1121,7 +1121,7 @@ export default function InboxPage({ invoke, workspaceId, viewId, active }: { inv
             const anchor = menu.anchor ?? null;
             return [
               <button key="add" role="menuitem" disabled={chosen.every((i) => !!i.inLibrary)} onClick={run(() => void add(chosen, anchor))}>
-                <Icon name="plus" size={13} /> {!several && one?.inLibrary ? "In your library" : `${several ? `Add ${chosen.length} to` : "Add to"} ${destination ? destinationLabel(destination) : "library…"}`}
+                <Icon name="addToLibrary" size={13} /> {!several && one?.inLibrary ? "In your library" : `${several ? `Add ${chosen.length} to` : "Add to"} ${destination ? destinationLabel(destination) : "library…"}`}
               </button>,
               <button key="where" role="menuitem" disabled={chosen.every((i) => !!i.inLibrary)} onClick={run(() => void add(chosen, anchor, "ask"))}>
                 <Icon name="collection" size={13} /> Add elsewhere…
@@ -1132,7 +1132,7 @@ export default function InboxPage({ invoke, workspaceId, viewId, active }: { inv
                 </button>
               ),
               <button key="later" role="menuitem" onClick={run(() => void later(chosen))}>
-                <Icon name="clock" size={13} /> {chosen.some((i) => !i.saved) ? "Later" : "Back to New"}
+                <Icon name="snooze" size={13} /> {chosen.some((i) => !i.saved) ? "Later" : "Back to New"}
               </button>,
               <button key="read" role="menuitem" onClick={run(() => toggleRead(chosen))}>
                 <Icon name="readHalf" size={13} /> {chosen.some((i) => !i.read) ? "Mark read" : "Mark unread"}
@@ -1149,11 +1149,11 @@ export default function InboxPage({ invoke, workspaceId, viewId, active }: { inv
               </button>,
               !several && one && sourceOf(one) && (
                 <button key="source" role="menuitem" onClick={run(() => openSource(one))}>
-                  <Icon name="doc" size={13} /> Open in your library
+                  <Icon name="books" size={13} /> Open in your library
                 </button>
               ),
               <button key="cite" role="menuitem" onClick={run(() => copy(() => copyWorkReferences(workspaceId, menu.ids)))}>
-                <Icon name="quote" size={13} /> {several ? "Copy references" : "Copy reference"}
+                <Icon name={several ? "references" : "reference"} size={13} /> {several ? "Copy references" : "Copy reference"}
               </button>,
               <button key="bib" role="menuitem" onClick={run(() => copy(() => copyWorkBibtex(workspaceId, menu.ids)))}>
                 <Icon name="copy" size={13} /> Copy BibTeX

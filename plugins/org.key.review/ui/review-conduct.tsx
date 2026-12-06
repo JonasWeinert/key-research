@@ -210,7 +210,7 @@ function AiUsePanel(props: StageProps & { open: boolean; setOpen: (v: boolean) =
   return (
     <div className="kx-sb-ai" aria-label="AI use">
       <div className="kx-sb-ai-head">
-        <Icon name="sparkle" size={13} />
+        <Icon name="wand" size={13} />
         <strong>AI use</strong>
         <span className="kx-rv-muted">
           {u.suggestions ? `${plural(u.suggestions, "suggestion")} logged` : "On, nothing asked yet"}
@@ -313,10 +313,10 @@ function AiUseSheet(props: StageProps & { use: AiUse; reload: () => void; onClos
           <h2>AI use</h2>
           <Explain help="review.ai.audit" />
           <div className="kx-sb-sheet-tools">
-            <Btn small icon="download" onClick={() => void exportFile("ai-statement")}>
+            <Btn small icon="export" onClick={() => void exportFile("ai-statement")}>
               AI use statement
             </Btn>
-            <Btn small icon="table" onClick={() => void exportFile("ai-log")}>
+            <Btn small icon="fileCsv" onClick={() => void exportFile("ai-log")}>
               Log (CSV)
             </Btn>
             <Btn small onClick={onClose}>

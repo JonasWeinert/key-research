@@ -55,12 +55,6 @@ export function usePopoverPosition(rect: DOMRect | null, _deps: unknown[]) {
   return { ref, style };
 }
 
-function SlashIcon({ icon }: { icon: SlashItem["icon"] }): ReactNode {
-  if (typeof icon === "object") return <span className="ne-menu-glyph">{icon.glyph}</span>;
-  if (icon === "warning") return <span className="ne-menu-glyph">!</span>;
-  return <Icon name={icon} size={16} />;
-}
-
 export const SuggestionMenu = forwardRef<SuggestionMenuHandle, { state: MenuState | null }>(function SuggestionMenu({ state }, ref) {
   const [index, setIndex] = useState(0);
   const search = useSeam<SearchFind>("org.key.search.find");
@@ -146,7 +140,7 @@ export const SuggestionMenu = forwardRef<SuggestionMenuHandle, { state: MenuStat
                     onClick={() => state.command(item)}
                   >
                     <span className="ne-menu-icon">
-                      <SlashIcon icon={item.icon} />
+                      <Icon name={item.icon} size={16} />
                     </span>
                     <span className="ne-menu-text">
                       <span className="ne-menu-label">{item.label}</span>

@@ -57,11 +57,11 @@ export function PickerDetail({ row, ctx, on, invoke, workspaceId }: { row: Row |
               Beside
             </Button>
             {(kind === "source" || kind === "highlight") && (
-              <Button icon="quote" title="Copy citation (⌘⇧C)" onClick={() => on.onCopyCitation(row)}>
+              <Button icon="cite" title="Copy citation (⌘⇧C)" onClick={() => on.onCopyCitation(row)}>
                 Copy citation
               </Button>
             )}
-            <Button icon="search" title="Quick look (⌘Y)" onClick={() => quickLook(item)}>
+            <Button icon="quickLook" title="Quick look (⌘Y)" onClick={() => quickLook(item)}>
               Quick look
             </Button>
           </>
@@ -89,7 +89,7 @@ export function PickerDetail({ row, ctx, on, invoke, workspaceId }: { row: Row |
         <Button icon={chosen ? "check" : "plus"} title={chosen ? "Take it out of the citation (␣)" : "Add to the citation (↩)"} onClick={() => on.onToggle(row)}>
           {chosen ? "In the citation" : "Add to citation"}
         </Button>
-        <Button icon="quote" primary title="Cite it here (⌘↩)" onClick={() => on.onSecondary(row)}>
+        <Button icon="cite" primary title="Cite it here (⌘↩)" onClick={() => on.onSecondary(row)}>
           {ctx.editing ? "Update citation" : "Cite here"}
         </Button>
       </>
@@ -144,7 +144,7 @@ export function PickerDetail({ row, ctx, on, invoke, workspaceId }: { row: Row |
     );
   return (
     <div className="kx-spot-preview-plain">
-      <Icon name="clock" size={22} />
+      <Icon name="history" size={22} />
       <h2>{row.text}</h2>
       <p>Press ↩ to search for it again.</p>
     </div>
@@ -207,14 +207,14 @@ function WebDetail({ row, ctx, on }: { row: Extract<Row, { type: "web" }>; ctx: 
             <Button icon={chosen ? "check" : "plus"} title={sourceId ? "Add to the citation (↩)" : "Add to your library and the citation (↩)"} onClick={() => on.onToggle(row)}>
               {chosen ? "In the citation" : sourceId ? "Add to citation" : "Add to library and citation"}
             </Button>
-            <Button icon="quote" primary title="Add it and cite it here (⌘↩)" onClick={() => on.onSecondary(row)}>
+            <Button icon="cite" primary title="Add it and cite it here (⌘↩)" onClick={() => on.onSecondary(row)}>
               Cite here
             </Button>
           </>
         ) : (
           <>
             <WebAddButton hit={hit} web={web} adder={ctx.adder} large />
-            <Button icon="quote" title="Copy citation (⌘⇧C)" onClick={() => on.onCopyCitation(row)}>
+            <Button icon="cite" title="Copy citation (⌘⇧C)" onClick={() => on.onCopyCitation(row)}>
               Copy citation
             </Button>
           </>

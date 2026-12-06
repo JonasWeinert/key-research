@@ -30,6 +30,7 @@ import "./zotero-import.css";
 import { Explain, Hint } from "../../../apps/key-office/apps/key/src/renderer/explain";
 import { shellUi } from "../../../apps/key-office/apps/key/src/renderer/actions-shell";
 import { chosenLibrary, RouteChoice, WebApiPanel, webStatus, type Route, type WebProbe } from "./zotero-web-api";
+import { ProgressBar, ProgressSpines } from "../../../apps/key-office/apps/key/src/renderer/motion";
 
 
 type Collection = ZoteroPreview["collections"][number];
@@ -358,7 +359,7 @@ export function ZoteroImport({ invoke, workspaceId, target, onClose, onDone, onB
         ) : step === "mode" ? (
           <div className="kx-zotero-modes" role="radiogroup" aria-label="How to bring it in">
             <ModeCard
-              icon="download"
+              icon="import"
               title="Import once"
               detail="Copies items, notes and highlights into Key now. Later changes in Zotero stay in Zotero until you import again."
               note="Works on its own"
@@ -841,7 +842,7 @@ function PaperPicker({ items, chosen, onChange }: { items?: ZoteroItem[]; chosen
                 <span className="kx-zotero-name">{item.title}</span>
                 <small>{[item.creators, item.year].filter(Boolean).join(" · ") || item.itemType}</small>
               </span>
-              {item.hasFile && <Icon name="doc" size={12} aria-label="Has a file" />}
+              {item.hasFile && <Icon name="file" size={12} aria-label="Has a file" />}
             </label>
           ))
         )}
@@ -915,7 +916,7 @@ export function CollectionTree({ collections, chosen, onChange }: { collections:
           )}
           <label>
             <TriState checked={chosen.has(c.key)} mixed={!chosen.has(c.key) && some} onChange={(on) => toggle(c.key, on)} label={c.name} />
-            <Icon name="folder" size={13} />
+            <Icon name="collection" size={13} />
             <span className="kx-zotero-name">{c.name}</span>
             <span className="kx-zotero-items">{n(c.total)}</span>
           </label>
@@ -960,7 +961,7 @@ function ProgressView({ progress, preview, mode }: { progress: ZoteroProgress | 
   return (
     <div className="kx-zotero-progress" aria-live="polite">
       <strong>{STAGES[stage] ?? (mode === "import" ? "Importing…" : "Syncing…")}</strong>
-      {p && p.total > 0 ? <progress max={p.total} value={p.done} /> : <progress />}
+      {p && p.total > 0 ? <ProgressSpines value={p.done / p.total} aria-label={mode === "import" ? "Import" : "Sync"} /> : <ProgressBar aria-label={mode === "import" ? "Import" : "Sync"} />}
       <small>{p && p.total > 0 ? `${n(p.done)} of ${n(p.total)}` : preview ? <Counts counts={preview.selected} /> : null}</small>
     </div>
   );

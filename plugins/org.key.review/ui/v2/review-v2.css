@@ -415,6 +415,7 @@
 }
 .kx-review-menu [role="menu"] > button:hover:not(:disabled) {
   background: var(--kx-accent);
+  --kx-glyph-caret: currentColor;
   color: var(--kx-accent-ink);
 }
 .kx-review-menu [role="menu"] > button[data-danger] {
@@ -422,6 +423,7 @@
 }
 .kx-review-menu [role="menu"] > button[data-danger]:hover {
   background: var(--kx-red);
+  --kx-glyph-caret: currentColor;
   color: var(--kx-on-accent);
 }
 .kx-review-menu [role="menu"] > button:disabled {

@@ -269,7 +269,7 @@ export function AddSheetBody({ invoke, workspaceId, collectionId, collectionName
               onBlank();
             }}
           >
-            <Icon name="quote" size={13} /> New blank reference
+            <Icon name="reference" size={13} /> New blank reference
           </button>
         }
       >

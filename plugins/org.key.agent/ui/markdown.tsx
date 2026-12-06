@@ -19,6 +19,7 @@ import { shell } from "@codemirror/legacy-modes/mode/shell";
 import { stex } from "@codemirror/legacy-modes/mode/stex";
 import { r } from "@codemirror/legacy-modes/mode/r";
 import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
+import { ActionMark } from "../../../apps/key-office/apps/key/src/renderer/motion";
 
 export type LinkOpener = (href: string) => void;
 export const LinkContext = createContext<LinkOpener>(() => {});
@@ -104,7 +105,7 @@ function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) 
         }, () => undefined);
       }}
     >
-      <Icon name={copied ? "check" : "copy"} size={14} />
+      {copied ? <ActionMark kind="copied" size={14} /> : <Icon name="copy" size={14} />}
     </button>
   );
 }

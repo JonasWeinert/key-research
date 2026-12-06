@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="assets/readme/key-logo.svg" alt="Key" width="260"/>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo/key-lockup-dark.svg"/>
+    <img src="assets/readme/key-logo.svg" alt="Key" width="150"/>
+  </picture>
 </p>
 
 <h1 align="center">Read, annotate and connect the literature you work with</h1>

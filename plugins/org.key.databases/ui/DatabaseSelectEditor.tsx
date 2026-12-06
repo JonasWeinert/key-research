@@ -1,3 +1,4 @@
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { Button, Input } from "@key/design-system";
 import { useDismiss } from "@key-reader/ui/dismiss";
 import { useEffect, useRef, useState } from "react";
@@ -39,7 +40,7 @@ export function DatabaseSelectEditor({ column, selected, initialQuery, onSave, o
     <Input ref={input} aria-label={`Find ${column.name} option`} placeholder="Find or create…" value={query} onChange={event => setQuery(event.target.value)} />
     <div className="key-db-select-options" role="listbox" aria-label={`${column.name} options`} aria-multiselectable={multi || undefined}>
       {found.map(option => <Button type="button" role="option" aria-selected={items.includes(option.id)} key={option.id} onClick={() => choose(option)}>
-        <span className="key-db-option-pill" data-color={option.color ?? "gray"}>{option.name}</span>{items.includes(option.id) && <span aria-hidden="true">✓</span>}
+        <span className="key-db-option-pill" data-color={option.color ?? "gray"}>{option.name}</span>{items.includes(option.id) && <Icon name="check" size={12} aria-hidden />}
       </Button>)}
     </div>
     {create && onCreate && <Button type="button" onClick={() => onCreate(query.trim(), items)}>Create “{query.trim()}”</Button>}

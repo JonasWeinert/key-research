@@ -31,7 +31,7 @@ pub struct AppearanceChoice {
     /// The theme's mode; `None`, or one the theme no longer has, is its default mode.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mode: Option<String>,
-    /// Key's own theme's accent (`key_plugin_api::theme::KEY_ACCENTS`); `None` is Key green.
+    /// Key's own theme's accent (`key_plugin_api::theme::KEY_ACCENTS`); `None` is Key teal.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub accent: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -96,7 +96,7 @@ pub struct Choose {
     /// A mode of the (chosen) theme, or `null` for its default.
     #[serde(default, with = "double_option")]
     pub mode: Option<Option<String>>,
-    /// An accent of Key's own theme, or `null` for Key green.
+    /// An accent of Key's own theme, or `null` for Key teal.
     #[serde(default, with = "double_option")]
     pub accent: Option<Option<String>>,
     /// `tinted`, `filled`, or `null` for the mode's own.

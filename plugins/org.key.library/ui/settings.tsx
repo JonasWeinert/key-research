@@ -93,7 +93,7 @@ export function contributeLibrarySettings() {
   contributeSettingsPage(OWNER, "workspace", 2, { id: "markdown", label: "Markdown export", icon: "fileMarkdown", keywords: "obsidian logseq vault highlights annotations notes template front matter yaml sync pandoc", after: "citations" }, ({ invoke, workspaceId }) =>
     invoke && workspaceId ? <MarkdownExportSettings invoke={invoke} workspaceId={workspaceId} /> : null,
   );
-  contributeSettingsPage(OWNER, "workspace", 2, { id: "files", label: "Files", icon: "doc", keywords: "file names rename rules template mirror folder hard links finder devonthink ipad drag", after: "markdown" }, ({ invoke, workspaceId }) =>
+  contributeSettingsPage(OWNER, "workspace", 2, { id: "files", label: "Files", icon: "file", keywords: "file names rename rules template mirror folder hard links finder devonthink ipad drag", after: "markdown" }, ({ invoke, workspaceId }) =>
     invoke && workspaceId ? <FileSettings invoke={invoke} workspaceId={workspaceId} /> : null,
   );
 }

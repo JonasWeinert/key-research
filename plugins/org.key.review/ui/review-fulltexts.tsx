@@ -172,11 +172,11 @@ export function FullTexts(props: StageProps & { onOpen: (id: string) => void }) 
               Find automatically
             </Btn>
           )}
-          <Btn icon="link" onClick={() => pick.current?.click()}>
+          <Btn icon="attach" onClick={() => pick.current?.click()}>
             Add files…
           </Btn>
           <Btn
-            icon="download"
+            icon="fileCsv"
             disabled={!data?.need}
             title="The records still needing a full text, with an empty filename column to fill in"
             onClick={() =>
@@ -188,7 +188,7 @@ export function FullTexts(props: StageProps & { onOpen: (id: string) => void }) 
           >
             Download a CSV
           </Btn>
-          <Btn icon="upload" onClick={() => csvPick.current?.click()} title="The CSV with its filename column filled in, and the files it names">
+          <Btn icon="import" onClick={() => csvPick.current?.click()} title="The CSV with its filename column filled in, and the files it names">
             Upload CSV and files…
           </Btn>
         </div>

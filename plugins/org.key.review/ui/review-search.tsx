@@ -226,7 +226,7 @@ function SearchBuilder(props: StageProps & { db: LiteratureSearch; search: Revie
           <div className="kx-rv-db-run-bar">
             <input className="kx-rv-db-name" aria-label="Name of this search" placeholder="Name this search" value={search.name} onChange={(e) => setSearch((s) => ({ ...s, name: e.target.value }))} />
             <Btn disabled={empty} onClick={() => void save().then(() => (notify("Search saved with the review", "ok"), onChanged(), props.onDone())).catch((e) => setError(errorText(e)))}>
-              <Icon name="bookmark" size={12} /> Save
+              <Icon name="save" size={12} /> Save
             </Btn>
             <span className="kx-spacer" />
             {running ? (

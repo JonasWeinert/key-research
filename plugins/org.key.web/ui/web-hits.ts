@@ -110,3 +110,23 @@ export function shortAuthors(authors: string[]) {
   if (authors.length === 2) return `${family(authors[0])} & ${family(authors[1])}`;
   return `${family(authors[0])} et al.`;
 }
+
+/** A found work's type (journal-article, preprint, book-chapter … as the provider names it) as
+ *  its icon name; a plain document when the type is unknown. */
+export function workTypeIcon(type?: string): string {
+  const t = (type ?? "").toLowerCase();
+  if (/manuscript/.test(t)) return "manuscript";
+  if (/chapter|section|book-part/.test(t)) return "bookChapter";
+  if (/preprint|posted|working/.test(t)) return "preprint";
+  if (/conference|proceeding/.test(t)) return "conference";
+  if (/thesis|dissertation/.test(t)) return "thesis";
+  if (/report/.test(t)) return "report";
+  if (/dataset/.test(t)) return "dataset";
+  if (/software|code/.test(t)) return "software";
+  if (/news|magazine/.test(t)) return "news";
+  if (/blog|post/.test(t)) return "blog";
+  if (/encyclop|dictionary|reference-entry/.test(t)) return "encyclopedia";
+  if (/book|monograph/.test(t)) return "book";
+  if (/article|review|journal|paper/.test(t)) return "article";
+  return "doc";
+}

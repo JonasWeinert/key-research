@@ -117,7 +117,7 @@ export function ReviewView({
               <div className="kx-ibx-decide">
                 <AddSplit item={item} destination={destination} onAdd={(anchor) => onAdd(item, anchor)} onChoose={(anchor) => onChoose(item, anchor)} size="large" />
                 <button className="kx-ibx-btn" data-size="large" onClick={() => onLater(item)}>
-                  <Icon name="clock" size={14} /> Later <kbd>s</kbd>
+                  <Icon name="snooze" size={14} /> Later <kbd>s</kbd>
                 </button>
                 <button className="kx-ibx-btn" data-size="large" onClick={() => onDone(item)}>
                   <Icon name="check" size={14} /> Done <kbd>e</kbd>

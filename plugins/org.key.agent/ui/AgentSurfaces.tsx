@@ -25,10 +25,10 @@ const VIEW_LABEL: Record<string, { label: string; icon: IconName }> = {
   source: { label: "Open source", icon: "doc" },
   note: { label: "Open note", icon: "note" },
   document: { label: "Open document", icon: "fileDoc" },
-  files: { label: "Open file", icon: "folder" },
-  terminal: { label: "Terminal", icon: "chip" },
+  files: { label: "Open file", icon: "file" },
+  terminal: { label: "Terminal", icon: "terminal" },
 };
-const KIND_ICON: Record<string, IconName> = { source: "doc", note: "note", canvas: "canvas", record: "database", file: "folder", person: "person", venue: "journal", topic: "topic", tag: "tag" };
+const KIND_ICON: Record<string, IconName> = { source: "doc", note: "note", canvas: "canvas", record: "database", file: "file", person: "person", venue: "journal", topic: "topic", tag: "tag" };
 
 /** @-mentions: Key's title search (library.find), as attachments with key:// links. */
 export function keySearch(workspaceId: string): MentionSearch {
@@ -127,7 +127,7 @@ export function useContextChips(context: AgentViewContext) {
     chips.push({ id: "view", icon: view.icon, label: view.label, title: "The agent sees this view and gets the tools that fit it", onRemove: () => setHidden((h) => ({ ...h, view: viewKey })) });
   }
   if (allowed.length && !selectionHidden) {
-    chips.push({ id: "selection", icon: "checklist", label: allowed.length === 1 ? "1 selected item" : `${allowed.length} selected items`, title: "The agent sees what you selected", onRemove: () => setHidden((h) => ({ ...h, selection: selectionKey })) });
+    chips.push({ id: "selection", icon: "selection", label: allowed.length === 1 ? "1 selected item" : `${allowed.length} selected items`, title: "The agent sees what you selected", onRemove: () => setHidden((h) => ({ ...h, selection: selectionKey })) });
   }
   const held = withheld?.size ?? 0;
   if (held && noticeHidden !== selectionKey) {

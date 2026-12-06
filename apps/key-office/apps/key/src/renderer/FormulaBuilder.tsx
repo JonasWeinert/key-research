@@ -462,7 +462,7 @@ type ReferenceItem =
   | { kind: "field"; key: string; name: string; type: string; summary?: string; group: string; own: boolean }
   | { kind: "function"; key: string; fn: CatalogFunction };
 
-const TYPE_ICON: Record<string, IconName> = { number: "hash", boolean: "check", date: "clock", list: "list", text: "text" };
+const TYPE_ICON: Record<string, IconName> = { number: "hash", boolean: "check", date: "calendar", list: "list", text: "text" };
 const fieldType = (type: string) => type.replace(/^formula:/, "");
 
 /** The insertable reference: the source's fields and properties, and the functions by
@@ -646,7 +646,7 @@ function Gallery({
       </div>
       {assist && <div className="kx-fb-describe">
         <h4>
-          <Icon name="sparkle" size={12} /> Describe it in words <Explain help="formula.describe" />
+          <Icon name="wand" size={12} /> Describe it in words <Explain help="formula.describe" />
         </h4>
         {ai?.configured ? (
           <>
@@ -855,7 +855,7 @@ export default function FormulaBuilder({
           <small>{database ? "Worked out for every row and kept up to date." : "Worked out for every source and kept up to date."}</small>
         </div>
         {!database && <button type="button" className="kx-settings-button" aria-pressed={gallery} onClick={() => setGallery((g) => !g)}>
-          <Icon name="sparkle" size={12} /> Examples
+          <Icon name="template" size={12} /> Examples
         </button>}
         <SegmentedTabs
           label="Edit as"

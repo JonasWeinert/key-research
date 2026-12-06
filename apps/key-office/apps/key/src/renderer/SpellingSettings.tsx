@@ -4,6 +4,7 @@
 // The office editors' Proofing options, AutoCorrect Options and Custom Dictionary open here.
 import { useEffect, useMemo, useState } from "react";
 import { Group, Row } from "./Settings";
+import { Icon } from "./icons";
 import { DEFAULT_AUTOCORRECT, dictionaryWord, MAX_FROM, MAX_TO, type AutoCorrectEntry, type SpellingSetting } from "../shared/spelling";
 import { dictionary, getSpelling, ignoredWords, onSpellingChanged, setSpelling, systemReplacements } from "./spelling/client";
 import "./spelling-settings.css";
@@ -102,7 +103,7 @@ function DictionaryGroup() {
             <li key={w}>
               <span>{w}</span>
               <button className="kx-spelling-remove" aria-label={`Remove ${w}`} title="Remove" onClick={() => void change({ remove: [w] })}>
-                ×
+                <Icon name="close" size={9} />
               </button>
             </li>
           ))}
@@ -214,7 +215,7 @@ function AutoCorrectGroup({ setting, onChange }: { setting: SpellingSetting; onC
             <li key={e.from}>
               <button className="kx-spelling-entry" aria-pressed={e.from === typed} onClick={() => (setFrom(e.from), setTo(e.to))}>
                 <span>{e.from}</span>
-                <span aria-hidden>→</span>
+                <Icon name="arrowRight" size={11} />
                 <span>{e.to}</span>
               </button>
             </li>

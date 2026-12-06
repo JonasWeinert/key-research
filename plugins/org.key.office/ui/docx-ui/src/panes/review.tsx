@@ -84,10 +84,10 @@ function Reviewing({ editor }: { editor: EditorController }) {
       )}
       <div className="kdxp-actions" style={{ marginBottom: 8 }}>
         <PaneButton onClick={() => void act("review.previousChange")} title="Previous change" aria-label="Previous change">
-          <Glyph name="up" size={10} />
+          <Glyph name="chevronUp" size={10} />
         </PaneButton>
         <PaneButton onClick={() => void act("review.nextChange")} title="Next change" aria-label="Next change">
-          <Glyph name="down" size={10} />
+          <Glyph name="chevronDown" size={10} />
         </PaneButton>
         <PaneButton disabled={!total} onClick={() => void act("review.acceptAll")}>
           Accept All
@@ -170,10 +170,10 @@ function Selection({ editor }: { editor: EditorController }) {
     <div>
       <div className="kdxp-actions" style={{ marginTop: 0, marginBottom: 6 }}>
         <PaneButton disabled={!picked.size} onClick={() => void act("arrange.bringForward")}>
-          <Glyph name="up" size={10} /> Bring Forward
+          <Glyph name="bringForward" /> Bring Forward
         </PaneButton>
         <PaneButton disabled={!picked.size} onClick={() => void act("arrange.sendBackward")}>
-          <Glyph name="down" size={10} /> Send Backward
+          <Glyph name="sendBackward" /> Send Backward
         </PaneButton>
         <PaneButton disabled={picked.size < 2} onClick={() => void act("arrange.group")}>
           Group

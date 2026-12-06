@@ -121,6 +121,7 @@
 .key-pdf-rail-menu button:is(:hover, :focus-visible):not(:disabled) {
   outline: none;
   background: var(--key-ui-primary);
+  --kx-glyph-caret: currentColor;
   color: var(--key-ui-primary-ink);
 }
 .key-pdf-rail-menu button:disabled {

@@ -101,7 +101,7 @@ export function MigrateSheet({ api, viewer, team, onClose, onDone }: { api: Retu
         </h2>
         <p>Choose a CSV exported from Covidence (Export › References, one list per stage) or Rayyan (Export, articles file), or any spreadsheet of records with decisions.</p>
         <div className="kx-rv-inline">
-          <Btn icon="upload" onClick={choose}>
+          <Btn icon="import" onClick={choose}>
             {name ? "Another file…" : "Choose a CSV…"}
           </Btn>
           {preview && (

@@ -239,7 +239,7 @@ export function RecordsTable(props: StageProps) {
               <strong>{selected.size.toLocaleString()} selected</strong>
             </OverflowItem>
             <OverflowItem id="complete" priority={3} collapse="icon" label="Complete metadata…">
-              <Btn small icon="sparkle" onClick={() => setCompleting(ids)} title="Look each up by DOI, PMID or title and compare field by field">
+              <Btn small icon="wand" onClick={() => setCompleting(ids)} title="Look each up by DOI, PMID or title and compare field by field">
                 <span data-ovf-label>Complete metadata…</span>
               </Btn>
             </OverflowItem>
@@ -284,7 +284,7 @@ export function RecordsTable(props: StageProps) {
               </OverflowItem>
             )}
             <OverflowItem id="complete" priority={3} collapse="icon" label="Complete metadata…">
-              <Btn small icon="sparkle" onClick={() => void allIds().then(setCompleting)} title="Look up every record shown and compare field by field">
+              <Btn small icon="wand" onClick={() => void allIds().then(setCompleting)} title="Look up every record shown and compare field by field">
                 <span data-ovf-label>Complete metadata…</span>
               </Btn>
             </OverflowItem>
@@ -298,7 +298,7 @@ export function RecordsTable(props: StageProps) {
               <MenuButton
                 label="Columns"
                 icon="columns"
-                items={COLUMNS.map(([id, label]) => ({ label: `${cols.includes(id) ? "✓ " : ""}${label}`, run: () => setCols(cols.includes(id) ? cols.filter((c) => c !== id) : COLUMNS.map(([c]) => c).filter((c) => c === id || cols.includes(c))) }))}
+                items={COLUMNS.map(([id, label]) => ({ label, checked: cols.includes(id), run: () => setCols(cols.includes(id) ? cols.filter((c) => c !== id) : COLUMNS.map(([c]) => c).filter((c) => c === id || cols.includes(c))) }))}
               />
             </OverflowItem>
           </OverflowToolbar>
@@ -368,7 +368,7 @@ export function RecordsTable(props: StageProps) {
                             {c === "doi" && row.doi}
                             {c === "import" && (row.batchName || "Source not specified")}
                             {c === "status" && row.statuses && row.active && <StatusPill status={row.statuses.ft.name !== "notEligible" ? row.statuses.ft : row.statuses.ta} compact />}
-                            {c === "fulltext" && (row.hasFullText ? <Icon name="filePdf" size={12} aria-label="Has a full text" /> : <span className="kx-rv-muted">—</span>)}
+                            {c === "fulltext" && (row.hasFullText ? <Icon name="fullText" size={12} aria-label="Has a full text" /> : <span className="kx-rv-muted">—</span>)}
                           </span>
                         ))}
                       </>
@@ -541,7 +541,7 @@ function RecordPanel(props: StageProps & { recordId: string; onClose: () => void
       </p>
       {v.removed && <p className="kx-rv-warning">Removed by hand: {v.removed}. PRISMA counts it as removed for other reasons.</p>}
       <div className="kx-rv-panel-actions">
-        <Btn small primary icon="sparkle" disabled={looking} onClick={lookup} title="Look it up by DOI, PMID or title (OpenAlex, Crossref, PubMed) and compare field by field">
+        <Btn small primary icon="wand" disabled={looking} onClick={lookup} title="Look it up by DOI, PMID or title (OpenAlex, Crossref, PubMed) and compare field by field">
           {looking ? "Looking up…" : "Look up"}
         </Btn>
         <Btn small onClick={() => setOrigin(true)}>Came from…</Btn>
@@ -649,13 +649,13 @@ function RecordPanel(props: StageProps & { recordId: string; onClose: () => void
           </p>
         ) : v.hasFullText ? (
           <p>
-            <Icon name="filePdf" size={12} /> In the library
+            <Icon name="fullText" size={12} /> In the library
           </p>
         ) : (
           <p className="kx-rv-muted">None yet. Drop a PDF or saved page here.</p>
         )}
         <span className="kx-rv-inline">
-          <Btn small icon="link" onClick={() => file.current?.click()}>
+          <Btn small icon="attach" onClick={() => file.current?.click()}>
             {v.hasFullText ? "Replace…" : "Attach…"}
           </Btn>
           {v.hasFullText && (

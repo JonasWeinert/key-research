@@ -18,6 +18,7 @@ import { shellUi } from "./actions-shell";
 import { useSeam } from "./contributions/seams";
 import { usePdfFinder } from "./pdf-finder";
 import type { MetadataLookups } from "../../../../../../plugins/org.key.metadata/ui/api";
+import { Waiting } from "./motion";
 
 /** Bulk indexing on battery: what each choice does, in plain words. */
 const BATTERY_MODES: [BatteryMode, string, string][] = [
@@ -106,7 +107,7 @@ export default function WorkspaceSettings({
       title={
         <label className="kx-settings-picker" title="Choose which workspace to edit">
           <span className="kx-settings-swatch" style={{ background: workspace.color || undefined }}>
-            {workspace.icon || workspace.name.slice(0, 1)}
+            {workspace.icon || <Icon name="workspace" size={12} />}
           </span>
           <strong>{workspace.name}</strong>
           {workspaces.length > 1 && <Icon name="chevronUpDown" size={10} />}
@@ -178,7 +179,7 @@ function General({ invoke, workspace, ws, onClose, onChanged, onRemoved }: { inv
       setError(String(e).replace(/^Error: /, ""));
     }
   };
-  const icon = workspace.icon || WORKSPACE_ICONS[0];
+  const icon = workspace.icon || "";
   const color = workspace.color || WORKSPACE_COLORS[0];
   const remove = async () => {
     if (!window.confirm(`Remove “${workspace.name}” from Key?\n\nIts folder and every file in it stay on this Mac. Add the folder again to bring it back.`)) return;
@@ -327,7 +328,7 @@ function Indexing({ invoke, workspaceId, ws }: { invoke: Invoke; workspaceId: st
         )}
         {references && (
           <Row label={references.stage === "detecting" ? "Finding references" : "Looking up references"} detail={`${references.title || "Untitled"}${references.total ? ` · ${references.done} of ${references.total}` : ""}`}>
-            <span className="kx-search-spinner" aria-hidden="true" />
+            <Waiting kind="references" size={12} className="kx-search-spinner" />
           </Row>
         )}
         <Row label="Pause indexing" detail="Stops reading new sources until Key quits. Search keeps working on what is already indexed.">

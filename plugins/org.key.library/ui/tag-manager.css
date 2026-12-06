@@ -171,10 +171,12 @@
 }
 .kx-tm-list .kx-tm-row.kui-row[aria-selected="true"] {
   background: var(--key-ui-primary);
+  --kx-glyph-caret: currentColor;
   color: var(--key-ui-primary-ink);
 }
 .kx-tm-list:not(:focus-within) .kx-tm-row.kui-row[aria-selected="true"] {
   background: var(--kx-sidebar-selected);
+  --kx-glyph-caret: currentColor;
   color: var(--kx-text);
 }
 .kx-tm-list .kx-tm-row.kui-row[data-drop] {
@@ -675,6 +677,7 @@
 }
 .kx-tm-primary {
   background: var(--kx-accent);
+  --kx-glyph-caret: currentColor;
   color: var(--kx-accent-ink);
 }
 .kx-tm-primary:hover:not(:disabled) {
@@ -744,17 +747,9 @@
   color: var(--kx-green);
 }
 .kx-tm-spinner {
+  flex: none;
   width: 16px;
   height: 16px;
-  border: 2px solid var(--kx-fill-2);
-  border-top-color: var(--kx-text-2);
-  border-radius: 50%;
-  animation: kx-tm-spin 0.8s linear infinite;
-}
-@keyframes kx-tm-spin {
-  to {
-    transform: rotate(360deg);
-  }
 }
 .kx-tm-menu {
   position: absolute;
@@ -780,6 +775,7 @@
 .kx-tm-menu > button:hover,
 .kx-tm-menu > button:focus-visible {
   background: var(--kx-accent);
+  --kx-glyph-caret: currentColor;
   color: var(--kx-accent-ink);
   outline: none;
 }
@@ -866,12 +862,10 @@
   display: inline-block;
   width: 10px;
   height: 10px;
-  border-width: 1.5px;
   vertical-align: -1px;
 }
 .kx-tm-spinner-ink {
-  border-color: color-mix(in srgb, var(--kx-accent-ink) 35%, transparent);
-  border-top-color: var(--kx-accent-ink);
+  --kx-glyph-caret: currentColor;
 }
 .kx-tm-tabs .kx-tm-spinner-small {
   margin-left: 6px;

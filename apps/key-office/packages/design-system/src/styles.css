@@ -23,10 +23,10 @@
   --key-ui-border-subtle: oklch(15% 0 0 / 0.07);
   --key-ui-hover: oklch(15% 0 0 / 0.055);
   --key-ui-selected: oklch(15% 0 0 / 0.085);
-  /* Key's accent (native.css) where the shell's tokens are loaded; Key green otherwise. */
-  --key-ui-primary: var(--kx-accent, #3e7d2c);
+  /* Key's accent (native.css) where the shell's tokens are loaded; Key teal otherwise. */
+  --key-ui-primary: var(--kx-accent, #177878);
   --key-ui-primary-ink: var(--kx-accent-ink, #ffffff);
-  --key-ui-focus: var(--kx-accent, #3e7d2c);
+  --key-ui-focus: var(--kx-accent, #177878);
   --key-ui-danger: #b42336;
   --key-ui-success: #187448;
   --key-ui-warning: #97600d;
@@ -59,9 +59,9 @@
   --key-ui-border-subtle: #ffffff12;
   --key-ui-hover: #ffffff0d;
   --key-ui-selected: #ffffff16;
-  --key-ui-primary: var(--kx-accent, #7fb85a);
+  --key-ui-primary: var(--kx-accent, #5cc4c0);
   --key-ui-primary-ink: var(--kx-accent-ink, #111114);
-  --key-ui-focus: var(--kx-accent, #7fb85a);
+  --key-ui-focus: var(--kx-accent, #5cc4c0);
   --key-ui-danger: #f99caa;
   --key-ui-success: #7cd4aa;
   --key-ui-warning: #e2bc70;
@@ -80,9 +80,9 @@
     --key-ui-border-subtle: #ffffff12;
     --key-ui-hover: #ffffff0d;
     --key-ui-selected: #ffffff16;
-    --key-ui-primary: var(--kx-accent, #7fb85a);
+    --key-ui-primary: var(--kx-accent, #5cc4c0);
     --key-ui-primary-ink: var(--kx-accent-ink, #111114);
-    --key-ui-focus: var(--kx-accent, #7fb85a);
+    --key-ui-focus: var(--kx-accent, #5cc4c0);
     --key-ui-danger: #f99caa;
     --key-ui-success: #7cd4aa;
     --key-ui-warning: #e2bc70;
@@ -158,6 +158,7 @@
 }
 :where(.key-ui-root .kui-button[data-variant="primary"]) {
   background: var(--key-ui-primary);
+  --kx-glyph-caret: currentColor;
   border-color: var(--key-ui-primary);
   color: var(--key-ui-primary-ink);
 }
@@ -364,6 +365,7 @@
 
 :where(.key-ui-root .kui-button[data-variant="primary"]:hover:not(:disabled)) {
   background: var(--key-ui-primary);
+  --kx-glyph-caret: currentColor;
   color: var(--key-ui-primary-ink);
 }
 :is(.key-ui-root) .key-motion-checkbox {
@@ -438,6 +440,7 @@
 }
 :is(.key-ui-root) .kui-list:focus-within .kui-row[data-selected] {
   background: var(--key-ui-primary);
+  --kx-glyph-caret: currentColor;
   color: var(--key-ui-primary-ink);
 }
 :is(.key-ui-root) .kui-row:focus-visible {
@@ -783,10 +786,11 @@
   padding-inline-start: 4px;
 }
 .kui-overflow-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex: none;
   width: 14px;
-  text-align: center;
-  font-size: 11px;
 }
 .kui-overflow-icon {
   display: inline-flex;

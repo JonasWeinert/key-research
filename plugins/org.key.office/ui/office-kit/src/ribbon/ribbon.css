@@ -230,6 +230,7 @@
 }
 .kr-strip-btn.is-primary {
   background: var(--kx-accent);
+  --kx-glyph-caret: currentColor;
   color: var(--kx-accent-ink);
   box-shadow: var(--kx-shadow-sm);
 }
@@ -1612,6 +1613,7 @@
   border: 0;
   border-radius: var(--kx-radius-sm);
   background: var(--kx-accent);
+  --kx-glyph-caret: currentColor;
   color: var(--kx-accent-ink) !important;
 }
 .kr-menu-field-go:disabled {

@@ -37,7 +37,7 @@ export function openHelpTopic(owner: PluginId, id: string) {
 export function contributeHelpTopics(owner: PluginId, topics: readonly HelpTopic[]): () => void {
   const off = topics.flatMap((topic, i) => [
     helpTopics.contribute(owner, { ...topic, order: topic.order ?? i }, undefined),
-    contributeMenu<PaletteContext>(owner, { menu: "palette", action: helpCommandId(owner, topic.id), title: `Help: ${topic.title}`, icon: "info", order: 900 + (topic.order ?? i) }, {
+    contributeMenu<PaletteContext>(owner, { menu: "palette", action: helpCommandId(owner, topic.id), title: `Help: ${topic.title}`, icon: "help", order: 900 + (topic.order ?? i) }, {
       keywords: `help ${topic.keywords ?? ""}`.trim(),
       shortcut: false,
       run: () => openHelpTopic(owner, topic.id),

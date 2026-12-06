@@ -1,10 +1,11 @@
 // The library's columns, sort fields and grid cards for the shared database view.
 import { useEffect, useMemo, useRef, useState } from "react";
+import { sourceTypeIcon } from "./type-icons";
 import type { DatabaseColumn, SortLevel } from "../../../apps/key-office/apps/key/src/renderer/DatabaseView";
 import type { ColumnSetting } from "../../../apps/key-office/apps/key/src/renderer/database-view-model";
 import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { ContainerCell, SourceIcon } from "../../../apps/key-office/apps/key/src/renderer/source-icon";
-import { KIND_ICON, itemTypeLabel, relativeDate, shortCreators, type Collection, type Source } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import { itemTypeLabel, relativeDate, shortCreators, type Collection, type Source } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 import { type PropertyDefinition } from "../../../apps/key-office/apps/key/src/renderer/PropertySheets";
 import { FormulaValue } from "../../../apps/key-office/apps/key/src/renderer/formula-display";
 import { indexLabel } from "./SourceInspector";
@@ -90,7 +91,7 @@ export function useSourceColumns({
         sortField: "title",
         render: (s) => (
           <span className="kx-cell-title">
-            <SourceIcon source={s} size={12} className="kx-row-kind kx-row-kind-small" typeIconName={KIND_ICON[s.kind]} />
+            <SourceIcon source={s} size={12} className="kx-row-kind kx-row-kind-small" typeIconName={sourceTypeIcon(s)} />
             <RowPicture source={s} />
             <span>{s.title || "Untitled"}</span>
             {zotero && isZoteroSource(s) && <ZoteroMark status={zotero} what="Item" size={10} className="kx-cell-zotero" />}

@@ -66,7 +66,7 @@ export function DatabaseStrip({ connectors, selected, onOpen, onRemove }: { conn
         );
       })}
       <button type="button" className="kx-page-action" onClick={onOpen}>
-        <Icon name="database" size={12} /> {chosen.length ? "Choose…" : "Choose databases…"}
+        <Icon name="databaseSearch" size={12} /> {chosen.length ? "Choose…" : "Choose databases…"}
       </button>
     </div>
   );

@@ -3,6 +3,7 @@
 // to library puts things (asked the first time, then remembered) and the adds counted per follow
 // for rule offers. No React state lives here; the page and its parts share these helpers.
 import type { IconName } from "../../../apps/key-office/apps/key/src/renderer/icons";
+import { itemTypeIcon } from "./type-icons";
 import type { InboxItem, InboxWork } from "./inbox-events";
 import type { FeedsInbox, Subscription } from "../../org.key.feeds/ui/api";
 import type { SourceCandidate } from "./source-move";
@@ -67,11 +68,11 @@ export function dayOf(at: number) {
 export type Kind = { kind: string; icon: IconName; label: string };
 export function kindOf(work: InboxWork): Kind {
   const type = (work.type ?? "").toLowerCase();
-  if (/preprint|posted|working|report/.test(type) || work.ids?.arxiv) return { kind: "pdf", icon: "filePdf", label: /working|report/.test(type) ? "Working paper" : "Preprint" };
-  if (/book/.test(type)) return { kind: "audio", icon: "book", label: type.includes("chapter") ? "Book chapter" : "Book" };
-  if (/dataset/.test(type)) return { kind: "image", icon: "database", label: "Dataset" };
+  if (/preprint|posted|working|report/.test(type) || work.ids?.arxiv) return { kind: "pdf", icon: "preprint", label: /working|report/.test(type) ? "Working paper" : "Preprint" };
+  if (/book/.test(type)) return { kind: "audio", icon: type.includes("chapter") ? "bookChapter" : "book", label: type.includes("chapter") ? "Book chapter" : "Book" };
+  if (/dataset/.test(type)) return { kind: "image", icon: "dataset", label: "Dataset" };
   if (!work.doi && !work.ids?.openalex && work.landingUrl) return { kind: "web", icon: "globe", label: "Web page" };
-  return { kind: "reference", icon: "quote", label: /review/.test(type) ? "Review" : "Journal article" };
+  return { kind: "reference", icon: itemTypeIcon(type) ?? "article", label: /review/.test(type) ? "Review" : "Journal article" };
 }
 
 export const savedFrom = (item: InboxItem) =>
@@ -97,7 +98,7 @@ export const followOf = (item: InboxItem, subs: Subscription[]) => subs.find((s)
 export function fitLine(item: InboxItem): { icon: IconName; text: string } | null {
   const fit = fitOf(item);
   if (!fit) return null;
-  if (fit.cites.length) return { icon: "quote", text: fit.cites.length > 1 ? `Cites ${fit.cites.length} of your sources` : `Cites ${shortTitle(fit.cites[0].title)}` };
+  if (fit.cites.length) return { icon: "cites", text: fit.cites.length > 1 ? `Cites ${fit.cites.length} of your sources` : `Cites ${shortTitle(fit.cites[0].title)}` };
   if (fit.authors.length) return { icon: "person", text: `${fit.authors[0]}${fit.authors.length > 1 ? ` and ${fit.authors.length - 1} more` : ""} in your library` };
   if (fit.topics.length) return { icon: "topic", text: `Matches ${fit.topics.slice(0, 2).join(", ")}` };
   return null;

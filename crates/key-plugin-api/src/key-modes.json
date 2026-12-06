@@ -2,7 +2,7 @@
   {
     "id": "default",
     "name": "Default",
-    "description": "Native proportions; Key green for selection and actions."
+    "description": "Native proportions; Key teal for selection and actions."
   },
   {
     "id": "dense",
@@ -23,9 +23,9 @@
       "kx-line-strong": "rgb(22 22 29 / 0.19)",
       "kx-fill": "rgb(22 22 29 / 0.05)",
       "kx-fill-2": "rgb(22 22 29 / 0.09)",
-      "kx-sidebar-selected": "#3e7d2c",
+      "kx-sidebar-selected": "#177878",
       "kx-sidebar-selected-ink": "#ffffff",
-      "kx-selection-inactive": "rgb(62 125 44 / 0.14)",
+      "kx-selection-inactive": "rgb(23 120 120 / 0.14)",
       "kx-field-border": "rgb(22 22 29 / 0.5)",
       "kx-field-border-hover": "rgb(22 22 29 / 0.62)",
       "kx-field-placeholder": "#5a574c",
@@ -95,9 +95,9 @@
       "kx-line-strong": "rgb(255 255 245 / 0.18)",
       "kx-fill": "rgb(255 255 245 / 0.06)",
       "kx-fill-2": "rgb(255 255 245 / 0.1)",
-      "kx-sidebar-selected": "#7fb85a",
-      "kx-sidebar-selected-ink": "#10180b",
-      "kx-selection-inactive": "rgb(127 184 90 / 0.22)",
+      "kx-sidebar-selected": "#5cc4c0",
+      "kx-sidebar-selected-ink": "#111114",
+      "kx-selection-inactive": "rgb(92 196 192 / 0.22)",
       "kx-field-bg": "rgb(255 255 245 / 0.05)",
       "kx-field-border": "rgb(255 255 245 / 0.38)",
       "kx-field-border-hover": "rgb(255 255 245 / 0.5)",

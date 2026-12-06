@@ -32,14 +32,14 @@ export const COLUMN_TYPE_LABELS: Record<string, string> = {
 };
 export function columnTypeIcon(type: string): import("../../../apps/key-office/apps/key/src/renderer/icons").IconName {
   if (type === "number") return "hash";
-  if (["date", "createdAt", "updatedAt"].includes(type)) return "clock";
+  if (["date", "createdAt", "updatedAt"].includes(type)) return "calendar";
   if (type === "checkbox") return "check";
   if (["select", "multiSelect"].includes(type)) return "list";
   if (type === "url") return "link";
   if (type === "relation") return "relations";
-  if (type === "lookup") return "search";
+  if (type === "lookup") return "lookup";
   if (type === "formula") return "function";
-  if (type === "rollup") return "relations";
+  if (type === "rollup") return "rollup";
   if (type === "pluginField") return "puzzle";
   return "text";
 }

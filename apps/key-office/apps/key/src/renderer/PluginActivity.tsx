@@ -151,7 +151,7 @@ export default function PluginActivity({ api = schedulerBridge(), interval = 200
   return (
     <div className="kx-activity">
       <div className={`kx-activity-capacity${activity?.borrowing ? " is-borrowing" : ""}`} role="status">
-        <Icon name={activity?.borrowing ? "sparkle" : "activity"} />
+        <Icon name="activity" />
         <div>
           <strong>{!activity ? "No workspace is open" : activity.borrowing ? "Using spare capacity" : activity.pressure === "critical" ? "Background work paused" : "Background work keeps to its share"}</strong>
           <span>{!activity ? "Plugins run in a workspace's engine; open a workspace to see their activity." : activity.borrowing ? "You are away and the Mac is on power, cool and has memory to spare, so background work spreads out. It steps back the moment you return." : activity.summary.replace(/^Background work keeps to its share: /, "Because ") + "."}</span>

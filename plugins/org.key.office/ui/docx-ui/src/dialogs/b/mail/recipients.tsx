@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import type { DialogComponent, EditorController } from "../../../state/editor";
 import { registerUiCommand } from "../../../state/editor";
 import { arr, Btn, Check, Choice, dialog, engine, errorText, num, obj, Row, Section, Sheet, str, TextField, useAsync, type Option } from "../kit";
+import { InlineIcon as Icon } from "@key/office-kit/icons";
 
 /** The fields a new recipient list starts with. */
 export const NEW_LIST_FIELDS = ["First Name", "Last Name", "Address", "City", "Postal Code"];
@@ -237,7 +238,7 @@ function RecipientEditor({ editor, close, init }: { editor: EditorController; cl
                       style={{ width: "100%", fontWeight: 600 }}
                     />
                     {fields.length > 1 && (
-                      <Btn variant="ghost" size="small" aria-label="Remove field" title="Remove field" onClick={() => removeField(j)}>×</Btn>
+                      <Btn variant="ghost" size="small" aria-label="Remove field" title="Remove field" onClick={() => removeField(j)}><Icon name="close" size={12} /></Btn>
                     )}
                   </span>
                 </th>
@@ -264,7 +265,7 @@ function RecipientEditor({ editor, close, init }: { editor: EditorController; cl
                     </td>
                   ))}
                   <td>
-                    <Btn variant="ghost" size="small" aria-label="Remove recipient" title="Remove recipient" onClick={() => setRows((rs) => rs.filter((_, i) => i !== r))}>×</Btn>
+                    <Btn variant="ghost" size="small" aria-label="Remove recipient" title="Remove recipient" onClick={() => setRows((rs) => rs.filter((_, i) => i !== r))}><Icon name="close" size={12} /></Btn>
                   </td>
                 </tr>
               );
@@ -304,7 +305,7 @@ function RecipientEditor({ editor, close, init }: { editor: EditorController; cl
                 <Choice value={r.field} options={fieldOpts.length ? fieldOpts : [{ value: r.field, label: r.field || "(no fields)" }]} onChange={(v) => setRules((rs) => rs.map((x, k) => (k === i ? { ...x, field: v } : x)))} />
                 <Choice value={r.op} options={FILTER_OPS} onChange={(v) => setRules((rs) => rs.map((x, k) => (k === i ? { ...x, op: v } : x)))} />
                 <TextField value={r.value} disabled={!takesValue(r.op)} onChange={(v) => setRules((rs) => rs.map((x, k) => (k === i ? { ...x, value: v } : x)))} />
-                <Btn variant="ghost" size="small" aria-label="Remove condition" onClick={() => setRules((rs) => rs.filter((_, k) => k !== i))}>×</Btn>
+                <Btn variant="ghost" size="small" aria-label="Remove condition" onClick={() => setRules((rs) => rs.filter((_, k) => k !== i))}><Icon name="close" size={12} /></Btn>
               </Row>
             ))}
             <Row>

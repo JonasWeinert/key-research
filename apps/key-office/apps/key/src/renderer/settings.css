@@ -85,6 +85,7 @@
 }
 .kx-settings-nav:focus-within button[aria-current="page"] {
   background: var(--kx-accent);
+  --kx-glyph-caret: currentColor;
   color: var(--kx-accent-ink);
 }
 .kx-settings-nav-empty {
@@ -358,6 +359,7 @@
 .kx-settings-button.kx-proxy-primary,
 .kx-settings-button.kx-zotero-plugin-primary {
   background: var(--kx-accent);
+  --kx-glyph-caret: currentColor;
   box-shadow: 0 0.5px 1px var(--kx-line-strong);
   color: var(--kx-accent-ink);
 }
@@ -568,6 +570,7 @@ input.kx-settings-select::placeholder {
   height: 56px;
   border-radius: var(--kx-radius-lg);
   background: var(--kx-accent);
+  --kx-glyph-caret: currentColor;
   color: var(--kx-accent-ink);
   box-shadow: var(--kx-shadow-card);
 }

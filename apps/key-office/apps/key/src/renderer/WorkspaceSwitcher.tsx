@@ -47,7 +47,7 @@ export default function WorkspaceSwitcher({
     [editing, setEditing] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
-    [icon, setIcon] = useState("📚"),
+    [icon, setIcon] = useState(""),
     [color, setColor] = useState(colors[0]),
     [name, setName] = useState(""),
     // A workspace picked (or just added): open it here or in a new window?
@@ -57,7 +57,7 @@ export default function WorkspaceSwitcher({
   useEffect(() => {
     setEditing(false);
     setError("");
-    setIcon(selected?.icon || "📚");
+    setIcon(selected?.icon || "");
     setColor(selected?.color || colors[0]);
     setName(selected?.name ?? "");
   }, [selectedId, selected?.icon, selected?.color, selected?.name]);
@@ -130,7 +130,7 @@ export default function WorkspaceSwitcher({
             background: `color-mix(in srgb, ${selected?.color || colors[0]} 12%, transparent)`,
           }}
         >
-          {selected?.icon || (selected ? "📚" : <Icon name="layers" size={13} />)}
+          {selected?.icon || <Icon name={selected ? "workspace" : "layers"} size={13} />}
         </span>
         <strong>{selected?.name || "Key"}</strong>
       </button>
@@ -229,7 +229,7 @@ export default function WorkspaceSwitcher({
                           background: `color-mix(in srgb, ${w.color || colors[0]} 12%, transparent)`,
                         }}
                       >
-                        {w.icon || "📚"}
+                        {w.icon || <Icon name="workspace" size={13} />}
                       </span>
                       <span>{w.name}</span>
                       {openElsewhere.includes(w.id) && w.id !== selectedId && (
@@ -317,7 +317,7 @@ export default function WorkspaceSwitcher({
                   aria-label="Back to workspaces"
                   onClick={() => setEditing(false)}
                 >
-                  ←
+                  <Icon name="arrowLeft" size={13} />
                 </Button>
               </header>
               <label>
@@ -330,7 +330,7 @@ export default function WorkspaceSwitcher({
                   value={icon}
                   maxLength={32}
                   onChange={(e) => setIcon(e.target.value)}
-                  placeholder="📚"
+                  placeholder="None"
                 />
               </label>
               <div className="key-workspace-icon-options">
@@ -340,7 +340,7 @@ export default function WorkspaceSwitcher({
                     key={i}
                     aria-label={`Use ${i}`}
                     aria-pressed={icon === i}
-                    onClick={() => setIcon(i)}
+                    onClick={() => setIcon(icon === i ? "" : i)}
                   >
                     {i}
                   </Button>
@@ -374,7 +374,7 @@ export default function WorkspaceSwitcher({
                     background: `color-mix(in srgb, ${color} 12%, transparent)`,
                   }}
                 >
-                  {icon || "📚"}
+                  {icon || <Icon name="workspace" size={13} />}
                 </span>
                 {selected?.name}
               </p>

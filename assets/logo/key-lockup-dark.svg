@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 170 110" role="img" aria-labelledby="t">
+  <title id="t">Key</title>
+  <!-- Lockup for dark backgrounds: the Caret K mark is the K, followed by "ey" in the system
+       font (semibold, -0.035em tracking). Mark height 0.715em, sitting on the baseline. -->
+  <svg x="4" y="6.5" width="56.45" height="71.5" viewBox="30 22 60 76">
+    <rect x="30" y="22" width="11" height="76" rx="5.5" fill="#5cc4c0"/>
+    <path d="M84 28 52 60 84 92" fill="none" stroke="#f5f5f7" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+  <text x="64" y="78" font-family="-apple-system, BlinkMacSystemFont, system-ui, 'SF Pro Display', 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="100" font-weight="600" letter-spacing="-3.5" fill="#f5f5f7">ey</text>
+</svg>

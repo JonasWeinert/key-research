@@ -8,6 +8,7 @@ import { useEditorState } from "@key/office-kit/state/editor";
 import { useDeck, type PptxController } from "../state/controller";
 import { moveSlides, sectionAt, sectionMenu, slideMenu } from "./slide-menu";
 import { SlideThumb } from "./thumbs";
+import { InlineIcon as Icon } from "@key/office-kit/icons";
 
 const PAD = 10;
 const GAP = 12;
@@ -192,7 +193,7 @@ export function ThumbnailRail({ editor }: { editor: PptxController }) {
                 >
                   <span className="kpx-rail-num">
                     {r.index + 1}
-                    {s?.hasAnimations || s?.hasTransition ? <span className="kpx-rail-star" title="Has animations or a transition">★</span> : null}
+                    {s?.hasAnimations || s?.hasTransition ? <span className="kpx-rail-star" title="Has animations or a transition"><Icon name="animation" size={11} /></span> : null}
                   </span>
                   <span className="kpx-rail-thumb" style={{ width: thumbW, height: itemH }}>
                     <SlideThumb editor={editor} slide={s} index={r.index} />

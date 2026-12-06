@@ -79,7 +79,7 @@ export default function AiSetup({ workspaceId }: { workspaceId?: string }) {
               onClick={() => void run<AiListing>("ai.choose", { provider: p.id }).then(setListing)}
             >
               <span className="kx-ai-provider-icon" data-local={p.local || undefined}>
-                <Icon name={p.local ? "chip" : p.id === "custom" ? "link" : "sparkle"} size={14} />
+                <Icon name={p.local ? "chip" : p.id === "custom" ? "link" : "cloud"} size={14} />
               </span>
               <span>
                 <strong>{p.name}</strong>

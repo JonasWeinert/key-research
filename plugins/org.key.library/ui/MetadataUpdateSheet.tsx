@@ -20,6 +20,7 @@ import { Explain } from "../../../apps/key-office/apps/key/src/renderer/explain"
 import { libraryAction } from "../../../apps/key-office/apps/key/src/renderer/actions-library";
 import { useSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
 import type { MetadataLookups } from "../../org.key.metadata/ui/api";
+import { Waiting } from "../../../apps/key-office/apps/key/src/renderer/motion";
 
 const TURNED_OFF = "Metadata is turned off in Settings › Plugins";
 
@@ -125,7 +126,7 @@ export default function MetadataUpdateSheet({
         <div className="key-property-body">
           {!proposals && !error && (
             <div className="kx-metadata-wait">
-              <span className="kx-spinner" aria-hidden />
+              <Waiting kind="details" size={14} className="kx-spinner" />
               <span>Asking OpenAlex…</span>
             </div>
           )}
@@ -137,7 +138,7 @@ export default function MetadataUpdateSheet({
               </h3>
               {p.published && (
                 <div className="kx-metadata-published">
-                  <Icon name="book" size={13} />
+                  <Icon name="journal" size={13} />
                   <span>
                     {p.published.venue ? `Published in ${p.published.venue}` : "Published since"}
                     {p.published.year ? ` (${p.published.year})` : ""} · {p.published.doi}

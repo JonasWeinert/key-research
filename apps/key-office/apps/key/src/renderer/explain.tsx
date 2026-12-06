@@ -397,7 +397,7 @@ export function FirstUseTip({ help, anchor, when = true, side = "below", delay =
         }
       }}
     >
-      <Icon name="sparkle" size={12} aria-hidden="true" />
+      <Icon name="tip" size={12} aria-hidden="true" />
       <div>
         <strong id={titleId}>{entry.title}</strong>
         <p>{entry.body}</p>

@@ -64,7 +64,7 @@ export default function WebPreview({ hit, web, adder, pattern, onClose }: { hit:
                   </button>
                 )}
                 <button type="button" className="kx-web-preview-button" aria-label="Copy citation" title="Copy citation" onClick={() => void copyCitation(hit)}>
-                  <Icon name="quote" size={12} />
+                  <Icon name="cite" size={12} />
                 </button>
               </div>
               <dl className="kx-web-preview-facts">
@@ -83,7 +83,7 @@ export default function WebPreview({ hit, web, adder, pattern, onClose }: { hit:
                     <dt>Open access</dt>
                     <dd>
                       <span className="kx-web-oa">
-                        <Icon name="unlock" size={10} />
+                        <Icon name="openAccess" size={10} />
                         {OA[hit.oaStatus ?? ""] ?? "Free to read"}
                       </span>
                       {hit.pdfUrl && (

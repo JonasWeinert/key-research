@@ -11,7 +11,7 @@ import { openItemAt } from "./item-actions";
 import { bridge as libraryBridge, type Invoke } from "./library-api";
 import "./linked-from.css";
 
-const KIND_ICON: Record<string, IconName> = { note: "note", canvas: "canvas", source: "doc", record: "doc", file: "doc", person: "person", venue: "journal", topic: "topic" };
+const KIND_ICON: Record<string, IconName> = { note: "note", canvas: "canvas", source: "doc", record: "doc", file: "file", person: "person", venue: "journal", topic: "topic" };
 
 interface Group {
   key: string;

@@ -175,7 +175,7 @@ export function OverflowMenu({
                 e.onSelect();
               }}
             >
-              {checkable && <span className="kui-overflow-check" aria-hidden="true">{e.checked ? "✓" : ""}</span>}
+              {checkable && <span className="kui-overflow-check" aria-hidden="true">{e.checked && <Part d={CHECK} size={12} />}</span>}
               {e.icon && <span className="kui-overflow-icon" aria-hidden="true">{e.icon}</span>}
               <span className="kui-overflow-text">{e.label}</span>
               {e.detail !== undefined && e.detail !== null && e.detail !== "" && <span className="kx-menu-shortcut kui-overflow-detail">{e.detail}</span>}
@@ -429,22 +429,21 @@ export function OverflowToolbar({
   );
 }
 
-function MoreGlyph() {
+// The bar's own control parts. This package stands alone (no app or plugin imports), so the three
+// marks are drawn here with the same geometry and stroke as Key's icon set (check, more,
+// chevronDown in assets/icons/key-icons.json); everything else arrives as `icon` from the caller.
+const CHECK = "M3 8.5L6.5 12L13 4.5";
+const MORE = "M3.65 8A0.4 0.4 0 1 1 2.85 8A0.4 0.4 0 1 1 3.65 8ZM8.4 8A0.4 0.4 0 1 1 7.6 8A0.4 0.4 0 1 1 8.4 8ZM13.15 8A0.4 0.4 0 1 1 12.35 8A0.4 0.4 0 1 1 13.15 8Z";
+const CHEVRON_DOWN = "M3.5 6L8 10.5L12.5 6";
+function Part({ d, size, className }: { d: string; size: number; className?: string }) {
   return (
-    <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
-      <circle cx="3.5" cy="8" r="1.35" fill="currentColor" />
-      <circle cx="8" cy="8" r="1.35" fill="currentColor" />
-      <circle cx="12.5" cy="8" r="1.35" fill="currentColor" />
+    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.5 * Math.min(1.22, Math.max(0.8, Math.sqrt(16 / size)))} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false" className={className}>
+      <path d={d} />
     </svg>
   );
 }
-function Chevron() {
-  return (
-    <svg width="9" height="9" viewBox="0 0 10 10" aria-hidden="true" className="kui-ovf-chevron">
-      <path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
+const MoreGlyph = () => <Part d={MORE} size={14} />;
+const Chevron = () => <Part d={CHEVRON_DOWN} size={9} className="kui-ovf-chevron" />;
 
 /* ───────────── OverflowTabs ───────────── */
 

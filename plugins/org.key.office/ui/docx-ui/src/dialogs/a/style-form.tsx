@@ -34,6 +34,7 @@ import {
   type ChildProps,
 } from "../shared";
 import { colorOf, fontFamilies, lineSpacingOf, manageList, resolveStyle, sampleCss, type ManagedStyle } from "./style-util";
+import { InlineIcon as Icon } from "@key/office-kit/icons";
 
 type Align = "left" | "center" | "right" | "justify" | "distribute";
 
@@ -305,7 +306,7 @@ export const StyleForm: DialogComponent = ({ editor, props, close }) => {
       name={mode === "new" ? "newStyle" : "modifyStyle"}
       footerStart={
         <div className="kdx-style-menu" ref={menuRef}>
-          <Button onClick={() => setMenu((m) => !m)}>Format ▾</Button>
+          <Button onClick={() => setMenu((m) => !m)}>Format <Icon name="chevronDown" size={10} /></Button>
           {menu && (
             <div className="kdx-menu" role="menu">
               <button type="button" role="menuitem" onClick={() => void formatFont()}>

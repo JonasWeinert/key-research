@@ -80,9 +80,9 @@ const specimenAiListing = {
 };
 /** Key Settings › Web & browser: three catalogues and the web chain with one engine. */
 const specimenWebProviders = [
-  { id: "openalex", label: "OpenAlex", icon: "globe", apiKey: false, enabled: true, lookup: true, filters: ["year", "type", "openAccess"], kind: "catalogue" },
-  { id: "semanticscholar", label: "Semantic Scholar", icon: "sparkle", apiKey: true, keyHelp: "Optional. A key raises the rate limit.", enabled: true, lookup: true, filters: ["year"], kind: "catalogue" },
-  { id: "crossref", label: "Crossref", icon: "link", apiKey: false, enabled: false, lookup: true, filters: ["year", "type"], kind: "catalogue" },
+  { id: "openalex", label: "OpenAlex", icon: "databaseSearch", apiKey: false, enabled: true, lookup: true, filters: ["year", "type", "openAccess"], kind: "catalogue" },
+  { id: "semanticscholar", label: "Semantic Scholar", icon: "databaseSearch", apiKey: true, keyHelp: "Optional. A key raises the rate limit.", enabled: true, lookup: true, filters: ["year"], kind: "catalogue" },
+  { id: "crossref", label: "Crossref", icon: "databaseSearch", apiKey: false, enabled: false, lookup: true, filters: ["year", "type"], kind: "catalogue" },
   { id: "brave", label: "Brave Search", icon: "search", apiKey: true, keyRequired: true, enabled: true, lookup: false, kind: "engine", engine: { service: "brave", hasKey: true, turnedOn: true, scholarly: true, reader: false, needsBaseUrl: false, maxResults: 20, pricingUrl: "https://brave.com/search/api/" } },
   { id: "web", label: "Web", icon: "globe", apiKey: false, enabled: true, lookup: false, kind: "chain", chain: { order: ["brave"], on: ["brave"], fallback: "next", scholarly: false } },
 ];
@@ -211,7 +211,7 @@ export function createActionSpecimenHost(options: { sources?: Source[]; counts?:
         "library.source.conflicts": "source_conflicts", "library.cite.citedIn": "store_cited_in",
         "library.cite.render": "store_cite_render", "library.cite.styles": "store_cite_styles", "library.cite.check": "store_cite_check",
         "library.cite.links": "store_cite_links", "library.cite.attribution": "store_cite_attribution", "library.reading.set": "store_set_reading_status",
-        "library.zotero.pluginStatus": "store_zotero_plugin_status", "library.zotero.status": "store_zotero_status", "library.zotero.location": "store_zotero_location",
+        "library.zotero.pluginStatus": "store_zotero_plugin_status", "library.zotero.status": "store_zotero_status", "library.zotero.webApi.status": "store_zotero_status", "library.zotero.location": "store_zotero_location",
         "library.endnote.libraries": "store_endnote_libraries", "library.endnote.status": "store_endnote_status", "library.endnote.preview": "store_endnote_preview", "library.bibFile.list": "store_bib_links",
         "library.citationKey.pattern": "store_citation_key_pattern", "library.citationKey.preview": "store_citation_key_preview", "library.autoExport.targets": "store_autoexport_targets", "workspace.settings.get": "store_workspace_settings", "library.zotero.preview": "store_zotero_preview",
         // Item 15: canvases and source details.

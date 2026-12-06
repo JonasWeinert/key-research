@@ -98,16 +98,16 @@ describe("themes through the kernel", () => {
     try {
       const list = await service.list();
       expect(list.key?.modes.map((m) => m.name)).toEqual(["Default", "Dense"]);
-      expect(list.key?.accents[0]).toMatchObject({ id: "green", light: "#3e7d2c" });
+      expect(list.key?.accents[0]).toMatchObject({ id: "teal", light: "#177878" });
       // Key's default mode is native.css itself: nothing to apply, nothing for the add-on.
       expect(await service.extensionTheme()).toBeUndefined();
-      expect(service.accent(false)).toBe("#3e7d2c");
+      expect(service.accent(false)).toBe("#177878");
 
       const dense = await service.choose({ mode: "dense" });
       expect(dense).toMatchObject({ id: null, mode: "dense", flags: { filledBadges: true, filledSelection: true } });
       expect(dense.css).toContain("--kx-row-h-library: 40px;");
       expect(sent.at(-1)).toEqual(["theme-changed", expect.objectContaining({ mode: "dense" })]);
-      expect(await service.extensionTheme()).toMatchObject({ id: "key/dense/green", colors: { light: { "kx-sidebar-solid": "#e9e7da" }, dark: { "kx-sidebar-solid": "#212019" } } });
+      expect(await service.extensionTheme()).toMatchObject({ id: "key/dense/teal", colors: { light: { "kx-sidebar-solid": "#e9e7da" }, dark: { "kx-sidebar-solid": "#212019" } } });
 
       const blue = await service.choose({ accent: "blue", badges: "tinted" });
       expect(blue.flags?.filledBadges).toBe(false);
@@ -116,7 +116,7 @@ describe("themes through the kernel", () => {
       await expect(service.choose({ mode: "huge" })).rejects.toThrow(/No mode huge/);
 
       const back = await service.choose({ mode: null, accent: null, badges: null });
-      expect(back).toMatchObject({ mode: "default", accent: "green", css: "" });
+      expect(back).toMatchObject({ mode: "default", accent: "teal", css: "" });
     } finally {
       await client.shutdown();
     }

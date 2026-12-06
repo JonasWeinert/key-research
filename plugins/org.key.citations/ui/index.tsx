@@ -37,7 +37,7 @@ contributeSettingsPage(
   OWNER,
   "app",
   1,
-  { id: "citations", label: "Citations", icon: "quote", after: "workspaces", keywords: "default citation style csl apa chicago mla harvard ieee vancouver bibliography reference locale language install styles quick copy" },
+  { id: "citations", label: "Citations", icon: "cite", after: "workspaces", keywords: "default citation style csl apa chicago mla harvard ieee vancouver bibliography reference locale language install styles quick copy" },
   ({ invoke, workspaceId, settings, onSettings }) =>
     invoke && settings ? <CitationSettings invoke={invoke} workspaceId={workspaceId} style={settings.citationStyle || "apa"} locale={settings.citationLocale || "en-US"} onChange={(patch) => onSettings?.(patch)} /> : null,
 );

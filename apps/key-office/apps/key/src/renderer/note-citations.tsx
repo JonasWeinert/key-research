@@ -61,7 +61,7 @@ export function useNoteCitations(viewId: string, focusNote: () => void): NoteCit
   const snap = useSyncExternalStore(source.subscribe, source.snapshot);
   useStatusItems(
     api && office ? viewId : undefined,
-    snap ? [{ id: "citations", label: citationCountLabel(snap), icon: "quote", active: open, title: citationsPaneTip(open), priority: 55 }] : [],
+    snap ? [{ id: "citations", label: citationCountLabel(snap), icon: "cite", active: open, title: citationsPaneTip(open), priority: 55 }] : [],
     (id) => id === "citations" && setOpen(!open),
   );
   const onKeyDown = (e: KeyboardEvent) => {

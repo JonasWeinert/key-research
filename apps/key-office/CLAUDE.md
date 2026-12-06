@@ -25,6 +25,33 @@ dark values under `@media (prefers-color-scheme: dark)` for system mode.
 4. **Canvas-drawn UI reads its colors from the theme** (computed token
    values), never from inline hex in draw calls.
 
+## Icons, logo and motion (mandatory)
+
+Key has its own icon set, logo and motion set, all in one style (the Caret K: ink strokes plus
+one teal caret stroke). Read `assets/icons/README.md` before drawing or choosing an icon; the
+summary is in `DESIGN.md` under "Icons, logo and motion".
+
+1. **Use the set.** Draw icons with `<Icon name>` (`apps/key/src/renderer/icons.tsx`), `<Glyph>`
+   in the reader, or office-kit's `Icon` in the editors. No inline SVG icons, no icon
+   libraries, no plain characters (×, ⋯, ✓, ▾) and no emoji in place of an icon.
+2. **One icon, one meaning.** If the thing has no icon yet, do not borrow a near one: draw a new
+   one in `assets/icons/key-icons.json` (or `key-editor-icons.json`), following the drawing
+   rules in the README (16 grid, 1.5 stroke, `ink` + one `caret` stroke, `body`/`knock` for
+   the filled state), then run `node scripts/build-icons.mjs`. The `glyphs.ts` files are
+   generated: never edit them. `node scripts/build-icons.mjs --check` fails when they are stale.
+3. **Check what you drew.** Render it at 16px beside its neighbours, at rest and selected, in
+   light and dark (`docs/design/icon-options/full-set.html` shows the whole set; keep its
+   inlined copy in step with the JSON).
+4. **Colour.** Ink is `currentColor`; the caret stroke takes `--kx-glyph-caret`. A control that
+   is selected, disabled, accent-filled or destructive sets `--kx-glyph-caret: currentColor`.
+   The only other colour in any icon is the agent's spark, `--kx-magic`.
+5. **Waits, progress and action feedback** come from `apps/key/src/renderer/motion.tsx`
+   (`Waiting`, the `Progress*` forms, `ActionMark`). Pick the kind that says what Key is doing;
+   add a new kind in `plugins/org.key.pdf/ui/reader/ui/Motion.tsx` when none fits. Do not write
+   a spinner or a progress bar in a stylesheet. Honour reduced motion.
+6. **Logo.** Sources are in `assets/logo/` (README there). The accent is Key Teal
+   (`--kx-accent`); the app icon is built by `scripts/build-app-icon.mjs`.
+
 ## Build gotchas
 
 - Main-process and preload code is bundled by electron-vite: after changing it,

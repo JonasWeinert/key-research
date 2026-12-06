@@ -10,6 +10,7 @@ import { CopyButton, LinkContext, Markdown, type LinkOpener } from "./markdown";
 import { duration, type ApprovalItem, type AssistantItem, type Conversation as Model, type Item, type NoticeItem, type ReasoningItem, type ToolItem, type UserItem } from "./model";
 import { LiveStrip, ToolGroup, ToolRow, Trace } from "./ToolRows";
 import { undoCalls } from "./Changes";
+import { Waiting } from "../../../apps/key-office/apps/key/src/renderer/motion";
 
 /** One row of the thread as drawn: a message, a tool row or a folded group of them, a line. */
 export type Block =
@@ -219,7 +220,7 @@ const Reasoning = memo(function Reasoning({ item }: { item: ReasoningItem }) {
       <button type="button" className="kx-agent-tool-row" aria-expanded={open} onClick={() => setOpen(!open)}>
         <span className="kx-agent-tool-icon"><AgentIcon name="thought" size={14} /></span>
         <span className="kx-agent-tool-text"><span className="kx-agent-tool-words">{item.streaming ? "Thinking" : "Thought"}</span></span>
-        <span className="kx-agent-tool-meta">{item.streaming && <span className="kx-agent-spinner" role="img" aria-label="Thinking" />}</span>
+        <span className="kx-agent-tool-meta">{item.streaming && <Waiting kind="writing" size={12} className="kx-agent-spinner" role="img" aria-label="Thinking" />}</span>
         <Icon name="chevronRight" size={12} className="kx-agent-tool-chevron" />
       </button>
       {open && <div className="kx-agent-reasoning-text"><Markdown text={item.text} /></div>}
@@ -238,7 +239,7 @@ function Decision({ item }: { item: ApprovalItem }) {
 }
 
 function Notice({ item, last, actions }: { item: NoticeItem; last: boolean; actions: ThreadActions }) {
-  if (item.tone === "info") return <div className="kx-agent-line"><Icon name="square" size={10} filled /><span>{item.text}</span></div>;
+  if (item.tone === "info") return <div className="kx-agent-line"><Icon name="stop" size={12} /><span>{item.text}</span></div>;
   return (
     <div className="kx-agent-notice" role="alert">
       <Icon name="warning" size={16} />
@@ -278,7 +279,7 @@ function Working({ since }: { since: number | null }) {
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer); }, []);
   return (
     <div className="kx-agent-working" role="status">
-      <span className="kx-agent-dots" aria-hidden="true"><i /><i /><i /></span>
+      <Waiting kind="agent" className="kx-agent-dots" />
       <span>Working</span>
       {since && now - since > 1500 && <span className="kx-agent-working-time">{duration(now - since)}</span>}
     </div>
@@ -393,7 +394,7 @@ export function Conversation({ model, actions, onOpenLink, empty, waiting }: {
         </div>
         {away && (
           <button type="button" className="kx-agent-jump" onClick={jump} aria-label={unseen ? `Jump to latest, ${unseen} new` : "Jump to latest"}>
-            <Icon name="arrowRight" size={12} className="is-down" />
+            <Icon name="arrowDown" size={12} />
             <span>{unseen ? `${unseen} new` : "Latest"}</span>
           </button>
         )}

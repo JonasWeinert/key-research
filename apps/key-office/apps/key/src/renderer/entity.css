@@ -108,6 +108,7 @@
 .kx-entity-choice:focus-visible {
   outline: none;
   background: var(--kx-accent);
+  --kx-glyph-caret: currentColor;
   color: var(--kx-accent-ink);
 }
 .kx-entity-choice:hover:not(:disabled) svg,
@@ -471,6 +472,7 @@
 }
 .kx-merge-card[aria-pressed="true"] .kx-merge-keep {
   background: var(--kx-accent);
+  --kx-glyph-caret: currentColor;
   color: var(--kx-accent-ink);
 }
 .kx-merge-name {

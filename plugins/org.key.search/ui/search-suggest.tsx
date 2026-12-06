@@ -223,7 +223,7 @@ function useLibrarySuggestions({ invoke, workspaceId, view, text, onText, filter
                 {
                   key: `add:${d.add.kind}:${d.add.value}`,
                   filters: [],
-                  icon: "plus" as IconName,
+                  icon: "addToLibrary" as IconName,
                   action: () => onAddIdentifier(d.add!),
                   content: (
                     <>

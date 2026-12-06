@@ -23,17 +23,17 @@ export function nextSteps(cx: Pick<ReviewContext, "spec" | "prisma" | "go" | "op
   const steps: Step[] = [];
   const to = (stage: StageId) => () => go(stage);
   if (!spec.protocol.question.trim() || !spec.protocol.eligibility.length)
-    steps.push({ id: "protocol", icon: "doc", title: "Write the protocol", detail: "The question, PICO and eligibility criteria. Exclusion criteria become the reasons offered at full text.", run: () => open({ kind: "protocol" }), label: "Open protocol" });
+    steps.push({ id: "protocol", icon: "protocol", title: "Write the protocol", detail: "The question, PICO and eligibility criteria. Exclusion criteria become the reasons offered at full text.", run: () => open({ kind: "protocol" }), label: "Open protocol" });
   if (!p || p.identified + p.identifiedOther === 0)
-    steps.push({ id: "import", icon: "upload", title: "Bring in records", detail: "Import a database search run, a file or sources from your library. Duplicates are folded as they arrive.", run: () => open({ kind: "import" }), label: "Import records" });
+    steps.push({ id: "import", icon: "import", title: "Bring in records", detail: "Import a database search run, a file or sources from your library. Duplicates are folded as they arrive.", run: () => open({ kind: "import" }), label: "Import records" });
   if (conflicts) steps.push({ id: "conflicts", icon: "warning", title: `Resolve ${plural(conflicts, "conflict")}`, detail: "Reviewers disagree on these records. The arbiter or lead decides.", run: () => open({ kind: "conflicts" }), label: "Resolve" });
-  if (p?.pending) steps.push({ id: "screen", icon: "checklist", title: `Screen ${plural(p.pending, "record")}`, detail: "Title and abstract first, then the full texts of those that pass.", run: to("tiab"), label: "Start screening" });
+  if (p?.pending) steps.push({ id: "screen", icon: "screening", title: `Screen ${plural(p.pending, "record")}`, detail: "Title and abstract first, then the full texts of those that pass.", run: to("tiab"), label: "Start screening" });
   const ft = p ? fullTextsWaiting(p) : 0;
-  if (ft > 0) steps.push({ id: "ft", icon: "filePdf", title: `Assess ${plural(ft, "full text")}`, detail: "Find, attach or mark each report not retrieved, then decide with a reason.", run: to("ft"), label: "Open full text" });
+  if (ft > 0) steps.push({ id: "ft", icon: "fullText", title: `Assess ${plural(ft, "full text")}`, detail: "Find, attach or mark each report not retrieved, then decide with a reason.", run: to("ft"), label: "Open full text" });
   if (p?.included && !spec.databases.extraction.length)
-    steps.push({ id: "extract", icon: "columns", title: "Make an extraction form", detail: "A form is a database: each field is a column, each included study a row.", run: to("extract"), label: "Set up extraction" });
+    steps.push({ id: "extract", icon: "extraction", title: "Make an extraction form", detail: "A form is a database: each field is a column, each included study a row.", run: to("extract"), label: "Set up extraction" });
   if (p?.included && !Object.keys(spec.databases.rob).length)
-    steps.push({ id: "rob", icon: "warning", title: "Choose a risk-of-bias tool", detail: "RoB 2, ROBINS-I, QUADAS-2, Newcastle–Ottawa or AMSTAR 2, with the official wording.", run: to("rob"), label: "Choose tool" });
+    steps.push({ id: "rob", icon: "riskOfBias", title: "Choose a risk-of-bias tool", detail: "RoB 2, ROBINS-I, QUADAS-2, Newcastle–Ottawa or AMSTAR 2, with the official wording.", run: to("rob"), label: "Choose tool" });
   if (spec.databases.extraction.length && !spec.analyses.length)
     steps.push({ id: "analysis", icon: "activity", title: "Set up a meta-analysis", detail: "Map the extraction columns to an effect measure and run it in Key, R or Python.", run: to("analysis"), label: "Set up analysis" });
   return steps;
@@ -93,7 +93,7 @@ export function Overview(cx: ReviewContext) {
           {spec.searches.length ? (
             <List density="compact">
               {spec.searches.slice(-4).map((s) => (
-                <ListRow key={s.id} leading={<Icon name={s.kind === "library" ? "books" : s.kind === "citations" ? "relations" : "database"} size={16} />} trailing={<span className="kx-review-num">{s.added.toLocaleString()}</span>}>
+                <ListRow key={s.id} leading={<Icon name={s.kind === "library" ? "books" : s.kind === "citations" ? "citationSearch" : s.kind === "register" ? "register" : "databaseSearch"} size={16} />} trailing={<span className="kx-review-num">{s.added.toLocaleString()}</span>}>
                   <span className="kx-truncate">{s.label}</span>
                 </ListRow>
               ))}
@@ -111,7 +111,7 @@ function Question({ spec, onEdit }: { spec: ReviewSpec; onEdit: () => void }) {
   const parts = PICO.filter(([k]) => spec.protocol.pico[k]?.trim());
   if (!spec.protocol.question.trim() && !parts.length)
     return (
-      <Empty icon="doc" title="No review question yet" action={<Btn onClick={onEdit}>Write the protocol</Btn>}>
+      <Empty icon="protocol" title="No review question yet" action={<Btn onClick={onEdit}>Write the protocol</Btn>}>
         The question and PICO frame the searches and the eligibility criteria.
       </Empty>
     );

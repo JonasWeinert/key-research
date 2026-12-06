@@ -24,8 +24,8 @@ const DENSITIES: [Density, string][] = [
 
 /** Key's own colours for the "Key" tile while the kernel has not answered (native.css). */
 const KEY_PREVIEW: Record<"light" | "dark", ThemeSwatch> = {
-  light: { window: "#ffffff", sidebar: "#ececee", raised: "#ffffff", text: "#1d1d1f", secondary: "#67676c", accent: "#3e7d2c", line: "rgb(0 0 0 / 0.08)" },
-  dark: { window: "#1e1e20", sidebar: "#262628", raised: "#2a2a2d", text: "#f2f2f4", secondary: "#a1a1a8", accent: "#7fb85a", line: "rgb(255 255 255 / 0.08)" },
+  light: { window: "#ffffff", sidebar: "#ececee", raised: "#ffffff", text: "#1d1d1f", secondary: "#67676c", accent: "#177878", line: "rgb(0 0 0 / 0.08)" },
+  dark: { window: "#1e1e20", sidebar: "#262628", raised: "#2a2a2d", text: "#f2f2f4", secondary: "#a1a1a8", accent: "#5cc4c0", line: "rgb(255 255 255 / 0.08)" },
 };
 
 const BADGES: [Badges | null, string][] = [
@@ -149,7 +149,7 @@ export default function AppearanceSettings({ api = (window as unknown as { key?:
   const modes: ThemeModeEntry[] = active === null ? keyModes : themes.find((t) => t.id === active)?.modes ?? [];
   const currentMode = list?.mode ?? modes[0]?.id;
   const accents = list?.key?.accents ?? [];
-  const accent = list?.accent ?? "green";
+  const accent = list?.accent ?? "teal";
   return (
     <>
       <Group title="Light and dark" intro="settings.general.appearance">

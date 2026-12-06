@@ -1,3 +1,4 @@
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { Button } from "@key/design-system";
 import { useEffect, useRef, useState } from "react";
 import type { DatabaseWindowRow, ResolvedDatabaseRef } from "../../../apps/key-office/apps/key/src/renderer/database-client";
@@ -43,8 +44,8 @@ export function DatabaseCalendar({ anchor, mode, dateColumn, titleColumn, rows, 
     onDragEnd={() => { dragging.current = null; }} onClick={() => onOpen(row)}>{title(row, undatedRefs)}</Button>;
   return <section className="key-db-calendar" aria-label="Calendar">
     <header className="key-db-calendar-toolbar">
-      <Button type="button" aria-label="Previous period" onClick={() => onAnchor(shiftCalendarAnchor(anchor, mode, -1))}>‹</Button>
-      <Button type="button" aria-label="Next period" onClick={() => onAnchor(shiftCalendarAnchor(anchor, mode, 1))}>›</Button>
+      <Button type="button" aria-label="Previous period" onClick={() => onAnchor(shiftCalendarAnchor(anchor, mode, -1))}><Icon name="chevronLeft" size={14} aria-hidden /></Button>
+      <Button type="button" aria-label="Next period" onClick={() => onAnchor(shiftCalendarAnchor(anchor, mode, 1))}><Icon name="chevronRight" size={14} aria-hidden /></Button>
       <strong>{mode === "month" ? dateLabel(anchor, { month: "long", year: "numeric" }) : `${dateLabel(range.start, { month: "short", day: "numeric", year: "numeric" })} – ${dateLabel(range.end, { month: "short", day: "numeric", year: "numeric" })}`}</strong>
       <Button type="button" aria-pressed={mode === "month"} onClick={() => onMode("month")}>Month</Button>
       <Button type="button" aria-pressed={mode === "week"} onClick={() => onMode("week")}>Week</Button>
@@ -61,7 +62,7 @@ export function DatabaseCalendar({ anchor, mode, dateColumn, titleColumn, rows, 
             return <div key={day} className="key-db-calendar-day" data-date={day}
               onDragOver={event => { if (dragging.current) { event.preventDefault(); event.dataTransfer.dropEffect = "move"; } }}
               onDrop={event => { if (!dragging.current) return; event.preventDefault(); const { row, day: source } = dragging.current; dragging.current = null; if (source !== day) onMove(row, day, source); }}>
-              <div className="key-db-calendar-day-header"><time dateTime={day} aria-current={day === today ? "date" : undefined}>{dateLabel(day, { day: "numeric" })}</time><Button type="button" aria-label={`Add row on ${day}`} onClick={() => onAdd(day)}>+</Button></div>
+              <div className="key-db-calendar-day-header"><time dateTime={day} aria-current={day === today ? "date" : undefined}>{dateLabel(day, { day: "numeric" })}</time><Button type="button" aria-label={`Add row on ${day}`} onClick={() => onAdd(day)}><Icon name="plus" size={12} aria-hidden /></Button></div>
               {!!hidden.length && <Button type="button" className="key-db-calendar-more" onClick={event => setMore({ day, rows: segments.filter(segment => segment.start <= index && segment.end >= index).map(segment => segment.row), anchor: event.currentTarget })}>+{hidden.length} more</Button>}
             </div>;
           })}

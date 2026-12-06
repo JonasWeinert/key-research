@@ -58,7 +58,7 @@ export function RecordsPanel(cx: ReviewContext) {
         <Btn icon="database" onClick={() => void openDatabase(cx.workspaceId, spec.databases.records, `${spec.title} · Records`, cx.viewId).catch(cx.fail)} title="Open the records database: board, conflicts, filters and columns">
           <span className="kx-review-hide-narrow">Open database</span>
         </Btn>
-        <Btn primary icon="upload" onClick={() => cx.open({ kind: "import" })}>
+        <Btn primary icon="import" onClick={() => cx.open({ kind: "import" })}>
           Import…
         </Btn>
       </div>

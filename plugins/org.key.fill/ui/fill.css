@@ -52,6 +52,7 @@
 }
 .kx-fill-steps button[aria-current="step"] span {
   background: var(--kx-accent);
+  --kx-glyph-caret: currentColor;
   color: var(--kx-accent-ink);
 }
 .kx-fill-steps button:disabled {

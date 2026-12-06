@@ -155,6 +155,7 @@
 .kx-item-menu button[data-active],
 .kx-item-menu button:hover:not(:disabled) {
   background: var(--kx-accent);
+  --kx-glyph-caret: currentColor;
   color: var(--kx-accent-ink);
 }
 .kx-item-menu button:disabled {
@@ -205,6 +206,7 @@
 .kx-quick-look-actions .kx-primary {
   border-color: transparent;
   background: var(--kx-accent);
+  --kx-glyph-caret: currentColor;
   color: var(--kx-accent-ink);
 }
 .kx-quick-look-body {

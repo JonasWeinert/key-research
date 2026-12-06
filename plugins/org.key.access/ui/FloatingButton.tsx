@@ -5,6 +5,7 @@
 // (org.key.browser-bridge/main/pill-settings.ts): one it drops is not a site.
 import { useEffect, useState, type KeyboardEvent } from "react";
 import { Group, Row } from "../../../apps/key-office/apps/key/src/renderer/Settings";
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { accessAction, type PillSettings } from "./actions";
 
 const CATEGORIES: [keyof PillSettings["categories"], string][] = [
@@ -38,7 +39,7 @@ function SiteList({ id, label, detail, sites, onChange }: { id: "allow" | "block
           <span key={site} className="kx-chip">
             <span>{site}</span>
             <button type="button" aria-label={`Remove ${site}`} onClick={() => onChange(sites.filter((s) => s !== site))}>
-              ×
+              <Icon name="close" size={9} />
             </button>
           </span>
         ))}

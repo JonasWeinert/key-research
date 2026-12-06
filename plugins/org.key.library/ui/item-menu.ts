@@ -16,7 +16,7 @@ contributeMenu<ItemMenuContext>("org.key.library", { menu: "item/context", actio
 contributeMenu<ItemMenuContext>("org.key.library", { menu: "item/context", action: "entity.overview", title: "Open overview", icon: "external", group: "open", order: 1, when: ONE_ENTITY }, { run: (cx) => openOverview(entityOf(cx)), shortcut: { key: "↩" } });
 
 // Rename files, for whole sources (Export highlights is Share's).
-contributeMenu<ItemMenuContext>("org.key.library", { menu: "item/context", action: "item.renameFiles", title: "Rename file…", icon: "doc", group: "copy", order: 3, when: "selection.wholeSources > 0" }, {
+contributeMenu<ItemMenuContext>("org.key.library", { menu: "item/context", action: "item.renameFiles", title: "Rename file…", icon: "pen", group: "copy", order: 3, when: "selection.wholeSources > 0" }, {
   label: (cx) => (itemWhenContext(cx)["selection.wholeSources"] === 1 ? "Rename file…" : "Rename files…"),
   run: ({ items, workspaceId }) => openFileRename({ workspaceId, ids: items.filter(({ item }) => item.kind === "source" && !item.anchor).map(({ item }) => item.id) }),
   shortcut: false,

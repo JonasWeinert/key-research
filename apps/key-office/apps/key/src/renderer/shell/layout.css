@@ -632,6 +632,7 @@ html:not(.kx-vibrancy) .kx-activity-bar {
   padding: 0 4px;
   border-radius: var(--kx-radius-pill);
   background: var(--kx-accent);
+  --kx-glyph-caret: currentColor;
   color: var(--kx-accent-ink);
   box-shadow: 0 0 0 2px var(--kx-sidebar-solid);
   font: 600 var(--kx-font-size-mini)/16px var(--kx-font);

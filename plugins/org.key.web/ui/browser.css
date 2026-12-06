@@ -82,11 +82,13 @@
 }
 .key-web-actions > .key-web-article:not([data-done], [data-possible]) {
   background: var(--kx-accent);
+  --kx-glyph-caret: currentColor;
   color: var(--kx-accent-ink);
   font-weight: 500;
 }
 .key-web-actions > .key-web-article:not([data-done], [data-possible]):hover:not(:disabled) {
   background: var(--kx-accent);
+  --kx-glyph-caret: currentColor;
   color: var(--kx-accent-ink);
   filter: brightness(1.06);
 }

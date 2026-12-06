@@ -27,14 +27,14 @@ import "./review-v2.css";
 export type StageId = "overview" | "searches" | "records" | "tiab" | "ft" | "extract" | "rob" | "analysis" | "certainty";
 export const STAGES: { id: StageId; label: string; icon: Parameters<typeof Icon>[0]["name"] }[] = [
   { id: "overview", label: "Overview", icon: "home" },
-  { id: "searches", label: "Searches", icon: "search" },
+  { id: "searches", label: "Searches", icon: "databaseSearch" },
   { id: "records", label: "Records", icon: "table" },
-  { id: "tiab", label: "Title & abstract", icon: "checklist" },
-  { id: "ft", label: "Full text", icon: "filePdf" },
-  { id: "extract", label: "Extraction", icon: "columns" },
-  { id: "rob", label: "Risk of bias", icon: "warning" },
+  { id: "tiab", label: "Title & abstract", icon: "screening" },
+  { id: "ft", label: "Full text", icon: "fullText" },
+  { id: "extract", label: "Extraction", icon: "extraction" },
+  { id: "rob", label: "Risk of bias", icon: "riskOfBias" },
   { id: "analysis", label: "Analysis", icon: "activity" },
-  { id: "certainty", label: "Certainty", icon: "star" },
+  { id: "certainty", label: "Certainty", icon: "certainty" },
 ];
 const stageKey = (id: string) => `key.review.stage:${id}`;
 
@@ -231,7 +231,7 @@ export function ReviewTab({ invoke, workspaceId, reviewId, viewId, active, calls
     <div className="kx-review-page" data-stage={stage}>
       <header className="kx-review-head">
         <span className="kx-review-head-icon">
-          <Icon name="checklist" size={16} />
+          <Icon name="review" size={16} />
         </span>
         <h1 className="kx-truncate" onDoubleClick={() => setSheet({ kind: "rename" })} title={spec.title}>
           {spec.title}
@@ -263,31 +263,31 @@ export function ReviewTab({ invoke, workspaceId, reviewId, viewId, active, calls
         <MenuButton
           label="Review actions"
           items={[
-            { label: "Protocol…", icon: "doc", run: () => setSheet({ kind: "protocol" }) },
+            { label: "Protocol…", icon: "protocol", run: () => setSheet({ kind: "protocol" }) },
             { label: "Review settings…", icon: "gear", run: () => setSheet({ kind: "settings" }) },
             { label: "Rename…", icon: "pen", run: () => setSheet({ kind: "rename" }) },
             null,
-            { label: "Import records…", icon: "upload", run: () => setSheet({ kind: "import" }) },
-            { label: "Import from Covidence or Rayyan…", icon: "upload", run: () => setSheet({ kind: "migrate" }) },
+            { label: "Import records…", icon: "import", run: () => setSheet({ kind: "import" }) },
+            { label: "Import from Covidence or Rayyan…", icon: "import", run: () => setSheet({ kind: "migrate" }) },
             null,
-            { label: "Export review file…", icon: "download", run: () => void exportFile("review") },
-            { label: "Export screening decisions (CSV)", icon: "table", run: () => void exportFile("screening") },
-            { label: "Export audit trail (CSV)", icon: "clock", run: () => void exportFile("audit") },
-            { label: "Save protocol as template…", icon: "copy", run: () => void exportFile("template") },
+            { label: "Export review file…", icon: "export", run: () => void exportFile("review") },
+            { label: "Export screening decisions (CSV)", icon: "fileCsv", run: () => void exportFile("screening") },
+            { label: "Export audit trail (CSV)", icon: "auditTrail", run: () => void exportFile("audit") },
+            { label: "Save protocol as template…", icon: "template", run: () => void exportFile("template") },
             null,
             { label: "PRISMA checklist…", icon: "checklist", run: () => cx.setView("overview", "checklist") },
             { label: "Export PRISMA checklist (Markdown)", icon: "fileMarkdown", run: () => void exportFile("prisma-checklist") },
-            { label: "Export methods draft (Markdown)", icon: "doc", run: () => void exportFile("methods-draft") },
+            { label: "Export methods draft (Markdown)", icon: "fileMarkdown", run: () => void exportFile("methods-draft") },
             { label: "Export protocol (PRISMA-P)", icon: "fileMarkdown", run: () => void exportFile("protocol") },
             { label: "Export search report (PRISMA-S)", icon: "fileMarkdown", run: () => void exportFile("search-report") },
             null,
-            { label: "Export included studies (RIS)", icon: "download", run: () => void download(() => calls.studiesExport(spec.id, "ris"), `${slug}-studies.ris`, "application/x-research-info-systems") },
-            { label: "Export included studies (BibTeX)", icon: "download", run: () => void download(() => calls.studiesExport(spec.id, "bibtex"), `${slug}-studies.bib`, "application/x-bibtex") },
-            { label: "Export included studies (CSV)", icon: "table", run: () => void download(() => calls.studiesExport(spec.id, "csv"), `${slug}-studies.csv`, "text/csv") },
-            { label: "Export for RevMan (.rm5)…", icon: "download", run: () => void download(() => calls.revman(spec.id), `${slug}.rm5`, "application/xml") },
-            { label: "Export replication bundle…", icon: "disk", run: () => void download(() => calls.bundle(spec.id, actor?.id), `${slug}-bundle.json`, "application/json") },
+            { label: "Export included studies (RIS)", icon: "export", run: () => void download(() => calls.studiesExport(spec.id, "ris"), `${slug}-studies.ris`, "application/x-research-info-systems") },
+            { label: "Export included studies (BibTeX)", icon: "export", run: () => void download(() => calls.studiesExport(spec.id, "bibtex"), `${slug}-studies.bib`, "application/x-bibtex") },
+            { label: "Export included studies (CSV)", icon: "fileCsv", run: () => void download(() => calls.studiesExport(spec.id, "csv"), `${slug}-studies.csv`, "text/csv") },
+            { label: "Export for RevMan (.rm5)…", icon: "export", run: () => void download(() => calls.revman(spec.id), `${slug}.rm5`, "application/xml") },
+            { label: "Export replication bundle…", icon: "export", run: () => void download(() => calls.bundle(spec.id, actor?.id), `${slug}-bundle.json`, "application/json") },
             null,
-            { label: spec.archived ? "Restore review" : "Archive review", icon: "disk", run: () => void calls.archive(spec.id, !spec.archived, actor.id).then(reload, cx.fail) },
+            { label: spec.archived ? "Restore review" : "Archive review", icon: "archive", run: () => void calls.archive(spec.id, !spec.archived, actor.id).then(reload, cx.fail) },
             { label: "Delete review…", icon: "trash", danger: true, run: () => setSheet({ kind: "delete" }) },
           ]}
         />

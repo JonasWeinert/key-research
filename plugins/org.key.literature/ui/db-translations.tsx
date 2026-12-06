@@ -11,6 +11,7 @@ import { CopyButton, countText, plural } from "../../../apps/key-office/apps/key
 import { Explain } from "../../../apps/key-office/apps/key/src/renderer/explain";
 import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { openWebLink } from "./db-links";
+import { Waiting } from "../../../apps/key-office/apps/key/src/renderer/motion";
 
 export interface QueryPreview {
   translations: Record<string, Translation>;
@@ -117,14 +118,14 @@ export function TranslationsPanel({
         <span className="kx-spacer" />
         {preview.counting ? (
           <span className="kx-db-counting" role="status">
-            <span className="kx-spinner" aria-hidden="true" /> Counting…
+            <Waiting kind="search" size={14} className="kx-spinner" /> Counting…
           </span>
         ) : (
           total > 0 && <span className="kx-db-how-total" title="Before duplicates between databases are removed">{countText(total)} in all</span>
         )}
         {onExport && connectors.length > 0 && (
           <button type="button" className="kx-db-icon-button" aria-label="Copy or export the search strategy" title="Copy or export the search strategy: every database's strings and logic" onClick={onExport}>
-            <Icon name="download" size={12} />
+            <Icon name="export" size={12} />
           </button>
         )}
       </header>

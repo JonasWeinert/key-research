@@ -326,17 +326,9 @@
   color: var(--kx-text-2);
 }
 .kx-spinner {
+  flex: none;
   width: 14px;
   height: 14px;
-  border: 2px solid var(--kx-line-strong);
-  border-top-color: var(--kx-accent);
-  border-radius: 50%;
-  animation: kx-spin 800ms linear infinite;
-}
-@keyframes kx-spin {
-  to {
-    transform: rotate(360deg);
-  }
 }
 .kx-metadata-source h3 {
   display: flex;

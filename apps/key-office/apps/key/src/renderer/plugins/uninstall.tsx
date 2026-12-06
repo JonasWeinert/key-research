@@ -35,4 +35,4 @@ export function PluginUninstallSection({ pluginId }: { pluginId: string }) {
   );
 }
 
-contributeSettingsPage("org.key.shell", "plugin", 0, { id: "plugin-uninstall", label: "Uninstall", icon: "trash", keywords: "uninstall remove plugin data keep export delete" }, (cx) => (cx.pluginId ? <PluginUninstallSection pluginId={cx.pluginId} /> : null));
+contributeSettingsPage("org.key.shell", "plugin", 0, { id: "plugin-uninstall", label: "Uninstall", icon: "uninstall", keywords: "uninstall remove plugin data keep export delete" }, (cx) => (cx.pluginId ? <PluginUninstallSection pluginId={cx.pluginId} /> : null));

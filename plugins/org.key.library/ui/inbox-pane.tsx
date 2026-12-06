@@ -59,7 +59,7 @@ export function Signals({ item, subs, feeds, showFrom }: { item: InboxItem; subs
       )}
       {item.saved && !item.dismissed && (
         <span>
-          <Icon name="clock" size={12} /> Later
+          <Icon name="snooze" size={12} /> Later
         </span>
       )}
       {item.dismissed && !item.inLibrary && (
@@ -135,7 +135,7 @@ export function AddSplit({ item, destination, onAdd, onChoose, size }: { item?: 
   return (
     <span className="kx-ibx-split" data-size={size}>
       <button className="kx-ibx-btn" data-primary disabled={inLibrary} onClick={(e) => onAdd(e.currentTarget.parentElement)} title={inLibrary ? "It is in your library" : destination ? `Add to library: ${destination.names.join(", ") || "no collection"} (a)` : "Add to library, asking where (a)"}>
-        <Icon name={inLibrary ? "check" : "plus"} size={13} />
+        <Icon name={inLibrary ? "check" : "addToLibrary"} size={13} />
         <span className="kx-ibx-split-label">{label}</span>
         {size === "large" && <kbd>a</kbd>}
       </button>
@@ -222,7 +222,7 @@ export function ItemPane({
     <div className="kx-ibx-pane-bar">
       <AddSplit item={item} destination={destination} onAdd={(anchor) => actions.add(item, anchor)} onChoose={(anchor) => actions.choose(item, anchor)} />
       <button className="kx-ibx-btn" onClick={() => actions.later(item)} title={item.saved ? "Back to New (s)" : "Keep it for later (s)"}>
-        <Icon name="clock" size={13} /> {item.saved ? "Back to New" : "Later"}
+        <Icon name="snooze" size={13} /> {item.saved ? "Back to New" : "Later"}
       </button>
       {item.dismissed ? (
         <button className="kx-ibx-btn" onClick={() => actions.undone(item)} title="Back to New">
@@ -238,7 +238,7 @@ export function ItemPane({
         <Icon name="globe" size={14} />
       </button>
       <button className="kx-ibx-icon" onClick={() => actions.look(item)} aria-label="Quick Look" title="Quick Look (Space)">
-        <Icon name="expand" size={14} />
+        <Icon name="quickLook" size={14} />
       </button>
       <button className="kx-ibx-icon" aria-haspopup="menu" onClick={(e) => actions.menu(item, e.currentTarget)} aria-label="More" title="More">
         <Icon name="more" size={14} />
@@ -384,7 +384,7 @@ function FitSection({ fit }: { fit: NonNullable<ReturnType<typeof fitOf>> }) {
       {!any && <p className="kx-ibx-none">Nothing in your library cites, shares an author with or matches this.</p>}
       {fit.cites.length > 0 && (
         <div className="kx-ibx-fitrow">
-          <Icon name="quote" size={14} />
+          <Icon name="cites" size={14} />
           <div>
             {fit.cites.length === 1 ? "Cites a source in your library" : `Cites ${fit.cites.length} sources in your library`}
             <div className="kx-ibx-cites">

@@ -102,10 +102,10 @@ export function Setup(props: StageProps) {
           <span className="kx-rv-muted">Protocol version {summary.versionNumber}</span>
           <MenuButton
             label="Templates"
-            icon="copy"
+            icon="template"
             items={[
-              { label: "Load a template…", icon: "upload", run: () => loadTemplate.current?.click() },
-              { label: "Save as template…", icon: "download", run: () => void api.exportFile("template", viewer).then((f) => downloadText(f.filename, f.content, f.mime)) },
+              { label: "Load a template…", icon: "template", run: () => loadTemplate.current?.click() },
+              { label: "Save as template…", icon: "template", run: () => void api.exportFile("template", viewer).then((f) => downloadText(f.filename, f.content, f.mime)) },
             ]}
           />
           <input
@@ -985,7 +985,7 @@ function HistorySection({ summary, api, viewer }: StageProps) {
       <section className="kx-rv-section">
         <div className="kx-rv-section-head">
           <h2>Audit trail</h2>
-          <Btn small icon="download" onClick={() => void api.exportFile("audit", viewer).then((f) => downloadText(f.filename, f.content, f.mime))}>
+          <Btn small icon="auditTrail" onClick={() => void api.exportFile("audit", viewer).then((f) => downloadText(f.filename, f.content, f.mime))}>
             Export CSV
           </Btn>
         </div>

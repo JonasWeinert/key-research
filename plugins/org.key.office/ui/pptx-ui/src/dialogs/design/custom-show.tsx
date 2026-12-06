@@ -10,6 +10,7 @@ import { registerDialog, type PptxController } from "../../state/controller";
 import { errorOf } from "./common";
 import { customShows, forgetShow, noteShow, type CustomShow } from "./shows";
 import { move, nextShowName } from "./util";
+import { InlineIcon as Icon } from "@key/office-kit/icons";
 
 function slideTitles(editor: EditorController): string[] {
   const slides = (editor as PptxController).deck?.deckSlides ?? [];
@@ -51,8 +52,8 @@ function Define({ editor, show, names, done }: { editor: EditorController; show:
           <ListBox<number> items={titles.map((t, i) => ({ value: i, label: t }))} value={left} onChange={setLeft} onActivate={(i) => setSlides([...slides, i])} height={220} label="Slides in presentation" />
         </Section>
         <div className="kpx-dd-transfer">
-          <Button disabled={left === null} onClick={() => left !== null && (setSlides([...slides, left]), setRight(slides.length))}>Add ›</Button>
-          <Button disabled={right === null} onClick={() => right !== null && (setSlides(slides.filter((_, i) => i !== right)), setRight(slides.length > 1 ? Math.min(right, slides.length - 2) : null))}>‹ Remove</Button>
+          <Button disabled={left === null} onClick={() => left !== null && (setSlides([...slides, left]), setRight(slides.length))}>Add <Icon name="chevronRight" size={10} /></Button>
+          <Button disabled={right === null} onClick={() => right !== null && (setSlides(slides.filter((_, i) => i !== right)), setRight(slides.length > 1 ? Math.min(right, slides.length - 2) : null))}><Icon name="chevronLeft" size={10} /> Remove</Button>
         </div>
         <Section title="Slides in custom show">
           <ListBox<number> items={slides.map((s, i) => ({ value: i, label: titles[s] ?? `${s + 1}.` }))} value={right} onChange={setRight} height={220} label="Slides in custom show" empty="Add slides from the left." />

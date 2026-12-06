@@ -77,7 +77,7 @@ export function AutoExportSettings({ workspaceId }: { workspaceId?: string }) {
             Write now
           </button>
           <button className="kx-settings-button" aria-label={`Show ${t.path} in Finder`} onClick={() => void shellUi.revealPath(t.path)}>
-            <Icon name="folder" size={12} />
+            <Icon name="reveal" size={12} />
           </button>
           <button
             className="kx-settings-button"

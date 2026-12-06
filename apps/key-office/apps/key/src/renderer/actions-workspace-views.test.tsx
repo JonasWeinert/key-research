@@ -82,7 +82,7 @@ it("keeps trimmed rename/no-op/error behavior and appearance ownership through t
   await click(WORKSPACE_ICONS[1]); await click(WORKSPACE_COLORS[1]);
   expect(f.calls.filter(c => c.command === "workspace_set_appearance")).toEqual([
     { command: "workspace_set_appearance", args: { icon: WORKSPACE_ICONS[1], color: WORKSPACE_COLORS[0] }, workspaceId: workspace.id },
-    { command: "workspace_set_appearance", args: { icon: WORKSPACE_ICONS[0], color: WORKSPACE_COLORS[1] }, workspaceId: workspace.id },
+    { command: "workspace_set_appearance", args: { icon: "", color: WORKSPACE_COLORS[1] }, workspaceId: workspace.id },
   ]);
   f.fail.add("workspace_rename"); await act(async () => name.focus()); await input("Workspace name", "Rejected"); await act(async () => name.blur());
   expect(container.querySelector('[role="alert"]')?.textContent).toBe("Rejected workspace_rename"); expect(f.changed).toHaveBeenCalledTimes(3);

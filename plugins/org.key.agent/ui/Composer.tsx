@@ -190,7 +190,7 @@ export const Composer = memo(function Composer(props: ComposerProps) {
     }
     for (const file of Array.from(data.files)) {
       const path = pathOf?.(file);
-      if (path) items.push({ id: path, kind: "file", title: file.name, href: path, icon: "folder" });
+      if (path) items.push({ id: path, kind: "file", title: file.name, href: path, icon: "file" });
     }
     attach(items);
   };
@@ -285,9 +285,9 @@ export const Composer = memo(function Composer(props: ComposerProps) {
           onPick={props.onPick} onAccess={props.onAccess} onSetup={props.onSetup} disabled={running} />
         <span className="kx-agent-spring" />
         {running ? (
-          <button type="button" className="kx-agent-send is-stop" aria-label="Stop" title="Stop (Esc)" onClick={props.onStop}><Icon name="square" size={10} filled /></button>
+          <button type="button" className="kx-agent-send is-stop" aria-label="Stop" title="Stop (Esc)" onClick={props.onStop}><Icon name="stopSquare" size={16} filled /></button>
         ) : (
-          <button type="submit" className="kx-agent-send" aria-label="Send" title="Send (Return)" disabled={!text.trim() || disabled}><Icon name="arrowRight" size={14} /></button>
+          <button type="submit" className="kx-agent-send" aria-label="Send" title="Send (Return)" disabled={!text.trim() || disabled}><Icon name="send" size={14} /></button>
         )}
       </div>
       {popover}

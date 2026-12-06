@@ -157,6 +157,7 @@
   height: 28px;
   border-radius: var(--kx-radius-sm);
   background: var(--kx-accent);
+  --kx-glyph-caret: currentColor;
   color: var(--kx-accent-ink);
 }
 .kx-onboarding-choice > div {
@@ -181,10 +182,6 @@
   flex: none;
   width: 12px;
   height: 12px;
-  border: 1.5px solid var(--kx-line-strong);
-  border-top-color: var(--kx-accent);
-  border-radius: 50%;
-  animation: kx-onboarding-spin 0.7s linear infinite;
 }
 .kx-onboarding-done {
   display: flex;
@@ -293,6 +290,7 @@
 }
 .kx-art-nav[data-active] {
   background: var(--kx-sidebar-selected);
+  --kx-glyph-caret: currentColor;
   color: var(--kx-text);
 }
 .kx-art-main {
@@ -385,6 +383,7 @@
   margin-bottom: 2px;
   border-radius: var(--kx-radius-lg);
   background: var(--kx-red);
+  --kx-glyph-caret: currentColor;
   color: var(--kx-accent-ink);
 }
 .kx-art-app[data-app="key"] > span {
@@ -514,17 +513,11 @@
     opacity: 1;
   }
 }
-@keyframes kx-onboarding-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .kx-onboarding-copy,
   .kx-art-window,
   .kx-art-import,
-  .kx-art-flow > span,
-  .kx-onboarding-spinner {
+  .kx-art-flow > span {
     animation: none;
   }
 }

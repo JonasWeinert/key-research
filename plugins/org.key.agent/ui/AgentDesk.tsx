@@ -512,7 +512,7 @@ function EvidenceView({ work, agent, workspaceId }: { work: DeskWork; agent: Age
   const [saving, setSaving] = useState<"idle" | "saving" | "saved" | "failed">("idle");
   const [savedHref, setSavedHref] = useState<string | null>(null);
   useEffect(() => { setSaving("idle"); setSavedHref(null); }, [table?.at]);
-  if (!table) return <Empty icon="checklist" title="No table yet" text="When the agent extracts or screens studies, it fills a table here that you can check and save as a database." />;
+  if (!table) return <Empty icon="extraction" title="No table yet" text="When the agent extracts or screens studies, it fills a table here that you can check and save as a database." />;
   const rows = correctedRows(table, edits);
   const isCorrected = (r: number, c: number) => cellKey(table, r, c) in edits;
   const corrections = table.rows.reduce((n, row, r) => n + row.filter((_, c) => isCorrected(r, c)).length, 0);
@@ -871,7 +871,7 @@ export function AgentDesk({ agent, search }: SurfaceProps) {
           {agent.selected && <AllowedButton agent={agent} />}
           <button type="button" className={`kx-agent-icon${showPane ? " is-on" : ""}`} aria-pressed={showPane} aria-label={showPane ? "Hide the work pane" : "Show the work pane"}
             title={showPane ? "Hide the work pane for the reading view (⌘\\)" : "Show the work pane (⌘\\)"} onClick={toggle}>
-            <Icon name="panelRight" size={16} />
+            <Icon name="panelRight" size={16} filled={showPane} />
           </button>
         </header>
         <CiteContext.Provider value={cites}>

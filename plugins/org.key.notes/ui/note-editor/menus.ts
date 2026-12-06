@@ -21,7 +21,7 @@ export interface SlashItem {
   label: string;
   hint: string;
   group: SlashGroup;
-  icon: IconName | { glyph: string } | "warning";
+  icon: IconName;
   keywords: string[];
   run: (editor: Editor, range: Range) => void;
 }
@@ -38,26 +38,26 @@ function openPicker(editor: Editor, range: Range, mode: PickMode) {
 }
 
 export const SLASH_ITEMS: SlashItem[] = [
-  { id: "text", label: "Text", hint: "Plain paragraph", group: "Basic blocks", icon: { glyph: "T" }, keywords: ["paragraph", "plain", "p"], run: (e, r) => clear(e, r).setParagraph().run() },
-  { id: "h1", label: "Heading 1", hint: "Large section title", group: "Basic blocks", icon: { glyph: "H1" }, keywords: ["title", "#"], run: (e, r) => clear(e, r).setHeading({ level: 1 }).run() },
-  { id: "h2", label: "Heading 2", hint: "Medium section title", group: "Basic blocks", icon: { glyph: "H2" }, keywords: ["subtitle", "##"], run: (e, r) => clear(e, r).setHeading({ level: 2 }).run() },
-  { id: "h3", label: "Heading 3", hint: "Small section title", group: "Basic blocks", icon: { glyph: "H3" }, keywords: ["###"], run: (e, r) => clear(e, r).setHeading({ level: 3 }).run() },
-  { id: "quote", label: "Quote", hint: "Indented quotation", group: "Basic blocks", icon: { glyph: "”" }, keywords: ["blockquote", ">"], run: (e, r) => clear(e, r).setBlockquote().run() },
-  { id: "divider", label: "Divider", hint: "Horizontal rule", group: "Basic blocks", icon: { glyph: "—" }, keywords: ["hr", "rule", "line", "---"], run: (e, r) => clear(e, r).setHorizontalRule().run() },
-  { id: "code", label: "Code", hint: "Code block with syntax", group: "Basic blocks", icon: { glyph: "</>" }, keywords: ["codeblock", "```", "snippet"], run: (e, r) => clear(e, r).setCodeBlock().run() },
+  { id: "text", label: "Text", hint: "Plain paragraph", group: "Basic blocks", icon: "paragraph", keywords: ["paragraph", "plain", "p"], run: (e, r) => clear(e, r).setParagraph().run() },
+  { id: "h1", label: "Heading 1", hint: "Large section title", group: "Basic blocks", icon: "heading1", keywords: ["title", "#"], run: (e, r) => clear(e, r).setHeading({ level: 1 }).run() },
+  { id: "h2", label: "Heading 2", hint: "Medium section title", group: "Basic blocks", icon: "heading2", keywords: ["subtitle", "##"], run: (e, r) => clear(e, r).setHeading({ level: 2 }).run() },
+  { id: "h3", label: "Heading 3", hint: "Small section title", group: "Basic blocks", icon: "heading3", keywords: ["###"], run: (e, r) => clear(e, r).setHeading({ level: 3 }).run() },
+  { id: "quote", label: "Quote", hint: "Indented quotation", group: "Basic blocks", icon: "blockquote", keywords: ["blockquote", ">"], run: (e, r) => clear(e, r).setBlockquote().run() },
+  { id: "divider", label: "Divider", hint: "Horizontal rule", group: "Basic blocks", icon: "divider", keywords: ["hr", "rule", "line", "---"], run: (e, r) => clear(e, r).setHorizontalRule().run() },
+  { id: "code", label: "Code", hint: "Code block with syntax", group: "Basic blocks", icon: "code", keywords: ["codeblock", "```", "snippet"], run: (e, r) => clear(e, r).setCodeBlock().run() },
   { id: "table", label: "Table", hint: "Simple grid", group: "Basic blocks", icon: "table", keywords: ["grid", "columns"], run: (e, r) => clear(e, r).insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
   { id: "bullet", label: "Bulleted list", hint: "Simple list", group: "Lists", icon: "list", keywords: ["ul", "unordered", "-"], run: (e, r) => clear(e, r).toggleBulletList().run() },
-  { id: "numbered", label: "Numbered list", hint: "Ordered steps", group: "Lists", icon: { glyph: "1." }, keywords: ["ol", "ordered", "1."], run: (e, r) => clear(e, r).toggleOrderedList().run() },
-  { id: "todo", label: "To-do list", hint: "Checkboxes to tick off", group: "Lists", icon: "check", keywords: ["task", "checkbox", "[]"], run: (e, r) => clear(e, r).toggleTaskList().run() },
-  { id: "callout", label: "Callout", hint: "Highlighted note box", group: "Research", icon: "info", keywords: ["note", "tip", "warning", "admonition", "box"], run: (e, r) => clear(e, r).wrapIn("callout", { tone: "info" }).run() },
-  { id: "toggle", label: "Toggle", hint: "Collapsible section", group: "Research", icon: "chevronRight", keywords: ["collapse", "details", "fold"], run: (e, r) => clear(e, r).wrapIn("toggle", { title: "" }).run() },
+  { id: "numbered", label: "Numbered list", hint: "Ordered steps", group: "Lists", icon: "numberedList", keywords: ["ol", "ordered", "1."], run: (e, r) => clear(e, r).toggleOrderedList().run() },
+  { id: "todo", label: "To-do list", hint: "Checkboxes to tick off", group: "Lists", icon: "todo", keywords: ["task", "checkbox", "[]"], run: (e, r) => clear(e, r).toggleTaskList().run() },
+  { id: "callout", label: "Callout", hint: "Highlighted note box", group: "Research", icon: "callout", keywords: ["note", "tip", "warning", "admonition", "box"], run: (e, r) => clear(e, r).wrapIn("callout", { tone: "info" }).run() },
+  { id: "toggle", label: "Toggle", hint: "Collapsible section", group: "Research", icon: "toggle", keywords: ["collapse", "details", "fold"], run: (e, r) => clear(e, r).wrapIn("toggle", { title: "" }).run() },
   { id: "link-source", label: "Link to anything", hint: "Note, source, highlight or canvas, like [[", group: "Research", icon: "link", keywords: ["mention", "reference", "[[", "note", "canvas", "highlight", "backlink"], run: (e, r) => openPicker(e, r, "link") },
   {
     id: "cite-source",
     label: "Cite sources",
     hint: "Citation with pages, prefix and suffix (⌃⌘C); @ cites one quickly",
     group: "Research",
-    icon: "quote",
+    icon: "cite",
     keywords: ["citation", "cite", "reference", "@", "apa", "page", "locator"],
     run: (e, r) => {
       clear(e, r).run();
@@ -69,7 +69,7 @@ export const SLASH_ITEMS: SlashItem[] = [
     label: "Check references",
     hint: "Missing, retracted or duplicate sources, gaps in details",
     group: "Research",
-    icon: "check",
+    icon: "references",
     keywords: ["citations", "references", "retracted", "duplicates", "bibliography", "checker"],
     run: (e, r) => {
       clear(e, r).run();
@@ -92,7 +92,7 @@ export const SLASH_ITEMS: SlashItem[] = [
     label: "Bibliography",
     hint: "The sources this note cites, in your citation style",
     group: "Research",
-    icon: "list",
+    icon: "bibliography",
     keywords: ["references", "works cited", "reference list", "citations", "sources"],
     run: (e, r) => clear(e, r).insertContent([{ type: "noteBibliography", attrs: { title: "References" } }, { type: "paragraph" }]).run(),
   },

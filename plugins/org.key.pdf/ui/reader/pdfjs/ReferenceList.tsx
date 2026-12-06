@@ -100,7 +100,7 @@ export function ReferenceList<T extends ReferenceListItem>({
       ) : references ? (
         empty ?? (
           <div className="key-ref-empty">
-            <Icon name="book" />
+            <Icon name="references" />
             <strong>No reference list found</strong>
             <p>Key looks for a numbered or author–year list near the end of the paper.</p>
           </div>

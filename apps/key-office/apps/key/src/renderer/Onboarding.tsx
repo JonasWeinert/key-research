@@ -12,6 +12,7 @@ import "./onboarding.css";
 import { Explain } from "./explain";
 import "./onboarding-models.css";
 import { shellUi } from "./actions-shell";
+import { Waiting } from "./motion";
 
 const STEPS = ["welcome", "library", "sources", "appearance"] as const;
 type Step = (typeof STEPS)[number];
@@ -92,7 +93,7 @@ export default function Onboarding({
               {library && (
                 <div className="kx-onboarding-card">
                   <span className="kx-onboarding-swatch" style={{ color, background: `color-mix(in srgb, ${color} 14%, transparent)` }}>
-                    {library.icon || <Icon name="books" size={15} />}
+                    {library.icon || <Icon name="workspace" size={15} />}
                   </span>
                   <div>
                     <strong>{library.name}</strong>
@@ -136,7 +137,7 @@ export default function Onboarding({
                   }
                 />
                 <Choice
-                  icon="doc"
+                  icon="upload"
                   title="Add files"
                   detail="PDFs, web pages, text, audio and images."
                   busy={importing === "files"}
@@ -223,7 +224,7 @@ function Choice({ icon, title, detail, busy, disabled, onClick }: { icon: IconNa
         <strong>{busy ? "Working…" : title}</strong>
         <small>{detail}</small>
       </div>
-      {busy ? <span className="kx-onboarding-spinner" /> : <Icon name="chevronRight" size={11} />}
+      {busy ? <Waiting size={12} className="kx-onboarding-spinner" /> : <Icon name="chevronRight" size={11} />}
     </button>
   );
 }
@@ -245,7 +246,7 @@ function AppArt({ step, name, color, icon }: { step: Step; name: string; color: 
           <i />
         </div>
         <div className="kx-art-library">
-          <span style={{ color, background: `color-mix(in srgb, ${color} 16%, transparent)` }}>{icon || <Icon name="books" size={10} />}</span>
+          <span style={{ color, background: `color-mix(in srgb, ${color} 16%, transparent)` }}>{icon || <Icon name="workspace" size={10} />}</span>
           <b>{name}</b>
         </div>
         <div className="kx-art-nav" data-active>
@@ -255,7 +256,7 @@ function AppArt({ step, name, color, icon }: { step: Step; name: string; color: 
           <Icon name="note" size={10} /> Notes
         </div>
         <div className="kx-art-nav">
-          <Icon name="quote" size={10} /> Highlights
+          <Icon name="highlight" size={10} /> Highlights
         </div>
         <div className="kx-art-nav">
           <Icon name="tag" size={10} /> Tags

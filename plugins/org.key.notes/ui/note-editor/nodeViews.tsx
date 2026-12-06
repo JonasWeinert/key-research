@@ -33,7 +33,7 @@ function useDismiss(open: boolean, close: () => void, ref: React.RefObject<HTMLE
 const TONE_LABEL: Record<CalloutTone, string> = { info: "Info", tip: "Tip", warning: "Warning", note: "Note" };
 
 export function ToneIcon({ tone, size = 16 }: { tone: CalloutTone; size?: number }): ReactNode {
-  const name: IconName = tone === "warning" ? "warning" : tone === "tip" ? "sparkle" : tone === "note" ? "note" : "info";
+  const name: IconName = tone === "warning" ? "warning" : tone === "tip" ? "tip" : tone === "note" ? "note" : "info";
   return <Icon name={name} size={size} />;
 }
 

@@ -5,6 +5,7 @@ import { Table } from "../../../apps/key-office/apps/key/src/renderer/motion/tab
 import { useEffect, useState, useRef, type ReactNode } from "react";
 import type { LibrarySource } from "./LibraryHome";
 import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
+import { ProgressBar } from "../../../apps/key-office/apps/key/src/renderer/motion";
 
 const statusTone = (status: string) =>
   status === "indexed"
@@ -250,7 +251,7 @@ export default function LibraryTable({
                 }
               >
                 {c.type === "formula" && <Icon name="function" size={11} className="kx-db-head-icon" />}
-                {c.pinned && c.id !== "title" ? "⌖ " : ""}
+                {c.pinned && c.id !== "title" && <Icon name="pin" size={11} filled className="kx-db-head-icon" aria-label="Pinned" />}
                 {c.label}
               </span>}
               {c.id === "title" && (
@@ -262,7 +263,7 @@ export default function LibraryTable({
                   onClick={() => setColumns(columns.map(column =>
                     column.id === c.id ? { ...column, pinned: !column.pinned } : column
                   ))}
-                >⌖</Button>
+                ><Icon name="pin" size={13} filled={!!c.pinned} /></Button>
               )}
               <span
                 className="key-column-resize"
@@ -430,7 +431,7 @@ export default function LibraryTable({
                     </span>
                     {["queued", "processing", "indexing"].includes(d.status) &&
                       d.total > 0 && (
-                        <progress max={d.total} value={d.completed} />
+                        <ProgressBar slim value={d.completed / d.total} aria-label="Indexing" />
                       )}
                   </>
                 ) : (

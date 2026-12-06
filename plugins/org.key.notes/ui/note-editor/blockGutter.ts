@@ -2,6 +2,8 @@ import { Extension } from "@tiptap/core";
 import type { Editor } from "@tiptap/core";
 import { NodeSelection, Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
+import { GLYPH_CARET, glyphStroke } from "@key-reader/ui/Glyph";
+import { glyphs, type Glyph, type GlyphName } from "@key-reader/ui/glyphs";
 
 /**
  * Notion-style gutter for the hovered top-level block: "+" inserts an empty
@@ -16,16 +18,19 @@ export const BlockGutter = Extension.create({
   },
 });
 
-const GRIP_SVG =
-  '<svg width="10" height="14" viewBox="0 0 10 14" aria-hidden="true">' +
-  '<circle cx="2.5" cy="2.5" r="1.3" fill="currentColor"/><circle cx="7.5" cy="2.5" r="1.3" fill="currentColor"/>' +
-  '<circle cx="2.5" cy="7" r="1.3" fill="currentColor"/><circle cx="7.5" cy="7" r="1.3" fill="currentColor"/>' +
-  '<circle cx="2.5" cy="11.5" r="1.3" fill="currentColor"/><circle cx="7.5" cy="11.5" r="1.3" fill="currentColor"/>' +
-  "</svg>";
-
-const PLUS_SVG =
-  '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" ' +
-  'stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>';
+/** An icon from Key's set as markup, for the DOM this plugin builds outside React (as Glyph.tsx draws it). */
+function glyphSvg(name: GlyphName, size: number): string {
+  const g: Glyph = glyphs[name];
+  const path = (d: string | undefined, attrs = "") => (d ? `<path d="${d}"${attrs}/>` : "");
+  return (
+    `<svg width="${size}" height="${size}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="${glyphStroke(size)}" ` +
+    `stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">` +
+    path(g.ink) +
+    path(g.caret, ` stroke="${GLYPH_CARET}"`) +
+    path(g.fill, ' fill="currentColor" fill-rule="evenodd" stroke="none"') +
+    "</svg>"
+  );
+}
 
 function topLevelPosAt(view: EditorView, coords: { left: number; top: number }): number | null {
   const found = view.posAtCoords(coords);
@@ -49,7 +54,7 @@ function gutterPlugin(editor: Editor): Plugin {
       const plus = document.createElement("button");
       plus.type = "button";
       plus.className = "ne-gutter-btn";
-      plus.innerHTML = PLUS_SVG;
+      plus.innerHTML = glyphSvg("plus", 14);
       plus.title = "Click to add a block below";
       plus.setAttribute("aria-label", "Add block below");
 
@@ -57,7 +62,7 @@ function gutterPlugin(editor: Editor): Plugin {
       grip.type = "button";
       grip.className = "ne-gutter-btn ne-gutter-grip";
       grip.draggable = true;
-      grip.innerHTML = GRIP_SVG;
+      grip.innerHTML = glyphSvg("grip", 14);
       grip.title = "Drag to move";
       grip.setAttribute("aria-label", "Drag to move block");
 

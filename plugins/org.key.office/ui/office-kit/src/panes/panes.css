@@ -166,9 +166,9 @@
 }
 .kdxp-btn:hover:not(:disabled) { background: var(--kx-fill); }
 .kdxp-btn:disabled { opacity: 0.45; }
-.kdxp-btn[data-variant="primary"] { border-color: transparent; background: var(--kx-accent); color: var(--kx-accent-ink); }
+.kdxp-btn[data-variant="primary"] { border-color: transparent; background: var(--kx-accent); --kx-glyph-caret: currentColor; color: var(--kx-accent-ink); }
 .kdxp-btn[data-variant="primary"]:hover:not(:disabled) { background: var(--kx-accent); filter: brightness(1.06); }
-.kdxp-btn[data-variant="danger"] { color: var(--kx-red); }
+.kdxp-btn[data-variant="danger"] { color: var(--kx-red); --kx-glyph-caret: currentColor; }
 .kdxp-text {
   box-sizing: border-box;
   width: 100%;

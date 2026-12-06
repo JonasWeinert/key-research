@@ -5,6 +5,7 @@ import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { AgentIcon } from "./AgentIcon";
 import { CopyButton } from "./markdown";
 import { commandRuns, duration, type Conversation, type Diff, type Snapshot, type ToolItem } from "./model";
+import { Waiting } from "../../../apps/key-office/apps/key/src/renderer/motion";
 
 type Line = { kind: "add" | "del" | "ctx" | "hunk"; text: string; old: number | null; new: number | null; words?: ReactNode };
 
@@ -115,7 +116,7 @@ function DiffFile({ diff, snapshot, onRevert }: { diff: Diff; snapshot?: Snapsho
       <header>
         <button type="button" className="kx-agent-diff-toggle" aria-expanded={open} onClick={() => setOpen(!open)} title={diff.path}>
           <Icon name="chevronRight" size={12} className="kx-agent-tool-chevron" />
-          <Icon name="doc" size={14} />
+          <Icon name="file" size={14} />
           <span className="kx-agent-diff-name">{name}</span>
           {dir && <span className="kx-agent-diff-dir">{dir}</span>}
         </button>
@@ -129,7 +130,7 @@ function DiffFile({ diff, snapshot, onRevert }: { diff: Diff; snapshot?: Snapsho
 }
 
 export function DiffView({ diffs, snapshotOf, onRevert }: { diffs: Diff[]; snapshotOf?: (diff: Diff) => Snapshot | null; onRevert?: (snapshot: string) => void }) {
-  if (!diffs.length) return <Empty icon="doc" title="No changes yet" text="Files the agent edits in this thread appear here as diffs." />;
+  if (!diffs.length) return <Empty icon="file" title="No changes yet" text="Files the agent edits in this thread appear here as diffs." />;
   const total = diffs.reduce((sum, d) => { const p = parsePatch(d.patch); return { added: sum.added + p.added, removed: sum.removed + p.removed }; }, { added: 0, removed: 0 });
   return (
     <div className="kx-agent-diffs">
@@ -189,7 +190,7 @@ const Run = memo(function Run({ run }: { run: ToolItem }) {
         <span className="kx-agent-prompt" aria-hidden="true">$</span>
         <span className="kx-agent-run-text">{run.title}</span>
         <span className="kx-agent-run-meta">
-          {run.status === "running" ? <span className="kx-agent-spinner" role="img" aria-label="Running" /> : run.status === "failed" ? <span className="is-failed">Failed</span> : run.status === "declined" ? <span>Declined</span> : null}
+          {run.status === "running" ? <Waiting size={12} className="kx-agent-spinner" role="img" aria-label="Running" /> : run.status === "failed" ? <span className="is-failed">Failed</span> : run.status === "declined" ? <span>Declined</span> : null}
           {time && <span>{time}</span>}
         </span>
       </div>

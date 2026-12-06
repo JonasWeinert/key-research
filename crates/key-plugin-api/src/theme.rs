@@ -50,6 +50,7 @@ pub const THEME_TOKENS: &[(&str, TokenKind)] = &[
     ("kx-amber", Color),
     ("kx-red", Color),
     ("kx-indigo", Color),
+    ("kx-magic", Color),
     ("kx-text-muted", Color),
     ("kx-accent-text", Color),
     ("kx-code-ink", Color),
@@ -541,19 +542,19 @@ pub fn key_default(appearance: Appearance, token: &str) -> Option<&'static str> 
         ("kx-text-2", "#67676c"),
         ("kx-text-3", "#a1a1a6"),
         ("kx-text-muted", "#67676c"),
-        ("kx-accent", "#3e7d2c"),
+        ("kx-accent", "#177878"),
         ("kx-accent-ink", "#ffffff"),
-        ("kx-accent-text", "#356b25"),
+        ("kx-accent-text", "#136a6a"),
         ("kx-code-ink", "#c42f25"),
         ("kx-line", "rgb(0 0 0 / 0.08)"),
         ("kx-line-content", "rgb(0 0 0 / 0.44)"),
         ("kx-field-bg", "#ffffff"),
         ("kx-field-border", "rgb(0 0 0 / 0.44)"),
         ("kx-field-placeholder", "#67676c"),
-        ("kx-field-focus", "#3e7d2c"),
+        ("kx-field-focus", "#177878"),
         ("kx-sidebar-selected", "rgb(0 0 0 / 0.09)"),
         ("kx-sidebar-selected-ink", "#1d1d1f"),
-        ("kx-selection", "#3e7d2c"),
+        ("kx-selection", "#177878"),
         ("kx-selection-ink", "#ffffff"),
         ("kx-red-text", "#c0342a"),
         ("kx-green-text", "#187b43"),
@@ -569,19 +570,19 @@ pub fn key_default(appearance: Appearance, token: &str) -> Option<&'static str> 
         ("kx-text-2", "#a1a1a8"),
         ("kx-text-3", "#67676d"),
         ("kx-text-muted", "#929299"),
-        ("kx-accent", "#7fb85a"),
+        ("kx-accent", "#5cc4c0"),
         ("kx-accent-ink", "#111114"),
-        ("kx-accent-text", "#93c96e"),
+        ("kx-accent-text", "#7dd3cf"),
         ("kx-code-ink", "#ff6961"),
         ("kx-line", "rgb(255 255 255 / 0.08)"),
         ("kx-line-content", "rgb(255 255 255 / 0.35)"),
         ("kx-field-bg", "rgb(255 255 255 / 0.055)"),
         ("kx-field-border", "rgb(255 255 255 / 0.36)"),
         ("kx-field-placeholder", "#a1a1a8"),
-        ("kx-field-focus", "#7fb85a"),
+        ("kx-field-focus", "#5cc4c0"),
         ("kx-sidebar-selected", "rgb(255 255 255 / 0.11)"),
         ("kx-sidebar-selected-ink", "#f2f2f4"),
-        ("kx-selection", "#58803e"),
+        ("kx-selection", "#3a7c7a"),
         ("kx-selection-ink", "#ffffff"),
         ("kx-red-text", "#ff6961"),
         ("kx-green-text", "#3bd17f"),
@@ -932,19 +933,19 @@ pub struct Accent {
     pub dark: (&'static str, &'static str, &'static str),
 }
 
-/// The accents Key's own theme offers. Key green is the default (native.css); each text
+/// The accents Key's own theme offers. Key teal is the default (native.css); each text
 /// colour holds 4.5:1 and each fill 3:1 on every surface of every Key mode (tests/themes.rs).
 pub const KEY_ACCENTS: &[Accent] = &[
-    Accent { id: "green", name: "Key green", light: ("#3e7d2c", "#356b25", "#ffffff"), dark: ("#7fb85a", "#93c96e", "#111114") },
+    Accent { id: "teal", name: "Key teal", light: ("#177878", "#136a6a", "#ffffff"), dark: ("#5cc4c0", "#7dd3cf", "#111114") },
+    Accent { id: "green", name: "Leaf green", light: ("#3e7d2c", "#356b25", "#ffffff"), dark: ("#7fb85a", "#93c96e", "#111114") },
     Accent { id: "blue", name: "Blue", light: ("#0a6cff", "#0a5fd6", "#ffffff"), dark: ("#3d8bff", "#6aa5ff", "#0b1426") },
     Accent { id: "indigo", name: "Indigo", light: ("#5452d6", "#4b49c8", "#ffffff"), dark: ("#8e8cf5", "#a3a1f7", "#111114") },
-    Accent { id: "teal", name: "Teal", light: ("#0b7f86", "#0a6f75", "#ffffff"), dark: ("#4cc8cf", "#5fd0d6", "#111114") },
     Accent { id: "orange", name: "Orange", light: ("#b85c00", "#994c00", "#ffffff"), dark: ("#ff9f43", "#ffab5c", "#111114") },
     Accent { id: "pink", name: "Pink", light: ("#c2306b", "#b02a60", "#ffffff"), dark: ("#ff7ab0", "#ff8dbb", "#111114") },
     Accent { id: "graphite", name: "Graphite", light: ("#5f5f66", "#55555c", "#ffffff"), dark: ("#9a9aa2", "#a9a9b0", "#111114") },
 ];
 
-pub const DEFAULT_ACCENT: &str = "green";
+pub const DEFAULT_ACCENT: &str = "teal";
 
 pub fn accent(id: &str) -> Option<&'static Accent> {
     KEY_ACCENTS.iter().find(|a| a.id == id)

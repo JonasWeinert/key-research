@@ -148,7 +148,7 @@ export function ScreeningPanel(cx: ReviewContext & { phase: Phase }) {
         </div>
         {queue.error ? <LoadError error={queue.error} retry={queue.reload} /> : null}
         {queue.value && !list.length ? (
-          <Empty icon="checklist" title={filter === "mine" ? "Nothing waiting for you" : filter === "conflicts" ? "No conflicts" : "No records here"}>
+          <Empty icon="screening" title={filter === "mine" ? "Nothing waiting for you" : filter === "conflicts" ? "No conflicts" : "No records here"}>
             {filter === "mine" ? (phase === "tiab" ? "Every record at title and abstract has your decision. Records that pass move on to full text." : "Every full text has your decision.") : "Choose another filter above."}
           </Empty>
         ) : (
@@ -248,7 +248,7 @@ export function RecordCard({ cx, record, phase }: { cx: ReviewContext; record: R
         )}
       </dl>
       <div className="kx-review-record-actions">
-        <Btn small quiet icon="clock" onClick={() => cx.open({ kind: "record", rowId: record.id })}>
+        <Btn small quiet icon="auditTrail" onClick={() => cx.open({ kind: "record", rowId: record.id })}>
           History
         </Btn>
         <Btn small quiet icon="comment" onClick={() => cx.open({ kind: "note", rowId: record.id })}>
@@ -302,7 +302,7 @@ export function FullTextTools({ cx, record }: { cx: ReviewContext; record: Recor
   };
   return (
     <div className="kx-review-fulltext" aria-label="Full text">
-      <Icon name="filePdf" size={16} />
+      <Icon name="fullText" size={16} />
       <span className="kx-truncate">{record.source ? "Full text in your library" : status === "found" ? "Found, not attached yet" : status === "notRetrieved" ? "Not retrieved" : status === "requested" ? "Requested from the authors or library" : "No full text yet"}</span>
       <span className="kx-review-spacer" />
       {record.source ? (

@@ -11,6 +11,7 @@ import { GlobalDrawer, GlobalDialog } from "../../../apps/key-office/apps/key/sr
 import { useEffect, useState, useRef, type ComponentProps } from "react";
 import { useCitationsExport } from "../../../apps/key-office/apps/key/src/renderer/contributions/citations";
 import type { LibraryHomeProps } from "./LibraryHome";
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import "./actions-files";
 import { libraryAction, type LibraryActionContract } from "../../../apps/key-office/apps/key/src/renderer/actions-library";
 import { shellUi } from "../../../apps/key-office/apps/key/src/renderer/actions-shell";
@@ -94,7 +95,7 @@ function Frame({
             aria-label="Close agent settings"
             onClick={onClose}
           >
-            ×
+            <Icon name="close" size={12} />
           </Button>
         </header>
         {children}
@@ -115,7 +116,7 @@ function Frame({
         <header style={{ display: "flex", justifyContent: "space-between" }}>
           <h2>{title}</h2>
           <Button onClick={onClose} aria-label="Close">
-            ×
+            <Icon name="close" size={12} />
           </Button>
         </header>
         {children}
@@ -688,7 +689,7 @@ export function EntriesList({
                       })
                     }
                   >
-                    Open link ↗
+                    Open link <Icon name="external" size={12} aria-hidden />
                   </Button>
                 )}
               </td>

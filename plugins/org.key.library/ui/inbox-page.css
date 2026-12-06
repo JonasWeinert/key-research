@@ -1,5 +1,5 @@
 /* The Inbox's list, reading pane, Brief and Review (InboxPage.tsx, inbox-pane.tsx,
-   inbox-brief.tsx, inbox-review.tsx). Direction F: --kx-* tokens only, Key green for the one
+   inbox-brief.tsx, inbox-review.tsx). Direction F: --kx-* tokens only, the Key accent for the one
    primary action, selection and enabled quiet actions. */
 
 .kx-ibx-main {
@@ -38,6 +38,7 @@
 }
 .kx-ibx-btn[data-primary] {
   background: var(--kx-accent);
+  --kx-glyph-caret: currentColor;
   color: var(--kx-accent-ink);
 }
 .kx-ibx-btn[data-primary]:hover:not(:disabled) {
@@ -284,6 +285,7 @@ button.kx-ibx-dd:hover {
   margin: 3px 0 0 -3px;
   border-radius: var(--kx-radius-xs);
   background: var(--kx-accent);
+  --kx-glyph-caret: currentColor;
   color: var(--kx-accent-ink);
 }
 .kx-ibx-badge {

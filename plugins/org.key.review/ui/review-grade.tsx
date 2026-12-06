@@ -94,7 +94,7 @@ export function Certainty(props: StageProps) {
   useEffect(() => {
     if (!key && outcomes.length) setKey(outcomes[0].key);
   }, [key, outcomes]);
-  if (!summary.included) return <EmptyState help="empty.review.analysis" icon="activity" learnMore="review.grade" />;
+  if (!summary.included) return <EmptyState help="empty.review.analysis" icon="certainty" learnMore="review.grade" />;
   if (list.value && !outcomes.length) return <EmptyState help="empty.review.outcomes" icon="table" action={{ label: "Add an outcome data form in Setup", onClick: () => props.go("setup") }} learnMore="review.grade" />;
   const rated = outcomes.filter((o) => o.rated);
   const move = (k: string, by: number) => {
@@ -117,7 +117,7 @@ export function Certainty(props: StageProps) {
         <Explain help="review.grade" />
         <MenuButton
           label="Export summary of findings"
-          icon="download"
+          icon="export"
           items={[
             { label: "Summary of findings for Word (HTML)", run: () => void exportFile("sof-html") },
             { label: "Summary of findings (Markdown)", run: () => void exportFile("sof-md") },

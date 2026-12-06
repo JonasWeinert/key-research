@@ -339,9 +339,9 @@
   gap: 8px;
   padding: 36px 20px;
 }
-.kx-bib-progress progress {
+.kx-bib-progress .kx-progress-bar {
+  flex: none;
   width: min(360px, 100%);
-  accent-color: var(--kx-accent);
 }
 .kx-bib-progress small {
   color: var(--kx-text-3);

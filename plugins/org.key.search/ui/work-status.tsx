@@ -53,7 +53,7 @@ export function workItem(status: LibraryStatus | undefined): StatusItem | undefi
     return {
       id: "work",
       label,
-      ...(activity.paused || held ? { icon: "pause" } : fraction === undefined ? { busy: true } : { progress: fraction }),
+      ...(activity.paused || held ? { icon: "pause" } : fraction === undefined ? { busy: true, icon: "indexing" } : { progress: fraction }),
       title: held
         ? "Key waits to index the rest to save power; sources you open are still indexed. Click for Continue anyway."
         : activity.paused
@@ -68,7 +68,7 @@ export function workItem(status: LibraryStatus | undefined): StatusItem | undefi
     return {
       id: "work",
       label: references.label,
-      ...(references.fraction === undefined ? { busy: true } : { progress: references.fraction }),
+      ...(references.fraction === undefined ? { busy: true, icon: "references" } : { progress: references.fraction }),
       title: `Finding the reference list${status.references?.title ? ` of ${status.references.title}` : ""} and linking each entry to the work it names`,
       priority: 90,
     };
@@ -76,7 +76,7 @@ export function workItem(status: LibraryStatus | undefined): StatusItem | undefi
     return {
       id: "work",
       label: `Looking up ${status.enrichment.toLocaleString()}`,
-      icon: "globe",
+      icon: "databaseSearch",
       title: `${status.enrichment.toLocaleString()} sources waiting to have their details filled in from OpenAlex, a free catalogue of scholarly works. Only identifiers and titles are sent.`,
       priority: 90,
     };

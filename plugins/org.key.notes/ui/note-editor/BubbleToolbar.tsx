@@ -199,16 +199,16 @@ export function BubbleToolbar({ editor }: { editor: Editor }) {
           </div>
           <span className="ne-bubble-sep" />
           <ToolButton label="Bold (⌘B)" active={state.bold} onClick={() => editor.chain().focus().toggleBold().run()}>
-            <b>B</b>
+            <Icon name="bold" size={14} />
           </ToolButton>
           <ToolButton label="Italic (⌘I)" active={state.italic} onClick={() => editor.chain().focus().toggleItalic().run()}>
-            <i className="ne-glyph-italic">I</i>
+            <Icon name="italic" size={14} />
           </ToolButton>
           <ToolButton label="Strikethrough (⌘⇧S)" active={state.strike} onClick={() => editor.chain().focus().toggleStrike().run()}>
-            <s>S</s>
+            <Icon name="strikethrough" size={14} />
           </ToolButton>
           <ToolButton label="Inline code (⌘E)" active={state.code} onClick={() => editor.chain().focus().toggleCode().run()}>
-            <span className="ne-glyph-code">{"</>"}</span>
+            <Icon name="code" size={14} />
           </ToolButton>
           <ToolButton
             label="Link"

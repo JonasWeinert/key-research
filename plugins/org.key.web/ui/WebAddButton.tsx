@@ -10,6 +10,7 @@ import type { Invoke, Source } from "../../../apps/key-office/apps/key/src/rende
 import { errorText, type WebSearchState } from "./web-search";
 import { findPdfAfterAdd } from "./deps";
 import { addWorkToLibrary } from "./deps";
+import { Waiting } from "../../../apps/key-office/apps/key/src/renderer/motion";
 
 export type Adding = "adding" | "pdf";
 
@@ -77,7 +78,7 @@ export function WebAddButton({ hit, web, adder, large }: { hit: WebHit; web: Web
   if (state)
     return (
       <span className="kx-web-progress" role="status">
-        <span className="kx-search-spinner" aria-hidden="true" />
+        {state === "pdf" ? <Waiting kind="search" size={12} className="kx-search-spinner" /> : <Waiting kind="details" size={12} className="kx-search-spinner" />}
         {state === "pdf" ? "Fetching PDF…" : "Adding…"}
       </span>
     );
@@ -92,7 +93,7 @@ export function WebAddButton({ hit, web, adder, large }: { hit: WebHit; web: Web
   const add = (
     <>
       <button type="button" className="kx-web-add" data-large={large || undefined} onClick={(e) => (e.stopPropagation(), void adder.add(hit))}>
-        <Icon name="plus" size={11} />
+        <Icon name="addToLibrary" size={11} />
         {web.possible[hit.key] ? "Add anyway" : "Add to library"}
       </button>
       <WebInboxButton hit={hit} web={web} large={large} />

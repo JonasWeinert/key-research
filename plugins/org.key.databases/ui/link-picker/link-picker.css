@@ -51,15 +51,10 @@
 }
 .key-link-picker-input input::placeholder { color: var(--kx-field-placeholder); }
 .key-link-picker-spinner {
+  flex: none;
   width: 12px;
   height: 12px;
-  border: 1.5px solid var(--kx-line-strong);
-  border-top-color: var(--kx-text-2);
-  border-radius: 50%;
-  animation: key-link-spin 0.8s linear infinite;
 }
-@keyframes key-link-spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .key-link-picker-spinner { animation: none; } }
 
 /* The kinds are the shell's segmented tabs (OverflowTabs): what does not fit the picker's
    width goes into its "N more" pop-up, so no tab is ever cut at the edge. The row is a

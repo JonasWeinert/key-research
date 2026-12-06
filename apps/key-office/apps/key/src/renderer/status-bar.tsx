@@ -18,6 +18,7 @@ import { useContributionPoint } from "./contributions/registry";
 import { accepts } from "./contributions/when";
 import { VimModeIndicator } from "./vim/VimModeIndicator";
 import { overflowingStatusItems, sanitizeStatusItems, STATUS_BAR_HEIGHT, type StatusItem } from "../shared/status-items";
+import { ActionMark, Waiting, useActionOn, type ActionKind, type WaitingKind } from "./motion";
 
 interface Notice {
   id: number;
@@ -109,6 +110,20 @@ export function useStatusSlot(viewId: string): StatusSlot {
 
 const iconName = (name?: string): IconName | undefined => (isIconName(name) ? name : undefined);
 
+/** A busy item that names its icon waits in that icon's own way; any other gets the plain spinner. */
+const BUSY_KIND: Partial<Record<IconName, WaitingKind>> = {
+  sync: "syncing",
+  indexing: "indexing",
+  references: "references",
+  sparkle: "agent",
+  databaseSearch: "details",
+  import: "importing",
+  search: "search",
+};
+
+/** How a busy item ends when it ends well (its tone is "ready"). */
+const DONE_MARK: Partial<Record<IconName, ActionKind>> = { sync: "synced" };
+
 interface ItemProps {
   item: StatusItem;
   onClick?: (anchor: HTMLElement) => void;
@@ -120,9 +135,15 @@ interface ItemProps {
 
 function Item({ item, onClick, className = "", hidden, expanded }: ItemProps) {
   const icon = iconName(item.icon);
+  // The item was busy and came out well: its icon's own ending, once.
+  const ended = useActionOn(!item.busy && item.tone === "ready", 1400, item.id);
   const content = (
     <>
-      {item.progress !== undefined || item.busy ? (
+      {item.busy && icon && BUSY_KIND[icon] ? (
+        <Waiting kind={BUSY_KIND[icon]} size={12} />
+      ) : ended && icon && DONE_MARK[icon] ? (
+        <ActionMark kind={DONE_MARK[icon]} size={12} />
+      ) : item.progress !== undefined || item.busy ? (
         <ProgressRing fraction={item.busy ? undefined : item.progress} size={12} />
       ) : item.tone && item.tone !== "off" ? (
         <span className="kx-status-light" aria-hidden="true" />
@@ -275,7 +296,7 @@ function StatusBarBody({
   // Short of room, the lowest-priority items go first (the shell's own included); nothing wraps.
   // Fixed items first, so they do not move when work comes and goes.
   const fixed: StatusItem[] = [
-    ...(workspaceName ? [{ id: "workspace", label: workspaceName, icon: "folder", title: "Switch workspace", priority: 70 }] : []),
+    ...(workspaceName ? [{ id: "workspace", label: workspaceName, icon: "workspace", title: "Switch workspace", priority: 70 }] : []),
     ...leading.flatMap((c) => (c.shown.item ? [c.shown.item] : [])),
   ];
   const left: StatusItem[] = [

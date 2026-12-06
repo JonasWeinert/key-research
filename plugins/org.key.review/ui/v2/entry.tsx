@@ -55,7 +55,7 @@ export const registerSendToReview = () =>
   registerSelectionAction("org.key.review", {
     id: "review.send",
     label: "Send to review…",
-    icon: "checklist",
+    icon: "review",
     group: "organise",
     kinds: ["library", "inbox"],
     title: "Add these to a systematic review for screening",
@@ -163,7 +163,7 @@ function SendSheet({ workspaceId, sourceIds, itemIds, onClose }: { workspaceId: 
             key={r.id}
             role="option"
             aria-selected={false}
-            leading={<Icon name="checklist" size={16} />}
+            leading={<Icon name="review" size={16} />}
             detail={`${plural(r.team.length, "person", "people")} · ${plural(r.searches.length, "search", "searches")}`}
             onClick={() => {
               setBusy(r.id);
@@ -215,7 +215,7 @@ export function ReviewsRow({ workspaceId, currentId }: { invoke?: Invoke; worksp
           <Icon name={open ? "chevronDown" : "chevronRight"} size={12} />
         </button>
         <button type="button" className="kx-tree-label" title="Systematic reviews: screening, extraction and meta-analysis" onClick={toggle}>
-          <Icon name="checklist" size={16} />
+          <Icon name="review" size={16} />
           <span className="kx-truncate">Reviews</span>
         </button>
         <button type="button" className="kx-review-tree-add" aria-label="New systematic review" title="New systematic review…" onClick={() => newReview(workspaceId)}>
@@ -261,7 +261,7 @@ export function SendRunToReview({ workspaceId, runId, keys, label }: { invoke?: 
   return (
     <>
       <button type="button" className="kx-page-action" aria-haspopup="menu" aria-expanded={!!anchor} disabled={busy} title={keys?.length ? "Add this run’s results to a systematic review for screening" : "Add every result of this search to a systematic review for screening"} onClick={(e) => setAnchor(anchor ? undefined : e.currentTarget)}>
-        <Icon name="checklist" size={14} />
+        <Icon name="review" size={14} />
         {busy ? "Sending…" : "Send to review…"}
       </button>
       {anchor && (
@@ -270,7 +270,7 @@ export function SendRunToReview({ workspaceId, runId, keys, label }: { invoke?: 
             {reviews?.map((r) => (
               <button key={r.id} type="button" role="menuitem" onClick={() => pick(r)}>
                 <span className="kx-review-menu-icon">
-                  <Icon name="checklist" size={16} />
+                  <Icon name="review" size={16} />
                 </span>
                 <span className="kx-truncate">{r.title}</span>
               </button>

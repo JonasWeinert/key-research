@@ -6,6 +6,7 @@
 // version are offered as "versions" to link rather than duplicates to merge. "Clean up fields…"
 // beside them opens the field cleanup (CleanupSheet.tsx) for the whole library.
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { sourceTypeIcon } from "./type-icons";
 import { GlobalDrawer } from "../../../apps/key-office/apps/key/src/renderer/GlobalDrawer";
 import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { libraryChanged } from "../../../apps/key-office/apps/key/src/renderer/library-nav";
@@ -28,7 +29,7 @@ function MemberRow({ source }: { source: Source }) {
   const detail = [byline(source), source.doi, notes > 0 && `${notes} notes and highlights`].filter(Boolean).join(" · ");
   return (
     <li className="kx-dup-member">
-      <Icon name={source.filePath ? "filePdf" : "doc"} size={13} />
+      <Icon name={sourceTypeIcon(source)} size={13} />
       <span>
         <strong title={source.title || undefined}>{source.title || "Untitled"}</strong>
         <small title={detail}>{detail}</small>

@@ -25,6 +25,7 @@ export const isActive = (a?: IndexActivity) => !!a && (a.batchTotal > a.batchDon
 
 export { ProgressRing } from "../../../apps/key-office/apps/key/src/renderer/progress-ring";
 import { ProgressRing } from "../../../apps/key-office/apps/key/src/renderer/progress-ring";
+import { ProgressBar, ProgressDots } from "../../../apps/key-office/apps/key/src/renderer/motion";
 
 function JobRow({ job, activity }: { job: IndexJob; activity: IndexActivity }) {
   const progress = jobProgress(activity, job.id);
@@ -108,9 +109,7 @@ export function ActivityPanel({
         )}
       </header>
       {total > 0 && (
-        <div className="kx-meter" aria-hidden="true">
-          <span style={{ width: `${(activity.batchDone / total) * 100}%` }} />
-        </div>
+        <ProgressDots className="kx-activity-dots" value={activity.batchDone / total} />
       )}
       {now.length > 0 && (
         <section>
@@ -201,9 +200,7 @@ export function ActivityBanner({ status, minimum = 1, onPause }: { status?: Libr
         ) : (
           <small>Search covers each source as soon as it finishes.</small>
         )}
-        <div className="kx-meter" aria-hidden="true">
-          <span style={{ width: `${fraction * 100}%` }} />
-        </div>
+        <ProgressBar slim className="kx-meter" value={fraction} />
       </div>
       {onPause && (
         <button className="kx-activity-pause" onClick={() => onPause(!activity.paused)}>

@@ -17,6 +17,7 @@ import { Explain } from "../../../apps/key-office/apps/key/src/renderer/explain"
 import { shellUi } from "../../../apps/key-office/apps/key/src/renderer/actions-shell";
 import { useSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
 import type { AutoExportSeam } from "../../org.key.bibtex/ui/api";
+import { ProgressBar, ProgressSpines } from "../../../apps/key-office/apps/key/src/renderer/motion";
 
 // The formats key-biblio reads (`Format`); it writes all but PubMed (MEDLINE) and MODS.
 export type BibFormat = "bibtex" | "biblatex" | "ris" | "csl-json" | "csv" | "tsv" | "endnote-xml" | "endnote-tagged" | "medline" | "mods";
@@ -380,7 +381,7 @@ function ImportFlow({ invoke, workspaceId, request, onClose, onBusy }: { invoke:
           <div className="kx-bib-source">
             <button type="button" className="kx-bib-drop" data-dropping={dropping || undefined} onClick={() => void chooseFile()}>
               <span className="kx-bib-drop-icon">
-                <Icon name="upload" size={18} />
+                <Icon name="import" size={18} />
               </span>
               <strong>Drop a bibliography file here</strong>
               <span>or click to choose one</span>
@@ -419,7 +420,7 @@ function ImportFlow({ invoke, workspaceId, request, onClose, onBusy }: { invoke:
         {step === "running" && (
           <div className="kx-bib-progress" aria-live="polite">
             <strong>{typeof progress === "object" ? `${progress.stage}…` : "Starting…"}</strong>
-            {typeof progress === "object" && progress.total > 0 && progress.stage !== "Reading" ? <progress max={progress.total} value={progress.done} /> : <progress />}
+            {typeof progress === "object" && progress.total > 0 && progress.stage !== "Reading" ? <ProgressSpines value={progress.done / progress.total} aria-label="Import" /> : <ProgressBar aria-label="Import" />}
             <small>{typeof progress === "object" && progress.total > 0 && progress.stage !== "Reading" ? `${n(progress.done)} of ${n(progress.total)}` : preview ? plural(preview.total, "entry", "entries") : ""}</small>
           </div>
         )}
@@ -518,21 +519,21 @@ function ImportPreview(props: {
       <div className="kx-bib-preview-main">
         <div className="kx-bib-facts">
           <span>
-            <Icon name="quote" size={12} /> {plural(preview.total, "entry", "entries")}
+            <Icon name="references" size={12} /> {plural(preview.total, "entry", "entries")}
           </span>
           {preview.exactDuplicates > 0 && (
             <span data-tone="warning">
-              <Icon name="layers" size={12} /> {n(preview.exactDuplicates)} already in the library
+              <Icon name="books" size={12} /> {n(preview.exactDuplicates)} already in the library
             </span>
           )}
           {preview.possibleDuplicates > 0 && (
             <span data-tone="warning">
-              <Icon name="layers" size={12} /> {n(preview.possibleDuplicates)} possibly already in the library
+              <Icon name="books" size={12} /> {n(preview.possibleDuplicates)} possibly already in the library
             </span>
           )}
           {preview.filesFound + preview.filesMissing > 0 && (
             <span>
-              <Icon name="filePdf" size={12} /> {plural(preview.filesFound, "file")} found{preview.filesMissing ? `, ${n(preview.filesMissing)} missing` : ""}
+              <Icon name="file" size={12} /> {plural(preview.filesFound, "file")} found{preview.filesMissing ? `, ${n(preview.filesMissing)} missing` : ""}
             </span>
           )}
           {preview.notes > 0 && (

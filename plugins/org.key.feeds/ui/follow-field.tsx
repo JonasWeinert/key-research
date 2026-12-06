@@ -18,6 +18,7 @@ import { shellUi } from "../../../apps/key-office/apps/key/src/renderer/actions-
 import { FEED_KIND_ICON, INTERVALS, feedsChanged, intervalLabel, type FeedKind, type FeedWork, type Subscription } from "./feeds-ui";
 import { feedsAction, workspaceCollections } from "./actions";
 import "./follows.css";
+import { Waiting } from "../../../apps/key-office/apps/key/src/renderer/motion";
 
 export interface FollowFieldProps {
   workspaceId: string;
@@ -355,7 +356,7 @@ function FollowFieldBody({ workspaceId, onFollowed, onClose, inline }: FollowFie
               e.stopPropagation();
             }}
           />
-          {searching && <span className="kx-search-spinner" aria-label="Searching" />}
+          {searching && <Waiting kind="search" size={12} className="kx-search-spinner" aria-label="Searching" />}
         </label>
         {q.length >= 2 && (
           <div className="kx-followfield-chips" role="radiogroup" aria-label="Follow it as">
@@ -391,7 +392,7 @@ function FollowFieldBody({ workspaceId, onFollowed, onClose, inline }: FollowFie
         </div>
         <footer className="kx-followfield-foot">
           <button type="button" onClick={() => void importOpml()}>
-            <Icon name="download" size={12} /> Import from another reader (OPML)
+            <Icon name="import" size={12} /> Import from another reader (OPML)
           </button>
         </footer>
       </div>

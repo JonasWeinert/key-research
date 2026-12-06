@@ -99,11 +99,11 @@ export function HighlightInfo({ text, comment, color, colors, createdAt, updated
         </button>
         {onCite && (
           <button type="button" className="key-highlight-info-action" aria-label="Cite" title="Copy as a quote with its source" onClick={onCite}>
-            <Icon name="quote" />
+            <Icon name="cite" />
           </button>
         )}
         <button type="button" className="key-highlight-info-action" aria-label={comment ? 'Edit comment' : 'Add comment'} title={comment ? 'Edit comment' : 'Add comment'} onClick={onComment}>
-          <Icon name="note" />
+          <Icon name="comment" />
         </button>
         <button type="button" className="key-highlight-info-action" data-danger aria-label="Delete annotation" title="Delete highlight" onClick={onDelete}>
           <Icon name="delete" />
@@ -127,7 +127,7 @@ export function HighlightInfo({ text, comment, color, colors, createdAt, updated
               {uses.map(use => (
                 <li key={`${use.kind}:${use.id}`}>
                   <button type="button" onClick={use.open} title={`Open ${use.kind === 'canvas' ? 'the canvas' : use.kind === 'review' ? 'the review at this record and passage' : 'the note'} there`}>
-                    <Icon name={use.kind === 'canvas' ? 'split' : use.kind === 'review' ? 'checklist' : 'note'} />
+                    <Icon name={use.kind === 'canvas' ? 'canvas' : use.kind === 'review' ? 'checklist' : 'note'} />
                     <span>
                       <strong>{use.title || 'Untitled'}</strong>
                       {use.context && <small>{oneLine(use.context)}</small>}

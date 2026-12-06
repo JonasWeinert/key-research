@@ -77,7 +77,7 @@ export function RiskOfBias(props: StageProps) {
     },
     [items, current],
   );
-  if (!summary.included) return <EmptyState help="empty.review.rob" icon="checklist" action={{ label: "Go to full-text screening", onClick: () => props.go("ft") }} learnMore="review.rob" />;
+  if (!summary.included) return <EmptyState help="empty.review.rob" icon="riskOfBias" action={{ label: "Go to full-text screening", onClick: () => props.go("ft") }} learnMore="review.rob" />;
   if (!o) return overview.error ? <p className="kx-inline-error">{overview.error}</p> : <div className="kx-rv-loading" aria-busy="true" />;
   const migrate = () =>
     api
@@ -131,7 +131,7 @@ export function RiskOfBias(props: StageProps) {
         </span>
         <span className="kx-rv-spacer" />
         <Explain help="review.rob" />
-        <MenuButton label="Export risk of bias" icon="download" items={[{ label: "Judgements with support and quotes (CSV)", run: () => void exportCsv() }]} />
+        <MenuButton label="Export risk of bias" icon="export" items={[{ label: "Judgements with support and quotes (CSV)", run: () => void exportCsv() }]} />
       </div>
       {o.migratable > 0 && (
         <div className="kx-rob-banner" role="status">
@@ -673,7 +673,7 @@ function Plots(props: StageProps & { capi: CertaintyApi; overview: RobOverview }
           <section className="kx-rv-section">
             <div className="kx-rv-section-head">
               <h2>Traffic-light plot</h2>
-              <MenuButton label="Export traffic-light plot" icon="download" items={exportItems(traffic, `risk-of-bias-${tool}-traffic-light`)} />
+              <MenuButton label="Export traffic-light plot" icon="export" items={exportItems(traffic, `risk-of-bias-${tool}-traffic-light`)} />
             </div>
             <TrafficLight ref={traffic} title={`${p.tool.name}${choice ? `: ${choice.outcome}` : ""}`} columns={columns} rows={p.rows.map((r) => ({ id: `${r.study}|${r.result}`, label: r.label, marks: columns.map((c) => mark(r.cells[c.id])) }))} levels={levels} width={Math.max(520, 260 + columns.length * 26)} />
             {p.rows.some((r) => !r.done) && <p className="kx-rv-muted">Rows include judgements agreed so far; assessments still open show what is settled.</p>}
@@ -682,14 +682,14 @@ function Plots(props: StageProps & { capi: CertaintyApi; overview: RobOverview }
             <section className="kx-rv-section">
               <div className="kx-rv-section-head">
                 <h2>Summary (share of studies)</h2>
-                <MenuButton label="Export summary plot" icon="download" items={exportItems(bars, `risk-of-bias-${tool}-summary`)} />
+                <MenuButton label="Export summary plot" icon="export" items={exportItems(bars, `risk-of-bias-${tool}-summary`)} />
               </div>
               <RobSummary ref={bars} levels={levels} bars={p.summary.map((s) => ({ label: label(s), shares: s.unweighted.map((x) => x.share) }))} />
             </section>
             <section className="kx-rv-section">
               <div className="kx-rv-section-head">
                 <h2>Summary (share of the weight)</h2>
-                {p.weighted && <MenuButton label="Export weighted summary plot" icon="download" items={exportItems(weighted, `risk-of-bias-${tool}-weighted-summary`)} />}
+                {p.weighted && <MenuButton label="Export weighted summary plot" icon="export" items={exportItems(weighted, `risk-of-bias-${tool}-weighted-summary`)} />}
               </div>
               {p.weighted ? <RobSummary ref={weighted} levels={levels} bars={p.summary.map((s) => ({ label: label(s), shares: (s.weighted ?? s.unweighted).map((x) => x.share) }))} /> : <Hint help="review.rob.weighted" />}
             </section>
@@ -758,7 +758,7 @@ function Tools(props: StageProps & { capi: CertaintyApi; overview: RobOverview; 
         <div className="kx-rv-section-head">
           <h2>Tools</h2>
           <span className="kx-rv-spacer" />
-          <Btn small icon="upload" onClick={() => file.current?.click()} title="Import a tool definition (JSON), for example a fuller version of a tool you hold the rights to">
+          <Btn small icon="import" onClick={() => file.current?.click()} title="Import a tool definition (JSON), for example a fuller version of a tool you hold the rights to">
             Import tool definition…
           </Btn>
           <Btn small icon="plus" onClick={() => tools.value && setEditing({ ...tools.value.blank, id: `custom-${Date.now().toString(36)}` })}>
@@ -803,7 +803,7 @@ function Tools(props: StageProps & { capi: CertaintyApi; overview: RobOverview; 
                     label={`${t.name} actions`}
                     items={[
                       { label: t.builtin ? "Edit a copy…" : "Edit…", icon: "pen", run: () => setEditing(structuredClone(t)) },
-                      { label: "Export as JSON", icon: "download", run: () => downloadText(`${t.id}.json`, JSON.stringify({ ...t, builtin: undefined, inUse: undefined }, null, 2), "application/json") },
+                      { label: "Export as JSON", icon: "fileData", run: () => downloadText(`${t.id}.json`, JSON.stringify({ ...t, builtin: undefined, inUse: undefined }, null, 2), "application/json") },
                       null,
                       { label: "Remove", icon: "trash", danger: true, disabled: t.builtin || t.inUse, run: () => void remove(t) },
                     ]}

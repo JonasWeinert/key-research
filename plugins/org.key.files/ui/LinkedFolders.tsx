@@ -23,8 +23,8 @@ import "./linked-folders.css";
 
 /** The sidebar's grid, as in the Workspace section: 2px, then 12px per level. */
 const indent = (depth: number) => `min(${2 + depth * 12}px, 40%)`;
-const FILE_ICON: Record<string, IconName> = { markdown: "fileMarkdown", text: "doc", pdf: "filePdf", image: "image", other: "doc", document: "fileDoc" };
-const fileIcon = (file: Pick<LinkedFile, "kind" | "name">) => (isPresentationFile(file.name) ? "fileSlides" : (FILE_ICON[fileShowsAs(file)] ?? "doc"));
+const FILE_ICON: Record<string, IconName> = { markdown: "fileMarkdown", text: "doc", pdf: "filePdf", image: "image", other: "file", document: "fileDoc" };
+const fileIcon = (file: Pick<LinkedFile, "kind" | "name">) => (isPresentationFile(file.name) ? "fileSlides" : (FILE_ICON[fileShowsAs(file)] ?? "file"));
 
 // Rows in the sidebar tree's keys (tree-keys.ts): "lf:<folder>" a linked folder, "ld:<folder>:<dir>"
 // a folder in it, "lfile:<folder>:<path>" a file.
@@ -224,16 +224,16 @@ export default function LinkedFolders({ invoke, workspaceId, tree }: { invoke?: 
       },
       {
         label: folder.indexed ? "Indexed for search" : "Index for search",
-        icon: folder.indexed ? "check" : "search",
+        icon: folder.indexed ? "check" : "indexing",
         run: () => void run((workspaceId) => libraryAction("library.folder.set", { workspaceId, id: folder.id, indexed: !folder.indexed })),
       },
       "-",
-      { label: "Paste documents", icon: "copy", shortcut: SHORTCUTS.paste, run: () => document.execCommand("paste") },
-      { label: "Open terminal here", icon: "function", disabled: folder.missing, run: () => void openFolderTerminal(workspaceId!, folder.id, "", `Terminal · ${folder.name}`) },
-      { label: "Reveal in Finder", icon: "folder", run: () => void shellUi.revealPath(folder.path) },
+      { label: "Paste documents", icon: "paste", shortcut: SHORTCUTS.paste, run: () => document.execCommand("paste") },
+      { label: "Open terminal here", icon: "terminal", disabled: folder.missing, run: () => void openFolderTerminal(workspaceId!, folder.id, "", `Terminal · ${folder.name}`) },
+      { label: "Reveal in Finder", icon: "reveal", run: () => void shellUi.revealPath(folder.path) },
       {
         label: "Unlink folder…",
-        icon: "trash",
+        icon: "remove",
         run: () => {
           if (window.confirm(`Unlink “${folder.name}”? Its files stay where they are; links to them in notes and canvases will show as missing.`))
             void run((workspaceId) => libraryAction("library.folder.unlink", { workspaceId, id: folder.id }));
@@ -356,7 +356,7 @@ function Level(props: LevelContext & { folder: LinkedFolder; dir: string; depth:
         const expanded = open.has(openKey);
         return (
           <div key={sub.path} role="treeitem" aria-expanded={expanded} aria-level={depth + 1} {...(tree?.rowProps(key, sub.name) ?? {})}>
-            <div className="kx-tree-row" style={{ paddingLeft: indent(depth) }} data-selected={tree?.selected.has(key) || undefined} data-drop={dropAt === key ? "inside" : undefined} {...dropProps(key)} onContextMenu={event => { event.preventDefault(); showMenu({ x: event.clientX, y: event.clientY, entries: [{ label: "Open terminal here", icon: "function", disabled: folder.missing, run: () => void openFolderTerminal(workspaceId, folder.id, sub.path, `Terminal · ${sub.name}`) }] }); }}>
+            <div className="kx-tree-row" style={{ paddingLeft: indent(depth) }} data-selected={tree?.selected.has(key) || undefined} data-drop={dropAt === key ? "inside" : undefined} {...dropProps(key)} onContextMenu={event => { event.preventDefault(); showMenu({ x: event.clientX, y: event.clientY, entries: [{ label: "Open terminal here", icon: "terminal", disabled: folder.missing, run: () => void openFolderTerminal(workspaceId, folder.id, sub.path, `Terminal · ${sub.name}`) }] }); }}>
               <button className="kx-tree-disclosure" tabIndex={-1} aria-label={expanded ? `Collapse ${sub.name}` : `Expand ${sub.name}`} onClick={() => toggle(openKey)}>
                 <Icon name="chevronRight" size={10} style={{ transform: expanded ? "rotate(90deg)" : undefined }} />
               </button>
@@ -441,11 +441,11 @@ function FileRow({ invoke, workspaceId, folder, depth, tree, file, siblings, ope
               if (!withId) return;
               const extra: (MenuEntry | "-")[] = [
                 { label: "Rename", icon: "pen", shortcut: SHORTCUTS.rename, disabled: folder.missing, run: () => tree?.setRenaming(key) },
-                { label: "Duplicate", icon: "copy", shortcut: SHORTCUTS.duplicate, run: () => void duplicateFiles([withId.absPath]) },
+                { label: "Duplicate", icon: "duplicate", shortcut: SHORTCUTS.duplicate, run: () => void duplicateFiles([withId.absPath]) },
                 { label: "Copy file", icon: "copy", shortcut: SHORTCUTS.copy, run: () => void shellUi.copyFiles([withId.absPath]).then(() => toast(`Copied “${withId.name}”`)) },
-                { label: "Open terminal here", icon: "function", disabled: folder.missing, run: () => void openFolderTerminal(workspaceId, folder.id, parentDir(file.path), `Terminal · ${file.name}`) },
+                { label: "Open terminal here", icon: "terminal", disabled: folder.missing, run: () => void openFolderTerminal(workspaceId, folder.id, parentDir(file.path), `Terminal · ${file.name}`) },
                 { label: "Open in default app", icon: "external", run: () => void shellUi.openPath(withId.absPath) },
-                { label: "Reveal in Finder", icon: "folder", run: () => void shellUi.revealPath(withId.absPath) },
+                { label: "Reveal in Finder", icon: "reveal", run: () => void shellUi.revealPath(withId.absPath) },
                 { label: "Move to Trash", icon: "trash", shortcut: SHORTCUTS.trash, run: () => void trashFiles([withId.absPath]) },
               ];
               showMenu({ ...point, entries: itemMenuEntries([{ item: { kind: "file", id: withId.id }, title: withId.name }], extra) });

@@ -55,6 +55,7 @@ html:has(.kx-capture) body {
   border: 0;
   border-radius: var(--kx-radius-md);
   background: var(--kx-accent);
+  --kx-glyph-caret: currentColor;
   color: var(--kx-accent-ink);
   font: inherit;
   font-weight: 600;

@@ -75,13 +75,13 @@ export function ReadAloudPlayer({ editor }: { editor: EditorController }) {
     <div className="kdxp-player" role="toolbar" aria-label="Read Aloud">
       <div className="kdxp-player-bar">
         <IconButton label="Previous sentence" disabled={!(count > 0 && index > 0)} onClick={() => void run("readAloud.previous")}>
-          <Glyph name="prev" />
+          <Glyph name="skipBack" />
         </IconButton>
         <IconButton label={state === "playing" ? "Pause" : "Play"} onClick={() => void run("readAloud.playPause")}>
           <Glyph name={state === "playing" ? "pause" : "play"} />
         </IconButton>
         <IconButton label="Next sentence" disabled={!(index + 1 < count)} onClick={() => void run("readAloud.next")}>
-          <Glyph name="next" />
+          <Glyph name="skipForward" />
         </IconButton>
         <IconButton label="Stop" onClick={() => void run("readAloud.stop")}>
           <Glyph name="stop" />

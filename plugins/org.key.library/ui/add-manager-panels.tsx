@@ -3,6 +3,7 @@
 // EndNote and the .bib link come from their plugins and leave with them; Mendeley and the others,
 // which only export a file to drop here, are the library's own, here.
 import { useEffect, useRef, type ReactNode } from "react";
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { ChooseExported, Note, Steps, contributeAddManager, type AddManager, type AddManagerPanel, type PanelProps } from "../../../apps/key-office/apps/key/src/renderer/contributions/add-managers";
 
 function MendeleyPanel({ onImportFile }: PanelProps) {
@@ -109,7 +110,7 @@ export function ManagerPanel({ manager, onBack, ...props }: PanelProps & { manag
     <section className="kx-add-panel" id="kx-add-side" data-manager={id} aria-labelledby="kx-add-panel-title">
       <header>
         <button type="button" className="kx-add-back" onClick={onBack}>
-          <span aria-hidden="true">‹</span> Files
+          <Icon name="chevronLeft" size={12} aria-hidden /> Files
         </button>
         <h3 id="kx-add-panel-title" ref={heading} tabIndex={-1}>
           {manager.data.title}

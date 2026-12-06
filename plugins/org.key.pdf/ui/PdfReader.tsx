@@ -128,7 +128,7 @@ function ReadButton({ hash, workspaceId }: { hash: string; workspaceId?: string 
           .catch(() => {});
       }}
     >
-      <Icon name={read ? "check" : reading.status === "reading" ? "readHalf" : "circle"} />
+      <Icon name={read ? "check" : reading.status === "reading" ? "readHalf" : "unread"} />
     </button>
   );
 }
@@ -390,7 +390,7 @@ export default function PdfReader() {
     if (!document) return;
     bridge().setStatusItems?.([
       ...(docks ? [{ id: "details", label: "Details", icon: "panelRight", active: panelTab === "details", title: "Show or hide this source’s details and note" }] : []),
-      { id: "references", label: "References", icon: "book", active: referencesShown, title: "Show or hide the references cited in this PDF" },
+      { id: "references", label: "References", icon: "references", active: referencesShown, title: "Show or hide the references cited in this PDF" },
     ]);
   }, [document, docks, panelTab, referencesShown]);
   useEffect(
@@ -556,13 +556,13 @@ export default function PdfReader() {
             ) : (
             <span className="key-pdf-seg">
               <button className="key-pdf-tool" data-command-id="pdf.zoom-out" aria-label="Zoom out" title={tip("Zoom out", "pdf.zoom-out")} onClick={() => reader.current?.zoomOut()}>
-                <Icon name="minus" />
+                <Icon name="zoomOut" />
               </button>
               <button className="key-pdf-tool key-pdf-zoom" title={tip("Actual size", "pdf.actual-size")} onClick={() => reader.current?.actualSize()}>
                 {Math.round((chrome?.zoom ?? 1) * 100)}%
               </button>
               <button className="key-pdf-tool" data-command-id="pdf.zoom-in" aria-label="Zoom in" title={tip("Zoom in", "pdf.zoom-in")} onClick={() => reader.current?.zoomIn()}>
-                <Icon name="plus" />
+                <Icon name="zoomIn" />
               </button>
               <button className="key-pdf-tool" aria-label="Fit width" title="Fit width" onClick={() => reader.current?.fitWidth()}>
                 <Icon name="fitWidth" />
@@ -601,7 +601,7 @@ export default function PdfReader() {
                 aria-pressed={referencesShown}
                 onClick={() => showPanel("references")}
               >
-                <Icon name="book" />
+                <Icon name="references" />
                 {chrome?.referenceCount ? <span className="key-pdf-count">{chrome.referenceCount}</span> : null}
               </button>
               {docks && (
@@ -658,10 +658,10 @@ export default function PdfReader() {
                       : ""}
               </span>
               <button type="button" className="key-pdf-tool" aria-label="Previous match" title={tip("Previous match", "pdf.previous-match")} onClick={() => (reading ? readingRef.current?.step(-1) : reader.current?.previousSearchResult())}>
-                <Icon name="chevronUp" />
+                <Icon name="arrowUp" />
               </button>
               <button type="submit" className="key-pdf-tool" aria-label="Next match" title={tip("Next match", "pdf.next-match")}>
-                <Icon name="chevronDown" />
+                <Icon name="arrowDown" />
               </button>
               <button type="button" className="key-pdf-tool" aria-label="Close find" title="Close" onClick={closeSearch}>
                 <Icon name="close" />
@@ -683,7 +683,7 @@ export default function PdfReader() {
               {navigation.total > 0 && (
                 <span className="key-pdf-result-steps">
                   <button aria-label="Previous result" title="Previous result" disabled={navigating || navigation.index <= 0} onClick={() => void navigate(-1)}>
-                    <Icon name="chevronUp" />
+                    <Icon name="arrowUp" />
                   </button>
                   <span className="key-pdf-result-count">
                     {navigation.index + 1} / {navigation.total}
@@ -694,7 +694,7 @@ export default function PdfReader() {
                     disabled={navigating || navigation.index >= navigation.total - 1}
                     onClick={() => void navigate(1)}
                   >
-                    <Icon name="chevronDown" />
+                    <Icon name="arrowDown" />
                   </button>
                 </span>
               )}

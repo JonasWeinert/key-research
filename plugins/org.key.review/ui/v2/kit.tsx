@@ -148,7 +148,7 @@ export function Btn({ children, icon, primary, danger, quiet, small, ...rest }: 
 }
 
 /** One centred block: an icon tile, a title, a line or two and at most one button. */
-export function Empty({ icon = "checklist", title, children, action }: { icon?: IconName; title: string; children?: ReactNode; action?: ReactNode }) {
+export function Empty({ icon = "review", title, children, action }: { icon?: IconName; title: string; children?: ReactNode; action?: ReactNode }) {
   return (
     <div className="kx-review-empty">
       <span className="kx-review-empty-icon">

@@ -33,14 +33,14 @@ function Specimen() {
   const update = (next: Preferences) => { localStorage.setItem("specimen.keyboard", JSON.stringify(next)); setPrefs(next); };
   useCommands([
     { id: "search", label: "Search everything", icon: "search", run: () => setNotice("Search command ran") },
-    { id: "palette", label: "Commands", icon: "info", run: () => setPalette(true) },
+    { id: "palette", label: "Commands", icon: "command", run: () => setPalette(true) },
     { id: "new-note", label: "New note", icon: "note", run: () => setNotice("New note command ran") },
     { id: "new-canvas", label: "New canvas", icon: "canvas", run: () => setNotice("New canvas command ran") },
     { id: "library", label: "Show library", icon: "books", run: () => setNotice("Library command ran") },
     { id: "inspector", label: "Show inspector", icon: "panelRight", run: () => setNotice("Inspector command ran") },
     { id: "sidebar", label: "Hide sidebar", icon: "sidebar", run: () => setNotice("Sidebar command ran") },
     { id: "settings", label: "Key Settings", icon: "gear", run: () => setMode("settings") },
-    { id: "shortcuts", label: "Keyboard shortcuts", icon: "key", run: () => setMode("settings") },
+    { id: "shortcuts", label: "Keyboard shortcuts", icon: "keyboard", run: () => setMode("settings") },
     { id: "split", label: "Split right", icon: "split", run: () => setNotice("Split command ran") },
   ].map(command => commandSpec(command as Parameters<typeof commandSpec>[0])));
   useSyncExternalStore(commandRegistry.subscribe, commandRegistry.snapshot, commandRegistry.snapshot);

@@ -73,12 +73,12 @@ export const KIND_GROUP: Record<FeedKind, string> = {
 export const KIND_ORDER: FeedKind[] = ["venue", "author", "topic", "openalex", "pubmed", "citing", "rss"];
 export const FEED_KIND_ICON: Record<FeedKind, IconName> = {
   rss: "feed",
-  openalex: "search",
+  openalex: "databaseSearch",
   author: "person",
   venue: "journal",
   topic: "topic",
-  citing: "quote",
-  pubmed: "search",
+  citing: "citedBy",
+  pubmed: "databaseSearch",
 };
 
 /** Why an item is in the Inbox, in a sentence. */
@@ -208,7 +208,7 @@ export function FollowButton({
         void run.catch((e) => toast(String(e).replace(/^Error: /, ""))).finally(() => setBusy(false));
       }}
     >
-      <Icon name={on ? "check" : "bell"} size={12} /> {on ? following : label}
+      <Icon name={on ? "check" : "follow"} size={12} /> {on ? following : label}
     </button>
   );
 }

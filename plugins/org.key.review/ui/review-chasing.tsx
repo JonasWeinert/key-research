@@ -11,6 +11,7 @@ import { conductApi, type ChaseStatus, type Direction } from "./review-conduct-a
 import { Btn, Segmented, errorText, formatDate, useLoad } from "./review-ui";
 import type { StageProps } from "./ReviewPage";
 import "./review-std-b.css";
+import { ProgressBar } from "../../../apps/key-office/apps/key/src/renderer/motion";
 
 const PHASE: Record<string, string> = { seeds: "Finding the studies in OpenAlex", references: "Reading their reference lists", citing: "Finding works that cite them", done: "Counting" };
 const VIA: Record<string, string> = { doi: "found by DOI", title: "found by title, year and author", fulltext: "not in OpenAlex: its full text's reference list was used", none: "not found in OpenAlex" };
@@ -140,9 +141,7 @@ export function CitationSearching(props: StageProps) {
         {running && (
           <div className="kx-sb-progress" role="progressbar" aria-label="Citation searching" aria-valuemin={0} aria-valuemax={status?.progress?.total || 1} aria-valuenow={status?.progress?.done ?? 0}>
             <span>{PHASE[status?.progress?.phase ?? "seeds"]}…</span>
-            <span className="kx-rv-progress-bar" aria-hidden="true">
-              <span data-tone="accent" style={{ width: `${status?.progress?.total ? (status.progress.done / status.progress.total) * 100 : 8}%` }} />
-            </span>
+            <ProgressBar slim value={status?.progress?.total ? status.progress.done / status.progress.total : undefined} />
           </div>
         )}
         {status?.state === "failed" && <p className="kx-inline-error">{status.error}</p>}

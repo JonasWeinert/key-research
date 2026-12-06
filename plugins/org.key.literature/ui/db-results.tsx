@@ -327,7 +327,7 @@ export function DbResults({ api, invoke, workspaceId, runId, connectors, label, 
           {selected.size > 0 ? (
             <>
               <button type="button" className="kx-page-action kx-page-action-primary" onClick={() => setAdding([...selected])}>
-                <Icon name="plus" size={12} /> Add to library…
+                <Icon name="addToLibrary" size={12} /> Add to library…
               </button>
               <button type="button" className="kx-page-action" disabled={busy === "inbox"} onClick={() => void addToInbox(chosen())}>
                 <Icon name="inbox" size={12} /> {busy === "inbox" ? "Adding…" : "Add to Inbox"}
@@ -360,7 +360,7 @@ export function DbResults({ api, invoke, workspaceId, runId, connectors, label, 
           {!api.isMock && SendRunToReview && !selected.size && page && page.state !== "running" && records.length > 0 && <SendRunToReview invoke={invoke} workspaceId={workspaceId} runId={runId} label={label} />}
           {onReport && page && page.state !== "running" && (
             <button type="button" className="kx-page-action" onClick={onReport}>
-              <Icon name="list" size={12} /> Report…
+              <Icon name="searchReport" size={12} /> Report…
             </button>
           )}
         </div>
@@ -531,7 +531,7 @@ function RecordPreview({ api, runId, record, state, name, onClose, onInbox, onLi
           <span className="kx-work-badge">In library</span>
         ) : (
           <button type="button" className="kx-page-action kx-page-action-primary" onClick={onLibrary}>
-            <Icon name="plus" size={12} /> Add to library…
+            <Icon name="addToLibrary" size={12} /> Add to library…
           </button>
         )}
         {state.state === "none" && (

@@ -487,6 +487,7 @@ textarea:focus-visible {
   padding: 4px 12px;
   border-radius: var(--kx-radius-pill);
   background: var(--kx-accent);
+  --kx-glyph-caret: currentColor;
   color: var(--kx-accent-ink);
   font: 600 var(--kx-font-size-small) var(--kx-font);
   white-space: nowrap;

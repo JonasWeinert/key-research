@@ -73,7 +73,7 @@ export function SaveAsPage({ editor, leave }: { editor: EditorController; leave:
         {SAVE_TYPES.map(([label, ext], i) => (
           <ActionCard
             key={ext}
-            icon={i === 0 ? "saveAs" : "doc"}
+            icon={i === 0 ? "folder" : "doc"}
             title={i === 0 ? "Browse…" : label.replace(/ \(\*\.\w+\)$/, "")}
             detail={i === 0 ? "Choose a folder and a name (Word Document)" : `.${ext}`}
             disabled={!!busy}
@@ -81,7 +81,7 @@ export function SaveAsPage({ editor, leave }: { editor: EditorController; leave:
           />
         ))}
         <ActionCard
-          icon="new"
+          icon="templates"
           title="Save as Word Template…"
           detail="In your templates folder: File › New lists it under Personal"
           disabled={!!busy}

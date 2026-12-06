@@ -7,6 +7,7 @@ import { shellUi } from "../../../apps/key-office/apps/key/src/renderer/actions-
 import { errorText, fileName, isMissingCommand, plural, tidyPath, unavailable, type SyncProgress, ago } from "../../../apps/key-office/apps/key/src/renderer/reference-managers-api";
 import { Steps, Note, Toggle, ChooseExported, type PanelProps } from "../../../apps/key-office/apps/key/src/renderer/contributions/add-managers";
 import { DEFAULT_ENDNOTE_OPTIONS, endnote, endnoteReportLine, type EndNoteLibrary, type EndNoteOptions, type EndNotePreview, type EndNoteReport, type EndNoteStatus } from "./api";
+import { ProgressBar, ProgressSpines } from "../../../apps/key-office/apps/key/src/renderer/motion";
 
 const when = (at?: number | null) => (at ? ago(at, Date.now()) : "");
 
@@ -198,7 +199,7 @@ export function EndNotePanel({ invoke, workspaceId, path: dropped, onImportFile,
       {running && running !== "check" && (
         <div className="kx-add-progress" aria-live="polite">
           <strong>{progress ? `${progress.stage}…` : running === "import" ? "Importing…" : "Reading the library…"}</strong>
-          {progress && progress.total > 0 ? <progress max={progress.total} value={progress.done} /> : <progress />}
+          {progress && progress.total > 0 ? <ProgressSpines value={progress.done / progress.total} aria-label="Import" /> : <ProgressBar aria-label="Import" />}
         </div>
       )}
       {report && (

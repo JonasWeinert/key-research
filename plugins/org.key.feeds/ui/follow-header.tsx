@@ -292,13 +292,13 @@ export function FollowHeader({ workspaceId, subscriptionId, onChanged, actions }
             menuItem(close, "Rename…", "pen", () => setRenaming(true)),
             menuItem(close, busy ? "Checking…" : "Check now", "retry", check),
             ...(sub.kind === "venue"
-              ? [sub.feedUrl ? menuItem(close, "Use OpenAlex instead", "search", () => useSource("openalex")) : menuItem(close, busy ? "Looking…" : "Look for the journal’s feed", "feed", () => useSource("feed"))]
+              ? [sub.feedUrl ? menuItem(close, "Use OpenAlex instead", "databaseSearch", () => useSource("openalex")) : menuItem(close, busy ? "Looking…" : "Look for the journal’s feed", "feed", () => useSource("feed"))]
               : []),
-            menuItem(close, "Export this follow as OPML…", "upload", () => void exportOpml(true)),
-            menuItem(close, "Export all follows as OPML…", "upload", () => void exportOpml(false)),
+            menuItem(close, "Export this follow as OPML…", "export", () => void exportOpml(true)),
+            menuItem(close, "Export all follows as OPML…", "export", () => void exportOpml(false)),
             menuItem(close, "Inbox settings…", "gear", () => openWorkspaceSettings("feeds" as Parameters<typeof openWorkspaceSettings>[0], workspaceId)),
             <hr key="sep" />,
-            menuItem(close, "Unfollow", "close", unfollow, true),
+            menuItem(close, "Unfollow", "remove", unfollow, true),
           ]}
         </ContextMenu>
       )}

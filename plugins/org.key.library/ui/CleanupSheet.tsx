@@ -11,6 +11,7 @@ import { SheetFooter, SheetHeader } from "../../../apps/key-office/apps/key/src/
 import { libraryAction } from "../../../apps/key-office/apps/key/src/renderer/actions-library";
 import { valueText, type CleanupPick, type CleanupReport } from "./library-hygiene";
 import "../../../apps/key-office/apps/key/src/renderer/hygiene.css";
+import { Waiting } from "../../../apps/key-office/apps/key/src/renderer/motion";
 
 const clip = (text: string, max = 160) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
 
@@ -70,7 +71,7 @@ export function CleanupSheet({ workspaceId, ids, onClose, onDone }: { workspaceI
         <div className="key-property-body">
           {!report && !error && (
             <div className="kx-metadata-wait">
-              <span className="kx-spinner" aria-hidden />
+              <Waiting size={14} className="kx-spinner" />
               <span>Reading fields…</span>
             </div>
           )}

@@ -100,7 +100,7 @@ export function WorkBody({
   );
 }
 
-export function ActionLink({ href, icon, children, primary }: { href: string; icon: 'external' | 'document'; children: ReactNode; primary?: boolean }) {
+export function ActionLink({ href, icon, children, primary }: { href: string; icon: 'external' | 'document' | 'doi' | 'open_access' | 'journal'; children: ReactNode; primary?: boolean }) {
   return (
     <a className={`pdfjs-cite-action${primary ? ' pdfjs-cite-primary' : ''}`} href={href} target="_blank" rel="noreferrer">
       <Icon name={icon} />
@@ -206,7 +206,7 @@ export function DetailLinks({ links }: { links: CitationLink[] }) {
   return (
     <>
       {links.slice(0, 3).map(link => (
-        <ActionLink key={link.url} href={link.url} icon="external" primary={link.emphasis === 'primary'}>
+        <ActionLink key={link.url} href={link.url} icon={link.icon ?? 'external'} primary={link.emphasis === 'primary'}>
           {link.label}
         </ActionLink>
       ))}
@@ -387,7 +387,7 @@ export function WorkCardView({
             actions={
               <>
                 {library}
-                {link && <ActionLink href={link.url} icon="external">{link.url.includes('doi.org') ? 'DOI' : 'Open'}</ActionLink>}
+                {link && <ActionLink href={link.url} icon={link.icon ?? 'external'}>{link.url.includes('doi.org') ? 'DOI' : 'Open'}</ActionLink>}
                 <span className="pdfjs-cite-spacer" />
                 {trailing}
                 {metadata && onExpand && (
@@ -435,7 +435,7 @@ export interface CitationCardProps {
 export function LibraryAction({ open, works, work, knownSourceId }: { open?: (() => void) | null; works?: LibraryWorks; work?: CitedWork; knownSourceId?: string | null }) {
   return open ? (
     <button type="button" className="pdfjs-cite-action" data-state="present" onClick={open}>
-      <Icon name="book" />
+      <Icon name="library" />
       In library
     </button>
   ) : (

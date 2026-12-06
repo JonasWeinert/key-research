@@ -253,7 +253,7 @@ function Chooser({ request, onDone }: { request: Request; onDone: (choice: Choic
           {shown.map(({ c, depth }) => (
             <label key={c.id} style={{ paddingLeft: 8 + (filter ? 0 : depth) * 14 }} data-checked={selected.has(c.id)}>
               <input type="checkbox" checked={selected.has(c.id)} onChange={() => toggle(c.id)} />
-              <Icon name="folder" size={12} />
+              <Icon name="collection" size={12} />
               <span>{c.name}</span>
               {request.selected.includes(c.id) && <small title={request.originTitle ? `Where “${request.originTitle}” is` : undefined}>Same as source</small>}
             </label>

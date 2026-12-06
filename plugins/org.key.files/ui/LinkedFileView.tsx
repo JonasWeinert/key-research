@@ -77,9 +77,9 @@ export default function LinkedFileView({ invoke, workspaceId, fileId }: { invoke
   const tools = (
           <OverflowToolbar label="File actions" className="kx-linked-file-tools">
             {!file.missing && (
-              <OverflowItem id="terminal" priority={2} collapse="icon" label="Open terminal here" icon={<Icon name="display" size={13} />}>
+              <OverflowItem id="terminal" priority={2} collapse="icon" label="Open terminal here" icon={<Icon name="terminal" size={13} />}>
                 <button data-command-id="files.terminal" className="kx-linked-file-tool" onClick={() => void commands.find(c => c.id === "files.terminal")?.run()} title="Open terminal here">
-                  <Icon name="display" size={13} /> <span data-ovf-label>Terminal</span>
+                  <Icon name="terminal" size={13} /> <span data-ovf-label>Terminal</span>
                 </button>
               </OverflowItem>
             )}
@@ -98,9 +98,9 @@ export default function LinkedFileView({ invoke, workspaceId, fileId }: { invoke
                 <Icon name="external" size={14} />
               </button>
             </OverflowItem>
-            <OverflowItem id="reveal" priority={0} label="Reveal in Finder" icon={<Icon name="folder" size={13} />}>
+            <OverflowItem id="reveal" priority={0} label="Reveal in Finder" icon={<Icon name="reveal" size={13} />}>
               <button className="kx-icon-button" title="Reveal in Finder" aria-label="Reveal in Finder" onClick={() => void commands.find(c => c.id === "files.reveal")?.run()}>
-                <Icon name="folder" size={14} />
+                <Icon name="reveal" size={14} />
               </button>
             </OverflowItem>
           </OverflowToolbar>
@@ -139,7 +139,7 @@ export default function LinkedFileView({ invoke, workspaceId, fileId }: { invoke
         {file.missing && <p className="kx-linked-file-banner">This file is not in its folder any more, or the folder is offline. Links to it come back when it does.</p>}
         {binary && (
           <div className="kx-linked-file-preview">
-            {preview ? <img src={preview} alt="" draggable={false} /> : <Icon name={shows === "image" ? "image" : "doc"} size={40} />}
+            {preview ? <img src={preview} alt="" draggable={false} /> : <Icon name={shows === "image" ? "image" : shows === "pdf" ? "filePdf" : shows === "text" || shows === "markdown" || shows === "document" ? "doc" : "file"} size={40} />}
             <div className="kx-linked-file-actions">
               {shows === "pdf" && !file.missing && (
                 <button onClick={() => void openLinkedFile(invoke, workspaceId, file.id, file.name)}>

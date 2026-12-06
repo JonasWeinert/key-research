@@ -8,6 +8,7 @@ import { useMemo, useState } from "react";
 import type { DialogComponent, EditorController } from "../../../state/editor";
 import { arr, bool, Btn, Check, dialog, engine, errorText, ListBox, obj, query, Row, Section, Sheet, str, Tabs, TextField, useAsync } from "../kit";
 import { categories } from "./keyboard";
+import { InlineIcon as Icon } from "@key/office-kit/icons";
 
 interface TabEntry {
   name: string;
@@ -181,13 +182,13 @@ function customizeRibbon(start: "ribbon" | "qat"): DialogComponent {
           <div className="kdxb-stack" style={{ marginTop: 90 }}>
             {page === "ribbon" ? (
               <>
-                <Btn disabled={!sel?.group || !cmd} onClick={addToRibbon}>Add »</Btn>
-                <Btn disabled={!sel || !(sel.group || customTabs.includes(sel.tab))} onClick={removeFromRibbon}>« Remove</Btn>
+                <Btn disabled={!sel?.group || !cmd} onClick={addToRibbon}>Add <Icon name="chevronRight" size={10} /></Btn>
+                <Btn disabled={!sel || !(sel.group || customTabs.includes(sel.tab))} onClick={removeFromRibbon}><Icon name="chevronLeft" size={10} /> Remove</Btn>
               </>
             ) : (
               <>
-                <Btn disabled={!cmd || !!l?.qat.includes(cmd)} onClick={() => cmd && change({ qatAdd: cmd }).then((v) => v && setQatSelected(cmd))}>Add »</Btn>
-                <Btn disabled={!qatSel} onClick={() => qatSel && change({ qatRemove: qatSel })}>« Remove</Btn>
+                <Btn disabled={!cmd || !!l?.qat.includes(cmd)} onClick={() => cmd && change({ qatAdd: cmd }).then((v) => v && setQatSelected(cmd))}>Add <Icon name="chevronRight" size={10} /></Btn>
+                <Btn disabled={!qatSel} onClick={() => qatSel && change({ qatRemove: qatSel })}><Icon name="chevronLeft" size={10} /> Remove</Btn>
               </>
             )}
           </div>

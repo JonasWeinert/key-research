@@ -69,6 +69,7 @@
 }
 .key-web-pdf-action {
   background: var(--key-ui-primary) !important;
+  --kx-glyph-caret: currentColor;
   color: var(--key-ui-primary-ink) !important;
   font-weight: 500 !important;
 }

@@ -6,6 +6,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { Icon } from '../ui/Icon';
 import './library-works.css';
+import { Waiting } from '../ui/Motion';
 
 /** A work as the reader knows it: from a lookup (OpenAlex …) or the library's analysis. */
 export interface CitedWork {
@@ -239,7 +240,7 @@ export function AddToLibraryButton({
           works.open(state.sourceId);
         }}
       >
-        <Icon name="book" />
+        <Icon name="library" />
         In library
       </button>
     );
@@ -258,7 +259,7 @@ export function AddToLibraryButton({
             works.open(state.sourceId);
           }}
         >
-          <Icon name="book" />
+          <Icon name="library" />
           Possibly in library
         </button>
         <button
@@ -280,7 +281,7 @@ export function AddToLibraryButton({
   if (state.status === 'adding')
     return (
       <button type="button" className={className} data-state="adding" disabled aria-live="polite">
-        <i className="key-work-add-spinner" aria-hidden="true" />
+        <Waiting size={10} className="key-work-add-spinner" />
         Adding…
       </button>
     );

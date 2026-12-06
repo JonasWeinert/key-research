@@ -136,7 +136,7 @@ export function AnalysisView(stageProps: StageProps) {
                       <h2>Forest plot</h2>
                       <MenuButton
                         label="Export forest plot"
-                        icon="download"
+                        icon="export"
                         items={[
                           { label: "SVG image", run: () => forest.current && saveFile(`${base}-forest.svg`, svgMarkup(forest.current)) },
                           { label: "PNG image", run: () => forest.current && void pngBlob(forest.current, 3).then((b) => saveFile(`${base}-forest.png`, b)).catch((e) => notify(errorText(e), "error")) },

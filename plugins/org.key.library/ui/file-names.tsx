@@ -308,7 +308,7 @@ export function FileSettings({ invoke, workspaceId }: { invoke: Invoke; workspac
           <>
             <Row label="Location" detail={home(mirror.config.folder)} path>
               <button className="kx-settings-button" aria-label="Show the mirror folder in Finder" onClick={() => mirror.config.folder && void shellUi.revealPath(mirror.config.folder)}>
-                <Icon name="folder" size={12} />
+                <Icon name="reveal" size={12} />
               </button>
               <button className="kx-settings-button" onClick={() => void shellUi.choosePath({ mode: "folder", title: "Mirror the library to" }).then((folder) => void (folder && saveMirror({ ...mirror.config, folder })))}>
                 Change…

@@ -6,6 +6,7 @@
 // later (inbox-save.tsx). ⌥-click opens it to the side,
 // ⌘-click or a double-click in a tab.
 import { useState, type MouseEvent, type ReactNode, type Ref } from "react";
+import { sourceTypeIcon } from "./type-icons";
 import { useRetryingLookup } from "@key-reader/pdfjs/use-retrying-lookup";
 import { CreatorLink, TagLink, VenueLink } from "./entity-ui";
 import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
@@ -14,7 +15,7 @@ import { RowPicture } from "./row-picture";
 import { openItemAt } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
 import { setItemDrag } from "./item-links";
 import { itemAttrs } from "../../../apps/key-office/apps/key/src/renderer/item-ui";
-import { KIND_ICON, shortCreators, type Invoke, type Source, type WorkReference } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import { shortCreators, type Invoke, type Source, type WorkReference } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 import { addFromSource, type AddOrigin } from "./add-from-source";
 import { useLibraryMatch } from "./library-match";
 import { AddToInboxButton, type InboxOrigin } from "./inbox-save";
@@ -197,7 +198,7 @@ export function SourceListItem({
         <Icon name="chevronRight" size={10} />
         {source && (
           <>
-            <SourceIcon source={source} size={13} className="kx-source-item-kind" typeIconName={KIND_ICON[source.kind]} />
+            <SourceIcon source={source} size={13} className="kx-source-item-kind" typeIconName={sourceTypeIcon(source)} />
             <RowPicture source={source} />
           </>
         )}
@@ -262,7 +263,7 @@ export function SourceListItem({
             {inLibrary || added ? (
               <>
                 <button className="kx-page-action" onClick={(e) => openAt(e.altKey ? "split" : "tab")}>
-                  <Icon name="doc" size={12} /> Open
+                  <Icon name="openFile" size={12} /> Open
                 </button>
                 <button className="kx-page-action" onClick={() => openAt("split")} title="Open beside this page (⌥-click)">
                   <Icon name="split" size={12} /> Open to the side
@@ -274,11 +275,11 @@ export function SourceListItem({
                 <>
                   {possible && (
                     <button className="kx-page-action" onClick={() => openItemAt({ kind: "source", id: possible }, "split", title)} title="Open the source with this title">
-                      <Icon name="doc" size={12} /> Open the possible match
+                      <Icon name="openFile" size={12} /> Open the possible match
                     </button>
                   )}
                   <button className="kx-page-action" disabled={adding} onClick={add}>
-                    <Icon name="plus" size={12} /> {adding ? "Adding…" : possible ? "Add anyway" : "Add to library"}
+                    <Icon name="addToLibrary" size={12} /> {adding ? "Adding…" : possible ? "Add anyway" : "Add to library"}
                   </button>
                   {inbox !== false && (
                     <AddToInboxButton

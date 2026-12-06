@@ -358,6 +358,7 @@
 .kx-menu-popover > button:focus-visible {
   outline: none;
   background: var(--kx-accent);
+  --kx-glyph-caret: currentColor;
   color: var(--kx-accent-ink);
 }
 .kx-menu-hint {

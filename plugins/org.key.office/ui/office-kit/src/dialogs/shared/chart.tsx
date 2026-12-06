@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import type { DialogComponent, EditorController, EditorRegistry } from "../../state/editor";
 import { Button, errorText, Note, Sheet } from "../index";
 import "./insert.css";
+import { InlineIcon as Icon } from "../../icons";
 
 const MAX_SERIES = 255;
 const MAX_POINTS = 4000;
@@ -353,7 +354,7 @@ export function ChartDataBody({ editor, close, binding }: { editor: EditorContro
                     <span className="kdx-inline" style={{ flexWrap: "nowrap", gap: 4 }}>
                       <input className="kdx-textbox" value={n} placeholder="Series name" aria-label="Series name" onChange={(e) => update((d) => void (d.names[j] = e.target.value))} />
                       <button type="button" className="kdx-icon-button" aria-label="Remove series" disabled={f.names.length < 2} onClick={() => update((d) => (d.names.splice(j, 1), d.cells.forEach((r) => r.splice(j, 1))))}>
-                        ×
+                        <Icon name="close" size={12} />
                       </button>
                     </span>
                   </th>
@@ -374,7 +375,7 @@ export function ChartDataBody({ editor, close, binding }: { editor: EditorContro
                   ))}
                   <td>
                     <button type="button" className="kdx-icon-button" aria-label="Remove row" disabled={f.categories.length < 2} onClick={() => update((d) => (d.categories.splice(i, 1), d.cells.splice(i, 1)))}>
-                      ×
+                      <Icon name="close" size={12} />
                     </button>
                   </td>
                 </tr>

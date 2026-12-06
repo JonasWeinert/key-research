@@ -4,6 +4,7 @@ import { Explain } from "../../../apps/key-office/apps/key/src/renderer/explain"
 import { hintText } from "../../../apps/key-office/apps/key/src/renderer/help-content";
 import { FIND_PDF_BANNER_HEIGHT } from "../../../apps/key-office/apps/key/src/shared/browser-layout";
 import "./find-pdf-banner.css";
+import { Waiting } from "../../../apps/key-office/apps/key/src/renderer/motion";
 
 /** Main's banner state for a tab Find PDF opened on a publisher's page (../main/find-pdf-pages.ts). */
 export interface FindPdfBannerState {
@@ -67,7 +68,7 @@ export function FindPdfBanner({ state, style, onOp }: { state: FindPdfBannerStat
     return (
       <section className="kx-find-pdf-banner" data-stage="fetching" style={box} aria-label="Find PDF" role="status">
         <span className="kx-fpb-icon">
-          <span className="kx-search-spinner" aria-hidden="true" />
+          <Waiting kind="search" size={14} />
         </span>
         <div className="kx-fpb-text">
           <p className="kx-fpb-lead">Finding the PDF…</p>
@@ -80,7 +81,7 @@ export function FindPdfBanner({ state, style, onOp }: { state: FindPdfBannerStat
     return (
       <section className="kx-find-pdf-banner" data-stage="saving" style={box} aria-label="Find PDF" role="status">
         <span className="kx-fpb-icon">
-          <span className="kx-search-spinner" aria-hidden="true" />
+          <Waiting size={14} />
         </span>
         <div className="kx-fpb-text">
           <p className="kx-fpb-lead">Saving the PDF to {title}…</p>

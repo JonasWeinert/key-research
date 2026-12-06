@@ -38,7 +38,7 @@ export function RetractionNotice({ invoke, workspaceId, source, onChanged }: { i
   if (flag)
     return (
       <div className="kx-retracted" role="alert">
-        <Icon name="warning" size={14} />
+        <Icon name="retracted" size={14} />
         {flag}
         <span>
           {kind ? "Crossref and Retraction Watch list a notice for this work. " : "OpenAlex lists this work as retracted. "}

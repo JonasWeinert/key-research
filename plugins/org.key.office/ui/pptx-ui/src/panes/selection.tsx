@@ -112,10 +112,10 @@ function SelectionPane({ editor }: { editor: EditorController }) {
         <PaneButton onClick={() => void act("selection.hideAll", {})}>Hide All</PaneButton>
         <span className="kpxp-grow" />
         <IconButton label="Bring Forward" disabled={!focused || focused.index >= focused.siblings - 1} onClick={() => focused && reorder(focused, focused.index + 1)}>
-          <Glyph name="up" />
+          <Glyph name="bringForward" />
         </IconButton>
         <IconButton label="Send Backward" disabled={!focused || focused.index <= 0} onClick={() => focused && reorder(focused, focused.index - 1)}>
-          <Glyph name="down" />
+          <Glyph name="sendBackward" />
         </IconButton>
       </div>
       {(error || problem) && <Notice tone="bad">{problem ?? error}</Notice>}
@@ -171,7 +171,7 @@ function SelectionPane({ editor }: { editor: EditorController }) {
                     fold(row);
                   }}
                 >
-                  <Glyph name="chevron" size={10} />
+                  <Glyph name="chevronRight" size={10} />
                 </span>
               ) : (
                 <span className="kdxp-twisty" />
@@ -200,7 +200,7 @@ function SelectionPane({ editor }: { editor: EditorController }) {
                     void act("shape.lock", { ids: [row.id], locked: !row.locked });
                   }}
                 >
-                  <LockGlyph locked={row.locked} />
+                  <Glyph name={row.locked ? "lock" : "unlock"} />
                 </IconButton>
                 <IconButton
                   label={row.hidden ? `Show ${row.name}` : `Hide ${row.name}`}
@@ -245,16 +245,6 @@ function RenameField({ name, onDone }: { name: string; onDone: (name: string | n
         if (e.key === "Escape") finish(null);
       }}
     />
-  );
-}
-
-function LockGlyph({ locked }: { locked: boolean }) {
-  const p = { fill: "none", stroke: "currentColor", strokeWidth: 1.3, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
-  return (
-    <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
-      <rect x="2.5" y="5.5" width="7" height="5" rx="1" {...p} />
-      <path d={locked ? "M4 5.5V4a2 2 0 014 0v1.5" : "M4 5.5V4a2 2 0 013.9-.6"} {...p} />
-    </svg>
   );
 }
 

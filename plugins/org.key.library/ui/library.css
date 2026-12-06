@@ -249,12 +249,11 @@
 .key-source-status.needs_source {
   color: var(--danger, #d13438);
 }
-.key-source-table progress {
+.key-source-table .kx-progress-bar {
   width: 100%;
   height: 3px;
   display: block;
   margin-top: 6px;
-  accent-color: var(--color-brand-secondary, #0f7fff);
 }
 .key-open-badge {
   font-size: var(--kx-font-size-mini);
@@ -658,12 +657,11 @@
 .key-column-resize:focus-visible {
   border-right: 2px solid var(--color-brand-secondary, #0f7fff);
 }
-.key-source-grid progress {
+.key-source-grid .kx-progress-bar {
   width: 100%;
   height: 3px;
   display: block;
   margin-top: 6px;
-  accent-color: var(--color-brand-secondary, #0f7fff);
 }
 .key-attribute-dialog {
   width: 420px;
@@ -722,10 +720,9 @@
   text-align: left;
   padding: 0;
 }
-.key-activity-item progress {
+.key-activity-item .kx-progress-bar {
   width: 100%;
   height: 4px;
-  accent-color: var(--color-brand-secondary, #0f7fff);
 }
 .key-inline-edit input,
 .key-inline-edit select {

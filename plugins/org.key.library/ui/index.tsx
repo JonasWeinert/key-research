@@ -129,7 +129,7 @@ view("sources", "Library", "books", [], ({ invoke, workspaceId, workspaces, view
 }, { workspaceless: true });
 
 view("source", "Source", "doc", ["source"], ({ invoke, workspaceId, viewId, spec }) => spec.sourceId && <SourcePage invoke={invoke} workspaceId={workspaceId} sourceId={spec.sourceId} viewId={viewId} docked={spec.docked} />);
-view("highlights", "Highlights", "quote", [], ({ invoke, workspaceId }) => <HighlightsPage invoke={invoke} workspaceId={workspaceId} />);
+view("highlights", "Highlights", "highlight", [], ({ invoke, workspaceId }) => <HighlightsPage invoke={invoke} workspaceId={workspaceId} />);
 view("inbox", "Inbox", "inbox", [], ({ invoke, workspaceId, viewId, active }) => <InboxPage invoke={invoke} workspaceId={workspaceId} viewId={viewId} active={active} />);
 // The Inbox's signals, for what delivers into it (org.key.feeds): changed, looked at, open it,
 // its counts.
@@ -171,7 +171,7 @@ contributeSidebarSection(OWNER, { id: "library", title: "Library", icon: "books"
     />
   ),
 });
-contributeSidebarSection(OWNER, { id: "workspace", title: "Workspace", icon: "folder", order: 400 }, { render: (cx) => <WorkspaceSidebar cx={cx} /> });
+contributeSidebarSection(OWNER, { id: "workspace", title: "Workspace", icon: "workspace", order: 400 }, { render: (cx) => <WorkspaceSidebar cx={cx} /> });
 
 // Sheets: adding a work found elsewhere, and the tag manager (with its offer to tidy the tags of
 // a library that just arrived, asked for by an import).
@@ -204,7 +204,7 @@ contributeMenu<PaletteContext>(OWNER, { menu: "palette", action: "library", titl
 contributeMenu<PaletteContext>(OWNER, { menu: "palette", action: "tags", title: "Organise tags…", icon: "tag", group: PALETTE_LEAD, order: 40, when: "workspace.open" }, {
   run: ({ workspaceId }) => workspaceId && openTagManager(workspaceId),
 });
-contributeMenu<PaletteContext>(OWNER, { menu: "palette", action: "highlights", title: "All highlights", icon: "quote", group: PALETTE_LEAD, order: 80 }, {
+contributeMenu<PaletteContext>(OWNER, { menu: "palette", action: "highlights", title: "All highlights", icon: "highlight", group: PALETTE_LEAD, order: 80 }, {
   run: ({ workspaceId }) => open({ section: "highlights", workspaceId }),
 });
 // Works found elsewhere (database search) are shown and saved with the library's own parts.

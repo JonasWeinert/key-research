@@ -1,15 +1,19 @@
 // The editor's icons: Key's glyph style (see glyphs.ts) and the command → icon map the ribbon,
 // menus, Quick Access Toolbar and command search share.
 import type { CSSProperties, SVGProps } from "react";
+import { APP_ALIASES, type AppIconName } from "./app";
 import { glyphs, type Glyph, type IconName } from "./glyphs";
 
-export { glyphs, type IconName, type Glyph };
+export { glyphs, type IconName, type Glyph, type AppIconName };
 
-/** Stroke in grid units: 1.4 at 16px, heavier when small and lighter when large (as Key's Glyph). */
-export const iconStroke = (size: number) => Math.min(2, Math.max(1.05, 1.4 * Math.sqrt(16 / size)));
+/** Stroke in grid units: 1.5 at 16px, heavier when small and lighter when large (as Key's Glyph). */
+export const iconStroke = (size: number) => 1.5 * Math.min(1.22, Math.max(0.8, Math.sqrt(16 / size)));
+/** The caret stroke's colour: the accent, unless the surroundings set `--kx-glyph-caret`. */
+const CARET = "var(--kx-glyph-caret, var(--kx-accent, currentColor))";
 
 export type IconProps = Omit<SVGProps<SVGSVGElement>, "name"> & {
-  name: IconName | string;
+  /** An editor icon, or one of the app's icons by its name there (see app.ts). */
+  name: IconName | AppIconName | string;
   size?: number;
   /** A colour bar along the bottom (font colour, highlight…): a document colour, `"auto"` or null. */
   bar?: string | null;
@@ -19,8 +23,16 @@ export function hasIcon(name: string): name is IconName {
   return name in glyphs;
 }
 
+/** The drawing for a name: the editor's own, else the editor icon an app name stands for (app.ts). */
+export function glyphOf(name: string): Glyph | undefined {
+  const own = glyphs as Record<string, Glyph>;
+  if (Object.hasOwn(own, name)) return own[name];
+  if (Object.hasOwn(APP_ALIASES, name)) return own[(APP_ALIASES as Record<string, IconName>)[name]];
+  return undefined;
+}
+
 export function Icon({ name, size = 16, bar, style, ...rest }: IconProps) {
-  const g: Glyph = (glyphs as Record<string, Glyph>)[name] ?? glyphs.more;
+  const g: Glyph = glyphOf(name) ?? glyphs.more;
   const barStyle = bar && bar !== "auto" ? ({ "--kr-swatch": bar } as CSSProperties) : undefined;
   return (
     <svg
@@ -38,13 +50,20 @@ export function Icon({ name, size = 16, bar, style, ...rest }: IconProps) {
       style={{ ...style, ...barStyle }}
       {...rest}
     >
-      {g.f && <path d={g.f} fill="currentColor" fillRule="evenodd" stroke="none" />}
-      {g.s && <path d={g.s} />}
+      {g.ink && <path d={g.ink} />}
+      {g.caret && <path d={g.caret} stroke={CARET} />}
+      {g.fill && <path d={g.fill} fill="currentColor" fillRule="evenodd" stroke="none" />}
       {g.bar && bar !== undefined && (
         <rect className={bar && bar !== "auto" ? "kr-icon-bar" : "kr-icon-bar is-auto"} x="2" y="13" width="12" height="2.25" rx="0.6" stroke="none" />
       )}
     </svg>
   );
+}
+
+/** The same icon outside the ribbon (panes, dialogs, backstage, citation UI): laid out inline with
+ *  the text beside it, where the ribbon's `.kr-icon` is a block. */
+export function InlineIcon(props: IconProps) {
+  return <Icon className="kr-inline-icon" {...props} />;
 }
 
 /** Icon for each command id (and `ui.dialog:<name>` for dialogs). */

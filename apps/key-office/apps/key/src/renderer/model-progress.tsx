@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Icon } from "./icons";
 import { subscribeStatus } from "./status-poll";
 import { plainError } from "../shared/plain-error";
+import { ProgressBar } from "./motion";
 
 export interface ModelStatus {
   state: string;
@@ -71,7 +72,7 @@ export function ModelProgressCard({ progress, compact }: { progress?: ModelProgr
   return (
     <section className="kx-model-card" data-compact={compact} data-failed={failed} role="status" aria-label="Search model download">
       <span className="kx-model-icon">
-        <Icon name="sparkle" size={compact ? 14 : 17} />
+        <Icon name="chip" size={compact ? 14 : 17} />
       </span>
       <div className="kx-model-text">
         <strong>{failed ? "Search model download paused" : "Setting up on-device search"}</strong>
@@ -79,9 +80,7 @@ export function ModelProgressCard({ progress, compact }: { progress?: ModelProgr
         {!compact && <small>Searching by words works now. Matches by meaning join in once the model (about 310 MB, downloaded once) is ready.</small>}
       </div>
       {!failed && <b className="kx-model-percent">{started ? `${Math.floor(progress.percent)}%` : ""}</b>}
-      <div className="kx-meter" aria-hidden="true" data-indeterminate={!started}>
-        <span style={{ width: `${started ? progress.percent : 30}%` }} />
-      </div>
+      <ProgressBar slim className="kx-meter" value={started ? progress.percent / 100 : undefined} />
     </section>
   );
 }
@@ -94,13 +93,11 @@ export function ModelProgressPill({ progress }: { progress?: ModelProgress }) {
   return (
     <div className="kx-model-pill" role="status" title={started ? `${megabytes(progress.received)} of ${megabytes(progress.total)} · ${timeLeft(progress.secondsLeft)}` : label}>
       <span>
-        <Icon name="sparkle" size={12} />
+        <Icon name="chip" size={12} />
         {label}
         {started && <em>{timeLeft(progress.secondsLeft, true)}</em>}
       </span>
-      <div className="kx-meter" aria-hidden="true" data-indeterminate={!started}>
-        <span style={{ width: `${started ? progress.percent : 30}%` }} />
-      </div>
+      <ProgressBar slim className="kx-meter" value={started ? progress.percent / 100 : undefined} />
     </div>
   );
 }

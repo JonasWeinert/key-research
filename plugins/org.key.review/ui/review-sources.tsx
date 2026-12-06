@@ -235,7 +235,7 @@ function Imports(props: StageProps & { onSearch: () => void }) {
         </div>
         <div className="kx-rv-add-grid">
           <button type="button" className="kx-rv-add-card" data-drop={dragging || undefined} onClick={() => input.current?.click()}>
-            <Icon name="upload" size={18} />
+            <Icon name="import" size={18} />
             <strong>Import a file</strong>
             <span>RIS, BibTeX, EndNote XML, PubMed .nbib or CSV — or drop it here</span>
           </button>
@@ -256,7 +256,7 @@ function Imports(props: StageProps & { onSearch: () => void }) {
             <span>A collection, a search, or the whole library</span>
           </button>
           <button type="button" className="kx-rv-add-card" onClick={props.onSearch}>
-            <Icon name="database" size={18} />
+            <Icon name="databaseSearch" size={18} />
             <strong>Search databases…</strong>
             <span>Build the search here, from your question; the results come straight in</span>
           </button>
@@ -279,7 +279,7 @@ function Imports(props: StageProps & { onSearch: () => void }) {
               const imported = batches.some((b) => b.batch.dbRunId === r.runId && !b.removed);
               return (
                 <li key={r.runId}>
-                  <Icon name="database" size={14} />
+                  <Icon name="databaseSearch" size={14} />
                   <span>
                     <strong>{r.label || "Database search"}</strong>
                     <small>
@@ -332,7 +332,7 @@ function Imports(props: StageProps & { onSearch: () => void }) {
           )}
         </div>
         {batches.length === 0 ? (
-          <EmptyState compact help="empty.review.sources" icon="upload" action={{ label: "Import a file…", icon: "upload", onClick: () => input.current?.click() }} />
+          <EmptyState compact help="empty.review.sources" icon="import" action={{ label: "Import a file…", icon: "import", onClick: () => input.current?.click() }} />
         ) : (
           <table className="kx-rv-table">
             <thead>

@@ -203,9 +203,9 @@
 .kdx-body .kdx-button { min-width: 0; min-height: 26px; padding: 0 8px; font-size: var(--kx-font-size-small); }
 .kdx-button:hover:not(:disabled) { background: var(--kx-bg-raised); }
 .kdx-button[aria-pressed="true"] { background: var(--kx-accent-soft); color: var(--kx-accent-text, var(--kx-accent)); }
-.kdx-button[data-variant="primary"] { background: var(--kx-accent); color: var(--kx-accent-ink); box-shadow: var(--kx-shadow-sm); }
+.kdx-button[data-variant="primary"] { background: var(--kx-accent); color: var(--kx-accent-ink); --kx-glyph-caret: currentColor; box-shadow: var(--kx-shadow-sm); }
 .kdx-button[data-variant="primary"]:hover:not(:disabled) { background: color-mix(in srgb, var(--kx-accent) 90%, var(--kx-text)); }
-.kdx-button[data-variant="danger"] { color: var(--kx-red); }
+.kdx-button[data-variant="danger"] { color: var(--kx-red); --kx-glyph-caret: currentColor; }
 .kdx-button[data-variant="ghost"] { background: transparent; box-shadow: none; color: var(--kx-accent); }
 .kdx-button:disabled { opacity: 0.5; }
 .kdx-button:focus-visible, .kdx-tabs button:focus-visible, .kdx-segmented button:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--kx-accent-soft); }

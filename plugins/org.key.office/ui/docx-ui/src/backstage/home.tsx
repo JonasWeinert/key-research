@@ -146,7 +146,7 @@ function RecentList({ openPath, limit, filter = "" }: { openPath: (path: string)
                 setList(readRecent());
               }}
             >
-              <Icon name="x" size={12} />
+              <Icon name="close" size={12} />
             </button>
           </div>
         ))}
@@ -181,7 +181,7 @@ export function HomePage({ go, openPath, newDocument, error }: FilePageProps) {
   return (
     <Page title={greeting()}>
       <ErrorLine error={error} />
-      <Heading aside={<Btn variant="ghost" size="small" onClick={() => go("new")}>More templates →</Btn>}>New</Heading>
+      <Heading aside={<Btn variant="ghost" size="small" onClick={() => go("new")}>More templates <Icon name="chevronRight" size={10} /></Btn>}>New</Heading>
       <Templates items={cards} onPick={(id) => void pick(id)} busy={busy} />
       <Heading>Recent</Heading>
       <RecentList openPath={openPath} limit={readPref("recentCount", 25)} />

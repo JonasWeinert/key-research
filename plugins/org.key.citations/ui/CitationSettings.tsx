@@ -256,7 +256,7 @@ export default function CitationSettings({
         </Row>
         <div className="kx-settings-row kx-settings-row-action">
           <button className="kx-settings-link" disabled={!!busy} onClick={() => file.current?.click()}>
-            <Icon name="plus" size={11} />
+            <Icon name="import" size={11} />
             {busy === "file" ? "Installing…" : "Install style file…"}
           </button>
           <input
