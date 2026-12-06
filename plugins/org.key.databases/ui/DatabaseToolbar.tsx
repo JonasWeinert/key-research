@@ -12,7 +12,7 @@ import type { Invoke } from "../../../apps/key-office/apps/key/src/renderer/libr
 import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { DatabaseAddMenu } from "./DatabaseAddMenu";
 
-export function UserDatabaseToolbar<T>({ columns, storedColumns, viewState, filter, operators, invoke, workspaceId, search, onSearch, onViewChange, onFilter, filterRequest, onAddFromLibrary, onAutoAddRules, customLayout = false }: {
+export function UserDatabaseToolbar<T>({ columns, storedColumns, viewState, filter, operators, invoke, workspaceId, search, onSearch, onViewChange, onFilter, filterRequest, onAddFromLibrary, onAutoAddRules, onAddTable, customLayout = false }: {
   columns: DatabaseColumn<T>[];
   storedColumns: StoredColumn[];
   viewState: DatabaseViewState;
@@ -27,6 +27,8 @@ export function UserDatabaseToolbar<T>({ columns, storedColumns, viewState, filt
   filterRequest?: { columnId: string; token: number };
   onAddFromLibrary: () => void;
   onAutoAddRules?: () => void;
+  /** A table not in a container: make one with a new table beside it (B1). */
+  onAddTable?: () => void;
   customLayout?: boolean;
 }) {
   const [filterOpen, setFilterOpen] = useState(false);
@@ -75,7 +77,7 @@ export function UserDatabaseToolbar<T>({ columns, storedColumns, viewState, filt
       <Button type="button" className="kx-control key-db-add-library" aria-label="Add from library" title="Add from library" onClick={onAddFromLibrary}><Icon name="plus" size={14} /><span className="key-db-toolbar-label" data-ovf-label>Add from library</span></Button>
     </OverflowItem>
     <OverflowItem id="options" priority={0} label="Database options">
-      <DatabaseAddMenu label="Database options" onAddFromLibrary={onAddFromLibrary} onAutoAddRules={onAutoAddRules} />
+      <DatabaseAddMenu label="Database options" onAddFromLibrary={onAddFromLibrary} onAutoAddRules={onAutoAddRules} onAddTable={onAddTable} />
     </OverflowItem>
   </OverflowToolbar>
   <DatabaseFilterChips filter={filter} columns={storedColumns} operators={operators} invoke={invoke} workspaceId={workspaceId} onChange={onFilter} />

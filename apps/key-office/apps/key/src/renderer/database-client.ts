@@ -11,7 +11,17 @@ export interface DatabaseColumn { id: string; name: string; type: string; config
 export interface DatabaseRollupField { id: string; name: string; type: string; of: "database" | "source" }
 export interface DatabaseFormulaCheck { ok: boolean; resultType?: "text" | "number" | "date" | "boolean"; error?: { message: string; from: number; to: number }; fields: { id: string; name: string; type: string }[]; blocks?: import("./FormulaBuilder").Block | null }
 export type DatabaseLayout = "table" | "board" | "list" | "gallery" | "calendar" | "timeline";
-export interface DatabaseSchema { columns: DatabaseColumn[]; titleColumn: string; doneColumn?: string | null; views: Record<string, unknown>[] }
+/** Column roles every database understands (F11): `done` is `doneColumn`. */
+export type DatabaseRole = "done" | "due" | "assignee" | "status";
+/** A task from the global index (B2): a row of a database with a done role. */
+export interface DatabaseTask { databaseId: string; databaseTitle: string; databaseRevision: number; doneColumn?: string | null; rowId: string; title: string; done: boolean; due?: string; assignee?: string; assignees?: string[]; status?: string }
+export interface DatabaseTasks { tasks: DatabaseTask[]; databases: import("./actions-library").LibraryRecord[] }
+export interface DatabaseTaskFilter { includeDone?: boolean; assignee?: string; dueBy?: string; databaseId?: string; limit?: number }
+/** A shared type (B3): fields databases adopt by mapping each to a column of its type. */
+export interface DatabaseTypeField { key: string; name: string; type: string; config?: unknown }
+export interface DatabaseSharedType { id: string; name: string; fields: DatabaseTypeField[]; revision: number }
+export interface DatabaseTypeView { view: import("./actions-library").LibraryRecord; type: DatabaseSharedType; window: DatabaseWindow; databases: Record<string, string>; databaseTitles: Record<string, string> }
+export interface DatabaseSchema { columns: DatabaseColumn[]; titleColumn: string; doneColumn?: string | null; roles?: Partial<Record<DatabaseRole, string>>; /** The container this table is in (B1). */ container?: string | null; views: Record<string, unknown>[] }
 export interface DatabaseRow { id: string; rank: string; subject: DatabaseRef | null; cells: Record<string, unknown>; revision: number; createdAt: number; updatedAt: number }
 export interface DatabaseWindowRow extends DatabaseRow { parentId: string | null; depth: number; childCount: number; childDone: number; context: boolean }
 export interface DatabasePageRow extends DatabaseRow { databaseId: string; body: string; parentId?: string | null }
@@ -27,6 +37,7 @@ export type DatabaseOp =
   | { type: "indent" | "outdent"; rowId: string }
   | { type: "deleteRow"; rowId: string } | { type: "moveRow"; rowId: string; rank: string }
   | { type: "setDoneColumn"; columnId: string | null }
+  | { type: "setRole"; role: DatabaseRole; columnId: string | null }
   | { type: "setBody"; rowId: string; body: string }
   | { type: "addColumn"; column: DatabaseColumn; index?: number } | { type: "updateColumn"; column: DatabaseColumn }
   | { type: "deleteColumn"; columnId: string } | { type: "reorderColumns"; columnIds: string[] }
@@ -94,6 +105,19 @@ export function databaseCommands(workspaceId: string, databaseAction: DatabaseAc
     autoAddRules: (databaseId: string) => databaseAction("database.autoAddRules", { workspaceId, databaseId }),
     removeAutoAdd: (databaseId: string, ruleId: string) => databaseAction("database.removeAutoAdd", { workspaceId, databaseId, ruleId }),
     itemView: (item: DatabaseRef) => databaseAction("library.item.view", { workspaceId, item: plainRef(item) }),
+    /** Containers (B1): table databases kept together, in order. */
+    container: (id: string) => databaseAction("database.container.get", { workspaceId, id }),
+    saveContainer: (title: string, databases: string[], id?: string, expectedRevision?: number) =>
+      databaseAction("database.container.save", { workspaceId, title, databases, ...(id ? { id } : {}), ...(expectedRevision !== undefined ? { expectedRevision } : {}) }),
+    addTable: (id: string, title: string) => databaseAction("database.container.addTable", { workspaceId, id, title }),
+    /** Tasks across the workspace's databases (B2). */
+    tasks: (filter: DatabaseTaskFilter = {}) => databaseAction("database.tasks.list", { workspaceId, ...filter }),
+    /** Shared types and views of one across databases (B3). */
+    types: () => databaseAction("database.type.list", { workspaceId }),
+    typeView: (id: string, offset: number, limit: number) => databaseAction("database.typeView.window", { workspaceId, id, offset, limit }),
+    saveTypeView: (title: string, typeId: string, id?: string, expectedRevision?: number) =>
+      databaseAction("database.typeView.save", { workspaceId, title, typeId, ...(id ? { id } : {}), ...(expectedRevision !== undefined ? { expectedRevision } : {}) }),
+    typeViewSetCell: (rowId: string, field: string, value: unknown) => databaseAction("database.typeView.setCell", { workspaceId, rowId, field, value }),
   };
 }
 async function rowViewer(workspaceId: string, databaseId: string): Promise<string | undefined> {
@@ -113,6 +137,8 @@ export interface DatabaseTypes {
   DatabasePageRow: DatabasePageRow; DatabaseRef: DatabaseRef; ResolvedDatabaseRef: ResolvedDatabaseRef; DatabaseFormulaCheck: DatabaseFormulaCheck;
   DatabaseRollupField: DatabaseRollupField; DatabaseOp: DatabaseOp; DatabaseApply: DatabaseApply; DatabaseResidency: DatabaseResidency;
   DatabaseAddChoices: DatabaseAddChoices; DatabaseFilterToken: DatabaseFilterToken; DatabaseAddResult: DatabaseAddResult; DatabaseAutoAddRule: DatabaseAutoAddRule; ItemView: ItemView;
+  DatabaseTaskFilter: DatabaseTaskFilter; DatabaseTasks: DatabaseTasks;
+  DatabaseSharedType: DatabaseSharedType; DatabaseTypeView: DatabaseTypeView;
 }
 
 /** Apply schema operations only; row ordering and membership remain host-owned. */
@@ -123,7 +149,7 @@ export function applySchemaOps(base: DatabaseSchema, ops: DatabaseOp[]): Databas
     else if (op.type === "updateColumn") { columns = columns.map(column => column.id === op.column.id ? op.column : column); if (doneColumn === op.column.id && op.column.type !== "checkbox") doneColumn = null; }
     else if (op.type === "deleteColumn") { columns = columns.filter(column => column.id !== op.columnId); if (doneColumn === op.columnId) doneColumn = null; }
     else if (op.type === "reorderColumns") { const byId = new Map(columns.map(column => [column.id, column])); columns = op.columnIds.flatMap(id => byId.has(id) ? [byId.get(id)!] : []); }
-    else if (op.type === "setDoneColumn") doneColumn = op.columnId;
+    else if (op.type === "setDoneColumn" || (op.type === "setRole" && op.role === "done")) doneColumn = op.columnId;
     else if (op.type === "addView") views = [...views, op.view];
     else if (op.type === "updateView") views = views.map(view => view.id === op.view.id ? op.view : view);
     else if (op.type === "deleteView") views = views.filter(view => view.id !== op.viewId);

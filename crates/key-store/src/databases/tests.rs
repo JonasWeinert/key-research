@@ -33,7 +33,7 @@ mod store_tests {
                 },
             ],
             title_column: "title".into(),
-            done_column: None,
+            done_column: None, roles: Default::default(), container: None, adopts: None,
             views: vec![],
         }
     }
@@ -1236,7 +1236,7 @@ mod view_tests {
                 },
             ],
             title_column: "title".into(),
-            done_column: None,
+            done_column: None, roles: Default::default(), container: None, adopts: None,
             views: vec![],
         }
     }
@@ -1277,6 +1277,154 @@ mod view_tests {
         let saved = store.database("done").unwrap().unwrap();
         store.apply_database_ops("done", saved.revision, &[DatabaseOp::SetDoneColumn { column_id:None }]).unwrap();
         assert_eq!(store.database("done").unwrap().unwrap().schema.done_column, None);
+    }
+
+    #[test]
+    fn roles_follow_their_columns_and_unique_keys_refuse_a_second_value() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let column = |id: &str, kind: &str, config: Json| Column { id: id.into(), name: id.into(), kind: kind.into(), config };
+        let mut schema = schema();
+        schema.columns.push(column("due", "date", json!({})));
+        schema.columns.push(column("key", "text", json!({"unique": true})));
+        // A new client names the done role alone: it is the done column too.
+        schema.roles.done = schema.columns.iter().find(|c| c.kind == "checkbox").map(|c| c.id.clone());
+        let created = store.create_database("tasks", &schema).unwrap();
+        assert_eq!(created.schema.done_column, created.schema.roles.done);
+        assert!(created.schema.done_column.is_some());
+        let revision = created.revision;
+        assert!(store.apply_database_ops("tasks", revision, &[DatabaseOp::SetRole { role: "due".into(), column_id: Some("key".into()) }]).is_err(), "text cannot be due");
+        assert!(store.apply_database_ops("tasks", revision, &[DatabaseOp::SetRole { role: "owner".into(), column_id: None }]).is_err());
+        store.apply_database_ops("tasks", revision, &[DatabaseOp::SetRole { role: "due".into(), column_id: Some("due".into()) }, DatabaseOp::SetRole { role: "done".into(), column_id: None }]).unwrap();
+        let saved = store.database("tasks").unwrap().unwrap();
+        assert_eq!((saved.schema.roles.due.as_deref(), saved.schema.done_column.as_deref()), (Some("due"), None));
+        assert_eq!(serde_json::to_value(&saved.schema).unwrap()["roles"], json!({"due": "due"}));
+        // The due column becomes text: it no longer plays the role.
+        store.apply_database_ops("tasks", saved.revision, &[DatabaseOp::UpdateColumn { column: column("due", "text", json!({})) }]).unwrap();
+        let saved = store.database("tasks").unwrap().unwrap();
+        assert!(saved.schema.roles.is_empty());
+        // Unique key: a second " A-1 " (trimmed, any case) is refused, the batch with it too.
+        let add = |id: &str, key: &str, rank: &str| DatabaseOp::AddRow { row_id: Some(id.into()), rank: rank.into(), subject: None, cells: serde_json::from_value(json!({"key": key})).unwrap(), body: String::new(), parent_id: None };
+        let r = store.apply_database_ops("tasks", saved.revision, &[add("r1", "A-1", "a"), add("r2", "B-2", "b")]).unwrap().revision;
+        let refused = store.apply_database_ops("tasks", r, &[add("r3", "C-3", "c"), add("r4", " a-1 ", "d")]).unwrap_err();
+        assert!(refused.contains("key is a unique key"), "{refused}");
+        assert!(store.database_row("tasks", "r3").unwrap().is_none(), "nothing of the batch stays");
+        let edit = CellEdit { row_id: "r2".into(), column_id: "key".into(), value: json!("a-1") };
+        assert!(store.apply_database_cells("tasks", r, &[edit]).is_err());
+        // Empty values are not keys; a column with duplicates cannot become unique.
+        let r = store.apply_database_ops("tasks", r, &[add("r5", "", "e"), add("r6", "", "f")]).unwrap().revision;
+        let mut text = column("note", "text", json!({}));
+        let r = store.apply_database_ops("tasks", r, &[DatabaseOp::AddColumn { column: text.clone(), index: None }, DatabaseOp::SetCell { row_id: "r1".into(), column_id: "note".into(), value: json!("same") }, DatabaseOp::SetCell { row_id: "r2".into(), column_id: "note".into(), value: json!("same") }]).unwrap().revision;
+        text.config = json!({"unique": true});
+        assert!(store.apply_database_ops("tasks", r, &[DatabaseOp::UpdateColumn { column: text }]).is_err());
+        assert!(store.apply_database_ops("tasks", r, &[DatabaseOp::UpdateColumn { column: column("key", "checkbox", json!({"unique": true})) }]).is_err(), "a checkbox cannot be a key");
+    }
+
+    #[test]
+    fn the_task_index_follows_rows_roles_deletes_and_undo_across_databases() {
+        use super::{TaskFilter, Tasks};
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let column = |id: &str, kind: &str| Column { id: id.into(), name: id.into(), kind: kind.into(), config: json!({}) };
+        let mut schema = schema();
+        schema.columns.push(column("due", "date"));
+        schema.columns.push(column("who", "text"));
+        schema.roles.done = Some("done".into());
+        schema.roles.due = Some("due".into());
+        schema.roles.assignee = Some("who".into());
+        let add = |id: &str, title: &str, due: Option<&str>, who: &str, rank: &str| DatabaseOp::AddRow {
+            row_id: Some(id.into()),
+            rank: rank.into(),
+            subject: None,
+            cells: serde_json::from_value(json!({"title": title, "due": due, "who": who})).unwrap(),
+            body: String::new(),
+            parent_id: None,
+        };
+        // Rows written before the index exists are found when it is first built.
+        let r = store.create_database("a", &schema).unwrap().revision;
+        store.apply_database_ops("a", r, &[add("a1", "Write intro", Some("2026-12-10"), "Ana", "a"), add("a2", "Plot", None, "Ben", "b")]).unwrap();
+        let tasks = Tasks(&store);
+        let titles = |filter: &TaskFilter| tasks.list(filter).unwrap().into_iter().map(|t| t.title).collect::<Vec<_>>();
+        assert_eq!(titles(&TaskFilter::default()), ["Write intro", "Plot"], "dated first, undated last");
+        // A second database's tasks join the same index as they are written.
+        let r = store.create_database("b", &schema).unwrap().revision;
+        let r = store.apply_database_ops("b", r, &[add("b1", "Read proofs", Some("2026-12-08"), "Ana", "a")]).unwrap().revision;
+        assert_eq!(titles(&TaskFilter::default()), ["Read proofs", "Write intro", "Plot"]);
+        assert_eq!(titles(&TaskFilter { assignee: Some("Ana".into()), due_by: Some("2026-12-09".into()), ..Default::default() }), ["Read proofs"]);
+        // Done drops out of the open list; undo puts the task back.
+        store.apply_database_ops("b", r, &[DatabaseOp::SetCell { row_id: "b1".into(), column_id: "done".into(), value: json!(true) }]).unwrap();
+        assert_eq!(titles(&TaskFilter::default()), ["Write intro", "Plot"]);
+        let all = tasks.list(&TaskFilter { include_done: true, ..Default::default() }).unwrap();
+        assert!(all.iter().any(|t| t.row_id == "b1" && t.done && t.database_id == "b" && t.assignee.as_deref() == Some("Ana")));
+        store.undo().unwrap();
+        assert_eq!(titles(&TaskFilter::default()), ["Read proofs", "Write intro", "Plot"]);
+        // Cell edits through the merge path, deleted rows and a database without a done role.
+        let r = store.database("a").unwrap().unwrap().revision;
+        let r = store.apply_database_cells("a", r, &[CellEdit { row_id: "a2".into(), column_id: "who".into(), value: json!("Cy") }]).unwrap().revision;
+        assert_eq!(titles(&TaskFilter { assignee: Some("Cy".into()), ..Default::default() }), ["Plot"]);
+        let r = store.apply_database_ops("a", r, &[DatabaseOp::DeleteRow { row_id: "a1".into() }]).unwrap().revision;
+        assert_eq!(titles(&TaskFilter::default()), ["Read proofs", "Plot"]);
+        store.undo().unwrap();
+        assert_eq!(titles(&TaskFilter::default()), ["Read proofs", "Write intro", "Plot"], "undoing the delete brings its task back");
+        let r = store.database("a").unwrap().unwrap().revision.max(r);
+        store.apply_database_ops("a", r, &[DatabaseOp::SetRole { role: "done".into(), column_id: None }]).unwrap();
+        assert_eq!(titles(&TaskFilter::default()), ["Read proofs"], "rows stop being tasks with the role");
+        store.delete_database("b").unwrap();
+        assert!(titles(&TaskFilter { include_done: true, ..Default::default() }).is_empty());
+    }
+
+    #[test]
+    fn databases_adopt_a_shared_type_and_one_view_shows_and_edits_all_their_rows() {
+        use super::{SharedType, TypeField, Types, ViewFilter, ViewSort, ViewSpec};
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let types = Types(&store);
+        let field = |key: &str, kind: &str| TypeField { key: key.into(), name: key.into(), kind: kind.into(), config: json!({}) };
+        assert!(types.save(&SharedType { id: String::new(), name: "Paper".into(), fields: vec![field("title", "text")], revision: 0 }, None).is_err(), "title is every type's own");
+        let paper = types.save(&SharedType { id: String::new(), name: "Paper".into(), fields: vec![field("venue", "text"), field("year", "number")], revision: 0 }, None).unwrap();
+        let column = |id: &str, kind: &str| Column { id: id.into(), name: id.into(), kind: kind.into(), config: json!({}) };
+        let add = |id: &str, title: &str, cells: Json, rank: &str| {
+            let mut all: Map<String, Json> = serde_json::from_value(cells).unwrap();
+            all.insert("title".into(), json!(title));
+            DatabaseOp::AddRow { row_id: Some(id.into()), rank: rank.into(), subject: None, cells: all, body: String::new(), parent_id: None }
+        };
+        let adopt = |fields: Json| DatabaseOp::AdoptType { type_id: Some(paper.id.clone()), fields: serde_json::from_value(fields).unwrap() };
+        // Two databases name the fields differently; a third does not adopt the type.
+        let mut a = schema();
+        a.columns.extend([column("where", "text"), column("when", "number")]);
+        let r = store.create_database("a", &a).unwrap().revision;
+        assert!(store.apply_database_ops("a", r, &[adopt(json!({"year": "where"}))]).is_err(), "a text column cannot hold a number field");
+        store.apply_database_ops("a", r, &[adopt(json!({"venue": "where", "year": "when"})), add("a1", "Heron flight", json!({"where": "Ibis", "when": 2021}), "a"), add("a2", "Egret nests", json!({"where": "Auk", "when": 2019}), "b")]).unwrap();
+        let mut b = schema();
+        b.columns.push(column("journal", "text"));
+        let r = store.create_database("b", &b).unwrap().revision;
+        store.apply_database_ops("b", r, &[adopt(json!({"venue": "journal"})), add("b1", "Crane calls", json!({"journal": "Ibis"}), "a")]).unwrap();
+        let r = store.create_database("c", &schema()).unwrap().revision;
+        store.apply_database_ops("c", r, &[add("c1", "Not a paper", json!({}), "a")]).unwrap();
+        assert_eq!(types.adopters(&paper.id).unwrap(), ["a", "b"]);
+        // The view code runs unchanged over the type's schema: filter and sort by fields.
+        let (mut snapshot, owners) = types.snapshot(&paper.id).unwrap();
+        let spec = ViewSpec { filter: Some(ViewFilter::Condition { column: "venue".into(), op: "is".into(), value: json!("Ibis") }), sorts: vec![ViewSort { column: "title".into(), descending: false }], ..Default::default() };
+        let window = snapshot.window(&spec, 0, 50).unwrap();
+        let shown: Vec<(String, Json, String)> = window.rows.iter().map(|r| (r.id.clone(), r.cells.get("title").cloned().unwrap_or(Json::Null), owners[&r.id].clone())).collect();
+        assert_eq!(shown, [("b1".to_string(), json!("Crane calls"), "b".to_string()), ("a1".to_string(), json!("Heron flight"), "a".to_string())]);
+        assert_eq!(snapshot.window(&ViewSpec::default(), 0, 50).unwrap().total, 3, "every adopting database's rows, no others");
+        // An edit goes back to the row's own database and column.
+        let (database, revision, op) = types.cell_op("b1", "venue", json!("Auk")).unwrap();
+        assert_eq!(database, "b");
+        store.apply_database_ops(&database, revision, &[op]).unwrap();
+        assert_eq!(store.database_row("b", "b1").unwrap().unwrap().cells["journal"], json!("Auk"));
+        assert!(types.cell_op("b1", "year", json!(2020)).is_err(), "b has no column for the year");
+        // A field that goes is no longer mapped; a type in use cannot be deleted.
+        let kept = types.save(&SharedType { fields: vec![field("venue", "text")], ..paper.clone() }, Some(paper.revision)).unwrap();
+        assert_eq!(store.database("a").unwrap().unwrap().schema.adopts.unwrap().fields, std::collections::BTreeMap::from([("venue".to_string(), "where".to_string())]));
+        assert!(types.delete(&kept.id).is_err());
+        for id in ["a", "b"] {
+            let r = store.database(id).unwrap().unwrap().revision;
+            store.apply_database_ops(id, r, &[DatabaseOp::AdoptType { type_id: None, fields: Default::default() }]).unwrap();
+        }
+        assert!(types.delete(&kept.id).unwrap());
+        assert!(types.list().unwrap().is_empty());
     }
 
     #[test]
@@ -2398,7 +2546,7 @@ fn empty_sorts_last_and_cache_is_bounded() {
             },
         ],
         title_column: "t".into(),
-        done_column: None,
+        done_column: None, roles: Default::default(), container: None, adopts: None,
         views: vec![],
     };
     store.create_database("db", &schema).unwrap();
@@ -2474,7 +2622,7 @@ fn relations_bound_lookups_backlinks_and_undo() {
             },
         ],
         title_column: "t".into(),
-        done_column: None,
+        done_column: None, roles: Default::default(), container: None, adopts: None,
         views: vec![],
     };
     store.create_database("db", &schema).unwrap();
@@ -2626,7 +2774,7 @@ fn missing_relation_and_note_deletion_are_resolved() {
             },
         ],
         title_column: "t".into(),
-        done_column: None,
+        done_column: None, roles: Default::default(), container: None, adopts: None,
         views: vec![],
     };
     store.create_database("db", &schema).unwrap();
@@ -2711,7 +2859,7 @@ fn option_order_drives_grouping_and_descending_sort() {
             },
         ],
         title_column: "t".into(),
-        done_column: None,
+        done_column: None, roles: Default::default(), container: None, adopts: None,
         views: vec![],
     };
     store.create_database("db", &schema).unwrap();
@@ -2788,7 +2936,7 @@ fn deleting_a_database_drops_owned_links_and_breaks_incoming_row_links() {
             },
         ],
         title_column: "t".into(),
-        done_column: None,
+        done_column: None, roles: Default::default(), container: None, adopts: None,
         views: vec![],
     };
     store.create_database("db", &schema).unwrap();
@@ -2856,7 +3004,7 @@ fn bound_topic_lookup_reads_subject_fields() {
             },
         ],
         title_column: "t".into(),
-        done_column: None,
+        done_column: None, roles: Default::default(), container: None, adopts: None,
         views: vec![],
     };
     store.create_database("db", &schema).unwrap();

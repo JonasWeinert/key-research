@@ -92,6 +92,9 @@
       ],
       "titleColumn": "title",
       "doneColumn": "done",
+      "roles": {
+        "done": "done"
+      },
       "views": [
         {
           "id": "all",

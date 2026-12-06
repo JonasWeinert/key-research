@@ -247,7 +247,7 @@ impl Library {
         let query = query
             .filter(|q| !q.trim().is_empty())
             .map(|q| format!("\"{}\"", q.replace('"', "\"\"")));
-        self.connection()?.prepare("SELECT r.id,r.kind,r.document_hash,r.title,r.properties,r.body,r.revision,r.updated_at FROM workspace_records r WHERE (?1 IS NULL OR EXISTS(SELECT 1 FROM workspace_project_records p WHERE p.record_id=r.id AND p.project_id=?1)) AND (?2 IS NULL OR r.id IN (SELECT id FROM workspace_record_fts WHERE workspace_record_fts MATCH ?2)) AND (r.document_hash IS NULL OR EXISTS(SELECT 1 FROM documents d WHERE d.hash=r.document_hash AND d.deleted_at IS NULL)) ORDER BY r.updated_at DESC,r.id LIMIT ?3 OFFSET ?4").map_err(err)?.query_map(params![project_id,query,limit.clamp(1,500) as i64,offset.min(i64::MAX as usize) as i64],record).map_err(err)?.collect::<std::result::Result<_,_>>().map_err(err)
+        self.connection()?.prepare("SELECT r.id,r.kind,r.document_hash,r.title,r.properties,r.body,r.revision,r.updated_at FROM workspace_records r WHERE r.kind<>'container' AND (?1 IS NULL OR EXISTS(SELECT 1 FROM workspace_project_records p WHERE p.record_id=r.id AND p.project_id=?1)) AND (?2 IS NULL OR r.id IN (SELECT id FROM workspace_record_fts WHERE workspace_record_fts MATCH ?2)) AND (r.document_hash IS NULL OR EXISTS(SELECT 1 FROM documents d WHERE d.hash=r.document_hash AND d.deleted_at IS NULL)) ORDER BY r.updated_at DESC,r.id LIMIT ?3 OFFSET ?4").map_err(err)?.query_map(params![project_id,query,limit.clamp(1,500) as i64,offset.min(i64::MAX as usize) as i64],record).map_err(err)?.collect::<std::result::Result<_,_>>().map_err(err)
     }
     /// Search workspace record titles alone, for rows bound to those records.
     pub fn record_titles(&self, text: &str, limit: usize, offset: usize) -> Result<Vec<(String, String)>> {
@@ -274,7 +274,8 @@ impl Library {
         body: &str,
         expected_revision: Option<i64>,
     ) -> Result<WorkspaceRecord> {
-        if !matches!(kind, "note" | "document" | "page" | "database" | "file") {
+        // `container`: several table databases kept together (org.key.databases, F11).
+        if !matches!(kind, "note" | "document" | "page" | "database" | "file" | "container" | "view") {
             return Err("Use document metadata commands to edit sources".into());
         }
         let title = label(title)?;
@@ -614,6 +615,54 @@ mod tests {
                 .unwrap()
                 .is_empty()
         );
+    }
+    #[test]
+    fn a_v14_library_rebuilds_its_records_to_take_containers_keeping_rows_links_and_search() {
+        let t = tempfile::tempdir().unwrap();
+        let root = t.path().join(".key");
+        let (record, project) = {
+            let l = Library::open(&root).unwrap();
+            l.initialize_workspace("Test", t.path()).unwrap();
+            let record = l.save_record(None, "note", "Kept", &serde_json::json!({"path": "/x"}), "synapse", None).unwrap();
+            let project = l.create_project("P").unwrap();
+            l.set_project_membership(&project.id, &record.id, true).unwrap();
+            // As a library before containers: the old CHECK and version 14.
+            let c = l.connection().unwrap();
+            c.execute_batch(&include_str!("migrations/015_record_containers.sql").replace(",'container'", "").replace("user_version=15", "user_version=14")).unwrap();
+            assert!(l.save_record(None, "container", "Refused", &serde_json::json!({}), "", None).is_err());
+            (record, project)
+        };
+        let l = Library::open(&root).unwrap();
+        let version: i64 = l.connection().unwrap().pragma_query_value(None, "user_version", |r| r.get(0)).unwrap();
+        assert_eq!(version, 16);
+        let kept = l.workspace_record(&record.id).unwrap().unwrap();
+        assert_eq!((kept.title.as_str(), kept.revision), ("Kept", record.revision));
+        assert_eq!(l.records(Some(&project.id), Some("synapse"), 10, 0).unwrap().len(), 1, "project link and search kept");
+        let container = l.save_record(None, "container", "CRM", &serde_json::json!({"databases": []}), "", None).unwrap();
+        assert_eq!(container.kind, "container");
+        assert!(l.records(None, None, 100, 0).unwrap().iter().all(|r| r.kind != "container"));
+        assert!(root.join("library-before-v14-migration.sqlite3").exists());
+    }
+    #[test]
+    fn a_v15_library_takes_views_of_a_type_keeping_its_records() {
+        let t = tempfile::tempdir().unwrap();
+        let root = t.path().join(".key");
+        let record = {
+            let l = Library::open(&root).unwrap();
+            l.initialize_workspace("Test", t.path()).unwrap();
+            let record = l.save_record(None, "container", "CRM", &serde_json::json!({"databases": []}), "", None).unwrap();
+            // As a library before views: the old CHECK and version 15.
+            let c = l.connection().unwrap();
+            c.execute_batch(&include_str!("migrations/016_record_views.sql").replace(",'view'", "").replace("user_version=16", "user_version=15")).unwrap();
+            assert!(l.save_record(None, "view", "Refused", &serde_json::json!({}), "", None).is_err());
+            record
+        };
+        let l = Library::open(&root).unwrap();
+        assert_eq!(l.workspace_record(&record.id).unwrap().unwrap().kind, "container");
+        let view = l.save_record(None, "view", "All papers", &serde_json::json!({"type": "t1"}), "", None).unwrap();
+        assert_eq!(view.kind, "view");
+        assert!(l.records(None, None, 100, 0).unwrap().iter().any(|r| r.id == view.id), "a view is listed like a page");
+        assert!(root.join("library-before-v15-migration.sqlite3").exists());
     }
     #[test]
     fn records_by_id_returns_only_existing_requested_records() {

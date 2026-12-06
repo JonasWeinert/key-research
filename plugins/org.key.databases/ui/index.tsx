@@ -14,20 +14,45 @@ import { contributeMenu, type PaletteContext } from "../../../apps/key-office/ap
 import { RecordPage, RecordsPage } from "./RecordPage";
 import { createTableDatabase } from "./database-record-model";
 import { shellUi } from "../../../apps/key-office/apps/key/src/renderer/actions-shell";
-import type { ContentSpec } from "../../../apps/key-office/apps/key/src/renderer/WorkspaceContent";
+import type { ContentSpec, RecordItem } from "../../../apps/key-office/apps/key/src/renderer/WorkspaceContent";
 import { provideSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
 import { lazyComponent } from "../../../apps/key-office/apps/key/src/renderer/lazy";
 import type { DatabasePages } from "./api";
+import { databaseCommands } from "../../../apps/key-office/apps/key/src/renderer/database-client";
+import { toast } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
 import "./help";
 
 const OWNER = "org.key.databases";
 const isSourceRecord = (spec: ContentSpec) => !!spec.record?.properties.sourceType && !(spec.record.kind === "database" && spec.record.properties.table === true);
 
-contributeView<ContentSpec>(OWNER, { id: "record", title: "Page", icon: "doc", opens: ["record"], ui: { kind: "native", component: "record" } }, (cx) => cx.spec.record && <RecordPage cx={cx} />, {
+// A view of a shared type (B3) is a record too: its rows come from every adopting database.
+const TypeViewPage = lazyComponent(() => import("./TypeViewPage").then((m) => m.TypeViewPage));
+contributeView<ContentSpec>(OWNER, { id: "record", title: "Page", icon: "doc", opens: ["record"], ui: { kind: "native", component: "record" } }, (cx) => cx.spec.record && (cx.spec.record.kind === "view" ? <TypeViewPage workspaceId={cx.workspaceId} record={cx.spec.record} /> : <RecordPage cx={cx} />), {
   accepts: (spec) => !isSourceRecord(spec),
 });
 contributeView<ContentSpec>(OWNER, { id: "records", title: "All items", icon: "database", opens: [], ui: { kind: "native", component: "records" } }, (cx) => <RecordsPage cx={cx} />);
 
+// The built-in Tasks view (B2): every task-role database's rows, from the task index.
+const TasksPage = lazyComponent(() => import("./TasksPage").then((m) => m.TasksPage));
+contributeView<ContentSpec>(OWNER, { id: "tasks", title: "Tasks", icon: "todo", opens: [], ui: { kind: "native", component: "tasks" } }, (cx) => <TasksPage workspaceId={cx.workspaceId} />);
+contributeMenu<PaletteContext>(OWNER, { action: "database.tasks.list", menu: "palette", title: "Tasks", icon: "todo" }, {
+  keywords: "todo to-do due assigned checklist",
+  run: async ({ workspaceId }) => {
+    if (workspaceId) await shellUi.openContent({ section: "view", view: "tasks", workspaceId });
+  },
+});
+
+contributeMenu<PaletteContext>(OWNER, { action: "database.typeView.save", menu: "palette", title: "New view of a type", icon: "database" }, {
+  keywords: "shared type across databases combined view",
+  run: async ({ workspaceId }) => {
+    if (!workspaceId) return;
+    const types = await databaseCommands(workspaceId).types() as { id: string; name: string }[];
+    if (!types.length) { toast("No shared types yet."); return; }
+    const record = await databaseCommands(workspaceId).saveTypeView(`All ${types[0].name}`, types[0].id) as RecordItem;
+    window.dispatchEvent(new Event("key:records-changed"));
+    await shellUi.openContent({ section: "record", workspaceId, record: { ...record, workspaceId } });
+  },
+});
 contributeMenu<PaletteContext>(OWNER, { action: "database.new", menu: "palette", title: "New database", icon: "database" }, {
   keywords: "table grid spreadsheet",
   run: async ({ workspaceId, projectId }) => {

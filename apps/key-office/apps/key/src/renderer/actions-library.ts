@@ -98,6 +98,9 @@ export interface HistoryStats {
   bytes: number;
   oldest: number | null;
 }
+/** A workspace record as the library answers it (a database, a container). */
+export interface LibraryRecord { id: string; kind: string; title: string; body: string; properties: Record<string, unknown>; revision: number; documentHash?: string | null }
+
 export interface LibraryActionContract {
   "fill.property.apply": [{ hash: string; name: string; value: string | number | boolean; expectedValue: unknown; provenance: unknown }, null];
   "fill.property.copyKnown": [{ hashes: string[]; name: string; input: string }, { filled: number; skipped: number; method: string }];
@@ -168,6 +171,19 @@ export interface LibraryActionContract {
   "database.addMatching": [DatabaseId & { kind: string; filters?: DB["DatabaseFilterToken"][] | null; keepAdding?: string | null }, DB["DatabaseAddResult"]];
   "database.autoAddRules": [DatabaseId, DB["DatabaseAutoAddRule"][]];
   "database.removeAutoAdd": [DatabaseId & { ruleId: string }, boolean];
+  // Containers (B1): table databases kept together; records as the library keeps them.
+  "database.container.get": [{ id: string }, { container: LibraryRecord; databases: LibraryRecord[] }];
+  "database.container.save": [{ id?: string; title: string; databases: string[]; expectedRevision?: number }, LibraryRecord];
+  "database.container.addTable": [{ id: string; title: string }, { container: LibraryRecord; database: LibraryRecord }];
+  // The global task index (B2).
+  "database.tasks.list": [DB["DatabaseTaskFilter"], DB["DatabaseTasks"]];
+  // Shared types and their views (B3).
+  "database.type.list": [Record<string, never>, DB["DatabaseSharedType"][]];
+  "database.type.save": [{ type: Omit<DB["DatabaseSharedType"], "id" | "revision"> & { id?: string }; expectedRevision?: number }, DB["DatabaseSharedType"]];
+  "database.type.delete": [{ id: string }, boolean];
+  "database.typeView.save": [{ id?: string; title: string; typeId: string; expectedRevision?: number }, LibraryRecord];
+  "database.typeView.window": [{ id: string; offset: number; limit: number }, DB["DatabaseTypeView"]];
+  "database.typeView.setCell": [{ rowId: string; field: string; value: unknown }, DB["DatabaseApply"]];
   "library.item.view": [{ item: DB["DatabaseRef"] }, DB["ItemView"]];
   "link.highlightUses": [{ sourceId: string; highlightId: string }, LibraryHighlightUse[]];
   "fill.recipe.list": [Empty, Recipe[]];

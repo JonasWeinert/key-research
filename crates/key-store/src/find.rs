@@ -610,7 +610,7 @@ mod tests {
         use crate::databases::{Column, Schema};
         let dir = tempfile::tempdir().unwrap();
         let store = Store::open(dir.path()).unwrap();
-        let schema = Schema { title_column:"title".into(), done_column:None, views:vec![],
+        let schema = Schema { title_column:"title".into(), done_column: None, roles: Default::default(), container: None, adopts: None, views:vec![],
             columns:vec![Column { id:"title".into(), name:"Title".into(), kind:"title".into(), config:json!({}) }] };
         store.create_database("one", &schema).unwrap();
         store.create_database("two", &schema).unwrap();
@@ -675,7 +675,7 @@ mod tests {
         use crate::databases::{Column, Schema};
         let dir = tempfile::tempdir().unwrap();
         let store = Store::open(dir.path()).unwrap();
-        let schema = Schema { title_column:"title".into(), done_column:None, views:vec![],
+        let schema = Schema { title_column:"title".into(), done_column: None, roles: Default::default(), container: None, adopts: None, views:vec![],
             columns:vec![Column { id:"title".into(), name:"Title".into(), kind:"title".into(), config:json!({}) }] };
         store.create_database("db", &schema).unwrap();
         let note = store.save_note(None, None, "", "# Ancient finch", None).unwrap();
@@ -711,7 +711,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let store = Store::open(dir.path()).unwrap();
         let mut schema = Schema {
-            title_column: "title".into(), done_column: None, views: vec![],
+            title_column: "title".into(), done_column: None, roles: Default::default(), container: None, adopts: None, views: vec![],
             columns: vec![
                 Column { id: "title".into(), name: "Title".into(), kind: "title".into(), config: json!({}) },
                 Column { id: "text".into(), name: "Text".into(), kind: "text".into(), config: json!({}) },
@@ -800,7 +800,7 @@ mod tests {
         assert_eq!(found.titles.iter().find(|f| f.id == by_site).unwrap().site_icon.as_ref().unwrap()["tone"], "dark");
         // A database row bound to a source shows the source's icon.
         use crate::databases::{Column, Schema};
-        let schema = Schema { title_column: "title".into(), done_column: None, views: vec![], columns: vec![Column { id: "title".into(), name: "Title".into(), kind: "title".into(), config: json!({}) }] };
+        let schema = Schema { title_column: "title".into(), done_column: None, roles: Default::default(), container: None, adopts: None, views: vec![], columns: vec![Column { id: "title".into(), name: "Title".into(), kind: "title".into(), config: json!({}) }] };
         store.create_database("db", &schema).unwrap();
         store.save_database_row("db", Some("bound"), "A", Some(&crate::ItemRef::new("source", &own, None)), json!({"title": "x"}).as_object().unwrap(), "").unwrap();
         let rows = store.find_database_rows_by_subject_title("favicon owned", 10).unwrap();

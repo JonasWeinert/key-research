@@ -51,6 +51,16 @@ key_plugin::register! {
         "database.removeAutoAdd" => "store_database_remove_auto_add",
         "database.sweep" => "store_database_sweep",
         "database.autoAdd.run" => "store_database_auto_add",
+        "database.container.save" => "store_database_container_save",
+        "database.container.get" => "store_database_container_get",
+        "database.container.addTable" => "store_database_container_add_table",
+        "database.tasks.list" => "store_database_tasks",
+        "database.type.list" => "store_database_types",
+        "database.type.save" => "store_database_type_save",
+        "database.type.delete" => "store_database_type_delete",
+        "database.typeView.save" => "store_database_type_view_save",
+        "database.typeView.window" => "store_database_type_view",
+        "database.typeView.setCell" => "store_database_type_view_set_cell",
     },
 }
 
@@ -187,6 +197,34 @@ impl Databases {
                     (Some(id), Some(rule)) => out(databases.run_auto_add_rule(store, library, &id, &rule)?),
                     _ => out(databases.run_auto_add(store, library)?),
                 }
+            }
+            "store_database_container_save" => {
+                let id: Option<String> = arg(args, "id")?;
+                let title: String = arg(args, "title")?;
+                let members: Vec<String> = arg(args, "databases")?;
+                out(databases.save_container(store, library, id.as_deref(), &title, &members, arg(args, "expectedRevision")?)?)
+            }
+            "store_database_container_add_table" => out(databases.add_table(store, library, &arg::<String>(args, "id")?, &arg::<String>(args, "title")?)?),
+            "store_database_container_get" => out(databases.container(library, &arg::<String>(args, "id")?)?),
+            "store_database_types" => out(key_store::databases::Types(store).list()?),
+            "store_database_type_save" => {
+                let shared: key_store::databases::SharedType = arg(args, "type")?;
+                out(databases.save_type(store, &shared, arg(args, "expectedRevision")?)?)
+            }
+            "store_database_type_delete" => out(key_store::databases::Types(store).delete(&arg::<String>(args, "id")?)?),
+            "store_database_type_view_save" => {
+                let id: Option<String> = arg(args, "id")?;
+                let spec: Option<key_store::databases::ViewSpec> = arg(args, "view")?;
+                out(databases.save_type_view(store, library, id.as_deref(), &arg::<String>(args, "title")?, &arg::<String>(args, "typeId")?, &spec.unwrap_or_default(), arg(args, "expectedRevision")?)?)
+            }
+            "store_database_type_view" => {
+                let view: Option<key_store::databases::ViewSpec> = arg(args, "view")?;
+                out(databases.type_view(store, library, &arg::<String>(args, "id")?, view.as_ref(), arg(args, "offset")?, arg(args, "limit")?)?)
+            }
+            "store_database_type_view_set_cell" => out(databases.type_view_set_cell(store, library, &arg::<String>(args, "rowId")?, &arg::<String>(args, "field")?, arg(args, "value")?)?),
+            "store_database_tasks" => {
+                let filter: key_store::databases::TaskFilter = serde_json::from_value(args.clone()).map_err(|error| error.to_string())?;
+                out(databases.tasks(store, library, &filter)?)
             }
             "store_database_sweep" => {
                 databases.sweep(store, library)?;

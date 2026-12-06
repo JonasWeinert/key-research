@@ -153,10 +153,12 @@ fn database_specs_are_explicit_closed_and_routed_to_their_handlers() {
     let specs = specs();
     let database: Vec<_> = specs.iter().filter(|a| route(a["name"].as_str().unwrap()).starts_with("store_database_")).collect();
     // The 20 that were key-actions' (the residency stayed the kernel's), the daily sweep and
-    // the auto-add job's run, and "add all that match" into one relation cell (database.cell.linkMatching).
-    assert_eq!(database.len(), 20 + 3);
+    // the auto-add job's run, "add all that match" into one relation cell (database.cell.linkMatching),
+    // a container's save and get (F11) and new table (B1), the task list (B2), and shared
+    // types and their views (B3).
+    assert_eq!(database.len(), 20 + 13);
     let writes: Vec<&str> = database.iter().filter(|a| a["mutates"] == true).map(|a| a["name"].as_str().unwrap()).collect();
-    assert_eq!(writes, ["database.create", "database.delete", "database.cell.linkMatching", "database.apply", "database.addMatching", "database.removeAutoAdd", "database.sweep", "database.autoAdd.run"]);
+    assert_eq!(writes, ["database.create", "database.delete", "database.cell.linkMatching", "database.apply", "database.addMatching", "database.removeAutoAdd", "database.sweep", "database.autoAdd.run", "database.container.save", "database.container.addTable", "database.type.save", "database.type.delete", "database.typeView.save", "database.typeView.setCell"]);
     let destructive: Vec<&str> = specs.iter().filter(|a| a["destructive"] == true).map(|a| a["name"].as_str().unwrap()).collect();
     assert_eq!(destructive, ["database.delete"]);
     for spec in database {
@@ -169,7 +171,7 @@ fn database_specs_are_explicit_closed_and_routed_to_their_handlers() {
     }
     let apply = specs.iter().find(|a| a["name"] == "database.apply").unwrap();
     let variants = apply["params"]["properties"]["ops"]["items"]["oneOf"].as_array().unwrap();
-    assert_eq!(variants.len(), 18);
+    assert_eq!(variants.len(), 20);
     for variant in variants {
         assert_eq!(variant["additionalProperties"], false);
         assert!(variant["required"].as_array().unwrap().contains(&json!("type")));
@@ -199,4 +201,13 @@ fn database_ux_actions_route_links_item_views_and_bulk_adds() {
     for name in ["library.item.view", "database.addChoices", "database.addMatching", "database.autoAddRules", "database.removeAutoAdd"] {
         assert!(specs.iter().any(|a| a["name"] == name), "{name}");
     }
+}
+
+/// B2: the manifest's `data` section is the task index's declaration, so the declaration main
+/// makes from the manifest and the one the store makes on first use agree.
+#[test]
+fn the_manifest_declares_the_task_index_the_store_keeps() {
+    let manifest: Value = serde_json::from_str(include_str!("../../../manifest.json")).unwrap();
+    let declared: key_store::plugin_data::Declaration = serde_json::from_value(manifest["data"].clone()).unwrap();
+    assert_eq!(declared, key_store::databases::task_declaration());
 }

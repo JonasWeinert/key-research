@@ -158,6 +158,32 @@
   min-width: 0;
   padding: 0 0 12px;
 }
+.key-db-tables {
+  display: flex;
+  flex: none;
+  align-items: center;
+  min-width: 0;
+  padding: 0 0 8px;
+  border-bottom: 1px solid var(--kx-line);
+  margin-bottom: 8px;
+}
+.key-db-tables > .kui-otabs {
+  flex: 1 1 auto;
+}
+.key-db-tables button {
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--kx-radius-sm);
+  color: var(--kx-text-2);
+  background: transparent;
+  font: var(--kx-font-size-small) var(--kx-font);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.key-db-tables button[aria-selected="true"] {
+  color: var(--kx-text);
+  background: var(--kx-fill);
+}
 .key-db-view-tabs > .kui-otabs {
   flex: 1 1 auto;
 }

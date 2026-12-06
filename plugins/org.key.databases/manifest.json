@@ -15,6 +15,68 @@
     "kind": "rust",
     "crate": "key-databases"
   },
+  "data": {
+    "version": 1,
+    "collections": [
+      {
+        "name": "tasks",
+        "scope": "item",
+        "schema": {
+          "type": "object",
+          "required": [
+            "database",
+            "done"
+          ]
+        },
+        "indexes": [
+          {
+            "name": "done",
+            "paths": [
+              "$.done",
+              "$.due"
+            ]
+          },
+          {
+            "name": "due",
+            "paths": [
+              "$.due"
+            ]
+          },
+          {
+            "name": "assignee",
+            "paths": [
+              "$.assignee",
+              "$.done"
+            ]
+          },
+          {
+            "name": "database",
+            "paths": [
+              "$.database"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "taskIndex",
+        "scope": "plugin",
+        "schema": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "types",
+        "scope": "plugin",
+        "schema": {
+          "type": "object",
+          "required": [
+            "name",
+            "fields"
+          ]
+        }
+      }
+    ]
+  },
   "contributes": {
     "actions": [
       {
@@ -1282,6 +1344,62 @@
                   {
                     "additionalProperties": false,
                     "properties": {
+                      "columnId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "role": {
+                        "enum": [
+                          "done",
+                          "due",
+                          "assignee",
+                          "status"
+                        ],
+                        "type": "string"
+                      },
+                      "type": {
+                        "const": "setRole",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "role",
+                      "type"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "fields": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "string"
+                        },
+                        "description": "Per field key of the type, the column that holds it (of the field's type)"
+                      },
+                      "typeId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "The shared type to adopt; null stops adopting one"
+                      },
+                      "type": {
+                        "const": "adoptType",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
                       "body": {
                         "type": "string"
                       },
@@ -2008,6 +2126,602 @@
             "type": "string"
           }
         }
+      },
+      {
+        "name": "database.container.save",
+        "title": "Save a database container",
+        "description": "Create or update a container: one record that keeps several table databases together (their order is the table switcher's). Each member must be a table database. Give the record's revision to update one.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "databases": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 200,
+              "type": "array"
+            },
+            "expectedRevision": {
+              "type": "integer"
+            },
+            "id": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "title",
+            "databases"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object",
+          "description": "The container's workspace record: id, kind \"container\", title, properties.databases, revision"
+        }
+      },
+      {
+        "name": "database.container.get",
+        "title": "Get a database container",
+        "description": "A container's record and its member databases' records, in order (members since deleted are left out).",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "container": {
+              "type": "object",
+              "description": "The container's workspace record: id, kind \"container\", title, properties.databases, revision"
+            },
+            "databases": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      },
+      {
+        "name": "database.container.addTable",
+        "title": "New table in a container",
+        "description": "Create a table database at the end of a container: its record, its schema (pointing at the container) and the container's list.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id",
+            "title"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "container": {
+              "type": "object"
+            },
+            "database": {
+              "type": "object"
+            }
+          }
+        }
+      },
+      {
+        "name": "database.tasks.list",
+        "title": "List tasks",
+        "description": "Tasks across every database that has a done role: open ones by due date (undated last), then done ones when asked. Filter by assignee, a due date to be due by, or one database.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "assignee": {
+              "type": "string"
+            },
+            "databaseId": {
+              "type": "string"
+            },
+            "dueBy": {
+              "type": "string",
+              "description": "YYYY-MM-DD: tasks due on or before it"
+            },
+            "includeDone": {
+              "type": "boolean"
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 5000
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "tasks": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "description": "databaseId, databaseTitle, databaseRevision, doneColumn, rowId, title, done, due, assignee, assignees, status"
+              }
+            },
+            "databases": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              },
+              "description": "The listed tasks' databases' workspace records"
+            }
+          }
+        }
+      },
+      {
+        "name": "database.type.list",
+        "title": "List shared types",
+        "description": "The shared types databases can adopt (each a set of fields), by name.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "description": "A shared type: id, name, fields (key, name, type, config), revision"
+          }
+        }
+      },
+      {
+        "name": "database.type.save",
+        "title": "Save a shared type",
+        "description": "Create a type (no id) or update one (give expectedRevision). Every type has the title; field keys are unique. Databases that adopt it stop mapping fields that went or changed type.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Absent for a new type"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "fields": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "key": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "type": {
+                        "type": "string",
+                        "description": "A column type (text, number, date, checkbox, select, …)"
+                      },
+                      "config": {}
+                    },
+                    "required": [
+                      "key",
+                      "name",
+                      "type"
+                    ]
+                  },
+                  "maxItems": 100
+                },
+                "revision": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "name",
+                "fields"
+              ]
+            },
+            "expectedRevision": {
+              "type": "integer"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "type"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object",
+          "description": "A shared type: id, name, fields (key, name, type, config), revision"
+        }
+      },
+      {
+        "name": "database.type.delete",
+        "title": "Delete a shared type",
+        "description": "Delete a type no database adopts.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "boolean"
+        }
+      },
+      {
+        "name": "database.typeView.save",
+        "title": "Save a view of a type",
+        "description": "Create or update a workspace record of kind view that shows the rows of every database adopting a type, with a stored view (filter, sorts, hidden fields).",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "typeId": {
+              "type": "string"
+            },
+            "view": {
+              "additionalProperties": false,
+              "properties": {
+                "collapsedRows": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": [
+                    "array",
+                    "null"
+                  ]
+                },
+                "filter": {
+                  "description": "A stored all/any/not/condition filter tree",
+                  "type": [
+                    "object",
+                    "null"
+                  ]
+                },
+                "group": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "hiddenColumns": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": [
+                    "array",
+                    "null"
+                  ]
+                },
+                "nested": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "search": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "sorts": {
+                  "items": {
+                    "type": "object"
+                  },
+                  "type": [
+                    "array",
+                    "null"
+                  ]
+                },
+                "utcOffsetMinutes": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                }
+              },
+              "required": [],
+              "type": "object"
+            },
+            "expectedRevision": {
+              "type": "integer"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "title",
+            "typeId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object",
+          "description": "The view's workspace record: id, kind \"view\", title, properties.type and properties.view, revision"
+        }
+      },
+      {
+        "name": "database.typeView.window",
+        "title": "Read a view of a type",
+        "description": "A window of a view of a type: the rows of every adopting database (cells keyed by field, the title as title), filtered and sorted like a database's view; each shown row's database.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "view": {
+              "additionalProperties": false,
+              "properties": {
+                "collapsedRows": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": [
+                    "array",
+                    "null"
+                  ]
+                },
+                "filter": {
+                  "description": "A stored all/any/not/condition filter tree",
+                  "type": [
+                    "object",
+                    "null"
+                  ]
+                },
+                "group": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "hiddenColumns": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": [
+                    "array",
+                    "null"
+                  ]
+                },
+                "nested": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "search": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "sorts": {
+                  "items": {
+                    "type": "object"
+                  },
+                  "type": [
+                    "array",
+                    "null"
+                  ]
+                },
+                "utcOffsetMinutes": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                }
+              },
+              "required": [],
+              "type": "object"
+            },
+            "offset": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id",
+            "offset",
+            "limit"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "view": {
+              "type": "object"
+            },
+            "type": {
+              "type": "object",
+              "description": "A shared type: id, name, fields (key, name, type, config), revision"
+            },
+            "window": {
+              "type": "object",
+              "description": "revision, rows, groups, total"
+            },
+            "databases": {
+              "type": "object",
+              "description": "Row id → database id, for the window's rows"
+            },
+            "databaseTitles": {
+              "type": "object"
+            }
+          }
+        }
+      },
+      {
+        "name": "database.typeView.setCell",
+        "title": "Edit a cell in a view of a type",
+        "description": "Write one field of a row shown in a view of a type; it goes to the row's own database, as database.apply.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "rowId": {
+              "type": "string"
+            },
+            "field": {
+              "type": "string",
+              "description": "A field key of the type, or title"
+            },
+            "value": {},
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "rowId",
+            "field",
+            "value"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object",
+          "description": "The row's database's apply result"
+        }
       }
     ],
     "help": [
@@ -2054,7 +2768,17 @@
       "database.autoAddRules",
       "database.removeAutoAdd",
       "database.sweep",
-      "database.autoAdd.run"
+      "database.autoAdd.run",
+      "database.container.save",
+      "database.container.get",
+      "database.container.addTable",
+      "database.tasks.list",
+      "database.type.list",
+      "database.type.save",
+      "database.type.delete",
+      "database.typeView.save",
+      "database.typeView.window",
+      "database.typeView.setCell"
     ],
     "commands": [
       "database.*"
@@ -2238,6 +2962,80 @@
         "command": "store_database_auto_add",
         "class": "idle",
         "keepsGeneration": true
+      },
+      {
+        "command": "store_database_container_save",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "library-changed"
+          }
+        ]
+      },
+      {
+        "command": "store_database_container_get",
+        "class": "interactive",
+        "keepsGeneration": true
+      },
+      {
+        "command": "store_database_container_add_table",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "library-changed"
+          }
+        ]
+      },
+      {
+        "command": "store_database_tasks",
+        "class": "interactive",
+        "keepsGeneration": true
+      },
+      {
+        "command": "store_database_types",
+        "class": "interactive",
+        "keepsGeneration": true
+      },
+      {
+        "command": "store_database_type_save",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "library-changed"
+          }
+        ]
+      },
+      {
+        "command": "store_database_type_delete",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "library-changed"
+          }
+        ]
+      },
+      {
+        "command": "store_database_type_view_save",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "library-changed"
+          }
+        ]
+      },
+      {
+        "command": "store_database_type_view",
+        "class": "interactive",
+        "keepsGeneration": true
+      },
+      {
+        "command": "store_database_type_view_set_cell",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "library-changed"
+          }
+        ]
       }
     ]
   },

@@ -20,6 +20,7 @@ import { columnOfType, columnTypeIcon, createDatabaseOption, removeColumnFromVie
 import { groupLabel, setGroupCollapsed, setRowCollapsed, viewSpec } from "./database-view-spec";
 import { rangeGroupKey } from "../../../apps/key-office/apps/key/src/renderer/database-range-model";
 import { DatabaseViewTabs } from "./DatabaseViewTabs";
+import { DatabaseTables, addTableBeside } from "./DatabaseTables";
 import { DatabaseViewNameSheet } from "./DatabaseViewNameSheet";
 import { DatabaseLayoutSheet } from "./DatabaseLayoutSheet";
 import { DatabaseBoard } from "./DatabaseBoard";
@@ -31,7 +32,7 @@ import { DatabaseAutoAddSheet, DatabaseBoundSheet } from "./DatabaseBoundSheet";
 import { DatabaseRowPeek } from "./DatabaseRowPeek";
 import { ItemPeek, ItemViewDrawer } from "./DatabaseItemView";
 import type { DatabaseFilter } from "../../../apps/key-office/apps/key/src/renderer/database-client";
-import { DatabaseOptionsSheet } from "./DatabaseOptionsSheet";
+import { DatabaseOptionsSheet, hasColumnSettings } from "./DatabaseOptionsSheet";
 import { DatabaseColumnTypeMenu } from "./DatabaseColumnTypeMenu";
 import { loadPluginFields, pluginFieldColumn } from "./database-plugin-fields";
 import FormulaBuilder from "../../../apps/key-office/apps/key/src/renderer/FormulaBuilder";
@@ -451,8 +452,8 @@ export default function UserDatabasePage(
             columnId: column.id,
           }]);
         }),
-      onEdit: ["select", "multiSelect"].includes(column.type) ? () => setColumnEditor(column) : ["formula", "rollup"].includes(column.type) ? () => setComputedEditor({ column, creating: false }) : undefined,
-      editLabel: column.type === "formula" ? "Edit formula…" : column.type === "rollup" ? "Edit rollup…" : "Edit options…",
+      onEdit: ["formula", "rollup"].includes(column.type) ? () => setComputedEditor({ column, creating: false }) : hasColumnSettings(column.type) ? () => setColumnEditor(column) : undefined,
+      editLabel: column.type === "formula" ? "Edit formula…" : column.type === "rollup" ? "Edit rollup…" : ["select", "multiSelect"].includes(column.type) ? "Edit options…" : "Column settings…",
       render: (row) => (
         <>
           {column.id === client?.schema?.titleColumn && (
@@ -543,6 +544,7 @@ export default function UserDatabasePage(
     <ItemPeek.Provider value={setItemView}>
     <section ref={page} className="key-user-database" aria-label="Database">
       {itemView && <ItemViewDrawer key={JSON.stringify(itemView)} root={itemView} invoke={invoke} workspaceId={workspaceId} onClose={() => setItemView(undefined)} />}
+      {client?.schema?.container && <DatabaseTables workspaceId={workspaceId} recordId={record.id} containerId={client.schema.container} revision={client.revision} />}
       <DatabaseViewTabs
         views={client?.schema?.views ?? []}
         selectedId={viewId}
@@ -653,12 +655,16 @@ export default function UserDatabasePage(
           filterRequest={filterRequest}
           onAddFromLibrary={() => setBoundOpen(true)}
           onAutoAddRules={() => setRulesOpen(true)}
+          onAddTable={client?.schema && !client.schema.container && record.properties.table === true ? () => void addTableBeside(workspaceId, record).catch(() => toast("Could not add the table. Try again.")) : undefined}
         />
       )}
       {columnEditor && client && (
         <DatabaseOptionsSheet
           key={columnEditor.id}
           column={columnEditor}
+          workspaceId={workspaceId}
+          databaseId={record.id}
+          containerId={client.schema?.container}
           onSave={async (column) => {
             await client.apply([{ type: "updateColumn", column }]);
           }}
