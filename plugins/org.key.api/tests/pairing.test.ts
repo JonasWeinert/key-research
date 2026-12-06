@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ApiCredentials } from "../main/credentials";
 import { ApiHttpHandler } from "../main/http";
-import { ApiPairing, pairingGrant, validatePairing, type PairingAnswer, type PairingPrompt } from "../main/pairing";
+import { ADDIN_ACTIONS, ApiPairing, addinGrant, pairingGrant, validatePairing, type PairingAnswer, type PairingPrompt } from "../main/pairing";
 import { LocalApiServer } from "../main/server";
 import { request, MemoryResponse } from "../main/http-testing";
 import { fixture } from "../main/testing";
@@ -93,6 +93,25 @@ describe("pairing a command-line client", () => {
     expect(issue).not.toHaveBeenCalled();
     for (let i = 0; i < 9; i++) await pairing.pair({ name: "a", code: "111-111" }, cancel.signal).catch(() => undefined);
     await expect(pairing.pair({ name: "a", code: "111-111" }, cancel.signal)).rejects.toMatchObject({ status: 429 });
+  });
+
+  it("pairs an add-in with a read-only token for citing and review outputs only, and only while Documents is on", async () => {
+    const { send, ask, credentials } = await setup(() => ({ response: 0, checked: false, workspaceId: "w1" }));
+    const res = await send("/v1/pair", { name: "Key Cite for Word", code: "314-159", addin: true });
+    expect(res.statusCode).toBe(200);
+    const body = res.body as { token: string; client: { grant: unknown; kind?: string } };
+    expect(body.client.grant).toEqual(addinGrant(["w1"]));
+    expect(addinGrant(null)).toMatchObject({ readOnly: true, workspaceIds: null, actionNames: ADDIN_ACTIONS });
+    expect(body.client.kind ?? "api").toBe("api");
+    const prompt = ask.mock.calls[0][1] as PairingPrompt;
+    expect(prompt.buttons).toEqual(["Allow", "Don't Allow"]);
+    expect(prompt.detail).toContain("314-159");
+    expect(prompt.detail).toContain("cannot change anything");
+    expect((await credentials.authenticate(body.token))?.name).toBe("Key Cite for Word");
+    expect((await (await setup(() => ({ response: 1, checked: false, workspaceId: "w1" }))).send("/v1/pair", { name: "x", code: "111-111", addin: true })).statusCode).toBe(403);
+    expect(() => validatePairing({ name: "x", code: "111-111", addin: "yes" })).toThrow();
+    const off = new ApiPairing({ credentials: { issue: vi.fn() }, workspaces, ask: vi.fn(), enabled: async () => false, addinsEnabled: async () => false });
+    await expect(off.pair({ name: "x", code: "111-111", addin: true }, new AbortController().signal)).rejects.toMatchObject({ status: 403, code: "plugin_disabled" });
   });
 
   it("reports and revokes the client's own session", async () => {

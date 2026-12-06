@@ -67,7 +67,7 @@ export class LocalApiRuntime {
     const stopChanges = options.onCatalogueChange?.(() => this.actions.invalidate());
     this.stopMcpRevocations = () => { stopRevocations(); stopChanges?.(); };
     const workspaces = options.workspaces ?? (async () => []);
-    const pairing = options.ask ? new ApiPairing({ credentials: this.credentials, workspaces, ask: options.ask, enabled: async () => (await kernel().plugins()).plugins.some((p) => p.id === "org.key.cli" && p.state !== "disabled") }) : undefined;
+    const pairing = options.ask ? new ApiPairing({ credentials: this.credentials, workspaces, ask: options.ask, enabled: async () => (await kernel().plugins()).plugins.some((p) => p.id === "org.key.cli" && p.state !== "disabled"), addinsEnabled: async () => (await kernel().plugins()).plugins.some((p) => p.id === "org.key.office" && p.state !== "disabled") }) : undefined;
     this.handler = new ApiHttpHandler({
       credentials: this.credentials, actions: this.actions, events: this.events, mcp: (id, workspaceId, request, response) => this.mcp.handle(id, workspaceId, request, response), seen: id => { this.lastSeen.set(id, new Date().toISOString()); },
       version: options.version, pairing, session: { workspaces, current: id => this.credentials.current(id), revoke: id => this.credentials.revoke(id) },

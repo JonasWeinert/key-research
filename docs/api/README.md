@@ -103,13 +103,17 @@ the original catalogue understates their file/recovery effects.
 - While the API listens, Key writes `<user data>/plugins/org.key.api/connection.json`
   (`{version:1,url,port,pid,appVersion}`, no secrets) and removes it when the API stops.
 - `GET /v1/info` needs no token: `{name:"Key",version,api:1,pairing}`.
-- `POST /v1/pair` needs no token: `{name, code:"123-456", readOnly?, workspace?}`. Key shows a
+- `POST /v1/pair` needs no token: `{name, code:"123-456", readOnly?, workspace?, addin?}`. Key shows a
   sheet on that workspace's window (or the front window) with the name and code: Read and
   Write, Read Only or Don't Allow, and "every workspace" (otherwise only that window's). The
   request waits for the answer; then `{token, client, workspaces, workspaceId}`. Refusals:
   403 `pairing_denied`, 409 `pairing_pending` or `no_window`, 404 `unknown_workspace`, 429
   after ten requests a minute. Nothing is issued when the request has gone away. Pairing never
-  pre-approves destructive actions, OS services, links or file folders.
+  pre-approves destructive actions, OS services, links or file folders. `addin: true` is an
+  add-in in another app (Key Cite for Word and LibreOffice): the sheet offers Allow or Don't
+  Allow, and the token reads only and calls only `office.citation.*`, `library.source.search`,
+  `library.cite.items`, `library.cite.render` and `review.output.*` (`ADDIN_ACTIONS` in
+  `plugins/org.key.api/main/pairing.ts`); Documents must be on.
 - `GET /v1/session` (token, no `workspaceId`): `{client, workspaces:[{id,name}], app:{version}}`,
   the client's own grant and the workspaces it may use. `DELETE /v1/session` revokes the client.
 
