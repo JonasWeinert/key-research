@@ -76,7 +76,8 @@ interface ReaderBridge {
   invoke?<T>(command: string, args?: unknown): Promise<T>;
   readerAnalysis?(): Promise<AnalysisReport | null>;
   readerReanalyze?(): Promise<void>;
-  readerOpenSource?(sourceId: string): Promise<void>;
+  /** `where`: beside the reader by default (S10), `"tab"` for a tab (⌥-click). */
+  readerOpenSource?(sourceId: string, where?: "tab" | "split"): Promise<void>;
   /** A work just added from the reader: opens its page and finds its PDF meanwhile. */
   readerReadSource?(sourceId: string): Promise<void>;
   readerOpenItem?(item: { kind: string; id: string; title?: string; reveal?: string }): Promise<void>;
@@ -260,7 +261,7 @@ export default function PdfReader() {
     return readerLibraryWorks({
       invoke: <T,>(command: string, args?: Record<string, unknown>) => call<T>(command, args),
       workspaceId: typedWorkspace(workspaceId),
-      open: (sourceId) => void bridge().readerOpenSource?.(sourceId),
+      open: (sourceId) => void bridge().readerOpenSource?.(sourceId, citedWhere()),
       collections: () =>
         call<{ items: { collections?: string[] }[] }>("store_sources", { ids: [initial.source.hash], limit: 1, scope: "all" }).then(
           (found) => found.items[0]?.collections ?? [],
@@ -758,14 +759,14 @@ export default function PdfReader() {
             <ReferenceAside
               known={report?.references.find((r) => r.number === reference.number)}
               works={libraryWorks}
-              onOpen={(id) => void bridge().readerOpenSource?.(id)}
+              onOpen={(id) => void bridge().readerOpenSource?.(id, citedWhere())}
             />
           )}
           libraryWorks={libraryWorks}
           highlightUsage={usage}
           referenceInLibrary={(number) => {
             const id = report?.references.find((r) => r.number === number)?.matchedSourceId;
-            return id && bridge().readerOpenSource ? () => void bridge().readerOpenSource?.(id) : null;
+            return id && bridge().readerOpenSource ? () => void bridge().readerOpenSource?.(id, citedWhere()) : null;
           }}
           onCite={bridge().invoke ? (passage) => void cite(passage) : undefined}
           onAddToNote={
@@ -820,4 +821,9 @@ export default function PdfReader() {
 function WebPdfControlSlot({ info }: { info?: WebPdfInfo }) {
   const WebPdfControl = useSeam<WebReaderSeam>("org.key.web.reader")?.WebPdfControl;
   return WebPdfControl ? <WebPdfControl info={info} /> : null;
+}
+
+/** S10: a cited work opens beside the reader; ⌥-click opens it in a tab. */
+function citedWhere(): "tab" | "split" {
+  return (globalThis.window?.event as MouseEvent | KeyboardEvent | undefined)?.altKey ? "tab" : "split";
 }

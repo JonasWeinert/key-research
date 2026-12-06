@@ -22,4 +22,4 @@ export function openDocumentFile(path: string, workspaceId?: string, place: { an
 }
 
 /** Opens a file the way Key opens it: a document in the editor, anything else in its default app. */
-export const openFile = (path: string, workspaceId?: string): Promise<unknown> => (isDocumentFile(path) ? openDocumentFile(path, workspaceId) : shellUi.openPath(path));
+export const openFile = (path: string, workspaceId?: string, where: Record<string, unknown> = {}): Promise<unknown> => (isDocumentFile(path) ? openDocumentFile(path, workspaceId, {}, where) : shellUi.openPath(path));

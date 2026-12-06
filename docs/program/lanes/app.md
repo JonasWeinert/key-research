@@ -3,7 +3,7 @@
 Queue from roadmap §2.7, in order.
 
 - [x] S1 New tabs open next to the active tab
-- [ ] S10 A source opened from another source opens beside it
+- [x] S10 A source opened from another source opens beside it
 - [ ] S11 Shortcut settings: assigned first, then the rest
 - [ ] S5 Wrapped titles and a hover preview in the item list
 - [ ] S4 Collection picker search; a default collection for imports

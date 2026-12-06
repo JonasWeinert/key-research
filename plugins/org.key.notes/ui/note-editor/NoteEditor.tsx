@@ -290,7 +290,7 @@ export default function NoteEditor(props: NoteEditorProps): JSX.Element {
         setDropChoice({ items, from, to, rect: new DOMRect(c.left, c.top, 0, c.bottom - c.top) });
       },
       resolve: (id) => resolveSourceCached(id, (x) => propsRef.current.resolveSource(x)),
-      open: (id, page, quote) => propsRef.current.onOpenSource(id, page, undefined, quote),
+      open: (id, page, quote, placement) => propsRef.current.onOpenSource(id, page, undefined, quote, placement),
       openItem: (item) => {
         const page = item.anchor?.startsWith("page:") ? Number(item.anchor.slice(5)) : undefined;
         if (item.kind === "source" && (!item.anchor || page !== undefined)) propsRef.current.onOpenSource(item.id, page);

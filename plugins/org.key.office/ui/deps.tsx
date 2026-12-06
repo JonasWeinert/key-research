@@ -27,10 +27,10 @@ export function librarySources(invoke: Invoke, workspaceId: string): Sources {
   const current = () => (sources ??= seam<NotesEditing>(NOTES)?.noteSources(invoke, workspaceId));
   return {
     searchItems: async (query) => (await current()?.searchItems(query)) ?? [],
-    onOpenSource: (id, page, annotationId, quote) => {
+    onOpenSource: (id, page, annotationId, quote, placement) => {
       const notes = current();
-      if (notes) return notes.onOpenSource(id, page, annotationId, quote);
-      openItemAt({ kind: "source", id }, "tab", undefined, workspaceId, invoke);
+      if (notes) return notes.onOpenSource(id, page, annotationId, quote, placement);
+      openItemAt({ kind: "source", id }, placement ?? "tab", undefined, workspaceId, invoke);
     },
   };
 }

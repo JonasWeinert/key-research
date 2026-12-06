@@ -332,7 +332,8 @@ function createApi(editor: Editor): CitationsApi {
       if (!runtime) return;
       const cited = from?.citationId ? linkOf(from.citationId)?.items.find((i) => i.id === key) : undefined;
       const page = cited?.locator && (!cited.label || cited.label === "page") ? Number(/^\s*(\d+)/.exec(cited.locator)?.[1]) - 1 : undefined;
-      runtime.open(key, page !== undefined && page >= 0 ? page : undefined);
+      // S10: a cited work opens beside the note; ⌥ opens it in a tab instead.
+      runtime.open(key, page !== undefined && page >= 0 ? page : undefined, undefined, citedPlacement());
     },
     // A note's works are the library's: nothing to add (a `doc:` work is added from its document).
     addWorks: async (keys) => keys.map((k) => (works.get(k) ? k : null)),
@@ -385,4 +386,9 @@ function createApi(editor: Editor): CitationsApi {
     refresh: async () => scheduleRefresh(editor, 0),
     check: async () => checkCitations(editor),
   };
+}
+
+/** Where a cited work opens (S10): beside the note, or in a tab while ⌥ is held. */
+export function citedPlacement(event: { altKey?: boolean } | undefined = globalThis.window?.event as MouseEvent | KeyboardEvent | undefined): "tab" | "split" {
+  return event?.altKey ? "tab" : "split";
 }
