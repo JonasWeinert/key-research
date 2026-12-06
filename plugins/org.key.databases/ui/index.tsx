@@ -28,6 +28,16 @@ contributeView<ContentSpec>(OWNER, { id: "record", title: "Page", icon: "doc", o
 });
 contributeView<ContentSpec>(OWNER, { id: "records", title: "All items", icon: "database", opens: [], ui: { kind: "native", component: "records" } }, (cx) => <RecordsPage cx={cx} />);
 
+// The built-in Tasks view (B2): every task-role database's rows, from the task index.
+const TasksPage = lazyComponent(() => import("./TasksPage").then((m) => m.TasksPage));
+contributeView<ContentSpec>(OWNER, { id: "tasks", title: "Tasks", icon: "todo", opens: [], ui: { kind: "native", component: "tasks" } }, (cx) => <TasksPage workspaceId={cx.workspaceId} />);
+contributeMenu<PaletteContext>(OWNER, { action: "database.tasks.list", menu: "palette", title: "Tasks", icon: "todo" }, {
+  keywords: "todo to-do due assigned checklist",
+  run: async ({ workspaceId }) => {
+    if (workspaceId) await shellUi.openContent({ section: "view", view: "tasks", workspaceId });
+  },
+});
+
 contributeMenu<PaletteContext>(OWNER, { action: "database.new", menu: "palette", title: "New database", icon: "database" }, {
   keywords: "table grid spreadsheet",
   run: async ({ workspaceId, projectId }) => {

@@ -577,6 +577,16 @@ fn save_schema_in(db: &rusqlite::Connection, id: &str, schema: &Schema) -> Resul
     Ok(revision)
 }
 
+/// The row an operation names, if any.
+fn op_row(op: &DatabaseOp) -> Option<String> {
+    match op {
+        DatabaseOp::SetCell { row_id, .. } | DatabaseOp::SetPersonCell { row_id, .. } | DatabaseOp::DeleteRow { row_id } | DatabaseOp::SetSubject { row_id, .. }
+        | DatabaseOp::MoveRow { row_id, .. } | DatabaseOp::SetParent { row_id, .. } | DatabaseOp::Indent { row_id } | DatabaseOp::Outdent { row_id }
+        | DatabaseOp::SetBody { row_id, .. } | DatabaseOp::SetCellLinks { row_id, .. } | DatabaseOp::AddCellRefs { row_id, .. } => Some(row_id.clone()),
+        DatabaseOp::AddRow { row_id, .. } => row_id.clone(),
+        _ => None,
+    }
+}
 /// A two-way relation column's partner: (target database, partner column).
 /// Cell edits are undoable: the journal watches the edited rows and their links, and the
 /// rows a two-way relation edit mirrors into (in this database or its partner), so one undo
@@ -894,6 +904,7 @@ impl Store {
         }
         if !rows.is_empty() {
             check_unique(&tx, database_id)?;
+            super::tasks::sync(&tx, database_id, Some(&rows.iter().map(|r| r.id.clone()).collect::<Vec<_>>()))?;
         }
         let revision = if rows.is_empty() {
             revision
@@ -955,6 +966,12 @@ impl Store {
                 recorder.watch(db, "links", "(owner_kind='row' AND owner_id IN (SELECT value FROM json_each(?1))) OR (to_kind='record' AND to_id=?2 AND to_anchor IN (SELECT value FROM json_each(?3)))", vec![ids.into(), database_id.to_string().into(), anchors.into()])?;
             }
             watch_cell_edits(db, recorder, database_id, &schema, ops, &deleted)?;
+            // The task index (B2): the rows the batch names, or all of it when it adds rows
+            // without ids or changes the columns.
+            let whole_index = ops.iter().any(|op| matches!(op, DatabaseOp::AddRow { row_id: None, .. } | DatabaseOp::SetDoneColumn { .. } | DatabaseOp::SetRole { .. } | DatabaseOp::AddColumn { .. } | DatabaseOp::UpdateColumn { .. } | DatabaseOp::DeleteColumn { .. }));
+            let mut named: Vec<String> = ops.iter().filter_map(op_row).collect();
+            named.extend(deleted.iter().cloned());
+            super::tasks::watch(db, recorder, database_id, if whole_index { None } else { Some(&named) })?;
             let mut changed = std::collections::BTreeSet::new();
             let mut removed = std::collections::BTreeSet::new();
             let mut touched = false;
@@ -1197,6 +1214,11 @@ impl Store {
             }
             also_changed.retain(|(id, _)| id != database_id);
             if touched { check_unique(db, database_id)?; }
+            if touched {
+                named.extend(changed.iter().cloned());
+                named.extend(removed.iter().cloned());
+                super::tasks::sync(db, database_id, if whole_index { None } else { Some(&named) })?;
+            }
             if touched { db.execute("UPDATE db_databases SET revision=revision+1,updated_at=?2 WHERE id=?1", params![database_id,now]).map_err(e)?; }
             let revision = db.query_row("SELECT revision FROM db_databases WHERE id=?", [database_id], |r|r.get(0)).map_err(e)?;
             let rows = changed.into_iter().map(|id| read_row_in(db, database_id, &id)).collect::<Result<Vec<_>>>()?;
@@ -1399,6 +1421,7 @@ impl Store {
         }
         tx.execute("INSERT INTO db_rows(id,database_id,rank,subject_kind,subject_id,cells,body,created_at,updated_at) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?8) ON CONFLICT(id) DO UPDATE SET rank=excluded.rank,subject_kind=excluded.subject_kind,subject_id=excluded.subject_id,cells=excluded.cells,body=excluded.body,revision=db_rows.revision+1,updated_at=excluded.updated_at WHERE db_rows.database_id=excluded.database_id",params![id,database_id,rank,subject.map(|s| &s.kind),subject.map(|s| &s.id),Json::Object(clean.clone()).to_string(),body,now]).map_err(e)?;
         super::relations::sync_row(&tx, database_id, &id, &schema, subject, &clean)?;
+        super::tasks::sync(&tx, database_id, Some(std::slice::from_ref(&id)))?;
         tx.execute(
             "UPDATE links SET broken_at=NULL WHERE to_kind='record' AND to_id=?1 AND to_anchor=?2",
             params![database_id, format!("row:{id}")],
@@ -1433,7 +1456,9 @@ impl Store {
                     vec![database_id.to_string().into(), encoded.clone().into()],
                 )?;
                 rec.watch(db, "links", "(owner_kind='row' AND owner_id IN (SELECT value FROM json_each(?1))) OR (to_kind='record' AND to_id=?2 AND to_anchor IN (SELECT value FROM json_each(?3)))", vec![encoded.into(), database_id.to_string().into(), anchors.into()])?;
+                super::tasks::watch(db, rec, database_id, Some(&ids))?;
                 delete_row_set(db, database_id, &ids)?;
+                super::tasks::sync(db, database_id, Some(&ids))?;
                 db.execute("UPDATE db_databases SET revision=revision+1,updated_at=?2 WHERE id=?1", params![database_id, now_ms()]).map_err(e)?;
                 Ok(())
             })?;
@@ -1455,6 +1480,7 @@ impl Store {
         }
         tx.execute("DELETE FROM links WHERE owner_kind='row' AND owner_id IN (SELECT id FROM db_rows WHERE database_id=?)", [id]).map_err(e)?;
         crate::links::break_links_to(&tx, "record", id)?;
+        super::tasks::forget_database(&tx, id)?;
         let deleted = tx
             .execute("DELETE FROM db_databases WHERE id=?", [id])
             .map_err(e)?

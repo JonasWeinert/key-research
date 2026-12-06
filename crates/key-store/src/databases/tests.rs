@@ -1302,6 +1302,59 @@ mod view_tests {
     }
 
     #[test]
+    fn the_task_index_follows_rows_roles_deletes_and_undo_across_databases() {
+        use super::{TaskFilter, Tasks};
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let column = |id: &str, kind: &str| Column { id: id.into(), name: id.into(), kind: kind.into(), config: json!({}) };
+        let mut schema = schema();
+        schema.columns.push(column("due", "date"));
+        schema.columns.push(column("who", "text"));
+        schema.roles.done = Some("done".into());
+        schema.roles.due = Some("due".into());
+        schema.roles.assignee = Some("who".into());
+        let add = |id: &str, title: &str, due: Option<&str>, who: &str, rank: &str| DatabaseOp::AddRow {
+            row_id: Some(id.into()),
+            rank: rank.into(),
+            subject: None,
+            cells: serde_json::from_value(json!({"title": title, "due": due, "who": who})).unwrap(),
+            body: String::new(),
+            parent_id: None,
+        };
+        // Rows written before the index exists are found when it is first built.
+        let r = store.create_database("a", &schema).unwrap().revision;
+        store.apply_database_ops("a", r, &[add("a1", "Write intro", Some("2026-12-10"), "Ana", "a"), add("a2", "Plot", None, "Ben", "b")]).unwrap();
+        let tasks = Tasks(&store);
+        let titles = |filter: &TaskFilter| tasks.list(filter).unwrap().into_iter().map(|t| t.title).collect::<Vec<_>>();
+        assert_eq!(titles(&TaskFilter::default()), ["Write intro", "Plot"], "dated first, undated last");
+        // A second database's tasks join the same index as they are written.
+        let r = store.create_database("b", &schema).unwrap().revision;
+        let r = store.apply_database_ops("b", r, &[add("b1", "Read proofs", Some("2026-12-08"), "Ana", "a")]).unwrap().revision;
+        assert_eq!(titles(&TaskFilter::default()), ["Read proofs", "Write intro", "Plot"]);
+        assert_eq!(titles(&TaskFilter { assignee: Some("Ana".into()), due_by: Some("2026-12-09".into()), ..Default::default() }), ["Read proofs"]);
+        // Done drops out of the open list; undo puts the task back.
+        store.apply_database_ops("b", r, &[DatabaseOp::SetCell { row_id: "b1".into(), column_id: "done".into(), value: json!(true) }]).unwrap();
+        assert_eq!(titles(&TaskFilter::default()), ["Write intro", "Plot"]);
+        let all = tasks.list(&TaskFilter { include_done: true, ..Default::default() }).unwrap();
+        assert!(all.iter().any(|t| t.row_id == "b1" && t.done && t.database_id == "b" && t.assignee.as_deref() == Some("Ana")));
+        store.undo().unwrap();
+        assert_eq!(titles(&TaskFilter::default()), ["Read proofs", "Write intro", "Plot"]);
+        // Cell edits through the merge path, deleted rows and a database without a done role.
+        let r = store.database("a").unwrap().unwrap().revision;
+        let r = store.apply_database_cells("a", r, &[CellEdit { row_id: "a2".into(), column_id: "who".into(), value: json!("Cy") }]).unwrap().revision;
+        assert_eq!(titles(&TaskFilter { assignee: Some("Cy".into()), ..Default::default() }), ["Plot"]);
+        let r = store.apply_database_ops("a", r, &[DatabaseOp::DeleteRow { row_id: "a1".into() }]).unwrap().revision;
+        assert_eq!(titles(&TaskFilter::default()), ["Read proofs", "Plot"]);
+        store.undo().unwrap();
+        assert_eq!(titles(&TaskFilter::default()), ["Read proofs", "Write intro", "Plot"], "undoing the delete brings its task back");
+        let r = store.database("a").unwrap().unwrap().revision.max(r);
+        store.apply_database_ops("a", r, &[DatabaseOp::SetRole { role: "done".into(), column_id: None }]).unwrap();
+        assert_eq!(titles(&TaskFilter::default()), ["Read proofs"], "rows stop being tasks with the role");
+        store.delete_database("b").unwrap();
+        assert!(titles(&TaskFilter { include_done: true, ..Default::default() }).is_empty());
+    }
+
+    #[test]
     fn relative_date_filters_follow_local_days_and_refresh_cache_keys() {
         use super::super::column_types::{DateRange, civil_date, local_day_at, unix_seconds};
         use super::super::views::view_cache_key_at;

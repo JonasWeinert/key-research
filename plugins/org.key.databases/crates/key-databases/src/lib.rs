@@ -54,6 +54,7 @@ key_plugin::register! {
         "database.container.save" => "store_database_container_save",
         "database.container.get" => "store_database_container_get",
         "database.container.addTable" => "store_database_container_add_table",
+        "database.tasks.list" => "store_database_tasks",
     },
 }
 
@@ -199,6 +200,10 @@ impl Databases {
             }
             "store_database_container_add_table" => out(databases.add_table(store, library, &arg::<String>(args, "id")?, &arg::<String>(args, "title")?)?),
             "store_database_container_get" => out(databases.container(library, &arg::<String>(args, "id")?)?),
+            "store_database_tasks" => {
+                let filter: key_store::databases::TaskFilter = serde_json::from_value(args.clone()).map_err(|error| error.to_string())?;
+                out(databases.tasks(store, library, &filter)?)
+            }
             "store_database_sweep" => {
                 databases.sweep(store, library)?;
                 out(())

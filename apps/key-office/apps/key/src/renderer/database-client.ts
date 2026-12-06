@@ -13,6 +13,10 @@ export interface DatabaseFormulaCheck { ok: boolean; resultType?: "text" | "numb
 export type DatabaseLayout = "table" | "board" | "list" | "gallery" | "calendar" | "timeline";
 /** Column roles every database understands (F11): `done` is `doneColumn`. */
 export type DatabaseRole = "done" | "due" | "assignee" | "status";
+/** A task from the global index (B2): a row of a database with a done role. */
+export interface DatabaseTask { databaseId: string; databaseTitle: string; databaseRevision: number; doneColumn?: string | null; rowId: string; title: string; done: boolean; due?: string; assignee?: string; assignees?: string[]; status?: string }
+export interface DatabaseTasks { tasks: DatabaseTask[]; databases: import("./actions-library").LibraryRecord[] }
+export interface DatabaseTaskFilter { includeDone?: boolean; assignee?: string; dueBy?: string; databaseId?: string; limit?: number }
 export interface DatabaseSchema { columns: DatabaseColumn[]; titleColumn: string; doneColumn?: string | null; roles?: Partial<Record<DatabaseRole, string>>; /** The container this table is in (B1). */ container?: string | null; views: Record<string, unknown>[] }
 export interface DatabaseRow { id: string; rank: string; subject: DatabaseRef | null; cells: Record<string, unknown>; revision: number; createdAt: number; updatedAt: number }
 export interface DatabaseWindowRow extends DatabaseRow { parentId: string | null; depth: number; childCount: number; childDone: number; context: boolean }
@@ -102,6 +106,8 @@ export function databaseCommands(workspaceId: string, databaseAction: DatabaseAc
     saveContainer: (title: string, databases: string[], id?: string, expectedRevision?: number) =>
       databaseAction("database.container.save", { workspaceId, title, databases, ...(id ? { id } : {}), ...(expectedRevision !== undefined ? { expectedRevision } : {}) }),
     addTable: (id: string, title: string) => databaseAction("database.container.addTable", { workspaceId, id, title }),
+    /** Tasks across the workspace's databases (B2). */
+    tasks: (filter: DatabaseTaskFilter = {}) => databaseAction("database.tasks.list", { workspaceId, ...filter }),
   };
 }
 async function rowViewer(workspaceId: string, databaseId: string): Promise<string | undefined> {
@@ -121,6 +127,7 @@ export interface DatabaseTypes {
   DatabasePageRow: DatabasePageRow; DatabaseRef: DatabaseRef; ResolvedDatabaseRef: ResolvedDatabaseRef; DatabaseFormulaCheck: DatabaseFormulaCheck;
   DatabaseRollupField: DatabaseRollupField; DatabaseOp: DatabaseOp; DatabaseApply: DatabaseApply; DatabaseResidency: DatabaseResidency;
   DatabaseAddChoices: DatabaseAddChoices; DatabaseFilterToken: DatabaseFilterToken; DatabaseAddResult: DatabaseAddResult; DatabaseAutoAddRule: DatabaseAutoAddRule; ItemView: ItemView;
+  DatabaseTaskFilter: DatabaseTaskFilter; DatabaseTasks: DatabaseTasks;
 }
 
 /** Apply schema operations only; row ordering and membership remain host-owned. */

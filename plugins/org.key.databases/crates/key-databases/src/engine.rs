@@ -1413,6 +1413,38 @@ impl Lifecycle {
         Ok(serde_json::json!({ "container": record, "databases": databases }))
     }
 
+    /// The global task index (B2): every task-role database's rows, each with its
+    /// database's title, and those databases' records (to open one). Rows of databases that are
+    /// gone or in the bin are left out.
+    pub fn tasks(&self, store: &Store, library: &dyn Records, filter: &key_store::databases::TaskFilter) -> Result<serde_json::Value, String> {
+        let tasks = key_store::databases::Tasks(store).list(filter)?;
+        let mut ids: Vec<String> = tasks.iter().map(|t| t.database_id.clone()).collect();
+        ids.sort();
+        ids.dedup();
+        let found = library.full_records_by_id(&ids, false)?;
+        // Each database's done column and revision, so a task can be ticked off with `database.apply`.
+        let mut schemas = std::collections::HashMap::new();
+        for id in &ids {
+            if let Some(database) = store.database(id)? {
+                schemas.insert(id.clone(), (database.schema.roles.done.clone(), database.revision));
+            }
+        }
+        let listed: Vec<serde_json::Value> = tasks
+            .into_iter()
+            .filter_map(|task| {
+                let record = found.iter().find(|r| r.id == task.database_id && r.kind == "database")?;
+                let (done_column, revision) = schemas.get(&task.database_id)?;
+                let mut value = serde_json::to_value(&task).ok()?;
+                value["databaseTitle"] = serde_json::Value::String(record.title.clone());
+                value["doneColumn"] = serde_json::json!(done_column);
+                value["databaseRevision"] = serde_json::json!(revision);
+                Some(value)
+            })
+            .collect();
+        let databases: Vec<&WorkspaceRecord> = found.iter().filter(|r| r.kind == "database" && schemas.contains_key(&r.id)).collect();
+        Ok(serde_json::json!({ "tasks": listed, "databases": databases }))
+    }
+
     /// Run one auto-add rule (its automation's step); returns the database when it changed.
     pub fn run_auto_add_rule(&self, store: &Store, library: &dyn Records, id: &str, rule: &str) -> Result<Vec<String>, String> {
         let lifecycle = self.0.lifecycle.lock().map_err(|_| "Database lifecycle lock poisoned")?;

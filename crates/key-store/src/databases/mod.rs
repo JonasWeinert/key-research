@@ -19,6 +19,8 @@ mod rollup;
 mod row_formula;
 mod schema;
 mod store;
+mod tasks;
+pub use tasks::{Task, TaskFilter, Tasks, declaration as task_declaration};
 mod tree;
 mod views;
 pub use column_types::*;

@@ -173,6 +173,39 @@ fn a_container_keeps_table_databases_in_order() {
     assert!(library.records(None, None, 100, 0).unwrap().iter().all(|r| r.kind != "container"));
 }
 
+/// B2: rows of databases with a done role are tasks in one index; `database.tasks.list` lists
+/// the open ones across databases with their database's title, a deleted database's left out.
+#[test]
+fn tasks_from_every_database_list_with_their_database() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    let library = key_library::Library::open(dir.path()).unwrap();
+    let plugins = Plugins::new(vec![key_databases::plugin()], Host::new(store.clone()).provide("library.records", records(library.clone())));
+    let run = |name: &str, params: Value| {
+        let call = plugins.prepare(name, params).unwrap().map_err(|e| format!("{e:?}"))?;
+        plugins.dispatch(call.command, &call.args).unwrap()
+    };
+    let table = |title: &str, task: &str, done: bool| {
+        let id = run("database.create", json!({"workspaceId": "w1", "title": title})).unwrap()["id"].as_str().unwrap().to_string();
+        let database = store.database(&id).unwrap().unwrap();
+        let ops = json!([
+            {"type": "addColumn", "column": {"id": "fin", "name": "Finished", "type": "checkbox", "config": {}}},
+            {"type": "setRole", "role": "done", "columnId": "fin"},
+            {"type": "addRow", "rowId": format!("{id}-r"), "rank": "a", "cells": {database.schema.title_column.clone(): task, "fin": done}}
+        ]);
+        run("database.apply", json!({"workspaceId": "w1", "databaseId": id, "baseRevision": database.revision, "ops": ops})).unwrap();
+        id
+    };
+    let (drafts, chores) = (table("Drafts", "Revise chapter 2", false), table("Chores", "Renew licence", false));
+    table("Archive", "Old task", true);
+    let listed = |params: Value| run("database.tasks.list", params).unwrap()["tasks"].as_array().unwrap().iter().map(|t| (t["title"].as_str().unwrap().to_string(), t["databaseTitle"].as_str().unwrap().to_string())).collect::<Vec<_>>();
+    assert_eq!(listed(json!({"workspaceId": "w1"})), [("Renew licence".to_string(), "Chores".to_string()), ("Revise chapter 2".to_string(), "Drafts".to_string())]);
+    assert_eq!(listed(json!({"workspaceId": "w1", "includeDone": true})).len(), 3);
+    assert_eq!(listed(json!({"workspaceId": "w1", "databaseId": drafts})).len(), 1);
+    run("database.delete", json!({"workspaceId": "w1", "databaseId": chores})).unwrap();
+    assert_eq!(listed(json!({"workspaceId": "w1"})), [("Revise chapter 2".to_string(), "Drafts".to_string())]);
+}
+
 /// B1: each table in a container points back at it (its schema's `container`); a table moved
 /// to another container leaves the first; "New table" adds one at the end; the idle sweep
 /// mends a pointer at a container that no longer lists the table and a container's gone member.

@@ -131,6 +131,8 @@ export interface LibraryActionContract {
   "database.container.get": [{ id: string }, { container: LibraryRecord; databases: LibraryRecord[] }];
   "database.container.save": [{ id?: string; title: string; databases: string[]; expectedRevision?: number }, LibraryRecord];
   "database.container.addTable": [{ id: string; title: string }, { container: LibraryRecord; database: LibraryRecord }];
+  // The global task index (B2).
+  "database.tasks.list": [DB["DatabaseTaskFilter"], DB["DatabaseTasks"]];
   "library.item.view": [{ item: DB["DatabaseRef"] }, DB["ItemView"]];
   "link.highlightUses": [{ sourceId: string; highlightId: string }, LibraryHighlightUse[]];
   "fill.recipe.list": [Empty, Recipe[]];

@@ -154,8 +154,8 @@ fn database_specs_are_explicit_closed_and_routed_to_their_handlers() {
     let database: Vec<_> = specs.iter().filter(|a| route(a["name"].as_str().unwrap()).starts_with("store_database_")).collect();
     // The 20 that were key-actions' (the residency stayed the kernel's), the daily sweep and
     // the auto-add job's run, "add all that match" into one relation cell (database.cell.linkMatching),
-    // and a container's save and get (F11) and new table (B1).
-    assert_eq!(database.len(), 20 + 6);
+    // a container's save and get (F11) and new table (B1), and the task list (B2).
+    assert_eq!(database.len(), 20 + 7);
     let writes: Vec<&str> = database.iter().filter(|a| a["mutates"] == true).map(|a| a["name"].as_str().unwrap()).collect();
     assert_eq!(writes, ["database.create", "database.delete", "database.cell.linkMatching", "database.apply", "database.addMatching", "database.removeAutoAdd", "database.sweep", "database.autoAdd.run", "database.container.save", "database.container.addTable"]);
     let destructive: Vec<&str> = specs.iter().filter(|a| a["destructive"] == true).map(|a| a["name"].as_str().unwrap()).collect();
@@ -200,4 +200,13 @@ fn database_ux_actions_route_links_item_views_and_bulk_adds() {
     for name in ["library.item.view", "database.addChoices", "database.addMatching", "database.autoAddRules", "database.removeAutoAdd"] {
         assert!(specs.iter().any(|a| a["name"] == name), "{name}");
     }
+}
+
+/// B2: the manifest's `data` section is the task index's declaration, so the declaration main
+/// makes from the manifest and the one the store makes on first use agree.
+#[test]
+fn the_manifest_declares_the_task_index_the_store_keeps() {
+    let manifest: Value = serde_json::from_str(include_str!("../../../manifest.json")).unwrap();
+    let declared: key_store::plugin_data::Declaration = serde_json::from_value(manifest["data"].clone()).unwrap();
+    assert_eq!(declared, key_store::databases::task_declaration());
 }

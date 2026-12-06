@@ -1749,6 +1749,7 @@ impl TableSnapshot {
             &cells,
         )?;
         tx.execute("UPDATE db_rows SET cells=?3,revision=revision+1,updated_at=?4 WHERE database_id=?1 AND id=?2",params![self.database.id,row_id,Json::Object(cells.clone()).to_string(),now]).map_err(e)?;
+        super::tasks::sync(&tx, &self.database.id, Some(&[row_id.to_string()]))?;
         tx.execute(
             "UPDATE db_databases SET revision=revision+1,updated_at=?2 WHERE id=?1",
             params![self.database.id, now],
@@ -1858,6 +1859,7 @@ impl TableSnapshot {
             subject,
             &cells,
         )?;
+        super::tasks::sync(&tx, &self.database.id, Some(std::slice::from_ref(&id)))?;
         tx.execute(
             "UPDATE db_databases SET revision=revision+1,updated_at=?2 WHERE id=?1",
             params![self.database.id, now],

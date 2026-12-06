@@ -15,6 +15,57 @@
     "kind": "rust",
     "crate": "key-databases"
   },
+  "data": {
+    "version": 1,
+    "collections": [
+      {
+        "name": "tasks",
+        "scope": "item",
+        "schema": {
+          "type": "object",
+          "required": [
+            "database",
+            "done"
+          ]
+        },
+        "indexes": [
+          {
+            "name": "done",
+            "paths": [
+              "$.done",
+              "$.due"
+            ]
+          },
+          {
+            "name": "due",
+            "paths": [
+              "$.due"
+            ]
+          },
+          {
+            "name": "assignee",
+            "paths": [
+              "$.assignee",
+              "$.done"
+            ]
+          },
+          {
+            "name": "database",
+            "paths": [
+              "$.database"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "taskIndex",
+        "scope": "plugin",
+        "schema": {
+          "type": "object"
+        }
+      }
+    ]
+  },
   "contributes": {
     "actions": [
       {
@@ -2166,6 +2217,66 @@
             }
           }
         }
+      },
+      {
+        "name": "database.tasks.list",
+        "title": "List tasks",
+        "description": "Tasks across every database that has a done role: open ones by due date (undated last), then done ones when asked. Filter by assignee, a due date to be due by, or one database.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "assignee": {
+              "type": "string"
+            },
+            "databaseId": {
+              "type": "string"
+            },
+            "dueBy": {
+              "type": "string",
+              "description": "YYYY-MM-DD: tasks due on or before it"
+            },
+            "includeDone": {
+              "type": "boolean"
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 5000
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "tasks": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "description": "databaseId, databaseTitle, databaseRevision, doneColumn, rowId, title, done, due, assignee, assignees, status"
+              }
+            },
+            "databases": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              },
+              "description": "The listed tasks' databases' workspace records"
+            }
+          }
+        }
       }
     ],
     "help": [
@@ -2207,7 +2318,8 @@
       "database.autoAdd.run",
       "database.container.save",
       "database.container.get",
-      "database.container.addTable"
+      "database.container.addTable",
+      "database.tasks.list"
     ],
     "commands": [
       "database.*"
@@ -2414,6 +2526,11 @@
             "channel": "library-changed"
           }
         ]
+      },
+      {
+        "command": "store_database_tasks",
+        "class": "interactive",
+        "keepsGeneration": true
       }
     ]
   },
