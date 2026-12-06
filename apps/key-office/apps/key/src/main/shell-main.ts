@@ -1997,6 +1997,7 @@ function refreshOverlayFrames(w: ShellWindow) {
 function layout(w: ShellWindow = focusedShell()) {
   if (!w || w.window.isDestroyed()) return;
   w.state = normalizeTabs(w.state);
+  if (w === focusedShell()) tabGroupsMenuChanged(w);
   const shown = new Set(shownViewIds(w));
   for (const id of shown) {
     const record = views.get(id);
@@ -2236,6 +2237,14 @@ async function closeTabs(w: ShellWindow, ids: string[]) {
 }
 function pinTab(w: ShellWindow, tabId: string, pinned: boolean) {
   shellTabLayout.pin(w, tabId, pinned);
+}
+/** S7: Window › Tab Groups lists the window in front's groups; the bar is rebuilt when they change. */
+let tabGroupsMenuKey = "";
+function tabGroupsMenuChanged(w: ShellWindow) {
+  const key = JSON.stringify([w.id, activeWorkspaceTab(w.state)?.pinned ?? null, (w.state.tagGroups ?? []).map((g) => [g.id, g.name, g.color, !!g.collapsed, tagGroupTabs(w.state, g.id).length])]);
+  if (key === tabGroupsMenuKey) return;
+  tabGroupsMenuKey = key;
+  refreshMenu();
 }
 /** S7: puts tabs in a tab group (null: out of theirs; undefined: a new one); the new group's id. */
 function tagTabs(w: ShellWindow, tabIds: string[], groupTag: string | null | undefined, group: { name?: string; color?: string } = {}): string | null {
@@ -3704,6 +3713,36 @@ function baseMenu() {
       },
     },
     go: { reopenClosed: () => void reopenClosed(focusedShell()) },
+    window: {
+      tabGroups: () => {
+        const w = focusedShell();
+        return (w?.state.tagGroups ?? []).map((g) => ({ id: g.id, name: g.name, color: g.color, collapsed: !!g.collapsed, tabs: tagGroupTabs(w.state, g.id).length }));
+      },
+      canGroupActiveTab: () => {
+        const t = focusedShell() && activeWorkspaceTab(focusedShell().state);
+        return !!t && !t.pinned;
+      },
+      groupActiveTab: () => {
+        const w = focusedShell();
+        const t = w && activeWorkspaceTab(w.state);
+        if (!t || t.pinned) return;
+        const made = tagTabs(w, [t.id], undefined);
+        if (made) emitTo(w, "tab-group-edit", { groupTag: made });
+      },
+      showGroup: (id) => {
+        const w = focusedShell();
+        const first = w && tagGroupTabs(w.state, id)[0];
+        if (!first) return;
+        if (w.state.tagGroups?.find((g) => g.id === id)?.collapsed) w.state = updateTagGroup(w.state, id, { collapsed: false });
+        w.state = activateWorkspaceTab(w.state, first);
+        layout(w);
+        focusShown(w);
+      },
+      foldGroup: (id, collapsed) => focusedShell() && tagGroupUpdate(focusedShell(), id, { collapsed }),
+      renameGroup: (id) => emitTo(focusedShell(), "tab-group-edit", { groupTag: id }),
+      newTabInGroup: (id) => focusedShell() && newTabInTag(focusedShell(), id),
+      removeGroup: (id, close) => void (focusedShell() && tagGroupRemove(focusedShell(), id, close)),
+    },
   };
   const entries = rendererMenubar.get(focusedShell()?.window.webContents.id) ?? [];
   const template = projectCommandMenus<MenuItemConstructorOptions>(menubarTemplate(host, entries, helpMenu<MenuItemConstructorOptions>(commands)), commands, appSettings?.get().keyboard?.keymap ?? {}, process.platform === "darwin" ? "mac" : process.platform === "win32" ? "windows" : "linux", (id) => emitTo(focusedShell(), "command", id), TITLED);

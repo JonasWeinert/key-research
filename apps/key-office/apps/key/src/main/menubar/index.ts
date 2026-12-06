@@ -10,8 +10,9 @@ import { goMenu } from "./go";
 import type { MenubarHost, MenuItem } from "./host";
 import { keyMenu } from "./key";
 import { viewMenu } from "./view";
+import { windowMenu } from "./window";
 
-export type { MenubarHost, MenuItem } from "./host";
+export type { MenubarHost, MenuItem, TabGroupEntry } from "./host";
 export { menubarEntries, TITLED, type MenubarEntry } from "./contributed";
 
 /** The bar's menus before command projection: `help` is the Help menu (command-menu.ts's
@@ -25,8 +26,8 @@ export function menubarTemplate(host: MenubarHost, entries: readonly MenubarEntr
     withContributions(viewMenu(host), "view", entries, run),
     withContributions(goMenu(host), "go", entries, run),
     ...PLUGIN_MENUS.flatMap((menu) => contributedMenu(menu, entries, run) ?? []),
-    // S7: plugins add to Window too (Tab Bookmarks…, Tab Sets…).
-    withContributions(host.launcher ? host.launcher.windowMenu() : { role: "windowMenu" }, "window", entries, run),
+    // S7: Window lists the tab groups, and plugins add to it too (Tab Bookmarks…, Tab Sets…).
+    withContributions(windowMenu(host), "window", entries, run),
     ...help,
   ];
 }

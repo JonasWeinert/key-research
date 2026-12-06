@@ -4,6 +4,8 @@ import type { MenuItemConstructorOptions } from "electron";
 
 export type MenuItem = MenuItemConstructorOptions;
 export type Side = "left" | "right";
+/** S7: a tab group of the window in front, for Window › Tab Groups. */
+export interface TabGroupEntry { id: string; name: string; color: string; collapsed: boolean; tabs: number }
 
 export interface MenubarHost {
   platform: NodeJS.Platform;
@@ -43,4 +45,15 @@ export interface MenubarHost {
     reload(): void;
   };
   go: { reopenClosed(): void };
+  /** S7: the window in front's tab groups and what Window › Tab Groups does with them. */
+  window: {
+    tabGroups(): TabGroupEntry[];
+    canGroupActiveTab(): boolean;
+    groupActiveTab(): void;
+    showGroup(id: string): void;
+    foldGroup(id: string, collapsed: boolean): void;
+    renameGroup(id: string): void;
+    newTabInGroup(id: string): void;
+    removeGroup(id: string, closeTabs: boolean): void;
+  };
 }

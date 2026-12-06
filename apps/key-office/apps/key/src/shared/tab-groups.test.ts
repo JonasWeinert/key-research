@@ -43,3 +43,24 @@ describe("tab groups", () => {
     expect(saved?.groups[0].tabs.map((t) => t.groupTag)).toEqual(["t1", undefined, undefined]);
   });
 });
+
+describe("tab recipes in ui actions (S7, S8)", () => {
+  it("accepts every kind of TabRef and refuses fields a TabRef has not", async () => {
+    const { validateUiAction, validateUiResult } = await import("./actions-ui");
+    const refs = [
+      { type: "home" },
+      { type: "content", section: "note", workspaceId: "v", noteId: "n2", title: "Sleep and memory", projectId: undefined },
+      { type: "pdf", workspaceId: "w", hash: "h", title: "Paper", viewState: { page: 3 } },
+      { type: "office", kind: "docx", path: "/a.docx" },
+      { type: "web", url: "https://example.org", title: "Example", link: { workspaceId: "w", recordId: "r" } },
+      { type: "web-pdf", url: "https://example.org/a.pdf", hash: "h", title: "A" },
+      { type: "view", view: "org.key.agent/thread", key: "t1", title: "Thread" },
+    ];
+    for (const ref of refs) {
+      expect(validateUiAction("ui.tab.openRef", { windowId: 7, ref })).toBeTruthy();
+      expect(validateUiResult("ui.tab.ref", { ref, title: "t" })).toBeTruthy();
+    }
+    expect(() => validateUiAction("ui.tab.openRef", { windowId: 7, ref: { type: "content", section: "note", title: "x", html: "<b>" } })).toThrow();
+    expect(() => validateUiAction("ui.tab.openRef", { windowId: 7, ref: { type: "file" } })).toThrow();
+  });
+});
