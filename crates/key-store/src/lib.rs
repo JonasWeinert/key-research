@@ -47,6 +47,7 @@ pub mod html_dom;
 pub mod inbox;
 pub mod inbox_fit;
 pub mod reading;
+pub mod ideas;
 pub mod priority;
 pub mod selection;
 pub mod inbox_selection;

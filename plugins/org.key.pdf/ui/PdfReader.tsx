@@ -34,6 +34,7 @@ import { useFloatingChrome } from "./reader-chrome";
 import type { WebPdfInfo, WebReaderSeam } from "../../org.key.web/ui/api";
 import type { HighlightUsage } from "@key-reader/pdfjs/HighlightInfo";
 import { useReaderSettings } from "./use-reader-settings";
+import { useReaderIdeas } from "./reader-ideas";
 import { sentenceMarks, useReadAloud } from "./read-aloud";
 import { ReadAloudBar } from "./ReadAloudBar";
 import { FirstUseTip } from "../../../apps/key-office/apps/key/src/renderer/explain";
@@ -317,6 +318,12 @@ export default function PdfReader() {
       })));
     };
   }, [document]);
+  // R9: a highlight's idea menu and promoted mark (org.key.ideas), for PDFs in the library.
+  const ideaInvoke = useMemo(() => {
+    const call = bridge().invoke;
+    return call ? <T,>(command: string, args?: Record<string, unknown>) => call<T>(command, args) : undefined;
+  }, []);
+  const ideas = useReaderIdeas(ideaInvoke, typedWorkspace(document?.initial.workspaceId), document?.initial.source.hash, !!document && !(document.initial.web && "url" in document.initial.web));
   const latestState = useRef<PdfJsViewState | undefined>(undefined);
   const stateTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
     undefined,
@@ -905,6 +912,8 @@ export default function PdfReader() {
           )}
           libraryWorks={libraryWorks}
           highlightUsage={usage}
+          onIdea={ideas.onIdea}
+          promotedText={ideas.promotedText}
           referenceInLibrary={(number) => {
             const id = report?.references.find((r) => r.number === number)?.matchedSourceId;
             return id && bridge().readerOpenSource ? () => void bridge().readerOpenSource?.(id, citedWhere()) : null;
@@ -938,6 +947,8 @@ export default function PdfReader() {
             onState={setReadingState}
             onNotice={flash}
             onCite={(passage) => void cite(passage)}
+            onIdea={ideas.onIdea}
+            promotedText={ideas.promotedText}
             onAddToNote={
               bridge().readerAddToNote
                 ? (passage) =>
@@ -949,6 +960,7 @@ export default function PdfReader() {
             }
           />
         )}
+        {ideas.menu}
         {reading && popover?.kind === "type" && (
           <TypographyPopover anchor={popover.anchor} value={typography} onChange={setTypography} onClose={() => setPopover(undefined)} />
         )}

@@ -34,6 +34,8 @@ export function itemWhenContext({ items, workspaceId, invoke }: ItemMenuContext)
     "selection.hasSource": items.some(({ item }) => item.kind === "source"),
     "selection.wholeSources": whole,
     "selection.allWholeSources": items.length > 0 && whole === items.length,
+    // Highlights (a source at one of its highlights): what can be promoted to an idea (R9).
+    "selection.allHighlights": items.length > 0 && items.every(({ item }) => item.kind === "source" && !!item.anchor?.startsWith("highlight:")),
     "selection.trashable": items.length > 0 && items.every(({ item }) => !item.anchor && (item.kind === "source" || item.kind === "note")),
     "workspace.open": !!workspaceId,
     "workspace.invoke": !!invoke && !!workspaceId,

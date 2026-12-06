@@ -343,6 +343,10 @@ interface Props {
   onUnreadable?(reason: string): void;
   onCite?(passage: { text: string; page: number; rects: number[][]; color?: string }): void;
   onAddToNote?(passage: { text: string; page: number; color?: string }): void;
+  /** R9: opens the idea menu for a highlight (Promote to a new idea, or add it to one). */
+  onIdea?(annotationId: string, anchor: HTMLElement): void;
+  /** R9: "Promoted to “…”" for a highlight quoted in ideas. */
+  promotedText?(annotationId: string): string;
   /** Actions the reader's host adds to the selection menu, after Cite. */
   selectionActions?: ReaderSelectionActions;
   /** With it, the host's actions are the selection menu (SelectionMenu.tsx). */
@@ -603,7 +607,7 @@ function rich(text: string, spans: Span[] | undefined, web: WebReadingBackend | 
 }
 
 const ReadingMode = forwardRef<ReadingModeHandle, Props>(function ReadingMode(
-  { title, workspaceId, hash, reader, web, start, typography, invoke, analyse, onExit, onState, onNotice, onUnreadable, onCite, onAddToNote, selectionActions, selectionMode, marks: hostMarks, markActions, pickSelection },
+  { title, workspaceId, hash, reader, web, start, typography, invoke, analyse, onExit, onState, onNotice, onUnreadable, onCite, onAddToNote, onIdea, promotedText, selectionActions, selectionMode, marks: hostMarks, markActions, pickSelection },
   ref,
 ) {
   const palette = usePalette(workspaceId);
@@ -1501,6 +1505,15 @@ const ReadingMode = forwardRef<ReadingModeHandle, Props>(function ReadingMode(
             setCard(null);
             void editAnnotation(card.id, null);
           }}
+          promoted={promotedText?.(card.id)}
+          onIdea={
+            onIdea
+              ? (anchor) => {
+                  setCard(null);
+                  onIdea(card.id, anchor);
+                }
+              : undefined
+          }
         />
       )}
     </div>
@@ -1522,6 +1535,8 @@ function CommentPopover({
   onCancel,
   onSave,
   onDelete,
+  onIdea,
+  promoted,
 }: {
   workspaceId?: string;
   anchor: Anchor;
@@ -1536,6 +1551,8 @@ function CommentPopover({
   onCancel(): void;
   onSave(comment?: string): void;
   onDelete?(): void;
+  onIdea?(anchor: HTMLElement): void;
+  promoted?: string;
 }) {
   const box = useRef<HTMLFormElement>(null);
   const [text, setText] = useState(comment);
@@ -1575,6 +1592,7 @@ function CommentPopover({
         </div>
       )}
       {quote && <blockquote>{quote}</blockquote>}
+      {promoted && <p className="kx-reading-promoted">{promoted}</p>}
       <CommentNoteEditor
         workspaceId={workspaceId}
         autoFocus
@@ -1604,6 +1622,11 @@ function CommentPopover({
         {onDelete && (
           <button type="button" className="kx-reading-button" data-danger onClick={onDelete}>
             Delete highlight
+          </button>
+        )}
+        {onIdea && (
+          <button type="button" className="kx-reading-button" aria-haspopup="dialog" onClick={(event) => onIdea(event.currentTarget)}>
+            Promote to Idea…
           </button>
         )}
         <span className="kx-reading-spacer" />

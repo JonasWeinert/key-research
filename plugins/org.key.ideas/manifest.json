@@ -1,0 +1,285 @@
+{
+  "manifestVersion": 1,
+  "id": "org.key.ideas",
+  "name": "Ideas",
+  "version": "0.1.0",
+  "publisher": {
+    "id": "org.key",
+    "name": "Key"
+  },
+  "description": "Ideas: notes that gather highlights from one source or several, promoted from the reader or the Highlights view.",
+  "license": "LicenseRef-Key",
+  "layer": "app",
+  "keyApi": "^0.1",
+  "runtime": {
+    "kind": "rust",
+    "crate": "key-ideas"
+  },
+  "scheduling": {
+    "commands": [
+      {
+        "command": "ideas_promote",
+        "class": "interactive"
+      },
+      {
+        "command": "ideas_attach",
+        "class": "interactive"
+      },
+      {
+        "command": "ideas_list"
+      },
+      {
+        "command": "ideas_promoted"
+      }
+    ]
+  },
+  "owns": {
+    "actions": [
+      "ideas.*"
+    ],
+    "crates": [
+      "key-ideas"
+    ],
+    "commands": [
+      "ideas",
+      "promote-to-idea"
+    ]
+  },
+  "contributes": {
+    "actions": [
+      {
+        "name": "ideas.promote",
+        "title": "Promote highlights to an idea",
+        "description": "A new idea (a note of kind idea) quoting the highlights given, in that order, each linked to its highlight (source#highlight:<id>). The title is the one given, or the start of the first quote. Highlights with neither words nor a comment are left out; at most 500.",
+        "mutates": true,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string",
+              "pattern": "\\S",
+              "not": {
+                "const": "all"
+              },
+              "description": "The explicit workspace id; never the aggregate all scope"
+            },
+            "annotationIds": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "minItems": 1,
+              "maxItems": 500,
+              "description": "Annotation ids, in the order to quote them"
+            },
+            "title": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "workspaceId",
+            "annotationIds"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "added": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "id",
+            "title",
+            "added"
+          ]
+        }
+      },
+      {
+        "name": "ideas.attach",
+        "title": "Add highlights to an idea",
+        "description": "Quotes the highlights given at the end of an existing idea, each linked to its highlight; highlights it quotes already are not added again (added counts the new ones).",
+        "mutates": true,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string",
+              "pattern": "\\S",
+              "not": {
+                "const": "all"
+              },
+              "description": "The explicit workspace id; never the aggregate all scope"
+            },
+            "ideaId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "annotationIds": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "minItems": 1,
+              "maxItems": 500,
+              "description": "Annotation ids, in the order to quote them"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "ideaId",
+            "annotationIds"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "added": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "id",
+            "title",
+            "added"
+          ]
+        }
+      },
+      {
+        "name": "ideas.list",
+        "title": "List ideas",
+        "description": "The workspace's ideas, most recently edited first, each with how many highlights it quotes and from how many sources.",
+        "mutates": false,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string",
+              "pattern": "\\S",
+              "not": {
+                "const": "all"
+              },
+              "description": "The explicit workspace id; never the aggregate all scope"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "type": "integer"
+              },
+              "highlights": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "sources": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "id",
+              "title",
+              "updatedAt",
+              "highlights",
+              "sources"
+            ]
+          }
+        }
+      },
+      {
+        "name": "ideas.promoted",
+        "title": "Read a source's promoted highlights",
+        "description": "Which of a source's highlights are quoted in ideas, and in which: the reader's promoted marks.",
+        "mutates": false,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string",
+              "pattern": "\\S",
+              "not": {
+                "const": "all"
+              },
+              "description": "The explicit workspace id; never the aggregate all scope"
+            },
+            "sourceId": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "workspaceId",
+            "sourceId"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "highlightId": {
+                "type": "string"
+              },
+              "ideaId": {
+                "type": "string"
+              },
+              "ideaTitle": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "highlightId",
+              "ideaId",
+              "ideaTitle"
+            ]
+          }
+        }
+      }
+    ],
+    "menus": [
+      {
+        "menu": "menubar/library",
+        "action": "ideas",
+        "title": "Ideas",
+        "group": "open",
+        "order": 3
+      }
+    ]
+  }
+}

@@ -22,6 +22,7 @@ key-ereader = { path = "../../plugins/org.key.ereader/crates/key-ereader" }
 key-feeds = { path = "../../plugins/org.key.feeds/crates/key-feeds" }
 key-linked-files = { path = "../../plugins/org.key.files/crates/key-linked-files" }
 key-fill = { path = "../../plugins/org.key.fill/crates/key-fill" }
+key-ideas = { path = "../../plugins/org.key.ideas/crates/key-ideas" }
 key-library-app = { path = "../../plugins/org.key.library/crates/key-library-app" }
 key-connectors = { path = "../../plugins/org.key.literature/crates/key-connectors" }
 key-media = { path = "../../plugins/org.key.media/crates/key-media" }

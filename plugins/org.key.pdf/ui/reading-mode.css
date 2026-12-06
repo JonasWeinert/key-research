@@ -709,6 +709,11 @@ button.kx-reading-comment:hover {
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+.kx-reading-promoted {
+  margin: 0;
+  color: var(--key-ui-muted);
+  font-size: var(--kx-font-size-small);
+}
 .kx-reading-comment-card textarea {
   min-height: 72px;
   resize: vertical;
