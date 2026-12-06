@@ -33,7 +33,7 @@ mod store_tests {
                 },
             ],
             title_column: "title".into(),
-            done_column: None, roles: Default::default(), container: None,
+            done_column: None, roles: Default::default(), container: None, adopts: None,
             views: vec![],
         }
     }
@@ -1217,7 +1217,7 @@ mod view_tests {
                 },
             ],
             title_column: "title".into(),
-            done_column: None, roles: Default::default(), container: None,
+            done_column: None, roles: Default::default(), container: None, adopts: None,
             views: vec![],
         }
     }
@@ -1352,6 +1352,60 @@ mod view_tests {
         assert_eq!(titles(&TaskFilter::default()), ["Read proofs"], "rows stop being tasks with the role");
         store.delete_database("b").unwrap();
         assert!(titles(&TaskFilter { include_done: true, ..Default::default() }).is_empty());
+    }
+
+    #[test]
+    fn databases_adopt_a_shared_type_and_one_view_shows_and_edits_all_their_rows() {
+        use super::{SharedType, TypeField, Types, ViewFilter, ViewSort, ViewSpec};
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let types = Types(&store);
+        let field = |key: &str, kind: &str| TypeField { key: key.into(), name: key.into(), kind: kind.into(), config: json!({}) };
+        assert!(types.save(&SharedType { id: String::new(), name: "Paper".into(), fields: vec![field("title", "text")], revision: 0 }, None).is_err(), "title is every type's own");
+        let paper = types.save(&SharedType { id: String::new(), name: "Paper".into(), fields: vec![field("venue", "text"), field("year", "number")], revision: 0 }, None).unwrap();
+        let column = |id: &str, kind: &str| Column { id: id.into(), name: id.into(), kind: kind.into(), config: json!({}) };
+        let add = |id: &str, title: &str, cells: Json, rank: &str| {
+            let mut all: Map<String, Json> = serde_json::from_value(cells).unwrap();
+            all.insert("title".into(), json!(title));
+            DatabaseOp::AddRow { row_id: Some(id.into()), rank: rank.into(), subject: None, cells: all, body: String::new(), parent_id: None }
+        };
+        let adopt = |fields: Json| DatabaseOp::AdoptType { type_id: Some(paper.id.clone()), fields: serde_json::from_value(fields).unwrap() };
+        // Two databases name the fields differently; a third does not adopt the type.
+        let mut a = schema();
+        a.columns.extend([column("where", "text"), column("when", "number")]);
+        let r = store.create_database("a", &a).unwrap().revision;
+        assert!(store.apply_database_ops("a", r, &[adopt(json!({"year": "where"}))]).is_err(), "a text column cannot hold a number field");
+        store.apply_database_ops("a", r, &[adopt(json!({"venue": "where", "year": "when"})), add("a1", "Heron flight", json!({"where": "Ibis", "when": 2021}), "a"), add("a2", "Egret nests", json!({"where": "Auk", "when": 2019}), "b")]).unwrap();
+        let mut b = schema();
+        b.columns.push(column("journal", "text"));
+        let r = store.create_database("b", &b).unwrap().revision;
+        store.apply_database_ops("b", r, &[adopt(json!({"venue": "journal"})), add("b1", "Crane calls", json!({"journal": "Ibis"}), "a")]).unwrap();
+        let r = store.create_database("c", &schema()).unwrap().revision;
+        store.apply_database_ops("c", r, &[add("c1", "Not a paper", json!({}), "a")]).unwrap();
+        assert_eq!(types.adopters(&paper.id).unwrap(), ["a", "b"]);
+        // The view code runs unchanged over the type's schema: filter and sort by fields.
+        let (mut snapshot, owners) = types.snapshot(&paper.id).unwrap();
+        let spec = ViewSpec { filter: Some(ViewFilter::Condition { column: "venue".into(), op: "is".into(), value: json!("Ibis") }), sorts: vec![ViewSort { column: "title".into(), descending: false }], ..Default::default() };
+        let window = snapshot.window(&spec, 0, 50).unwrap();
+        let shown: Vec<(String, Json, String)> = window.rows.iter().map(|r| (r.id.clone(), r.cells.get("title").cloned().unwrap_or(Json::Null), owners[&r.id].clone())).collect();
+        assert_eq!(shown, [("b1".to_string(), json!("Crane calls"), "b".to_string()), ("a1".to_string(), json!("Heron flight"), "a".to_string())]);
+        assert_eq!(snapshot.window(&ViewSpec::default(), 0, 50).unwrap().total, 3, "every adopting database's rows, no others");
+        // An edit goes back to the row's own database and column.
+        let (database, revision, op) = types.cell_op("b1", "venue", json!("Auk")).unwrap();
+        assert_eq!(database, "b");
+        store.apply_database_ops(&database, revision, &[op]).unwrap();
+        assert_eq!(store.database_row("b", "b1").unwrap().unwrap().cells["journal"], json!("Auk"));
+        assert!(types.cell_op("b1", "year", json!(2020)).is_err(), "b has no column for the year");
+        // A field that goes is no longer mapped; a type in use cannot be deleted.
+        let kept = types.save(&SharedType { fields: vec![field("venue", "text")], ..paper.clone() }, Some(paper.revision)).unwrap();
+        assert_eq!(store.database("a").unwrap().unwrap().schema.adopts.unwrap().fields, std::collections::BTreeMap::from([("venue".to_string(), "where".to_string())]));
+        assert!(types.delete(&kept.id).is_err());
+        for id in ["a", "b"] {
+            let r = store.database(id).unwrap().unwrap().revision;
+            store.apply_database_ops(id, r, &[DatabaseOp::AdoptType { type_id: None, fields: Default::default() }]).unwrap();
+        }
+        assert!(types.delete(&kept.id).unwrap());
+        assert!(types.list().unwrap().is_empty());
     }
 
     #[test]
@@ -2405,7 +2459,7 @@ fn empty_sorts_last_and_cache_is_bounded() {
             },
         ],
         title_column: "t".into(),
-        done_column: None, roles: Default::default(), container: None,
+        done_column: None, roles: Default::default(), container: None, adopts: None,
         views: vec![],
     };
     store.create_database("db", &schema).unwrap();
@@ -2481,7 +2535,7 @@ fn relations_bound_lookups_backlinks_and_undo() {
             },
         ],
         title_column: "t".into(),
-        done_column: None, roles: Default::default(), container: None,
+        done_column: None, roles: Default::default(), container: None, adopts: None,
         views: vec![],
     };
     store.create_database("db", &schema).unwrap();
@@ -2633,7 +2687,7 @@ fn missing_relation_and_note_deletion_are_resolved() {
             },
         ],
         title_column: "t".into(),
-        done_column: None, roles: Default::default(), container: None,
+        done_column: None, roles: Default::default(), container: None, adopts: None,
         views: vec![],
     };
     store.create_database("db", &schema).unwrap();
@@ -2718,7 +2772,7 @@ fn option_order_drives_grouping_and_descending_sort() {
             },
         ],
         title_column: "t".into(),
-        done_column: None, roles: Default::default(), container: None,
+        done_column: None, roles: Default::default(), container: None, adopts: None,
         views: vec![],
     };
     store.create_database("db", &schema).unwrap();
@@ -2795,7 +2849,7 @@ fn deleting_a_database_drops_owned_links_and_breaks_incoming_row_links() {
             },
         ],
         title_column: "t".into(),
-        done_column: None, roles: Default::default(), container: None,
+        done_column: None, roles: Default::default(), container: None, adopts: None,
         views: vec![],
     };
     store.create_database("db", &schema).unwrap();
@@ -2863,7 +2917,7 @@ fn bound_topic_lookup_reads_subject_fields() {
             },
         ],
         title_column: "t".into(),
-        done_column: None, roles: Default::default(), container: None,
+        done_column: None, roles: Default::default(), container: None, adopts: None,
         views: vec![],
     };
     store.create_database("db", &schema).unwrap();

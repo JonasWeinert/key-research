@@ -253,10 +253,10 @@ impl Library {
         let version: i64 = conn
             .pragma_query_value(None, "user_version", |r| r.get(0))
             .map_err(err)?;
-        if version > 15 {
+        if version > 16 {
             return Err("library was created by a newer Key version".into());
         }
-        if version > 0 && version < 15 {
+        if version > 0 && version < 16 {
             let backup = library
                 .root
                 .join(format!("library-before-v{version}-migration.sqlite3"));
@@ -321,6 +321,13 @@ impl Library {
         }
         if version < 15 {
             conn.execute_batch(include_str!("migrations/015_record_containers.sql")).map_err(err)?;
+            let broken: Option<String> = conn.query_row("PRAGMA foreign_key_check(workspace_records)", [], |r| r.get(0)).optional().map_err(err)?;
+            if broken.is_some() {
+                return Err("The workspace records' upgrade left a broken reference".into());
+            }
+        }
+        if version < 16 {
+            conn.execute_batch(include_str!("migrations/016_record_views.sql")).map_err(err)?;
             let broken: Option<String> = conn.query_row("PRAGMA foreign_key_check(workspace_records)", [], |r| r.get(0)).optional().map_err(err)?;
             if broken.is_some() {
                 return Err("The workspace records' upgrade left a broken reference".into());

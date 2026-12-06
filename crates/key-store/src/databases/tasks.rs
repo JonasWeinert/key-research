@@ -53,7 +53,8 @@ pub struct TaskFilter {
     pub limit: Option<u32>,
 }
 
-/// org.key.databases' `data` section (its manifest says the same).
+/// org.key.databases' `data` section (its manifest says the same): the task index and the
+/// shared types (B3).
 pub fn declaration() -> Declaration {
     serde_json::from_value(json!({ "version": 1, "collections": [
         { "name": COLLECTION, "scope": "item", "schema": { "type": "object", "required": ["database", "done"] }, "indexes": [
@@ -62,12 +63,22 @@ pub fn declaration() -> Declaration {
             { "name": "assignee", "paths": ["$.assignee", "$.done"] },
             { "name": "database", "paths": ["$.database"] }
         ] },
-        { "name": STATE, "scope": "plugin", "schema": { "type": "object" } }
+        { "name": STATE, "scope": "plugin", "schema": { "type": "object" } },
+        { "name": "types", "scope": "plugin", "schema": { "type": "object", "required": ["name", "fields"] } }
     ] }))
     .expect("the databases' data declaration")
 }
 
-fn plugin() -> PluginId {
+/// Declares org.key.databases' data when it differs from what the store holds.
+pub(crate) fn declare(store: &Store) -> Result<()> {
+    let current = store.plugin_data_declaration(&plugin())?;
+    if current.as_ref().is_none_or(|(state, d)| state != "active" || *d != declaration()) {
+        store.declare_plugin_data(&plugin(), &declaration())?;
+    }
+    Ok(())
+}
+
+pub(crate) fn plugin() -> PluginId {
     PluginId::new(PLUGIN).expect("the databases plugin's id")
 }
 
@@ -182,10 +193,7 @@ pub struct Tasks<'a>(pub &'a Store);
 impl Tasks<'_> {
     /// Declares the data when it differs, and builds the index from every database once.
     pub fn ensure(&self) -> Result<()> {
-        let current = self.0.plugin_data_declaration(&plugin())?;
-        if current.as_ref().is_none_or(|(state, d)| state != "active" || *d != declaration()) {
-            self.0.declare_plugin_data(&plugin(), &declaration())?;
-        }
+        declare(self.0)?;
         if self.0.plugin_record(&plugin(), STATE, "built", &NoUpgrader)?.is_none() {
             self.rebuild()?;
         }

@@ -17,6 +17,10 @@ export type DatabaseRole = "done" | "due" | "assignee" | "status";
 export interface DatabaseTask { databaseId: string; databaseTitle: string; databaseRevision: number; doneColumn?: string | null; rowId: string; title: string; done: boolean; due?: string; assignee?: string; assignees?: string[]; status?: string }
 export interface DatabaseTasks { tasks: DatabaseTask[]; databases: import("./actions-library").LibraryRecord[] }
 export interface DatabaseTaskFilter { includeDone?: boolean; assignee?: string; dueBy?: string; databaseId?: string; limit?: number }
+/** A shared type (B3): fields databases adopt by mapping each to a column of its type. */
+export interface DatabaseTypeField { key: string; name: string; type: string; config?: unknown }
+export interface DatabaseSharedType { id: string; name: string; fields: DatabaseTypeField[]; revision: number }
+export interface DatabaseTypeView { view: import("./actions-library").LibraryRecord; type: DatabaseSharedType; window: DatabaseWindow; databases: Record<string, string>; databaseTitles: Record<string, string> }
 export interface DatabaseSchema { columns: DatabaseColumn[]; titleColumn: string; doneColumn?: string | null; roles?: Partial<Record<DatabaseRole, string>>; /** The container this table is in (B1). */ container?: string | null; views: Record<string, unknown>[] }
 export interface DatabaseRow { id: string; rank: string; subject: DatabaseRef | null; cells: Record<string, unknown>; revision: number; createdAt: number; updatedAt: number }
 export interface DatabaseWindowRow extends DatabaseRow { parentId: string | null; depth: number; childCount: number; childDone: number; context: boolean }
@@ -108,6 +112,12 @@ export function databaseCommands(workspaceId: string, databaseAction: DatabaseAc
     addTable: (id: string, title: string) => databaseAction("database.container.addTable", { workspaceId, id, title }),
     /** Tasks across the workspace's databases (B2). */
     tasks: (filter: DatabaseTaskFilter = {}) => databaseAction("database.tasks.list", { workspaceId, ...filter }),
+    /** Shared types and views of one across databases (B3). */
+    types: () => databaseAction("database.type.list", { workspaceId }),
+    typeView: (id: string, offset: number, limit: number) => databaseAction("database.typeView.window", { workspaceId, id, offset, limit }),
+    saveTypeView: (title: string, typeId: string, id?: string, expectedRevision?: number) =>
+      databaseAction("database.typeView.save", { workspaceId, title, typeId, ...(id ? { id } : {}), ...(expectedRevision !== undefined ? { expectedRevision } : {}) }),
+    typeViewSetCell: (rowId: string, field: string, value: unknown) => databaseAction("database.typeView.setCell", { workspaceId, rowId, field, value }),
   };
 }
 async function rowViewer(workspaceId: string, databaseId: string): Promise<string | undefined> {
@@ -128,6 +138,7 @@ export interface DatabaseTypes {
   DatabaseRollupField: DatabaseRollupField; DatabaseOp: DatabaseOp; DatabaseApply: DatabaseApply; DatabaseResidency: DatabaseResidency;
   DatabaseAddChoices: DatabaseAddChoices; DatabaseFilterToken: DatabaseFilterToken; DatabaseAddResult: DatabaseAddResult; DatabaseAutoAddRule: DatabaseAutoAddRule; ItemView: ItemView;
   DatabaseTaskFilter: DatabaseTaskFilter; DatabaseTasks: DatabaseTasks;
+  DatabaseSharedType: DatabaseSharedType; DatabaseTypeView: DatabaseTypeView;
 }
 
 /** Apply schema operations only; row ordering and membership remain host-owned. */

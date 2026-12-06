@@ -733,6 +733,17 @@ impl Store {
             total,
         ))
     }
+    /// A snapshot over rows gathered elsewhere (a shared type's view, B3): the same view code
+    /// as a database's, over a schema made for them.
+    pub(crate) fn snapshot_of_rows(database: Database, list: Vec<SnapshotRow>) -> TableSnapshot {
+        let mut extra_keys = ExtraKeys::new();
+        let mut rows = CompactRows::default();
+        for row in list {
+            rows.push(CompactRow::from_public(row, &database.schema, &mut extra_keys));
+        }
+        let row_heap_bytes = rows.iter().map(CompactRow::heap_size).sum();
+        TableSnapshot { database, rows, extra_keys, cache: Default::default(), resolved: Default::default(), row_heap_bytes, resolved_heap_bytes: 0, formulas: None, formula_stamp: None }
+    }
     /// Read the next page in its own transaction and reject a changed database.
     pub fn database_snapshot_next(
         &self,
@@ -2084,7 +2095,7 @@ mod compact_tests {
                 },
             ],
             title_column: "title".into(),
-            done_column: None, roles: Default::default(), container: None,
+            done_column: None, roles: Default::default(), container: None, adopts: None,
             views: vec![],
         };
         store.create_database("db", &schema).unwrap();
@@ -2146,7 +2157,7 @@ mod compact_tests {
                 },
             ],
             title_column: "title".into(),
-            done_column: None, roles: Default::default(), container: None,
+            done_column: None, roles: Default::default(), container: None, adopts: None,
             views: vec![],
         };
         store.create_database("db", &schema).unwrap();
@@ -2191,7 +2202,7 @@ mod compact_tests {
                 config: json!({}),
             }],
             title_column: "title".into(),
-            done_column: None, roles: Default::default(), container: None,
+            done_column: None, roles: Default::default(), container: None, adopts: None,
             views: vec![],
         };
         store.create_database("db", &schema).unwrap();
@@ -2247,7 +2258,7 @@ mod compact_tests {
                 config: json!({}),
             }],
             title_column: "title".into(),
-            done_column: None, roles: Default::default(), container: None,
+            done_column: None, roles: Default::default(), container: None, adopts: None,
             views: vec![],
         };
         store.create_database("db", &schema).unwrap();
@@ -2308,7 +2319,7 @@ mod compact_tests {
                 },
             ],
             title_column: "title".into(),
-            done_column: None, roles: Default::default(), container: None,
+            done_column: None, roles: Default::default(), container: None, adopts: None,
             views: vec![],
         };
         let row = SnapshotRow { id: "row".into(), parent_id: None, child_count: 0, child_done: 0, depth: 0, context: false, rank: "A".into(), subject: None,

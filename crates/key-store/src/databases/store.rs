@@ -151,6 +151,14 @@ pub enum DatabaseOp {
         #[serde(default)]
         column_id: Option<String>,
     },
+    /// Adopts a shared type (B3), mapping its fields to columns of their type, or stops
+    /// adopting one (`None`).
+    AdoptType {
+        #[serde(default)]
+        type_id: Option<String>,
+        #[serde(default)]
+        fields: std::collections::BTreeMap<String, String>,
+    },
     AddColumn {
         column: Column,
         #[serde(default)]
@@ -1156,6 +1164,17 @@ impl Store {
                     }
                     DatabaseOp::SetRole { role, column_id } => {
                         schema.set_role(role, column_id.as_deref())?;
+                        save_schema_in(db, database_id, &schema)?;
+                    }
+                    DatabaseOp::AdoptType { type_id, fields } => {
+                        schema.adopts = match type_id {
+                            Some(type_id) => {
+                                let adoption = Adoption { type_id: type_id.clone(), fields: fields.clone() };
+                                super::types::check_adoption(db, &schema, &adoption)?;
+                                Some(adoption)
+                            }
+                            None => None,
+                        };
                         save_schema_in(db, database_id, &schema)?;
                     }
                     DatabaseOp::ReorderColumns { column_ids } => {

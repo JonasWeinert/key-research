@@ -154,10 +154,11 @@ fn database_specs_are_explicit_closed_and_routed_to_their_handlers() {
     let database: Vec<_> = specs.iter().filter(|a| route(a["name"].as_str().unwrap()).starts_with("store_database_")).collect();
     // The 20 that were key-actions' (the residency stayed the kernel's), the daily sweep and
     // the auto-add job's run, "add all that match" into one relation cell (database.cell.linkMatching),
-    // a container's save and get (F11) and new table (B1), and the task list (B2).
-    assert_eq!(database.len(), 20 + 7);
+    // a container's save and get (F11) and new table (B1), the task list (B2), and shared
+    // types and their views (B3).
+    assert_eq!(database.len(), 20 + 13);
     let writes: Vec<&str> = database.iter().filter(|a| a["mutates"] == true).map(|a| a["name"].as_str().unwrap()).collect();
-    assert_eq!(writes, ["database.create", "database.delete", "database.cell.linkMatching", "database.apply", "database.addMatching", "database.removeAutoAdd", "database.sweep", "database.autoAdd.run", "database.container.save", "database.container.addTable"]);
+    assert_eq!(writes, ["database.create", "database.delete", "database.cell.linkMatching", "database.apply", "database.addMatching", "database.removeAutoAdd", "database.sweep", "database.autoAdd.run", "database.container.save", "database.container.addTable", "database.type.save", "database.type.delete", "database.typeView.save", "database.typeView.setCell"]);
     let destructive: Vec<&str> = specs.iter().filter(|a| a["destructive"] == true).map(|a| a["name"].as_str().unwrap()).collect();
     assert_eq!(destructive, ["database.delete"]);
     for spec in database {
@@ -170,7 +171,7 @@ fn database_specs_are_explicit_closed_and_routed_to_their_handlers() {
     }
     let apply = specs.iter().find(|a| a["name"] == "database.apply").unwrap();
     let variants = apply["params"]["properties"]["ops"]["items"]["oneOf"].as_array().unwrap();
-    assert_eq!(variants.len(), 19);
+    assert_eq!(variants.len(), 20);
     for variant in variants {
         assert_eq!(variant["additionalProperties"], false);
         assert!(variant["required"].as_array().unwrap().contains(&json!("type")));

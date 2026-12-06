@@ -57,7 +57,7 @@ pub fn schema(tool: &Tool) -> Schema {
     let view = |id: &str, name: &str, ids: Vec<String>| json!({ "id": id, "name": name, "layout": "table", "filter": null, "sorts": [], "group": null,
         "columns": ids.iter().map(|c| json!({ "id": c, "width": if c == "study" { 240 } else { 120 }, "hidden": false, "pinned": c == "study" })).collect::<Vec<_>>() });
     let all: Vec<String> = columns.iter().map(|c| c.id.clone()).collect();
-    Schema { columns, title_column: "study".into(), done_column: None, roles: Default::default(), container: None, views: vec![view("summary", "Summary", summary), view("assessment", "Assessment", all)] }
+    Schema { columns, title_column: "study".into(), done_column: None, roles: Default::default(), container: None, adopts: None, views: vec![view("summary", "Summary", summary), view("assessment", "Assessment", all)] }
 }
 
 /// Sets up a tool for the review: its database, and the tool's reference in the library so its

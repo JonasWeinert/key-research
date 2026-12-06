@@ -20,6 +20,8 @@ mod row_formula;
 mod schema;
 mod store;
 mod tasks;
+mod types;
+pub use types::{SharedType, TypeField, Types};
 pub use tasks::{Task, TaskFilter, Tasks, declaration as task_declaration};
 mod tree;
 mod views;

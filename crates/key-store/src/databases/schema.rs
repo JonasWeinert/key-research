@@ -24,6 +24,10 @@ pub struct Schema {
     /// sweep keeps both sides in step.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub container: Option<String>,
+    /// The shared type this database adopts (B3): which column holds each of the type's
+    /// fields. Its title is always the database's title column.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub adopts: Option<Adoption>,
     #[serde(default)]
     pub views: Vec<Json>,
 }
@@ -41,6 +45,16 @@ pub struct Roles {
     pub assignee: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub status: Option<String>,
+}
+
+/// A database's adoption of a shared type (B3): the type and, per field key, its column.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Adoption {
+    #[serde(rename = "type")]
+    pub type_id: String,
+    #[serde(default)]
+    pub fields: std::collections::BTreeMap<String, String>,
 }
 
 /// The roles a column can play.
@@ -166,6 +180,11 @@ impl Schema {
     /// After a change to the columns: `doneColumn` is the done role, and the other roles whose
     /// column went or no longer fits are cleared.
     pub fn settle_roles(&mut self) {
+        // A type's field whose column went is no longer mapped (B3).
+        if let Some(adoption) = &mut self.adopts {
+            let columns = &self.columns;
+            adoption.fields.retain(|_, id| columns.iter().any(|c| c.id == *id));
+        }
         self.roles.done = self.done_column.clone();
         let columns = self.columns.clone();
         // The done column keeps its own rules (the ops clear it; validation refuses a wrong one).

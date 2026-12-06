@@ -15,7 +15,7 @@ fn schema(key: &str) -> Schema {
             Column { id: "s".into(), name: "Score".into(), kind: "pluginField".into(), config: json!({"key": key}) },
         ],
         title_column: "t".into(),
-        done_column: None, roles: Default::default(), container: None,
+        done_column: None, roles: Default::default(), container: None, adopts: None,
         views: vec![],
     }
 }

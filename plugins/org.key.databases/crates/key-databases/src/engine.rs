@@ -186,7 +186,7 @@ fn default_schema() -> Schema {
             config: serde_json::json!({}),
         }],
         title_column: "title".into(),
-        done_column: None, roles: Default::default(), container: None,
+        done_column: None, roles: Default::default(), container: None, adopts: None,
         views: vec![
             serde_json::json!({"id":"all","name":"All","layout":"table","filter":null,"sorts":[],"group":null,"columns":[{"id":"title","width":240,"hidden":false,"pinned":false}]}),
         ],
@@ -1443,6 +1443,55 @@ impl Lifecycle {
             .collect();
         let databases: Vec<&WorkspaceRecord> = found.iter().filter(|r| r.kind == "database" && schemas.contains_key(&r.id)).collect();
         Ok(serde_json::json!({ "tasks": listed, "databases": databases }))
+    }
+
+    /// Saves a shared type (B3); adopting databases whose mapped fields went are written too.
+    pub fn save_type(&self, store: &Store, shared: &key_store::databases::SharedType, expected_revision: Option<u64>) -> Result<key_store::databases::SharedType, String> {
+        let types = key_store::databases::Types(store);
+        let saved = types.save(shared, expected_revision)?;
+        for id in types.adopters(&saved.id)? {
+            self.invalidate(&id)?;
+        }
+        Ok(saved)
+    }
+
+    /// Creates or updates a view of a shared type: a workspace record of kind `view` naming
+    /// the type and the view's spec (filter, sorts, hidden fields).
+    pub fn save_type_view(&self, store: &Store, library: &dyn Records, id: Option<&str>, title: &str, type_id: &str, spec: &ViewSpec, expected_revision: Option<i64>) -> Result<WorkspaceRecord, String> {
+        if key_store::databases::Types(store).get(type_id)?.is_none() {
+            return Err("No such type".into());
+        }
+        if let Some(id) = id && library.workspace_record(id)?.is_some_and(|r| r.kind != TYPE_VIEW) {
+            return Err("Not a view of a type".into());
+        }
+        let properties = serde_json::json!({ "type": type_id, "view": spec });
+        library.save_record(id, TYPE_VIEW, title.trim(), &properties, "", expected_revision)
+    }
+
+    /// A window of a view of a shared type: the rows of every database that adopts it, through
+    /// the same view code as one database's (`view` overrides the stored spec), each with its
+    /// database.
+    pub fn type_view(&self, store: &Store, library: &dyn Records, id: &str, view: Option<&ViewSpec>, offset: usize, limit: usize) -> Result<serde_json::Value, String> {
+        let record = library.workspace_record(id)?.filter(|r| r.kind == TYPE_VIEW).ok_or("No such view")?;
+        let type_id = record.properties.get("type").and_then(serde_json::Value::as_str).ok_or("The view names no type")?.to_string();
+        let stored: ViewSpec = record.properties.get("view").cloned().map(serde_json::from_value).transpose().map_err(|e| e.to_string())?.unwrap_or_default();
+        let spec = ViewSpec { bounded_relations: true, ..view.cloned().unwrap_or(stored) };
+        let types = key_store::databases::Types(store);
+        let shared = types.get(&type_id)?.ok_or("The view's type was deleted")?;
+        let (mut snapshot, owners) = types.snapshot(&type_id)?;
+        let window = snapshot.window(&spec, offset, limit)?;
+        let databases: serde_json::Map<String, serde_json::Value> = window.rows.iter().filter_map(|r| owners.get(&r.id).map(|d| (r.id.clone(), serde_json::Value::String(d.clone())))).collect();
+        let mut ids: Vec<String> = owners.values().cloned().collect();
+        ids.sort();
+        ids.dedup();
+        let titles: serde_json::Map<String, serde_json::Value> = library.full_records_by_id(&ids, false)?.into_iter().map(|r| (r.id, serde_json::Value::String(r.title))).collect();
+        Ok(serde_json::json!({ "view": record, "type": shared, "window": window, "databases": databases, "databaseTitles": titles }))
+    }
+
+    /// Writes one field of a row shown in a view of a type, in the row's own database.
+    pub fn type_view_set_cell(&self, store: &Store, library: &dyn Records, row_id: &str, field: &str, value: serde_json::Value) -> Result<DatabaseApplyResult, String> {
+        let (database, revision, op) = key_store::databases::Types(store).cell_op(row_id, field, value)?;
+        self.apply(store, library, &database, revision, &[op])
     }
 
     /// Run one auto-add rule (its automation's step); returns the database when it changed.
@@ -4252,6 +4301,8 @@ fn added(rows: &[String]) -> serde_json::Value {
 }
 
 /// The workspace record kind of a database container (F11).
+/// A workspace record that shows a shared type's rows across databases (B3).
+pub const TYPE_VIEW: &str = "view";
 pub const CONTAINER: &str = "container";
 
 /// A container record's member databases, in order.

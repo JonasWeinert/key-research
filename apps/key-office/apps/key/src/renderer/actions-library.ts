@@ -133,6 +133,13 @@ export interface LibraryActionContract {
   "database.container.addTable": [{ id: string; title: string }, { container: LibraryRecord; database: LibraryRecord }];
   // The global task index (B2).
   "database.tasks.list": [DB["DatabaseTaskFilter"], DB["DatabaseTasks"]];
+  // Shared types and their views (B3).
+  "database.type.list": [Record<string, never>, DB["DatabaseSharedType"][]];
+  "database.type.save": [{ type: Omit<DB["DatabaseSharedType"], "id" | "revision"> & { id?: string }; expectedRevision?: number }, DB["DatabaseSharedType"]];
+  "database.type.delete": [{ id: string }, boolean];
+  "database.typeView.save": [{ id?: string; title: string; typeId: string; expectedRevision?: number }, LibraryRecord];
+  "database.typeView.window": [{ id: string; offset: number; limit: number }, DB["DatabaseTypeView"]];
+  "database.typeView.setCell": [{ rowId: string; field: string; value: unknown }, DB["DatabaseApply"]];
   "library.item.view": [{ item: DB["DatabaseRef"] }, DB["ItemView"]];
   "link.highlightUses": [{ sourceId: string; highlightId: string }, LibraryHighlightUse[]];
   "fill.recipe.list": [Empty, Recipe[]];
