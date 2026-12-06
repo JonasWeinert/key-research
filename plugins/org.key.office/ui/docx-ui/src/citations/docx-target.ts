@@ -1,8 +1,8 @@
 // The DOCX document as a CitationTarget: Key's `cite.*` host commands. Every mutating call's
 // patch goes through the editor, so the canvas redraws and the ribbon updates.
-import type { BibliographyUpdate, DocCitation } from "../engine/protocol";
+import type { BibliographyUpdate, DocCitation, RoundTripInfo } from "../engine/protocol";
 import type { EditorController } from "../state/editor";
-import type { CitationData, CitationTarget, NotePlacement } from "@key/office-kit/citations/model";
+import type { CitationData, CitationFormat, CitationPiece, CitationTarget, CitationUpdate, NotePlacement } from "@key/office-kit/citations/model";
 
 export class DocxCitationTarget implements CitationTarget {
   /** Calls the host doesn't know (older host): skipped from then on. */
@@ -21,7 +21,7 @@ export class DocxCitationTarget implements CitationTarget {
   list(): Promise<DocCitation[]> {
     return this.editor.client.run("cite.list", { doc: this.doc });
   }
-  async apply(updates: { id: string; text: string; href?: string }[], bibliography?: BibliographyUpdate, options: { merge?: boolean } = {}): Promise<void> {
+  async apply(updates: CitationUpdate[], bibliography?: BibliographyUpdate, options: { merge?: boolean } = {}): Promise<void> {
     const mergeUndo = options.merge || this.mergeNextApply || undefined;
     this.mergeNextApply = false;
     const { patch } = await this.editor.client.run("cite.apply", { doc: this.doc, updates, bibliography, mergeUndo });
@@ -59,7 +59,7 @@ export class DocxCitationTarget implements CitationTarget {
     const { patch } = await this.editor.client.run("cite.insertBibliography", { doc: this.doc, ...bibliography });
     this.editor.apply(patch);
   }
-  async convert(conversions: { id: string; href: string; text: string }[]): Promise<string[]> {
+  async convert(conversions: { id: string; href: string; text: string; pieces?: CitationPiece[] }[]): Promise<string[]> {
     const { patch, skipped } = await this.editor.client.run("cite.convert", { doc: this.doc, conversions });
     this.editor.apply(patch);
     return skipped ?? [];
@@ -116,6 +116,10 @@ export class DocxCitationTarget implements CitationTarget {
   }
   async useKeyFormat(): Promise<void> {
     await this.editor.client.run("cite.useKeyFormat", { doc: this.doc });
+  }
+  async setFormat(format: CitationFormat): Promise<{ changed: boolean; roundTrip?: RoundTripInfo }> {
+    const r = await this.editor.client.run("cite.setFormat", { doc: this.doc, format });
+    return { changed: r.changed, ...(r.roundTrip ? { roundTrip: r.roundTrip } : {}) };
   }
 
   /** Runs a call the host may not have yet; false when it doesn't. */

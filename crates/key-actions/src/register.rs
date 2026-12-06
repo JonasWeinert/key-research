@@ -244,11 +244,17 @@ pub const ALIASES: &[(&str, &str)] = &[
     ("citations.getData", "office.citation.data.get"),
     ("citations.setData", "office.citation.data.set"),
     ("citations.useKeyFormat", "office.citation.adoptKeyFormat"),
+    ("citations.setFormat", "office.citation.format.set"),
     ("citations.refresh", "office.citation.refresh"),
     ("citations.cite", "office.citation.cite"),
     ("citations.scan", "office.citation.scan"),
     ("citations.scanText", "office.citation.scanText"),
-    ("citations.zoteroField", "office.citation.zoteroField"),
+    ("citations.field", "office.citation.field"),
+    ("citations.read", "office.citation.read"),
+    // One action for every citation format (Key's, Zotero's, EndNote's): the Zotero-only one
+    // maps to it with `format: "zotero"`.
+    ("citations.zoteroField", "office.citation.field"),
+    ("office.citation.zoteroField", "office.citation.field"),
     ("addins.status", "office.addin.status"),
     ("addins.install", "office.addin.install"),
     ("addins.setup", "office.addin.setup"),
@@ -258,7 +264,7 @@ pub const ALIASES: &[(&str, &str)] = &[
 /// `ui.content.open` become `ui.tab.open {target}`, `ui.tab.splitRight` becomes
 /// `ui.tab.split {direction: "right"}` (the TypeScript UI owner maps them, in
 /// `main/actions.ts`). `library.source.edit` keeps its parameters unchanged.
-pub const PARAMETER_MAPPED: &[&str] = &["ui.source.open", "ui.content.open", "ui.tab.splitRight"];
+pub const PARAMETER_MAPPED: &[&str] = &["ui.source.open", "ui.content.open", "ui.tab.splitRight", "office.citation.zoteroField", "citations.zoteroField"];
 
 /// The current name for `name`: itself unless it is a deprecated alias.
 pub fn resolve_alias(name: &str) -> &str {

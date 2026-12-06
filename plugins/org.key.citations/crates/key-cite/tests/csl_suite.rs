@@ -152,7 +152,7 @@ fn run_case(text: &str) -> Outcome {
             }
             out
         }
-        None => vec![CitationInput { items: ids.iter().map(|id| CiteItem { id: id.clone(), ..Default::default() }).collect(), note_number: None }],
+        None => vec![CitationInput { items: ids.iter().map(|id| CiteItem { id: id.clone(), ..Default::default() }).collect(), note_number: None, group: None }],
     };
     let bibliography = mode == "bibliography";
     let request = RenderRequest { citations, bibliography, uncited: vec![] };

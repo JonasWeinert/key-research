@@ -121,11 +121,13 @@ A bookmark takes inline text.
 | `citations.convert` | docx/pptx | yes | doc, conversions |
 | `citations.remove` | docx/pptx | yes | doc, id |
 | `citations.useKeyFormat` | docx | yes | doc |
+| `citations.setFormat` | docx | yes | doc, format (key, zotero, endnote) |
 | `citations.getData` | docx/pptx |  | doc |
 | `citations.setData` | docx/pptx | yes | doc, data |
 | `citations.bibliography` | docx/pptx | yes | doc, entries, hangingIndent?, anchor?, position?, slide?, title? |
 | `citations.scanText` | docx |  | doc, library? |
-| `citations.zoteroField` | docx |  | items, csl, text, noteIndex? |
+| `citations.field` | docx |  | items, csl?, text?, parts?, pieces?, group?, format? (key, zotero, endnote), target? (word, libreoffice), noteIndex? — replaces `citations.zoteroField` (`office.citation.zoteroField`, a deprecated alias with `format: zotero`) |
+| `citations.read` | docx |  | links? ({href, text, between?}), fields? — an add-in's document: its citations (Key's by group, Zotero's, EndNote's) and its format |
 | `engine.commands` | docx/pptx |  | doc?, kind?, filter? |
 | `engine.command` | docx/pptx | yes | doc, id, params? |
 | `engine.query` | docx/pptx |  | doc, name, params? |
@@ -149,9 +151,9 @@ Notes on some:
   Word document's PDF is WordCraft's PDF writer, other copies the engines' encoders; decks take
   `params` (`layout: slides|notes|handouts`, `perPage`, `slides: "1-3,5"`, `slide`, `scale`). File
   › Export and a deck's Print go through it (main/index.ts). A Word copy's `params.citations`
-  (`zotero`, `word`, `plain`, `key`) writes its citations for that manager; `document.exportFor`
-  is the same as one action (Key's export menu: Word Document for Zotero, with Word Citations,
-  with Plain Citations). A deck's copy takes `plain` or `key` only (PowerPoint Presentation with
+  (`zotero`, `endnote`, `word`, `plain`, `key`) writes its citations for that manager;
+  `document.exportFor` is the same as one action (Key's export menu: Word Document for Zotero, for
+  EndNote, with Word Citations, with Plain Citations). A deck's copy takes `plain` or `key` only (PowerPoint Presentation with
   Plain Citations): no citation manager has a citation form in PowerPoint files.
 - Round-trip mode (`docx/src/roundtrip.rs`): `document.open` turns a Word file's Zotero,
   Mendeley, Word and EndNote citations into Key citations for the session and every save puts them

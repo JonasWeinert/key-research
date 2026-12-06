@@ -14,7 +14,9 @@ export const DESTRUCTIVE_ACTIONS: ReadonlySet<string> = new Set(registerTable.de
 export const resolveActionAlias = (name: string): string => ACTION_ALIASES[name] ?? name;
 /** Office's register names (office.*) ↔ the office host's own command names. */
 const OFFICE_REGISTER = new Map(Object.entries(ACTION_ALIASES).filter(([, current]) => current.startsWith("office.")));
-const OFFICE_HOST = new Map([...OFFICE_REGISTER].map(([host, current]) => [current, host]));
+// A deprecated office.* name is no host name (office.citation.zoteroField → office.citation.field),
+// and of two host names for one action (an old one kept as an alias) the first, sorted, wins.
+const OFFICE_HOST = new Map([...OFFICE_REGISTER].filter(([host]) => !host.startsWith("office.")).map(([host, current]) => [current, host] as const).reverse());
 export const officeRegisterName = (host: string) => OFFICE_REGISTER.get(host) ?? `office.${host}`;
 const officeHostName = (name: string) => OFFICE_HOST.get(name) ?? name.slice("office.".length);
 /** Actions that run as the calling plugin (plugin data's own calls, plugins.md §2.8): the

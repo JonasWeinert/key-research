@@ -825,6 +825,16 @@ impl RoundTrip {
     }
 
     /// An export for another manager than the document's: nothing of its own to keep.
+    /// A document whose citations are saved in `format` from now on (`zotero` or `endnote`):
+    /// every Key citation in it is written in that format on save, the ones there already too.
+    pub fn for_format(format: &str) -> Option<RoundTrip> {
+        match format {
+            "zotero" => Some(RoundTrip::blank("zotero")),
+            "endnote" => Some(RoundTrip::blank("endnote")),
+            _ => None,
+        }
+    }
+
     fn blank(format: &'static str) -> RoundTrip {
         RoundTrip {
             format,
@@ -1530,6 +1540,103 @@ pub fn zotero_field_command(a: &Value) -> Result<Value, String> {
     Ok(json!({"code": code, "mark": mark}))
 }
 
+/// What EndNote can't be given for a citation Key writes: its record numbers.
+pub const ENDNOTE_NOTICE: &str = "EndNote citations from Key carry each work's details but no EndNote record numbers: EndNote matches them to its library when it next formats the document.";
+
+/// `cite.field {items, csl, text?, parts?, pieces?, group?, format?, target?, noteIndex?}`: a
+/// citation in the document format chosen for it, as Key's add-ins and editors write it.
+/// `key` (the default): its pieces, one link per work carrying its group (`pieces` as
+/// `library.cite.render` gave them, or cut here from `text` and the engine's `parts`);
+/// `zotero`: Word's field `code` and LibreOffice's reference `mark`; `endnote` (Word only):
+/// Word's field `code`, with a `notice` (EndNote is partial: no record numbers).
+pub fn citation_field_command(a: &Value) -> Result<Value, String> {
+    let format = a.get("format").and_then(Value::as_str).unwrap_or("key");
+    let target = a.get("target").and_then(Value::as_str).unwrap_or("word");
+    if !matches!(target, "word" | "libreoffice" | "docx" | "odt") {
+        return Err(format!("`target` is word or libreoffice, not `{target}`"));
+    }
+    let items: Vec<CiteItemRef> = serde_json::from_value(a.get("items").cloned().unwrap_or(json!([]))).map_err(|e| format!("items: {e}"))?;
+    if items.is_empty() || items.len() > 64 {
+        return Err("name 1 to 64 works to cite (`items`)".into());
+    }
+    let text = a.get("text").and_then(Value::as_str).filter(|t| !t.trim().is_empty());
+    match format {
+        "key" => {
+            use key_office_kit::cite::{Piece, is_key_link, pieces};
+            let given: Option<Vec<Piece>> = a.get("pieces").filter(|v| !v.is_null()).map(|v| serde_json::from_value(v.clone())).transpose().map_err(|e| format!("pieces: {e}"))?;
+            let group = a.get("group").and_then(Value::as_str).filter(|g| pieces::valid_group(g)).map_or_else(pieces::new_group_id, str::to_string);
+            let list = match given.filter(|p| !p.is_empty()) {
+                Some(list) => {
+                    if list.iter().any(|p| p.href.as_deref().is_some_and(|h| !is_key_link(h))) {
+                        return Err("A Key citation's links are Key's citation addresses".into());
+                    }
+                    list
+                }
+                None => {
+                    let text = text.ok_or("`text` (or `pieces`) is required")?;
+                    let parts: Vec<pieces::Part> = a.get("parts").filter(|v| !v.is_null()).map(|v| serde_json::from_value(v.clone())).transpose().map_err(|e| format!("parts: {e}"))?.unwrap_or_default();
+                    let values: Vec<Value> = items.iter().map(|i| serde_json::to_value(compact_item(i)).unwrap_or(Value::Null)).collect();
+                    pieces::build_key(&values, &group, &parts, text)?
+                }
+            };
+            let group = list.iter().find_map(|p| p.href.as_deref().and_then(pieces::read)).and_then(|l| l.group).unwrap_or(group);
+            Ok(json!({"format": "key", "group": group, "text": pieces::to_text(&list), "pieces": list}))
+        }
+        "zotero" => {
+            let csl: Vec<Value> = a.get("csl").and_then(Value::as_array).cloned().unwrap_or_default();
+            let note = a.get("noteIndex").and_then(Value::as_u64).unwrap_or(0) as u32;
+            let (code, mark) = zotero_field(&items, &csl, text.ok_or("`text` is required")?, note);
+            Ok(json!({"format": "zotero", "code": code, "mark": mark}))
+        }
+        "endnote" => {
+            if matches!(target, "libreoffice" | "odt") {
+                return Err("EndNote reads its citations from Word documents only: use Key's or Zotero's format in LibreOffice".into());
+            }
+            let csl: HashMap<String, Value> = a.get("csl").and_then(Value::as_array).into_iter().flatten().filter_map(|c| csl_id(c).map(|id| (id, c.clone()))).collect();
+            Ok(json!({"format": "endnote", "code": endnote_field(&items, &csl, text.ok_or("`text` is required")?), "notice": ENDNOTE_NOTICE}))
+        }
+        other => Err(format!("`format` is key, zotero or endnote, not `{other}`")),
+    }
+}
+
+/// The citations an app Key does not edit found in its document (Key's Word and LibreOffice
+/// add-ins), and the document's format: `links` are its Key links in order (`{href, text,
+/// between?}`: `between` is the text since the link before, absent at a paragraph's start), read
+/// back as one citation per group; `fields` are its citation field codes (Word's, or LibreOffice's
+/// reference mark names), Zotero's and EndNote's. A document holding Zotero or EndNote citations
+/// keeps that format; one with Key links is Key's; otherwise there is none yet.
+pub fn citation_read_command(a: &Value) -> Result<Value, String> {
+    use key_office_kit::cite::{group_items, pieces};
+    let seen: Vec<pieces::Seen> = serde_json::from_value(a.get("links").cloned().filter(|v| !v.is_null()).unwrap_or(json!([]))).map_err(|e| format!("links: {e}"))?;
+    let mut citations = Vec::new();
+    let mut kinds: Vec<&str> = Vec::new();
+    for code in a.get("fields").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str) {
+        let instr = if code.trim_start().to_ascii_uppercase().starts_with("ZOTERO_ITEM") { format!(" ADDIN {}", code.trim_start()) } else { code.to_string() };
+        let kind = match cite::field_kind(&instr) {
+            Some("zotero") => "zotero",
+            Some("endnote") => "endnote",
+            _ => continue,
+        };
+        let (items, _) = if kind == "zotero" { cite::json_in(&instr).map(|v| cite::csl_items(&v)).unwrap_or_default() } else { cite::endnote_items(&instr) };
+        kinds.push(kind);
+        citations.push(json!({"format": kind, "items": items}));
+    }
+    for g in pieces::reconcile(&seen) {
+        let items = group_items(&g);
+        kinds.push("key");
+        citations.push(json!({"format": "key", "items": items, "group": g.group, "text": g.text, "links": g.links, "legacy": g.legacy, "repair": g.repair}));
+    }
+    let format = ["zotero", "endnote", "key"].into_iter().find(|f| kinds.contains(f));
+    Ok(json!({"format": format, "citations": citations}))
+}
+
+/// A new EndNote citation of `items` shown as `text`: Word's field code (`ADDIN EN.CITE
+/// <EndNote>…</EndNote>`), each work's record written from its CSL-JSON, no record numbers.
+pub fn endnote_field(items: &[CiteItemRef], csl: &HashMap<String, Value>, text: &str) -> String {
+    let cites: String = items.iter().enumerate().map(|(i, it)| endnote_cite_new(it, csl.get(&it.id), (i == 0).then_some(text))).collect();
+    format!(" ADDIN EN.CITE <EndNote>{cites}</EndNote> ")
+}
+
 /// A new Zotero citation of `items` shown as `text`: the Word field code and the OpenDocument
 /// reference mark's name.
 pub fn zotero_field(items: &[CiteItemRef], csl: &[Value], text: &str, note: u32) -> (String, String) {
@@ -1611,7 +1718,7 @@ pub fn export(doc: &Document, rt: Option<&RoundTrip>, target: &str) -> Result<Do
             }
         }
         "key" => Ok(doc.clone()),
-        other => Err(format!("`citations` is zotero, word, plain or key, not `{other}`")),
+        other => Err(format!("`citations` is zotero, endnote, word, mendeley, plain or key, not `{other}`")),
     }
 }
 

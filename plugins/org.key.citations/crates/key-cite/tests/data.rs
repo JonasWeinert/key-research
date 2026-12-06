@@ -62,7 +62,7 @@ fn a_missing_data_folder_falls_back() {
         "issued": { "date-parts": [[2020]] }, "container-title": "Journal", "volume": "1", "page": "1-2"
     })];
     let request = RenderRequest {
-        citations: vec![CitationInput { items: vec![CiteItem { id: "a".into(), locator: Some("2".into()), ..Default::default() }], note_number: None }],
+        citations: vec![CitationInput { items: vec![CiteItem { id: "a".into(), locator: Some("2".into()), ..Default::default() }], note_number: None, group: None }],
         bibliography: true,
         uncited: vec![],
     };

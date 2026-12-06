@@ -212,13 +212,16 @@ export function browserExtensionApi(o: {
       const w = o.workspace(workspaceId);
       const citations = [{ items: options?.items ?? ids.map(id => ({ id })) }];
       // Citations' typed actions (org.key.citations), decided by the kernel: refused while it is off.
-      const rendered = await o.action<{ citations: { text: string }[]; bibliography?: unknown; missing: string[] }>("library.cite.render", { workspaceId: w.id, citations, bibliography: true, ...(options?.style ? { style: options.style } : {}), ...(options?.locale ? { locale: options.locale } : {}) });
+      // One link per work, written by Key's citation module as HTML and Markdown (`written`).
+      const rendered = await o.action<{ citations: { text: string; pieces?: { text: string; href?: string }[]; group?: string; written?: { html?: string; markdown?: string } }[]; bibliography?: unknown; missing: string[] }>("library.cite.render", { workspaceId: w.id, citations, bibliography: true, links: true, as: ["html", "markdown"], ...(options?.style ? { style: options.style } : {}), ...(options?.locale ? { locale: options.locale } : {}) });
       if (rendered.missing?.length) throw Error("One of these sources is no longer in the library");
       const links = await o.action<string[]>("library.cite.links", { workspaceId: w.id, citations });
       if (!links[0]) throw Error("Key did not return a citation link");
       const bibtex = await o.action<string>("library.bibliography.copy", { workspaceId: w.id, ids, format: "bibtex" });
       const keys = await Promise.all(ids.map(id => o.action<{ key: string | null }>("library.citationKey.get", { workspaceId: w.id, id }).then(value => value.key)));
-      return { keys, bibtex, workspace: w, text: rendered.citations[0]?.text ?? "", href: links[0], ids, items: citations[0].items, bibliography: rendered.bibliography };
+      const first = rendered.citations[0], pieces = first?.pieces?.length && first.written?.html && first.written?.markdown ? first.pieces : undefined;
+      const href = pieces?.find(p => p.href)?.href ?? links[0];
+      return { keys, bibtex, workspace: w, text: first?.text ?? "", href, ids, items: citations[0].items, bibliography: rendered.bibliography, ...(pieces ? { pieces, group: first.group, html: first.written!.html, markdown: first.written!.markdown } : {}) };
     },
   };
 }

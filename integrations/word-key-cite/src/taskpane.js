@@ -1,5 +1,6 @@
 // Key Cite's task pane in Word: connect to Key (pairing), search the library, insert the picked
-// works as a Zotero field (key-cite-core.js builds it with Key), and place review outputs sent
+// works in the document's citation format (Key's links, Zotero's or EndNote's field; key-cite-core.js
+// builds them with Key, which also reads the document's citations back and so its format), and place review outputs sent
 // from Key (review.output.outbox) in a content control tagged with the output's marker, so
 // sending it again replaces it. Served by Key's local API, so the pane's own origin is Key's.
 /* global Office, Word, KeyCite */
@@ -8,6 +9,13 @@
 const origin = window.location.origin;
 const STORE = "key-cite";
 const PLACED = "key-cite-placed";
+// The document's citation format, kept in the document (Office's document settings).
+const FORMAT = "keyCiteFormat";
+const FORMAT_NOTES = {
+  key: "One link per work, which Key reads and updates.",
+  zotero: "Zotero's field, which Zotero and Key both read and update.",
+  endnote: "EndNote's field. Key has no EndNote record numbers: EndNote matches the works when it next formats the document.",
+};
 const $ = (id) => document.getElementById(id);
 let key = null;
 let picked = null;
@@ -34,6 +42,40 @@ function connect(stored) {
   key = KeyCite.client(window.fetch.bind(window), origin, stored.token, stored.workspaceId);
   show(true);
   check();
+  detect();
+}
+
+function formatNote(text) {
+  $("format-note").textContent = text || FORMAT_NOTES[$("format").value] || "";
+}
+
+/** The document's format: the one chosen for it, else what its citations are (Key reads them). */
+async function detect() {
+  const chosen = Office.context.document.settings.get(FORMAT);
+  if (KeyCite.FORMATS.includes(chosen)) {
+    $("format").value = chosen;
+    formatNote();
+    return;
+  }
+  try {
+    const ooxml = await Word.run(async (context) => {
+      const body = context.document.body.getOoxml();
+      await context.sync();
+      return body.value;
+    });
+    const found = await KeyCite.read(key, ooxml);
+    $("format").value = found.format || "key";
+    const n = (found.citations || []).length;
+    formatNote(found.format && found.format !== "key" ? `This document's ${n === 1 ? "citation is" : `${n} citations are`} ${found.format === "zotero" ? "Zotero's" : "EndNote's"}: new ones are too.` : "");
+  } catch (e) {
+    failed(e);
+  }
+}
+
+function chooseFormat() {
+  Office.context.document.settings.set(FORMAT, $("format").value);
+  Office.context.document.settings.saveAsync();
+  formatNote();
 }
 
 function placedIds() {
@@ -157,12 +199,12 @@ async function insert() {
   $("insert").disabled = true;
   say("Inserting…");
   try {
-    const cited = await KeyCite.cite(key, [{ id: picked.id, locator: $("locator").value.trim() }]);
+    const cited = await KeyCite.cite(key, [{ id: picked.id, locator: $("locator").value.trim() }], { format: $("format").value });
     await Word.run(async (context) => {
-      context.document.getSelection().insertOoxml(KeyCite.fieldOoxml(cited.code, cited.text), "Replace");
+      context.document.getSelection().insertOoxml(KeyCite.citationOoxml(cited), "Replace");
       await context.sync();
     });
-    say(`Inserted ${cited.text}`);
+    say(cited.notice ? `Inserted ${cited.text}. ${cited.notice}` : `Inserted ${cited.text}`);
   } catch (e) {
     failed(e);
   } finally {
@@ -190,6 +232,7 @@ Office.onReady(() => {
   $("insert").addEventListener("click", insert);
   $("disconnect").addEventListener("click", disconnect);
   $("check").addEventListener("click", check);
+  $("format").addEventListener("change", chooseFormat);
   const stored = saved();
   if (stored && stored.token) connect(stored);
   else show(false);

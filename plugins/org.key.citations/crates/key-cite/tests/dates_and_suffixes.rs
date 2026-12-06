@@ -26,7 +26,7 @@ fn run(style: &str) -> key_cite::RenderOutput {
     let style = Styles::new(None).style(style).unwrap();
     let cite = |id: &str| CiteItem { id: id.into(), ..Default::default() };
     let request = RenderRequest {
-        citations: vec![CitationInput { items: vec![cite("m"), cite("a")], note_number: None }, CitationInput { items: vec![cite("web")], note_number: None }],
+        citations: vec![CitationInput { items: vec![cite("m"), cite("a")], note_number: None, group: None }, CitationInput { items: vec![cite("web")], note_number: None, group: None }],
         bibliography: true,
         uncited: vec!["news".into(), "range".into(), "years".into()],
     };

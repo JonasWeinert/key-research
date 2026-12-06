@@ -93,7 +93,8 @@ export interface NoteCiteStyle {
   locale?: string;
 }
 export interface NoteCiteRequest extends NoteCiteStyle {
-  citations: { items: NoteCiteItem[] }[];
+  /** `group`: the citation's group id (one link per work), kept when it is written again. */
+  citations: { items: NoteCiteItem[]; group?: string }[];
   /** Listed in the reference list as well (quoted or embedded sources). */
   ids: string[];
   bibliography: boolean;
@@ -101,6 +102,8 @@ export interface NoteCiteRequest extends NoteCiteStyle {
 export interface NoteCiteResult {
   citations: string[];
   hrefs?: string[];
+  /** Each citation as Key's citation module cut it: one link per work. */
+  pieces?: { text: string; href?: string }[][];
   bibliography?: { entries: { id: string; html: string; text: string }[]; hangingIndent: boolean };
   /** The style used, for the Bibliography block's header. */
   style?: { id: string; title: string; shortTitle?: string; class?: string };

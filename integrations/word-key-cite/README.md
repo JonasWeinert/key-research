@@ -1,9 +1,21 @@
 # Key Cite for Word
 
-A Word task pane that cites works from a Key library. It inserts each citation as Zotero's own
-field (` ADDIN ZOTERO_ITEM CSL_CITATION {…} `), so Zotero's Word plugin and Key (round-trip mode,
-`plugins/org.key.office/crates/key-office/docx/src/roundtrip.rs`) both read and update it. Key
-builds the field code (`office.citation.zoteroField`); the pane only puts it in the document.
+A Word task pane that cites works from a Key library, in the document's citation format, chosen
+under **Citation format** and kept in the document:
+
+- **Key** (the default): one link per cited work, each carrying the citation's group and works, so
+  Key reads the links back as one citation and updates them.
+- **Zotero**: Zotero's own field (` ADDIN ZOTERO_ITEM CSL_CITATION {…} `), so Zotero's Word plugin
+  and Key (round-trip mode, `plugins/org.key.office/crates/key-office/docx/src/roundtrip.rs`) both
+  read and update it.
+- **EndNote**: EndNote's field (` ADDIN EN.CITE <EndNote>…</EndNote> `). Key has no EndNote record
+  numbers; EndNote matches the works when it next formats the document, and the pane says so.
+
+Key builds each citation (`office.citation.field`); the pane only puts it in the document. A
+document with no format chosen takes the one its citations already have: the pane gathers its links
+and field codes and Key reads them (`office.citation.read`), so a document holding Zotero's or
+EndNote's citations keeps that format. Choosing another format applies to new citations; Key
+converts the ones already there when it opens the document and its format is changed there.
 
 It also takes review outputs (tables, figures, text) sent from Key: in Key, insert an output into
 "Word (Key Cite)"; it waits in Key's outbox (`review.output.outbox`) and the pane lists it under
@@ -27,7 +39,7 @@ read-only token limited to `office.citation.*`, `library.source.search`, `librar
 ## Files
 
 - `src/manifest.xml`: the add-in manifest; `{{ORIGIN}}` becomes `http://127.0.0.1:<port>`.
-- `src/key-cite-core.js`: pairing, search and the citation (no Word), tested in Node.
+- `src/key-cite-core.js`: pairing, search, the citation and gathering the document's citations (no Word), tested in Node.
 - `src/taskpane.{html,js,css}`: the pane; Office.js comes from Microsoft's address, as Office
   requires.
 - `build.mjs`: checks the scripts and the manifest and copies everything to `dist/word-key-cite/`

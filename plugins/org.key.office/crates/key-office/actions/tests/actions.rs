@@ -284,6 +284,11 @@ fn citations_are_listed_converted_inserted_and_their_bibliography_kept() {
     h.run("document.exportFor", json!({"doc": rt, "target": "word", "path": for_word}));
     let copy = h.run("document.open", json!({"path": for_word, "roundTrip": false}))["doc"].as_u64().unwrap();
     assert!(h.run("citations.list", json!({"doc": copy}))["citations"].as_array().unwrap().iter().all(|c| c["kind"] == "word"));
+    let for_endnote = tmp("zotero-for-endnote.docx");
+    h.run("document.exportFor", json!({"doc": rt, "target": "endnote", "path": for_endnote}));
+    let copy = h.run("document.open", json!({"path": for_endnote, "roundTrip": false}))["doc"].as_u64().unwrap();
+    let endnote = h.run("citations.list", json!({"doc": copy}))["citations"].as_array().unwrap().clone();
+    assert!(!endnote.is_empty() && endnote.iter().all(|c| c["kind"] == "endnote"), "{endnote:?}");
     assert_eq!(h.run("citations.useKeyFormat", json!({"doc": rt}))["was"], "Zotero");
     assert!(h.run("citations.list", json!({"doc": rt}))["roundTrip"].is_null());
 
@@ -475,12 +480,36 @@ fn plain_text_citations_are_found_and_converted_in_place() {
     let again = h.run("citations.scanText", json!({"doc": doc}));
     assert_eq!(again["found"].as_array().unwrap().len(), 1);
     // What the Word and LibreOffice add-ins insert: Zotero's field code and reference-mark name.
-    let field = h.run("citations.zoteroField", json!({"items": [{"id": "w1", "locator": "4"}], "csl": library, "text": "(Doe, 2020, p. 4)"}));
+    let field = h.run("citations.field", json!({"items": [{"id": "w1", "locator": "4"}], "csl": library, "text": "(Doe, 2020, p. 4)", "format": "zotero"}));
     assert!(
         field["code"].as_str().unwrap().starts_with(" ADDIN ZOTERO_ITEM CSL_CITATION {") && field["mark"].as_str().unwrap().contains("} RND"),
         "{field}"
     );
-    assert!(h.fails("citations.zoteroField", json!({"items": [], "csl": [], "text": "x"})).contains("at least one work"));
+    assert!(h.fails("citations.field", json!({"items": [], "csl": [], "text": "x"})).contains("at least one work"));
+    // Key's format (the default): one link per work, each carrying the group and both works.
+    let parts = json!([{"text": "("}, {"text": "Doe, 2020, p. 4", "item": 0}, {"text": "; "}, {"text": "Roe, 2021", "item": 1}, {"text": ")"}]);
+    let key = h.run("citations.field", json!({"items": [{"id": "w1", "locator": "4"}, {"id": "w2"}], "csl": library, "text": "(Doe, 2020, p. 4; Roe, 2021)", "parts": parts}));
+    assert_eq!(key["format"], "key");
+    let pieces = key["pieces"].as_array().unwrap();
+    assert_eq!(pieces.len(), 2, "{key}");
+    assert!(pieces[1]["href"].as_str().unwrap().starts_with("key://source/w2?cite=") && pieces[1]["href"].as_str().unwrap().contains(&format!("g={}", key["group"].as_str().unwrap())));
+    // Inserted as those pieces, the citation reads back as one, with its group; pieces citing other
+    // works are refused.
+    let items = json!([{"id": "w1", "locator": "4"}, {"id": "w2"}]);
+    let first = pieces[0]["href"].as_str().unwrap().to_string();
+    let placed = h.run("citations.insert", json!({"doc": doc, "anchor": "end", "items": items, "href": first, "text": key["text"], "pieces": key["pieces"]}));
+    let listed = h.run("citations.list", json!({"doc": doc}))["citations"].as_array().unwrap().iter().find(|c| c["id"] == placed["id"]).unwrap().clone();
+    assert_eq!((listed["group"].as_str(), listed["items"].as_array().map(Vec::len), listed["text"].as_str()), (key["group"].as_str(), Some(2), key["text"].as_str()));
+    assert!(h.fails("citations.insert", json!({"doc": doc, "items": [{"id": "w2"}], "text": "x", "pieces": key["pieces"]})).contains("other works"));
+    // EndNote: Word's field, with what Key can't give it; LibreOffice has none.
+    let en = h.run("citations.field", json!({"items": [{"id": "w1", "locator": "4"}], "csl": library, "text": "(Doe, 2020, p. 4)", "format": "endnote"}));
+    assert!(en["code"].as_str().unwrap().starts_with(" ADDIN EN.CITE <EndNote><Cite>") && en["code"].as_str().unwrap().contains("<Pages>4</Pages>"), "{en}");
+    assert!(en["notice"].as_str().unwrap().contains("record numbers"));
+    assert!(h.fails("citations.field", json!({"items": [{"id": "w1"}], "text": "x", "format": "endnote", "target": "libreoffice"})).contains("Word"));
+    // The document's format: Zotero's from now on, then Key's again.
+    assert_eq!(h.run("citations.setFormat", json!({"doc": doc, "format": "zotero"}))["changed"], json!(true));
+    assert_eq!(h.run("citations.setFormat", json!({"doc": doc, "format": "zotero"}))["changed"], json!(false));
+    assert_eq!(h.run("citations.setFormat", json!({"doc": doc, "format": "key"}))["format"], json!("key"));
     assert!(
         h.fails("citations.insert", json!({"doc": doc, "items": [{"id": "w1"}], "text": "x", "replace": {"text": "(Roe, 1999)"}}))
             .contains("not in the document")

@@ -30,6 +30,7 @@ key_plugin::register! {
         "library.cite.attribution" => "store_cite_attribution",
         "library.cite.resolve" => "store_cite_resolve",
         "library.cite.links" => "store_cite_links",
+        "library.cite.group" => "store_cite_group",
         "library.cite.items" => "store_cite_items",
         "library.cite.styles" => "store_cite_styles",
         "library.cite.installStyle" => "store_cite_style_install",

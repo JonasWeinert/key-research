@@ -44,13 +44,32 @@ export function citationItems(l:CitationLink,href:string):Metadata[] {
   if (!groups.length) return [{id:l.keyId}];
   if (groups.length !== 1) throw Error('Citation needs at most one cite parameter');
   const list:unknown = JSON.parse(groups[0]);
-  if (!Array.isArray(list) || !list.length || list.length > 64 || list[0]?.id !== l.keyId) throw Error('Citation group does not match its source');
+  // One link per cited work: `n` names the works this link stands for (default the first), and
+  // its source is the first of them. `g` names the citation the link belongs to.
+  if (!Array.isArray(list) || !list.length || list.length > 64 || list[linkWorks(href,list.length)[0]]?.id !== l.keyId) throw Error('Citation group does not match its source');
+  linkGroup(href);
   for (const item of list) {
     if (!item || typeof item.id !== 'string' || !item.id || bytes(item.id).length > 512) throw Error('Invalid citation source');
     for (const key of ['locator','label','prefix','suffix']) if (item[key] != null && typeof item[key] !== 'string') throw Error('Invalid citation locator');
     for (const key of ['suppressAuthor','authorOnly','narrative']) if (item[key] != null && typeof item[key] !== 'boolean') throw Error('Invalid citation flag');
   }
   return list;
+}
+/** The indexes of the works a link stands for (`n=0,2`), first the one it opens; default 0. */
+export function linkWorks(href:string,count:number):number[] {
+  const all = new URL(href).searchParams.getAll('n');
+  if (all.length > 1) throw Error('Citation needs at most one n parameter');
+  if (!all.length) return [0];
+  const out = all[0].split(',').map(s=>/^\d{1,2}$/.test(s) ? Number(s) : NaN);
+  if (!out.length || out.some(i=>!(i >= 0 && i < count)) || new Set(out).size !== out.length) throw Error('Invalid citation work index');
+  return out;
+}
+/** The citation a link belongs to, when one citation has a link per work. */
+export function linkGroup(href:string):string|undefined {
+  const all = new URL(href).searchParams.getAll('g');
+  if (all.length > 1) throw Error('Citation needs at most one g parameter');
+  if (all.length && !/^[A-Za-z0-9_-]{1,64}$/.test(all[0])) throw Error('Invalid citation group id');
+  return all[0];
 }
 export function deepLink(host: string, l: CitationLink): string { return build(host,l).replace(`${origin(host)}/r/`,"key://cite/"); }
 const shorten = (s: string, n: number) => { let out = ""; for (const c of s) { if (bytes(out+c).length > n) break; out += c; } return out; };

@@ -20,7 +20,7 @@
       {
         "name": "library.cite.render",
         "title": "Render citations",
-        "description": "Render citations (each a list of items with locators and options) and a bibliography in a style and locale (default the workspace's, then the app's, then APA). ids alone renders their bibliography; sources and cslItems add works outside the library. links adds each citation's public link (hrefs) for this workspace.",
+        "description": "Render citations (each a list of items with locators and options) and a bibliography in a style and locale (default the workspace's, then the app's, then APA). ids alone renders their bibliography; sources and cslItems add works outside the library. links adds each citation's public link (hrefs) for this workspace. Each citation comes with its pieces, one link per work (Key's addresses, or public links with links), carrying its group (the citation's group, kept when given); as (html, markdown, text) adds them written that way (written), for writers outside Key.",
         "mutates": false,
         "params": {
           "additionalProperties": false,
@@ -51,6 +51,20 @@
             },
             "ids": {
               "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "as": {
+              "items": {
+                "enum": [
+                  "html",
+                  "markdown",
+                  "text"
+                ],
                 "type": "string"
               },
               "type": [
@@ -241,6 +255,49 @@
             "type": "string"
           },
           "type": "array"
+        }
+      },
+      {
+        "name": "library.cite.group",
+        "title": "Read citation links",
+        "description": "A document's citation links (Key's or public ones), in order, read back as citations: adjacent links of one group (one link per work) are one citation, an older one-link citation is its own (legacy), and a citation whose links no longer match it is marked repair. between is the text since the link before (absent at a paragraph's start). Each group names its links by index, its group id, works (with locators) and text.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "links": {
+              "items": {
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "links"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "properties": {
+            "groups": {
+              "items": {
+                "type": "object"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "groups"
+          ],
+          "type": "object"
         }
       },
       {
@@ -1156,6 +1213,10 @@
       },
       {
         "command": "store_cite_links",
+        "class": "interactive"
+      },
+      {
+        "command": "store_cite_group",
         "class": "interactive"
       },
       {

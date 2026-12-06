@@ -387,9 +387,11 @@ export async function copyInTextCitation(invoke: Invoke, workspaceId: string, it
     const out = await renderCitations(workspaceId, {
       citations: [{ items: cited.map((info) => ({ id: info.source!.id, locator: pageLocator(info.highlight?.page) })) }],
       bibliography: false,
+      as: ["html"],
     });
     const c = out.citations[0];
-    const content = { text: c.text, html: out.hrefs?.[0] ? `<a href="${escapeHtml(out.hrefs[0])}">${escapeHtml(c.text)}</a>` : c.html, rtf: rtfDocument([c.rtf]) };
+    // One link per work, written by Key's citation module; else the citation's one link.
+    const content = { text: c.text, html: c.written?.html || (out.hrefs?.[0] ? `<a href="${escapeHtml(out.hrefs[0])}">${escapeHtml(c.text)}</a>` : c.html), rtf: rtfDocument([c.rtf]) };
     // V7: pastes in Key as a live in-text citation, pages kept.
     const items = cited.map((info) => ({ sourceId: info.source!.id, ...(pageLocator(info.highlight?.page) ? { locator: pageLocator(info.highlight?.page) } : {}) }));
     await writeCiteClipboard({ v: 1, workspaceId, items, mode: "in-text" }, content, writeRichClipboard);

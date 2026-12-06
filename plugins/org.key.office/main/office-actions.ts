@@ -29,9 +29,10 @@ export interface ActionHosts {
 
 type Params = Record<string, unknown>;
 type CiteItem = { id: string; locator?: string; label?: string; prefix?: string; suffix?: string; suppressAuthor?: boolean; authorOnly?: boolean; narrative?: boolean };
+type Piece = { text: string; href?: string; works?: number[] };
 type Formatted = { text: string; html: string };
-type Rendered = { citations: Formatted[]; hrefs?: string[]; bibliography?: { entries: (Formatted & { id: string })[]; hangingIndent: boolean }; noteStyle: boolean; missing: string[] };
-type Listed = { citations: { id: string; kind: string; text: string; href?: string; items?: CiteItem[]; noteIndex?: number }[]; hasBibliography: boolean };
+type Rendered = { citations: (Formatted & { pieces?: Piece[]; group?: string })[]; hrefs?: string[]; bibliography?: { entries: (Formatted & { id: string })[]; hangingIndent: boolean }; noteStyle: boolean; missing: string[] };
+type Listed = { citations: { id: string; kind: string; text: string; href?: string; items?: CiteItem[]; noteIndex?: number; group?: string; legacy?: boolean; repair?: boolean }[]; hasBibliography: boolean };
 
 const str = (description: string) => ({ type: "string", description });
 const doc = { type: "integer", minimum: 1, description: "The open document" };
@@ -104,7 +105,7 @@ const KEY_ACTIONS: (ActionSpec & { run(r: OfficeActions, p: Params): Promise<unk
   {
     name: "addins.install",
     title: "Install Key Cite",
-    description: "Installs (or updates) Key Cite in Word (its manifest in Word's add-in folder, pointing at the local API) or LibreOffice (LibreOffice's own unopkg, once LibreOffice has closed). Key Cite inserts citations as Zotero writes them, which Key builds (citations.zoteroField). The app picks it up when it next starts.",
+    description: "Installs (or updates) Key Cite in Word (its manifest in Word's add-in folder, pointing at the local API) or LibreOffice (LibreOffice's own unopkg, once LibreOffice has closed). Key Cite inserts citations in the document's format (Key's, Zotero's, or in Word EndNote's), which Key builds (citations.field). The app picks it up when it next starts.",
     kinds: ["docx"],
     mutates: true,
     params: { type: "object", properties: { app: addinApp }, required: ["app"], additionalProperties: false },
@@ -165,12 +166,21 @@ export class OfficeActions {
     if (!cited.length && !wantBibliography) return { updated: 0, bibliography: listed.hasBibliography ? "kept" : "none", missing: [] };
     const data = await this.run("citations.getData", { doc }) as { data?: { items?: unknown[] } };
     const rendered = await this.render(workspaceId, {
-      citations: cited.map((c) => ({ items: c.items, ...(c.noteIndex ? { noteNumber: c.noteIndex } : {}) })),
+      citations: cited.map((c) => ({ items: c.items, ...(c.noteIndex ? { noteNumber: c.noteIndex } : {}), ...(c.group ? { group: c.group } : {}) })),
       bibliography: wantBibliography,
       ...(data.data?.items?.length ? { cslItems: data.data.items } : {}),
       ...style(p),
     });
-    const updates = cited.map((c, i) => ({ id: c.id, text: rendered.citations[i]?.text ?? "", ...(rendered.hrefs?.[i] ? { href: rendered.hrefs[i], items: c.items } : {}) })).filter((u, i) => u.text && (u.text !== cited[i].text || (u.href && u.href !== cited[i].href)));
+    // One link per work: a citation is rewritten when its text changed, its links no longer match it
+    // (`repair`), or it is still the older one-link form (`legacy`, rewritten per work; a round-trip
+    // citation, `#keyrt-`, keeps its one link for the manager it goes back to).
+    const updates = cited
+      .map((c, i) => {
+        const r = rendered.citations[i];
+        const pieces = r?.pieces?.length ? r.pieces : undefined;
+        return { id: c.id, text: r?.text ?? "", ...(rendered.hrefs?.[i] ? { href: rendered.hrefs[i], items: c.items, ...(pieces ? { pieces } : {}) } : {}) };
+      })
+      .filter((u, i) => u.text && (u.text !== cited[i].text || cited[i].repair || ("pieces" in u && ((cited[i].legacy && !cited[i].href?.includes("#keyrt-")) || u.pieces?.[0]?.href !== cited[i].href)) || (!("pieces" in u) && u.href && u.href !== cited[i].href)));
     const entries = (rendered.bibliography?.entries ?? []).map(({ id, text, html }) => ({ id, text, html }));
     const hangingIndent = rendered.bibliography?.hangingIndent ?? true;
     const rewrite = wantBibliography && listed.hasBibliography;
@@ -213,7 +223,8 @@ export class OfficeActions {
     const one = await this.render(workspaceId, { citations: [{ items }], bibliography: false, ...style(p) });
     const kind = ((await this.run("document.info", { doc })) as { kind?: string }).kind;
     const place = Object.fromEntries(["anchor", "position", "slide", "shape", "notes", "replace"].filter((k) => p[k] !== undefined).map((k) => [k, p[k]]));
-    const inserted = (await this.run("citations.insert", { doc, items, ...(one.hrefs?.[0] ? { href: one.hrefs[0] } : {}), text: one.citations[0]?.text || "(…)", ...place, ...(one.noteStyle && kind === "docx" ? { note: 1 } : {}) })) as { id: string; href: string };
+    const pieces = one.citations[0]?.pieces;
+    const inserted = (await this.run("citations.insert", { doc, items, ...(one.hrefs?.[0] ? { href: one.hrefs[0], ...(pieces?.length ? { pieces } : {}) } : {}), text: one.citations[0]?.text || "(…)", ...place, ...(one.noteStyle && kind === "docx" ? { note: 1 } : {}) })) as { id: string; href: string };
     const refreshed = await this.refresh({ doc, workspaceId, ...style(p), ...(p.bibliography ? { bibliography: p.bibliography } : {}) });
     const now = ((await this.run("citations.list", { doc })) as Listed).citations.find((c) => c.id === inserted.id);
     return { ...inserted, text: now?.text ?? "", ...refreshed };

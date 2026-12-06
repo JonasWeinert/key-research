@@ -277,6 +277,10 @@ fn aliases_resolve_with_their_parameters() {
     assert_eq!(d.params, json!({"windowId": 1, "target": {"section": "source", "sourceId": "s", "read": true}}));
     assert_eq!(k.decide(call(Caller::Main, "library.note.save", json!({}))).action, "note.save");
     assert_eq!(k.decide(call(Caller::Main, "ui.tab.splitRight", json!({"windowId": 2}))).params["direction"], "right");
+    // The Zotero-only field action is the citation field in Zotero's format; a format given stays.
+    let d = k.decide(call(Caller::Main, "office.citation.zoteroField", json!({"items": [{"id": "s"}], "text": "(S)"})));
+    assert_eq!((d.action.as_str(), d.params["format"].as_str()), ("office.citation.field", Some("zotero")));
+    assert_eq!(k.decide(call(Caller::Main, "office.citation.zoteroField", json!({"format": "key"}))).params["format"], "key");
 }
 
 #[test]

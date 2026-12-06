@@ -153,7 +153,7 @@
       return card;
     }
     async function refreshCitations(control) {
-      const updates = (cached.resolved?.citations ?? []).filter(c => c.changed).map(c => ({ id: c.id, text: c.text, ...(c.href ? { href: c.href } : {}) }));
+      const updates = (cached.resolved?.citations ?? []).filter(c => c.changed).map(c => ({ id: c.id, text: c.text, ...(c.href ? { href: c.href } : {}), ...(c.links ? { links: c.links } : {}), ...(c.pieces ? { pieces: c.pieces, html: c.html, markdown: c.markdown } : {}) }));
       if (!updates.length) return;
       control.disabled = true;
       try {

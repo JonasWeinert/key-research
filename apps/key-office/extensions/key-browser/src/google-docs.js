@@ -46,8 +46,7 @@
     else if (args.mode === 'bibliography' || args.settings?.docsMode === 'bibliography') payload = K.docsBibliographyPayload(args, target.ownerDocument);
     else {
       if (typeof args.citation?.text !== 'string' || !args.citation.text.trim()) throw Error('Key returned an empty citation');
-      const link = target.ownerDocument.createElement('a'); link.href = K.citationHref(args.citation); link.textContent = args.citation.text;
-      payload = { text: args.citation.text, html: link.outerHTML };
+      payload = { text: args.citation.text, html: K.citationHtml(args.citation, target.ownerDocument) };
     }
     if (payload.text.length > 1024 * 1024 || payload.html.length > 2 * 1024 * 1024) throw Error('The reference list is too large to paste');
     const win = target.ownerDocument.defaultView;

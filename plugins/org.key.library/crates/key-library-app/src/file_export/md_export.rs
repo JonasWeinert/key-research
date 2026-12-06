@@ -862,8 +862,14 @@ impl Citer<'_> {
         // A Key highlight/section anchor cannot be represented by a Pandoc source key.
         if href.contains('#') { return None; }
         let items = (self.link_items)(href)?;
+        self.items_cite(items.as_array()?)
+    }
+
+    /// One Pandoc citation of these works (`[@a, p. 4; @b]`), or None when one has no key or
+    /// carries what Pandoc's short form cannot say.
+    fn items_cite(&mut self, items: &[Json]) -> Option<String> {
         let mut parts = Vec::new();
-        for item in items.as_array()? {
+        for item in items {
             if ["prefix", "suffix"]
                 .iter()
                 .any(|k| item[k].as_str().is_some_and(|s| !s.is_empty()))
@@ -1033,6 +1039,60 @@ fn note_markdown(body: &str, citer: &mut Citer, pandoc: bool) -> String {
 
 /// `[label](key://kind/id#anchor)` in a line, rewritten.
 fn links(line: &str, citer: &mut Citer, pandoc: bool) -> String {
+    if !pandoc {
+        return each_link(line, citer, pandoc);
+    }
+    // A citation written one link per work becomes one Pandoc citation of all its works.
+    let mut out = String::with_capacity(line.len());
+    let mut at = 0;
+    for (start, end, items) in joined_citations(line) {
+        out.push_str(&each_link(&line[at..start], citer, pandoc));
+        match citer.items_cite(&items) {
+            Some(text) => out.push_str(&text),
+            None => out.push_str(&each_link(&line[start..end], citer, pandoc)),
+        }
+        at = end;
+    }
+    out.push_str(&each_link(&line[at..], citer, pandoc));
+    out
+}
+
+/// The Markdown links on a line: where each starts and ends, its label and its address.
+fn markdown_links(line: &str) -> Vec<(usize, usize, String, String)> {
+    let mut found = Vec::new();
+    let mut from = 0;
+    while let Some(at) = line[from..].find("](").map(|i| from + i) {
+        let Some(close) = line[at + 2..].find(')').map(|i| at + 2 + i) else { break };
+        if let Some(open) = line[from..at].rfind('[').map(|i| from + i) {
+            found.push((open, close + 1, line[open + 1..at].to_string(), line[at + 2..close].to_string()));
+        }
+        from = close + 1;
+    }
+    found
+}
+
+/// Citations on a line written as several links (one per work), read by Key's citation module:
+/// the span they cover and the works they cite.
+fn joined_citations(line: &str) -> Vec<(usize, usize, Vec<Json>)> {
+    use key_citation_links::pieces::{reconcile, Seen};
+    let found = markdown_links(line);
+    let seen: Vec<Seen> = found
+        .iter()
+        .enumerate()
+        .map(|(i, (open, _, label, href))| Seen {
+            href: href.clone(),
+            text: label.clone(),
+            between: (i > 0).then(|| line[found[i - 1].1..*open].to_string()),
+        })
+        .collect();
+    reconcile(&seen)
+        .into_iter()
+        .filter(|g| g.links.len() > 1 && !g.links.iter().any(|i| found[*i].3.contains('#')))
+        .map(|g| (found[g.links[0]].0, found[*g.links.last().unwrap()].1, g.items))
+        .collect()
+}
+
+fn each_link(line: &str, citer: &mut Citer, pandoc: bool) -> String {
     let mut out = String::with_capacity(line.len());
     let mut rest = line;
     while let Some(at) = rest.find("](") {
@@ -1272,6 +1332,16 @@ mod tests {
             note_markdown(&body, &mut citer, true),
             "Read [@smith2021, p. 4; @smith2021, p. 9] and [an external link](https://example.org).\n"
         );
+    }
+
+    #[test]
+    fn a_citation_written_one_link_per_work_is_one_pandoc_citation() {
+        let (_dir, store, id, _vault) = setup();
+        let cite = format!("cite=%5B%7B%22id%22%3A%22{id}%22%2C%22locator%22%3A%224%22%7D%2C%7B%22id%22%3A%22{id}%22%2C%22locator%22%3A%229%22%7D%5D");
+        let body = format!("Read [(Smith, 2021, p. 4; ](key://source/{id}?{cite}&g=g1&n=0)[p. 9)](key://source/{id}?{cite}&g=g1&n=1).\n");
+        let mut citer = Citer { store: &store, sources: HashMap::new(), pages: HashMap::new(), note_titles: HashMap::new(), link_items: &no_links };
+        assert_eq!(note_markdown(&body, &mut citer, false), body);
+        assert_eq!(note_markdown(&body, &mut citer, true), "Read [@smith2021, p. 4; @smith2021, p. 9].\n");
     }
 
     #[test]

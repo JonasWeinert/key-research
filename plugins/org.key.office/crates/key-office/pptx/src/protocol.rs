@@ -418,6 +418,15 @@ pub struct DocCitation {
     pub href: Option<String>,
     pub text: String,
     pub items: Option<Vec<CiteItemRef>>,
+    /// One link per work: the group id its links carry.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub group: Option<String>,
+    /// The older one-link form: written per work when next rewritten.
+    #[serde(skip_serializing_if = "std::ops::Not::not", default)]
+    pub legacy: bool,
+    /// Its links no longer match it: rewritten at the next refresh.
+    #[serde(skip_serializing_if = "std::ops::Not::not", default)]
+    pub repair: bool,
     /// 0: on a slide; slides have no notes numbering.
     pub note_index: u32,
     #[serde(rename = "where")]

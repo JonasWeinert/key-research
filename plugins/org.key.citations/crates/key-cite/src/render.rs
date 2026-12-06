@@ -47,6 +47,10 @@ pub struct CitationInput {
     /// The footnote it sits in (note styles); numbered in order when left out.
     #[serde(default)]
     pub note_number: Option<usize>,
+    /// The citation's group id, kept when it is written again (its links carry it); a new one
+    /// is made when left out.
+    #[serde(default)]
+    pub group: Option<String>,
 }
 
 /// The same text three ways.
@@ -55,6 +59,10 @@ pub struct Formatted {
     pub text: String,
     pub html: String,
     pub rtf: String,
+    /// A citation's text cut by work (`item`: the index into its items; none for its brackets and
+    /// separators), so each work gets its own link. Empty when the text can't be cut.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub parts: Vec<crate::links::pieces::Part>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -161,7 +169,7 @@ pub fn render_in(data: &crate::data::CitationData, style: &IndependentStyle, loc
         let mut cites = request.citations.clone();
         if cites.is_empty() && request.bibliography {
             // A bibliography of a selection: each work "cited" once, in the order given.
-            cites = request.uncited.iter().map(|id| CitationInput { items: vec![CiteItem { id: id.clone(), ..Default::default() }], note_number: None }).collect();
+            cites = request.uncited.iter().map(|id| CitationInput { items: vec![CiteItem { id: id.clone(), ..Default::default() }], note_number: None, group: None }).collect();
         }
         let only_bibliography = request.citations.is_empty();
         let mut note = 0usize;
@@ -222,7 +230,12 @@ pub fn render_in(data: &crate::data::CitationData, style: &IndependentStyle, loc
             .map(|(slot, cite)| match slot.and_then(|i| rendered.citations.get(i)) {
                 Some(out) => {
                     let known: Vec<&CiteItem> = cite.items.iter().filter(|i| find(&i.id).is_some()).collect();
-                    formatted(&adjust(out.citation.clone(), &known), false)
+                    // The engine numbers the works it knows; parts name them by the citation's own index.
+                    let index: Vec<usize> = cite.items.iter().enumerate().filter(|(_, i)| find(&i.id).is_some()).map(|(n, _)| n).collect();
+                    let children = adjust(out.citation.clone(), &known);
+                    let mut f = formatted(&children, false);
+                    f.parts = citation_parts(&children, &index, &f.text);
+                    f
                 }
                 None => Formatted::default(),
             })
@@ -250,7 +263,7 @@ pub fn render_in(data: &crate::data::CitationData, style: &IndependentStyle, loc
                 entries.iter().map(|e| format!("<div class=\"csl-entry\">{}</div>", e.formatted.html)).collect::<String>()
             );
             let rtf = rtf_document(&entries.iter().map(|e| e.formatted.rtf.clone()).collect::<Vec<_>>(), bib.hanging_indent);
-            Bibliography { entries, hanging_indent: bib.hanging_indent, formatted: Formatted { text, html, rtf } }
+            Bibliography { entries, hanging_indent: bib.hanging_indent, formatted: Formatted { text, html, rtf, parts: Vec::new() } }
         })
     } else {
         None
@@ -279,9 +292,9 @@ pub fn attribution(style: &IndependentStyle, locale: Option<&str>, item: &Json, 
             text = format!("{}, p. {page}", text.trim_end_matches('.'));
             html = format!("{html}, p. {}", escape_html(page));
         }
-        return Ok(Formatted { rtf: escape_rtf(&text), text, html });
+        return Ok(Formatted { rtf: escape_rtf(&text), text, html, parts: Vec::new() });
     }
-    let request = RenderRequest { citations: vec![CitationInput { items: vec![cite], note_number: None }], ..Default::default() };
+    let request = RenderRequest { citations: vec![CitationInput { items: vec![cite], note_number: None, group: None }], ..Default::default() };
     let out = render(style, locale, std::slice::from_ref(item), &request)?;
     let mut formatted = out.citations.into_iter().next().unwrap_or_default();
     if style.settings.class != StyleClass::Note {
@@ -335,7 +348,7 @@ pub fn check(style: &IndependentStyle) -> Result<(), String> {
         "container-title": "Journal", "volume": "1", "page": "1-2"
     });
     let request = RenderRequest {
-        citations: vec![CitationInput { items: vec![CiteItem { id: "check".into(), locator: Some("2".into()), ..Default::default() }], note_number: None }],
+        citations: vec![CitationInput { items: vec![CiteItem { id: "check".into(), locator: Some("2".into()), ..Default::default() }], note_number: None, group: None }],
         bibliography: true,
         uncited: vec![],
     };
@@ -467,7 +480,79 @@ fn formatted(children: &ElemChildren, entry: bool) -> Formatted {
         write_child(child, &mut text, &mut html, &mut rtf);
     }
     let text = text.split('\n').map(str::trim).filter(|l| !l.is_empty()).collect::<Vec<_>>().join(if entry { " " } else { "\n" });
-    Formatted { text: tidy(&text), html: html.trim().to_string(), rtf: rtf.trim().to_string() }
+    Formatted { text: tidy(&text), html: html.trim().to_string(), rtf: rtf.trim().to_string(), parts: Vec::new() }
+}
+
+/// The citation's text by work: the element the engine marks with each work's index is that
+/// work's, the rest (brackets, separators) none's. Tidied as `formatted` tidies the whole, and
+/// given up (empty) when it doesn't come out the same.
+fn citation_parts(children: &ElemChildren, index: &[usize], text: &str) -> Vec<crate::links::pieces::Part> {
+    use crate::links::pieces::Part;
+    fn push(out: &mut Vec<Part>, t: &str, work: Option<usize>) {
+        match out.last_mut() {
+            Some(last) if last.item == work => last.text.push_str(t),
+            _ => out.push(Part { text: t.to_string(), item: work }),
+        }
+    }
+    fn walk(children: &ElemChildren, work: Option<usize>, index: &[usize], out: &mut Vec<Part>) {
+        for child in &children.0 {
+            match child {
+                ElemChild::Text(run) | ElemChild::Link { text: run, .. } => push(out, &run.text, work),
+                ElemChild::Markup(markup) => push(out, markup, work),
+                ElemChild::Transparent { .. } => {}
+                ElemChild::Elem(elem) => {
+                    let work = match elem.meta {
+                        Some(ElemMeta::Entry(i)) => index.get(i).copied().or(work),
+                        _ => work,
+                    };
+                    if matches!(elem.display, Some(Display::Block | Display::Indent)) {
+                        push(out, "\n", work);
+                    }
+                    walk(&elem.children, work, index, out);
+                    match elem.display {
+                        Some(Display::Block | Display::Indent) => push(out, "\n", work),
+                        Some(Display::LeftMargin) => push(out, " ", work),
+                        _ => {}
+                    }
+                }
+            }
+        }
+    }
+    let mut children = children.clone();
+    fix_punctuation(&mut children);
+    let mut raw = Vec::new();
+    walk(&children, None, index, &mut raw);
+    if raw.iter().any(|p| p.text.contains('\n')) {
+        return Vec::new();
+    }
+    // `tidy` across the parts: runs of spaces as one, the ends trimmed.
+    let mut out: Vec<Part> = Vec::new();
+    let mut space = true;
+    for p in raw {
+        let mut t = String::new();
+        for c in p.text.chars() {
+            if c == ' ' {
+                if !space {
+                    t.push(c);
+                }
+                space = true;
+            } else {
+                t.push(c);
+                space = false;
+            }
+        }
+        out.push(Part { text: t, item: p.item });
+    }
+    for p in out.iter_mut().rev() {
+        let trimmed = p.text.trim_end().len();
+        let done = trimmed > 0;
+        p.text.truncate(trimmed);
+        if done {
+            break;
+        }
+    }
+    out.retain(|p| !p.text.is_empty());
+    if out.iter().map(|p| p.text.as_str()).collect::<String>() != text { Vec::new() } else { out }
 }
 
 fn tidy(text: &str) -> String {

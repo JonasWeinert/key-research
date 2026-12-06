@@ -1014,3 +1014,54 @@ fn comments_take_rich_markdown_and_read_it_back_after_a_save() {
     let p = cmds.as_array().unwrap().iter().find(|x| x["id"] == json!("review.newComment")).unwrap()["params"].as_str().unwrap().to_string();
     assert!(p.contains("markdown"), "{p}");
 }
+
+/// Key's format writes one link per work: "(Doe, 2020; " links to Doe and "Roe, 2021, p. 4)" to
+/// Roe. The two read back as one citation (one id, both works and the locator), the caret and
+/// Backspace treat them as one unit, and an older one-link citation is written in the new shape.
+#[test]
+fn a_citation_is_one_link_per_work_and_reads_back_as_one() {
+    use key_office_kit::cite::pieces;
+    let (mut c, _) = core();
+    let d = new_doc(&mut c);
+    let key = |c: &mut Core, k: &str, mods: Value| call(c, "input.key", json!({"doc": d, "key": k, "code": k, "mods": mods}));
+    call(&mut c, "input.text", json!({"doc": d, "text": "Clay "}));
+    // An older one-link citation, as documents from earlier versions have them.
+    let old = "key://source/doe?cite=%5B%7B%22id%22%3A%22doe%22%7D%2C%7B%22id%22%3A%22roe%22%2C%22locator%22%3A%224%22%7D%5D";
+    let id = call(&mut c, "cite.insert", json!({"doc": d, "href": old, "text": "(…)"}))["id"].as_str().unwrap().to_string();
+    let list = call(&mut c, "cite.list", json!({"doc": d}));
+    assert_eq!(list[0]["legacy"], json!(true));
+    assert_eq!(list[0]["items"].as_array().unwrap().len(), 2);
+    // Written again (a render), it becomes one link per work.
+    let items = [json!({"id": "doe"}), json!({"id": "roe", "locator": "4"})];
+    let parts = [
+        pieces::Part { text: "(".into(), item: None },
+        pieces::Part { text: "Doe, 2020".into(), item: Some(0) },
+        pieces::Part { text: "; ".into(), item: None },
+        pieces::Part { text: "Roe, 2021, p. 4".into(), item: Some(1) },
+        pieces::Part { text: ")".into(), item: None },
+    ];
+    let ps = pieces::build_key(&items, "g1", &parts, "(Doe, 2020; Roe, 2021, p. 4)").unwrap();
+    call(&mut c, "cite.apply", json!({"doc": d, "updates": [{"id": id, "text": "(Doe, 2020; Roe, 2021, p. 4)", "href": ps[0].href, "pieces": ps}]}));
+    call(&mut c, "input.text", json!({"doc": d, "text": " fires."}));
+    let list = call(&mut c, "cite.list", json!({"doc": d}));
+    assert_eq!(list.as_array().unwrap().len(), 1, "{list}");
+    let cite = &list[0];
+    assert_eq!((cite["id"].as_str(), cite["text"].as_str(), cite["group"].as_str()), (Some(id.as_str()), Some("(Doe, 2020; Roe, 2021, p. 4)"), Some("g1")));
+    assert_eq!(cite["items"], json!(items));
+    assert!(cite.get("legacy").is_none() && cite.get("repair").is_none(), "{cite}");
+    // Two links in the paragraph, one per work.
+    let doc = &c.docs.get(&d).unwrap().s.doc;
+    let para = doc.para(wordcraft_doc::StoryRef::Body, &doc.para_paths(wordcraft_doc::StoryRef::Body)[0]).unwrap();
+    let links: Vec<&str> = para.runs.iter().filter_map(|r| r.props.link.as_deref()).collect();
+    assert!(links.iter().any(|l| l.starts_with("key://source/doe?")) && links.iter().any(|l| l.starts_with("key://source/roe?")), "{links:?}");
+    // Writing the same pieces again changes nothing.
+    call(&mut c, "cite.apply", json!({"doc": d, "updates": [{"id": id, "text": "(Doe, 2020; Roe, 2021, p. 4)", "pieces": ps}]}));
+    assert_eq!(call(&mut c, "cite.list", json!({"doc": d}))[0]["id"].as_str(), Some(id.as_str()));
+    // Backspace after it selects both links, the whole citation.
+    call(&mut c, "cmd.run", json!({"doc": d, "id": "caret.home"}));
+    for _ in 0..5 {
+        key(&mut c, "ArrowRight", json!({}));
+    }
+    let r = key(&mut c, "ArrowRight", json!({"shift": true}));
+    assert_eq!(r["patch"]["selection"]["text"], json!("(Doe, 2020; Roe, 2021, p. 4)"));
+}

@@ -10,7 +10,7 @@ import type { EditorController } from "../../state/editor";
 import { IconButton, PaneTabs, SearchBox } from "../../panes/kit";
 import { type AnyCitation, type CitationController } from "../controller";
 import type { CiteStatus, DocWork } from "../library";
-import { isDocId, ORIGINS, originName, type Origin } from "../model";
+import { isDocId, ORIGINS, originName, type CitationFormat, type Origin } from "../model";
 import { flagsOf, switchToKeyFormat } from "./overlays";
 import { useCiteState, useCiteUi, useController } from "./hooks";
 import { InlineIcon as Icon } from "../../icons";
@@ -468,6 +468,36 @@ function keyIdOf(c: CitationController, w: DocWork): string {
   return w.libraryId ?? w.docId ?? "";
 }
 
+const FORMATS: { id: CitationFormat; label: string; title: string }[] = [
+  { id: "key", label: "Key", title: "One link per cited work, which Key reads and updates" },
+  { id: "zotero", label: "Zotero", title: "Saved as Zotero's fields, so Zotero keeps working on them" },
+  { id: "endnote", label: "EndNote", title: "Saved as EndNote's fields. Key has no EndNote record numbers: EndNote matches the works when it next formats the document" },
+];
+
+/** The document's citation format; changing it converts the citations already there on save. */
+function FormatChoice({ c }: { c: CitationController }) {
+  const now = c.session.format();
+  const other = FORMATS.some((f) => f.id === now) ? undefined : c.session.state.roundTrip?.manager;
+  const choose = async (format: CitationFormat) => {
+    await c.session.setFormat(format);
+    const name = FORMATS.find((f) => f.id === format)?.label ?? format;
+    c.editor.host.notify?.(`This document's citations are saved in ${name}'s format from now on, the ones already there included.`, "info");
+  };
+  return (
+    <label className="kd-cite-style" title={FORMATS.find((f) => f.id === now)?.title}>
+      <span>Citation format</span>
+      <select aria-label="Citation format" value={now} onChange={(e) => void choose(e.target.value as CitationFormat)}>
+        {other && <option value={now}>{other}</option>}
+        {FORMATS.map((f) => (
+          <option key={f.id} value={f.id} title={f.title}>
+            {f.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 function Footer({ c }: { c: CitationController }) {
   const state = c.session.state;
   const problems = (state.issues ?? []).filter((i) => i.severity !== "info").length;
@@ -484,6 +514,7 @@ function Footer({ c }: { c: CitationController }) {
           </button>
         </div>
       )}
+      {c.session.canSetFormat() && <FormatChoice c={c} />}
       <label className="kd-cite-style" title={rt ? `Saved as ${rt.manager}’s style too` : undefined}>
         <span>Style</span>
         <select aria-label="Citation style" value={state.style} onChange={(e) => void c.chooseStyle(e.target.value)}>

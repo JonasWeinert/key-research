@@ -689,3 +689,94 @@ fn untouched_citations_keep_the_original_files_codes_and_data() {
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
+
+/// One format to another and back: a Key citation of two works (one link per work, a page on the
+/// second) saved as Zotero's or EndNote's citation, opened again (round-trip mode), switched to
+/// Key's format and saved, keeps its two works and the page.
+fn key_to_and_back(target: &str) -> Result<(), String> {
+    use key_office_kit::cite::pieces;
+    let (mut c, _r) = core();
+    let d = call(&mut c, "doc.new", json!({}))["doc"].as_u64().unwrap();
+    let works = json!([
+        {"id": "lib-doe", "type": "article-journal", "title": "Kiln Atmospheres", "author": [{"family": "Doe", "given": "Jo"}], "issued": {"date-parts": [[2020]]}},
+        {"id": "lib-roe", "type": "book", "title": "Glaze Chemistry", "author": [{"family": "Roe", "given": "Al"}], "issued": {"date-parts": [[2021]]}, "publisher": "Clay Press"},
+    ]);
+    call(&mut c, "cite.setData", json!({"doc": d, "data": {"style": "apa", "items": works}}));
+    call(&mut c, "input.text", json!({"doc": d, "text": "Clay "}));
+    let items = [json!({"id": "lib-doe"}), json!({"id": "lib-roe", "locator": "4"})];
+    let parts = [
+        pieces::Part { text: "(".into(), item: None },
+        pieces::Part { text: "Doe, 2020".into(), item: Some(0) },
+        pieces::Part { text: "; ".into(), item: None },
+        pieces::Part { text: "Roe, 2021, p. 4".into(), item: Some(1) },
+        pieces::Part { text: ")".into(), item: None },
+    ];
+    let ps = pieces::build_key(&items, "g1", &parts, "(Doe, 2020; Roe, 2021, p. 4)").unwrap();
+    call(&mut c, "cite.insert", json!({"doc": d, "href": ps[0].href, "text": "(Doe, 2020; Roe, 2021, p. 4)", "pieces": ps}));
+    assert_eq!(list(&mut c, d).len(), 1);
+    // Key → the manager's format.
+    let dir = out_dir(&format!("formats-{target}"));
+    let theirs = dir.join("theirs.docx");
+    std::fs::write(&theirs, export(&mut c, d, json!({"citations": target}))).unwrap();
+    let plain = open(&mut c, &theirs, false);
+    let found = list(&mut c, plain);
+    let field = found.iter().find(|x| x["kind"] == json!(target)).ok_or_else(|| format!("no {target} citation: {found:?}"))?;
+    if field["items"].as_array().map(Vec::len) != Some(2) || !shape(field).contains("4|") {
+        return Err(format!("{target} lost a work or the page: {}", shape(field)));
+    }
+    // … → Key: round-trip mode, then Key's format chosen for the document.
+    let round = open(&mut c, &theirs, true);
+    call(&mut c, "cite.useKeyFormat", json!({"doc": round}));
+    let ours = dir.join("ours.docx");
+    std::fs::write(&ours, export(&mut c, round, json!({}))).unwrap();
+    let back = open(&mut c, &ours, false);
+    let found = list(&mut c, back);
+    let _ = std::fs::remove_dir_all(&dir);
+    let key = found.iter().find(|x| x["kind"] == json!("key")).ok_or_else(|| format!("no Key citation back: {found:?}"))?;
+    let got: Vec<(String, String)> = key["items"].as_array().unwrap().iter().map(|i| (i["id"].as_str().unwrap_or("").to_string(), i["locator"].as_str().unwrap_or("").to_string())).collect();
+    if got.len() != 2 || got[1].1 != "4" || !got[0].1.is_empty() {
+        return Err(format!("{target} → Key: {got:?}"));
+    }
+    // The works are the document's own again, with their records.
+    let data = call(&mut c, "cite.getData", json!({"doc": back}));
+    let titles: Vec<&str> = data["items"].as_array().into_iter().flatten().filter_map(|w| w["title"].as_str()).collect();
+    if !(titles.contains(&"Kiln Atmospheres") && titles.contains(&"Glaze Chemistry")) {
+        return Err(format!("{target} → Key lost the works' records: {titles:?}"));
+    }
+    Ok(())
+}
+
+#[test]
+fn key_citations_go_to_zotero_and_endnote_and_come_back() {
+    let failures: Vec<String> = ["zotero", "endnote"].iter().filter_map(|t| key_to_and_back(t).err().map(|e| format!("{t}: {e}"))).collect();
+    assert!(failures.is_empty(), "{failures:#?}");
+}
+
+/// The document's citation format chosen in Key: Zotero's saves every citation as Zotero's (the
+/// ones already there too), Key's again saves Key's links.
+#[test]
+fn choosing_a_format_converts_the_citations_already_there() {
+    let (mut c, _r) = core();
+    let d = call(&mut c, "doc.new", json!({}))["doc"].as_u64().unwrap();
+    call(&mut c, "cite.setData", json!({"doc": d, "data": {"style": "apa", "items": [{"id": "lib-doe", "type": "book", "title": "Kilns", "author": [{"family": "Doe"}], "issued": {"date-parts": [[2020]]}}]}}));
+    call(&mut c, "input.text", json!({"doc": d, "text": "Clay "}));
+    call(&mut c, "cite.insert", json!({"doc": d, "href": href(&json!([{"id": "lib-doe", "locator": "9"}])), "text": "(Doe, 2020, p. 9)"}));
+    let r = call(&mut c, "cite.setFormat", json!({"doc": d, "format": "zotero"}));
+    assert_eq!((r["changed"].as_bool(), r["roundTrip"]["format"].as_str()), (Some(true), Some("zotero")));
+    assert_eq!(call(&mut c, "cite.getData", json!({"doc": d}))["roundTrip"]["format"], "zotero");
+    let dir = out_dir("set-format");
+    let saved = dir.join("zotero.docx");
+    std::fs::write(&saved, export(&mut c, d, json!({}))).unwrap();
+    let z = open(&mut c, &saved, false);
+    let found = list(&mut c, z);
+    assert_eq!(found.iter().map(|x| x["kind"].as_str().unwrap()).collect::<Vec<_>>(), ["zotero"], "{found:?}");
+    assert_eq!(found[0]["items"][0]["locator"], "9");
+    // Back to Key's format: Key's links again.
+    call(&mut c, "cite.setFormat", json!({"doc": d, "format": "key"}));
+    let saved = dir.join("key.docx");
+    std::fs::write(&saved, export(&mut c, d, json!({}))).unwrap();
+    let k = open(&mut c, &saved, false);
+    assert_eq!(list(&mut c, k)[0]["kind"], "key");
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(c.dispatch_safe("cite.setFormat", &json!({"doc": d, "format": "mendeley"}), &[]).is_err());
+}

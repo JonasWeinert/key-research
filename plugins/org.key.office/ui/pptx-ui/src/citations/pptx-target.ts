@@ -4,7 +4,7 @@
 // tagged `KEY_BIBLIOGRAPHY`. Decks have no footnotes (a note style formats in place) and no other
 // managers' citations. Every mutating call's patch goes through the editor, so the slide redraws.
 import type { BibliographyUpdate, DocCitation } from "@key/office-kit/engine/protocol";
-import type { CitationData, CitationTarget, NotePlacement } from "@key/office-kit/citations/model";
+import type { CitationData, CitationPiece, CitationTarget, CitationUpdate, NotePlacement } from "@key/office-kit/citations/model";
 import type { PptxController } from "../state/controller";
 
 type Run = (command: string, args: Record<string, unknown>) => Promise<{ patch?: unknown; id?: string; skipped?: string[] } & Record<string, unknown>>;
@@ -32,7 +32,7 @@ export class PptxCitationTarget implements CitationTarget {
   async list(): Promise<DocCitation[]> {
     return (await this.run("cite.list", {})) as unknown as DocCitation[];
   }
-  async apply(updates: { id: string; text: string; href?: string }[], bibliography?: BibliographyUpdate, options: { merge?: boolean } = {}): Promise<void> {
+  async apply(updates: CitationUpdate[], bibliography?: BibliographyUpdate, options: { merge?: boolean } = {}): Promise<void> {
     const mergeUndo = options.merge || this.mergeNextApply || undefined;
     this.mergeNextApply = false;
     this.applyPatch(await this.run("cite.apply", { updates, bibliography, mergeUndo }));
@@ -74,7 +74,7 @@ export class PptxCitationTarget implements CitationTarget {
     }
     return false;
   }
-  async convert(conversions: { id: string; href: string; text: string }[]): Promise<string[]> {
+  async convert(conversions: { id: string; href: string; text: string; pieces?: CitationPiece[] }[]): Promise<string[]> {
     // Decks hold only Key's citations: nothing to convert.
     return conversions.map((c) => c.id);
   }

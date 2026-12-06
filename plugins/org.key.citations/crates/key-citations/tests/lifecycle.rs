@@ -107,3 +107,47 @@ fn the_bridge_reads_links_csl_records_and_files() {
     assert_eq!((file["format"].as_str(), file["records"].as_array().map(Vec::len)), (Some("BibTeX"), Some(1)));
     assert_eq!(plugins.dispatch("store_cite_link_items", &json!({"url": "https://example.org/paper"})).unwrap().unwrap(), Value::Null);
 }
+
+/// A citation renders as pieces, one link per work, each carrying the whole citation and its
+/// group: reading the links back gives the same citation, and a given group is kept.
+#[test]
+fn a_citation_renders_one_link_per_work() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    let add = |title: &str, family: &str, year: i64| {
+        let mut fields = serde_json::Map::new();
+        fields.insert("title".into(), json!(title));
+        fields.insert("year".into(), json!(year));
+        fields.insert("authors".into(), json!([{"family": family, "given": "A."}]));
+        store.insert_source(SourceInput { kind: "reference".into(), fields, ..Default::default() }).unwrap().id
+    };
+    let (doe, roe) = (add("Sleep", "Doe", 2020), add("Memory", "Roe", 2021));
+    let plugins = Plugins::new(vec![key_citations::plugin()], Host::new(store));
+    let items = json!([{"id": doe}, {"id": roe, "locator": "4"}]);
+    let out = plugins.dispatch("store_cite_render", &json!({"citations": [{"items": items, "group": "g7"}], "bibliography": false})).unwrap().unwrap();
+    let c = &out["citations"][0];
+    assert_eq!(c["group"], "g7");
+    let pieces: Vec<key_cite::links::pieces::Piece> = serde_json::from_value(c["pieces"].clone()).unwrap();
+    assert_eq!(pieces.len(), 2, "{c}");
+    assert_eq!(key_cite::links::pieces::to_text(&pieces), c["text"].as_str().unwrap());
+    // The style orders the works (here by title): each link's text is its own work's.
+    for p in &pieces {
+        let title = if p.works == [0] { "Sleep" } else { "Memory, 2021, p. 4" };
+        assert!(p.text.contains(title), "{pieces:?}");
+    }
+    let seen: Vec<_> = pieces.iter().map(|p| key_cite::links::pieces::Seen { href: p.href.clone().unwrap(), text: p.text.clone(), between: Some(String::new()) }).collect();
+    let groups = key_cite::links::pieces::reconcile(&seen);
+    assert_eq!(groups.len(), 1);
+    assert_eq!(serde_json::json!(groups[0].items), items);
+    // Written by the module for writers outside Key (the browser extension, the clipboard).
+    let out = plugins.dispatch("store_cite_render", &json!({"citations": [{"items": items, "group": "g7"}], "bibliography": false, "as": ["html", "markdown"]})).unwrap().unwrap();
+    let w = &out["citations"][0]["written"];
+    assert_eq!(w["html"].as_str().unwrap(), key_cite::links::pieces::to_html(&pieces));
+    assert_eq!(w["markdown"].as_str().unwrap().matches("](key://source/").count(), 2, "{w}");
+    assert!(plugins.dispatch("store_cite_render", &json!({"citations": [{"items": items}], "as": ["rtf"]})).unwrap().is_err());
+    // Read back by the action writers outside Key call: one citation.
+    let links: Vec<_> = pieces.iter().enumerate().map(|(i, p)| json!({"href": p.href, "text": p.text, "between": if i == 0 { serde_json::Value::Null } else { json!("") }})).collect();
+    let read = plugins.dispatch("store_cite_group", &json!({"links": links})).unwrap().unwrap();
+    assert_eq!(read["groups"].as_array().unwrap().len(), 1, "{read}");
+    assert_eq!((read["groups"][0]["group"].as_str(), read["groups"][0]["links"].clone()), (Some("g7"), json!([0, 1])));
+}

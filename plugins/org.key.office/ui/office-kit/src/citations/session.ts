@@ -6,7 +6,7 @@
 // the citations, their order or the style change; the reference checker runs after each render.
 import type { BibliographyUpdate, CiteItemRef, DocCitation, RoundTripInfo } from "../engine/protocol";
 import type { CitationFormatResult, CitationProvider } from "../host/integration";
-import type { CitationData, CitationTarget, NotePlacement } from "./model";
+import type { CitationData, CitationFormat, CitationTarget, CitationUpdate, NotePlacement } from "./model";
 import { citedIds, cslId, isDocId, itemsOf, PLACEHOLDER, sameText } from "./model";
 
 export interface CiteIssue {
@@ -34,6 +34,9 @@ export interface KeyCitation {
   /** Decks: its slide, and whether it is in the slide's notes. */
   slide?: number;
   notes?: boolean;
+  /** One link per work: the group its links carry, and whether they need rewriting. */
+  group?: string;
+  repair?: boolean;
 }
 
 export interface CitationState {
@@ -217,7 +220,7 @@ export class CitationSession {
       }
       const items = itemsOf(c, (h) => this.provider.parse(h));
       if (!items.length) continue;
-      key.push({ id: c.id, items, noteIndex: c.noteIndex, text: c.text, href: c.href, where: c.where, rects: c.rects, before: c.before, after: c.after, ...(c.slide !== undefined ? { slide: c.slide } : {}), ...(c.notes ? { notes: true } : {}) });
+      key.push({ id: c.id, items, noteIndex: c.noteIndex, text: c.text, href: c.href, where: c.where, rects: c.rects, before: c.before, after: c.after, ...(c.slide !== undefined ? { slide: c.slide } : {}), ...(c.notes ? { notes: true } : {}), ...(c.group ? { group: c.group } : {}), ...(c.repair ? { repair: true } : {}) });
       order.push(c.id);
     }
     return { key, foreign, order };
@@ -254,7 +257,7 @@ export class CitationSession {
     let out: CitationFormatResult;
     try {
       out = await this.provider.format(
-        key.map((c) => ({ items: c.items, noteIndex: c.noteIndex })),
+        key.map((c) => ({ items: c.items, noteIndex: c.noteIndex, ...(c.group ? { group: c.group } : {}) })),
         { style: this.current.style, locale: this.current.locale, bibliography: true, items: this.data.items },
       );
     } catch (error) {
@@ -271,11 +274,13 @@ export class CitationSession {
         return;
       }
     }
-    const updates: { id: string; text: string; href?: string }[] = [];
+    const updates: CitationUpdate[] = [];
     key.forEach((c, i) => {
       const text = out.citations[i]?.text?.trim();
-      const href = out.citations[i]?.href;
-      if (text && (!sameText(text, c.text) || (href && href !== c.href))) updates.push({ id: c.id, text, ...(href ? { href } : {}) });
+      // One link per work (Rust cuts the pieces); the first's address stands for the citation.
+      const pieces = out.citations[i]?.pieces?.length ? out.citations[i].pieces : undefined;
+      const href = pieces?.find((p) => p.href)?.href ?? out.citations[i]?.href;
+      if (text && (!sameText(text, c.text) || c.repair || (href && href !== c.href))) updates.push({ id: c.id, text, ...(href ? { href } : {}), ...(pieces ? { pieces } : {}) });
     });
     const bibliography = out.bibliography ? { entries: out.bibliography.entries, hangingIndent: out.bibliography.hangingIndent } : undefined;
     const written = fingerprint([renderKey, out.citations.map((c) => c.text), bibliography ?? null]);
@@ -290,7 +295,10 @@ export class CitationSession {
       failed: undefined,
       bibliography,
       missing: out.missing ?? [],
-      citations: key.map((c, i) => (updates.some((u) => u.id === c.id) ? { ...c, text: out.citations[i].text.trim(), ...(out.citations[i].href ? { href: out.citations[i].href } : {}) } : c)),
+      citations: key.map((c) => {
+        const u = updates.find((u) => u.id === c.id);
+        return u ? { ...c, text: u.text, ...(u.href ? { href: u.href } : {}), repair: false } : c;
+      }),
       foreign,
       order,
     });
@@ -449,6 +457,24 @@ export class CitationSession {
     await this.target.useKeyFormat();
     const styles = await this.provider.styles().catch(() => this.current.styles);
     this.publish({ roundTrip: undefined, styles });
+  }
+  /** The document's citation format: Key's links, or Zotero's or EndNote's fields. The citations
+   *  already there go to it when the document is saved; Zotero's and EndNote's keep their own
+   *  styles, as a document that came with them does. */
+  async setFormat(format: CitationFormat): Promise<void> {
+    if (!this.target.setFormat) return;
+    const r = await this.target.setFormat(format);
+    if (!r.changed) return;
+    const styles = await this.provider.styles().catch(() => this.current.styles);
+    this.publish({ roundTrip: r.roundTrip, styles: stylesFor(styles, r.roundTrip) });
+  }
+  /** The format the document's citations are saved in. */
+  format(): CitationFormat | RoundTripInfo["format"] {
+    const rt = this.current.roundTrip;
+    return rt && rt.support !== "weak" ? rt.format : "key";
+  }
+  canSetFormat(): boolean {
+    return !!this.target.setFormat;
   }
   async setLocale(locale: string | undefined): Promise<void> {
     if (locale === this.current.locale) return;

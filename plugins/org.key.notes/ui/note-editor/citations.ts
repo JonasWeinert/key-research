@@ -8,7 +8,7 @@
 import { Extension } from "@tiptap/core";
 import type { Editor } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
-import { citeHref as sharedCiteHref, citeParamItems } from "../../../../apps/key-office/apps/key/src/renderer/citation-model/model";
+import { citeHref as sharedCiteHref, citeParamItems, linkGroup } from "../../../../apps/key-office/apps/key/src/renderer/citation-model/model";
 import { citationMarks, citationUnit } from "./citation-unit";
 import { getRuntime } from "./runtime";
 import { itemFromHref } from "./types";
@@ -30,6 +30,9 @@ export interface CitationLink {
   items: NoteCiteItem[];
   /** Written by the picker (has a `cite` parameter), not only recognised by its text. */
   explicit: boolean;
+  /** One link per work: the citation's group id and each of its links. */
+  group?: string;
+  hrefs: string[];
 }
 
 /** "(Palma et al., 2022, p. 4)", "[3]", "[3, p. 4]", "³": text that is a citation, not a title. */
@@ -61,13 +64,22 @@ export function sourceLinks(doc: PMNode): CitationLink[] {
     const item = itemFromHref(href);
     if (!item || item.kind !== "source" || !href) return;
     const last = out[out.length - 1];
-    if (last && last.to === pos && last.href === href) {
+    if (last && last.to === pos && last.hrefs.at(-1) === href) {
       last.to = pos + node.nodeSize;
       last.text += node.text ?? "";
       return;
     }
     const page = pageOf(item.anchor);
     const items = citeItemsOf(href);
+    const group = linkGroup(href);
+    // One link per work: the next link of the same citation (its group, right after it in the
+    // same paragraph, with at most a separator between) joins it.
+    if (last && group && last.group === group && pos >= last.to && pos - last.to <= 4 && doc.resolve(last.to).parent === doc.resolve(pos).parent && !/[\p{L}\p{N}]/u.test(doc.textBetween(last.to, pos))) {
+      last.text += doc.textBetween(last.to, pos) + (node.text ?? "");
+      last.to = pos + node.nodeSize;
+      last.hrefs.push(href);
+      return;
+    }
     out.push({
       from: pos,
       to: pos + node.nodeSize,
@@ -77,6 +89,8 @@ export function sourceLinks(doc: PMNode): CitationLink[] {
       href,
       items: items ?? [{ id: item.id, ...(page !== undefined && page >= 0 ? { locator: String(page + 1) } : {}) }],
       explicit: !!items,
+      ...(group ? { group } : {}),
+      hrefs: [href],
     });
   });
   return out;
@@ -166,7 +180,7 @@ export async function refreshCitations(editor: Editor) {
   let out: NoteCiteResult;
   publish(editor, { rendering: true });
   try {
-    out = await runtime.renderNote({ ...style, citations: links.map((l) => ({ items: l.items })), ids, bibliography });
+    out = await runtime.renderNote({ ...style, citations: links.map((l) => ({ items: l.items, ...(l.group ? { group: l.group } : {}) })), ids, bibliography });
   } catch {
     if (!editor.isDestroyed) publish(editor, { failed: true, rendering: false });
     return;
@@ -182,11 +196,18 @@ export async function refreshCitations(editor: Editor) {
     for (let i = now.length - 1; i >= 0; i--) {
       const link = now[i];
       const text = out.citations[i]?.trim();
+      const pieces = written(out.pieces?.[i], out.citations[i]);
       const href = out.hrefs?.[i] || link.href;
-      if (!text || (text === link.text && href === link.href) || (!link.explicit && !looksLikeCitation(text))) continue;
+      if (!text || (!link.explicit && !looksLikeCitation(text))) continue;
       const marks = (editor.state.doc.nodeAt(link.from)?.marks ?? []).filter(m => m.type.name !== "link");
-      marks.push(schema.marks.link.create({ href }));
-      tr.replaceWith(link.from, link.to, schema.text(text, marks));
+      if (pieces) {
+        // One link per work, as Key's citation module cut the citation.
+        if (pieces.map((p) => p.text).join("") === link.text && pieces.map((p) => p.href).join(" ") === link.hrefs.join(" ")) continue;
+        tr.replaceWith(link.from, link.to, pieceNodes(schema, pieces, marks));
+      } else {
+        if (text === link.text && href === link.href) continue;
+        tr.replaceWith(link.from, link.to, schema.text(text, [...marks, schema.marks.link.create({ href })]));
+      }
       changed = true;
     }
     if (changed) editor.view.dispatch(tr.setMeta("addToHistory", false));
@@ -208,10 +229,20 @@ export async function checkCitations(editor: Editor) {
 
 // ── Editing ───────────────────────────────────────────────────────────────────
 
+type Piece = { text: string; href: string };
+/** A citation's pieces when each is linked and they make its text (one link per work). */
+function written(pieces: { text: string; href?: string }[] | undefined, text: string | undefined): Piece[] | undefined {
+  if (!pieces?.length || !pieces.every((p) => p.href && itemFromHref(p.href)?.kind === "source") || pieces.map((p) => p.text).join("") !== text) return undefined;
+  return pieces as Piece[];
+}
+const pieceNodes = (schema: Editor["schema"], pieces: Piece[], marks: readonly import("@tiptap/pm/model").Mark[]) =>
+  pieces.filter((p) => p.text).map((p) => schema.text(p.text, [...marks, schema.marks.link.create({ href: p.href })]));
+
 /** Puts a citation of `items` at `range` (the picker's trigger, or the citation edited). */
 export async function placeCitation(editor: Editor, range: { from: number; to: number }, items: NoteCiteItem[], text?: string): Promise<boolean> {
   let href = citeHref(items);
   let label = text?.trim() || "(…)";
+  let pieces: Piece[] | undefined;
   const runtime = getRuntime(editor);
   if (runtime?.renderNote) {
     const doc = editor.state.doc, selection = editor.state.selection;
@@ -220,6 +251,7 @@ export async function placeCitation(editor: Editor, range: { from: number; to: n
       if (editor.isDestroyed || editor.state.doc !== doc || !selection.eq(editor.state.selection)) return false;
       href = out.hrefs?.[0] || href;
       label = text?.trim() || out.citations[0]?.trim() || label;
+      if (!text?.trim()) pieces = written(out.pieces?.[0], out.citations[0]?.trim());
     } catch {
       if (!editor.isDestroyed) publish(editor, {failed: true});
       return false;
@@ -229,7 +261,7 @@ export async function placeCitation(editor: Editor, range: { from: number; to: n
   editor
     .chain()
     .focus()
-    .insertContentAt(range, [{ type: "text", text: label, marks: [{ type: "link", attrs: { href } }] }, ...(replacing ? [] : [{ type: "text", text: " " }])])
+    .insertContentAt(range, [...(pieces ?? [{ text: label, href }]).map((p) => ({ type: "text", text: p.text, marks: [{ type: "link", attrs: { href: p.href } }] })), ...(replacing ? [] : [{ type: "text", text: " " }])])
     .run();
   scheduleRefresh(editor, 30);
   return true;

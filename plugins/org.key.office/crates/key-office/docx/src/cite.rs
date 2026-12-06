@@ -15,6 +15,7 @@ use wordcraft_engine::{Selection, Session};
 
 use crate::doc::DocEntry;
 use crate::protocol::{BibliographyEntry, CiteItemRef, DocCitation, PageRect};
+use key_office_kit::cite::Piece;
 use crate::render::Snapshots;
 
 pub const BIB_BOOKMARK: &str = "_Key_Bibliography";
@@ -50,6 +51,12 @@ pub struct Found {
     /// Zotero's bookmarks mode: the bookmark holding the citation (its code is in the document
     /// properties `<name>_1`, `<name>_2`…).
     pub(crate) bref: Option<String>,
+    /// A Key citation's links, one per work (one for the older form), and what reading them back
+    /// said: its group, the older form, links to rewrite (works deleted, split or edited by hand).
+    pub hrefs: Vec<String>,
+    pub group: Option<String>,
+    pub legacy: bool,
+    pub repair: bool,
 }
 
 // ── Reading ──────────────────────────────────────────────────────────────────
@@ -130,7 +137,7 @@ fn s_of(v: Option<&Value>) -> Option<String> {
 }
 
 /// Items and embedded CSL-JSON of a Zotero or Mendeley field.
-fn csl_items(v: &Value) -> (Vec<CiteItemRef>, Vec<Value>) {
+pub(crate) fn csl_items(v: &Value) -> (Vec<CiteItemRef>, Vec<Value>) {
     let mut items = Vec::new();
     let mut embedded = Vec::new();
     for it in v.get("citationItems").and_then(Value::as_array).into_iter().flatten() {
@@ -363,29 +370,38 @@ pub(crate) fn plain_between(doc: &Document, a: &Pos, b: &Pos) -> String {
     out
 }
 
-/// Key citations in `story`: each stretch of text linked to one Key citation address, as
-/// (start, end). Key's own test of the address (`is_key_link`: `key://source/…` and the public
-/// reference page's links, docs/citation-links.md); the engine's `key_citation_spans` (Read
-/// Aloud's) knows only `key://source/…`.
-fn citation_spans(doc: &Document, story: StoryRef) -> Vec<(Pos, Pos)> {
+/// One paragraph's Key citation links, `(start, end, href)` by run: Key's own test of the address
+/// (`is_key_link`: `key://source/…` and the public reference page's links, docs/citation-links.md).
+fn key_links(para: &Paragraph) -> Vec<(usize, usize, String)> {
+    let mut out: Vec<(usize, usize, String)> = Vec::new();
+    let mut off = 0usize;
+    for run in &para.runs {
+        if let Some(l) = run.props.link.as_deref().filter(|l| is_key_link(l)) {
+            match out.last_mut() {
+                Some(last) if last.1 == off && last.2 == l => last.1 = off + run.len,
+                _ => out.push((off, off + run.len, l.to_string())),
+            }
+        }
+        off += run.len;
+    }
+    for l in &mut out {
+        l.1 = l.1.min(para.text.len());
+    }
+    out
+}
+
+/// Key citations in `story`: each paragraph's links read back as citations, adjacent links of one
+/// group (one link per work) one citation.
+fn citation_spans(doc: &Document, story: StoryRef) -> Vec<(Pos, Pos, key_office_kit::cite::LinkGroup)> {
     let mut out = Vec::new();
     for path in doc.para_paths(story) {
         let Some(para) = doc.para(story, &path) else { continue };
-        let mut open: Option<(usize, &str)> = None;
-        for (off, _) in para.text.char_indices() {
-            let link = para.props_of_char(off).link.as_deref().filter(|l| is_key_link(l));
-            match (open, link) {
-                (Some((_, a)), Some(b)) if a == b => {}
-                (Some((start, _)), _) => {
-                    out.push((Pos::new(story, path.clone(), start), Pos::new(story, path.clone(), off)));
-                    open = link.map(|l| (off, l));
-                }
-                (None, Some(l)) => open = Some((off, l)),
-                (None, None) => {}
-            }
+        let links = key_links(para);
+        if links.is_empty() {
+            continue;
         }
-        if let Some((start, _)) = open {
-            out.push((Pos::new(story, path.clone(), start), Pos::new(story, path.clone(), para.text.len())));
+        for g in key_office_kit::cite::link_groups(&para.text, &links) {
+            out.push((Pos::new(story, path.clone(), g.start), Pos::new(story, path.clone(), g.end), g));
         }
     }
     out
@@ -394,14 +410,14 @@ fn citation_spans(doc: &Document, story: StoryRef) -> Vec<(Pos, Pos)> {
 /// The citations of one story, in order, each with its position.
 fn story_citations(doc: &Document, story: StoryRef, note: u32) -> Vec<Found> {
     let mut out: Vec<Found> = Vec::new();
-    for (a, b) in citation_spans(doc, story) {
+    for (a, b, g) in citation_spans(doc, story) {
         let Some(p) = doc.para(story, &a.path) else { continue };
-        let href = p.props_of_char(a.off).link.clone().unwrap_or_default();
+        let href = g.hrefs[0].clone();
         out.push(Found {
             id: String::new(),
             kind: "key",
             key: href.clone(),
-            items: Some(items_of_href(&href)),
+            items: Some(key_office_kit::cite::group_items(&g.group)),
             href: Some(href),
             text: p.text.get(a.off..b.off).unwrap_or("").chars().filter(|c| *c != OBJ).collect(),
             embedded: None,
@@ -410,6 +426,10 @@ fn story_citations(doc: &Document, story: StoryRef, note: u32) -> Vec<Found> {
             text_range: (a, b),
             simple: false,
             bref: None,
+            hrefs: g.hrefs,
+            group: g.group.group,
+            legacy: g.group.legacy,
+            repair: g.group.repair,
         });
     }
     let obj = OBJ.len_utf8();
@@ -438,6 +458,10 @@ fn story_citations(doc: &Document, story: StoryRef, note: u32) -> Vec<Found> {
             text_range: (content, r.end.clone()),
             simple: false,
             bref: None,
+            hrefs: Vec::new(),
+            group: None,
+            legacy: false,
+            repair: false,
         });
     }
     for path in doc.para_paths(story) {
@@ -461,6 +485,10 @@ fn story_citations(doc: &Document, story: StoryRef, note: u32) -> Vec<Found> {
                 text_range: (at, after),
                 simple: true,
                 bref: None,
+                hrefs: Vec::new(),
+                group: None,
+                legacy: false,
+                repair: false,
             });
         }
     }
@@ -542,6 +570,10 @@ fn control_citations(doc: &Document, story: StoryRef, note: u32) -> Vec<Found> {
                 text_range: (content, close),
                 simple: false,
                 bref: None,
+                hrefs: Vec::new(),
+                group: None,
+                legacy: false,
+                repair: false,
             });
         }
     }
@@ -600,6 +632,10 @@ fn bookmark_citations(doc: &Document, story: StoryRef, note: u32) -> Vec<Found> 
                         text_range: (content, close),
                         simple: false,
                         bref: Some(name),
+                        hrefs: Vec::new(),
+                        group: None,
+                        legacy: false,
+                        repair: false,
                     });
                 }
                 _ => {}
@@ -841,6 +877,9 @@ fn to_doc_citation(e: &mut DocEntry, f: &Found) -> DocCitation {
         rects: Some(rects),
         before: Some(before),
         after: Some(after),
+        group: f.group.clone(),
+        legacy: f.legacy,
+        repair: f.repair,
     }
 }
 
@@ -851,25 +890,10 @@ fn to_doc_citation(e: &mut DocEntry, f: &Found) -> DocCitation {
 pub fn spans_near(doc: &Document, p: &Pos) -> Vec<(Pos, Pos)> {
     let Some(para) = doc.para(p.story, &p.path) else { return Vec::new() };
     let at = |off: usize| Pos { off, ..p.clone() };
-    let mut out = Vec::new();
-    let mut off = 0usize;
-    let mut open: Option<(usize, &str)> = None;
-    for run in &para.runs {
-        let link = run.props.link.as_deref().filter(|l| is_key_link(l));
-        match (open, link) {
-            (Some((_, a)), Some(b)) if a == b => {}
-            (Some((start, _)), _) => {
-                out.push((at(start), at(off)));
-                open = link.map(|l| (off, l));
-            }
-            (None, Some(l)) => open = Some((off, l)),
-            (None, None) => {}
-        }
-        off += run.len;
-    }
-    if let Some((start, _)) = open {
-        out.push((at(start), at(off.min(para.text.len()))));
-    }
+    // A citation's links (one per work) are one unit, as the citation they make.
+    let links = key_links(para);
+    let mut out: Vec<(Pos, Pos)> =
+        if links.is_empty() { Vec::new() } else { key_office_kit::cite::link_groups(&para.text, &links).into_iter().map(|g| (at(g.start), at(g.end))).collect() };
     if para.objects.is_empty() {
         return out;
     }
@@ -1041,6 +1065,32 @@ pub(crate) fn replace_text(doc: &mut Document, a: &Pos, b: &Pos, text: &str, hre
     Ok(Pos { off: a.off + n, ..a.clone() })
 }
 
+/// Replaces [a, b) in one paragraph with a citation's pieces, each link its own run, formatted
+/// as the first character was (or `base`).
+pub(crate) fn replace_pieces(doc: &mut Document, a: &Pos, b: &Pos, pieces: &[Piece], base: Option<CharProps>) -> Result<Pos, String> {
+    if a.path != b.path || a.story != b.story {
+        return Err("a citation spans paragraphs".into());
+    }
+    let p = doc.para_mut(a.story, &a.path).map_err(|e| e.to_string())?;
+    let props = base.unwrap_or_else(|| p.props_of_char(a.off.min(p.text.len().saturating_sub(1))).clone());
+    if b.off > a.off {
+        p.delete(a.off, b.off).map_err(|e| e.to_string())?;
+    }
+    let mut off = a.off;
+    for piece in pieces.iter().filter(|p| !p.text.is_empty()) {
+        let props = CharProps { link: piece.href.clone(), ..props.clone() };
+        off += p.insert_text(off, &piece.text, &props).map_err(|e| e.to_string())?;
+    }
+    p.touch();
+    Ok(Pos { off, ..a.clone() })
+}
+
+/// A citation's pieces from a command's arguments (`pieces: [{text, href?}]`), when given.
+fn pieces_arg(a: &Value) -> Option<Vec<Piece>> {
+    let list: Vec<Piece> = serde_json::from_value(a.get("pieces")?.clone()).ok()?;
+    (!list.is_empty() && list.iter().any(|p| p.href.as_deref().is_some_and(is_key_link))).then_some(list)
+}
+
 /// Moves a position through the replacement of [a, b) by text ending at `end`: a position at or
 /// after the old end stays after the new text, one inside it goes to its end.
 fn map_pos(p: &Pos, a: &Pos, b: &Pos, end: &Pos) -> Pos {
@@ -1063,8 +1113,21 @@ fn map_sel(sel: &mut Selection, a: &Pos, b: &Pos, end: &Pos) {
     sel.focus = map_pos(&sel.focus, a, b, end);
 }
 
-/// Rewrites one citation's text (and address); the selection follows.
-pub(crate) fn rewrite(doc: &mut Document, sel: &mut Selection, f: &Found, text: &str, href: Option<&str>) -> Result<(), String> {
+/// Rewrites one citation's text (and address, or its pieces: one link per work); the selection
+/// follows. A round-trip citation (its address marks the original it saves back to) keeps one link.
+pub(crate) fn rewrite(doc: &mut Document, sel: &mut Selection, f: &Found, text: &str, href: Option<&str>, pieces: Option<&[Piece]>) -> Result<(), String> {
+    let marked = f.href.as_deref().and_then(crate::roundtrip::mark_of).is_some();
+    if let Some(pieces) = pieces.filter(|_| f.kind == "key" && !marked && f.text_range.0.path == f.text_range.1.path) {
+        let hrefs: Vec<&str> = pieces.iter().filter_map(|p| p.href.as_deref()).collect();
+        if f.text == key_office_kit::cite::pieces::to_text(pieces) && hrefs == f.hrefs.iter().map(String::as_str).collect::<Vec<_>>() {
+            return Ok(());
+        }
+        let (a, b) = &f.text_range;
+        let base = doc.para(a.story, &a.path).and_then(|p| (b.off > a.off).then(|| CharProps { del: None, link: None, ..p.props_of_char(a.off).clone() }));
+        let end = replace_pieces(doc, a, b, pieces, base)?;
+        map_sel(sel, a, b, &end);
+        return Ok(());
+    }
     let same_text = f.text == text;
     let same_href = href.is_none() || href == f.href.as_deref();
     if same_text && same_href {
@@ -1453,10 +1516,15 @@ pub fn dispatch(e: &mut DocEntry, snaps: &Snapshots, command: &str, a: &Value) -
                 new_note(&mut e.s, at, note)?;
             }
             let base = e.s.typing_props();
+            let pieces = pieces_arg(a);
             edit(&mut e.s, "Insert Citation", false, |doc, sel| {
                 let (from, to) = sel.ordered();
                 let at = if from != to { doc.delete_range(&from, &to).map_err(|e| e.to_string())? } else { from };
-                let end = replace_text(doc, &at, &at, &text, Some(&href), Some(CharProps { link: None, ..base }))?;
+                let base = Some(CharProps { link: None, ..base });
+                let end = match &pieces {
+                    Some(pieces) => replace_pieces(doc, &at, &at, pieces, base)?,
+                    None => replace_text(doc, &at, &at, &text, Some(&href), base)?,
+                };
                 *sel = Selection::caret(end);
                 Ok(())
             })?;
@@ -1468,7 +1536,7 @@ pub fn dispatch(e: &mut DocEntry, snaps: &Snapshots, command: &str, a: &Value) -
             let id = found
                 .iter()
                 .find(|f| f.kind == "key" && f.whole.1 == caret)
-                .or_else(|| found.iter().find(|f| f.href.as_deref() == Some(href.as_str())))
+                .or_else(|| found.iter().find(|f| f.href.as_deref() == Some(href.as_str()) || f.hrefs.iter().any(|h| *h == href)))
                 .map(|f| f.id.clone())
                 .unwrap_or_default();
             Ok(json!({"id": id, "patch": patch(e, true)}))
@@ -1478,23 +1546,23 @@ pub fn dispatch(e: &mut DocEntry, snaps: &Snapshots, command: &str, a: &Value) -
             let bib: Option<crate::protocol::BibliographyUpdate> =
                 a.get("bibliography").filter(|b| !b.is_null()).and_then(|b| serde_json::from_value(b.clone()).ok());
             let found = list(e);
-            let mut todo: Vec<(Found, String, Option<String>)> = Vec::new();
+            let mut todo: Vec<(Found, String, Option<String>, Option<Vec<Piece>>)> = Vec::new();
             for u in &updates {
                 let (Some(id), Some(text)) = (arg_str(u, "id"), arg_str(u, "text")) else { continue };
                 if let Some(f) = found.iter().find(|f| f.id == id) {
                     // A round-trip citation keeps the mark of the original it saves back to.
                     let href = arg_str(u, "href").map(|h| crate::roundtrip::carry_mark(f.href.as_deref(), h));
-                    todo.push((f.clone(), text.to_string(), href));
+                    todo.push((f.clone(), text.to_string(), href, pieces_arg(u)));
                 }
             }
             // Last first, so earlier positions stay valid.
             todo.sort_by(|x, y| y.0.whole.0.cmp(&x.0.whole.0));
             edit(&mut e.s, "Update Citations", merge, |doc, sel| {
-                for (f, text, href) in &todo {
+                for (f, text, href, pieces) in &todo {
                     if text.is_empty() {
                         continue;
                     }
-                    rewrite(doc, sel, f, text, href.as_deref())?;
+                    rewrite(doc, sel, f, text, href.as_deref(), pieces.as_deref())?;
                 }
                 if let Some(b) = &bib {
                     replace_bibliography(doc, &b.entries, b.hanging_indent)?;
@@ -1502,8 +1570,9 @@ pub fn dispatch(e: &mut DocEntry, snaps: &Snapshots, command: &str, a: &Value) -
                 Ok(())
             })?;
             // The rewritten citations keep their ids, also when their address changed.
-            for (f, _, href) in &todo {
-                if let Some(h) = href.as_deref().filter(|_| f.kind == "key") {
+            for (f, _, href, pieces) in &todo {
+                let first = pieces.as_ref().filter(|_| f.href.as_deref().and_then(crate::roundtrip::mark_of).is_none()).and_then(|p| p.iter().find_map(|p| p.href.clone()));
+                if let Some(h) = first.as_deref().or(href.as_deref()).filter(|_| f.kind == "key") {
                     e.cites.rekey(&f.id, format!("key\u{1}{h}"));
                 }
             }
@@ -1519,11 +1588,13 @@ pub fn dispatch(e: &mut DocEntry, snaps: &Snapshots, command: &str, a: &Value) -
         "cite.convert" => {
             let conv: Vec<Value> = a.get("conversions").and_then(Value::as_array).cloned().unwrap_or_default();
             let found = list(e);
-            let mut todo: Vec<(Found, String, String)> = conv
+            let mut todo: Vec<(Found, String, String, Option<Vec<Piece>>)> = conv
                 .iter()
                 .filter_map(|c| {
                     let f = found.iter().find(|f| Some(f.id.as_str()) == arg_str(c, "id"))?;
-                    Some((f.clone(), arg_str(c, "href")?.to_string(), arg_str(c, "text").map_or_else(|| f.text.clone(), str::to_string)))
+                    let pieces = pieces_arg(c);
+                    let text = pieces.as_deref().map(key_office_kit::cite::pieces::to_text).or_else(|| arg_str(c, "text").map(str::to_string)).unwrap_or_else(|| f.text.clone());
+                    Some((f.clone(), arg_str(c, "href")?.to_string(), text, pieces))
                 })
                 .collect();
             // A Key citation is its link's text: with no text it would be no citation at all, and
@@ -1532,7 +1603,7 @@ pub fn dispatch(e: &mut DocEntry, snaps: &Snapshots, command: &str, a: &Value) -
             todo.retain(|t| !t.2.trim().is_empty());
             todo.sort_by(|x, y| y.0.whole.0.cmp(&x.0.whole.0));
             edit(&mut e.s, "Convert Citations", merge, |doc, sel| {
-                for (f, href, text) in &todo {
+                for (f, href, text, pieces) in &todo {
                     let base = doc.para(f.text_range.0.story, &f.text_range.0.path).map(|p| {
                         let off = if f.simple { f.whole.0.off } else { f.text_range.0.off };
                         CharProps { link: None, del: None, ..p.props_of_char(off).clone() }
@@ -1541,7 +1612,10 @@ pub fn dispatch(e: &mut DocEntry, snaps: &Snapshots, command: &str, a: &Value) -
                     if let Some(b) = &f.bref {
                         drop_bookmark_code(doc, b);
                     }
-                    let end = replace_text(doc, &at, &at, text, Some(href), base)?;
+                    let end = match pieces {
+                        Some(pieces) => replace_pieces(doc, &at, &at, pieces, base)?,
+                        None => replace_text(doc, &at, &at, text, Some(href), base)?,
+                    };
                     if f.whole.0.path == f.whole.1.path {
                         map_sel(sel, &f.whole.0, &f.whole.1, &end);
                     } else {
@@ -1658,6 +1732,23 @@ pub fn dispatch(e: &mut DocEntry, snaps: &Snapshots, command: &str, a: &Value) -
                 e.s.dirty = true;
             }
             Ok(json!({"was": was}))
+        }
+        // The document's citation format: `key` (Key's links), `zotero` or `endnote` (saved as
+        // that manager's fields). Switching converts the citations already there on save.
+        "cite.setFormat" => {
+            let format = arg_str(a, "format").ok_or("`format` is required")?;
+            let was = e.roundtrip.as_ref().map(|rt| rt.format);
+            if was == Some(format) || (was.is_none() && format == "key") {
+                return Ok(json!({"format": format, "changed": false}));
+            }
+            match format {
+                "key" => e.roundtrip = None,
+                "zotero" | "endnote" => e.roundtrip = crate::roundtrip::RoundTrip::for_format(format),
+                other => return Err(format!("`format` is key, zotero or endnote, not `{other}`")),
+            }
+            e.s.dirty = true;
+            let info = e.roundtrip.as_ref().map(|rt| rt.info());
+            Ok(json!({"format": format, "changed": true, "roundTrip": info}))
         }
         "cite.context" => {
             let (from, to) = e.s.sel.ordered();

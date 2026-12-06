@@ -19,6 +19,29 @@ fn items_of(p: &Value, k: &str) -> Result<Vec<CiteItemRef>, String> {
     Ok(items)
 }
 
+/// A citation's pieces (`{text, href?}`, one link per work, as library.cite.render gives them),
+/// checked: each link is Key's and cites the citation's works.
+fn pieces_of(items: &[CiteItemRef], v: Option<&Value>) -> Result<Option<Value>, String> {
+    use key_office_kit::cite::{Piece, is_key_link, pieces};
+    let Some(v) = v.filter(|v| !v.is_null()) else { return Ok(None) };
+    let list: Vec<Piece> = serde_json::from_value(v.clone()).map_err(|e| format!("`pieces`: {e}"))?;
+    if list.is_empty() {
+        return Ok(None);
+    }
+    let ids: Vec<&str> = items.iter().map(|i| i.id.as_str()).collect();
+    for href in list.iter().filter_map(|p| p.href.as_deref()) {
+        let read = pieces::read(href).filter(|_| is_key_link(href)).ok_or("`pieces`: a link is not Key's citation address")?;
+        if read.items.iter().map(|i| i["id"].as_str().unwrap_or("")).ne(ids.iter().copied()) {
+            return Err("`pieces`: a link cites other works than `items`".into());
+        }
+    }
+    Ok(Some(serde_json::to_value(list).map_err(|e| e.to_string())?))
+}
+
+fn pieces_schema() -> Value {
+    array(any("{text, href?}"), "One link per work, as library.cite.render gives them (Key's format); default: one link for the citation")
+}
+
 fn entries_schema() -> Value {
     array(
         object(
@@ -54,7 +77,7 @@ pub fn specs() -> Vec<Spec> {
             params: || object(json!({"doc": doc()}), &["doc"]),
             result: || {
                 object(
-                    json!({"hasBibliography": boolean("The document has Key's bibliography (citations.bibliography rewrites it)"), "roundTrip": open_object(json!({"format": string("zotero, mendeley, word, endnote, citavi, other"), "manager": string(""), "support": one_of(&["full", "partial", "weak"], ""), "notice": string("")}), "DOCX in round-trip mode: the manager its citations are saved back for"), "citations": array(open_object(json!({"id": string("Stable while the document is open"), "kind": string("key, zotero, mendeley, endnote, citavi, word, other"), "foreign": boolean(""), "manager": string(""), "origin": string("Round-trip mode: the manager a Key citation is saved back as"), "text": string(""), "items": array(cite_item(), "Key's: the works it cites"), "embedded": array(any(""), "Works the citation carries (CSL-JSON)"), "noteIndex": integer("Footnote number; 0 in the text"), "page": integer("DOCX, 0-based"), "slide": integer("PPTX, 0-based"), "inNotes": boolean("PPTX")}), ""), "")}),
+                    json!({"hasBibliography": boolean("The document has Key's bibliography (citations.bibliography rewrites it)"), "roundTrip": open_object(json!({"format": string("zotero, mendeley, word, endnote, citavi, other"), "manager": string(""), "support": one_of(&["full", "partial", "weak"], ""), "notice": string("")}), "DOCX in round-trip mode: the manager its citations are saved back for"), "citations": array(open_object(json!({"id": string("Stable while the document is open"), "kind": string("key, zotero, mendeley, endnote, citavi, word, other"), "foreign": boolean(""), "manager": string(""), "origin": string("Round-trip mode: the manager a Key citation is saved back as"), "text": string(""), "items": array(cite_item(), "Key's: the works it cites"), "embedded": array(any(""), "Works the citation carries (CSL-JSON)"), "noteIndex": integer("Footnote number; 0 in the text"), "page": integer("DOCX, 0-based"), "slide": integer("PPTX, 0-based"), "inNotes": boolean("PPTX"), "group": string("Key's, one link per work: the group id its links carry"), "legacy": boolean("Key's older one-link form: written per work when next rewritten"), "repair": boolean("Key's: its links no longer match it (split or edited by hand); refreshing rewrites them")}), ""), "")}),
                     &["citations", "hasBibliography"],
                 )
             },
@@ -73,6 +96,7 @@ pub fn specs() -> Vec<Spec> {
                         "items": array(cite_item(), "The works it cites, in order"),
                         "href": string("Public citation hyperlink built by Key; must match items"),
                         "text": string("The formatted citation (\"(Doe 2020, p. 4)\")"),
+                        "pieces": pieces_schema(),
                         "anchor": string("DOCX: heading:<slug>, bookmark:<name>, start, end; PPTX: the slide"),
                         "position": one_of(&["start", "end"], "DOCX: of the anchor's place (default end)"),
                         "slide": slide(),
@@ -97,7 +121,7 @@ pub fn specs() -> Vec<Spec> {
                 object(
                     json!({
                         "doc": doc(),
-                        "updates": array(object(json!({"id": string("From citations.list"), "text": string("The new formatted text"), "items": array(cite_item(), "Cite these works now"), "href": string("Public hyperlink matching items")}), &["id", "text"]), ""),
+                        "updates": array(object(json!({"id": string("From citations.list"), "text": string("The new formatted text"), "items": array(cite_item(), "Cite these works now"), "href": string("Public hyperlink matching items"), "pieces": pieces_schema()}), &["id", "text"]), ""),
                         "bibliography": object(json!({"entries": entries_schema(), "hangingIndent": boolean("")}), &["entries"]),
                     }),
                     &["doc", "updates"],
@@ -140,6 +164,19 @@ pub fn specs() -> Vec<Spec> {
             params: || object(json!({"doc": doc()}), &["doc"]),
             result: || object(json!({"was": string("Zotero, Mendeley, Word, EndNote… or null")}), &[]),
             run: use_key_format,
+        },
+        Spec {
+            name: "citations.setFormat",
+            title: "Set citation format",
+            description: "The document's citation format: `key` (Key's citations, one link per work, the default), `zotero` or `endnote` (saved as that manager's citation fields, so Zotero or EndNote reads them; EndNote's carry no record numbers). Switching converts the citations already in the document when it is saved, not only new ones. A document that came with Zotero or EndNote citations keeps that format until it is changed here.",
+            kinds: DOCX,
+            mutates: true,
+            params: || object(json!({"doc": doc(), "format": one_of(&["key", "zotero", "endnote"], "The format to save citations in")}), &["doc", "format"]),
+            result: || object(json!({"format": string("The format now"), "changed": boolean("Whether it changed")}), &["format", "changed"]),
+            run: |c, p| {
+                let v = c.call("cite.setFormat", json!({"doc": doc_of(p)?, "format": str_of(p, "format").ok_or("`format` is required")?}))?;
+                Ok(json!({"format": v["format"], "changed": v["changed"]}))
+            },
         },
         Spec {
             name: "citations.getData",
@@ -185,9 +222,9 @@ pub fn specs() -> Vec<Spec> {
             run: bibliography,
         },
         Spec {
-            name: "citations.zoteroField",
-            title: "Zotero field for a citation",
-            description: "What a citation of library works is in Zotero's own form, for an app Key does not edit: `code`, Word's field code (` ADDIN ZOTERO_ITEM CSL_CITATION {…} `), and `mark`, the name of a LibreOffice reference mark (`ZOTERO_ITEM CSL_CITATION {…} RND…`). Key's Word and LibreOffice add-ins insert them, so Zotero and Key (round-trip mode) both read the citation. `csl` carries the works as CSL-JSON; `text` is the citation as key-cite formatted it.",
+            name: "citations.field",
+            title: "Citation in a document format",
+            description: "A citation of library works in the format chosen for the document, for an app Key does not edit (Key's Word and LibreOffice add-ins). `key` (the default): its `pieces`, one link per work, each carrying the citation's `group` and all its works (pass `pieces` from library.cite.render, or `text` with its `parts`). `zotero`: `code`, Word's field code (` ADDIN ZOTERO_ITEM CSL_CITATION {…} `), and `mark`, a LibreOffice reference mark's name, so Zotero and Key's round-trip mode read it. `endnote` (Word only): `code`, Word's EndNote field, and a `notice` (no EndNote record numbers: EndNote matches the works when it next formats). `csl` carries the works as CSL-JSON; `text` is the citation as key-cite formatted it. Replaces citations.zoteroField (office.citation.zoteroField), which is this with `format: zotero`.",
             kinds: BOTH,
             mutates: false,
             params: || {
@@ -196,16 +233,57 @@ pub fn specs() -> Vec<Spec> {
                         "items": array(cite_item(), "The works it cites, with locators"),
                         "csl": array(any("A work as CSL-JSON, with its library `id`"), "The cited works"),
                         "text": string("The citation as formatted"),
+                        "parts": array(any("{text, item?}: the formatted text cut by work, as library.cite.render gives it"), "Key's format: where each work's text is"),
+                        "pieces": array(any("{text, href}: one link per work, as library.cite.render gives them"), "Key's format: the citation's links"),
+                        "group": string("Key's format: the citation's group id (kept when it is written again)"),
+                        "format": one_of(&["key", "zotero", "endnote"], "The document's citation format (default key)"),
+                        "target": one_of(&["word", "libreoffice"], "Where it goes (default word)"),
                         "noteIndex": integer("Footnote number; 0 or absent in the text"),
                     }),
-                    &["items", "csl", "text"],
+                    &["items"],
                 )
             },
-            result: || object(json!({"code": string("Word's field code"), "mark": string("LibreOffice's reference mark name")}), &["code", "mark"]),
+            result: || {
+                open_object(json!({
+                    "format": one_of(&["key", "zotero", "endnote"], "The format written"),
+                    "pieces": array(any("{text, href?}"), "Key's format: one link per work"),
+                    "group": string("Key's format: the group id its links carry"),
+                    "text": string("Key's format: the citation's text"),
+                    "code": string("Zotero, EndNote: Word's field code"),
+                    "mark": string("Zotero: LibreOffice's reference mark name"),
+                    "notice": string("EndNote: what Key could not write"),
+                }), "The citation in that format")
+            },
             run: |c, p| {
                 items_of(p, "items")?;
-                c.call("cite.zoteroField", p.clone())
+                c.call("cite.field", p.clone())
             },
+        },
+        Spec {
+            name: "citations.read",
+            title: "Read an app's citations",
+            description: "The citations in a document Key does not edit (Key's Word and LibreOffice add-ins read their document with it), and its citation format. `links`: the document's Key links in order, each `{href, text, between?}` (`between`: the text since the link before; absent at a paragraph's start); adjacent links of one group are one citation, a lone or older one-link citation its own, and a citation whose links no longer match it is marked `repair`. `fields`: its citation field codes (Word's, or LibreOffice's reference mark names), Zotero's and EndNote's. `format` is zotero or endnote when the document holds those, key when it holds Key's links, else absent.",
+            kinds: BOTH,
+            mutates: false,
+            params: || {
+                object(
+                    json!({
+                        "links": array(any("{href, text, between?}"), "The document's Key links in order"),
+                        "fields": array(string("A field code or reference mark name"), "The document's Zotero and EndNote citation fields"),
+                    }),
+                    &[],
+                )
+            },
+            result: || {
+                object(
+                    json!({
+                        "format": one_of(&["key", "zotero", "endnote"], "The document's citation format; absent when it has no citations yet"),
+                        "citations": array(any("{format, items, group?, text?, links?, legacy?, repair?}"), "Its citations: fields first, then Key's"),
+                    }),
+                    &["citations"],
+                )
+            },
+            run: |c, p| c.call("cite.read", p.clone()),
         },
     ]
 }
@@ -219,7 +297,7 @@ fn list(c: &Ctx, p: &Value) -> Result<Value, String> {
         .flatten()
         .map(|f| {
             let mut o = json!({"id": f["id"], "kind": f["kind"], "foreign": f["kind"] != "key", "text": f["text"], "noteIndex": f["noteIndex"]});
-            for k in ["manager", "origin", "href", "items", "embedded", "slide"] {
+            for k in ["manager", "origin", "href", "items", "embedded", "slide", "group", "legacy", "repair"] {
                 if let Some(x) = f.get(k).filter(|x| !x.is_null()) {
                     o[k] = x.clone();
                 }
@@ -294,9 +372,14 @@ fn place(c: &Ctx, doc: u64, p: &Value) -> Result<(), String> {
 
 fn insert(c: &Ctx, p: &Value) -> Result<Value, String> {
     let doc = doc_of(p)?;
-    let href = validated_cite_href(&items_of(p, "items")?, str_of(p, "href"))?;
+    let items = items_of(p, "items")?;
+    let href = validated_cite_href(&items, str_of(p, "href"))?;
+    let pieces = pieces_of(&items, p.get("pieces"))?;
     place(c, doc, p)?;
     let mut args = json!({"doc": doc, "href": href, "text": p["text"]});
+    if let Some(pieces) = pieces {
+        args["pieces"] = pieces;
+    }
     copy(p, &mut args, &[("note", "note")]);
     let v = c.call("cite.insert", args)?;
     Ok(json!({"id": v["id"], "href": href}))
@@ -308,7 +391,11 @@ fn update(c: &Ctx, p: &Value) -> Result<Value, String> {
     for u in p["updates"].as_array().into_iter().flatten() {
         let mut o = json!({"id": u["id"], "text": u["text"]});
         if u.get("items").is_some_and(|i| !i.is_null()) || u.get("href").is_some() {
-            o["href"] = json!(validated_cite_href(&items_of(u, "items")?, str_of(u, "href"))?);
+            let items = items_of(u, "items")?;
+            o["href"] = json!(validated_cite_href(&items, str_of(u, "href"))?);
+            if let Some(pieces) = pieces_of(&items, u.get("pieces"))? {
+                o["pieces"] = pieces;
+            }
         }
         updates.push(o);
     }

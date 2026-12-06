@@ -33,3 +33,15 @@ test('normalization preserves citation groups and locator data', () => {
   assert.equal(source.citationHref({ href, ids: items.map(i => i.id), workspace: { id: fixture.link.workspaceId } }), href);
   assert.throws(() => source.citationHref({ href, workspace: { id: 'wrong' } }));
 });
+test('a citation of one link per work keeps each link\'s group and works, and comes as Key wrote it', () => {
+  const groups = JSON.parse(readFileSync(new URL('../../../../../sites/cite/shared/group-fixtures.json', import.meta.url)));
+  const href = groups[0].href;
+  assert.equal(source.citationHref({ href }), href);
+  assert.throws(() => source.citationHref({ href: href.replace(/n=1/, 'n=0') }));
+  const pieces = [{ text: '(Another; ', href: href.replace(/n=1/, 'n=0').replace(/k=[^&]+/, 'k=another') }, { text: 'Source 1, p. 12)', href }];
+  const citation = { text: '(Another; Source 1, p. 12)', pieces: [{ text: pieces[1].text, href }], html: '<a>x</a>', markdown: '[x](y)' };
+  assert.equal(source.citationWritten({ ...citation, text: 'Source 1, p. 12)' }).html, '<a>x</a>');
+  assert.equal(source.citationWritten({ ...citation, text: 'different' }), undefined, 'pieces that do not make the text are not used');
+  assert.equal(source.citationWritten({ text: 'x' }), undefined);
+  assert.throws(() => source.citationWritten({ text: 'x', pieces: [{ text: 'x', href: 'https://evil.test/r/x' }], html: '', markdown: '' }));
+});

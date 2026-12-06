@@ -102,6 +102,32 @@ describe("round-trip documents", () => {
   });
 });
 
+describe("the document's citation format", () => {
+  it("is Key's by default, and choosing Zotero's or EndNote's makes the document round-trip for that manager", async () => {
+    const doc = new FakeDoc();
+    doc.key([{ id: "vaswani2017" }]);
+    const asked: string[] = [];
+    const rt = (format: "zotero" | "endnote", manager: string) => ({ format, manager, support: format === "zotero" ? ("full" as const) : ("partial" as const), converted: 0, kept: 0 });
+    const target = Object.assign(doc, {
+      setFormat: async (format: "key" | "zotero" | "endnote") => {
+        asked.push(format);
+        return format === "key" ? { changed: true } : { changed: true, roundTrip: rt(format, format === "zotero" ? "Zotero" : "EndNote") };
+      },
+    });
+    const s = new CitationSession(target, devCitationProvider(), { setTimer: now });
+    await s.open();
+    expect(s.canSetFormat()).toBe(true);
+    expect(s.format()).toBe("key");
+    await s.setFormat("endnote");
+    expect(s.format()).toBe("endnote");
+    expect(s.state.roundTrip?.manager).toBe("EndNote");
+    await s.setFormat("key");
+    expect(s.state.roundTrip).toBeUndefined();
+    expect(s.format()).toBe("key");
+    expect(asked).toEqual(["endnote", "key"]);
+  });
+});
+
 describe("citation refresh", () => {
   it("formats every citation in one batch and rewrites only what changed, with the bibliography", async () => {
     const doc = new FakeDoc();

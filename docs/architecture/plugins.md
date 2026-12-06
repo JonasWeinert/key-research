@@ -963,7 +963,7 @@ Proposed renames (old names stay as aliases for the deprecation window):
 | `ui.reader.reveal` | `pdf.reveal` | 1 |
 | `workspace.info` | `workspace.get` | 3 |
 | Office `document.*`, `text.*`, `slide.*`, `style.apply` | `office.document.*`, `office.text.*`, `office.slide.*`, `office.style.apply` | 1 |
-| Office `citations.*` | `office.citation.insert/list/update/remove/convert`, `office.bibliography.insert`, `office.citation.data.get/set`, `office.citation.adoptKeyFormat` | 1, 2 |
+| Office `citations.*` | `office.citation.insert/list/update/remove/convert`, `office.bibliography.insert`, `office.citation.data.get/set`, `office.citation.adoptKeyFormat`, `office.citation.format.set`, `office.citation.field`, `office.citation.read` | 1, 2 |
 
 Unchanged: `library.source.get/list/search/create/trash/delete/tag/selection/graph`,
 `library.collection.*`, `library.merge.*`, `ui.tab.*` (except above), `ui.group.*`,

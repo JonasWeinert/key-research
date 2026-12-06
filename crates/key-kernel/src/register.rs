@@ -237,6 +237,10 @@ pub fn resolve_call(name: &str, params: Value) -> (String, Value) {
         "ui.tab.splitRight" => {
             p.insert("direction".into(), Value::from("right"));
         }
+        // The Zotero-only field action: `office.citation.field` in Zotero's format.
+        "office.citation.zoteroField" | "citations.zoteroField" => {
+            p.entry("format").or_insert_with(|| Value::from("zotero"));
+        }
         _ => {}
     }
     (current, Value::Object(p))

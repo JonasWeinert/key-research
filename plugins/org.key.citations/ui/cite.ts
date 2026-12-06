@@ -9,6 +9,19 @@ export interface Formatted {
   html: string;
   rtf: string;
 }
+/** One piece of a written citation (cut in Rust, key-citation-links): one link per work. */
+export interface CitationPiece {
+  text: string;
+  href?: string;
+  works?: number[];
+}
+/** A rendered citation: its pieces carry its group, kept when it is written again. */
+export interface FormattedCitation extends Formatted {
+  pieces?: CitationPiece[];
+  group?: string;
+  /** Its pieces written by Key's citation module, as asked for (`as`). */
+  written?: { html?: string; markdown?: string; text?: string };
+}
 export interface CiteItem {
   id: string;
   /** "12", "12–14" */
@@ -24,6 +37,8 @@ export interface CiteItem {
 export interface Citation {
   items: CiteItem[];
   noteNumber?: number;
+  /** The citation's group id, kept when written again; a new one when left out. */
+  group?: string;
 }
 export interface StyleSummary {
   id: string;
@@ -37,7 +52,7 @@ export interface StyleSummary {
   defaultLocale?: string;
 }
 export interface Rendered {
-  citations: Formatted[];
+  citations: FormattedCitation[];
   /** Public hyperlinks, one per citation, built by Rust. */
   hrefs?: string[];
   bibliography?: Formatted & { entries: (Formatted & { id: string })[]; hangingIndent: boolean };
@@ -56,6 +71,8 @@ export interface RenderRequest {
   cslItems?: unknown[];
   style?: string;
   locale?: string;
+  /** Each citation's pieces written as HTML, Markdown or text too (`written`). */
+  as?: ("html" | "markdown" | "text")[];
 }
 
 // These helpers go through the typed catalogue.

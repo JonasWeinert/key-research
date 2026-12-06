@@ -629,7 +629,7 @@ export interface HostCommands {
   "cite.insert": { args: { doc: DocId; href: string; text: string }; result: { id: string; patch: Patch } };
   /** Rewrites citations' texts (and addresses) in one undo step; `bibliography` rewrites the text
    *  box tagged `KEY_BIBLIOGRAPHY`. `mergeUndo` joins the previous step. */
-  "cite.apply": { args: { doc: DocId; updates: { id: string; text: string; href?: string }[]; bibliography?: { entries: BibliographyEntry[]; hangingIndent: boolean }; mergeUndo?: boolean }; result: { patch: Patch } };
+  "cite.apply": { args: { doc: DocId; updates: { id: string; text: string; href?: string; pieces?: { text: string; href?: string }[] }[]; bibliography?: { entries: BibliographyEntry[]; hangingIndent: boolean }; mergeUndo?: boolean }; result: { patch: Patch } };
   "cite.select": { args: { doc: DocId; id: string }; result: { patch: Patch } };
   "cite.remove": { args: { doc: DocId; id: string; mergeUndo?: boolean }; result: { patch: Patch } };
   /** A text box of the entries on the current slide (or the existing bibliography rewritten). */
@@ -640,7 +640,7 @@ export interface HostCommands {
   "cite.getData": { args: { doc: DocId }; result: CiteData | null };
   "cite.context": { args: { doc: DocId }; result: { before: string; after: string } };
   /** Decks hold no other managers' citations: every id comes back in `skipped`. */
-  "cite.convert": { args: { doc: DocId; conversions: { id: string; href: string; text: string }[] }; result: { skipped: string[]; patch: Patch } };
+  "cite.convert": { args: { doc: DocId; conversions: { id: string; href: string; text: string; pieces?: { text: string; href?: string }[] }[] }; result: { skipped: string[]; patch: Patch } };
 }
 
 /** Unsolicited events (frame id 0). */

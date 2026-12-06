@@ -21,6 +21,8 @@
       if (!Array.isArray(keys) || !keys.length || keys.some(k => typeof k !== "string" || !/^[\w.:-]+$/.test(k))) throw Error("This source has no usable citation key");
       return s.plainFormat === "latex" ? `\\${s.citeCommand}{${keys.join(",")}}` : `[${keys.map(k => `@${k}`).join("; ")}]`;
     }
+    const written = K.citationWritten(citation);
+    if (written) return written.markdown;
     const u = new URL(K.citationHref(citation));
     if (u.protocol !== "https:") throw Error("Key returned an invalid citation link");
     const label = citation.text.replace(/[\\\[\]]/g, "\\$&");
@@ -60,13 +62,20 @@
     if (!ok || editor.textContent === before || !editor.textContent.replace(/\u00a0/g, " ").includes(text.replace(/\u00a0/g, " ").split("\n")[0])) throw Error("This editor refused the citation");
     return true;
   };
+  /** A citation as rich text: Key's one link per work when it wrote them, else one link. */
+  K.citationHtml = function (citation, doc) {
+    if (typeof citation?.text !== "string" || !citation.text) throw Error("Key returned an empty citation");
+    const written = K.citationWritten(citation);
+    if (written) return written.html;
+    const u = new URL(K.citationHref(citation));
+    if (u.protocol !== "https:") throw Error("Key returned an invalid citation link");
+    const a = doc.createElement("a"); a.href = u.href; a.textContent = citation.text;
+    return a.outerHTML;
+  };
   K.insertCitation = function (saved, citation, settings = {}) {
     if (typeof citation?.text !== "string" || !citation.text) throw Error("Key returned an empty citation");
     if (saved.plain) return K.insertInto(saved, { text: K.citationText(citation, settings) });
-    const u = new URL(K.citationHref(citation));
-    if (u.protocol !== "https:") throw Error("Key returned an invalid citation link");
-    const a = saved.editor.ownerDocument.createElement("a"); a.href = u.href; a.textContent = citation.text;
-    return K.insertInto(saved, { text: citation.text, html: a.outerHTML });
+    return K.insertInto(saved, { text: citation.text, html: K.citationHtml(citation, saved.editor.ownerDocument) });
   };
   if (typeof module !== "undefined") module.exports = K;
 })(globalThis);
