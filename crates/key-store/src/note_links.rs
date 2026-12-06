@@ -132,8 +132,9 @@ fn inline_links(line: &str) -> Vec<(String, ItemRef)> {
         let href = &line[href_start..href_end];
         if let Some(item) = parse_href(href) {
             let label = inline(&line[label_start..at].replace("\\[", "[").replace("\\]", "]"));
-            // A citation of several works names the others in its `cite` parameter.
-            let others: Vec<ItemRef> = cited_ids(href).into_iter().filter(|id| *id != item.id).map(|id| ItemRef::new("source", &id, None)).collect();
+            // A citation of several works names the others in its `cite` parameter; a link of a
+            // citation written one link per work (`g=`) stands only for its own works (`n=`).
+            let others: Vec<ItemRef> = own_ids(href).into_iter().filter(|id| *id != item.id).map(|id| ItemRef::new("source", &id, None)).collect();
             found.push((label.clone(), item));
             found.extend(others.into_iter().map(|other| (label.clone(), other)));
         }
@@ -155,6 +156,19 @@ pub fn cited_ids(href: &str) -> Vec<String> {
         }
     }
     ids
+}
+
+/// The works one citation link stands for: all its `cite` works in the older one-link form,
+/// only those its `n` names when the citation is written one link per work (`g=`).
+fn own_ids(href: &str) -> Vec<String> {
+    let query = href.split('#').next().and_then(|h| h.split_once('?')).map(|(_, q)| q).unwrap_or("");
+    if !query.split('&').any(|p| p.starts_with("g=")) {
+        return cited_ids(href);
+    }
+    let Some(value) = query.split('&').find_map(|pair| pair.strip_prefix("cite=")) else { return Vec::new() };
+    let Ok(items) = serde_json::from_str::<Vec<serde_json::Value>>(&percent_decode(value)) else { return Vec::new() };
+    let own = query.split('&').find_map(|p| p.strip_prefix("n=")).map(percent_decode).unwrap_or_else(|| "0".into());
+    own.split(',').filter_map(|n| n.parse::<usize>().ok()).filter_map(|n| items.get(n)?.get("id")?.as_str().map(String::from)).collect()
 }
 
 fn percent_decode(text: &str) -> String {
@@ -303,5 +317,13 @@ mod tests {
         let links = note_links("n1", md);
         assert_eq!(targets(&links), vec![("source".into(), "a".into(), None), ("source".into(), "b".into(), None)]);
         assert_eq!(links[1].label.as_deref(), Some("(Doe, 2020; Roe, 2021)"));
+    }
+
+    #[test]
+    fn a_citation_written_one_link_per_work_links_each_work_once() {
+        let cite = "cite=%5B%7B%22id%22%3A%22a%22%7D%2C%7B%22id%22%3A%22b%22%7D%5D";
+        let md = format!("As shown [(Doe, 2020; ](key://source/a?{cite}&g=g1&n=0)[Roe, 2021)](key://source/b?{cite}&g=g1&n=1).");
+        let links = note_links("n1", &md);
+        assert_eq!(targets(&links), vec![("source".into(), "a".into(), None), ("source".into(), "b".into(), None)]);
     }
 }

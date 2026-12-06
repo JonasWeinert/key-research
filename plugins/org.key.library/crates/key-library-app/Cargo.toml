@@ -13,6 +13,8 @@ publish = false
 [dependencies]
 key-plugin = { path = "../../../../crates/key-plugin" }
 key-store = { path = "../../../../crates/key-store" }
+# Citations written one link per work are joined back into one Pandoc citation (md_export.rs).
+key-citation-links = { path = "../../../../crates/key-citation-links" }
 # The older PDF library's entries and records (the kernel's content store), entries.rs.
 key-library = { path = "../../../../crates/key-library" }
 serde = { version = "1", features = ["derive"] }

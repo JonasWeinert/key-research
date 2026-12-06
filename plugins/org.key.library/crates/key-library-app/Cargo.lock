@@ -809,6 +809,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "key-citation-links"
+version = "0.1.0"
+dependencies = [
+ "base64",
+ "serde",
+ "serde_json",
+ "url",
+]
+
+[[package]]
 name = "key-favicons"
 version = "0.1.0"
 dependencies = [
@@ -855,6 +865,7 @@ dependencies = [
 name = "key-library-app"
 version = "0.1.0"
 dependencies = [
+ "key-citation-links",
  "key-kernel",
  "key-library",
  "key-plugin",
