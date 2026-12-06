@@ -1,14 +1,16 @@
 // The merge gate's golden step: every group folder tests/golden/specimens/<group>/ with a
 // golden.json is captured fresh and compared with its baseline.json (specimen-diff's noise floor,
 // zero changed pixels allowed). A group needs only its folder; this script lists none by name.
+// Pixel goldens are kept only for the review surfaces (docs/program/roadmap-2026-12.md §2.9), so
+// the one group is review/; other screens get specimens that are looked at, not goldens.
 //
 //   golden.json: { "capture": ["scripts/x.cjs", "--golden", "--out", "{out}"], "cwd": "apps/key-office" }
 //     cwd is relative to the repo; "{out}" is the fresh folder the capture writes its PNGs into.
 //   baseline.json: { "version": 1, "revision": "<sha>", "shots": [{ "file", "width", "height", "sha256" }] }
 //
-//   node scripts/golden-gate.mjs [--only review,launcher] [--keep DIR]
+//   node scripts/golden-gate.mjs [--only review] [--keep DIR]
 //   node scripts/golden-gate.mjs --capture review      write a new baseline into the group's folder
-// The flat set at the root of tests/golden/specimens is compared with specimen-diff.mjs (README).
+//   node scripts/golden-gate.mjs --list                print the groups and their image counts; captures nothing
 import { spawnSync, execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, copyFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -70,6 +72,13 @@ function record(group, out) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  if (argv.includes('--list')) {
+    for (const group of groups()) {
+      const { shots } = JSON.parse(readFileSync(join(root, group, 'baseline.json'), 'utf8'));
+      console.log(`${group}: ${shots.length} images`);
+    }
+    process.exit(0);
+  }
   const keep = option('--keep');
   const fresh = (group) => { const dir = keep ? resolve(keep, group) : mkdtempSync(join(tmpdir(), `key-golden-${group}-`)); mkdirSync(dir, { recursive: true }); return dir; };
   if (capture) {

@@ -1,4 +1,0 @@
-{
-  "capture": ["tests/golden/specimens/launcher/capture.cjs", "{out}"],
-  "cwd": "."
-}

@@ -8,7 +8,7 @@
 //
 // Steps: typecheck, layers, ownership, ui-standards, theme-colors, build, rust (every Rust
 // workspace), vitest, ledger (capability ledger: nothing removed without a deprecation),
-// golden (tests/golden/specimens' groups, apps/key-office/scripts/golden-gate.mjs),
+// golden (the review surfaces' group in tests/golden/specimens, apps/key-office/scripts/golden-gate.mjs),
 // behaviour-changes (this branch's section in docs/program/behaviour-changes.md), backend and
 // smoke (the core-flows smoke in the real app, test mode). Red tests fail the gate unless
 // tests/quarantine.json lists them (scripts/run-tests.mjs). Each step's log is kept in the
@@ -51,8 +51,8 @@ export const STEPS = [
   // On-demand engines (key-models manifest `engines`): each pins a version, a mirror revision, a
   // licence and per platform its files' sizes and hashes (offline).
   ['engines', node, ['tools/engine-update.mjs', 'verify'], repo],
-  // Golden screenshots: each group folder in tests/golden/specimens (golden.json + baseline.json).
-  ['golden', node, ['scripts/golden-gate.mjs'], office],
+  // Golden screenshots: the review surfaces only (tests/golden/specimens/review; roadmap §2.9).
+  ['golden', node, ['scripts/golden-gate.mjs', '--only', 'review'], office],
   ['behaviour-changes', null, [], repo, { inline: behaviourChanges }],
   ['backend', node, ['scripts/build-backend.mjs'], electron, { ci: false }],
   ['smoke', node, ['scripts/run-smokes.cjs', 'core-flows', '--jobs', '1'], electron, { ci: false }],
