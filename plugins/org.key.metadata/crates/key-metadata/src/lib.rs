@@ -19,6 +19,7 @@ pub mod icons;
 pub mod lookups;
 pub mod pdf;
 pub mod retractions;
+pub mod split;
 pub mod urls;
 
 pub use pdf::direct_pdf;
@@ -59,6 +60,7 @@ key_plugin::register! {
         "metadata.lookups.run" => "metadata_lookups_run",
         "metadata.retraction.recheck" => "metadata_retraction_recheck",
         "metadata.icons.sweep" => "metadata_icons_sweep",
+        "library.source.split" => "metadata_split",
     },
 }
 
@@ -73,6 +75,8 @@ pub struct Seams {
     pub files: Option<Service>,
     /// `library.indexer` (`idle`): background lookups wait for indexing.
     pub indexer: Option<Service>,
+    /// `pdf.text` (`open`, `close`): a book PDF's contents, for splitting it into chapters.
+    pub text: Option<Service>,
     /// `scheduler.jobs` (`begin`, `finish`): lookups are booked as background work; `runNow`:
     /// the plugin's own job runs at once (`scheduler.job.run`).
     pub jobs: Option<Service>,
@@ -86,6 +90,7 @@ impl Seams {
             files: host.service("library.files"),
             indexer: host.service("library.indexer"),
             jobs: host.service("scheduler.jobs"),
+            text: host.service("pdf.text"),
         }
     }
 
@@ -134,6 +139,7 @@ impl Seams {
 /// The plugin in one workspace host.
 pub struct Metadata {
     lookups: Lookups,
+    seams: Seams,
 }
 
 impl Metadata {
@@ -148,7 +154,7 @@ impl Metadata {
         let gate = seams.clone();
         lookups.set_backfill_gate(move || gate.indexing_idle());
         retractions::ask_early(&lookups);
-        Self { lookups }
+        Self { lookups, seams }
     }
 
     /// The host's own ways in.
@@ -199,6 +205,13 @@ impl Metadata {
             "metadata_crossref_notice" => arg::<String>(args, "doi").and_then(|doi| {
                 let notice = retractions::crossref_notice(&doi, &lookups.options().mailto)?;
                 Ok(serde_json::to_value(notice).unwrap_or(Json::Null))
+            }),
+            // A book into chapter references (library.source.split).
+            "metadata_split" => split::split(&lookups.store, self.seams.text.as_ref(), &lookups.options().mailto, args).inspect(|out| {
+                if out["ids"].as_array().is_some_and(|ids| !ids.is_empty()) {
+                    self.seams.library_changed();
+                    self.seams.wake_library();
+                }
             }),
             "metadata_direct_pdf" => arg::<String>(args, "url").map(|url| json!(direct_pdf(&url))),
             // Site icons: for a page about to be saved (the Save preview), and after a save.

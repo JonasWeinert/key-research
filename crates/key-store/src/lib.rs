@@ -57,6 +57,8 @@ pub mod plugin_data;
 pub mod plugin_store;
 pub mod folder_import;
 pub mod item_types;
+pub mod parts;
+pub mod rules;
 pub mod annotations;
 pub mod reanchor;
 pub use rusqlite;
@@ -134,6 +136,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/026_journal_actor.sql"),
     include_str!("migrations/027_annotation_columns.sql"),
     include_str!("migrations/028_original_title.sql"),
+    include_str!("migrations/029_history.sql"),
 ];
 /// A migration's SQL without its `ALTER TABLE t ADD COLUMN c` lines whose column is already
 /// there (SQLite has no `IF NOT EXISTS` for columns): a library whose version was set back
@@ -904,8 +907,10 @@ impl Store {
             };
             let id = match existing {
                 Some(id) => {
-                    let patch = input_patch(input);
+                    let mut patch = input_patch(input);
                     patch_source_row(&tx, &id, &patch, now)?;
+                    let keys: Vec<String> = patch.keys().cloned().collect();
+                    patch.extend(rules::run(&tx, &id, Some(&keys), None)?);
                     sync_graph(&tx, &id, Some(&patch))?;
                     id
                 }
@@ -2099,7 +2104,7 @@ fn input_patch(input: &SourceInput) -> Map<String, Json> {
     patch
 }
 
-fn insert_source_row(db: &Connection, id: &str, input: &SourceInput, now: i64) -> Result<()> {
+pub(crate) fn insert_source_row(db: &Connection, id: &str, input: &SourceInput, now: i64) -> Result<()> {
     let mut columns = vec!["id", "kind", "creators", "tags", "properties", "origin", "origin_key", "added_at", "updated_at", "index_status"];
     let mut values: Vec<Value> = vec![
         Value::Text(id.into()),
@@ -2131,8 +2136,9 @@ fn insert_source_row(db: &Connection, id: &str, input: &SourceInput, now: i64) -
         &format!("INSERT INTO sources({}) VALUES ({placeholders})", columns.join(", ")),
         params_from_iter(values.iter()),
     )
-    .map(|_| ())
-    .map_err(e)
+    .map_err(e)?;
+    // The workspace's metadata rules fix every new source (the callers sync and index it next).
+    rules::run(db, id, None, None).map(|_| ())
 }
 
 fn patch_source_row(db: &Connection, id: &str, patch: &Map<String, Json>, now: i64) -> Result<()> {

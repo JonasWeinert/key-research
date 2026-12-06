@@ -653,7 +653,8 @@ fn kept_record(candidate: &Candidate) -> String {
     text
 }
 
-fn record_origin(db: &Connection, id: &str, origin: &Json, candidate: &Candidate, fields: &[String], replaced: &Map<String, Json>, conflicts: &[Conflict], now: i64) -> Result<()> {
+/// `created`: the source is new, so a field a metadata rule wrote as it was added keeps that origin.
+fn record_origin(db: &Connection, id: &str, origin: &Json, candidate: &Candidate, fields: &[String], replaced: &Map<String, Json>, conflicts: &[Conflict], now: i64, created: bool) -> Result<()> {
     let origin_text = origin.to_string();
     db.execute("INSERT INTO source_origins(source_id, at, origin, record) VALUES (?1, ?2, ?3, ?4)", params![id, now, origin_text, kept_record(candidate)]).map_err(e)?;
     db.execute(
@@ -664,8 +665,9 @@ fn record_origin(db: &Connection, id: &str, origin: &Json, candidate: &Candidate
     for field in fields {
         db.execute(
             "INSERT INTO source_field_origins(source_id, field, origin, at, previous) VALUES (?1, ?2, ?3, ?4, ?5)
-             ON CONFLICT(source_id, field) DO UPDATE SET origin = excluded.origin, at = excluded.at, previous = excluded.previous",
-            params![id, field, origin_text, now, replaced.get(field).map(Json::to_string)],
+             ON CONFLICT(source_id, field) DO UPDATE SET origin = excluded.origin, at = excluded.at, previous = excluded.previous
+             WHERE NOT (?6 AND json_extract(source_field_origins.origin, '$.kind') = 'rule')",
+            params![id, field, origin_text, now, replaced.get(field).map(Json::to_string), created],
         )
         .map_err(e)?;
     }
@@ -813,7 +815,7 @@ impl Store {
         let source = self.insert_source(input)?;
         {
             let db = self.db()?;
-            record_origin(&db, &source.id, origin, candidate, &fields, &Map::new(), &[], now_ms())?;
+            record_origin(&db, &source.id, origin, candidate, &fields, &Map::new(), &[], now_ms(), true)?;
             let orcids: Vec<(usize, String)> = candidate.clean_creators().iter().enumerate().filter_map(|(i, c)| c.orcid.clone().map(|o| (i, o))).collect();
             add_orcids(&db, &source.id, &orcids)?;
         }
@@ -826,7 +828,7 @@ impl Store {
         let now = now_ms();
         for (id, candidate) in created {
             let input = candidate.source_input(Vec::new());
-            record_origin(&db, id, origin, candidate, &written_fields(&input), &Map::new(), &[], now)?;
+            record_origin(&db, id, origin, candidate, &written_fields(&input), &Map::new(), &[], now, true)?;
         }
         Ok(())
     }
@@ -845,14 +847,21 @@ impl Store {
             let now = now_ms();
             if !plan.patch.is_empty() {
                 patch_source_row(db, id, &plan.patch, now)?;
-                sync_graph(db, id, Some(&plan.patch))?;
-                refresh_fts(db, id)?;
             }
             for collection in &missing {
                 db.execute("INSERT OR IGNORE INTO source_collections(source_id, collection_id) VALUES (?1, ?2)", params![id, collection]).map_err(e)?;
             }
             add_orcids(db, id, &plan.orcids)?;
-            record_origin(db, id, origin, candidate, &plan.changed, &plan.replaced, &plan.conflicts, now)
+            record_origin(db, id, origin, candidate, &plan.changed, &plan.replaced, &plan.conflicts, now, false)?;
+            if !plan.patch.is_empty() {
+                // Metadata rules fix what the merge wrote; their origin replaces the merge's.
+                let keys: Vec<String> = plan.patch.keys().cloned().collect();
+                let mut patch = plan.patch.clone();
+                patch.extend(crate::rules::run(db, id, Some(&keys), None)?);
+                sync_graph(db, id, Some(&patch))?;
+                refresh_fts(db, id)?;
+            }
+            Ok(())
         })?;
         Ok(Reconciled { changed: plan.changed, conflicts: plan.conflicts, entry })
     }

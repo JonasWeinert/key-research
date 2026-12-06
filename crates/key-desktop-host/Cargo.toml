@@ -26,6 +26,7 @@ key-notes = { path = "../../plugins/org.key.notes/crates/key-notes" }
 key-pdf = { path = "../../plugins/org.key.pdf/crates/key-pdf" }
 key-reading = { path = "../../plugins/org.key.reading/crates/key-reading" }
 key-review = { path = "../../plugins/org.key.review/crates/key-review" }
+key-rules = { path = "../../plugins/org.key.rules/crates/key-rules" }
 key-search = { path = "../../plugins/org.key.search/crates/key-search" }
 key-zotero = { path = "../../plugins/org.key.zotero/crates/key-zotero" }
 # END plugin packages

@@ -1,0 +1,470 @@
+{
+  "manifestVersion": 1,
+  "id": "org.key.rules",
+  "name": "Metadata rules",
+  "version": "0.1.0",
+  "publisher": {
+    "id": "org.key",
+    "name": "Key"
+  },
+  "description": "Rules that fix source metadata: on the library now and on every source added later.",
+  "license": "LicenseRef-Key",
+  "layer": "app",
+  "keyApi": "^0.1",
+  "runtime": {
+    "kind": "rust",
+    "crate": "key-rules"
+  },
+  "data": {
+    "version": 1,
+    "collections": [
+      {
+        "name": "rules",
+        "scope": "plugin",
+        "schema": {
+          "type": "object",
+          "required": [
+            "field",
+            "op"
+          ]
+        }
+      }
+    ]
+  },
+  "scheduling": {
+    "commands": [
+      {
+        "command": "store_rules",
+        "class": "interactive"
+      },
+      {
+        "command": "store_rule_save",
+        "class": "interactive"
+      },
+      {
+        "command": "store_rule_delete",
+        "class": "interactive"
+      },
+      {
+        "command": "store_rule_preview",
+        "class": "interactive"
+      },
+      {
+        "command": "store_rules_apply",
+        "class": "interactive",
+        "changesSources": true
+      }
+    ]
+  },
+  "owns": {
+    "actions": [
+      "rules.*"
+    ],
+    "crates": [
+      "key-rules"
+    ]
+  },
+  "contributes": {
+    "actions": [
+      {
+        "name": "rules.list",
+        "title": "List metadata rules",
+        "description": "The workspace's metadata rules in the order they run, enabled or not.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "field": {
+                "type": "string"
+              },
+              "op": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "field",
+              "op"
+            ]
+          }
+        }
+      },
+      {
+        "name": "rules.save",
+        "title": "Save a metadata rule",
+        "description": "Add a metadata rule (no id) or replace one. Enabled rules fix every source added to the library from then on: imports, the clipper, feeds, merges and metadata updates. Use rules.apply for the sources already there. Undoable.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            },
+            "rule": {
+              "type": "object",
+              "description": "A metadata rule: where every filter in match matches, op set writes value, replace turns a field whose whole value is from (ignoring case) into to, regex replaces every match of pattern with replacement ($1 names a group).",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Omit to add a rule"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "match": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "description": "A filter token as the search field makes it: {field, op?, value, key?, negate?, any?}",
+                    "properties": {
+                      "field": {
+                        "type": "string"
+                      },
+                      "op": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "value": {
+                        "type": "string"
+                      },
+                      "key": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "negate": {
+                        "type": "boolean"
+                      },
+                      "any": {
+                        "type": "array"
+                      },
+                      "valueType": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "field",
+                      "value"
+                    ]
+                  },
+                  "maxItems": 32
+                },
+                "field": {
+                  "type": "string",
+                  "description": "A text field of a source (containerTitle, publisher, series …)"
+                },
+                "op": {
+                  "enum": [
+                    "set",
+                    "replace",
+                    "regex"
+                  ]
+                },
+                "value": {
+                  "type": "string"
+                },
+                "from": {
+                  "type": "string"
+                },
+                "to": {
+                  "type": "string"
+                },
+                "pattern": {
+                  "type": "string"
+                },
+                "replacement": {
+                  "type": "string"
+                },
+                "order": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "field",
+                "op"
+              ]
+            }
+          },
+          "required": [
+            "workspaceId",
+            "rule"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "field": {
+              "type": "string"
+            },
+            "op": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "field",
+            "op"
+          ]
+        }
+      },
+      {
+        "name": "rules.delete",
+        "title": "Delete a metadata rule",
+        "description": "Delete a metadata rule by id; values it already wrote stay. Undoable.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "\\S"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "boolean"
+        }
+      },
+      {
+        "name": "rules.preview",
+        "title": "Preview a metadata rule",
+        "description": "What a rule (saved or not) would change in the library now: how many sources, and the first ones (limit, default 20) with their value before and after.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            },
+            "rule": {
+              "type": "object",
+              "description": "A metadata rule: where every filter in match matches, op set writes value, replace turns a field whose whole value is from (ignoring case) into to, regex replaces every match of pattern with replacement ($1 names a group).",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Omit to add a rule"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "match": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "description": "A filter token as the search field makes it: {field, op?, value, key?, negate?, any?}",
+                    "properties": {
+                      "field": {
+                        "type": "string"
+                      },
+                      "op": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "value": {
+                        "type": "string"
+                      },
+                      "key": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "negate": {
+                        "type": "boolean"
+                      },
+                      "any": {
+                        "type": "array"
+                      },
+                      "valueType": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "field",
+                      "value"
+                    ]
+                  },
+                  "maxItems": 32
+                },
+                "field": {
+                  "type": "string",
+                  "description": "A text field of a source (containerTitle, publisher, series …)"
+                },
+                "op": {
+                  "enum": [
+                    "set",
+                    "replace",
+                    "regex"
+                  ]
+                },
+                "value": {
+                  "type": "string"
+                },
+                "from": {
+                  "type": "string"
+                },
+                "to": {
+                  "type": "string"
+                },
+                "pattern": {
+                  "type": "string"
+                },
+                "replacement": {
+                  "type": "string"
+                },
+                "order": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "field",
+                "op"
+              ]
+            },
+            "limit": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 500
+            }
+          },
+          "required": [
+            "workspaceId",
+            "rule"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "count": {
+              "type": "integer"
+            },
+            "changes": {
+              "type": "array"
+            }
+          },
+          "required": [
+            "count",
+            "changes"
+          ]
+        }
+      },
+      {
+        "name": "rules.apply",
+        "title": "Apply metadata rules",
+        "description": "Run the enabled rules (or only those ids) over the sources in the library as one undoable operation, after a pinned history checkpoint.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            },
+            "ids": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "checkpoint": {
+              "type": "object"
+            },
+            "operation": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "checkpoint",
+            "operation"
+          ]
+        }
+      }
+    ]
+  }
+}

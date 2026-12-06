@@ -12,6 +12,11 @@ pub fn dispatch(library: &Library, command: &str, args: &Json) -> Option<Result<
         // `actor`: only the entries that actor made ("agent:<threadId>"); the undo/redo pair stays the workspace's.
         "store_journal" => Some((|| {
             let limit = arg::<Option<usize>>(args, "limit")?.unwrap_or(20);
+            if let Some(source) = arg::<Option<String>>(args, "sourceId")? {
+                let mut state = library.store.journal_state(0)?;
+                state.entries = library.store.source_history(&source, limit.min(key_store::journal::MAX_ENTRIES as usize))?;
+                return json_output(state);
+            }
             json_output(library.store.journal_state_for(limit, arg::<Option<String>>(args, "actor")?.as_deref())?)
         })()),
         // Agent-made tags and fields of one source, until the person touches them.

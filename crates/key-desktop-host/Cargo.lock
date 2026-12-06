@@ -1848,6 +1848,7 @@ dependencies = [
  "key-reference",
  "key-reflow",
  "key-review",
+ "key-rules",
  "key-safe-http",
  "key-scheduler",
  "key-search",
@@ -2147,6 +2148,16 @@ dependencies = [
  "serde_json",
  "sha2",
  "zip",
+]
+
+[[package]]
+name = "key-rules"
+version = "0.1.0"
+dependencies = [
+ "key-plugin",
+ "key-store",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

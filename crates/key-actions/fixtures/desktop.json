@@ -100,7 +100,7 @@
     {
       "name": "history.list",
       "title": "Library edit history",
-      "description": "Read the existing workspace journal; limit defaults to 20 (at most 200; with actor, 1000: an agent thread's entries are kept 30 days or the latest 1000). With actor (\"agent:<threadId>\"), only the entries that agent thread made. Each entry says its actor (null: the person).",
+      "description": "Read the existing workspace journal; limit defaults to 20 (at most 200; with actor, 1000: an agent thread's entries are kept 30 days or the latest 1000). With actor (\"agent:<threadId>\"), only the entries that agent thread made; with sourceId, only the entries that changed that source. Each entry says its actor (null: the person), its stable id, clock (hlc), device and whether it is pinned.",
       "kinds": [
         "library"
       ],
@@ -118,6 +118,12 @@
             "minimum": 0,
             "type": [
               "integer",
+              "null"
+            ]
+          },
+          "sourceId": {
+            "type": [
+              "string",
               "null"
             ]
           },
@@ -186,6 +192,77 @@
         },
         "required": [
           "entry",
+          "state"
+        ],
+        "type": "object"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "history.revert",
+      "title": "Revert a library edit",
+      "description": "Write the reverse of one journal entry (by seq) as a new entry: a live entry's earlier values come back, an undone entry is re-applied. With fields, only those fields. Values changed since the entry come back as conflicts and nothing is written, unless force is true.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "fields": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "force": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "seq": {
+            "type": "integer"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "seq"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "conflicts": {
+            "type": "array"
+          },
+          "entry": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "state": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "entry",
+          "conflicts",
           "state"
         ],
         "type": "object"

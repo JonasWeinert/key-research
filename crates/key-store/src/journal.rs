@@ -14,14 +14,14 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value as Json, json};
 use std::collections::{BTreeSet, HashMap};
 
-/// Entries kept for undo; older ones are dropped.
+mod history;
+pub use history::{Conflict, HistorySettings, HistoryStats, Reverted};
+
+/// The most entries one history list returns. How long entries are kept is the history
+/// settings' (`journal/history.rs`: a year, at most 1 GB, compacted after 30 days).
 pub const MAX_ENTRIES: i64 = 200;
-/// An agent thread's entries outlive that: kept while among the latest 1000 entries or
-/// younger than 30 days, so a thread's changes stay undoable (and their provenance shown).
+/// The most entries one agent thread's history list returns.
 pub const AGENT_KEEP_ENTRIES: i64 = 1_000;
-pub const AGENT_KEEP_MS: i64 = 30 * 24 * 60 * 60 * 1000;
-/// No entry outlives this many later ones, however young.
-pub const HARD_MAX_ENTRIES: i64 = 5_000;
 /// Edits of the same fields of one source this close together are one entry.
 const COALESCE_MS: i64 = 4_000;
 /// Fields that are not the user's description of a work: never marked as edited by hand.
@@ -137,6 +137,18 @@ pub struct JournalEntry {
     /// Who made it: `None` for the person, `"agent:<threadId>"` for an agent thread.
     #[serde(default)]
     pub actor: Option<String>,
+    /// The entry's stable id (the same on every device, once history syncs).
+    #[serde(default)]
+    pub id: Option<String>,
+    /// Its hybrid logical clock: `<milliseconds>-<counter>`, ordered across devices.
+    #[serde(default)]
+    pub hlc: Option<String>,
+    /// The device that made it.
+    #[serde(default)]
+    pub device: Option<String>,
+    /// A checkpoint or an entry the person pinned: never compacted or dropped.
+    #[serde(default)]
+    pub pinned: bool,
 }
 
 #[derive(Clone, Debug, Default, Serialize)]
@@ -188,9 +200,15 @@ pub struct Recorder {
     pairs: Vec<PairChange>,
     watches: Vec<Watch>,
     created: Vec<String>,
+    /// Rows of other tables written as they are (a revert's), journaled with the watches'.
+    rows: Vec<RowChange>,
 }
 
 impl Recorder {
+    fn new() -> Self {
+        Recorder { order: Vec::new(), before: HashMap::new(), moves: Vec::new(), pairs: Vec::new(), watches: Vec::new(), created: Vec::new(), rows: Vec::new() }
+    }
+
     /// Records a source the operation is about to change.
     pub(crate) fn touch(&mut self, db: &Connection, id: &str) -> Result<()> {
         if self.before.contains_key(id) {
@@ -219,6 +237,11 @@ impl Recorder {
         let count = rows.len();
         self.moves.push(Move { table: table.into(), column: column.into(), rows, from: from.into(), to: to.into() });
         Ok(count)
+    }
+
+    /// A source the operation added: undo moves it to the trash.
+    pub(crate) fn created(&mut self, id: &str) {
+        self.created.push(id.to_string());
     }
 
     /// Links (or unlinks) two sources as `kind`.
@@ -660,10 +683,31 @@ pub(crate) fn edited_fields(db: &Connection, id: &str) -> Result<Vec<String>> {
 fn read_entry(r: &rusqlite::Row) -> rusqlite::Result<(JournalEntry, String)> {
     let payload: String = r.get(5)?;
     let (ids, external) = serde_json::from_str::<Payload>(&payload).map(|p| (p.changes.into_iter().map(|c| c.id).collect(), p.external)).unwrap_or_default();
-    Ok((JournalEntry { seq: r.get(0)?, kind: r.get(1)?, label: r.get(2)?, count: r.get(3)?, created_at: r.get(4)?, ids, undone: r.get(6)?, external, actor: r.get(7)? }, payload))
+    Ok((
+        JournalEntry {
+            seq: r.get(0)?,
+            kind: r.get(1)?,
+            label: r.get(2)?,
+            count: r.get(3)?,
+            created_at: r.get(4)?,
+            ids,
+            undone: r.get(6)?,
+            external,
+            actor: r.get(7)?,
+            id: r.get(8)?,
+            hlc: r.get(9)?,
+            device: r.get(10)?,
+            pinned: r.get(11)?,
+        },
+        payload,
+    ))
 }
 
-const ENTRY_COLUMNS: &str = "seq, kind, label, count, created_at, payload, undone, actor";
+const ENTRY_COLUMNS: &str = "seq, kind, label, count, created_at, payload, undone, actor, entry_id, hlc, device, pinned";
+/// The entry `undo` steps back: the latest live one that is not a checkpoint.
+const UNDO_NEXT: &str = "undone = 0 AND kind != 'checkpoint' ORDER BY seq DESC LIMIT 1";
+/// The entry `redo` steps forward: the earliest undone one still on the redo stack.
+const REDO_NEXT: &str = "undone = 1 AND dropped = 0 ORDER BY seq ASC LIMIT 1";
 
 thread_local! {
     static UNJOURNALED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
@@ -721,12 +765,18 @@ impl Store {
     pub(crate) fn journaled<T>(&self, kind: &str, label: &str, ids: &[String], op: impl FnOnce(&Connection, &mut Recorder) -> Result<T>) -> Result<(T, Option<JournalEntry>)> {
         let db = self.db()?;
         let tx = db.unchecked_transaction().map_err(e)?;
-        let mut recorder = Recorder { order: Vec::new(), before: HashMap::new(), moves: Vec::new(), pairs: Vec::new(), watches: Vec::new(), created: Vec::new() };
+        let mut recorder = Recorder::new();
         for id in ids {
             recorder.touch(&tx, id)?;
         }
         let out = op(&tx, &mut recorder)?;
-        let mut payload = Payload { moves: std::mem::take(&mut recorder.moves), pairs: std::mem::take(&mut recorder.pairs), created: std::mem::take(&mut recorder.created), ..Default::default() };
+        let mut payload = Payload {
+            moves: std::mem::take(&mut recorder.moves),
+            pairs: std::mem::take(&mut recorder.pairs),
+            created: std::mem::take(&mut recorder.created),
+            rows: std::mem::take(&mut recorder.rows),
+            ..Default::default()
+        };
         for watch in std::mem::take(&mut recorder.watches) {
             payload.rows.extend(watch.finish(&tx)?);
         }
@@ -877,11 +927,7 @@ impl Store {
     fn step(&self, undo: bool) -> Result<Option<JournalEntry>> {
         let db = self.db()?;
         let tx = db.unchecked_transaction().map_err(e)?;
-        let sql = if undo {
-            format!("SELECT {ENTRY_COLUMNS} FROM journal WHERE undone = 0 ORDER BY seq DESC LIMIT 1")
-        } else {
-            format!("SELECT {ENTRY_COLUMNS} FROM journal WHERE undone = 1 ORDER BY seq ASC LIMIT 1")
-        };
+        let sql = format!("SELECT {ENTRY_COLUMNS} FROM journal WHERE {}", if undo { UNDO_NEXT } else { REDO_NEXT });
         let Some((entry, payload)) = tx.query_row(&sql, [], read_entry).optional().map_err(e)? else { return Ok(None) };
         let payload: Payload = serde_json::from_str(&payload).map_err(e)?;
         let files: Vec<(String, String)> =
@@ -980,8 +1026,8 @@ impl Store {
     /// The next undo and redo, and the latest entries.
     pub fn journal_state(&self, limit: usize) -> Result<JournalState> {
         let db = self.read()?;
-        let undo = db.query_row(&format!("SELECT {ENTRY_COLUMNS} FROM journal WHERE undone = 0 ORDER BY seq DESC LIMIT 1"), [], read_entry).optional().map_err(e)?.map(|(e, _)| e);
-        let redo = db.query_row(&format!("SELECT {ENTRY_COLUMNS} FROM journal WHERE undone = 1 ORDER BY seq ASC LIMIT 1"), [], read_entry).optional().map_err(e)?.map(|(e, _)| e);
+        let undo = db.query_row(&format!("SELECT {ENTRY_COLUMNS} FROM journal WHERE {UNDO_NEXT}"), [], read_entry).optional().map_err(e)?.map(|(e, _)| e);
+        let redo = db.query_row(&format!("SELECT {ENTRY_COLUMNS} FROM journal WHERE {REDO_NEXT}"), [], read_entry).optional().map_err(e)?.map(|(e, _)| e);
         let mut statement = db.prepare(&format!("SELECT {ENTRY_COLUMNS} FROM journal ORDER BY seq DESC LIMIT ?")).map_err(e)?;
         let entries = statement.query_map([limit.min(MAX_ENTRIES as usize) as i64], read_entry).map_err(e)?.map(|r| r.map(|(e, _)| e)).collect::<std::result::Result<_, _>>().map_err(e)?;
         Ok(JournalState { undo, redo, entries })
@@ -1030,14 +1076,15 @@ impl Store {
     }
 }
 
-/// Stores an entry: drops the redo stack, folds a quick repeat edit of the same fields into
-/// the entry before, and keeps the journal short.
+/// Stores an entry: takes the undone entries off the redo stack (they stay, re-appliable with
+/// `revert_entry`), folds a quick repeat edit of the same fields into the entry before, and
+/// applies the history settings now and then.
 fn record(db: &Connection, kind: &str, label: &str, payload: Payload) -> Result<JournalEntry> {
-    db.execute("DELETE FROM journal WHERE undone = 1", []).map_err(e)?;
+    db.execute("UPDATE journal SET dropped = 1 WHERE undone = 1 AND dropped = 0", []).map_err(e)?;
     let now = now_ms();
     let actor = current_actor();
     let count = (payload.changes.len() + payload.created.len()).max(payload.moves.iter().map(|m| m.rows.len()).sum::<usize>().min(1)).max(usize::from(!payload.rows.is_empty())) as i64;
-    let last = db.query_row(&format!("SELECT {ENTRY_COLUMNS} FROM journal ORDER BY seq DESC LIMIT 1"), [], read_entry).optional().map_err(e)?;
+    let last = db.query_row(&format!("SELECT {ENTRY_COLUMNS} FROM journal WHERE seq = (SELECT max(seq) FROM journal) AND undone = 0"), [], read_entry).optional().map_err(e)?;
     if let Some((entry, old)) = last {
         let old: Payload = serde_json::from_str(&old).unwrap_or_default();
         // The same sources, and no field the earlier entry did not change already.
@@ -1061,19 +1108,33 @@ fn record(db: &Connection, kind: &str, label: &str, payload: Payload) -> Result<
         }
     }
     let ids: Vec<String> = payload.changes.iter().map(|c| c.id.clone()).collect();
+    let stamp = history::stamp(db, now)?;
+    let pinned = kind == history::CHECKPOINT;
     db.execute(
-        "INSERT INTO journal(kind, label, count, payload, created_at, actor) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-        params![kind, label, count, serde_json::to_string(&payload).map_err(e)?, now, actor],
+        "INSERT INTO journal(kind, label, count, payload, created_at, actor, entry_id, hlc, device, pinned) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+        params![kind, label, count, serde_json::to_string(&payload).map_err(e)?, now, actor, stamp.id, stamp.hlc, stamp.device, pinned],
     )
     .map_err(e)?;
     let seq = db.last_insert_rowid();
-    db.execute(
-        "DELETE FROM journal WHERE seq <= ?1 AND (actor IS NULL OR (seq <= ?2 AND created_at < ?3))",
-        params![seq - MAX_ENTRIES, seq - AGENT_KEEP_ENTRIES, now - AGENT_KEEP_MS],
-    )
-    .map_err(e)?;
-    db.execute("DELETE FROM journal WHERE seq <= ?1", [seq - HARD_MAX_ENTRIES]).map_err(e)?;
-    Ok(JournalEntry { seq, kind: kind.into(), label: label.into(), count, created_at: now, ids, undone: false, external: Vec::new(), actor })
+    history::index_sources(db, seq, ids.iter().chain(&payload.created))?;
+    if seq % history::RETAIN_EVERY == 0 {
+        history::retain(db, now)?;
+    }
+    Ok(JournalEntry {
+        seq,
+        kind: kind.into(),
+        label: label.into(),
+        count,
+        created_at: now,
+        ids,
+        undone: false,
+        external: Vec::new(),
+        actor,
+        id: Some(stamp.id),
+        hlc: Some(stamp.hlc),
+        device: Some(stamp.device),
+        pinned,
+    })
 }
 
 /// The values `formulas` give on source `id` (a failing formula leaves its property alone).
@@ -1222,7 +1283,7 @@ impl Store {
         let ids: Vec<String> = sources.iter().map(|(id, _)| id.clone()).collect();
         let db = self.db()?;
         let tx = db.unchecked_transaction().map_err(e)?;
-        let mut recorder = Recorder { order: Vec::new(), before: HashMap::new(), moves: Vec::new(), pairs: Vec::new(), watches: Vec::new(), created: Vec::new() };
+        let mut recorder = Recorder::new();
         for id in &ids {
             recorder.touch(&tx, id)?;
         }
@@ -1448,7 +1509,7 @@ impl Store {
 
 mod tests {
     use super::BatchEdit;
-    use crate::{SourceInput, Store};
+    use crate::{SourceInput, Store, now_ms};
     use serde_json::{Map, Value as Json, json};
 
     fn source(store: &Store, title: &str, tags: &[&str]) -> String {
@@ -1706,21 +1767,68 @@ mod tests {
     }
 
     #[test]
-    fn an_agents_entries_outlive_the_persons_200() {
+    fn entries_outlive_the_old_200_cap_and_an_agents_stay_undoable() {
         let dir = tempfile::tempdir().unwrap();
         let store = Store::open(dir.path()).unwrap();
         let a = source(&store, "A", &[]);
         let actor = "agent:session-2";
         super::as_actor(Some(actor), || store.edit_sources(std::slice::from_ref(&a), &edit(json!({"tagsAdd": ["agent"]})), None)).unwrap();
         for i in 0..(super::MAX_ENTRIES + 5) {
-            store.edit_sources(std::slice::from_ref(&a), &edit(json!({"patch": {"volume": i.to_string()}, "tagsAdd": [format!("t{i}")]})), None).unwrap();
+            store.edit_sources(std::slice::from_ref(&a), &edit(json!({"patch": {"volume": i.to_string()}, "tagsAdd": [format!("t{i}")]})), Some(&format!("Edit {i}"))).unwrap();
         }
         let db = store.read().unwrap();
         let (people, agents): (i64, i64) = db.query_row("SELECT count(*) FILTER (WHERE actor IS NULL), count(*) FILTER (WHERE actor IS NOT NULL) FROM journal", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
         drop(db);
-        assert_eq!((people <= super::MAX_ENTRIES, agents), (true, 1));
+        assert_eq!((people, agents), (super::MAX_ENTRIES + 5, 1));
         assert!(store.agent_provenance(&a).unwrap().tags.contains_key("agent"));
         assert_eq!(store.undo_actor(actor).unwrap().0.len(), 1);
         assert!(!store.source(&a).unwrap().unwrap().tags.contains(&"agent".to_string()));
+    }
+
+    #[test]
+    fn history_v2_keeps_undone_entries_pins_checkpoints_indexes_sources_and_reverts() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let (a, b) = (source(&store, "A", &[]), source(&store, "B", &[]));
+        let first = store.edit_sources(std::slice::from_ref(&a), &edit(json!({"patch": {"volume": "1"}})), Some("Set volume")).unwrap().entry.unwrap();
+        // Every entry has a stable id, a clock and a device; clocks increase.
+        let checkpoint = store.checkpoint("Before rule").unwrap();
+        assert!(first.id.is_some() && first.device.is_some() && checkpoint.pinned && checkpoint.hlc > first.hlc);
+        let second = store.edit_sources(std::slice::from_ref(&b), &edit(json!({"patch": {"publisher": "MIT"}})), Some("Set publisher")).unwrap().entry.unwrap();
+        // Undo skips the checkpoint; the undone entry stays after a new edit, off the redo stack.
+        assert_eq!(store.undo().unwrap().unwrap().seq, second.seq);
+        assert_eq!(store.undo().unwrap().unwrap().seq, first.seq);
+        store.edit_sources(std::slice::from_ref(&a), &edit(json!({"patch": {"issue": "4"}})), None).unwrap();
+        assert!(store.journal_state(0).unwrap().redo.is_none());
+        let (kept, undone) = store.journal_entry(second.seq).unwrap().unwrap();
+        assert!(undone && kept.id == second.id);
+        // The source index finds a source's entries.
+        let seqs: Vec<i64> = store.source_history(&a, 10).unwrap().iter().map(|e| e.seq).collect();
+        assert_eq!(seqs.len(), 2);
+        assert!(seqs.contains(&first.seq) && !seqs.contains(&second.seq));
+        // Re-applying the undone entry writes its "after" as a new entry.
+        let reapplied = store.revert_entry(second.seq, None, false).unwrap();
+        assert!(reapplied.conflicts.is_empty() && reapplied.entry.unwrap().label.starts_with("Re-apply"));
+        assert_eq!(store.source(&b).unwrap().unwrap().field("publisher"), Some("MIT"));
+        // Reverting a live entry whose value changed since warns first, and writes with force.
+        let third = store.edit_sources(std::slice::from_ref(&b), &edit(json!({"patch": {"volume": "7"}})), None).unwrap().entry.unwrap();
+        store.edit_sources(std::slice::from_ref(&b), &edit(json!({"patch": {"volume": "8"}})), Some("Later")).unwrap();
+        let warned = store.revert_entry(third.seq, Some(&["volume".to_string()]), false).unwrap();
+        assert!(warned.entry.is_none());
+        assert_eq!(warned.conflicts, vec![super::Conflict { id: b.clone(), field: "volume".into(), expected: json!("7"), current: json!("8") }]);
+        assert!(store.revert_entry(third.seq, Some(&["volume".to_string()]), true).unwrap().entry.is_some());
+        assert_eq!(store.source(&b).unwrap().unwrap().field("volume"), None);
+        assert!(store.revert_entry(checkpoint.seq, None, false).is_err());
+        // Compaction folds old plain edits of a day into one; the pinned checkpoint stays.
+        let old = now_ms() - 40 * 24 * 60 * 60 * 1000;
+        store.db().unwrap().execute("UPDATE journal SET created_at = ?1", [old]).unwrap();
+        let before = store.history_stats().unwrap();
+        store.compact_history().unwrap();
+        let after = store.history_stats().unwrap();
+        assert!(after.entries < before.entries && after.pinned == 1, "{before:?} {after:?}");
+        assert!(store.journal_entry(checkpoint.seq).unwrap().is_some());
+        // Past the keep time only pinned entries remain.
+        store.set_history_settings(&super::HistorySettings { keep_days: Some(30), ..Default::default() }).unwrap();
+        assert_eq!((store.history_stats().unwrap().entries, store.history_settings().unwrap().keep_days), (1, Some(30)));
     }
 }

@@ -211,9 +211,11 @@ export interface LibraryActionContract {
   "history.undo": [Empty, HistoryStep];
   "history.redo": [Empty, HistoryStep];
   /** `actor`: only the entries that actor made ("agent:<threadId>"). */
-  "history.list": [{ limit?: number | null; actor?: string | null }, { undo: JournalEntry | null; redo: JournalEntry | null; entries: JournalEntry[] }];
+  "history.list": [{ limit?: number | null; actor?: string | null; sourceId?: string | null }, { undo: JournalEntry | null; redo: JournalEntry | null; entries: JournalEntry[] }];
   /** One entry undone out of order; later edits keep theirs. */
   "history.undoEntry": [{ seq: number }, HistoryStep];
+  /** The reverse of one entry as a new one (an undone entry is re-applied); changed values come back as conflicts unless `force`. */
+  "history.revert": [{ seq: number; fields?: string[] | null; force?: boolean | null }, { entry: JournalEntry | null; conflicts: { id: string; field: string; expected: unknown; current: unknown }[]; state: Record<string, unknown> }];
   /** Every entry an agent thread made, undone newest first; entries with changes outside the library are skipped. */
   "history.undoActor": [{ actor: string }, { undone: JournalEntry[]; skipped: number[]; state: Record<string, unknown> }];
   /** Which tags and fields an agent thread set and the person has not touched since (key-store journal.rs). */
