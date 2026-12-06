@@ -187,7 +187,7 @@ fn load(db: &Connection) -> Result<Vec<Rule>> {
 }
 
 /// Whether source `id` matches every filter.
-fn matches(db: &Connection, id: &str, filters: &[Filter]) -> Result<bool> {
+pub(crate) fn matches(db: &Connection, id: &str, filters: &[Filter]) -> Result<bool> {
     let mut sql = String::from("SELECT 1 FROM sources s WHERE s.id = ?");
     let mut values = vec![Value::Text(id.into())];
     for filter in filters {

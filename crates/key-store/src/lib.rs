@@ -63,6 +63,8 @@ pub mod parts;
 pub mod rules;
 pub mod annotations;
 pub mod reanchor;
+pub mod network;
+pub mod automations;
 pub use rusqlite;
 pub use analysis::{CarriedAnalysis, CitationInput, DetectedSection, ReferenceInput, SourceAnalysis, SourceCitation, SourceReference};
 pub use filters::{Filter, Suggestion};

@@ -235,7 +235,16 @@ pub fn command_notices(command: &str, args: &Value, result: &Value, workspace: &
 pub fn host_notices(workspace: &str, name: &str, result: &Value) -> Vec<Notice> {
     match name {
         "database-changed" => match (result.get("databaseId").and_then(Value::as_str), result.get("revision").filter(|r| r.is_number())) {
-            (Some(id), Some(revision)) => vec![channel_notice("database-changed", Some(workspace), json!({"workspaceId": workspace, "databaseId": id, "revision": revision}))],
+            (Some(id), Some(revision)) => {
+                let mut body = json!({"workspaceId": workspace, "databaseId": id, "revision": revision});
+                // The rows and columns it changed (automations' row triggers), when the host said.
+                for key in ["rowIds", "createdRowIds", "deletedRowIds", "columns"] {
+                    if let Some(list) = result.get(key).filter(|v| v.is_array()) {
+                        body[key] = list.clone();
+                    }
+                }
+                vec![channel_notice("database-changed", Some(workspace), body)]
+            }
             _ => Vec::new(),
         },
         // Background lookups filled sources in: open views refresh (the host throttles it).

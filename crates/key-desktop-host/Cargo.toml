@@ -10,10 +10,12 @@ description = "Key research PDF reader desktop application"
 # BEGIN plugin packages (apps/key-office/tools/plugin-packages.mjs writes this block)
 key-access = { path = "../../plugins/org.key.access/crates/key-access" }
 key-annotations = { path = "../../plugins/org.key.annotations/crates/key-annotations" }
+key-automations = { path = "../../plugins/org.key.automations/crates/key-automations" }
 key-bibsync = { path = "../../plugins/org.key.bibtex/crates/key-bibsync" }
 key-canvas = { path = "../../plugins/org.key.canvas/crates/key-canvas" }
 key-citations = { path = "../../plugins/org.key.citations/crates/key-citations" }
 key-databases = { path = "../../plugins/org.key.databases/crates/key-databases" }
+key-discovery = { path = "../../plugins/org.key.discovery/crates/key-discovery" }
 key-endnote = { path = "../../plugins/org.key.endnote/crates/key-endnote" }
 key-epub = { path = "../../plugins/org.key.epub/crates/key-epub" }
 key-ereader = { path = "../../plugins/org.key.ereader/crates/key-ereader" }

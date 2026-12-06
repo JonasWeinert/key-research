@@ -1719,6 +1719,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "key-automations"
+version = "0.1.0"
+dependencies = [
+ "key-plugin",
+ "key-store",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "key-biblio"
 version = "0.1.0"
 dependencies = [
@@ -1830,11 +1840,13 @@ dependencies = [
  "key-access",
  "key-actions",
  "key-annotations",
+ "key-automations",
  "key-bibsync",
  "key-canvas",
  "key-citations",
  "key-connectors",
  "key-databases",
+ "key-discovery",
  "key-endnote",
  "key-epub",
  "key-ereader",
@@ -1873,6 +1885,16 @@ dependencies = [
  "tokio",
  "unicode-normalization",
  "url",
+]
+
+[[package]]
+name = "key-discovery"
+version = "0.1.0"
+dependencies = [
+ "key-plugin",
+ "key-store",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

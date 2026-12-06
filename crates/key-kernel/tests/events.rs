@@ -399,6 +399,9 @@ fn commands_make_the_same_notifications_as_before() {
     let db = host_notices("w1", "database-changed", &json!({"databaseId": "d", "revision": 3}));
     assert_eq!((db[0].renderer.as_deref(), db[0].change.as_deref()), (Some("database-changed"), Some("database-changed")));
     assert!(host_notices("w1", "database-changed", &json!({"databaseId": 4})).is_empty());
+    // It names the rows and columns it changed (automations' row triggers).
+    let rows = host_notices("w1", "database-changed", &json!({"databaseId": "d", "revision": 4, "rowIds": ["r1"], "createdRowIds": ["r1"], "columns": ["status"]}));
+    assert_eq!((&rows[0].payload["rowIds"], &rows[0].payload["columns"]), (&json!(["r1"]), &json!(["status"])));
     let lib = host_notices("w1", "library-changed", &Value::Null);
     assert_eq!((lib[0].name.as_str(), lib[0].renderer.as_deref()), ("library.sources.changed", Some("library-sources-changed")));
     // A finished analysis is org.key.review's fact: from an R or Python run in the background

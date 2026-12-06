@@ -23,41 +23,26 @@ pub const BATCH: usize = 50;
 /// Forward citations kept per round (the shared daily budget is small; most seeds have far fewer).
 pub const FORWARD_LIMIT: usize = 2000;
 
-/// A work as the scholarly graph lists it.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", default)]
-pub struct GraphWork {
-    /// The graph's own id ("W123…").
-    pub id: String,
-    pub doi: String,
-    pub title: String,
-    pub year: Option<i64>,
-    pub authors: Vec<String>,
-    pub journal: String,
-    pub abstract_text: String,
-    pub item_type: String,
-    /// Ids of the works it cites.
-    pub references: Vec<String>,
-}
+/// A work as the scholarly graph lists it (the client the library's citation network shares).
+pub use key_store::network::GraphWork;
 
-impl GraphWork {
-    pub fn meta(&self) -> RecordMeta {
-        let mut extra = serde_json::Map::new();
-        if !self.id.is_empty() {
-            extra.insert("openalexId".into(), json!(self.id));
-        }
-        RecordMeta {
-            id: uuid7(),
-            title: self.title.clone(),
-            abstract_text: self.abstract_text.clone(),
-            authors: self.authors.clone(),
-            year: self.year,
-            journal: self.journal.clone(),
-            doi: self.doi.clone(),
-            item_type: if self.item_type.is_empty() || self.item_type == "article" { "journalArticle".into() } else { self.item_type.clone() },
-            extra,
-            ..Default::default()
-        }
+/// A graph work as a review record.
+pub fn meta_of(work: &GraphWork) -> RecordMeta {
+    let mut extra = serde_json::Map::new();
+    if !work.id.is_empty() {
+        extra.insert("openalexId".into(), json!(work.id));
+    }
+    RecordMeta {
+        id: uuid7(),
+        title: work.title.clone(),
+        abstract_text: work.abstract_text.clone(),
+        authors: work.authors.clone(),
+        year: work.year,
+        journal: work.journal.clone(),
+        doi: work.doi.clone(),
+        item_type: if work.item_type.is_empty() || work.item_type == "article" { "journalArticle".into() } else { work.item_type.clone() },
+        extra,
+        ..Default::default()
     }
 }
 
@@ -172,7 +157,7 @@ fn key_of(meta: &RecordMeta) -> String {
 /// same work (exact, or likely with a high score).
 fn same_work(seed: &RecordMeta, candidates: &[GraphWork]) -> Option<GraphWork> {
     for c in candidates {
-        let mut m = c.meta();
+        let mut m = meta_of(&c);
         m.id = format!("cand-{}", c.id);
         let out = dedup(std::slice::from_ref(seed), std::slice::from_ref(&m));
         if !out.exact.is_empty() || out.likely.iter().any(|(_, _, score, _)| *score >= 0.9) {
@@ -258,7 +243,7 @@ pub fn chase(seeds: &[RecordMeta], direction: Direction, graph: &dyn Graph, prog
                 let id = w.id.to_ascii_uppercase();
                 for seed in cited_by.get(&id).into_iter().flatten() {
                     counts.entry(seed.clone()).or_default().0 += 1;
-                    add(w.meta(), seed, true, &mut found);
+                    add(meta_of(&w), seed, true, &mut found);
                 }
             }
         }
@@ -298,7 +283,7 @@ pub fn chase(seeds: &[RecordMeta], direction: Direction, graph: &dyn Graph, prog
                 let cites: Vec<&String> = w.references.iter().filter_map(|r| by_work.get(&r.rsplit('/').next().unwrap_or(r).to_ascii_uppercase())).collect();
                 for seed in cites {
                     counts.entry(seed.clone()).or_default().1 += 1;
-                    add(w.meta(), seed, false, &mut found);
+                    add(meta_of(&w), seed, false, &mut found);
                 }
             }
         }

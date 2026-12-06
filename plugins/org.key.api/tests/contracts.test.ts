@@ -12,7 +12,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ACTION_ALIASES, ActionCatalogueService, type ActionHosts } from "../../../apps/key-office/apps/key/src/main/actions";
 import { WorkspaceActions } from "../../../apps/key-office/apps/key/src/main/actions-workspace";
 import { MainPlugins, PACKAGE_MAIN_ACTIONS } from "../../../apps/key-office/apps/key/src/main/app-plugins";
-import { OfficeActions } from "../../org.key.office/main/office-actions";
+import { KEY_ACTION_NAMES, OfficeActions } from "../../org.key.office/main/office-actions";
 import { uiActionSpecs } from "../../../apps/key-office/apps/key/src/shared/actions-ui";
 import type { ActionCatalogue } from "../../../apps/key-office/apps/key/src/shared/actions";
 import { ExternalActions } from "../main/dispatch";
@@ -30,7 +30,8 @@ const CONTRACT_LANES = 8;
 /** The office host's own command name for a register name. */
 const officeHost = (name: string) => !name.startsWith("office.") ? name : Object.entries(ACTION_ALIASES).find(([, current]) => current === name)?.[0] ?? name.slice("office.".length);
 const officeRegister = (host: string) => ACTION_ALIASES[host] ?? `office.${host}`;
-const composed = ["office.citation.cite", "office.citation.refresh", "office.citation.scan"];
+/** Key's own office actions (main composes them; the office host does not list them). */
+const composed = KEY_ACTION_NAMES.map(officeRegister);
 afterEach(async () => { if (fixtureDirectory) await rm(fixtureDirectory, { recursive: true, force: true }); });
 const root = new URL("../../../", import.meta.url);
 const catalogue: ActionCatalogue = JSON.parse(readFileSync(new URL("docs/api/catalogue.json", root), "utf8"));
@@ -95,7 +96,9 @@ describe("exhaustive REST / SDK MCP catalogue contract", () => {
         const params = cases.get(spec.name)!, res = new MemoryResponse();
         await handler.handle(request(JSON.stringify(params), { authorization: `Bearer ${token}`, "content-type": "application/json" }, `/v1/actions/${spec.name}?workspaceId=w1`, "POST"), res.response, 47616);
         const reply = res.body as any;
-        expect(reply.ok, spec.name).toBe(false); expect(reply.error?.message, spec.name).toContain("$b2_unknown");
+        // Installing a plugin is the person's act alone: the kernel refuses every client first.
+        if (spec.name === "plugin.install") { expect([res.statusCode, reply.error?.code]).toEqual([403, "scope_denied"]); }
+        else { expect(reply.ok, spec.name).toBe(false); expect(reply.error?.message, spec.name).toContain("$b2_unknown"); }
         const [viaSdk, viaStdio] = await Promise.all([sdk.callTool({ name: mcpToolName(spec.name), arguments: params }), stdio.callTool({ name: mcpToolName(spec.name), arguments: params })]);
         expect(viaSdk, spec.name).toEqual(toolResult(reply));
         expect(viaStdio, spec.name).toEqual(toolResult(reply));

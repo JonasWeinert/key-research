@@ -88,12 +88,32 @@ pub fn library_changed() {
 
 /// Enqueue an immediate database event. Database apply calls this only after commit.
 pub fn database_changed(database_id: &str, revision: i64) {
+    database_changed_with(serde_json::json!({"databaseId":database_id, "revision":revision}));
+}
+
+/// `database-changed` with what the change did to rows (`rowIds`, `createdRowIds`,
+/// `deletedRowIds`, `columns`), as key-databases reports it.
+pub fn database_changed_with(payload: serde_json::Value) {
     if let Some(events) = EVENTS.get() {
-        let _ = events.send((
-            "database-changed".into(),
-            serde_json::json!({"databaseId":database_id, "revision":revision}),
-        ));
+        let _ = events.send(("database-changed".into(), payload));
     }
+}
+
+/// One payload for a burst: the newest revision, and every row and column any of them named.
+fn merge(older: &serde_json::Value, mut newer: serde_json::Value) -> serde_json::Value {
+    for key in ["rowIds", "createdRowIds", "deletedRowIds", "columns"] {
+        let mut all: Vec<serde_json::Value> = older.get(key).and_then(|v| v.as_array()).cloned().unwrap_or_default();
+        let had = older.get(key).is_some() || newer.get(key).is_some();
+        for v in newer.get(key).and_then(|v| v.as_array()).cloned().unwrap_or_default() {
+            if !all.contains(&v) {
+                all.push(v);
+            }
+        }
+        if had {
+            newer[key] = serde_json::Value::Array(all);
+        }
+    }
+    newer
 }
 
 /// Enqueue any event for main (the scheduler's permit requests and reports).
@@ -130,7 +150,7 @@ impl Coalesce {
     fn offer(&mut self, payload: serde_json::Value, now: Instant) -> Option<serde_json::Value> {
         let id = payload.get("databaseId").and_then(|v| v.as_str()).unwrap_or_default().to_string();
         if let Some((_, waiting)) = self.waiting.get_mut(&id) {
-            *waiting = payload;
+            *waiting = merge(waiting, payload);
             return None;
         }
         match self.sent.get(&id) {
@@ -225,6 +245,8 @@ pub fn start<W: Write + Send + 'static>(out: Arc<Mutex<W>>) {
 
 #[cfg(test)]
 mod tests {
+    /// The generation is one counter for the process: tests that read it take turns.
+    static GENERATION: std::sync::Mutex<()> = std::sync::Mutex::new(());
     #[test]
     fn packages_say_which_of_their_commands_keep_the_generation() {
         for plugin in crate::backend::plugins::first_party() {
@@ -241,6 +263,7 @@ mod tests {
     }
     #[test]
     fn generation_tracks_writes_and_background_changes() {
+        let _turn = GENERATION.lock().unwrap_or_else(|e| e.into_inner());
         let before = super::generation();
         drop(super::CommandGeneration::new("store_database_window"));
         drop(super::CommandGeneration::new("store_database_cell_refs"));
@@ -258,7 +281,18 @@ mod tests {
         assert!(super::generation() > after_write);
     }
     #[test]
+    fn a_burst_of_database_changes_keeps_every_row_it_named() {
+        let mut coalesce = super::Coalesce::default();
+        let now = std::time::Instant::now();
+        assert!(coalesce.offer(serde_json::json!({"databaseId": "d", "revision": 1, "rowIds": ["a"], "columns": ["x"]}), now).is_some());
+        assert!(coalesce.offer(serde_json::json!({"databaseId": "d", "revision": 2, "rowIds": ["b"], "columns": ["x"]}), now).is_none());
+        assert!(coalesce.offer(serde_json::json!({"databaseId": "d", "revision": 3, "rowIds": ["c"], "createdRowIds": ["c"], "columns": ["y"]}), now).is_none());
+        let last = coalesce.due(now + super::DATABASE_WINDOW).remove(0);
+        assert_eq!(last, serde_json::json!({"databaseId": "d", "revision": 3, "rowIds": ["b", "c"], "createdRowIds": ["c"], "columns": ["x", "y"]}));
+    }
+    #[test]
     fn a_waiter_wakes_on_a_change_and_on_a_release() {
+        let _turn = GENERATION.lock().unwrap_or_else(|e| e.into_inner());
         let now = super::generation();
         let waiter = std::thread::spawn(move || super::wait_for_change(now));
         super::library_changed();

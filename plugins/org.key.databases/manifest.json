@@ -1975,7 +1975,7 @@
       {
         "name": "database.autoAdd.run",
         "title": "Run auto-add rules",
-        "description": "Add the library items that match each database's auto-add rules. Runs at idle priority; the scheduler's autoAdd job, asked for after each change in the workspace. Answers the databases that changed.",
+        "description": "Add the library items that match auto-add rules: one rule (databaseId and ruleId; each rule's automation runs this after a library change) or every database's (the daily autoAdd job). Runs at idle priority. Answers the databases that changed.",
         "mutates": true,
         "params": {
           "type": "object",
@@ -1988,6 +1988,14 @@
                 "const": "all"
               },
               "description": "The explicit workspace id; never the aggregate all scope"
+            },
+            "databaseId": {
+              "type": "string",
+              "description": "With ruleId: run only this database's rule"
+            },
+            "ruleId": {
+              "type": "string",
+              "description": "The rule to run (with databaseId)"
             }
           },
           "required": [
