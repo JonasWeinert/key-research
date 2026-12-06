@@ -32,7 +32,7 @@
     const target = el('div', 'editor-strip');
     const editor = state.editor;
     if (editor && editor.kind !== 'unsupported') {
-      target.append(icon(editor.overleaf ? 'overleaf' : editor.kind === 'google-docs' ? 'document' : 'cursor'), el('span', '', `Inserts at your cursor in ${K.serviceName(editor.overleaf ? 'overleaf' : editor.kind)}`));
+      target.append(icon(editor.overleaf ? 'overleaf' : editor.kind === 'google-docs' ? 'document' : 'cursor'), el('span', '', editor.at ? `Edits the citation at your cursor in ${K.serviceName(editor.overleaf ? 'overleaf' : editor.kind)}` : `Inserts at your cursor in ${K.serviceName(editor.overleaf ? 'overleaf' : editor.kind)}`));
       if (editor.overleaf) target.append(el('code', 'command-chip', `\\${K.serviceSettings(state).citeCommand}{…}`));
     } else {
       target.dataset.tone = 'attention';
@@ -107,7 +107,7 @@
     function drawActions() {
       insert.disabled = !chosen.size; copy.disabled = !chosen.size;
       insert.querySelector('.btn-label').textContent = chosen.size > 1 ? `Insert ${chosen.size}` : 'Insert';
-      find.querySelector('.btn-label').textContent = chosen.size ? 'Add from Key…' : 'Find in Key…';
+      find.querySelector('.btn-label').textContent = chosen.size ? 'Add from Key…' : state.editor?.at && state.editor.kind !== 'unsupported' ? 'Edit in Key…' : 'Find in Key…';
       find.disabled = finding;
     }
     function optionField(value, name, label, { placeholder = '', className = '' } = {}) {
@@ -182,15 +182,18 @@
       finding = true; error.textContent = ''; report(''); drawActions();
       status.hidden = false; status.dataset.kind = 'heading'; status.textContent = 'Pick in Key’s finder. Key comes back here when you are done.';
       const fresh = !chosen.size, tab = state.tab?.id;
+      // The cursor is in a citation: Key's finder opens on it, and the answer replaces it.
+      const at = fresh && state.editor?.kind !== 'unsupported' ? state.editor?.at : undefined;
       try {
         let asked = picks.get(tab);
         if (!asked) {
-          asked = send({ keyUi: 'pick', workspaceId, ...(state.editor?.query ? { query: state.editor.query } : {}) });
+          asked = send({ keyUi: 'pick', workspaceId, ...(at ? { at } : state.editor?.query ? { query: state.editor.query } : {}) });
           picks.set(tab, asked);
           asked.finally(() => { if (picks.get(tab) === asked) picks.delete(tab); }).catch(() => {});
         }
         const result = await asked;
         if (disposed) return;
+        if (result?.removed) { await removeAt(); return; }
         const picked = result?.items ?? [];
         if (!picked.length) return;
         for (const { source, options } of picked) {
@@ -199,7 +202,7 @@
           chosen.set(source.id, { source, options: { ...(options ?? {}) } });
         }
         updateSelection();
-        if (fresh && chosen.size && state.editor && state.editor.kind !== 'unsupported') await submit();
+        if (fresh && chosen.size && state.editor && state.editor.kind !== 'unsupported') await submit({ edit: !!at });
       } catch (e) { if (!disposed) error.textContent = `${e.message} Try again when Key is open.`; }
       finally { if (!disposed) { finding = false; status.hidden = true; drawActions(); } }
     }
@@ -228,7 +231,14 @@
     function report(text, tone) { outcome.hidden = !text; outcome.dataset.tone = tone; outcome.replaceChildren(icon(tone === 'success' ? 'checkCircle' : tone === 'pending' ? 'refresh' : 'alert'), el('span', '', text)); }
     // Docs confirms a paste later, from its own export of the document.
     form.documentEvent = event => { if (event.op !== 'insert' || outcome.dataset.tone !== 'pending') return; if (event.keyDocumentEvent === 'confirmed') { report('Google Docs shows the citation.', 'success'); ready(); } else report('Google Docs did not show the citation. Click in the document and insert again, or use Copy.', 'attention'); };
-    async function submit() {
+    /** Remove citation in Key's finder: the citation at the cursor goes. */
+    async function removeAt() {
+      try {
+        const result = await send({ keyUi: 'page', op: 'remove', tabId: state.tab.id, url: state.tab.url, args: {} });
+        report(result.notice || 'Citation removed', 'success'); notice('');
+      } catch (e) { error.textContent = e.message; }
+    }
+    async function submit({ edit = false } = {}) {
       if (!chosen.size || insert.disabled) return;
       insert.disabled = true; error.textContent = ''; report('');
       const selection = selectionRevision;
@@ -236,10 +246,10 @@
         const citation = await send({ keyUi: 'cite', workspaceId, items: wanted(), ...(style ? { style } : {}), ...(locale ? { locale } : {}) });
         if (disposed) return; if (selection !== selectionRevision) throw Error('The selected sources changed. Insert again.');
         citation.href = K.citationHref(citation);
-        const result = await send({ keyUi: 'page', op: 'insert', tabId: state.tab.id, url: state.tab.url, args: { citation, settings: K.serviceSettings(state) } });
+        const result = await send({ keyUi: 'page', op: 'insert', tabId: state.tab.id, url: state.tab.url, args: { citation, settings: K.serviceSettings(state), ...(edit ? { edit: true } : {}) } });
         if (result.fallback) report(result.notice || 'The editor refused the citation. It is on the clipboard; paste it.', 'attention');
         else if (result.confirming) report(result.notice || 'Sent to Google Docs. Key is checking that the citation appears.', 'pending');
-        else { report(result.notice || 'Citation inserted', 'success'); notice(''); ready(); }
+        else { report(result.notice || (edit ? 'Citation updated' : 'Citation inserted'), 'success'); notice(''); ready(); }
       } catch (e) { error.textContent = `${e.message} Your sources are kept; you can also copy the citation.`; }
       finally { if (!disposed) insert.disabled = !chosen.size; }
     }

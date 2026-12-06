@@ -32,6 +32,8 @@ export interface ExtensionApi {
   /** Key's citation finder, opened in Key over the browser (office.citation.pick): the works
    *  picked there, each with its options and its source's details, or `items: null` when closed. */
   pick?(input: PickInput): Promise<unknown>;
+  /** The library works with these citation keys, in order (null: none). */
+  keySources?(keys: string[], workspaceId?: string): Promise<(string | null)[]>;
   bibliography?(existing: string, incoming: string, workspaceId?: string): Promise<{ text: string }>;
   cite(ids: string[], workspaceId?: string, options?: CitationOptions): Promise<unknown>;
   styles?(workspaceId?: string): Promise<unknown>;
@@ -143,10 +145,31 @@ export function searchInput(raw: unknown) {
   const v = raw as Record<string, unknown> | null;
   return { query: text(v?.query, 500, "search"), workspaceId: v?.workspaceId === undefined ? undefined : text(v.workspaceId, 200, "workspace") };
 }
-export interface PickInput { workspaceId?: string; query?: string }
+/** `at`: the citation the cursor is in, to edit in the finder: its LaTeX or Pandoc keys, or
+ *  the works of Key's links with their options. */
+export interface PickInput { workspaceId?: string; query?: string; at?: { keys?: string[]; items?: CitationItem[] } }
 export function pickInput(raw: unknown): PickInput {
   const v = raw as Record<string, unknown> | null;
-  return { ...(v?.workspaceId === undefined ? {} : { workspaceId: text(v.workspaceId, 200, "workspace") }), ...(v?.query === undefined || v.query === "" ? {} : { query: text(v.query, 500, "search") }) };
+  const at = v?.at as Record<string, unknown> | undefined | null;
+  let edit: PickInput["at"];
+  if (at !== undefined && at !== null) {
+    if (Array.isArray(at.keys) && at.keys.length) {
+      if (at.keys.length > 64) throw Error("A citation can group up to 64 sources");
+      edit = { keys: at.keys.map((k) => text(k, 200, "citation key")) };
+    } else if (Array.isArray(at.items) && at.items.length) {
+      if (at.items.length > 64) throw Error("A citation can group up to 64 sources");
+      edit = { items: at.items.map(citationItem) };
+    }
+  }
+  return { ...(v?.workspaceId === undefined ? {} : { workspaceId: text(v.workspaceId, 200, "workspace") }), ...(v?.query === undefined || v.query === "" ? {} : { query: text(v.query, 500, "search") }), ...(edit ? { at: edit } : {}) };
+}
+function citationItem(raw: unknown): CitationItem {
+  const item = raw as Record<string, unknown> | null;
+  const id = text(item?.id, 200, "source ID"); if (!id.trim()) throw Error("Invalid source ID");
+  const result: CitationItem = { id };
+  for (const key of ["locator","label","prefix","suffix"] as const) if (item?.[key] !== undefined) result[key] = text(item[key], key === "label" ? 40 : 500, key);
+  if (item?.suppressAuthor !== undefined) { if (typeof item.suppressAuthor !== "boolean") throw Error("Invalid suppress-author option"); result.suppressAuthor = item.suppressAuthor; }
+  return result;
 }
 export interface CitationItem { id: string; locator?: string; label?: string; prefix?: string; suffix?: string; suppressAuthor?: boolean }
 export interface CitationOptions { items?: CitationItem[]; style?: string; locale?: string }
@@ -155,14 +178,7 @@ export function citeInput(raw: unknown) {
   let items: CitationItem[] | undefined;
   if (v?.items !== undefined) {
     if (!Array.isArray(v.items) || !v.items.length || v.items.length > 64) throw Error("Choose 1 to 64 sources");
-    items = v.items.map(raw => {
-      const item = raw as Record<string, unknown> | null;
-      const id = text(item?.id, 200, "source ID"); if (!id.trim()) throw Error("Invalid source ID");
-      const result: CitationItem = { id };
-      for (const key of ["locator","label","prefix","suffix"] as const) if (item?.[key] !== undefined) result[key] = text(item[key], key === "label" ? 40 : 500, key);
-      if (item?.suppressAuthor !== undefined) { if (typeof item.suppressAuthor !== "boolean") throw Error("Invalid suppress-author option"); result.suppressAuthor = item.suppressAuthor; }
-      return result;
-    });
+    items = v.items.map(citationItem);
     if (new Set(items.map(i=>i.id)).size !== items.length) throw Error("Choose each source once per citation group");
   }
   const given = v?.ids ?? items?.map(i=>i.id);

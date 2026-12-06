@@ -264,8 +264,54 @@
     const overleaf = K.overleafProject(doc.location?.href) ? K.overleafInfo(doc) : undefined;
     if (overleaf && found.kind !== "cm6") throw Error("Overleaf citation insertion needs its CM6 editor");
     const { state, prefix } = (found.adapter.save ?? domAdapter.save)(found);
-    const handle = remember({ ...found, state, overleaf, dom: found.root });
-    return { handle, prefix: prefix.slice(-250), kind: found.kind, ...(overleaf ? { overleaf: { files: overleaf.files } } : {}) };
+    const at = citationAtCursor(found, state);
+    const handle = remember({ ...found, state, overleaf, dom: found.root, at });
+    return { handle, prefix: prefix.slice(-250), kind: found.kind, ...(overleaf ? { overleaf: { files: overleaf.files } } : {}), ...(at ? { at: K.citationAtSummary(at) } : {}) };
+  }
+  // The citation the cursor is in: Cite then edits it (its works in Key's finder, the citation
+  // replaced where it is, or removed).
+  function citationAtCursor(found, state) {
+    try {
+      if (typeof state.value === "string") return K.citationAt(state.value, state.from, state.to);
+      const sel = selectionOf(found.root);
+      return sel?.anchorNode ? K.richCitationAt(found.root, sel.anchorNode) : null;
+    } catch { return null; }
+  }
+  /** An insert that replaces the citation at the cursor: the saved place widened to it, its
+   *  format and LaTeX command kept. */
+  function editing(record, args) {
+    const at = record.at;
+    if (typeof record.state?.value !== "string") return args;
+    record.state = { ...record.state, from: at.from, to: at.to };
+    const format = at.format === "latex" ? { plainFormat: "latex", ...(at.head ? { latexHead: at.head } : {}) } : at.format === "pandoc" ? { plainFormat: "pandoc" } : { plainFormat: "markdown" };
+    return { ...args, removePrefix: 0, consumeBrace: false, settings: { ...(args.settings ?? {}), ...format } };
+  }
+  /** Takes the citation at the cursor out, as one undo step. */
+  async function removeAt(record) {
+    const at = record.at;
+    if (typeof record.state?.value === "string") {
+      const now = record.kind === "cm6" ? record.view.state.doc.toString() : record.kind === "cm5" ? record.view.getDoc().getValue() : record.kind === "monaco" ? record.view.getModel().getValue() : record.kind === "ace" ? record.view.session.getValue() : null;
+      if (now !== record.state.value) changed();
+      K.applyTextChanges(record, [{ from: at.from, to: at.to, insert: "" }]);
+      return { ok: true, removed: true, kind: record.kind };
+    }
+    if (!at.nodes.every(n => n.isConnected)) changed();
+    if (record.kind === "prosemirror") {
+      const v = record.view, from = v.posAtDOM(at.nodes[0], 0), to = v.posAtDOM(at.nodes.at(-1), at.nodes.at(-1).childNodes.length);
+      v.dispatch(v.state.tr.delete(from, to).setMeta("closeHistory$", true)); return { ok: true, removed: true, kind: record.kind };
+    }
+    if (record.kind === "ckeditor5") {
+      const ed = record.view, dom = at.nodes[0].ownerDocument.createRange(); dom.setStartBefore(at.nodes[0]); dom.setEndAfter(at.nodes.at(-1));
+      const range = ed.editing.mapper.toModelRange(ed.editing.view.domConverter.domRangeToView(dom));
+      ed.model.change(writer => ed.model.deleteContent(writer.createSelection(range))); return { ok: true, removed: true, kind: record.kind };
+    }
+    const el = record.root, doc = el.ownerDocument, before = el.textContent;
+    const range = doc.createRange(); range.setStartBefore(at.nodes[0]); range.setEndAfter(at.nodes.at(-1));
+    el.focus({ preventScroll: true }); const sel = selectionOf(el); sel.removeAllRanges(); sel.addRange(range);
+    doc.execCommand("delete");
+    await settle(doc.defaultView);
+    if (el.textContent === before) throw Error(`${record.label} did not remove the citation. Select it and delete it.`);
+    return { ok: true, removed: true, kind: record.kind };
   }
 
   K.adapterOperation = function (action, args = {}, doc = root.document) {
@@ -284,6 +330,19 @@
     const record = saved.get(args.handle);
     if (!record) throw Error("Choose the citation again; the editor selection expired");
     if (action === "cancel") { saved.delete(args.handle); return true; }
+    if (action === "remove") {
+      saved.delete(args.handle);
+      if (!record.at) throw Error("The cursor is not in a citation any more. Click into it, then try again.");
+      return removeAt(record);
+    }
+    if (action === "insert" && args.edit && record.at) {
+      if (!record.at.nodes) args = editing(record, args);
+      else {
+        saved.delete(args.handle);
+        if (!record.at.nodes.every(n => n.isConnected)) changed();
+        return K.replaceRichCitation(record, record.at, args.citation).then(() => ({ ok: true, kind: record.kind, verified: true }));
+      }
+    }
     if (record.docs && action === "insert") { saved.delete(args.handle); return K.docsPaste(record.docs, args, doc); }
     if (record.overleaf && action === "insert" && args.mode !== "block") {
       return K.overleafPrepare(record, args, doc).then(result => { if (!result.pendingBibliography) saved.delete(args.handle); return result; }, error => { saved.delete(args.handle); throw error; });

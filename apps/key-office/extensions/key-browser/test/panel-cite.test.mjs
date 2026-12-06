@@ -177,3 +177,22 @@ test('a confirmed insertion clears the selection, ready for the next; a fallback
     assert.equal(f.dom.window.document.activeElement, f.form.querySelector('.find-row .btn'));
   } finally { f.close(); }
 });
+test('Cite in a citation opens it in Key’s finder; the answer replaces it, and Remove citation takes it out', async () => {
+  const at = { format: 'link', text: '(Doe, 2024)', items: [{ id: 's', locator: '4' }] };
+  const f = await fixture(undefined, { editor: { kind: 'richtext', frameId: 0, at } });
+  try {
+    assert.equal(f.form.querySelector('.find-row .btn-label').textContent, 'Edit in Key…');
+    assert.match(f.form.querySelector('.editor-strip').textContent, /Edits the citation at your cursor/);
+    await findIn(f);
+    assert.deepEqual(f.calls.find(m => m.keyUi === 'pick'), { keyUi: 'pick', workspaceId: 'w', at });
+    const request = f.calls.find(m => m.keyUi === 'page'); assert.equal(request.op, 'insert'); assert.equal(request.args.edit, true);
+    assert.match(f.form.querySelector('.outcome').textContent, /Citation updated|Citation inserted/);
+  } finally { f.close(); }
+  const g = await fixture(m => m.keyUi === 'pick' ? { items: [], removed: true } : m.keyUi === 'page' ? { ok: true, removed: true, notice: 'Citation removed' } : undefined, { editor: { kind: 'cm6', frameId: 0, at: { format: 'latex', text: '\\cite{a}', keys: ['a'] } } });
+  try {
+    await findIn(g);
+    const request = g.calls.find(m => m.keyUi === 'page'); assert.equal(request.op, 'remove');
+    assert.match(g.form.querySelector('.outcome').textContent, /Citation removed/);
+    assert.equal(g.calls.some(m => m.keyUi === 'cite'), false);
+  } finally { g.close(); }
+});

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { worker } from './worker.mjs';
 const require = createRequire(import.meta.url), { JSDOM } = require('jsdom');
-const K = require('../src/model.js'); require('../src/editor.js'); require('../src/overleaf.js'); require('../src/adapters.js');
+const K = require('../src/model.js'); require('../src/editor.js'); require('../src/overleaf.js'); require('../src/adapters.js'); require('../src/document-scan.js');
 const citation = { text: '(Doe, 2024)', keys: ['doe2024'], bibtex: '@article{doe2024,title={New evidence}}', workspace: { id: 'w' } };
 async function fixture({ readOnly = false } = {}) {
   const dom = new JSDOM(readFileSync(new URL('fixtures/overleaf.html', import.meta.url), 'utf8'), { url: 'https://www.overleaf.com/project/fixture', pretendToBeVisual: true });
@@ -132,4 +132,31 @@ test('the real Overleaf tree: nothing is written when the store says another fil
     const answer = await K.adapterOperation('bibliography', { handle: saved.handle, text: citation.bibtex }, f.doc);
     assert.equal(answer.clipboardText, citation.bibtex); assert.match(answer.notice, /nothing was written/);
   } finally { f.close(); }
+});
+
+test('Cite in a \\cite command edits it: its keys go to Key, the command and notes stay, Remove takes it out', async () => {
+  const f = await fixture();
+  try {
+    f.view.dispatch({ selection: { anchor: 12 } });
+    const saved = K.adapterOperation('save', {}, f.doc);
+    assert.deepEqual(saved.at, { format: 'latex', text: '\\cite{existing}', command: 'cite', keys: ['existing'] });
+    const pending = await K.adapterOperation('insert', { handle: saved.handle, edit: true, citation: { ...citation, keys: ['existing', 'doe2024'] }, settings: { citeCommand: 'citep', bibliography: 'references.bib' } }, f.doc);
+    await K.adapterOperation('bibliography', { handle: saved.handle, text: pending.existing }, f.doc);
+    assert.equal(f.view.state.doc.toString().split('\n')[0], 'Before \\cite{existing,doe2024} after');
+    f.view.dispatch({ changes: { from: 7, to: 30, insert: '\\citep[see][p.~4]{a,b}' }, selection: { anchor: 25 } });
+    const again = K.adapterOperation('save', {}, f.doc);
+    assert.deepEqual(again.at.keys, ['a', 'b']);
+    assert.equal(await K.adapterOperation('remove', { handle: again.handle }, f.doc).then(r => r.removed), true);
+    assert.equal(f.view.state.doc.toString().split('\n')[0], 'Before  after');
+  } finally { f.close(); }
+});
+test('a cursor outside any citation is not in one; the notes of a citation are kept when it is edited', () => {
+  const text = 'See \\citep[see][p.~4]{a,b} and [@doe2024; @roe2020, p. 3].';
+  assert.equal(K.citationAt(text, 2), null);
+  assert.equal(K.citationAt(text, 4), null, 'at its edge the cursor is beside the citation, not in it');
+  const at = K.citationAt(text, 10);
+  assert.deepEqual([at.from, at.to, at.head, at.keys], [4, 26, '\\citep[see][p.~4]', ['a', 'b']]);
+  assert.equal(K.citationText({ keys: ['a', 'c'] }, { plainFormat: 'latex', latexHead: at.head }), '\\citep[see][p.~4]{a,c}');
+  assert.equal(K.citationText({ keys: ['a'] }, { plainFormat: 'latex', latexHead: '\\input{x}\\cite' }), '\\cite{a}', 'only a cite head is kept');
+  assert.deepEqual(K.citationAt(text, 40).keys, ['doe2024', 'roe2020']);
 });

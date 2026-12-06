@@ -5,8 +5,11 @@
  * `{ ok: false, error }`. Join point for the panel: `K.createDocumentApi(host).handle`.
  *
  *   capture      ()                                → { context }
- *   insert       ({ citation, settings })          → { notice, fallback?, verified, confirming? }
- *       citation is Key's /cite answer { text, href, ids, keys, bibtex?, workspace }.
+ *   insert       ({ citation, settings, edit? })   → { notice, fallback?, verified, confirming? }
+ *       citation is Key's /cite answer { text, href, ids, keys, bibtex?, workspace }; `edit`
+ *       replaces the citation the cursor is in (capture's `at`).
+ *   remove       ()                                → { removed: true, notice }
+ *       Takes out the citation the cursor is in.
  *   scan         ()                                → { document }
  *       document: { service: 'overleaf' | 'google-docs' | 'editor', title?, kind?,
  *         citations: [{ id, text, href?, items: [{ id | key, locator?, prefix?, … }] }],
@@ -38,7 +41,7 @@
  */
 (function (root) {
   const K = root.KeyBrowser ??= {};
-  const OPS = ['capture', 'insert', 'scan', 'reveal', 'refresh', 'bibliography', 'block', 'bibRead'];
+  const OPS = ['capture', 'insert', 'remove', 'scan', 'reveal', 'refresh', 'bibliography', 'block', 'bibRead'];
   K.createDocumentApi = function (host) {
     const docs = () => K.docsDocument(host.location().href);
     const overleaf = () => !!K.overleafProject(host.location().href);
@@ -58,6 +61,10 @@
     });
 
     async function capture() { return { context: await host.capture() }; }
+    async function remove() {
+      if (docs()) throw Error('Delete the citation in Google Docs itself.');
+      return { removed: true, notice: 'Citation removed', ...await host.remove() };
+    }
     async function insert(args) {
       if (!docs()) return host.insert(args);
       const href = K.citationHref(args.citation), was = await before();
@@ -143,7 +150,7 @@
       const result = await host.insert({ mode: 'block', block: b });
       return { notice: 'Inserted from the review at the cursor.', ...result };
     }
-    const ops = { capture, insert, scan, reveal, refresh, bibliography, block, bibRead };
+    const ops = { capture, insert, remove, scan, reveal, refresh, bibliography, block, bibRead };
     return {
       ...ops,
       async handle(op, args) {

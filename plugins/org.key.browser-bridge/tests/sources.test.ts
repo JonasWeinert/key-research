@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { BridgeRefusal, browserExtensionApi } from "../main/sources";
 import { readFile, access } from "node:fs/promises";
-import type { Clip } from "../main/extension-api";
+import { pickInput, type Clip } from "../main/extension-api";
 const clip: Clip = { kind: "page", title: "Page", html: "raw evidence".repeat(100000), url: "https://publisher.test/article", pageUrl: "https://publisher.test/article" };
 const workspace = () => ({ id: "w", name: "Library" });
 /** For paths that must not run a typed action. */
@@ -29,6 +29,20 @@ describe("browser source plumbing", () => {
     expect(action).toHaveBeenLastCalledWith("library.source.list", { workspaceId: "w", ids: ["b", "a"], limit: 2, offset: 0, scope: "all" });
     answer = { items: null };
     expect(await api.pick!({})).toEqual({ workspace: workspace(), items: null });
+  });
+  it("edits the citation at the cursor: its keys' works open in the finder, and Remove citation answers removed", async () => {
+    let answer: unknown = { items: [{ id: "a" }] };
+    const action = vi.fn(async (name: string, params: any) => name === "library.citationKey.sources" ? params.keys.map((k: string) => (k === "nobody" ? null : `id-${k}`)) : name === "office.citation.pick" ? answer : { items: [{ id: "a", title: "A" }] });
+    const api = browserExtensionApi({ invoke: unused, action: action as any, workspace, changed() {} });
+    await api.pick!({ query: "x", at: { keys: ["doe", "roe"] } });
+    expect(action).toHaveBeenCalledWith("office.citation.pick", { workspaceId: "w", mode: "edit", initial: [{ id: "id-doe" }, { id: "id-roe" }] });
+    await api.pick!({ at: { items: [{ id: "s", locator: "4" }] } });
+    expect(action).toHaveBeenLastCalledWith("library.source.list", expect.anything());
+    expect(action).toHaveBeenCalledWith("office.citation.pick", { workspaceId: "w", mode: "edit", initial: [{ id: "s", locator: "4" }] });
+    answer = { items: [] };
+    expect(await api.pick!({ at: { keys: ["doe"] } })).toEqual({ workspace: workspace(), items: [], removed: true });
+    await expect(api.pick!({ at: { keys: ["doe", "nobody"] } })).rejects.toThrow(/no work with the key nobody/);
+    expect(pickInput({ at: { keys: ["a"], items: [{ id: "s" }] } })).toEqual({ at: { keys: ["a"] } });
   });
   it("hands links and media to Rust without borrowing the referring page's metadata", async () => {
     const invoke = vi.fn(async () => ({ id: "s" }));

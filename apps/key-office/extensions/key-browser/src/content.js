@@ -92,7 +92,7 @@
   }
   function context() {
     return { kind: saved?.kind ?? (saved?.unsupported ? 'unsupported' : saved?.plain ? 'text' : 'richtext'), query: trigger?.query ?? '', trigger: !!trigger,
-      ...(trigger?.command ? { command: trigger.command } : {}), ...(saved?.overleaf ? { overleaf: saved.overleaf, bibliography } : {}), ...(saved?.reason ? { reason: saved.reason } : {}) };
+      ...(trigger?.command ? { command: trigger.command } : {}), ...(saved?.overleaf ? { overleaf: saved.overleaf, bibliography } : {}), ...(saved?.reason ? { reason: saved.reason } : {}), ...(atSummary() ? { at: atSummary() } : {}) };
   }
   async function captureCursor() {
     if (inserting || composing || !eligible(target)) return saved;
@@ -102,10 +102,41 @@
     catch (error) { if (saved && !saved.unsupported) return saved; next = { unsupported: true, reason: error.message }; }
     if (request !== captureRevision) { cancel(next); return saved; }
     cancel(saved); saved = next;
+    // The citation the cursor is in: the page code found it (code and rich editors), or it is
+    // read here from the field.
+    if (!next.handle && !next.unsupported) next.at = citationIn(next);
     const prefix = next.handle ? next.prefix : next.unsupported ? domPrefix() : K.editorPrefix(next).slice(-250);
     trigger = K.citationTrigger(prefix);
     await send({ action: 'editorContext', context: context() }).catch(() => {});
     return saved;
+  }
+  function citationIn(field) {
+    try {
+      if ('start' in field) return K.citationAt(field.value, field.start, field.end);
+      if (field.plain) return null;
+      return K.richCitationAt(field.editor, field.range.startContainer);
+    } catch { return null; }
+  }
+  /** What the panel is told of the citation at the cursor. */
+  const atSummary = () => saved?.at ? (saved.handle ? saved.at : K.citationAtSummary(saved.at)) : undefined;
+  /** The saved place widened to the citation at the cursor (a field read here). */
+  function overCitation(field) {
+    const at = field.at;
+    if ('start' in field) return { ...field, start: at.from, end: at.to };
+    const range = field.editor.ownerDocument.createRange(); range.setStartBefore(at.nodes[0]); range.setEndAfter(at.nodes.at(-1));
+    return { ...field, range };
+  }
+  const atFormat = at => at.format === 'latex' ? { plainFormat: 'latex', ...(at.head ? { latexHead: at.head } : {}) } : at.format === 'pandoc' ? { plainFormat: 'pandoc' } : at.format === 'markdown' ? { plainFormat: 'markdown' } : {};
+  async function remove() {
+    if (!saved || saved.unsupported) await captureCursor();
+    if (!saved?.at) throw Error('Click into the citation, then try again.');
+    inserting = true; ++captureRevision;
+    try {
+      if (saved.handle) await send({ action: 'editor', operation: 'remove', args: { handle: saved.handle } });
+      else K.insertInto(overCitation(saved), { text: '', html: null });
+      saved = undefined; trigger = undefined; triggerActive = false;
+      return {};
+    } finally { inserting = false; setTimeout(() => void captureCursor(), 0); }
   }
   function openPanel(auto = false) {
     if (!eligible(target) && docs()) target = K.docsFocusTarget(document);
@@ -131,8 +162,10 @@
       if (saved.unsupported) throw Error(saved.reason || 'This editor does not accept inserted text.');
       const options = { ...args.settings, ...(trigger?.command ? { plainFormat: 'latex', citeCommand: trigger.command } : {}) };
       let outcome;
-      if (saved.handle) outcome = await send({ action: 'editor', operation: 'insert', args: { handle: saved.handle, citation, settings: options, mode: args.mode, bibliography: args.bibliography, removePrefix: bib ? 0 : trigger?.remove ?? 0, consumeBrace: !bib && !!trigger?.command } });
+      const edit = !bib && args.edit === true && !!saved.at;
+      if (saved.handle) outcome = await send({ action: 'editor', operation: 'insert', args: { handle: saved.handle, citation, settings: options, mode: args.mode, bibliography: args.bibliography, removePrefix: bib || edit ? 0 : trigger?.remove ?? 0, consumeBrace: !bib && !edit && !!trigger?.command, ...(edit ? { edit: true } : {}) } });
       else if (bib) { K.insertInto(saved, { text: fallbackText(), html: null }); outcome = { ok: true, verified: true }; }
+      else if (edit) { K.insertCitation(overCitation(saved), citation, { ...options, ...atFormat(saved.at) }); outcome = { ok: true, verified: true }; }
       else { K.insertCitation(K.removeTrigger(saved, trigger?.remove ?? 0, !!trigger?.command), citation, options); outcome = { ok: true, verified: true }; }
       saved = undefined; trigger = undefined; triggerActive = false;
       if (outcome?.clipboardText) return { ok: true, service: 'overleaf', verified: false, ...await copy(outcome.clipboardText, `${outcome.notice}.`) };
@@ -202,6 +235,7 @@
     capture: async () => { await captureCursor(); if (!saved) throw Error('Place the cursor in your editor first.'); return context(); },
     editor: (operation, args) => send({ action: 'editor', operation, args: args ?? {} }),
     insert,
+    remove,
     copy,
     viaWorker: async url => (await send({ action: 'docsExport', url })).html,
     // Answers such as notConfigured or needsAuthorization arrive with ok: false; keep them whole.

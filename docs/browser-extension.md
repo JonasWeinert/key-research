@@ -22,6 +22,14 @@ an empty group insert at once; the panel keeps the group (chips, per-work option
 language, preview) for Add from Key…, Copy and Mod+Enter. Rust formats citations, keys/BibTeX
 and D1 links.
 
+With the cursor in a citation (a `\cite`-style command, a `[@key]` group, Key's Markdown links
+or Key's linked citation in a rich editor), Cite edits it: the page's capture reports it
+(`at`), the finder opens on its works (`/pick` with `at`; LaTeX and Pandoc keys found by
+`library.citationKey.sources`, and a key the library lacks stops the edit), and its answer
+replaces the citation where it is, keeping a LaTeX command's name and notes (`insert` with
+`edit`), or Remove citation takes it out (`remove`). Overleaf in Key's own browser does the
+same from the address bar's Cite button.
+
 Textarea/input and contenteditable adapters preserve saved selections and refuse stale text.
 Advanced Chromium helpers use the editor's own CM5/CM6, exposed Monaco or Tiptap-backed
 ProseMirror transactions. CM6 handles both `cmView` and current `cmTile.root.view`. Unknown

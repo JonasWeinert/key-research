@@ -19,7 +19,9 @@
     if (s.plainFormat === "latex" || s.plainFormat === "pandoc") {
       const keys = citation.keys;
       if (!Array.isArray(keys) || !keys.length || keys.some(k => typeof k !== "string" || !/^[\w.:-]+$/.test(k))) throw Error("This source has no usable citation key");
-      return s.plainFormat === "latex" ? `\\${s.citeCommand}{${keys.join(",")}}` : `[${keys.map(k => `@${k}`).join("; ")}]`;
+      // Editing a citation keeps its command and notes (\\citep[see][p.~4]{…}).
+      const head = typeof settings?.latexHead === "string" && /^\\[A-Za-z]+\*?(?:\[[^\]\n]{0,200}\]){0,2}$/.test(settings.latexHead) ? settings.latexHead : `\\${s.citeCommand}`;
+      return s.plainFormat === "latex" ? `${head}{${keys.join(",")}}` : `[${keys.map(k => `@${k}`).join("; ")}]`;
     }
     const written = K.citationWritten(citation);
     if (written) return written.markdown;

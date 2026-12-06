@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Clip, ExtensionApi } from "./extension-api";
+import type { Clip, ExtensionApi, PickInput } from "./extension-api";
 import { documentState } from "./document";
 type Invoke = <T>(command: string, args: Record<string, unknown>, workspaceId: string) => Promise<T>;
 /** A typed catalogue action (key-actions); params name their workspace explicitly. */
@@ -42,6 +42,16 @@ export function browserExtensionApi(o: {
     if (source.kind !== "web" || !source.fileHash) throw Error("The page was saved beside an existing source file; its web highlight could not be attached");
     const anchor = clip.anchor as { selectors: { exact: string }[] }, now = new Date().toISOString();
     await o.invoke("library_apply_annotations", { hash: source.fileHash, upserts: [{ id: randomUUID(), documentId: source.id, text: anchor.selectors[0].exact, color: "orange", anchor, createdAt: now, updatedAt: now }], deleted: [] }, workspaceId);
+  }
+  /** A citation's works for the finder to edit: its Key works, or its keys' works. A key no
+   *  library work has stops the edit, so no work is dropped from the citation unseen. */
+  async function citedWorks(workspaceId: string, at: NonNullable<PickInput["at"]>) {
+    if (at.items?.length) return at.items;
+    const keys = at.keys ?? [];
+    const ids = keys.length ? await o.action<(string | null)[]>("library.citationKey.sources", { workspaceId, keys }) : [];
+    const missing = keys.filter((_, i) => !ids[i]);
+    if (missing.length) throw Error(`This library has no work with the key${missing.length === 1 ? "" : "s"} ${missing.join(", ")}. Add ${missing.length === 1 ? "it" : "them"} to the library, then try again.`);
+    return ids.map((id) => ({ id: id! }));
   }
   return {
     async save(clip) {
@@ -174,14 +184,23 @@ export function browserExtensionApi(o: {
     // Key's citation finder over the browser, as Key Cite opens it over Word: every workspace,
     // online search, locators. The picked works come back in order with their sources' details,
     // for the panel's citation group.
+    // A citation at the cursor (`at`) opens in it to edit: its works (a LaTeX or Pandoc key
+    // found by the library's citation keys), and Remove citation answers `removed`.
     async pick(input) {
       const w = o.workspace(input.workspaceId);
-      const picked = await o.action<{ items: ({ id: string } & Record<string, unknown>)[] | null }>("office.citation.pick", { workspaceId: w.id, mode: "insert", ...(input.query ? { query: input.query } : {}) });
+      const initial = input.at ? await citedWorks(w.id, input.at) : undefined;
+      const picked = await o.action<{ items: ({ id: string } & Record<string, unknown>)[] | null }>("office.citation.pick", { workspaceId: w.id, mode: initial ? "edit" : "insert", ...(initial ? { initial } : {}), ...(input.query && !initial ? { query: input.query } : {}) });
       const items = (picked?.items ?? null)?.filter((i) => typeof i?.id === "string" && i.id);
+      if (initial && items && !items.length) return { workspace: w, items: [], removed: true };
       if (!items?.length) return { workspace: w, items: null };
       const page = await o.action<{ items: Source[] }>("library.source.list", { workspaceId: w.id, ids: items.map((i) => i.id), limit: items.length, offset: 0, scope: "all" });
       const byId = new Map(page.items.map((s) => [s.id, s]));
       return { workspace: w, items: items.map(({ id, ...options }) => ({ source: byId.get(id) ?? { id, title: "" }, options })) };
+    },
+    /** The library works with these citation keys, in order (null: none has the key). */
+    async keySources(keys: string[], workspaceId?: string) {
+      const w = o.workspace(workspaceId);
+      return keys.length ? o.action<(string | null)[]>("library.citationKey.sources", { workspaceId: w.id, keys }) : [];
     },
     async bibliography(existing, incoming, workspaceId) {
       const workspace = o.workspace(workspaceId), directory = await mkdtemp(join(tmpdir(), "key-browser-bib-"));

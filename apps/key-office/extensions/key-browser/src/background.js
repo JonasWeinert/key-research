@@ -132,7 +132,7 @@ async function contentRequest(message, sender) {
   if (message.action === "docsExport") return docsExport(message, sender);
   if (message.action === "docsApi") return docsApi(message, sender);
   if (message.action === "documentEvent") { void api.runtime.sendMessage({ keyDocumentEvent: message.keyDocumentEvent === "confirmed" ? "confirmed" : "unconfirmed", op: String(message.op ?? "").slice(0, 40), tabId: sender.tab.id })?.catch?.(() => {}); return { ok: true }; }
-  if (message.action !== "editor" || !["save", "insert", "bibliography", "cancel", "scan", "reveal", "refresh", "bibOpen", "bibRead", "detect"].includes(message.operation)) throw Error("Unknown content action");
+  if (message.action !== "editor" || !["save", "insert", "remove", "bibliography", "cancel", "scan", "reveal", "refresh", "bibOpen", "bibRead", "detect"].includes(message.operation)) throw Error("Unknown content action");
   if (!api.scripting) throw Error("Advanced editor insertion currently needs Chromium");
   const target = { tabId: sender.tab.id, frameIds: [sender.frameId ?? 0] };
   if (["save", "scan", "bibOpen", "bibRead", "detect"].includes(message.operation)) {
@@ -359,7 +359,7 @@ async function uiRequest(message) {
   }
   if (["search", "pick", "cite"].includes(message.keyUi)) {
     // pick: Key's citation finder opens in Key over the browser and answers once the person picks.
-    const payload = message.keyUi === "search" ? { query: message.query, workspaceId: message.workspaceId } : message.keyUi === "pick" ? { workspaceId: message.workspaceId, ...(message.query ? { query: String(message.query).slice(0, 500) } : {}) } : { ids: message.ids, workspaceId: message.workspaceId, ...(message.items ? { items: message.items } : {}), ...(message.style ? { style: message.style } : {}), ...(message.locale ? { locale: message.locale } : {}) };
+    const payload = message.keyUi === "search" ? { query: message.query, workspaceId: message.workspaceId } : message.keyUi === "pick" ? { workspaceId: message.workspaceId, ...(message.query ? { query: String(message.query).slice(0, 500) } : {}), ...(KeyBrowser.panelProtocol.citationAt(message.at) ? { at: KeyBrowser.panelProtocol.citationAt(message.at) } : {}) } : { ids: message.ids, workspaceId: message.workspaceId, ...(message.items ? { items: message.items } : {}), ...(message.style ? { style: message.style } : {}), ...(message.locale ? { locale: message.locale } : {}) };
     const response = await key(`/${message.keyUi}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
     const answer = await response.json();
     if (!response.ok) throw Error(answer.error ?? "Key could not complete this citation request");
@@ -808,7 +808,7 @@ async function restoreContentScripts() {
   const tabs = await api.tabs.query({ url: ["http://*/*", "https://*/*"] });
   for (const tab of tabs) {
     if (!Number.isInteger(tab.id) || new URL(tab.url).hostname === "127.0.0.1") continue;
-    await api.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, files: ["citation-links.js", "model.js", "editor.js", "trigger.js", "google-docs-read.js", "document-api.js", "item-types.js", "panel-icons.js", "content.js", "pill-detect.js", "pill.js"] }).catch(() => undefined);
+    await api.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, files: ["citation-links.js", "model.js", "editor.js", "overleaf.js", "document-scan.js", "trigger.js", "google-docs-read.js", "document-api.js", "item-types.js", "panel-icons.js", "content.js", "pill-detect.js", "pill.js"] }).catch(() => undefined);
   }
   await api.storage.session.set({ contentReady: true });
 }

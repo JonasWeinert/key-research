@@ -43,6 +43,8 @@
         "citation-links.js",
         "model.js",
         "editor.js",
+        "overleaf.js",
+        "document-scan.js",
         "google-docs.js",
         "trigger.js",
         "google-docs-read.js",

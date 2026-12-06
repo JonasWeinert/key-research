@@ -37,6 +37,7 @@ const plugin: MainPlugin = {
     if (sources) context.provide(CITATIONS_SEAM, {
       cite: async (ids, workspaceId, items) => (await sources.cite(ids, workspaceId, { items: items as never })) as Record<string, unknown>,
       bibliography: (existing, incoming, workspaceId) => sources.bibliography!(existing, incoming, workspaceId),
+      keySources: (keys, workspaceId) => sources.keySources!(keys, workspaceId),
     } satisfies BridgeCitations);
     if (host?.listen && sources) {
       bridge = await new BrowserBridge({

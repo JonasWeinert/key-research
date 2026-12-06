@@ -59,6 +59,40 @@
     }
     return out;
   }
+  // The citation the cursor is in (or that the selection is exactly), for Cite to edit it:
+  // a \cite-style command, a [@key] group or Key's Markdown links (one link per work, joined
+  // back into one citation). Null when the cursor is not in one.
+  K.citationAt = function (text, from, to = from) {
+    const all = K.textCitations(String(text ?? ''));
+    const i = all.findIndex(c => (from > c.from && to < c.to) || (from === c.from && to === c.to));
+    if (i < 0) return null;
+    let first = i, last = i;
+    if (all[i].format === 'markdown') {
+      while (first > 0 && all[first - 1].format === 'markdown' && typeof all[first].between === 'string' && all[first - 1].to + all[first].between.length === all[first].from) first--;
+      while (last + 1 < all.length && all[last + 1].format === 'markdown' && typeof all[last + 1].between === 'string' && all[last].to + all[last + 1].between.length === all[last + 1].from) last++;
+    }
+    const run = all.slice(first, last + 1), c = run[0];
+    const head = c.format === 'latex' ? String(text).slice(c.from, String(text).indexOf('{', c.from)) : '';
+    return { format: c.format, from: c.from, to: run.at(-1).to, text: String(text).slice(c.from, run.at(-1).to), ...(c.command ? { command: c.command, head } : {}),
+      ...(c.keys ? { keys: c.keys } : { items: dedupe(run.flatMap(r => r.items ?? [])) }) };
+  };
+  // The linked citation the cursor is in, in a rich editor: its link runs (one link per work
+  // joined back), as Refresh replaces them.
+  K.richCitationAt = function (el, node) {
+    if (!el || !node) return null;
+    const all = richCitations(el), within = c => c.nodes.some(a => a === node || a.contains(node));
+    const i = all.findIndex(within);
+    if (i < 0) return null;
+    let first = i, last = i;
+    const joined = (a, b) => typeof b.between === 'string' && a.node.parentNode === b.node.parentNode;
+    while (first > 0 && joined(all[first - 1], all[first])) first--;
+    while (last + 1 < all.length && joined(all[last], all[last + 1])) last++;
+    const run = all.slice(first, last + 1);
+    return { format: 'link', nodes: run.flatMap(r => r.nodes), href: run[0].href, text: run.map(r => r.text).join(''), items: dedupe(run.flatMap(r => r.items ?? [])) };
+  };
+  /** What the panel and Key are told of a citation at the cursor: its format, keys or works. */
+  K.citationAtSummary = at => at ? { format: at.format, text: String(at.text ?? '').slice(0, 500), ...(at.command ? { command: at.command } : {}), ...(at.keys ? { keys: at.keys.slice(0, 64) } : {}), ...(at.items ? { items: at.items.slice(0, 64).map(({ workspaceId: _w, ...item }) => item) } : {}) } : undefined;
+  const dedupe = items => { const seen = new Set(); return items.filter(i => i?.id && !seen.has(i.id) && seen.add(i.id)); };
   const textOf = found => {
     const v = found.view;
     switch (found.kind) {

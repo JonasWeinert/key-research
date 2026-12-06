@@ -10,9 +10,12 @@
  * Operations
  *   capture       ()                                   → { context: EditorContext }
  *     Save the editor's current cursor so a later insert lands there.
- *   insert        ({ citation, settings })             → { notice?, fallback? }
+ *   insert        ({ citation, settings, edit? })      → { notice?, fallback? }
  *     Insert one citation group at the saved cursor. `fallback: true` means the editor
  *     refused and the citation was copied to the clipboard instead (`notice` says so).
+ *     `edit: true` replaces the citation the cursor is in (the context's `at`).
+ *   remove        ()                                   → { removed: true }
+ *     Take out the citation the cursor is in (Cite at a citation, Remove in Key's finder).
  *   scan          ()                                   → { document: ScannedDocument }
  *     Read every citation in the document, in document order, and the bibliography.
  *   reveal        ({ citationId })                     → {}
@@ -36,7 +39,9 @@
  * Every value the page returns is untrusted: the panel only uses it through `normalize*`.
  *
  * @typedef {{ kind: string, query?: string, trigger?: boolean, command?: string,
- *   overleaf?: { files: string[] }, bibliography?: string, reason?: string }} EditorContext
+ *   overleaf?: { files: string[] }, bibliography?: string, reason?: string,
+ *   at?: { format: string, text: string, command?: string, keys?: string[], items?: CitedItem[] } }} EditorContext
+ *   `at`: the citation the cursor is in (LaTeX or Pandoc keys, or Key's linked works).
  * @typedef {{ id?: string, key?: string, locator?: string, label?: string, prefix?: string,
  *   suffix?: string, suppressAuthor?: boolean }} CitedItem
  *   A source by Key id (Docs and D1 links) or by cite key (LaTeX). At least one of the two.
@@ -50,7 +55,7 @@
  */
 (function (root) {
   const K = root.KeyBrowser ??= {};
-  const operations = ['capture', 'insert', 'scan', 'reveal', 'refresh', 'bibliography', 'bibRead'];
+  const operations = ['capture', 'insert', 'remove', 'scan', 'reveal', 'refresh', 'bibliography', 'bibRead'];
   const text = (value, max) => typeof value === 'string' ? value.slice(0, max) : '';
   const optional = (value, max) => typeof value === 'string' && value ? { value: value.slice(0, max) } : undefined;
 
@@ -104,6 +109,7 @@
     if (raw.confirming === true) out.confirming = true;
     // Replace without the Docs API is guided: first select the old list, then replace again.
     if (raw.needsSelection === true) out.needsSelection = true;
+    if (op === 'remove' && raw.removed === true) out.removed = true;
     if (op === 'scan') out.document = normalizeDocument(raw.document);
     if (op === 'refresh') out.updated = Number.isInteger(raw.updated) && raw.updated >= 0 ? raw.updated : 0;
     if (op === 'capture' && raw.context && typeof raw.context === 'object') out.context = raw.context;
@@ -111,6 +117,15 @@
     return out;
   }
 
-  K.panelProtocol = { operations, request, item, normalizeDocument, normalizeResponse };
+  /** The citation at the cursor as the panel may use it (EditorContext `at`), or undefined. */
+  function citationAt(raw) {
+    if (!raw || typeof raw !== 'object' || !['latex', 'pandoc', 'markdown', 'link'].includes(raw.format)) return undefined;
+    const keys = (Array.isArray(raw.keys) ? raw.keys.slice(0, 64) : []).filter(k => typeof k === 'string' && k && k.length <= 200);
+    const items = (Array.isArray(raw.items) ? raw.items.slice(0, 64) : []).map(item).filter(i => i?.id);
+    if (!keys.length && !items.length) return undefined;
+    return { format: raw.format, text: text(raw.text, 500), ...(typeof raw.command === 'string' && /^[A-Za-z]{1,40}$/.test(raw.command) ? { command: raw.command } : {}), ...(keys.length ? { keys } : { items }) };
+  }
+
+  K.panelProtocol = { operations, request, item, citationAt, normalizeDocument, normalizeResponse };
   if (typeof module !== 'undefined') module.exports = K;
 })(globalThis);

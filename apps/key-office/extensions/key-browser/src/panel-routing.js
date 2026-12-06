@@ -53,6 +53,8 @@
         if (context?.overleaf) value.overleaf = { files: (Array.isArray(context.overleaf.files) ? context.overleaf.files : []).filter(f => typeof f === 'string' && f.length <= 512 && /\.bib$/i.test(f)).slice(0,100) };
         if (typeof context?.bibliography === 'string') value.bibliography = context.bibliography.slice(0,512);
         if (typeof context?.reason === 'string') value.reason = context.reason.slice(0,500);
+        // The citation the cursor is in: Cite edits it.
+        const at = globalThis.KeyBrowser?.panelProtocol?.citationAt(context?.at); if (at) value.at = at;
         const changed = JSON.stringify(old.editor) !== JSON.stringify(value);
         await storage.set({ [key(tab.id)]: { ...old, editor: value, ...(!old.explicitView ? { view: 'cite' } : {}) } });
         if (changed) emit(tab.id); return { ok: true };

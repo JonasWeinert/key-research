@@ -31,4 +31,6 @@ export interface BridgeOutbox {
 export interface BridgeCitations {
   cite(ids: string[], workspaceId: string, items: { id: string }[]): Promise<Record<string, unknown>>;
   bibliography(existing: string, incoming: string, workspaceId: string): Promise<{ text: string }>;
+  /** The library works with these citation keys, in order (null: none has the key). */
+  keySources(keys: string[], workspaceId: string): Promise<(string | null)[]>;
 }
