@@ -17,7 +17,7 @@ Queue from `docs/program/roadmap-2026-12.md` §2.7, in order.
 - [x] R6 Personal bookmarks (a Bookmarks button in the PDF toolbar, filled when the page in view is bookmarked; a Bookmarks panel in the reader's own panels, beside Outline and Comments, rather than the shell's docked ReaderPanel, which is another view; commands `pdf.bookmark`, `pdf.bookmarks`, their Annotate menu place comes with app S9. Bookmarks are left out of Highlights and the inspector)
 - [x] R7 Resize a highlight (PDF reader: the open highlight has a handle at each end; dragging one past the other swaps them)
 - [x] R12 Editable outline — edit, re-level, add here, reset; kept per source in key-store (`library.outline.get/set`)
-- [ ] R14 Ink pen and area annotations
+- [x] R14 Ink pen and area annotations — PDF reader: Draw and Mark an area toolbar tools (commands `pdf.draw`, `pdf.markArea`; Annotate menu place with S9), a colour bar while drawing, Esc or Done to stop; a drawing opens a menu to recolour or remove it. Stored as `ink`/`region` annotations; left out of the inspector (Highlights already skips ones without text). New icon `area`
 - [ ] R16 Reload the PDF when the file changes
 - [ ] R21 One comment editor (PDF reader, reading mode, web reader)
 - [ ] R17 Read Aloud

@@ -3564,3 +3564,95 @@
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
+
+/* Drawings on the page (R14): areas and pen strokes in an SVG over each page. The layer takes
+   the pointer only while a tool is on, or over a drawing (to open it). */
+.pdfjs-shape-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.pdfjs-shape-layer.drawing {
+  cursor: crosshair;
+  pointer-events: auto;
+  touch-action: none;
+}
+.pdfjs-shape {
+  --kx-shape-ink: rgb(var(--annotation-color));
+  --kx-shape-fill: rgb(var(--annotation-color) / 14%);
+  --kx-shape-hover: rgb(var(--annotation-color) / 24%);
+  fill: none;
+  stroke: var(--kx-shape-ink);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  cursor: pointer;
+}
+.pdfjs-shape.kind-region rect {
+  fill: var(--kx-shape-fill);
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+  pointer-events: visibleStroke;
+}
+.pdfjs-shape.kind-ink path {
+  pointer-events: visibleStroke;
+}
+.pdfjs-shape.kind-ink path.hit {
+  stroke: transparent;
+}
+.pdfjs-shape:hover.kind-region rect,
+.pdfjs-shape.active.kind-region rect {
+  fill: var(--kx-shape-hover);
+  stroke-width: 2px;
+}
+.pdfjs-shape.active.kind-ink path:not(.hit) {
+  filter: drop-shadow(0 0 2px var(--kx-shape-ink));
+}
+.pdfjs-shape-layer.drawing .pdfjs-shape,
+.pdfjs-shape-preview,
+.pdfjs-shape-layer.drawing .pdfjs-shape rect,
+.pdfjs-shape-layer.drawing .pdfjs-shape path {
+  cursor: crosshair;
+  pointer-events: none;
+}
+.pdfjs-shape-preview.kind-region rect {
+  stroke-dasharray: 4 3;
+}
+
+/* The tool's bar: what it does, the pen colour and Done. */
+.ksm.pdfjs-draw-bar {
+  position: absolute;
+  top: 60px;
+  left: 50%;
+  z-index: 30;
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+  transform: translateX(-50%);
+}
+.pdfjs-draw-bar-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px 0 4px;
+  color: var(--ksm-text);
+  white-space: nowrap;
+}
+.pdfjs-draw-bar-done {
+  height: 26px;
+  margin-left: 4px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--kx-radius-sm, 6px);
+  color: var(--key-accent);
+  background: transparent;
+  font: inherit;
+  font-weight: 550;
+  cursor: pointer;
+}
+.pdfjs-draw-bar-done:hover {
+  background: var(--key-hover);
+}

@@ -511,6 +511,8 @@ export default function PdfReader() {
     { id: "pdf.references", title: "References", category: "PDF", run: () => showPanel("references") },
     { id: "pdf.bookmark", title: "Bookmark page", category: "PDF", enabled: () => inLibrary && !reading, run: () => reader.current?.toggleBookmark() },
     { id: "pdf.bookmarks", title: "Bookmarks", category: "PDF", enabled: () => inLibrary && !reading, run: () => reader.current?.togglePanel("bookmarks") },
+    { id: "pdf.draw", title: "Draw on the page", category: "PDF", enabled: () => inLibrary && !reading, run: () => reader.current?.setDrawTool("ink") },
+    { id: "pdf.markArea", title: "Mark an area", category: "PDF", enabled: () => inLibrary && !reading, run: () => reader.current?.setDrawTool("region") },
   ].map(spec => ({ ...spec, ownsDefaultKeys: true }));
   useCommands(pdfCommands);
   // Hover texts show each command's shortcut as the person has it, in the formatter's order.
@@ -638,6 +640,30 @@ export default function PdfReader() {
                 >
                   <Icon name="bookmark" filled={pageBookmarked} />
                 </button>
+              )}
+              {inLibrary && !reading && (
+                <>
+                  <button
+                    className="key-pdf-tool"
+                    data-command-id="pdf.draw"
+                    aria-label="Draw"
+                    aria-pressed={chrome?.drawTool === "ink"}
+                    title="Draw on the page (Esc to stop)"
+                    onClick={() => reader.current?.setDrawTool("ink")}
+                  >
+                    <Icon name="draw" filled={chrome?.drawTool === "ink"} />
+                  </button>
+                  <button
+                    className="key-pdf-tool"
+                    data-command-id="pdf.markArea"
+                    aria-label="Mark an area"
+                    aria-pressed={chrome?.drawTool === "region"}
+                    title="Mark an area of the page, such as a figure (Esc to stop)"
+                    onClick={() => reader.current?.setDrawTool("region")}
+                  >
+                    <Icon name="area" filled={chrome?.drawTool === "region"} />
+                  </button>
+                </>
               )}
               {docks && (
                 <button

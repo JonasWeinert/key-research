@@ -9,7 +9,7 @@ import type {
   PaperPreprocessingResult,
   SemanticDocument,
 } from '../engines/types';
-import type { Annotation, PdfTextAnchor, RegionAnchor } from '../../../../org.key.annotations/ui/annotation';
+import type { Annotation, InkAnchor, PdfTextAnchor, RegionAnchor } from '../../../../org.key.annotations/ui/annotation';
 import { DEFAULT_COLOR, DEFAULT_PALETTE, paletteId } from '../../../../org.key.annotations/ui/palette';
 
 /** A palette entry's id (org.key.annotations' palette, R4): Key's five or the person's own. */
@@ -51,21 +51,85 @@ export type ReaderBookmark = Annotation<RegionAnchor & { page: number }, Highlig
   updatedAt: string;
 };
 
-/** What a document's stored annotations are to the PDF reader: marks on its text and bookmarks
- *  (other kinds, such as a region, are another reader's and stay as stored). */
-export function splitAnnotations(stored: ReadonlyArray<ReaderAnnotation | ReaderBookmark | Annotation>): { marks: ReaderAnnotation[]; bookmarks: ReaderBookmark[] } {
+/** A drawing on a page (R14): an area (`region`, a box as fractions of the page) or pen strokes
+ *  (`ink`, points as fractions of the page, `width` a fraction of the page's width). */
+export type ReaderShape = Annotation<(RegionAnchor & { page: number }) | (InkAnchor & { page: number }), HighlightColor> & {
+  kind: 'region' | 'ink';
+  documentId: string;
+  anchor: (RegionAnchor & { page: number }) | (InkAnchor & { page: number });
+  color: HighlightColor;
+  createdAt: string;
+  updatedAt: string;
+};
+
+/** What a document's stored annotations are to the PDF reader: marks on its text, bookmarks and
+ *  drawings (other kinds are another reader's and stay as stored). */
+export function splitAnnotations(stored: ReadonlyArray<ReaderAnnotation | ReaderBookmark | ReaderShape | Annotation>): { marks: ReaderAnnotation[]; bookmarks: ReaderBookmark[]; shapes: ReaderShape[] } {
   const marks: ReaderAnnotation[] = [];
   const bookmarks: ReaderBookmark[] = [];
+  const shapes: ReaderShape[] = [];
   for (const a of stored) {
-    const anchor = a.anchor as { page?: unknown } | undefined;
+    const anchor = a.anchor as { page?: unknown; kind?: unknown; strokes?: unknown } | undefined;
     if (a.kind === 'bookmark') {
       if (typeof anchor?.page === 'number') bookmarks.push(a as ReaderBookmark);
+    } else if (a.kind === 'region' || a.kind === 'ink') {
+      if (typeof anchor?.page === 'number' && anchor.kind === a.kind && (a.kind === 'region' || Array.isArray(anchor.strokes))) shapes.push(a as ReaderShape);
     } else if ((a as ReaderAnnotation).range?.start && (a as ReaderAnnotation).range?.end && (!a.kind || ['highlight', 'underline', 'strike'].includes(a.kind))) {
       marks.push(a as ReaderAnnotation);
     }
   }
   bookmarks.sort((a, b) => a.anchor.page - b.anchor.page || a.anchor.y - b.anchor.y);
-  return { marks, bookmarks };
+  return { marks, bookmarks, shapes };
+}
+
+const unit = (n: number) => Math.max(0, Math.min(1, n));
+/** Pen strokes thinner than this many page widths are drawn at it. */
+export const INK_WIDTH = 0.004;
+
+/** A new area on `page` from two corners (fractions of the page, either order); null when it
+ *  is too small to mean anything (a click). */
+export function newRegion(documentId: string, page: number, from: [number, number], to: [number, number], color: HighlightColor): ReaderShape | null {
+  const x = unit(Math.min(from[0], to[0]));
+  const y = unit(Math.min(from[1], to[1]));
+  const width = unit(Math.max(from[0], to[0])) - x;
+  const height = unit(Math.max(from[1], to[1])) - y;
+  if (width < 0.01 || height < 0.01) return null;
+  const now = new Date().toISOString();
+  return { id: annotationId(), kind: 'region', documentId, color, anchor: { kind: 'region', page, x, y, width, height }, createdAt: now, updatedAt: now };
+}
+
+/** Pen strokes as kept: points closer than `step` (a fraction of the page) to the last kept one
+ *  are dropped, every point is on the page and rounded to 1/10000. */
+export function simplifyStroke(points: ReadonlyArray<[number, number]>, step = 0.002): Array<[number, number]> {
+  const out: Array<[number, number]> = [];
+  const round = (n: number) => Math.round(unit(n) * 10000) / 10000;
+  for (const [i, [x, y]] of points.entries()) {
+    const last = out[out.length - 1];
+    const point: [number, number] = [round(x), round(y)];
+    if (last && i < points.length - 1 && Math.hypot(point[0] - last[0], point[1] - last[1]) < step) continue;
+    if (last && last[0] === point[0] && last[1] === point[1]) continue;
+    out.push(point);
+  }
+  return out;
+}
+
+/** A new pen drawing on `page`; null without a stroke. */
+export function newInk(documentId: string, page: number, strokes: ReadonlyArray<ReadonlyArray<[number, number]>>, color: HighlightColor, width = INK_WIDTH): ReaderShape | null {
+  const kept = strokes.map(points => simplifyStroke(points)).filter(points => points.length > 0);
+  if (!kept.length) return null;
+  const now = new Date().toISOString();
+  return { id: annotationId(), kind: 'ink', documentId, color, anchor: { kind: 'ink', page, strokes: kept.map(points => ({ points, width })) }, createdAt: now, updatedAt: now };
+}
+
+/** The box a drawing covers on its page, as fractions of the page. */
+export function shapeBox(shape: Pick<ReaderShape, 'anchor'>): { x: number; y: number; width: number; height: number } {
+  const anchor = shape.anchor;
+  if (anchor.kind === 'region') return { x: anchor.x, y: anchor.y, width: anchor.width, height: anchor.height };
+  const xs = anchor.strokes.flatMap(s => s.points.map(p => p[0]));
+  const ys = anchor.strokes.flatMap(s => s.points.map(p => p[1]));
+  const x = Math.min(...xs);
+  const y = Math.min(...ys);
+  return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
 }
 
 /** What a bookmark without a name shows: its page and the outline heading it falls under. */
