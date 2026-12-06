@@ -547,11 +547,19 @@ dependencies = [
 name = "key-models"
 version = "0.1.0"
 dependencies = [
+ "key-process",
  "key-safe-http",
  "serde",
  "serde_json",
  "sha2",
  "url",
+]
+
+[[package]]
+name = "key-process"
+version = "0.1.0"
+dependencies = [
+ "serde",
 ]
 
 [[package]]
