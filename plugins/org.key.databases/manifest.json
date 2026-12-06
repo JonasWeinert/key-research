@@ -2734,6 +2734,32 @@
         "order": 10
       }
     ],
+    "menus": [
+      {
+        "menu": "menubar/library",
+        "action": "database.shared-types",
+        "title": "Shared Types…",
+        "group": "databases",
+        "order": 1,
+        "when": "workspace.open"
+      },
+      {
+        "menu": "menubar/library",
+        "action": "database.adopt-type",
+        "title": "This Database’s Shared Type…",
+        "group": "databases",
+        "order": 2,
+        "when": "workspace.open"
+      },
+      {
+        "menu": "menubar/library",
+        "action": "database.typeView.save",
+        "title": "New View of a Type",
+        "group": "databases",
+        "order": 3,
+        "when": "workspace.open"
+      }
+    ],
     "quickActions": [
       {
         "id": "new-database",
