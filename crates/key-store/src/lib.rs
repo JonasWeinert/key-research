@@ -55,6 +55,9 @@ pub mod structure;
 pub mod full_text;
 pub mod plugin_data;
 pub mod plugin_store;
+pub mod folder_import;
+pub mod annotations;
+pub mod reanchor;
 pub use rusqlite;
 pub use analysis::{CarriedAnalysis, CitationInput, DetectedSection, ReferenceInput, SourceAnalysis, SourceCitation, SourceReference};
 pub use filters::{Filter, Suggestion};
@@ -128,6 +131,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/024_stemmed_search.sql"),
     include_str!("migrations/025_section_version.sql"),
     include_str!("migrations/026_journal_actor.sql"),
+    include_str!("migrations/027_annotation_columns.sql"),
 ];
 /// A migration's SQL without its `ALTER TABLE t ADD COLUMN c` lines whose column is already
 /// there (SQLite has no `IF NOT EXISTS` for columns): a library whose version was set back
@@ -1546,6 +1550,7 @@ impl Store {
         Ok(filed)
     }
 
+    /// A source's annotations as v2 payloads (annotations.rs; v1 ones are upgraded as read).
     pub fn annotations(&self, source_id: &str) -> Result<Vec<Json>> {
         let db = self.db()?;
         let mut statement = db
@@ -1554,20 +1559,21 @@ impl Store {
         statement
             .query_map([source_id], |r| r.get::<_, String>(0))
             .map_err(e)?
-            .map(|row| row.map_err(e).and_then(|text| serde_json::from_str(&text).map_err(e)))
+            .map(|row| row.map_err(e).and_then(|text| serde_json::from_str(&text).map_err(e)).map(annotations::upgrade))
             .collect()
     }
 
+    /// Writes annotations as checked v2 payloads, their kind and colour columns with them.
     pub fn apply_annotations(&self, source_id: &str, upserts: &[Json], deleted: &[String]) -> Result<()> {
+        let checked = upserts.iter().map(|a| annotations::validate(a.clone())).collect::<Result<Vec<_>>>()?;
         let db = self.db()?;
         let tx = db.unchecked_transaction().map_err(e)?;
         let now = now_ms();
-        for annotation in upserts {
-            let id = annotation.get("id").and_then(Json::as_str).ok_or("Annotation is missing an id")?;
+        for annotation in &checked {
             tx.execute(
-                "INSERT INTO annotations(id, source_id, payload, updated_at) VALUES (?1, ?2, ?3, ?4)
-                 ON CONFLICT(id) DO UPDATE SET payload = excluded.payload, updated_at = excluded.updated_at",
-                params![id, source_id, annotation.to_string(), now],
+                "INSERT INTO annotations(id, source_id, payload, updated_at, kind, color) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+                 ON CONFLICT(id) DO UPDATE SET payload = excluded.payload, updated_at = excluded.updated_at, kind = excluded.kind, color = excluded.color",
+                params![annotation.id, source_id, annotation.to_json().to_string(), now, annotation.kind, annotation.color],
             )
             .map_err(e)?;
         }

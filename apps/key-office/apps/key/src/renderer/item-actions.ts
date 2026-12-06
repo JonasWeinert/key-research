@@ -1,3 +1,4 @@
+import { annotationPage, type Annotation } from "../../../../../../plugins/org.key.annotations/ui/annotation";
 import { shellUi } from "./actions-shell";
 import { libraryAction } from "./actions-library";
 // What every item (source, highlight, note, canvas, page) can do wherever it is shown:
@@ -31,15 +32,9 @@ export const shellContext = () => shell;
 
 // ── Describing an item ───────────────────────────────────────────────────────
 
-export interface Highlight {
-  id: string;
-  text?: string;
-  comment?: string;
-  color?: string;
-  range?: { start?: { page?: number } };
-  anchor?: { pages?: { page?: number }[] };
-}
-export const highlightPage = (h: Highlight) => h.anchor?.pages?.[0]?.page ?? h.range?.start?.page;
+/** An item's highlight: org.key.annotations' `Annotation`, of any reader. */
+export type Highlight = Annotation;
+export const highlightPage = (h: Highlight) => annotationPage(h);
 
 export interface ItemInfo {
   item: ItemLink;

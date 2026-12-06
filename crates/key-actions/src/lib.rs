@@ -12,7 +12,6 @@ pub mod control;
 mod desktop;
 pub mod documents;
 pub mod databases;
-pub mod entities;
 // Item 13: files, terminal, media, import and citations.
 pub mod files;
 pub mod folders;

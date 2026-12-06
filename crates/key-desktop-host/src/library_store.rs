@@ -216,8 +216,28 @@ impl Library {
             "store_import_files" => (|| {
                 let paths: Vec<PathBuf> = arg(args, "paths")?;
                 let collection: Option<String> = arg(args, "collectionId")?;
+                // `mirrorFolders`: a folder among the paths becomes collections, one per folder.
+                let mirror: bool = arg::<Option<bool>>(args, "mirrorFolders")?.unwrap_or(false);
                 let mut created = Vec::new();
                 for path in paths {
+                    if mirror && path.is_dir() {
+                        let plan = key_store::folder_import::plan_folder(&path, key_store::folder_import::MAX_FOLDER_FILES)?;
+                        let mut collections = key_store::folder_import::CollectionPaths::new(&self.store, collection.as_deref());
+                        for (folders, file) in &plan.files {
+                            let into = collections.ensure(folders)?;
+                            match self.import_file(file, None, root, Some(&into)) {
+                                Ok(source) => {
+                                    // A file already in the library joins the folder's collection too.
+                                    if let Some(id) = source.get("id").and_then(Json::as_str) {
+                                        self.store.set_membership(&into, &[id.to_string()], true)?;
+                                    }
+                                    created.push(source)
+                                }
+                                Err(error) => eprintln!("Key: {} could not be added: {error}", file.display()),
+                            }
+                        }
+                        continue;
+                    }
                     created.push(self.import_file(&path, None, root, collection.as_deref())?);
                 }
                 self.indexer.wake();

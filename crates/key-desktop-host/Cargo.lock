@@ -1704,6 +1704,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "key-annotations"
+version = "0.1.0"
+dependencies = [
+ "key-plugin",
+ "key-store",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "key-biblio"
 version = "0.1.0"
 dependencies = [
@@ -1814,6 +1824,7 @@ dependencies = [
  "http",
  "key-access",
  "key-actions",
+ "key-annotations",
  "key-bibsync",
  "key-canvas",
  "key-citations",

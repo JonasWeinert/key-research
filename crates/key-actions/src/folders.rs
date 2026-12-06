@@ -14,7 +14,7 @@ input!(DocumentSource, document_source, "store_document_source", { path: String,
 input!(DocumentsFolder, documents_folder, "store_documents_folder", {});
 input!(ProjectLinkFolder, project_link_folder, "workspace_link_folder", { project_id: String, path: String, });
 input!(ProjectFolders, project_folders, "workspace_linked_folders", {});
-input!(ProjectScan, project_scan, "workspace_scan_linked_folder", { id: String, max_entries: Option<usize>, });
+input!(ProjectScan, project_scan, "workspace_scan_linked_folder", { id: String, max_entries: Option<usize>, mirror_folders: Option<bool>, });
 input!(RegisterFile, register_file, "workspace_register_file", { path: String, editor: String, title: String, });
 
 pub(crate) fn definitions() -> Vec<Definition> {
@@ -33,7 +33,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
         def("library.documents.folder", "The Documents folder", "The workspace's Documents folder for documents made in Key: made, linked (tracked and indexed) and listed the first time.", true, json!({}), &[], folder, "store_documents_folder", documents_folder),
         def("library.projectFolders.link", "Link a folder to a project", "Link an explicit folder path to an explicit project.", true, json!({"projectId":s,"path":s}), &["projectId", "path"], object.clone(), "workspace_link_folder", project_link_folder),
         def("library.projectFolders.list", "List project folders", "List the folders linked to the workspace's projects.", false, json!({}), &[], json!({"type":"array"}), "workspace_linked_folders", project_folders),
-        def("library.projectFolders.scan", "Scan a project folder", "Scan an explicit project folder (at most maxEntries, default 10000) and import its PDFs in the background.", true, json!({"id":s,"maxEntries":opt_int}), &["id"], object.clone(), "workspace_scan_linked_folder", project_scan),
+        def("library.projectFolders.scan", "Scan a project folder", "Scan an explicit project folder (at most maxEntries, default 10000) and import its PDFs in the background. With mirrorFolders, its folders become nested collections holding their PDFs.", true, json!({"id":s,"maxEntries":opt_int,"mirrorFolders":{"type":["boolean","null"]}}), &["id"], object.clone(), "workspace_scan_linked_folder", project_scan),
         def("library.workspace.registerFile", "Register a workspace file", "Register an explicit file the workspace's editor made, with its editor and title.", true, json!({"path":s,"editor":s,"title":s}), &["path", "editor", "title"], object, "workspace_register_file", register_file),
     ]
 }

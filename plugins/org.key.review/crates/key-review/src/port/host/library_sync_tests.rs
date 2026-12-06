@@ -7,11 +7,16 @@ use key_store::{Creator, SourceInput, Store};
 struct TestLibrary {
     store: Store,
     dir: std::path::PathBuf,
+    /// The library copy's PDF text, as `pdf.text` would read it.
+    pages: Option<Vec<key_store::reanchor::PageChars>>,
 }
 
 impl LinkLibrary for TestLibrary {
     fn store(&self) -> &Store {
         &self.store
+    }
+    fn pdf_pages(&self, _source: &key_store::Source) -> Option<Vec<key_store::reanchor::PageChars>> {
+        self.pages.clone()
     }
     /// As the host: the file copied in by its hash, the one the source had kept beside it.
     fn attach_keeping(&self, id: &str, path: &Path, _root: &Path) -> Result<key_store::Source, String> {
@@ -65,7 +70,7 @@ fn world() -> World {
     let parsed = import::parse_test(RIS, Some("search.ris")).unwrap();
     reviews.import(&review, Batch { kind: "file".into(), group: "databases".into(), name: "Example database".into(), ..Default::default() }, parsed.records, &owner, &crate::port::NoLibrary).unwrap();
     let records = reviews.read(&review, |s, _| Ok(s.records.iter().map(|r| r.id.clone()).collect())).unwrap();
-    World { _dir: dir, root, library: TestLibrary { store, dir: files }, reviews, review, owner, records }
+    World { _dir: dir, root, library: TestLibrary { store, dir: files, pages: None }, reviews, review, owner, records }
 }
 
 /// The same work in the library, its title without the subtitle (a likely match, not exact).
@@ -248,6 +253,31 @@ fn highlights_on_a_review_only_full_text_carry_over_to_the_shared_library_copy()
     undo(&w.library, &w.root, &w.reviews, &w.review, &w.owner, false).unwrap().unwrap();
     assert!(w.library.store.annotations(&source).unwrap().is_empty());
     assert_eq!(w.reviews.highlights(&w.review, &rec).unwrap().len(), 1);
+}
+
+#[test]
+fn highlights_made_on_another_file_carry_over_anchored_again_by_their_quote() {
+    let mut w = world();
+    let source = library_source(&w);
+    let rec = w.records[0].clone();
+    review_file(&w, &rec, b"%PDF-1.4 walking groups");
+    confirm(&w.library, &w.root, &w.reviews, &w.review, &rec, &source, "review", &w.owner).unwrap();
+    // The library copy's PDF: the passage is on its second page.
+    w.library.pages = Some(vec![key_store::reanchor::PageChars::from_text(0, "Abstract."), key_store::reanchor::PageChars::from_text(1, "Older adults in walking groups kept walking.")]);
+    let moved = json!({ "id": "h2", "text": "walking groups", "color": "blue", "fileHash": "another-printing", "range": { "start": { "page": 3, "index": 0 }, "end": { "page": 3, "index": 13 } } });
+    let lost = json!({ "id": "h3", "text": "a sentence the library copy lacks", "color": "blue", "fileHash": "another-printing" });
+    apply_highlights(&w.reviews, &w.review, &rec, vec![moved.clone(), lost], vec![], &w.owner).unwrap();
+    assert_eq!(carry_highlights(&w.library, &w.root, &w.reviews, &w.review, &rec, false, &w.owner).unwrap()["count"], json!(1));
+    carry_highlights(&w.library, &w.root, &w.reviews, &w.review, &rec, true, &w.owner).unwrap();
+    let in_library = w.library.store.annotations(&source).unwrap();
+    assert_eq!(in_library.len(), 1);
+    assert_eq!(in_library[0]["range"], json!({ "start": { "page": 1, "index": 16 }, "end": { "page": 1, "index": 29 } }));
+    // The one whose quote is not in the library copy stays in the review.
+    assert_eq!(w.reviews.highlights(&w.review, &rec).unwrap().iter().map(|h| h["id"].clone()).collect::<Vec<_>>(), vec![json!("h3")]);
+    // Undone: the review's own copy comes back as it was.
+    undo(&w.library, &w.root, &w.reviews, &w.review, &w.owner, false).unwrap().unwrap();
+    let back = w.reviews.highlights(&w.review, &rec).unwrap();
+    assert_eq!(back.iter().find(|h| h["id"] == "h2").unwrap()["range"], moved["range"]);
 }
 
 #[test]

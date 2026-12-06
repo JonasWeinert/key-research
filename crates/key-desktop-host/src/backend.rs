@@ -2017,9 +2017,21 @@ impl Host {
                     arg::<Option<usize>>(args, "maxEntries")?.unwrap_or(10000),
                 )?;
                 // A project folder's PDFs are the workspace library's: Search reads them there.
-                for hash in &report.pdf_hashes {
-                    if let Err(error) = legacy_library::adopt(&self.library.store, &self.legacy, hash) {
-                        eprintln!("Key: a project folder's PDF could not be added: {error}");
+                let mirror = arg::<Option<bool>>(args, "mirrorFolders")?.unwrap_or(false);
+                let mut collections = key_store::folder_import::CollectionPaths::new(&self.library.store, None);
+                for (index, hash) in report.pdf_hashes.iter().enumerate() {
+                    match legacy_library::adopt(&self.library.store, &self.legacy, hash) {
+                        // `mirrorFolders`: each PDF joins its folder's collection.
+                        Ok(Some(source)) if mirror => {
+                            let joined = report.pdf_folders.get(index).map(|folders| {
+                                collections.ensure(folders).and_then(|into| self.library.store.set_membership(&into, &[source.id.clone()], true).map(|_| ()))
+                            });
+                            if let Some(Err(error)) = joined {
+                                eprintln!("Key: a project folder's PDF could not join its collection: {error}");
+                            }
+                        }
+                        Ok(_) => {}
+                        Err(error) => eprintln!("Key: a project folder's PDF could not be added: {error}"),
                     }
                 }
                 self.library.indexer.wake();

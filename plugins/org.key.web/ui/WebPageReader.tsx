@@ -18,6 +18,7 @@ import { iconUrl } from "../../../apps/key-office/apps/key/src/renderer/source-i
 import { bridge, type Invoke, type Source } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 import { openItemAt, toast } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
 import { describeRange, locate, offsetOf, rangeFor, textIndex, unwrap, wrapRange, type WebAnchor } from "./web-anchors";
+import type { Annotation } from "../../org.key.annotations/ui/annotation";
 import { takeWebFocus, webPanelStatusItems, WEB_FOCUS_EVENT, type WebFocus } from "./web-page-open";
 import { SelectionMenu } from "@key-reader/ui/SelectionMenu";
 import type { ReadingModeHandle, ReadingModeState, ReadingReply, ReadingSelection, ReaderSelectionAction, Stretch, Typography, WebReadingBackend } from "../../org.key.pdf/ui/api";
@@ -44,16 +45,15 @@ type Color = (typeof HIGHLIGHT_COLORS)[number];
 /** Highlight colours on the page: document content, the same in both themes (as the PDF reader's). */
 export const PAGE_RGB: Record<Color, string> = { orange: "255 185 60", green: "94 210 129", blue: "80 158 255", pink: "244 104 172", purple: "164 110 244" };
 
-export interface WebAnnotation {
-  id: string;
+/** The web reader's annotation: org.key.annotations' `Annotation`, on quoted text. */
+export type WebAnnotation = Annotation<WebAnchor, Color> & {
   documentId: string;
   text: string;
   color: Color;
-  comment?: string;
   anchor: WebAnchor;
   createdAt: string;
   updatedAt: string;
-}
+};
 
 const SNAPSHOT_CSP = "default-src 'none'; img-src data:; media-src data:; font-src data:; style-src 'unsafe-inline' data:; form-action 'none'";
 const MARK = "key-hl";

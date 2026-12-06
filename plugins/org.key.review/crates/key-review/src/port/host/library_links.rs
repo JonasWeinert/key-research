@@ -15,6 +15,11 @@ pub trait LinkLibrary {
     fn store(&self) -> &key_store::Store;
     fn attach_keeping(&self, id: &str, path: &Path, root: &Path) -> Result<key_store::Source, String>;
     fn wake(&self) {}
+    /// A source's PDF as PDFium's page text (the host's `pdf.text`), to anchor highlights made
+    /// on another file again; `None` where there is no PDF or no engine.
+    fn pdf_pages(&self, _source: &key_store::Source) -> Option<Vec<key_store::reanchor::PageChars>> {
+        None
+    }
 }
 
 impl LinkLibrary for Library {
@@ -26,6 +31,9 @@ impl LinkLibrary for Library {
     }
     fn wake(&self) {
         self.indexer.wake();
+    }
+    fn pdf_pages(&self, source: &key_store::Source) -> Option<Vec<key_store::reanchor::PageChars>> {
+        Library::pdf_pages(self, source)
     }
 }
 

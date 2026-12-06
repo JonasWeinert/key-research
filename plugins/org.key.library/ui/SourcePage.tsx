@@ -1,3 +1,4 @@
+import { annotationPage, type Annotation } from "../../org.key.annotations/ui/annotation";
 import { shellUi } from "../../../apps/key-office/apps/key/src/renderer/actions-shell";
 import { sourceKindIcon, sourceTypeIcon } from "./type-icons";
 import { libraryAction, patchSource } from "../../../apps/key-office/apps/key/src/renderer/actions-library";
@@ -49,21 +50,13 @@ import { ConflictsLine, RetractionNotice, VersionsLine } from "./source-notices"
 import { Explain, FirstUseTip } from "../../../apps/key-office/apps/key/src/renderer/explain";
 import { ProgressBar, ProgressStages, StarMark } from "../../../apps/key-office/apps/key/src/renderer/motion";
 
-interface Highlight {
-  id: string;
-  text?: string;
-  comment?: string;
-  color?: string;
-  range?: { start?: { page?: number } };
-  anchor?: { kind?: string; pages?: { page?: number }[] };
-  /** A review mark kept as this highlight: where it comes from (the review opens there). */
-  reviewLink?: { reviewId: string; reviewName?: string; recordId?: string; stage?: string; page?: number; quote?: string; markId?: string; label?: string };
-}
+/** A source's highlight: org.key.annotations' `Annotation`. */
+type Highlight = Annotation;
 const bridge = () =>
   (window as unknown as {
     key: { on(event: string, cb: (value: unknown) => void): () => void; tabAction(action: string, payload?: unknown): Promise<unknown> };
   }).key;
-const highlightPage = (h: Highlight) => h.anchor?.pages?.[0]?.page ?? h.range?.start?.page;
+const highlightPage = (h: Highlight) => annotationPage(h);
 const quoteBlock = (text: string, sourceId: string, page?: number, color?: string) => {
   const body = text.replace(/\r\n?/g, "\n").replace(/[ \t]*\n[ \t]*/g, " ").trim();
   const longest = Math.max(2, ...[...body.matchAll(/`+/g)].map((m) => m[0].length));

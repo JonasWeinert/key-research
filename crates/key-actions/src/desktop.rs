@@ -109,7 +109,6 @@ fn definitions() -> Vec<Definition> {
     definitions.extend(crate::records::definitions());
     definitions.extend(crate::settings::definitions());
     definitions.extend(crate::property_fill::definitions());
-    definitions.extend(crate::entities::definitions());
     definitions.extend(crate::documents::definitions());
     definitions.extend(crate::databases::definitions());
     // Item 13: files, terminal, media, import and citations.

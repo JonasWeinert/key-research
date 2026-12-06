@@ -534,7 +534,9 @@ pub fn apply_highlights(reviews: &Reviews, review: &str, record: &str, upserts: 
 }
 
 /// The review's highlights on a record now reading its library source's file: those made on
-/// that same file can go to the library copy (`carry` moves them, as an undoable operation).
+/// that same file can go to the library copy (`carry` moves them, as an undoable operation),
+/// and those made on another file of the work too, anchored again by their quote in the library
+/// copy's PDF (key_store::reanchor); ones whose quote is not there stay in the review.
 pub fn carry_highlights(library: &dyn LinkLibrary, root: &Path, reviews: &Reviews, review: &str, record: &str, carry: bool, actor: &str) -> Result<Json, String> {
     let (source, own, list) = reviews.read(review, |s, _| {
         let r = s.record(record).ok_or("This record no longer exists")?;
@@ -542,7 +544,20 @@ pub fn carry_highlights(library: &dyn LinkLibrary, root: &Path, reviews: &Review
     })?;
     let Some(source) = source.filter(|_| !own).and_then(|s| live_source(library, &s)) else { return Ok(json!({ "count": 0 })) };
     let Some(hash) = source.file_hash().map(str::to_string) else { return Ok(json!({ "count": 0 })) };
-    let same: Vec<Json> = list.into_iter().filter(|a| a.get("fileHash").and_then(Json::as_str).is_none_or(|h| h == hash)).collect();
+    let (mut same, other): (Vec<Json>, Vec<Json>) = list.into_iter().partition(|a| a.get("fileHash").and_then(Json::as_str).is_none_or(|h| h == hash));
+    // Undo puts back the review's own copies, as they were.
+    let mut originals = same.clone();
+    // Made on another file: anchored again in the library copy where their quote is found.
+    if !other.is_empty() {
+        if let Some(pages) = library.pdf_pages(&source) {
+            for a in &other {
+                if let Some(moved) = key_store::reanchor::reanchor(a, &pages) {
+                    same.push(moved);
+                    originals.push(a.clone());
+                }
+            }
+        }
+    }
     if !carry || same.is_empty() {
         return Ok(json!({ "count": same.len(), "sourceId": source.id }));
     }
@@ -559,7 +574,7 @@ pub fn carry_highlights(library: &dyn LinkLibrary, root: &Path, reviews: &Review
         })
         .collect();
     plan.host(json!({ "do": "annotations", "sourceId": source.id, "upserts": upserts, "deleted": [] }));
-    plan.review("highlight.set", json!({ "upserts": [], "deleted": ids }), json!({ "upserts": same, "deleted": [] }));
+    plan.review("highlight.set", json!({ "upserts": [], "deleted": ids }), json!({ "upserts": originals, "deleted": [] }));
     let mut out = perform(library, root, reviews, review, plan, "review", actor)?;
     out["count"] = json!(ids.len());
     Ok(out)
