@@ -1109,6 +1109,36 @@
         "keywords": "citations cite reference bibliography style csl apa citation key bibtex ris export import",
         "order": 10
       }
+    ],
+    "menus": [
+      {
+        "menu": "menubar/cite",
+        "action": "copy-citation",
+        "title": "Copy Reference",
+        "group": "copy",
+        "order": 1
+      },
+      {
+        "menu": "menubar/cite",
+        "action": "copy-in-text",
+        "title": "Copy In-Text Citation",
+        "group": "copy",
+        "order": 2
+      },
+      {
+        "menu": "menubar/cite",
+        "action": "citation.edit",
+        "title": "Edit Citation",
+        "group": "citation",
+        "order": 1
+      },
+      {
+        "menu": "menubar/cite",
+        "action": "citation.open-cited",
+        "title": "Open Cited Work",
+        "group": "citation",
+        "order": 2
+      }
     ]
   },
   "scheduling": {
@@ -1223,7 +1253,9 @@
     ],
     "commands": [
       "copy-citation",
-      "copy-in-text"
+      "copy-in-text",
+      "citation.edit",
+      "citation.open-cited"
     ],
     "paths": [
       "apps/key-office/apps/key/src/renderer/citation-specimen.css",

@@ -6125,6 +6125,29 @@
         "keywords": "library sources collections tags inbox highlights duplicates people venues relation map trash",
         "order": 5
       }
+    ],
+    "menus": [
+      {
+        "menu": "menubar/library",
+        "action": "library",
+        "title": "Library",
+        "group": "open",
+        "order": 1
+      },
+      {
+        "menu": "menubar/library",
+        "action": "highlights",
+        "title": "All Highlights",
+        "group": "open",
+        "order": 2
+      },
+      {
+        "menu": "menubar/library",
+        "action": "tags",
+        "title": "Organise Tags…",
+        "group": "organise",
+        "order": 1
+      }
     ]
   },
   "data": {

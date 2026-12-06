@@ -316,7 +316,10 @@ impl Manifest {
             c.when(format!("{path}.when"), &a.when);
         }
         for (i, item) in cx.menus.iter().enumerate() {
-            c.callable(format!("contributes.menus[{i}].action"), &item.action);
+            // A first-party plugin's entries may also name the shell commands it owns (the menu bar's).
+            if !c.own_command(&item.action) {
+                c.callable(format!("contributes.menus[{i}].action"), &item.action);
+            }
             c.when(format!("contributes.menus[{i}].when"), &item.when);
         }
         for (i, k) in cx.keybindings.iter().enumerate() {

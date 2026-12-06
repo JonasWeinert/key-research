@@ -458,6 +458,7 @@ export interface Bridge extends Partial<RendererActionBridge> {
   runViewCommand?(viewId: string, id: string): Promise<unknown>;
   runShellCommand?(id: string): void;
   syncCommands?(metadata: unknown): void;
+  syncMenubar?(entries: unknown): void;
   appSettings(): Promise<{ settings: AppSettings; info: AppInfo }>;
   setAppSettings(patch: Partial<AppSettings>): Promise<AppSettings>;
   workspaces(): Promise<WorkspaceSummary[]>;

@@ -1,6 +1,7 @@
 import { fileRequest } from "./file-transport";
 import { FileOpenIn } from "./file-open-in";
 import { helpMenu, menuCommands, projectCommandMenus, type MenuCommand } from "./command-menu";
+import { menubarEntries, menubarTemplate, menubarTree, TITLED, type MenubarEntry, type MenubarHost } from "./menubar";
 import { testMode, testWindowOptions } from "./test-mode";
 import { routeDatabaseHistory } from "./database-edit-menu";
 import { startupMark } from "./startup-marks";
@@ -3328,6 +3329,10 @@ function stepTab(delta: number) {
   selectTab((at + delta + group.tabs.length) % group.tabs.length);
 }
 const rendererCommands = new Map<number, MenuCommand[]>();
+/** S9: each shell renderer's plugin and editor menu-bar entries (renderer/contributions/menubar.ts). */
+const rendererMenubar = new Map<number, MenubarEntry[]>();
+/** The menu bar as last built, for ui.menubar.get. */
+let currentMenubar: MenuItemConstructorOptions[] = [];
 function refreshMenu() {
   baseMenu();
 }
@@ -3357,230 +3362,84 @@ function baseMenu() {
           },
         }))
       : [{ label: "No workspaces", enabled: false }];
-  const pane = (label: string, accelerator: string | undefined, run: (w: ShellWindow, tabId: string, viewId: string) => void): MenuItemConstructorOptions => ({
-    label,
-    ...(accelerator ? { accelerator } : {}),
-    click: onActiveTab(run),
-  });
-  Menu.setApplicationMenu(
-    Menu.buildFromTemplate(projectCommandMenus<MenuItemConstructorOptions>([
-      {
-        label: "Key",
-        submenu: [
-          { role: "about" },
-          { type: "separator" },
-          { id: "command:settings", label: "Key Settings…", accelerator: "CmdOrCtrl+,", click: () => emitTo(focusedShell(), "open-settings") },
-          { id: "command:workspace-settings", label: "Workspace Settings…", accelerator: "CmdOrCtrl+Alt+,", click: () => emitTo(focusedShell(), "open-workspace-settings") },
-          { type: "separator" },
-          { role: "services" },
-          { type: "separator" },
-          { role: "hide" },
-          { role: "hideOthers" },
-          { role: "unhide" },
-          { type: "separator" },
-          { role: "quit" },
-        ],
+  const commands = rendererCommands.get(focusedShell()?.window.webContents.id) ?? [];
+  const tab = onActiveTab;
+  // S9: the menus are main/menubar's, one file each; this is what they ask of the shell.
+  const host: MenubarHost = {
+    platform: process.platform,
+    command: (id) => emitTo(focusedShell(), "command", id),
+    emit: (channel, payload) => emitTo(focusedShell(), channel, payload),
+    workspaceItems,
+    ...(launcher
+      ? { launcher: { newWorkspace: () => launcher?.request("new"), openWorkspaceMenu: () => launcher!.openWorkspaceMenu(), showAll: () => launcher?.show(), windowMenu: () => launcher!.windowMenu() } }
+      : {}),
+    pluginItems: (slot) => appPlugins.menuItems(slot),
+    file: {
+      newTab: () => home(),
+      newWindow: () => void createShell(),
+      open: () => void importSources(),
+      save: (asNew) => {
+        const w = focusedShell();
+        const id = activeViewId(w);
+        const view = views.get(id ?? "");
+        if (!asNew && view?.content?.section === "record") emitTo(w, "save-content", id);
+        else if (view) void saveTabContent(w, view, asNew);
       },
-      {
-        label: "File",
-        submenu: [
-          { label: "New Tab", accelerator: "CmdOrCtrl+T", click: () => home() },
-          { label: "New Window", accelerator: "CmdOrCtrl+Shift+N", click: () => void createShell() },
-          { type: "separator" },
-          { label: "Switch Workspace…", accelerator: "CmdOrCtrl+Shift+O", click: () => emitTo(focusedShell(), "open-workspace-switcher") },
-          { label: "Switch to Workspace", submenu: workspaceItems(false) },
-          { label: "Open Workspace in New Window", submenu: workspaceItems(true) },
-          { id: "command:workspace-settings", label: "Workspace Settings…", click: () => emitTo(focusedShell(), "open-workspace-settings") },
-          ...(launcher
-            ? [
-                { label: "New Workspace…", click: () => launcher?.request("new") },
-                { label: "Open Workspace", submenu: launcher.openWorkspaceMenu() },
-                { label: "All Workspaces…", click: () => launcher?.show() },
-              ]
-            : []),
-          { type: "separator" },
-          {
-            label: "Open…",
-            accelerator: "CmdOrCtrl+O",
-            click: () => void importSources(),
-          },
-          // Plugins' new and open entries (Office's New Document, New Presentation, Open Document…).
-          ...appPlugins.menuItems("file.open"),
-          {
-            label: "Save",
-            accelerator: "CmdOrCtrl+S",
-            click: () => {
-              const w = focusedShell();
-              const id = activeViewId(w);
-              const view = views.get(id ?? "");
-              if (view?.content?.section === "record") emitTo(w, "save-content", id);
-              else if (view) void saveTabContent(w, view, false);
-            },
-          },
-          {
-            label: "Save As…",
-            accelerator: "CmdOrCtrl+Shift+S",
-            click: () => {
-              const w = focusedShell();
-              const view = views.get(activeViewId(w) ?? "");
-              if (view) void saveTabContent(w, view, true);
-            },
-          },
-          // One Share for every tab (renderer/share): what the focused tab shows, or what is selected in it.
-          { label: "Share…", accelerator: NATIVE_ACCELERATORS.share, click: () => emitTo(focusedShell(), "share", {}) },
-          // Plugins' print and export entries (Office's Print Document…, Export Document …).
-          ...appPlugins.menuItems("file.share"),
-          {
-            label: "Save Page to Library",
-            accelerator: "CmdOrCtrl+D",
-            // ⌘D in the sidebar (the window's own page has the focus) duplicates what is selected there.
-            click: () => {
-              const w = focusedShell();
-              if (w && !w.window.isDestroyed() && w.window.webContents.isFocused()) return emitTo(w, "command", "duplicate");
-              void savePageToLibrary();
-            },
-          },
-          { type: "separator" },
-          {
-            label: "Move Tab to New Window",
-            click: () => {
-              const w = focusedShell();
-              const tab = activeWorkspaceTab(w.state);
-              if (tab) moveTab(w, tab.id);
-            },
-          },
-          { type: "separator" },
-          pane("Close Tab", "CmdOrCtrl+W", (w, tabId) => void closeTab(w, tabId)),
-          pane("Close Other Tabs", undefined, (w, tabId) => void closeTabs(w, tabsToClose(w.state, tabId, "others"))),
-          {
-            label: "Close Group",
-            accelerator: "CmdOrCtrl+Alt+W",
-            click: () => {
-              const w = focusedShell();
-              if (w) void closeTabs(w, activeGroup(w.state).tabs.map((t) => t.id));
-            },
-          },
-          { label: "Close Window", accelerator: "CmdOrCtrl+Shift+W", click: () => focusedShell()?.window.close() },
-        ],
+      savePage: () => {
+        const w = focusedShell();
+        if (w && !w.window.isDestroyed() && w.window.webContents.isFocused()) return emitTo(w, "command", "duplicate");
+        void savePageToLibrary();
       },
-      {
-        label: "Edit",
-        submenu: [
-          ...([true, false] as const).map((undo): MenuItemConstructorOptions => ({
-            label: undo ? "Undo" : "Redo", accelerator: undo ? "CmdOrCtrl+Z" : "CmdOrCtrl+Shift+Z",
-            click: () => {
-              const w = focusedShell();
-              const focused = webContents.getFocusedWebContents() ?? (w && views.get(activeViewId(w) ?? "")?.view?.webContents) ?? w?.window.webContents;
-              routeDatabaseHistory(w && views.get(activeViewId(w) ?? "")?.content, undo,
-                (value) => w.window.webContents.send("database-history", value),
-                (value) => value ? focused?.undo() : focused?.redo());
-            },
-          })),
-          { type: "separator" },
-          { role: "cut" }, { role: "copy" }, { role: "paste" }, { role: "pasteAndMatchStyle" },
-          { role: "delete" }, { role: "selectAll" },
-          ...(process.platform === "darwin" ? [
-            { type: "separator" as const },
-            { label: "Speech", submenu: [{ role: "startSpeaking" as const }, { role: "stopSpeaking" as const }] },
-          ] : []),
-        ],
+      moveTabToNewWindow: () => {
+        const w = focusedShell();
+        const t = activeWorkspaceTab(w.state);
+        if (t) moveTab(w, t.id);
       },
-      {
-        label: "View",
-        submenu: [
-          // Editor groups side by side, like VS Code's.
-          { ...pane("Split Right", "CmdOrCtrl+\\", (w, tabId) => splitRight(w, tabId)), id: "command:split" },
-          {
-            label: "Focus Group",
-            submenu: (
-              [
-                ["Left", "left"],
-                ["Right", "right"],
-              ] as const
-            ).map(([label, side]) => ({ label, accelerator: `CmdOrCtrl+Alt+${label}`, click: () => focusedShell() && focusGroupBeside(focusedShell(), side) })),
-          },
-          {
-            label: "Move Tab to Group",
-            submenu: (
-              [
-                ["Left", "left"],
-                ["Right", "right"],
-              ] as const
-            ).map(([label, side]) => pane(label, `CmdOrCtrl+Alt+Shift+${label}`, (w) => moveToGroup(w, side))),
-          },
-          {
-            label: "Equalize Group Widths",
-            click: () => {
-              const w = focusedShell();
-              if (!w) return;
-              w.state = equalizeGroups(w.state);
-              layout(w);
-            },
-          },
-          { type: "separator" },
-          pane("Back", "CmdOrCtrl+[", (w, _tab, viewId) => stepHistory(w, viewId, -1)),
-          pane("Forward", "CmdOrCtrl+]", (w, _tab, viewId) => stepHistory(w, viewId, 1)),
-          { type: "separator" },
-          { label: "Show Previous Tab", accelerator: "CmdOrCtrl+Shift+[", click: () => stepTab(-1) },
-          { label: "Show Next Tab", accelerator: "CmdOrCtrl+Shift+]", click: () => stepTab(1) },
-          // Ctrl-Tab itself is read from key events (main/tab-switcher.ts); the menu only shows it.
-          { id: "command:all-tabs", label: "Show All Tabs", accelerator: "Ctrl+Tab", registerAccelerator: false, click: () => focusedShell() && tabSwitcher.open(focusedShell()) },
-          pane("Pin Tab", undefined, (w, tabId) => pinTab(w, tabId, !findTab(w.state, tabId)?.tab.pinned)),
-          {
-            label: "Go to Tab",
-            submenu: [
-              ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ label: `Tab ${n}`, accelerator: `CmdOrCtrl+${n}`, click: () => selectTab(n - 1) })),
-              { label: "Last Tab", accelerator: "CmdOrCtrl+9", click: () => selectTab(-1) },
-            ],
-          },
-          { type: "separator" },
-          {
-            label: "Reload",
-            accelerator: "CmdOrCtrl+R",
-            click: () => {
-              // A browser tab reloads its page; anywhere else, the window.
-              const w = focusedShell();
-              const active = w && views.get(activeViewId(w) ?? "");
-              if (active?.kind === "web" && active.view) active.view.webContents.reload();
-              else (BrowserWindow.getFocusedWindow() ?? w?.window)?.webContents.reload();
-            },
-          },
-          { role: "toggleDevTools" },
-          { type: "separator" },
-          { role: "resetZoom" },
-          { role: "zoomIn" },
-          { role: "zoomOut" },
-          { type: "separator" },
-          { role: "togglefullscreen" },
-        ],
+      closeTab: tab((w, tabId) => void closeTab(w, tabId)),
+      closeOtherTabs: tab((w, tabId) => void closeTabs(w, tabsToClose(w.state, tabId, "others"))),
+      closeGroup: () => {
+        const w = focusedShell();
+        if (w) void closeTabs(w, activeGroup(w.state).tabs.map((t) => t.id));
       },
-      {
-        label: "Go",
-        submenu: [
-          { id: "command:quick-open", label: "Open Quickly…", accelerator: "CmdOrCtrl+P", click: () => emitTo(focusedShell(), "command", "quick-open") },
-          { id: "command:palette", label: "Commands…", accelerator: "CmdOrCtrl+K", click: () => emitTo(focusedShell(), "command", "palette") },
-          { id: "command:search", label: "Search Everything…", accelerator: "CmdOrCtrl+Shift+F", click: () => emitTo(focusedShell(), "command", "search") },
-          { id: "command:look-up", label: "Look Up Selection", accelerator: "CmdOrCtrl+Shift+E", click: () => emitTo(focusedShell(), "command", "look-up") },
-          { type: "separator" },
-          { id: "command:copy-link", label: "Copy Link", accelerator: "CmdOrCtrl+L", click: () => emitTo(focusedShell(), "command", "copy-link") },
-          { id: "command:copy-citation", label: "Copy Reference", accelerator: "CmdOrCtrl+Shift+C", click: () => emitTo(focusedShell(), "command", "copy-citation") },
-          { id: "command:copy-in-text", label: "Copy In-Text Citation", accelerator: "CmdOrCtrl+Shift+A", click: () => emitTo(focusedShell(), "command", "copy-in-text") },
-          // V8: the citation at the cursor (S9's Cite menu takes them over).
-          { id: "command:citation.edit", label: "Edit Citation", click: () => emitTo(focusedShell(), "command", "citation.edit") },
-          { id: "command:citation.open-cited", label: "Open Cited Work", click: () => emitTo(focusedShell(), "command", "citation.open-cited") },
-          { id: "command:send-to", label: "Send To…", accelerator: "CmdOrCtrl+Shift+S", click: () => emitTo(focusedShell(), "command", "send-to") },
-          { type: "separator" },
-          { id: "command:inspector", label: "Show Inspector", accelerator: "CmdOrCtrl+Shift+I", click: () => emitTo(focusedShell(), "toggle-inspector") },
-          { id: "command:highlights", label: "All Highlights", accelerator: "CmdOrCtrl+Shift+H", click: () => emitTo(focusedShell(), "command", "highlights") },
-          { label: "Reopen Closed Tab", accelerator: "CmdOrCtrl+Shift+T", click: () => void reopenClosed(focusedShell()) },
-          { type: "separator" },
-          { id: "command:shortcuts", label: "Keyboard Shortcuts", accelerator: "CmdOrCtrl+/", click: () => emitTo(focusedShell(), "command", "shortcuts") },
-        ],
+      closeWindow: () => focusedShell()?.window.close(),
+    },
+    edit: {
+      history: (undo) => {
+        const w = focusedShell();
+        const focused = webContents.getFocusedWebContents() ?? (w && views.get(activeViewId(w) ?? "")?.view?.webContents) ?? w?.window.webContents;
+        routeDatabaseHistory(w && views.get(activeViewId(w) ?? "")?.content, undo,
+          (value) => w.window.webContents.send("database-history", value),
+          (value) => value ? focused?.undo() : focused?.redo());
       },
-      launcher ? launcher.windowMenu() : { role: "windowMenu" },
-      ...helpMenu<MenuItemConstructorOptions>(rendererCommands.get(focusedShell()?.window.webContents.id) ?? []),
-    ], rendererCommands.get(focusedShell()?.window.webContents.id) ?? [], appSettings?.get().keyboard?.keymap ?? {}, process.platform === "darwin" ? "mac" : process.platform === "win32" ? "windows" : "linux", id => emitTo(focusedShell(), "command", id))),
-  );
+    },
+    view: {
+      splitRight: tab((w, tabId) => splitRight(w, tabId)),
+      focusGroup: (s) => focusedShell() && focusGroupBeside(focusedShell(), s),
+      moveToGroup: (s) => tab((w) => moveToGroup(w, s))(),
+      equalizeGroups: () => {
+        const w = focusedShell();
+        if (!w) return;
+        w.state = equalizeGroups(w.state);
+        layout(w);
+      },
+      history: (step) => tab((w, _tab, viewId) => stepHistory(w, viewId, step))(),
+      stepTab: (step) => stepTab(step),
+      allTabs: () => focusedShell() && tabSwitcher.open(focusedShell()),
+      pinTab: tab((w, tabId) => pinTab(w, tabId, !findTab(w.state, tabId)?.tab.pinned)),
+      selectTab: (index) => selectTab(index),
+      reload: () => {
+        const w = focusedShell();
+        const active = w && views.get(activeViewId(w) ?? "");
+        if (active?.kind === "web" && active.view) active.view.webContents.reload();
+        else (BrowserWindow.getFocusedWindow() ?? w?.window)?.webContents.reload();
+      },
+    },
+    go: { reopenClosed: () => void reopenClosed(focusedShell()) },
+  };
+  const entries = rendererMenubar.get(focusedShell()?.window.webContents.id) ?? [];
+  const template = projectCommandMenus<MenuItemConstructorOptions>(menubarTemplate(host, entries, helpMenu<MenuItemConstructorOptions>(commands)), commands, appSettings?.get().keyboard?.keymap ?? {}, process.platform === "darwin" ? "mac" : process.platform === "win32" ? "windows" : "linux", (id) => emitTo(focusedShell(), "command", id), TITLED);
+  currentMenubar = template;
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 // Files given to Key (Finder's Open With, a double-click when Key is the default app, the Dock
 // icon): a document opens where it is, in a tab of the front workspace (docs/office/decisions.md:
@@ -3663,6 +3522,7 @@ function early(lent: KernelEarly): ShellHooks {
     followSharedFiles,
     ui: new UiActions({
       windows: () => liveShells().map(uiHost),
+      menubar: () => menubarTree(currentMenubar),
       renderer: (name, params) => rendererActionRouter.run(name, params),
       // ui.tab.open reports an id that names nothing; each read answers null when absent.
       exists: async (workspaceId, kind, id) => {
@@ -4240,6 +4100,12 @@ async function start(services: KernelServices): Promise<unknown> {
   // A shell's own numeric window id: its ui.* catalogue calls name it explicitly.
   ipcMain.on("key:action-window-id", (event) => {
     event.returnValue = shellBySender(event.sender.id)?.window.id ?? 0;
+  });
+  ipcMain.on("key:menubar", (event, entries) => {
+    const owner = liveShells().find(w => w.window.webContents.id === event.sender.id);
+    if (!owner) return;
+    rendererMenubar.set(event.sender.id, menubarEntries(entries));
+    if (owner === focusedShell()) refreshMenu();
   });
   ipcMain.on("key:commands", (event, metadata) => {
     const owner = liveShells().find(w => w.window.webContents.id === event.sender.id);

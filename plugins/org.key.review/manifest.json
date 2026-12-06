@@ -7130,6 +7130,22 @@
         "keywords": "grade summary of findings sof",
         "order": 30
       }
+    ],
+    "menus": [
+      {
+        "menu": "menubar/tools",
+        "action": "review-new",
+        "title": "New Systematic Review…",
+        "group": "review",
+        "order": 1
+      },
+      {
+        "menu": "menubar/tools",
+        "action": "review-open",
+        "title": "Open Review…",
+        "group": "review",
+        "order": 2
+      }
     ]
   },
   "owns": {

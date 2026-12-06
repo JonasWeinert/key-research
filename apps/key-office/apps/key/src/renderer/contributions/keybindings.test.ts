@@ -39,7 +39,7 @@ describe("keybindings declared in manifests", () => {
   });
 
   it("reports a plugin's binding that takes a key the shell already uses", () => {
-    const clash = { id: "org.example.clash", name: "Clash", contributes: { keybindings: [{ action: "org.example.clash.go", mac: "cmd+k" }, { action: "org.example.clash.view", mac: "cmd+shift+e", when: "view == 'pdf'" }] } } as unknown as PluginManifest;
+    const clash = { id: "org.example.clash", name: "Clash", contributes: { keybindings: [{ action: "org.example.clash.go", mac: "cmd+k" }, { action: "org.example.clash.view", mac: "cmd+alt+shift+e", when: "view == 'pdf'" }] } } as unknown as PluginManifest;
     const conflicts = keymapConflicts(allDefaults([...pluginManifests, clash]), {}, "mac");
     expect(conflicts).toEqual([{ keys: "Meta+k", first: "palette", second: "org.example.clash.go" }]);
     // Remapped away: no conflict.

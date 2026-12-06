@@ -67,6 +67,8 @@ export interface UiHosts {
   /** The files that handles name (`{workspaceId, itemId, file?}`), resolved by the workspace's
    *  host after the kernel approved the call; throws for an item without a file. */
   resolveFiles?(handles: FileHandle[]): Promise<string[]>;
+  /** The menu bar as data (main/menubar's menubarTree), for ui.menubar.get. */
+  menubar?(): unknown[];
 }
 
 /** Native services take handles (sandboxed plugins) or paths (trusted callers): after the
@@ -108,6 +110,8 @@ export class UiActions {
     const p = await withResolvedFiles(name, validateUiAction(name as UiActionName, params) as Record<string, unknown>, this.hosts.resolveFiles) as ReturnType<typeof validateUiAction>;
     const windows = this.hosts.windows();
     if (name === "ui.context" && p.windowId === undefined) return { windows: windows.map(window => window.snapshot()) };
+    // S9: the app's one menu bar, for the focused window.
+    if (name === "ui.menubar.get") return { menus: this.hosts.menubar?.() ?? [] };
     const window = windows.find(window => window.snapshot().windowId === p.windowId);
     if (!window) return unavailable(name, "The specified window is unavailable");
     const state = window.snapshot();

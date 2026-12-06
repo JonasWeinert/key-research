@@ -16,20 +16,22 @@ export function menuCommands(input: unknown): MenuCommand[] {
   });
 }
 interface MenuEntry { id?: string; label?: string; accelerator?: string; click?: (...args: any[]) => void; submenu?: any; registerAccelerator?: boolean }
-export function projectCommandMenus<T extends MenuEntry>(template: T[], commands: readonly MenuCommand[], keymap: Keymap, platform: KeyPlatform, run: (id: string) => void): T[] {
+/** `titled`: entries that keep their own label (the menu bar's contributed entries, titled by
+ *  their manifest), where others take the command's title. */
+export function projectCommandMenus<T extends MenuEntry>(template: T[], commands: readonly MenuCommand[], keymap: Keymap, platform: KeyPlatform, run: (id: string) => void, titled?: WeakSet<object>): T[] {
   const specs = new Map(commands.map(spec => [spec.id, spec]));
   const keysFor = (spec: MenuCommand) => Object.hasOwn(keymap, spec.id) ? keymap[spec.id] : spec.keys?.[platform] ?? [];
   const ambiguous = (keys: string, command: MenuCommand) => commands.some(other => other.id !== command.id &&
     Object.entries(command.when ?? {}).every(([k, v]) => !(k in (other.when ?? {})) || other.when![k] === v) && keysFor(other).some(k => resolvedBinding(k, platform) === resolvedBinding(keys, platform)));
   return template.map(entry => {
     const copy = { ...entry };
-    if (Array.isArray(entry.submenu)) copy.submenu = projectCommandMenus(entry.submenu, commands, keymap, platform, run);
+    if (Array.isArray(entry.submenu)) copy.submenu = projectCommandMenus(entry.submenu, commands, keymap, platform, run, titled);
     const id = entry.id?.startsWith("command:") ? entry.id.slice(8) : undefined;
     const spec = id && specs.get(id);
     if (!spec) return copy;
     const binding = keysFor(spec)[0];
     // A help topic's palette row reads "Help: …"; in the Help menu the menu says so.
-    copy.label = spec.category === "Help" ? spec.title.replace(/^Help: /, "") : spec.title;
+    if (!titled?.has(entry)) copy.label = spec.category === "Help" ? spec.title.replace(/^Help: /, "") : spec.title;
     copy.accelerator = binding && !ambiguous(binding, spec) ? electronAccelerator(binding, platform) : undefined;
     // Context and enabled checks happen at execution time, in the source registry.
     copy.click = () => run(spec.id);

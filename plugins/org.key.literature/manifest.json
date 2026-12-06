@@ -1250,6 +1250,15 @@
           }
         ]
       }
+    ],
+    "menus": [
+      {
+        "menu": "menubar/library",
+        "action": "databases",
+        "title": "Databases",
+        "group": "organise",
+        "order": 2
+      }
     ]
   }
 }

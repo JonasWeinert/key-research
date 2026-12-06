@@ -254,6 +254,15 @@
         "mac": "cmd+alt+c",
         "other": "ctrl+alt+c"
       }
+    ],
+    "menus": [
+      {
+        "menu": "menubar/file",
+        "action": "new-canvas",
+        "title": "New Canvas",
+        "group": "new",
+        "order": 2
+      }
     ]
   },
   "owns": {
