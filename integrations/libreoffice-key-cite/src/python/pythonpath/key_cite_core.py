@@ -152,3 +152,57 @@ def cite(key, picks, note_index=0):
         params["noteIndex"] = note_index
     field = key.run("office.citation.zoteroField", params)
     return {"text": text, "code": field["code"], "mark": field["mark"]}
+
+
+def waiting(key, placed=()):
+    """Review outputs Key sent to LibreOffice (review.output.outbox) not placed yet, newest first:
+    [{id, label, marker, section, html, text}]. `placed` holds the ids already placed."""
+    found = key.run("review.output.outbox", {"workspaceId": key.workspace_id, "target": "libreOffice"}) or {}
+    done = set(placed or ())
+    items = []
+    for item in found.get("items") or []:
+        payload = item.get("payload") or {}
+        entry = {
+            "id": "%s/%s@%s" % (item.get("reviewId"), item.get("outputId"), item.get("at")),
+            "label": " · ".join(p for p in [item.get("review"), item.get("label") or item.get("outputId")] if p),
+            "marker": payload.get("marker") or "",
+            "section": section_name(payload.get("marker") or ""),
+            "html": payload.get("html") or "",
+            "text": payload.get("text") or "",
+        }
+        if entry["id"] not in done and (entry["html"] or entry["text"]):
+            items.append(entry)
+    return items
+
+
+def section_name(marker):
+    """The Writer section an output sits in, named for its marker (key-review:r/o → KeyReview r o),
+    so sending it again replaces it."""
+    rest = marker.split(":", 1)[-1]
+    return "KeyReview " + "".join(c if c.isalnum() or c in "-_" else " " for c in rest).strip()
+
+
+def html_document(item):
+    """The output as a whole HTML file, for Writer's HTML import."""
+    body = item["html"] or "<p>%s</p>" % item["text"].replace("&", "&amp;").replace("<", "&lt;")
+    return '<!doctype html><html><head><meta charset="utf-8"></head><body>%s</body></html>' % body
+
+
+def placed_file(env=None, home=None):
+    return os.path.join(key_user_data(env, home), "addins", "libreoffice-key-cite-placed.json")
+
+
+def load_placed(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            value = json.load(f)
+        return [str(v) for v in value] if isinstance(value, list) else []
+    except (OSError, ValueError):
+        return []
+
+
+def save_placed(path, ids):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path + ".tmp", "w", encoding="utf-8") as f:
+        json.dump(list(ids)[-200:], f)
+    os.replace(path + ".tmp", path)

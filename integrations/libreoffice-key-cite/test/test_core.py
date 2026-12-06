@@ -88,6 +88,22 @@ class CoreTest(unittest.TestCase):
             core.http_json("http://127.0.0.1:1/v1/actions/x", {}, "key_t", opener=lambda request, timeout: Response())
         self.assertEqual((denied.exception.code, str(denied.exception)), ("scope_denied", "Not for add-ins"))
 
+    def test_outputs_key_sent_wait_until_placed(self):
+        def item(output, at, html):
+            return {"reviewId": "r1", "review": "Sleep review", "outputId": output, "label": "PRISMA flow diagram" if output == "prisma" else "", "at": at, "payload": {"marker": "key-review:r1/" + output, "html": html}}
+
+        stub = Stub({"/v1/actions/review.output.outbox": lambda b: {"ok": True, "result": {"items": [item("prisma", 2, "<figure/>"), item("forest", 1, "<img/>"), item("empty", 0, "")]}}})
+        key = core.Client("http://127.0.0.1:47616", "key_t", "w1", post=stub)
+        found = core.waiting(key, ["r1/forest@1"])
+        self.assertEqual(stub.calls[0]["body"], {"workspaceId": "w1", "target": "libreOffice"})
+        self.assertEqual(found, [{"id": "r1/prisma@2", "label": "Sleep review · PRISMA flow diagram", "marker": "key-review:r1/prisma", "section": "KeyReview r1 prisma", "html": "<figure/>", "text": ""}])
+        self.assertIn("<body><figure/></body>", core.html_document(found[0]))
+        with tempfile.TemporaryDirectory() as home:
+            path = core.placed_file({"KEY_USER_DATA": home})
+            self.assertEqual(core.load_placed(path), [])
+            core.save_placed(path, ["a", "b"])
+            self.assertEqual(core.load_placed(path), ["a", "b"])
+
 
 if __name__ == "__main__":
     unittest.main()

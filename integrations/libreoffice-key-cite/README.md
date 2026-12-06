@@ -6,6 +6,11 @@ text, so Zotero's LibreOffice plugin and Key (round-trip mode,
 `plugins/org.key.office/crates/key-office/docx/src/roundtrip.rs`, which also saves the marks back
 as reference marks) both read and update it. Key builds the name (`office.citation.zoteroField`).
 
+Key › Insert from Key… takes review outputs (tables, figures, text) sent from Key: in Key, insert
+an output into "LibreOffice (Key Cite)"; it waits in Key's outbox (`review.output.outbox`), and
+the macro imports its HTML with Writer's own HTML filter into a section named for the output
+(`KeyReview <review> <output>`), so sending it again replaces the section's content.
+
 ## Install
 
 In Key: **Documents › Install Key Cite in LibreOffice…**. Key runs LibreOffice's own
@@ -39,4 +44,4 @@ python3 -I -m unittest discover -s integrations/libreoffice-key-cite/test
 Nothing here has run inside LibreOffice: Key's rules for agents forbid launching it or installing
 into it. The reference-mark form is pinned by Key's Rust tests (`docx/tests/addin_fields.rs`), the
 logic by `test/`. The menu's script addresses (`vnd.sun.star.script:key-cite.oxt|python|…`) and
-the dialog are the first things to check by hand.
+the dialogs are the first things to check by hand, then the HTML import into a section.

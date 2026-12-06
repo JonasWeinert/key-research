@@ -2,7 +2,7 @@
 //! inserted output and replace it. Targets: Key's DOCX editor (HTML paste or an image in a
 //! bookmark named for the output), notes (HTML), and through the browser add-on Overleaf
 //! (LaTeX/TikZ), Google Docs and generic editors (HTML), linked files (`.tex`, `.md`) and Word
-//! on the desktop through its add-in. The engine builds payloads and
+//! on the desktop and LibreOffice Writer through Key Cite. The engine builds payloads and
 //! replaces marked blocks in text; the editors place them.
 use super::Figure;
 use serde::{Deserialize, Serialize};
@@ -22,17 +22,24 @@ pub enum Target {
     Generic,
     /// A linked text file (.tex, .md): the marked block is found and replaced in the file.
     File,
-    /// Word on the desktop, through Key's Word add-in (HTML in a content control).
+    /// Word on the desktop, through Key Cite for Word (HTML in a content control).
     WordDesktop,
+    /// LibreOffice Writer, through Key Cite for LibreOffice (HTML in a section).
+    LibreOffice,
 }
 
 impl Target {
     pub fn parse(text: &str) -> Result<Self, String> {
-        serde_json::from_value(json!(text)).map_err(|_| format!("Unknown target {text}: docx, note, latex, googleDocs, generic, file or wordDesktop"))
+        serde_json::from_value(json!(text)).map_err(|_| format!("Unknown target {text}: docx, note, latex, googleDocs, generic, file, wordDesktop or libreOffice"))
     }
     /// Whether the target takes SVG images (Google Docs does not).
     pub fn takes_svg(self) -> bool {
         !matches!(self, Target::GoogleDocs)
+    }
+    /// Whether an add-in in another app takes the output: insert queues it in the review's
+    /// outbox (`review.output.outbox`), which the add-in reads when asked to insert from Key.
+    pub fn is_addin(self) -> bool {
+        matches!(self, Target::WordDesktop | Target::LibreOffice)
     }
 }
 
@@ -161,5 +168,7 @@ mod tests {
         assert!(!Target::GoogleDocs.takes_svg());
         assert_eq!(Target::parse("file").unwrap(), Target::File);
         assert_eq!(Target::parse("wordDesktop").unwrap(), Target::WordDesktop);
+        assert_eq!(Target::parse("libreOffice").unwrap(), Target::LibreOffice);
+        assert!(Target::LibreOffice.is_addin() && !Target::Docx.is_addin());
     }
 }

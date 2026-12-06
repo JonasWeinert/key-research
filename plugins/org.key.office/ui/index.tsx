@@ -9,7 +9,7 @@ import { contributeMenu, type PaletteContext } from "../../../apps/key-office/ap
 import { bridge } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 import { documentEditors, onDocumentEditors } from "./editors";
 import { provideInsertTargets } from "../../../apps/key-office/apps/key/src/renderer/contributions/insert-targets";
-import { docxInsertTargets } from "./insert-targets";
+import { addinInsertTargets, docxInsertTargets } from "./insert-targets";
 import { CitationsPanel } from "./references";
 import { DocumentWorkCard } from "./work-card";
 // Documents opened at a heading or passage: announced before their (lazy) editor loads.
@@ -49,13 +49,22 @@ export interface OfficeEditors {
 provideSeam<OfficeEditors>("org.key.office", "org.key.office.editors", { documentEditors, onDocumentEditors });
 // The open Word documents as places for outputs (`documents.insertTargets`).
 provideInsertTargets("org.key.office", "docx", docxInsertTargets, 0);
+// Word and LibreOffice through Key Cite, once it is installed there; checked again when Key
+// comes to the front (it may have been installed or removed meanwhile).
+const keyCitePlaces = addinInsertTargets((app) => bridge().officeAction("addins.status", { app }) as Promise<{ state: string }>);
+provideInsertTargets("org.key.office", "key-cite", keyCitePlaces, 30);
+if (typeof window !== "undefined") {
+  void keyCitePlaces.refresh();
+  window.addEventListener("focus", () => void keyCitePlaces.refresh());
+}
 
 // Key Cite, the add-in Key installs into Word and LibreOffice (main/addins.ts): the palette's
-// entries open Key's sheets, which explain it and install it (office.addin.setup).
+// entries open Key's sheets, which explain it and install it (office.addin.setup), then list
+// the app as a place to insert into.
 for (const [app, name, order] of [["word", "Word", 0], ["libreoffice", "LibreOffice", 1]] as const) {
   contributeMenu<PaletteContext>("org.key.office", { menu: "palette", action: `install-key-cite-${app}`, title: `Install Key Cite in ${name}…`, icon: "puzzle", order }, {
     keywords: "add-in addin plugin citations zotero word libreoffice writer cite",
-    run: () => bridge().officeAction("addins.setup", { app }),
+    run: () => bridge().officeAction("addins.setup", { app }).finally(() => keyCitePlaces.refresh()),
   });
 }
 

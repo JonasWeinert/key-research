@@ -1,11 +1,13 @@
 // Key Cite's task pane in Word: connect to Key (pairing), search the library, insert the picked
-// works as a Zotero field (key-cite-core.js builds it with Key). Served by Key's local API, so
-// the pane's own origin is Key's.
+// works as a Zotero field (key-cite-core.js builds it with Key), and place review outputs sent
+// from Key (review.output.outbox) in a content control tagged with the output's marker, so
+// sending it again replaces it. Served by Key's local API, so the pane's own origin is Key's.
 /* global Office, Word, KeyCite */
 "use strict";
 
 const origin = window.location.origin;
 const STORE = "key-cite";
+const PLACED = "key-cite-placed";
 const $ = (id) => document.getElementById(id);
 let key = null;
 let picked = null;
@@ -31,6 +33,69 @@ function show(paired) {
 function connect(stored) {
   key = KeyCite.client(window.fetch.bind(window), origin, stored.token, stored.workspaceId);
   show(true);
+  check();
+}
+
+function placedIds() {
+  try {
+    return JSON.parse(window.localStorage.getItem(PLACED) || "[]");
+  } catch {
+    return [];
+  }
+}
+
+/** What Key sent to Word and is not placed yet, each with Insert. */
+async function check() {
+  if (!key) return;
+  try {
+    const items = await KeyCite.waiting(key, "wordDesktop", placedIds());
+    $("waiting").replaceChildren(
+      ...items.map((item) => {
+        const li = document.createElement("li");
+        const label = document.createElement("span");
+        label.textContent = item.label;
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = "Insert";
+        button.addEventListener("click", () => place(item, button));
+        li.append(label, button);
+        return li;
+      }),
+    );
+    if (!items.length) $("waiting").replaceChildren(Object.assign(document.createElement("li"), { className: "note", textContent: "Nothing waiting." }));
+  } catch (e) {
+    failed(e);
+  }
+}
+
+/** An output in a content control tagged with its marker: replaced where it already is, else at the selection. */
+async function place(item, button) {
+  button.disabled = true;
+  try {
+    let replaced = false;
+    await Word.run(async (context) => {
+      const existing = context.document.contentControls.getByTag(item.marker);
+      existing.load("items");
+      await context.sync();
+      if (existing.items.length) {
+        for (const control of existing.items) control.insertHtml(item.html || item.text, "Replace");
+        replaced = true;
+      } else {
+        const control = context.document.getSelection().insertContentControl();
+        control.tag = item.marker;
+        control.title = item.label;
+        control.insertHtml(item.html || item.text, "Replace");
+      }
+      await context.sync();
+    });
+    window.localStorage.setItem(PLACED, JSON.stringify([...placedIds(), item.id].slice(-200)));
+    say(replaced ? `Updated ${item.label}` : `Inserted ${item.label}`);
+    await check();
+  } catch (e) {
+    failed(e);
+  } finally {
+    button.disabled = false;
+  }
 }
 
 async function pair() {
@@ -124,6 +189,7 @@ Office.onReady(() => {
   $("search-form").addEventListener("submit", search);
   $("insert").addEventListener("click", insert);
   $("disconnect").addEventListener("click", disconnect);
+  $("check").addEventListener("click", check);
   const stored = saved();
   if (stored && stored.token) connect(stored);
   else show(false);

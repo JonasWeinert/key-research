@@ -16,3 +16,6 @@ li { padding: 6px 8px; cursor: default; }
 li[aria-selected="true"] { background: Highlight; color: HighlightText; }
 .note, #message { color: GrayText; margin: 0; }
 #pair-code { font-size: 20px; letter-spacing: 2px; color: CanvasText; }
+h2 { font-size: 13px; margin: 8px 0 0; }
+#waiting li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#waiting button { padding: 3px 8px; }

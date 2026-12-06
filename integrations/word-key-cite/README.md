@@ -5,6 +5,11 @@ field (` ADDIN ZOTERO_ITEM CSL_CITATION {…} `), so Zotero's Word plugin and Ke
 `plugins/org.key.office/crates/key-office/docx/src/roundtrip.rs`) both read and update it. Key
 builds the field code (`office.citation.zoteroField`); the pane only puts it in the document.
 
+It also takes review outputs (tables, figures, text) sent from Key: in Key, insert an output into
+"Word (Key Cite)"; it waits in Key's outbox (`review.output.outbox`) and the pane lists it under
+From Key. Insert puts it in a content control tagged with the output's marker, so sending it again
+replaces it where it is.
+
 ## Install
 
 In Key: **Documents › Install Key Cite in Word…**. Key writes `manifest.xml` into Word's sideload
@@ -38,4 +43,5 @@ node --test integrations/word-key-cite/test
 Nothing here has run inside Word: Key's rules for agents forbid launching Word or installing into
 it. The field form is pinned by Key's Rust tests (`docx/tests/addin_fields.rs`), the pane's logic
 by `test/`. Office documents its add-in pages as HTTPS; whether Word on the Mac loads a sideloaded
-pane from `http://127.0.0.1` is the first thing to check by hand.
+pane from `http://127.0.0.1` is the first thing to check by hand, then `insertHtml` with the
+outputs' SVG figures (Word may want PNG there).

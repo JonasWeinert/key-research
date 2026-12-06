@@ -114,5 +114,25 @@
     );
   }
 
-  return { pairCode, pair, client, search, describe, cite, fieldOoxml, KeyCiteError };
+  /**
+   * Review outputs inserted in Key for this app (`target`: wordDesktop) that the person has not
+   * placed yet, newest first: `{id, label, marker, html, at}`. `placed` holds the ids already
+   * placed (the pane keeps them); Key answers the last day's.
+   */
+  async function waiting(key, target, placed) {
+    const found = await key.run("review.output.outbox", { workspaceId: key.workspaceId, target });
+    const done = new Set(placed || []);
+    return (found.items || [])
+      .map((item) => ({
+        id: `${item.reviewId}/${item.outputId}@${item.at}`,
+        label: [item.review, item.label || item.outputId].filter(Boolean).join(" · "),
+        marker: item.payload.marker,
+        html: item.payload.html || "",
+        text: item.payload.text || "",
+        at: item.at,
+      }))
+      .filter((item) => !done.has(item.id) && (item.html || item.text));
+  }
+
+  return { pairCode, pair, client, search, describe, cite, fieldOoxml, waiting, KeyCiteError };
 });

@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const { pairCode, pair, client, search, cite, fieldOoxml, describe, KeyCiteError } = require("../src/key-cite-core.js");
+const { pairCode, pair, client, search, cite, fieldOoxml, describe, waiting, KeyCiteError } = require("../src/key-cite-core.js");
 
 function stub(routes) {
   const calls = [];
@@ -56,4 +56,13 @@ test("a citation is formatted by Key and comes back as Zotero's field", async ()
 test("Key's refusals come back as errors with their code and status", async () => {
   const { fetch } = stub({ "/v1/actions/library.source.search": () => [401, { ok: false, error: { code: "unauthorized", message: "Invalid or revoked API token" } }] });
   await assert.rejects(search(client(fetch, "http://x", "key_t", "w1"), "x"), (e) => e.status === 401 && e.code === "unauthorized");
+});
+
+test("review outputs Key sent to Word wait until placed", async () => {
+  const item = (outputId, at, html) => ({ reviewId: "r1", review: "Sleep review", outputId, kind: outputId, label: outputId === "prisma" ? "PRISMA flow diagram" : "", at, payload: { marker: `key-review:r1/${outputId}`, html } });
+  const { fetch, calls } = stub({ "/v1/actions/review.output.outbox": () => [200, { ok: true, result: { items: [item("prisma", 2, "<figure/>"), item("forest", 1, "<img/>"), item("empty", 0, "")], now: 3 } }] });
+  const key = client(fetch, "http://127.0.0.1:1", "key_t", "w1");
+  const found = await waiting(key, "wordDesktop", ["r1/forest@1"]);
+  assert.deepEqual(calls[0].body, { workspaceId: "w1", target: "wordDesktop" });
+  assert.deepEqual(found, [{ id: "r1/prisma@2", label: "Sleep review · PRISMA flow diagram", marker: "key-review:r1/prisma", html: "<figure/>", text: "", at: 2 }]);
 });
