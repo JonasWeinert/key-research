@@ -2252,7 +2252,7 @@
     {
       "name": "library.projectFolders.scan",
       "title": "Scan a project folder",
-      "description": "Scan an explicit project folder (at most maxEntries, default 10000) and import its PDFs in the background.",
+      "description": "Scan an explicit project folder (at most maxEntries, default 10000) and import its PDFs in the background. With mirrorFolders, its folders become nested collections holding their PDFs.",
       "kinds": [
         "library"
       ],
@@ -2267,6 +2267,12 @@
             "minimum": 0,
             "type": [
               "integer",
+              "null"
+            ]
+          },
+          "mirrorFolders": {
+            "type": [
+              "boolean",
               "null"
             ]
           },
@@ -2829,7 +2835,7 @@
     {
       "name": "library.import.files",
       "title": "Add files",
-      "description": "Add explicit files (PDFs, documents, media) to the library, into an optional collection, and index them.",
+      "description": "Add explicit files (PDFs, documents, media) to the library, into an optional collection, and index them. With mirrorFolders, a folder among the paths becomes nested collections, one per folder.",
       "kinds": [
         "library"
       ],
@@ -2840,6 +2846,12 @@
           "collectionId": {
             "type": [
               "string",
+              "null"
+            ]
+          },
+          "mirrorFolders": {
+            "type": [
+              "boolean",
               "null"
             ]
           },

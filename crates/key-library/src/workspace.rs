@@ -54,6 +54,9 @@ pub struct ScanReport {
     pub visited: usize,
     pub indexed: usize,
     pub pdf_hashes: Vec<String>,
+    /// Each PDF's folder, from the linked folder's own name down (one entry per `pdf_hashes`).
+    #[serde(default)]
+    pub pdf_folders: Vec<Vec<String>>,
     pub truncated: bool,
     pub errors: Vec<String>,
 }
@@ -426,7 +429,12 @@ impl Library {
                 Ok(hash) => {
                     report.indexed += 1;
                     if let Some(hash) = hash {
-                        report.pdf_hashes.push(hash)
+                        report.pdf_hashes.push(hash);
+                        let mut folders = vec![root.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "Folder".into())];
+                        if let Some(relative) = path.parent().and_then(|p| p.strip_prefix(&root).ok()) {
+                            folders.extend(relative.components().map(|c| c.as_os_str().to_string_lossy().into_owned()));
+                        }
+                        report.pdf_folders.push(folders);
                     }
                 }
                 Err(e) => report.errors.push(format!("{}: {e}", path.display())),
