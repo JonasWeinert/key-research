@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import KeyboardSettings, { bindingFromPress, shortcutRows } from "./KeyboardSettings";
+import KeyboardSettings, { bindingFromPress, shortcutGroups, shortcutRows } from "./KeyboardSettings";
 import { CommandRegistry } from "./registry";
 const prefs = { keymap: {}, vim: false };
 it("renders searchable commands, reset controls, JSON and context conflicts", () => {
@@ -17,4 +17,19 @@ it("records physical Option shortcuts and ignores modifier-only/IME input", () =
   const event = { key: "≤", code: "Comma", metaKey: true, altKey: true, ctrlKey: false, shiftKey: false };
   expect(bindingFromPress(event)).toBe("Meta+Alt+,");
   for (const key of ["Meta", "Dead", "Process"]) expect(bindingFromPress({ ...event, key })).toBeUndefined();
+});
+it("lists assigned shortcuts first, then the rest, and keeps a row in place while you edit it", () => {
+  const registry = new CommandRegistry();
+  registry.register({ id: "b", title: "Bravo", category: "View", keys: { mac: ["Mod+b"] }, run() {} });
+  registry.register({ id: "a", title: "Alpha", category: "View", run() {} });
+  registry.register({ id: "c", title: "Charlie", category: "Edit", keys: { mac: ["Mod+j"] }, run() {} });
+  const ids = (g: ReturnType<typeof shortcutGroups>) => [g.assigned.map(c => c.id), g.unassigned.map(c => c.id)];
+  expect(ids(shortcutGroups(registry.list(), "", prefs, "mac"))).toEqual([["c", "b"], ["a"]]);
+  // Alpha just got a key: it stays under "Not assigned" until the search changes.
+  const placed = new Map([["a", false], ["b", true], ["c", true]]);
+  const edited = { keymap: { a: ["Mod+y"] }, vim: false };
+  expect(ids(shortcutGroups(registry.list(), "", edited, "mac", placed))).toEqual([["c", "b"], ["a"]]);
+  expect(ids(shortcutGroups(registry.list(), "", edited, "mac"))).toEqual([["c", "a", "b"], []]);
+  const html = renderToStaticMarkup(<KeyboardSettings registry={registry} keyboard={prefs} platform="mac" onChange={() => {}} />);
+  expect(html.indexOf(">Assigned<")).toBeLessThan(html.indexOf(">Not assigned<"));
 });

@@ -6,6 +6,7 @@
 .kx-keyboard-tools input { flex: 1; min-width: 0; }
 .kx-keyboard-settings input[type="search"], .kx-keyboard-settings textarea { color: var(--kx-text); background: var(--kx-bg-raised); border: 1px solid var(--kx-line); border-radius: var(--kx-radius-sm); padding: 8px; }
 .kx-keyboard-list { border-top: 1px solid var(--kx-line); }
+.kx-keyboard-group h3 { margin: 20px 0 8px; font-size: var(--kx-font-size-caption); font-weight: 600; color: var(--kx-text-2); text-transform: uppercase; letter-spacing: .04em; }
 .kx-keyboard-row { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(120px, auto) 48px 48px; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--kx-line); }
 .kx-keyboard-row strong { display: block; font-weight: 500; }
 .kx-keyboard-row small { display: block; margin-top: 2px; }
