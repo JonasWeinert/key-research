@@ -90,10 +90,10 @@ fn a_viewer_sees_only_their_entries_and_cannot_filter_others() {
     assert!(groups.contains(&(json!("conflict"), 1)) && groups.contains(&(json!("agree"), 1)) && groups.contains(&(json!("pending"), 1)), "{groups:?}");
 }
 
-#[test]
-fn twelve_thousand_rows_import_in_one_apply_and_page() {
-    let (_root, store) = open();
-    store.create_database("db", &schema()).unwrap();
+/// Imports 12,000 rows into a new database `id` in one apply and pages a viewer's filtered,
+/// sorted view; returns how long the import and the paging took.
+fn import_and_page_twelve_thousand(store: &Store, id: &str) -> (std::time::Duration, std::time::Duration) {
+    store.create_database(id, &schema()).unwrap();
     let n = 12_000;
     let mut rank: Option<String> = None;
     let ranks: Vec<String> = (0..n).map(|_| { let next = rank_between(rank.as_deref(), None).unwrap(); rank = Some(next.clone()); next }).collect();
@@ -101,10 +101,10 @@ fn twelve_thousand_rows_import_in_one_apply_and_page() {
         "cells":{"title":format!("Record {i}"),"year":1990 + (i % 30),"stage":if i % 7 == 0 {"included"} else {"screening"},
                  "tiab": if i % 3 == 0 { json!({"ann":"in"}) } else { Json::Null }}})).collect();
     let started = std::time::Instant::now();
-    store.apply_database_ops("db", 1, &ops(Json::Array(rows))).unwrap();
+    store.apply_database_ops(id, 1, &ops(Json::Array(rows))).unwrap();
     let imported = started.elapsed();
     let started = std::time::Instant::now();
-    let mut snapshot = store.database_snapshot("db").unwrap();
+    let mut snapshot = store.database_snapshot(id).unwrap();
     let spec = ViewSpec {
         viewer: Some("ann".into()),
         filter: Some(ViewFilter::All { filters: vec![
@@ -121,6 +121,28 @@ fn twelve_thousand_rows_import_in_one_apply_and_page() {
     assert_eq!(first.total, expected);
     assert_eq!((first.rows.len(), last.rows.len()), (100, 50));
     assert_eq!(first.rows[0].cells["year"], json!(2019));
+    (imported, paged)
+}
+
+#[test]
+fn twelve_thousand_rows_import_in_one_apply_and_page() {
+    let (_root, store) = open();
+    import_and_page_twelve_thousand(&store, "db");
+}
+
+#[test]
+#[ignore = "perf: timed, run alone by the merge gate's perf step"]
+fn twelve_thousand_rows_import_and_page_quickly() {
+    // A warm run, then the best of three, each in a fresh library: parallel tests slow single
+    // runs, not the fastest one.
+    let run = || {
+        let (_root, store) = open();
+        import_and_page_twelve_thousand(&store, "db")
+    };
+    run();
+    let runs: Vec<_> = (0..3).map(|_| run()).collect();
+    let imported = runs.iter().map(|r| r.0).min().unwrap();
+    let paged = runs.iter().map(|r| r.1).min().unwrap();
     // Debug build, shared machine: generous bounds that still catch a quadratic path.
     assert!(imported.as_secs() < 30, "import took {imported:?}");
     assert!(paged.as_secs() < 10, "paging took {paged:?}");

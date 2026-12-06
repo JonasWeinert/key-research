@@ -345,11 +345,8 @@ mod tests {
         assert_eq!(got, [("a", synced.as_str(), "zotero", true), ("b", own.as_str(), "id", true)]);
     }
 
-    /// 20k sources: "Add to library"'s check and a duplicate lookup are index probes, and a
-    /// change updates the duplicate index instead of rebuilding it.
-    #[test]
-    fn lookups_stay_fast_at_20k_sources() {
-        use std::time::{Duration, Instant};
+    /// A library of 20k sources with DOIs, links, titles and first authors.
+    fn twenty_thousand_sources() -> (tempfile::TempDir, Store) {
         let dir = tempfile::tempdir().unwrap();
         let store = Store::open(dir.path()).unwrap();
         {
@@ -368,39 +365,92 @@ mod tests {
             }
             tx.commit().unwrap();
         }
-        let ask = |value: Json| {
-            let start = Instant::now();
-            let hits = store.match_identifiers(&[query(value)]).unwrap();
-            (hits.into_iter().map(|h| (h.source_id, h.kind)).next(), start.elapsed())
-        };
-        // Warm the readers' statement caches.
-        for _ in 0..3 {
-            ask(json!({"key": "w", "doi": "10.5555/bench.1", "title": "urban rural rural study 1 of household income and child health"}));
-        }
-        let budget = if cfg!(debug_assertions) { Duration::from_millis(25) } else { Duration::from_millis(5) };
-        let (found, took) = ask(json!({"key": "a", "doi": "https://doi.org/10.5555/BENCH.12345"}));
-        assert_eq!(found, Some(("s12345".to_string(), "doi")));
-        assert!(took < budget, "DOI lookup took {took:?}");
-        let (found, took) = ask(json!({"key": "b", "url": "http://www.example.org/articles/777/"}));
-        assert_eq!(found, Some(("s00777".to_string(), "url")));
-        assert!(took < budget, "link lookup took {took:?}");
-        let (found, took) = ask(json!({"key": "c", "title": "Maternal trade mental study 4242 of household income and child health", "year": 2002, "firstAuthor": "Author242"}));
-        assert_eq!(found, Some(("s04242".to_string(), "title")));
-        assert!(took < budget * 2, "title lookup took {took:?}");
+        (dir, store)
+    }
 
-        // The duplicate index is built once, then follows each change.
-        let start = Instant::now();
+    /// The lookups of the timed test below, each with how long it took.
+    fn timed_lookup(store: &Store, value: Json) -> (Option<(String, &'static str)>, std::time::Duration) {
+        let start = std::time::Instant::now();
+        let hits = store.match_identifiers(&[query(value)]).unwrap();
+        (hits.into_iter().map(|h| (h.source_id, h.kind)).next(), start.elapsed())
+    }
+
+    fn doi_lookup() -> Json {
+        json!({"key": "a", "doi": "https://doi.org/10.5555/BENCH.12345"})
+    }
+    fn link_lookup() -> Json {
+        json!({"key": "b", "url": "http://www.example.org/articles/777/"})
+    }
+    fn title_lookup() -> Json {
+        json!({"key": "c", "title": "Maternal trade mental study 4242 of household income and child health", "year": 2002, "firstAuthor": "Author242"})
+    }
+
+    /// 20k sources: "Add to library"'s check and a duplicate lookup find the right source, and
+    /// the duplicate index follows each change.
+    #[test]
+    fn lookups_find_the_source_at_20k_sources() {
+        let (_dir, store) = twenty_thousand_sources();
+        assert_eq!(timed_lookup(&store, doi_lookup()).0, Some(("s12345".to_string(), "doi")));
+        assert_eq!(timed_lookup(&store, link_lookup()).0, Some(("s00777".to_string(), "url")));
+        assert_eq!(timed_lookup(&store, title_lookup()).0, Some(("s04242".to_string(), "title")));
         store.duplicate_groups(false).unwrap();
-        let built = start.elapsed();
         let added = add(&store, json!({"kind": "reference", "title": "A new study of household income and child health", "year": 2019, "creators": [{"family": "Author99", "role": "author"}]}));
-        let start = Instant::now();
-        let index = store.duplicate_index().unwrap();
-        let refreshed = start.elapsed();
-        assert!(index.contains(&added));
-        assert!(refreshed < budget && refreshed * 5 < built, "refresh took {refreshed:?} (build {built:?})");
+        assert!(store.duplicate_index().unwrap().contains(&added));
         // A trashed source is no longer found.
         store.trash(&["s12345".to_string()], true).unwrap();
-        assert_eq!(ask(json!({"key": "e", "doi": "10.5555/bench.12345"})).0, None);
+        assert_eq!(timed_lookup(&store, json!({"key": "e", "doi": "10.5555/bench.12345"})).0, None);
         assert!(!store.duplicate_index().unwrap().contains("s12345"));
+    }
+
+    /// 20k sources: the lookups are index probes, and a change updates the duplicate index
+    /// instead of rebuilding it.
+    #[test]
+    #[ignore = "perf: timed, run alone by the merge gate's perf step"]
+    fn lookups_stay_fast_at_20k_sources() {
+        use std::time::Duration;
+        let (_dir, store) = twenty_thousand_sources();
+        // Warm the readers' statement caches, then take the best of three of each: parallel
+        // tests slow single runs, not the fastest one, so the bounds still catch a real slowdown.
+        for _ in 0..3 {
+            timed_lookup(&store, json!({"key": "w", "doi": "10.5555/bench.1", "title": "urban rural rural study 1 of household income and child health"}));
+        }
+        let best = |value: fn() -> Json, expected: (&str, &'static str)| {
+            (0..3)
+                .map(|_| {
+                    let (found, took) = timed_lookup(&store, value());
+                    assert_eq!(found, Some((expected.0.to_string(), expected.1)));
+                    took
+                })
+                .min()
+                .unwrap()
+        };
+        let budget = if cfg!(debug_assertions) { Duration::from_millis(25) } else { Duration::from_millis(5) };
+        let took = best(doi_lookup, ("s12345", "doi"));
+        assert!(took < budget, "DOI lookup took {took:?}");
+        let took = best(link_lookup, ("s00777", "url"));
+        assert!(took < budget, "link lookup took {took:?}");
+        let took = best(title_lookup, ("s04242", "title"));
+        assert!(took < budget * 2, "title lookup took {took:?}");
+
+        // The duplicate index is built once, then follows each change: a warm round, then the
+        // best of three builds (from an emptied cache) and of three refreshes after an addition.
+        let mut rounds = Vec::new();
+        for round in 0..4 {
+            *store.duplicates.lock().unwrap() = None;
+            let start = std::time::Instant::now();
+            store.duplicate_groups(false).unwrap();
+            let built = start.elapsed();
+            let added = add(&store, json!({"kind": "reference", "title": format!("A new study {round} of household income and child health"), "year": 2019, "creators": [{"family": "Author99", "role": "author"}]}));
+            let start = std::time::Instant::now();
+            let index = store.duplicate_index().unwrap();
+            let refreshed = start.elapsed();
+            assert!(index.contains(&added));
+            if round > 0 {
+                rounds.push((built, refreshed));
+            }
+        }
+        let built = rounds.iter().map(|r| r.0).min().unwrap();
+        let refreshed = rounds.iter().map(|r| r.1).min().unwrap();
+        assert!(refreshed < budget && refreshed * 5 < built, "refresh took {refreshed:?} (build {built:?})");
     }
 }
