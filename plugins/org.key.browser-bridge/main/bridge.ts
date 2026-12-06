@@ -14,7 +14,7 @@ import { mkdir, readFile, rename, writeFile, rm } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { dirname, join } from "node:path";
 
-import { web, clipInput, previewInput, draftInput, searchInput, citeInput, bibliographyInput, documentInput, fullTextInput, transcriptInput, contributeInput, bibImportInput, doiInput, type ExtensionApi } from "./extension-api";
+import { web, clipInput, previewInput, draftInput, searchInput, pickInput, citeInput, bibliographyInput, documentInput, fullTextInput, transcriptInput, contributeInput, bibImportInput, doiInput, type ExtensionApi } from "./extension-api";
 import { pillSettings as normalizePill, type PillState } from "./pill-settings";
 
 export const BRIDGE_PORT = 47615;
@@ -451,7 +451,7 @@ export class BrowserBridge {
       finally { await rm(directory, { recursive: true, force: true }); }
     }
 
-    if (["clip", "preview", "save", "search", "cite", "bibtex", "document", "full-text", "transcript", "contributions", "contribute", "import-bib", "add-doi"].includes(kind ?? "") && request.method === "POST") {
+    if (["clip", "preview", "save", "search", "pick", "cite", "bibtex", "document", "full-text", "transcript", "contributions", "contribute", "import-bib", "add-doi"].includes(kind ?? "") && request.method === "POST") {
       const send = (status: number, result: unknown) => response.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(result));
       const api = this.options.extension;
       if (!api) return void send(503, { error: "This version of Key does not support browser sources or citations" });
@@ -469,6 +469,7 @@ export class BrowserBridge {
         else if (kind === "contributions") { if (!api.contributions) throw Error("Update Key to use plugins in the browser"); result = await api.contributions(web((input as { url?: unknown })?.url)); }
         else if (kind === "contribute") { if (!api.contribute) throw Error("Update Key to use plugins in the browser"); result = await api.contribute(contributeInput(input)); }
         else if (kind === "search") { const p = searchInput(input); result = await api.search(p.query, p.workspaceId); }
+        else if (kind === "pick") { if (!api.pick) throw Error("Update Key to cite with Key’s finder"); result = await api.pick(pickInput(input)); }
         else if (kind === "import-bib") { if (!api.importBibliography) throw Error("Update Key to add sources from a document's .bib file"); result = await api.importBibliography(bibImportInput(input)); }
         else if (kind === "add-doi") { if (!api.addDoi) throw Error("Update Key to save a page by its DOI"); result = await api.addDoi(doiInput(input)); }
         else if (at.pathname === "/bibtex") { if (!api.bibliography) throw Error("Update Key to edit bibliographies"); const p = bibliographyInput(input); result = await api.bibliography(p.existing, p.incoming, p.workspaceId); }

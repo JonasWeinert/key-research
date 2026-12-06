@@ -29,6 +29,9 @@ export interface ExtensionApi {
   pdf?(path: string, url: string, workspaceId?: string, sourceId?: string): Promise<{ id: string; title: string }>;
   clip(clip: Clip): Promise<{ id: string; title: string }>;
   search(query: string, workspaceId?: string): Promise<unknown>;
+  /** Key's citation finder, opened in Key over the browser (office.citation.pick): the works
+   *  picked there, each with its options and its source's details, or `items: null` when closed. */
+  pick?(input: PickInput): Promise<unknown>;
   bibliography?(existing: string, incoming: string, workspaceId?: string): Promise<{ text: string }>;
   cite(ids: string[], workspaceId?: string, options?: CitationOptions): Promise<unknown>;
   styles?(workspaceId?: string): Promise<unknown>;
@@ -139,6 +142,11 @@ export function clipInput(raw: unknown): Clip {
 export function searchInput(raw: unknown) {
   const v = raw as Record<string, unknown> | null;
   return { query: text(v?.query, 500, "search"), workspaceId: v?.workspaceId === undefined ? undefined : text(v.workspaceId, 200, "workspace") };
+}
+export interface PickInput { workspaceId?: string; query?: string }
+export function pickInput(raw: unknown): PickInput {
+  const v = raw as Record<string, unknown> | null;
+  return { ...(v?.workspaceId === undefined ? {} : { workspaceId: text(v.workspaceId, 200, "workspace") }), ...(v?.query === undefined || v.query === "" ? {} : { query: text(v.query, 500, "search") }) };
 }
 export interface CitationItem { id: string; locator?: string; label?: string; prefix?: string; suffix?: string; suppressAuthor?: boolean }
 export interface CitationOptions { items?: CitationItem[]; style?: string; locale?: string }

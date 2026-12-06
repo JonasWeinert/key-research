@@ -1,5 +1,6 @@
-/* Cite: search the library, build one citation group, preview it in Rust's formatting and
- * insert it at the editor's saved cursor. */
+/* Cite: Key's citation finder (in Key, over the browser: every workspace, online search,
+ * locators) picks the works; the panel shows the citation group, previews it in Rust's
+ * formatting and inserts it at the editor's saved cursor. */
 (function (root) {
   const K = root.KeyBrowser ??= {};
   K.pinnedStyles = ['apa', 'chicago-author-date', 'harvard-cite-them-right', 'modern-language-association', 'ieee', 'vancouver', 'nature'];
@@ -14,12 +15,15 @@
     ...(state.settings ?? {}),
     ...(state.editor?.overleaf ? { plainFormat: 'latex', citeCommand: documentSettings.citeCommand ?? state.editor.command ?? state.settings?.citeCommand ?? 'cite', bibliography: documentSettings.bibliography ?? state.editor.bibliography ?? state.editor.overleaf.files?.[0] ?? '' } : {}),
   });
+  // The finder still open, by tab: the panel draws its view again as the page changes, and the
+  // view drawn last takes the finder's answer.
+  const picks = K.citePicks ??= new Map();
   const LABELS = [['page', 'Page'], ['chapter', 'Chapter'], ['section', 'Section'], ['paragraph', 'Paragraph'], ['figure', 'Figure'], ['table', 'Table'], ['line', 'Line'], ['note', 'Note']];
   K.createCiteView = function ({ doc, state, send, changed, notice = () => {} }) {
     const ui = K.panelKit(doc), { el, button, icon, disclosure } = ui;
     const saved = state.citeDraft ?? {}, chosen = new Map((saved.chosen ?? []).map(v => [v.source.id, { source: v.source, options: { ...(v.options ?? {}) } }]));
     const settings = state.documentSettings ?? {};
-    let items = [], active = 0, searchRevision = 0, formatRevision = 0, selectionRevision = 0, timer, formatTimer, disposed = false, styles = [], locales = [], collections = [], preview, defaults = {};
+    let finding = false, formatRevision = 0, selectionRevision = 0, formatTimer, disposed = false, styles = [], locales = [], preview, defaults = {};
     let style = saved.style ?? settings.style ?? '', locale = saved.locale ?? settings.locale ?? '';
     const workspaceId = state.workspace?.id;
     const form = el('form', 'cite-form'); form.noValidate = true; form.setAttribute('aria-label', 'Cite from your library');
@@ -35,25 +39,24 @@
       target.append(icon('cursor'), el('span', '', editor?.reason ? `${editor.reason}. Key will copy the citation instead.` : 'Click in your document where the citation goes, then insert.'));
     }
 
-    const searchBox = el('div', 'search-field'); searchBox.append(icon('search'));
-    const query = el('input'); query.type = 'search'; query.placeholder = 'Search title, author, DOI, key or tag:…'; query.value = saved.query ?? state.editor?.query ?? '';
-    query.setAttribute('aria-label', 'Search library sources'); query.setAttribute('role', 'combobox'); query.setAttribute('aria-controls', 'cite-results'); query.setAttribute('aria-expanded', 'true'); query.setAttribute('aria-autocomplete', 'list'); query.autocomplete = 'off'; query.spellcheck = false;
-    searchBox.append(query);
-    const results = el('div', 'result-list'); results.id = 'cite-results'; results.setAttribute('role', 'listbox'); results.setAttribute('aria-label', 'Library sources'); results.setAttribute('aria-multiselectable', 'true');
-    const status = el('p', 'list-status'); status.setAttribute('role', 'status');
+    // Search is Key's own finder, in Key over the browser; the works picked there join the group.
+    const find = button('Find in Key…', { kind: 'primary grow', icon: 'search', onClick: () => void pick() }); find.title = 'Search your library in Key';
+    const findRow = el('div', 'find-row'); findRow.append(find);
+    const status = el('p', 'list-status'); status.setAttribute('role', 'status'); status.hidden = true;
     const group = el('section', 'citation-group'); group.setAttribute('aria-label', 'Citation');
     const outcome = el('p', 'outcome'); outcome.setAttribute('role', 'status'); outcome.hidden = true;
     const error = el('p', 'form-error'); error.setAttribute('role', 'alert');
     const copy = button('Copy', { icon: 'save', onClick: () => void copyCitation() }); copy.disabled = true; copy.querySelector('svg').replaceWith(icon('document'));
-    const insert = button('Insert', { kind: 'primary grow', type: 'submit', shortcut: 'Mod+Enter' }); insert.disabled = true;
+    const insert = button('Insert', { kind: 'grow', type: 'submit', shortcut: 'Mod+Enter' }); insert.disabled = true;
     const footer = el('div', 'action-bar'); footer.append(copy, insert);
-    // The selected sources as chips above the search: in citation order, draggable, each with ×.
+    // The selected sources as chips: in citation order, draggable, each with ×.
     const chipRow = el('div', 'chosen-row'); chipRow.setAttribute('role', 'list'); chipRow.setAttribute('aria-label', 'Selected sources, in citation order');
-    // Where the citation goes, the selection and the search stay at the top while results scroll.
-    const head = el('div', 'view-head'); head.append(target, chipRow, searchBox);
-    form.append(head, results, status, group, outcome, error, footer);
+    // Where the citation goes, the selection and Find stay at the top.
+    const head = el('div', 'view-head'); head.append(target, chipRow, findRow);
+    form.append(head, status, group, outcome, error, footer);
 
-    const persist = () => { ++selectionRevision; changed({ query: query.value, chosen: [...chosen.values()], style, locale }); };
+    let found = saved.found;
+    const persist = () => { ++selectionRevision; changed({ chosen: [...chosen.values()], style, locale, found }); };
     const wanted = () => [...chosen.values()].map(v => ({ id: v.source.id, ...Object.fromEntries(Object.entries(v.options).filter(([, x]) => x !== '' && x !== false && x !== undefined)) }));
     const familyOf = item => { const c = (item.creators ?? [])[0]; return c?.family || c?.literal || c?.given || ''; };
     /** "Jumper 2021", "Jumper et al. 2021": the chip's short name. */
@@ -74,7 +77,7 @@
           event.preventDefault(); move(id, order.indexOf(id) + (event.key === 'ArrowRight' ? 1 : -1));
           [...chipRow.querySelectorAll('.chosen-chip')].find(c => c.dataset.id === id)?.querySelector('.chosen-name')?.focus();
         });
-        const remove = button('', { kind: 'chosen-remove', icon: 'close', title: `Remove ${shortName(value.source)}`, onClick: () => { chosen.delete(id); updateSelection(); query.focus(); } });
+        const remove = button('', { kind: 'chosen-remove', icon: 'close', title: `Remove ${shortName(value.source)}`, onClick: () => { chosen.delete(id); updateSelection(); find.focus(); } });
         remove.querySelector('svg').setAttribute('width', '10'); remove.querySelector('svg').setAttribute('height', '10');
         chip.append(open, remove);
         chip.addEventListener('dragstart', event => { dragging = id; chip.classList.add('dragging'); event.dataTransfer?.setData('text/plain', id); if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move'; });
@@ -84,7 +87,7 @@
         chip.addEventListener('drop', event => { event.preventDefault(); chip.classList.remove('drop'); if (dragging && dragging !== id) move(dragging, order.indexOf(id)); });
         chipRow.append(chip);
       }
-      if (chosen.size) chipRow.append(button('Clear', { kind: 'quiet small chosen-clear', onClick: () => { chosen.clear(); updateSelection(); query.focus(); } }));
+      if (chosen.size) chipRow.append(button('Clear', { kind: 'quiet small chosen-clear', onClick: () => { chosen.clear(); updateSelection(); find.focus(); } }));
     }
     /** Moves a chosen source to a place in the citation group; the order is the citation's. */
     function move(id, to) {
@@ -101,29 +104,11 @@
     }
     const authorsOf = item => { const names = (item.creators ?? []).map(v => v.family || v.literal || v.given || '').filter(Boolean); return names.length > 2 ? `${names[0]} et al.` : names.join(' & '); };
 
-    function drawResults() {
-      results.replaceChildren();
-      items.forEach((item, i) => {
-        const row = el('div', 'result'); row.setAttribute('role', 'option'); row.id = `cite-source-${i}`;
-        const selected = chosen.has(item.id); row.setAttribute('aria-selected', String(selected)); row.dataset.active = String(i === active);
-        const mark = el('span', 'select-mark'); if (selected) mark.append(icon('check', 12));
-        const text = el('span', 'result-text'); text.append(el('span', 'result-title', item.title || 'Untitled source'));
-        const meta = el('span', 'result-meta'); const who = authorsOf(item);
-        if (who) meta.append(el('span', '', who)); if (item.year) meta.append(el('span', '', String(item.year)));
-        const where = (item.collections ?? []).map(id => collections.find(c => c.id === id)?.name).filter(Boolean)[0];
-        if (where) { const c = el('span', 'result-collection'); c.append(icon('folder', 12), el('span', '', where)); meta.append(c); }
-        text.append(meta);
-        // Where a passage or a note matched, its words, so the match is plain to see.
-        if (item.match?.context) { const context = el('span', 'result-context', plainText(item.match.context)); context.title = item.match.via === 'meaning' ? 'Matched by meaning' : 'Matched in the text'; text.append(context); }
-        row.append(mark, text);
-        row.addEventListener('mousedown', e => e.preventDefault());
-        row.addEventListener('click', () => { active = i; toggle(); query.focus(); });
-        results.append(row);
-      });
-      if (items[active]) query.setAttribute('aria-activedescendant', `cite-source-${active}`); else query.removeAttribute('aria-activedescendant');
-      results.querySelector('[data-active="true"]')?.scrollIntoView?.({ block: 'nearest' });
+    function drawActions() {
       insert.disabled = !chosen.size; copy.disabled = !chosen.size;
       insert.querySelector('.btn-label').textContent = chosen.size > 1 ? `Insert ${chosen.size}` : 'Insert';
+      find.querySelector('.btn-label').textContent = chosen.size ? 'Add from Key…' : 'Find in Key…';
+      find.disabled = finding;
     }
     function optionField(value, name, label, { placeholder = '', className = '' } = {}) {
       const wrap = el('label', `mini-field ${className}`.trim()); wrap.append(el('span', 'field-label', label));
@@ -135,7 +120,7 @@
       group.replaceChildren(); group.hidden = !chosen.size;
       if (!chosen.size) return;
       const head = el('div', 'group-head'); head.append(el('h2', 'section-title', chosen.size === 1 ? 'Citation' : `Citation · ${chosen.size} sources`));
-      group.append(head); // Clear is on the chip row above the search.
+      group.append(head); // Clear is on the chip row above.
       for (const [id, value] of chosen) {
         const has = ['locator', 'prefix', 'suffix'].some(k => value.options[k]) || value.options.suppressAuthor;
         const short = [authorsOf(value.source), value.source.year].filter(Boolean).join(', ');
@@ -186,31 +171,37 @@
       rest.forEach(add);
       if (!all.length) styleList.append(el('p', 'empty-line', 'No style matches. Install more styles in Key’s settings.'));
     }
-    function updateSelection() { preview = undefined; ++formatRevision; drawResults(); drawChips(); drawGroup(); persist(); scheduleFormat(); }
+    function updateSelection() { preview = undefined; ++formatRevision; drawActions(); drawChips(); drawGroup(); persist(); scheduleFormat(); }
     /** After a confirmed insertion: a clean slate for the next citation. */
-    function ready() { chosen.clear(); query.value = ''; updateSelection(); clearTimeout(timer); void search(); query.focus(); }
-    function toggle() {
-      const source = items[active]; if (!source) return; error.textContent = '';
-      if (chosen.has(source.id)) chosen.delete(source.id);
-      else if (chosen.size < 64) chosen.set(source.id, { source, options: {} });
-      else { error.textContent = 'A citation can group up to 64 sources.'; return; }
-      updateSelection();
-    }
-    async function search() {
-      const request = ++searchRevision; results.setAttribute('aria-busy', 'true');
-      if (!items.length) { results.replaceChildren(ui.skeleton(['row', 'row', 'row'])); }
+    function ready() { chosen.clear(); updateSelection(); find.focus(); }
+    /** Key's finder, in Key over the browser. The works picked there join the group (a work
+     *  already in it takes the finder's options); a pick into an empty group inserts at once, as
+     *  Key Cite does in Word. */
+    async function pick() {
+      if (finding) return;
+      finding = true; error.textContent = ''; report(''); drawActions();
+      status.hidden = false; status.dataset.kind = 'heading'; status.textContent = 'Pick in Key’s finder. Key comes back here when you are done.';
+      const fresh = !chosen.size, tab = state.tab?.id;
       try {
-        const result = await send({ keyUi: 'search', workspaceId, query: query.value.slice(0, 500) });
-        if (disposed || request !== searchRevision) return;
-        items = result.items ?? []; active = 0; drawResults();
-        // Filters typed as in Key's search field ("tag:thesis year:2015..2020") are applied by
-        // Key; the answer says which, in words, above the results.
-        const filtered = typeof result.filters === 'string' && result.filters ? result.filters.slice(0, 300) : '';
-        status.textContent = items.length ? (filtered || (query.value.trim() ? '' : 'Recently added')) : filtered ? `${filtered}. Nothing matches.` : query.value.trim() ? 'Nothing in your library matches. Try a title, an author, a DOI or a filter like tag:thesis.' : 'Your library is empty. Save a page first.';
-        status.dataset.kind = items.length ? 'heading' : 'empty';
-        if (items.length && (filtered || !query.value.trim())) results.before(status); else results.after(status);
-      } catch (e) { if (!disposed && request === searchRevision) { items = []; drawResults(); status.dataset.kind = 'empty'; status.textContent = `${e.message} Try again when Key is open.`; } }
-      finally { if (request === searchRevision) results.setAttribute('aria-busy', 'false'); }
+        let asked = picks.get(tab);
+        if (!asked) {
+          asked = send({ keyUi: 'pick', workspaceId, ...(state.editor?.query ? { query: state.editor.query } : {}) });
+          picks.set(tab, asked);
+          asked.finally(() => { if (picks.get(tab) === asked) picks.delete(tab); }).catch(() => {});
+        }
+        const result = await asked;
+        if (disposed) return;
+        const picked = result?.items ?? [];
+        if (!picked.length) return;
+        for (const { source, options } of picked) {
+          if (!source?.id) continue;
+          if (!chosen.has(source.id) && chosen.size >= 64) { error.textContent = 'A citation can group up to 64 sources.'; break; }
+          chosen.set(source.id, { source, options: { ...(options ?? {}) } });
+        }
+        updateSelection();
+        if (fresh && chosen.size && state.editor && state.editor.kind !== 'unsupported') await submit();
+      } catch (e) { if (!disposed) error.textContent = `${e.message} Try again when Key is open.`; }
+      finally { if (!disposed) { finding = false; status.hidden = true; drawActions(); } }
     }
     async function format() {
       const request = ++formatRevision; if (!chosen.size) return;
@@ -223,21 +214,12 @@
     function scheduleFormat() { clearTimeout(formatTimer); ++formatRevision; if (chosen.size) formatTimer = setTimeout(() => void format(), 120); }
     async function initialize() {
       try {
-        const [styleData, destinations] = await Promise.all([send({ keyUi: 'styles', workspaceId }), send({ keyUi: 'targets', workspaceId }).catch(() => ({}))]);
+        const styleData = await send({ keyUi: 'styles', workspaceId });
         if (disposed) return;
-        styles = styleData.styles ?? []; locales = styleData.locales ?? []; defaults = { style: styleData.style, locale: styleData.locale }; collections = destinations.collections ?? [];
-        drawGroup(); await search(); if (chosen.size) scheduleFormat();
-      } catch (e) { if (!disposed) { status.dataset.kind = 'empty'; status.textContent = `${e.message} Open Key and try again.`; } }
+        styles = styleData.styles ?? []; locales = styleData.locales ?? []; defaults = { style: styleData.style, locale: styleData.locale };
+        drawGroup(); if (chosen.size) scheduleFormat();
+      } catch (e) { if (!disposed) error.textContent = `${e.message} Open Key and try again.`; }
     }
-    query.addEventListener('input', event => { if (event.isComposing) return; persist(); clearTimeout(timer); ++searchRevision; timer = setTimeout(() => void search(), 120); });
-    query.addEventListener('compositionend', () => { persist(); clearTimeout(timer); ++searchRevision; timer = setTimeout(() => void search(), 120); });
-    query.addEventListener('keydown', event => {
-      if (event.isComposing) return;
-      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); active = Math.max(0, Math.min(items.length - 1, active + (event.key === 'ArrowDown' ? 1 : -1))); drawResults(); }
-      else if (event.key === 'Enter' && !event.metaKey && !event.ctrlKey) { event.preventDefault(); toggle(); }
-      // Backspace in an empty search takes the last chosen source off.
-      else if (event.key === 'Backspace' && !query.value && chosen.size) { event.preventDefault(); chosen.delete([...chosen.keys()].at(-1)); updateSelection(); }
-    });
     form.addEventListener('keydown', event => {
       if (event.isComposing) return;
       if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) { event.preventDefault(); void submit(); }
@@ -273,9 +255,12 @@
       } catch { error.textContent = 'The browser refused clipboard access. Use Insert after clicking in your document.'; }
     }
     form.addEventListener('submit', event => { event.preventDefault(); void submit(); });
-    form.dispose = () => { disposed = true; ++searchRevision; ++formatRevision; clearTimeout(timer); clearTimeout(formatTimer); };
-    drawResults(); drawChips(); drawGroup(); void initialize();
-    root.requestAnimationFrame?.(() => { if (!disposed && doc.activeElement === doc.body) query.focus({ preventScroll: true }); });
+    form.dispose = () => { disposed = true; ++formatRevision; clearTimeout(formatTimer); };
+    drawActions(); drawChips(); drawGroup(); void initialize();
+    // Cite was asked for (the floating button, the shortcut, @key/ or a cite command): Key's
+    // finder opens once for that request.
+    if (picks.has(state.tab?.id) || (state.find && state.find !== found)) { found = state.find; persist(); void pick(); }
+    root.requestAnimationFrame?.(() => { if (!disposed && doc.activeElement === doc.body) find.focus({ preventScroll: true }); });
     return form;
   };
   if (typeof module !== 'undefined') module.exports = K;

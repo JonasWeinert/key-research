@@ -14,11 +14,13 @@ Rust's safe fetcher; authenticated PDFs use the browser's cookies and a bounded 
 upload (300 MiB), then Key's existing importer. Selection annotations attach to web-source
 anchors; a page saved beside an existing PDF cannot attach its web coordinates to that PDF.
 
-In generic editors, `@key/` and supported LaTeX cite-command triggers open the isolated
-picker. Floating K, context menu and shortcuts are additional entry points. Arrows navigate,
-Enter selects, Mod+Enter inserts and Escape cancels. Search uses Key's DOCX library protocol;
-Rust formats citations, keys/BibTeX and D1 links. The small picker omits DOCX online search,
-locator parsing and the full detail pane.
+In generic editors, `@key/` and supported LaTeX cite-command triggers open the panel's Cite
+view, and Key's citation finder opens in Key over the browser (`/pick`, `office.citation.pick`),
+as Key Cite opens it over Word and LibreOffice: every workspace, online search, locators and
+the detail pane. Floating K, context menu and shortcuts are additional entry points. Picks into
+an empty group insert at once; the panel keeps the group (chips, per-work options, style and
+language, preview) for Add from Key…, Copy and Mod+Enter. Rust formats citations, keys/BibTeX
+and D1 links.
 
 Textarea/input and contenteditable adapters preserve saved selections and refuse stale text.
 Advanced Chromium helpers use the editor's own CM5/CM6, exposed Monaco or Tiptap-backed

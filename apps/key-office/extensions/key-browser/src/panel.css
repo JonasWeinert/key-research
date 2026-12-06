@@ -453,3 +453,4 @@ html { scroll-padding-top: calc(var(--panel-top-h, 96px) + var(--view-head-h, 0p
 .kit-row { display: grid; gap: 2px; padding: 6px 0; }
 .kit-row-title { color: var(--kx-text); font-size: 13px; } .kit-row-subtitle { color: var(--kx-text-2); font-size: 12px; }
 .kit-progress { width: 100%; accent-color: var(--kx-accent); }
+.find-row { display: flex; gap: 8px; }

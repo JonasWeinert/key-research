@@ -357,8 +357,9 @@ async function uiRequest(message) {
       // Key's reading list turned off: the panel saves to the library only and offers no choice.
       ...(await readingListOn() ? {} : { readingListOff: true }) };
   }
-  if (["search", "cite"].includes(message.keyUi)) {
-    const payload = message.keyUi === "search" ? { query: message.query, workspaceId: message.workspaceId } : { ids: message.ids, workspaceId: message.workspaceId, ...(message.items ? { items: message.items } : {}), ...(message.style ? { style: message.style } : {}), ...(message.locale ? { locale: message.locale } : {}) };
+  if (["search", "pick", "cite"].includes(message.keyUi)) {
+    // pick: Key's citation finder opens in Key over the browser and answers once the person picks.
+    const payload = message.keyUi === "search" ? { query: message.query, workspaceId: message.workspaceId } : message.keyUi === "pick" ? { workspaceId: message.workspaceId, ...(message.query ? { query: String(message.query).slice(0, 500) } : {}) } : { ids: message.ids, workspaceId: message.workspaceId, ...(message.items ? { items: message.items } : {}), ...(message.style ? { style: message.style } : {}), ...(message.locale ? { locale: message.locale } : {}) };
     const response = await key(`/${message.keyUi}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
     const answer = await response.json();
     if (!response.ok) throw Error(answer.error ?? "Key could not complete this citation request");

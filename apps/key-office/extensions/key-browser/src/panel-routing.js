@@ -26,6 +26,8 @@
         const same = old && documentUrl(old.url) === documentUrl(tab.url);
         const view = views.includes(requested) ? requested : same ? old.view : (K.docsDocument(tab.url) || K.overleafProject(tab.url)) ? 'document' : 'save';
         const value = { ...(same ? old : {}), explicitView: !!requested || !!(same && old.explicitView), tabId: tab.id, url: tab.url, title: String(tab.title ?? '').slice(0, 300), view, revision: (old?.revision ?? 0) + 1 };
+        // Cite asked for (the floating button, the shortcut, a trigger): Key's finder opens once for it.
+        if (requested === 'cite') value.find = value.revision;
         if (intent) value.intent = { kind: ['page','selection','pdf','image','video','link'].includes(intent.kind) ? intent.kind : 'page', ...(/^https?:\/\//.test(intent.url ?? '') ? { url: String(intent.url).slice(0,16000) } : {}) };
         if (Number.isInteger(frameId)) value.frameId = frameId;
         await storage.set({ [key(tab.id)]: value }); emit(tab.id); return value;

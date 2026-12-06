@@ -171,6 +171,18 @@ export function browserExtensionApi(o: {
       const byId = new Map(page.items.map(s => [s.id, s]));
       return { workspace: w, items: ids.map(id => { const source = byId.get(id); if (!source) return undefined; const hit = hits.get(id)!; return hit.via !== "title" && hit.snippet ? { ...source, match: { via: hit.via, context: String(hit.snippet).slice(0, 300) } } : source; }).filter(Boolean), ...narrowed };
     },
+    // Key's citation finder over the browser, as Key Cite opens it over Word: every workspace,
+    // online search, locators. The picked works come back in order with their sources' details,
+    // for the panel's citation group.
+    async pick(input) {
+      const w = o.workspace(input.workspaceId);
+      const picked = await o.action<{ items: ({ id: string } & Record<string, unknown>)[] | null }>("office.citation.pick", { workspaceId: w.id, mode: "insert", ...(input.query ? { query: input.query } : {}) });
+      const items = (picked?.items ?? null)?.filter((i) => typeof i?.id === "string" && i.id);
+      if (!items?.length) return { workspace: w, items: null };
+      const page = await o.action<{ items: Source[] }>("library.source.list", { workspaceId: w.id, ids: items.map((i) => i.id), limit: items.length, offset: 0, scope: "all" });
+      const byId = new Map(page.items.map((s) => [s.id, s]));
+      return { workspace: w, items: items.map(({ id, ...options }) => ({ source: byId.get(id) ?? { id, title: "" }, options })) };
+    },
     async bibliography(existing, incoming, workspaceId) {
       const workspace = o.workspace(workspaceId), directory = await mkdtemp(join(tmpdir(), "key-browser-bib-"));
       try {

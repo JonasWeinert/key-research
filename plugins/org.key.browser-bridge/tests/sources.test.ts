@@ -20,6 +20,16 @@ describe("browser source plumbing", () => {
     expect(await api.clip(clip)).toEqual({ id: "s1", title: "Rust extracted title" });
     expect(choose).toHaveBeenCalledTimes(1); await expect(access(file)).rejects.toThrow();
   });
+  it("cites with Key's finder: the picks come back in order with their sources and options", async () => {
+    let answer: unknown = { items: [{ id: "b", locator: "12", label: "page" }, { id: "a" }] };
+    const action = vi.fn(async (name: string, params: any) => name === "office.citation.pick" ? answer : { items: [{ id: "a", title: "A" }, { id: "b", title: "B" }].filter((s) => params.ids.includes(s.id)) });
+    const api = browserExtensionApi({ invoke: unused, action: action as any, workspace, changed() {} });
+    expect(await api.pick!({ query: "sleep" })).toEqual({ workspace: workspace(), items: [{ source: { id: "b", title: "B" }, options: { locator: "12", label: "page" } }, { source: { id: "a", title: "A" }, options: {} }] });
+    expect(action).toHaveBeenCalledWith("office.citation.pick", { workspaceId: "w", mode: "insert", query: "sleep" });
+    expect(action).toHaveBeenLastCalledWith("library.source.list", { workspaceId: "w", ids: ["b", "a"], limit: 2, offset: 0, scope: "all" });
+    answer = { items: null };
+    expect(await api.pick!({})).toEqual({ workspace: workspace(), items: null });
+  });
   it("hands links and media to Rust without borrowing the referring page's metadata", async () => {
     const invoke = vi.fn(async () => ({ id: "s" }));
     const api = browserExtensionApi({ invoke: invoke as any, action: unused, workspace, changed() {} });
