@@ -22,58 +22,18 @@ use serde_json::Value as Json;
 
 const NS: &str = "endnote";
 
-/// EndNote's reference types: name, number, and the item type each reads as. For an item
-/// type, the first row that has it is the one written.
-const TYPES: &[(&str, u32, &str)] = &[
-    ("Journal Article", 17, "article"),
-    ("Electronic Article", 43, "article"),
-    ("Book", 6, "book"),
-    ("Edited Book", 28, "book"),
-    ("Electronic Book", 44, "book"),
-    ("Book Section", 5, "chapter"),
-    ("Electronic Book Section", 60, "chapter"),
-    ("Conference Proceedings", 10, "conference-paper"),
-    ("Conference Paper", 47, "conference-paper"),
-    ("Report", 27, "report"),
-    ("Government Document", 46, "report"),
-    ("Thesis", 32, "thesis"),
-    ("Web Page", 12, "webpage"),
-    ("Online Database", 45, "webpage"),
-    ("Blog", 56, "blog-post"),
-    ("Dataset", 59, "dataset"),
-    ("Computer Program", 9, "software"),
-    ("Magazine Article", 19, "magazine-article"),
-    ("Newspaper Article", 23, "newspaper-article"),
-    ("Manuscript", 36, "manuscript"),
-    ("Unpublished Work", 34, "manuscript"),
-    ("Patent", 25, "patent"),
-    ("Film or Broadcast", 21, "video"),
-    ("Audiovisual Material", 3, "video"),
-    ("Artwork", 2, "image"),
-    ("Figure", 37, "image"),
-    ("Music", 61, "audio"),
-    ("Standard", 58, "standard"),
-    ("Generic", 13, "document"),
-];
-
 /// The item type a reference type name reads as (None: a type Key has no match for).
 pub(crate) fn item_type(name: &str) -> Option<&'static str> {
-    TYPES.iter().find(|(n, _, _)| n.eq_ignore_ascii_case(name.trim())).map(|(_, _, item)| *item)
+    key_store::item_types::from_endnote(name)
 }
 
 /// The reference type an item type is written as.
 pub(crate) fn ref_type(item_type: &str) -> &'static str {
-    let item_type = match item_type {
-        "preprint" => "manuscript",
-        "forum-post" => "webpage",
-        "presentation" => "conference-paper",
-        other => other,
-    };
-    TYPES.iter().find(|(_, _, item)| *item == item_type).map(|(name, _, _)| *name).unwrap_or("Generic")
+    key_store::item_types::endnote(item_type)
 }
 
 fn type_number(name: &str) -> u32 {
-    TYPES.iter().find(|(n, _, _)| n.eq_ignore_ascii_case(name)).map(|(_, number, _)| *number).unwrap_or(13)
+    key_store::item_types::endnote_number(name)
 }
 
 /// The item type of a record and, when writing would not give the same type name back,

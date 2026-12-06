@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { JSDOM } from 'jsdom';
 const require = createRequire(import.meta.url), K = require('../src/model.js');
-for (const file of ['save-model.js', 'panel-protocol.js', 'panel-icons.js', 'panel-kit.js', 'panel-cite.js', 'panel-document.js']) require(`../src/${file}`);
+for (const file of ['save-model.js', 'panel-protocol.js', 'item-types.js', 'panel-icons.js', 'panel-kit.js', 'panel-cite.js', 'panel-document.js']) require(`../src/${file}`);
 const tick = async (n = 3) => { for (let i = 0; i < n; i++) await new Promise(setImmediate); };
 const scanned = { service: 'google-docs', title: 'Thesis draft', citations: [
   { id: 'c1', text: '(Doe, 2024)', items: [{ id: 's1' }] },

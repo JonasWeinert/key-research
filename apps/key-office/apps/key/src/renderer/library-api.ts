@@ -1,5 +1,6 @@
 // Types and helpers for the workspace library (`store_*` host commands).
 import type { ModelsListing } from "./models-ui";
+import itemTypeRegistry from "../../../../../../crates/key-store/item-types.json";
 import type { CitableSource, Creator } from "../../../../../../plugins/org.key.citations/ui/citation";
 import type { IconName } from "./icons";
 import type { ActionCatalogue } from "../shared/actions";
@@ -32,6 +33,8 @@ export interface Source extends CitableSource {
   /** The page header: icon and cover. */
   appearance?: Record<string, unknown>;
   shortTitle?: string;
+  /** The title in the work's first language (a translation's original). */
+  originalTitle?: string;
   containerShort?: string;
   series?: string;
   pmid?: string;
@@ -638,27 +641,8 @@ export const KIND_LABEL: Record<string, string> = {
   file: "Files",
   reference: "References",
 };
-export const ITEM_TYPES: [string, string][] = [
-  ["article", "Journal article"],
-  ["book", "Book"],
-  ["chapter", "Book chapter"],
-  ["conference-paper", "Conference paper"],
-  ["report", "Report"],
-  ["thesis", "Thesis"],
-  ["preprint", "Preprint"],
-  ["webpage", "Web page"],
-  ["blog-post", "Blog post"],
-  ["dataset", "Dataset"],
-  ["software", "Software"],
-  ["video", "Video"],
-  ["audio", "Audio"],
-  ["image", "Image"],
-  ["magazine-article", "Magazine article"],
-  ["newspaper-article", "Newspaper article"],
-  ["presentation", "Presentation"],
-  ["manuscript", "Manuscript"],
-  ["document", "Document"],
-];
+/** The item types the pickers offer, `[id, label]` (Key's table: crates/key-store/src/item_types.rs). */
+export const ITEM_TYPES: [string, string][] = itemTypeRegistry.types.filter((t) => t.listed).map((t) => [t.id, t.label]);
 export const itemTypeLabel = (type?: string) => ITEM_TYPES.find(([id]) => id === type)?.[1] ?? "Document";
 
 export function creatorName(c: Creator) {

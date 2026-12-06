@@ -32,7 +32,7 @@ CREATE TABLE IF NOT EXISTS source_change_cursors (
 /// Sources columns and the kind a change to them records. Columns not listed (index
 /// progress, lookup bookkeeping, `updated_at`) record nothing.
 const KINDS: &[(&str, &str)] = &[
-    ("item_type", "itemType"), ("title", "title"), ("short_title", "shortTitle"), ("date", "date"), ("container_title", "containerTitle"),
+    ("item_type", "itemType"), ("title", "title"), ("short_title", "shortTitle"), ("original_title", "originalTitle"), ("date", "date"), ("container_title", "containerTitle"),
     ("container_short", "containerShort"), ("volume", "volume"), ("issue", "issue"), ("pages", "pages"), ("edition", "edition"), ("series", "series"),
     ("publisher", "publisher"), ("place", "place"), ("institution", "institution"), ("genre", "genre"), ("doi", "doi"), ("isbn", "isbn"), ("issn", "issn"),
     ("pmid", "pmid"), ("pmcid", "pmcid"), ("arxiv_id", "arxivId"), ("url", "url"), ("accessed", "accessed"), ("abstract", "abstract"),

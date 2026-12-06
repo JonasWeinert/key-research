@@ -1,0 +1,1638 @@
+{
+  "defaultFields": [
+    {
+      "key": "containerTitle",
+      "label": "Published in"
+    },
+    {
+      "key": "publisher",
+      "label": "Publisher"
+    },
+    {
+      "key": "year",
+      "kind": "number",
+      "label": "Year"
+    },
+    {
+      "key": "doi",
+      "kind": "doi",
+      "label": "DOI"
+    },
+    {
+      "key": "url",
+      "kind": "url",
+      "label": "URL"
+    }
+  ],
+  "moreFields": [
+    {
+      "key": "shortTitle",
+      "label": "Short title"
+    },
+    {
+      "key": "originalTitle",
+      "label": "Original title"
+    },
+    {
+      "key": "containerShort",
+      "label": "Journal abbr."
+    },
+    {
+      "key": "language",
+      "label": "Language"
+    },
+    {
+      "key": "citationKey",
+      "label": "Citation key"
+    },
+    {
+      "key": "pmcid",
+      "label": "PMCID"
+    },
+    {
+      "key": "rights",
+      "label": "Rights"
+    },
+    {
+      "key": "extra",
+      "kind": "long",
+      "label": "Extra"
+    }
+  ],
+  "types": [
+    {
+      "academic": true,
+      "bibtex": [
+        "article"
+      ],
+      "csl": "article-journal",
+      "endnote": {
+        "read": [
+          [
+            "Journal Article",
+            17
+          ],
+          [
+            "Electronic Article",
+            43
+          ]
+        ],
+        "write": "Journal Article"
+      },
+      "fields": [
+        {
+          "key": "containerTitle",
+          "label": "Journal"
+        },
+        {
+          "key": "year",
+          "kind": "number",
+          "label": "Year"
+        },
+        {
+          "key": "volume",
+          "label": "Volume"
+        },
+        {
+          "key": "issue",
+          "label": "Issue"
+        },
+        {
+          "key": "pages",
+          "label": "Pages"
+        },
+        {
+          "key": "doi",
+          "kind": "doi",
+          "label": "DOI"
+        },
+        {
+          "key": "url",
+          "kind": "url",
+          "label": "URL"
+        },
+        {
+          "key": "issn",
+          "label": "ISSN"
+        },
+        {
+          "key": "pmid",
+          "label": "PMID"
+        }
+      ],
+      "id": "article",
+      "kind": "reference",
+      "label": "Journal article",
+      "listed": true,
+      "ris": {
+        "read": [
+          "JOUR",
+          "EJOUR",
+          "JFULL",
+          "ABST",
+          "INPR"
+        ],
+        "write": "JOUR"
+      },
+      "zotero": [
+        "journalArticle"
+      ]
+    },
+    {
+      "academic": true,
+      "bibtex": [
+        "book",
+        "mvbook",
+        "proceedings",
+        "mvproceedings",
+        "reference"
+      ],
+      "csl": "book",
+      "endnote": {
+        "read": [
+          [
+            "Book",
+            6
+          ],
+          [
+            "Electronic Book",
+            44
+          ]
+        ],
+        "write": "Book"
+      },
+      "fields": [
+        {
+          "key": "publisher",
+          "label": "Publisher"
+        },
+        {
+          "key": "place",
+          "label": "Place"
+        },
+        {
+          "key": "year",
+          "kind": "number",
+          "label": "Year"
+        },
+        {
+          "key": "edition",
+          "label": "Edition"
+        },
+        {
+          "key": "series",
+          "label": "Series"
+        },
+        {
+          "key": "isbn",
+          "label": "ISBN"
+        },
+        {
+          "key": "doi",
+          "kind": "doi",
+          "label": "DOI"
+        },
+        {
+          "key": "url",
+          "kind": "url",
+          "label": "URL"
+        }
+      ],
+      "id": "book",
+      "kind": "reference",
+      "label": "Book",
+      "listed": true,
+      "ris": {
+        "read": [
+          "BOOK",
+          "EBOOK"
+        ],
+        "write": "BOOK"
+      },
+      "zotero": [
+        "book"
+      ]
+    },
+    {
+      "academic": true,
+      "bibtex": [
+        "inbook",
+        "incollection",
+        "bookinbook",
+        "suppbook",
+        "suppcollection",
+        "inreference"
+      ],
+      "csl": "chapter",
+      "endnote": {
+        "read": [
+          [
+            "Book Section",
+            5
+          ],
+          [
+            "Electronic Book Section",
+            60
+          ]
+        ],
+        "write": "Book Section"
+      },
+      "fields": [
+        {
+          "key": "containerTitle",
+          "label": "Book"
+        },
+        {
+          "key": "publisher",
+          "label": "Publisher"
+        },
+        {
+          "key": "place",
+          "label": "Place"
+        },
+        {
+          "key": "year",
+          "kind": "number",
+          "label": "Year"
+        },
+        {
+          "key": "pages",
+          "label": "Pages"
+        },
+        {
+          "key": "isbn",
+          "label": "ISBN"
+        },
+        {
+          "key": "doi",
+          "kind": "doi",
+          "label": "DOI"
+        },
+        {
+          "key": "url",
+          "kind": "url",
+          "label": "URL"
+        }
+      ],
+      "id": "chapter",
+      "kind": "reference",
+      "label": "Book chapter",
+      "listed": true,
+      "ris": {
+        "read": [
+          "CHAP",
+          "ECHAP"
+        ],
+        "write": "CHAP"
+      },
+      "zotero": [
+        "bookSection"
+      ]
+    },
+    {
+      "academic": true,
+      "bibtex": [
+        "inproceedings",
+        "conference"
+      ],
+      "csl": "paper-conference",
+      "endnote": {
+        "read": [
+          [
+            "Conference Proceedings",
+            10
+          ],
+          [
+            "Conference Paper",
+            47
+          ]
+        ],
+        "write": "Conference Proceedings"
+      },
+      "fields": [
+        {
+          "key": "containerTitle",
+          "label": "Proceedings"
+        },
+        {
+          "key": "publisher",
+          "label": "Publisher"
+        },
+        {
+          "key": "year",
+          "kind": "number",
+          "label": "Year"
+        },
+        {
+          "key": "pages",
+          "label": "Pages"
+        },
+        {
+          "key": "doi",
+          "kind": "doi",
+          "label": "DOI"
+        },
+        {
+          "key": "url",
+          "kind": "url",
+          "label": "URL"
+        }
+      ],
+      "id": "conference-paper",
+      "kind": "reference",
+      "label": "Conference paper",
+      "listed": true,
+      "ris": {
+        "read": [
+          "CONF",
+          "CPAPER"
+        ],
+        "write": "CPAPER"
+      },
+      "zotero": [
+        "conferencePaper"
+      ]
+    },
+    {
+      "academic": true,
+      "bibtex": [
+        "techreport",
+        "report"
+      ],
+      "csl": "report",
+      "endnote": {
+        "read": [
+          [
+            "Report",
+            27
+          ],
+          [
+            "Government Document",
+            46
+          ]
+        ],
+        "write": "Report"
+      },
+      "fields": [
+        {
+          "key": "institution",
+          "label": "Institution"
+        },
+        {
+          "key": "genre",
+          "label": "Report type"
+        },
+        {
+          "key": "place",
+          "label": "Place"
+        },
+        {
+          "key": "year",
+          "kind": "number",
+          "label": "Year"
+        },
+        {
+          "key": "doi",
+          "kind": "doi",
+          "label": "DOI"
+        },
+        {
+          "key": "url",
+          "kind": "url",
+          "label": "URL"
+        }
+      ],
+      "id": "report",
+      "kind": "reference",
+      "label": "Report",
+      "listed": true,
+      "ris": {
+        "read": [
+          "RPRT"
+        ],
+        "write": "RPRT"
+      },
+      "zotero": [
+        "report"
+      ]
+    },
+    {
+      "academic": true,
+      "bibtex": [
+        "phdthesis",
+        "mastersthesis",
+        "thesis"
+      ],
+      "csl": "thesis",
+      "endnote": {
+        "read": [
+          [
+            "Thesis",
+            32
+          ]
+        ],
+        "write": "Thesis"
+      },
+      "fields": [
+        {
+          "key": "institution",
+          "label": "University"
+        },
+        {
+          "key": "genre",
+          "label": "Thesis type"
+        },
+        {
+          "key": "place",
+          "label": "Place"
+        },
+        {
+          "key": "year",
+          "kind": "number",
+          "label": "Year"
+        },
+        {
+          "key": "doi",
+          "kind": "doi",
+          "label": "DOI"
+        },
+        {
+          "key": "url",
+          "kind": "url",
+          "label": "URL"
+        }
+      ],
+      "id": "thesis",
+      "kind": "reference",
+      "label": "Thesis",
+      "listed": true,
+      "ris": {
+        "read": [
+          "THES"
+        ],
+        "write": "THES"
+      },
+      "zotero": [
+        "thesis"
+      ]
+    },
+    {
+      "academic": true,
+      "bibtex": [],
+      "csl": "article",
+      "endnote": {
+        "read": [],
+        "write": "Manuscript"
+      },
+      "fields": [
+        {
+          "key": "containerTitle",
+          "label": "Repository"
+        },
+        {
+          "key": "year",
+          "kind": "number",
+          "label": "Year"
+        },
+        {
+          "key": "arxivId",
+          "label": "arXiv ID"
+        },
+        {
+          "key": "doi",
+          "kind": "doi",
+          "label": "DOI"
+        },
+        {
+          "key": "url",
+          "kind": "url",
+          "label": "URL"
+        }
+      ],
+      "id": "preprint",
+      "kind": "reference",
+      "label": "Preprint",
+      "listed": true,
+      "ris": {
+        "read": [],
+        "write": "JOUR"
+      },
+      "zotero": [
+        "preprint"
+      ]
+    },
+    {
+      "academic": false,
+      "bibtex": [
+        "online",
+        "electronic",
+        "www",
+        "webpage"
+      ],
+      "csl": "webpage",
+      "endnote": {
+        "read": [
+          [
+            "Web Page",
+            12
+          ],
+          [
+            "Online Database",
+            45
+          ]
+        ],
+        "write": "Web Page"
+      },
+      "fields": [
+        {
+          "key": "containerTitle",
+          "label": "Website"
+        },
+        {
+          "key": "date",
+          "label": "Date"
+        },
+        {
+          "key": "accessed",
+          "label": "Accessed"
+        },
+        {
+          "key": "url",
+          "kind": "url",
+          "label": "URL"
+        }
+      ],
+      "id": "webpage",
+      "kind": "web",
+      "label": "Web page",
+      "listed": true,
+      "ris": {
+        "read": [
+          "ELEC",
+          "WEB"
+        ],
+        "write": "ELEC"
+      },
+      "zotero": [
+        "webpage"
+      ]
+    },
+    {
+      "academic": false,
+      "bibtex": [],
+      "csl": "post-weblog",
+      "endnote": {
+        "read": [
+          [
+            "Blog",
+            56
+          ]
+        ],
+        "write": "Blog"
+      },
+      "fields": [
+        {
+          "key": "containerTitle",
+          "label": "Blog"
+        },
+        {
+          "key": "date",
+          "label": "Date"
+        },
+        {
+          "key": "accessed",
+          "label": "Accessed"
+        },
+        {
+          "key": "url",
+          "kind": "url",
+          "label": "URL"
+        }
+      ],
+      "id": "blog-post",
+      "kind": "web",
+      "label": "Blog post",
+      "listed": true,
+      "ris": {
+        "read": [
+          "BLOG"
+        ],
+        "write": "BLOG"
+      },
+      "zotero": [
+        "blogPost"
+      ]
+    },
+    {
+      "academic": false,
+      "bibtex": [
+        "dataset",
+        "data"
+      ],
+      "csl": "dataset",
+      "endnote": {
+        "read": [
+          [
+            "Dataset",
+            59
+          ]
+        ],
+        "write": "Dataset"
+      },
+      "fields": [
+        {
+          "key": "publisher",
+          "label": "Repository"
+        },
+        {
+          "key": "year",
+          "kind": "number",
+          "label": "Year"
+        },
+        {
+          "key": "genre",
+          "label": "Version"
+        },
+        {
+          "key": "doi",
+          "kind": "doi",
+          "label": "DOI"
+        },
+        {
+          "key": "url",
+          "kind": "url",
+          "label": "URL"
+        }
+      ],
+      "id": "dataset",
+      "kind": "reference",
+      "label": "Dataset",
+      "listed": true,
+      "ris": {
+        "read": [
+          "DATA",
+          "DBASE"
+        ],
+        "write": "DATA"
+      },
+      "zotero": [
+        "dataset"
+      ]
+    },
+    {
+      "academic": false,
+      "bibtex": [
+        "software"
+      ],
+      "csl": "software",
+      "endnote": {
+        "read": [
+          [
+            "Computer Program",
+            9
+          ]
+        ],
+        "write": "Computer Program"
+      },
+      "fields": [
+        {
+          "key": "publisher",
+          "label": "Company"
+        },
+        {
+          "key": "year",
+          "kind": "number",
+          "label": "Year"
+        },
+        {
+          "key": "genre",
+          "label": "Version"
+        },
+        {
+          "key": "url",
+          "kind": "url",
+          "label": "URL"
+        }
+      ],
+      "id": "software",
+      "kind": "reference",
+      "label": "Software",
+      "listed": true,
+      "ris": {
+        "read": [
+          "COMP"
+        ],
+        "write": "COMP"
+      },
+      "zotero": [
+        "computerProgram"
+      ]
+    },
+    {
+      "academic": false,
+      "bibtex": [],
+      "csl": "motion_picture",
+      "endnote": {
+        "read": [
+          [
+            "Film or Broadcast",
+            21
+          ],
+          [
+            "Audiovisual Material",
+            3
+          ]
+        ],
+        "write": "Film or Broadcast"
+      },
+      "fields": [
+        {
+          "key": "publisher",
+          "label": "Studio / channel"
+        },
+        {
+          "key": "date",
+          "label": "Date"
+        },
+        {
+          "key": "durationSeconds",
+          "kind": "number",
+          "label": "Length (s)"
+        },
+        {
+          "key": "url",
+          "kind": "url",
+          "label": "URL"
+        }
+      ],
+      "id": "video",
+      "kind": "video",
+      "label": "Video",
+      "listed": true,
+      "ris": {
+        "read": [
+          "VIDEO"
+        ],
+        "write": "VIDEO"
+      },
+      "zotero": [
+        "videoRecording",
+        "film",
+        "tvBroadcast"
+      ]
+    },
+    {
+      "academic": false,
+      "bibtex": [],
+      "csl": "song",
+      "endnote": {
+        "read": [
+          [
+            "Music",
+            61
+          ]
+        ],
+        "write": "Music"
+      },
+      "fields": [
+        {
+          "key": "publisher",
+          "label": "Label / show"
+        },
+        {
+          "key": "date",
+          "label": "Date"
+        },
+        {
+          "key": "durationSeconds",
+          "kind": "number",
+          "label": "Length (s)"
+        },
+        {
+          "key": "url",
+          "kind": "url",
+          "label": "URL"
+        }
+      ],
+      "id": "audio",
+      "kind": "audio",
+      "label": "Audio",
+      "listed": true,
+      "ris": {
+        "read": [
+          "SOUND"
+        ],
+        "write": "SOUND"
+      },
+      "zotero": [
+        "audioRecording",
+        "podcast",
+        "radioBroadcast"
+      ]
+    },
+    {
+      "academic": false,
+      "bibtex": [],
+      "csl": "graphic",
+      "endnote": {
+        "read": [
+          [
+            "Artwork",
+            2
+          ],
+          [
+            "Figure",
+            37
+          ]
+        ],
+        "write": "Artwork"
+      },
+      "fields": [],
+      "id": "image",
+      "kind": "image",
+      "label": "Image",
+      "listed": true,
+      "ris": {
+        "read": [
+          "ART"
+        ],
+        "write": "ART"
+      },
+      "zotero": [
+        "artwork"
+      ]
+    },
+    {
+      "academic": false,
+      "bibtex": [],
+      "csl": "article-magazine",
+      "endnote": {
+        "read": [
+          [
+            "Magazine Article",
+            19
+          ]
+        ],
+        "write": "Magazine Article"
+      },
+      "fields": [
+        {
+          "key": "containerTitle",
+          "label": "Magazine"
+        },
+        {
+          "key": "date",
+          "label": "Date"
+        },
+        {
+          "key": "pages",
+          "label": "Pages"
+        },
+        {
+          "key": "doi",
+          "kind": "doi",
+          "label": "DOI"
+        },
+        {
+          "key": "url",
+          "kind": "url",
+          "label": "URL"
+        }
+      ],
+      "id": "magazine-article",
+      "kind": "reference",
+      "label": "Magazine article",
+      "listed": true,
+      "ris": {
+        "read": [
+          "MGZN"
+        ],
+        "write": "MGZN"
+      },
+      "zotero": [
+        "magazineArticle"
+      ]
+    },
+    {
+      "academic": false,
+      "bibtex": [],
+      "csl": "article-newspaper",
+      "endnote": {
+        "read": [
+          [
+            "Newspaper Article",
+            23
+          ]
+        ],
+        "write": "Newspaper Article"
+      },
+      "fields": [
+        {
+          "key": "containerTitle",
+          "label": "Newspaper"
+        },
+        {
+          "key": "date",
+          "label": "Date"
+        },
+        {
+          "key": "pages",
+          "label": "Pages"
+        },
+        {
+          "key": "doi",
+          "kind": "doi",
+          "label": "DOI"
+        },
+        {
+          "key": "url",
+          "kind": "url",
+          "label": "URL"
+        }
+      ],
+      "id": "newspaper-article",
+      "kind": "reference",
+      "label": "Newspaper article",
+      "listed": true,
+      "ris": {
+        "read": [
+          "NEWS"
+        ],
+        "write": "NEWS"
+      },
+      "zotero": [
+        "newspaperArticle"
+      ]
+    },
+    {
+      "academic": false,
+      "bibtex": [],
+      "csl": "speech",
+      "endnote": {
+        "read": [],
+        "write": "Conference Proceedings"
+      },
+      "fields": [],
+      "id": "presentation",
+      "kind": "reference",
+      "label": "Presentation",
+      "listed": true,
+      "ris": {
+        "read": [
+          "SLIDE"
+        ],
+        "write": "SLIDE"
+      },
+      "zotero": [
+        "presentation"
+      ]
+    },
+    {
+      "academic": true,
+      "bibtex": [
+        "unpublished"
+      ],
+      "csl": "manuscript",
+      "endnote": {
+        "read": [
+          [
+            "Manuscript",
+            36
+          ],
+          [
+            "Unpublished Work",
+            34
+          ]
+        ],
+        "write": "Manuscript"
+      },
+      "fields": [],
+      "id": "manuscript",
+      "kind": "reference",
+      "label": "Manuscript",
+      "listed": true,
+      "ris": {
+        "read": [
+          "UNPB",
+          "MANSCPT"
+        ],
+        "write": "UNPB"
+      },
+      "zotero": [
+        "manuscript"
+      ]
+    },
+    {
+      "academic": true,
+      "bibtex": [
+        "collection",
+        "mvcollection"
+      ],
+      "csl": "book",
+      "endnote": {
+        "read": [
+          [
+            "Edited Book",
+            28
+          ]
+        ],
+        "write": "Edited Book"
+      },
+      "fields": [
+        {
+          "key": "publisher",
+          "label": "Publisher"
+        },
+        {
+          "key": "place",
+          "label": "Place"
+        },
+        {
+          "key": "year",
+          "kind": "number",
+          "label": "Year"
+        },
+        {
+          "key": "edition",
+          "label": "Edition"
+        },
+        {
+          "key": "series",
+          "label": "Series"
+        },
+        {
+          "key": "isbn",
+          "label": "ISBN"
+        },
+        {
+          "key": "doi",
+          "kind": "doi",
+          "label": "DOI"
+        },
+        {
+          "key": "url",
+          "kind": "url",
+          "label": "URL"
+        }
+      ],
+      "id": "edited-volume",
+      "kind": "reference",
+      "label": "Edited volume",
+      "listed": true,
+      "ris": {
+        "read": [
+          "EDBOOK"
+        ],
+        "write": "EDBOOK"
+      },
+      "zotero": []
+    },
+    {
+      "academic": false,
+      "bibtex": [],
+      "csl": "post",
+      "endnote": {
+        "read": [],
+        "write": "Web Page"
+      },
+      "fields": [
+        {
+          "key": "containerTitle",
+          "label": "Forum"
+        },
+        {
+          "key": "genre",
+          "label": "Post type"
+        },
+        {
+          "key": "date",
+          "label": "Date"
+        },
+        {
+          "key": "url",
+          "kind": "url",
+          "label": "URL"
+        }
+      ],
+      "id": "forum-post",
+      "kind": "web",
+      "label": "Forum post",
+      "listed": true,
+      "ris": {
+        "read": [],
+        "write": "ELEC"
+      },
+      "zotero": [
+        "forumPost"
+      ]
+    },
+    {
+      "academic": false,
+      "bibtex": [],
+      "csl": "post",
+      "endnote": {
+        "read": [],
+        "write": "Web Page"
+      },
+      "fields": [
+        {
+          "key": "containerTitle",
+          "label": "Platform"
+        },
+        {
+          "key": "date",
+          "label": "Date"
+        },
+        {
+          "key": "url",
+          "kind": "url",
+          "label": "URL"
+        }
+      ],
+      "id": "social-post",
+      "kind": "web",
+      "label": "Social media post",
+      "listed": true,
+      "ris": {
+        "read": [],
+        "write": "ELEC"
+      },
+      "zotero": []
+    },
+    {
+      "academic": false,
+      "bibtex": [],
+      "csl": "performance",
+      "endnote": {
+        "read": []
+      },
+      "fields": [
+        {
+          "key": "genre",
+          "label": "Kind of performance"
+        },
+        {
+          "key": "containerTitle",
+          "label": "Venue or festival"
+        },
+        {
+          "key": "place",
+          "label": "Place"
+        },
+        {
+          "key": "date",
+          "label": "Date"
+        },
+        {
+          "key": "url",
+          "kind": "url",
+          "label": "URL"
+        }
+      ],
+      "id": "performance",
+      "kind": "reference",
+      "label": "Performance",
+      "listed": true,
+      "ris": {
+        "read": []
+      },
+      "zotero": []
+    },
+    {
+      "academic": false,
+      "bibtex": [],
+      "csl": "musical_score",
+      "endnote": {
+        "read": []
+      },
+      "fields": [
+        {
+          "key": "publisher",
+          "label": "Publisher"
+        },
+        {
+          "key": "place",
+          "label": "Place"
+        },
+        {
+          "key": "year",
+          "kind": "number",
+          "label": "Year"
+        },
+        {
+          "key": "edition",
+          "label": "Edition"
+        },
+        {
+          "key": "genre",
+          "label": "Instrumentation"
+        },
+        {
+          "key": "url",
+          "kind": "url",
+          "label": "URL"
+        }
+      ],
+      "id": "musical-score",
+      "kind": "reference",
+      "label": "Sheet music",
+      "listed": true,
+      "ris": {
+        "read": [
+          "MUSIC"
+        ],
+        "write": "MUSIC"
+      },
+      "zotero": []
+    },
+    {
+      "academic": false,
+      "bibtex": [
+        "jurisdiction"
+      ],
+      "csl": "legal_case",
+      "endnote": {
+        "read": [
+          [
+            "Case",
+            7
+          ]
+        ],
+        "write": "Case"
+      },
+      "fields": [
+        {
+          "key": "date",
+          "label": "Date decided"
+        },
+        {
+          "key": "volume",
+          "label": "Reporter volume"
+        },
+        {
+          "key": "pages",
+          "label": "First page"
+        },
+        {
+          "key": "url",
+          "kind": "url",
+          "label": "URL"
+        }
+      ],
+      "id": "case",
+      "kind": "reference",
+      "label": "Legal case",
+      "listed": true,
+      "ris": {
+        "read": [
+          "CASE"
+        ],
+        "write": "CASE"
+      },
+      "zotero": [
+        "case"
+      ]
+    },
+    {
+      "academic": false,
+      "bibtex": [
+        "legislation"
+      ],
+      "csl": "legislation",
+      "endnote": {
+        "read": [
+          [
+            "Statute",
+            31
+          ]
+        ],
+        "write": "Statute"
+      },
+      "fields": [
+        {
+          "key": "date",
+          "label": "Date enacted"
+        },
+        {
+          "key": "volume",
+          "label": "Code volume"
+        },
+        {
+          "key": "pages",
+          "label": "Pages"
+        },
+        {
+          "key": "section",
+          "label": "Section"
+        },
+        {
+          "key": "url",
+          "kind": "url",
+          "label": "URL"
+        }
+      ],
+      "id": "statute",
+      "kind": "reference",
+      "label": "Statute",
+      "listed": true,
+      "ris": {
+        "read": [
+          "STAT"
+        ],
+        "write": "STAT"
+      },
+      "zotero": [
+        "statute"
+      ]
+    },
+    {
+      "academic": false,
+      "bibtex": [],
+      "csl": "bill",
+      "endnote": {
+        "read": [
+          [
+            "Bill",
+            4
+          ]
+        ],
+        "write": "Bill"
+      },
+      "fields": [
+        {
+          "key": "date",
+          "label": "Date"
+        },
+        {
+          "key": "volume",
+          "label": "Code volume"
+        },
+        {
+          "key": "pages",
+          "label": "Pages"
+        },
+        {
+          "key": "section",
+          "label": "Section"
+        },
+        {
+          "key": "url",
+          "kind": "url",
+          "label": "URL"
+        }
+      ],
+      "id": "bill",
+      "kind": "reference",
+      "label": "Bill",
+      "listed": true,
+      "ris": {
+        "read": [
+          "BILL"
+        ],
+        "write": "BILL"
+      },
+      "zotero": [
+        "bill"
+      ]
+    },
+    {
+      "academic": false,
+      "bibtex": [],
+      "csl": "hearing",
+      "endnote": {
+        "read": [
+          [
+            "Hearing",
+            14
+          ]
+        ],
+        "write": "Hearing"
+      },
+      "fields": [
+        {
+          "key": "date",
+          "label": "Date"
+        },
+        {
+          "key": "publisher",
+          "label": "Publisher"
+        },
+        {
+          "key": "place",
+          "label": "Place"
+        },
+        {
+          "key": "pages",
+          "label": "Pages"
+        },
+        {
+          "key": "url",
+          "kind": "url",
+          "label": "URL"
+        }
+      ],
+      "id": "hearing",
+      "kind": "reference",
+      "label": "Hearing",
+      "listed": true,
+      "ris": {
+        "read": [
+          "HEAR"
+        ],
+        "write": "HEAR"
+      },
+      "zotero": [
+        "hearing"
+      ]
+    },
+    {
+      "academic": false,
+      "bibtex": [
+        "misc",
+        "manual",
+        "booklet",
+        "periodical"
+      ],
+      "csl": "document",
+      "endnote": {
+        "read": [
+          [
+            "Generic",
+            13
+          ]
+        ],
+        "write": "Generic"
+      },
+      "fields": [],
+      "id": "document",
+      "kind": "reference",
+      "label": "Document",
+      "listed": true,
+      "ris": {
+        "read": [
+          "GEN"
+        ],
+        "write": "GEN"
+      },
+      "zotero": [
+        "document"
+      ]
+    },
+    {
+      "academic": false,
+      "bibtex": [
+        "patent"
+      ],
+      "csl": "document",
+      "endnote": {
+        "read": [
+          [
+            "Patent",
+            25
+          ]
+        ],
+        "write": "Patent"
+      },
+      "fields": [],
+      "id": "patent",
+      "kind": "reference",
+      "label": "Patent",
+      "listed": false,
+      "ris": {
+        "read": [
+          "PAT"
+        ],
+        "write": "PAT"
+      },
+      "zotero": [
+        "patent"
+      ]
+    },
+    {
+      "academic": false,
+      "bibtex": [
+        "standard"
+      ],
+      "csl": "document",
+      "endnote": {
+        "read": [
+          [
+            "Standard",
+            58
+          ]
+        ],
+        "write": "Standard"
+      },
+      "fields": [],
+      "id": "standard",
+      "kind": "reference",
+      "label": "Standard",
+      "listed": false,
+      "ris": {
+        "read": [
+          "STAND"
+        ],
+        "write": "STAND"
+      },
+      "zotero": [
+        "standard"
+      ]
+    },
+    {
+      "academic": false,
+      "bibtex": [],
+      "csl": "document",
+      "endnote": {
+        "read": []
+      },
+      "fields": [],
+      "id": "entry",
+      "kind": "reference",
+      "label": "Encyclopedia entry",
+      "listed": false,
+      "ris": {
+        "read": []
+      },
+      "zotero": [
+        "encyclopediaArticle",
+        "dictionaryEntry"
+      ]
+    },
+    {
+      "academic": false,
+      "bibtex": [],
+      "csl": "document",
+      "endnote": {
+        "read": []
+      },
+      "fields": [],
+      "id": "map",
+      "kind": "reference",
+      "label": "Map",
+      "listed": false,
+      "ris": {
+        "read": []
+      },
+      "zotero": [
+        "map"
+      ]
+    },
+    {
+      "academic": false,
+      "bibtex": [],
+      "csl": "document",
+      "endnote": {
+        "read": []
+      },
+      "fields": [],
+      "id": "letter",
+      "kind": "reference",
+      "label": "Letter",
+      "listed": false,
+      "ris": {
+        "read": []
+      },
+      "zotero": [
+        "letter"
+      ]
+    },
+    {
+      "academic": false,
+      "bibtex": [],
+      "csl": "document",
+      "endnote": {
+        "read": []
+      },
+      "fields": [],
+      "id": "interview",
+      "kind": "reference",
+      "label": "Interview",
+      "listed": false,
+      "ris": {
+        "read": []
+      },
+      "zotero": [
+        "interview"
+      ]
+    },
+    {
+      "academic": false,
+      "bibtex": [],
+      "csl": "document",
+      "endnote": {
+        "read": []
+      },
+      "fields": [],
+      "id": "email",
+      "kind": "reference",
+      "label": "Email",
+      "listed": false,
+      "ris": {
+        "read": []
+      },
+      "zotero": [
+        "email"
+      ]
+    }
+  ]
+}

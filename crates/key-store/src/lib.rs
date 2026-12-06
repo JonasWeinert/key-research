@@ -56,6 +56,7 @@ pub mod full_text;
 pub mod plugin_data;
 pub mod plugin_store;
 pub mod folder_import;
+pub mod item_types;
 pub mod annotations;
 pub mod reanchor;
 pub use rusqlite;
@@ -132,6 +133,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/025_section_version.sql"),
     include_str!("migrations/026_journal_actor.sql"),
     include_str!("migrations/027_annotation_columns.sql"),
+    include_str!("migrations/028_original_title.sql"),
 ];
 /// A migration's SQL without its `ALTER TABLE t ADD COLUMN c` lines whose column is already
 /// there (SQLite has no `IF NOT EXISTS` for columns): a library whose version was set back
@@ -162,6 +164,7 @@ const TEXT_FIELDS: &[(&str, &str)] = &[
     ("itemType", "item_type"),
     ("title", "title"),
     ("shortTitle", "short_title"),
+    ("originalTitle", "original_title"),
     ("date", "date"),
     ("containerTitle", "container_title"),
     ("containerShort", "container_short"),

@@ -1,5 +1,6 @@
 /** Deterministic in-memory host. No filesystem, IPC, engines, network or native windows. */
 import type { AppInfo, AppSettings, Invoke, Note, Source } from "./library-api";
+import itemTypeRegistry from "../../../../../../crates/key-store/item-types.json";
 import type { CanvasDoc } from "../../../../../../plugins/org.key.canvas/ui/api";
 import type { Highlight } from "./item-actions";
 import type { ActionTransportOptions } from "../shared/actions";
@@ -234,6 +235,8 @@ export function createActionSpecimenHost(options: { sources?: Source[]; counts?:
       if (Object.hasOwn(specimenAccess, name) && params.workspaceId === specimenWorkspace) return structuredClone(specimenAccess[name]) as T;
       if (Object.hasOwn(specimenAppAccess, name)) return structuredClone(specimenAppAccess[name]) as T;
       if (name === "ui.overlay.close" || name === "ui.pane.setTitle" || name === "ui.pane.state" || name === "ui.pane.saved") return null as T;
+      // Key's item types, in Key's order (no workspace reordered them).
+      if (name === "library.itemType.list") return structuredClone(itemTypeRegistry) as T;
       // No passages wait for a source's note in the specimen.
       if (name === "ui.note.takeAppends") return { appends: [] } as T;
       // One plugin's queryable field (a hidden library column, a row in the inspector).

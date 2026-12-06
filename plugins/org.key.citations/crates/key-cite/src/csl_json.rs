@@ -3,32 +3,9 @@
 use key_store::{Creator, Source};
 use serde_json::{Map, Value as Json, json};
 
-/// Key item type -> CSL type.
-const TYPES: &[(&str, &str)] = &[
-    ("article", "article-journal"),
-    ("book", "book"),
-    ("chapter", "chapter"),
-    ("conference-paper", "paper-conference"),
-    ("report", "report"),
-    ("thesis", "thesis"),
-    ("preprint", "article"),
-    ("webpage", "webpage"),
-    ("blog-post", "post-weblog"),
-    ("dataset", "dataset"),
-    ("software", "software"),
-    ("video", "motion_picture"),
-    ("audio", "song"),
-    ("image", "graphic"),
-    ("magazine-article", "article-magazine"),
-    ("newspaper-article", "article-newspaper"),
-    ("presentation", "speech"),
-    ("manuscript", "manuscript"),
-    ("document", "document"),
-];
-
 /// The CSL type for a Key item type (`document` when unknown).
 pub fn csl_type(item_type: &str) -> &'static str {
-    TYPES.iter().find(|(key, _)| *key == item_type).map_or("document", |(_, csl)| csl)
+    key_store::item_types::csl(item_type)
 }
 
 /// The Key item type for a CSL type (`document` when Key has none closer).
@@ -39,13 +16,12 @@ pub fn item_type_from_csl(csl: &str) -> &'static str {
         }
         "paper-conference" => "conference-paper",
         "entry" | "entry-dictionary" | "entry-encyclopedia" => "chapter",
-        "post" => "blog-post",
         "broadcast" => "video",
         "interview" | "personal_communication" | "letter" => "manuscript",
-        "standard" | "legislation" | "bill" | "legal_case" | "regulation" | "treaty" | "patent" => "document",
+        "standard" | "regulation" | "treaty" | "patent" => "document",
         "map" | "figure" => "image",
         "classic" | "collection" | "periodical" => "book",
-        other => TYPES.iter().find(|(_, c)| *c == other).map_or("document", |(key, _)| key),
+        other => key_store::item_types::from_csl(other).unwrap_or("document"),
     }
 }
 
@@ -196,6 +172,7 @@ pub fn from_source(source: &Source) -> Json {
     };
     put("title", field("title"));
     put("title-short", field("shortTitle"));
+    put("original-title", field("originalTitle"));
     put("container-title", field("containerTitle"));
     put("container-title-short", field("containerShort"));
     put("volume", field("volume"));
@@ -239,6 +216,13 @@ pub fn from_source(source: &Source) -> Json {
     }
     if let Some(seconds) = source.fields.get("durationSeconds").and_then(Json::as_i64).filter(|n| *n > 0) {
         item.insert("dimensions".into(), json!(format!("{}:{:02}:{:02}", seconds / 3600, seconds / 60 % 60, seconds % 60)));
+    }
+    // A legal source's court, docket, reporter and jurisdiction, kept as properties.
+    for (property, variable) in key_store::item_types::LEGAL_PROPERTIES {
+        let value = source.properties.get(*property).and_then(Json::as_str).map(str::trim).filter(|v| !v.is_empty());
+        if let Some(value) = value.filter(|_| !item.contains_key(*variable)) {
+            item.insert((*variable).into(), json!(value));
+        }
     }
     if item_type == "preprint" && !item.contains_key("genre") {
         item.insert("genre".into(), json!("Preprint"));

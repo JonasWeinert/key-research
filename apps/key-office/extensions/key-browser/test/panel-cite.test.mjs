@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { JSDOM } from 'jsdom';
 const require = createRequire(import.meta.url), K = require('../src/model.js');
-for (const file of ['panel-icons.js', 'panel-kit.js', 'panel-cite.js']) require(`../src/${file}`);
+for (const file of ['item-types.js', 'panel-icons.js', 'panel-kit.js', 'panel-cite.js']) require(`../src/${file}`);
 const tick = () => new Promise(setImmediate), delay = (ms = 150) => new Promise(r => setTimeout(r, ms));
 const sources = [{ id: 's', title: 'Evidence', creators: [{ family: 'Doe' }], year: 2024, collections: ['c'] }, { id: 't', title: 'More evidence', creators: [{ family: 'Smith' }], year: 2023 }];
 const citation = items => ({ text: '(Doe, 2024, p. 12; Smith, 2023)', ids: items.map(i => i.id), workspace: { id: 'w' }, href: `https://cite.test/r/-?k=${items[0].id}&w=w&m=e30&cite=${encodeURIComponent(JSON.stringify(items))}` });

@@ -2,8 +2,8 @@
  * them. The worker owns the jobs (background.js); this file is pure, shared and tested. */
 (function (root) {
   const K = root.KeyBrowser ??= {};
-  const ACADEMIC = ['journalArticle', 'article', 'article-journal', 'preprint', 'conferencePaper', 'paper-conference', 'bookSection', 'chapter', 'book', 'report', 'thesis', 'manuscript'];
-  K.isAcademicType = type => ACADEMIC.includes(type);
+  /** Scholarly work, by Key's, CSL's or Zotero's name for its type (Key's table: item-types.js). */
+  K.isAcademicType = type => !!type && (K.keyItemTypes ?? []).some(t => t.academic && (t.id === type || t.csl === type || t.zotero.includes(type)));
   K.isVideoType = type => type === 'videoRecording' || type === 'video';
 
   const FULL_TEXT = ['waiting', 'looking', 'downloading', 'saving', 'pdf', 'page', 'failed'];

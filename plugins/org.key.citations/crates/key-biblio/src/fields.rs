@@ -5,7 +5,7 @@ use serde_json::{Map, Value as Json};
 
 /// Key's bibliographic columns a format can fill directly (camelCase names).
 pub const TEXT_COLUMNS: &[&str] = &[
-    "title", "shortTitle", "date", "containerTitle", "containerShort", "volume", "issue", "pages", "edition", "series", "publisher", "place",
+    "title", "shortTitle", "originalTitle", "date", "containerTitle", "containerShort", "volume", "issue", "pages", "edition", "series", "publisher", "place",
     "institution", "genre", "doi", "isbn", "issn", "pmid", "pmcid", "arxivId", "url", "accessed", "abstract", "language", "rights", "citationKey",
     "extra", "section", "version",
 ];

@@ -390,50 +390,12 @@ fn read_bibdesk_groups(body: &str, groups: &mut HashMap<String, Vec<String>>) {
     }
 }
 
-/// Entry types and the item type each reads as.
-const TYPES: &[(&str, &str)] = &[
-    ("article", "article"),
-    ("book", "book"),
-    ("mvbook", "book"),
-    ("collection", "book"),
-    ("mvcollection", "book"),
-    ("proceedings", "book"),
-    ("mvproceedings", "book"),
-    ("reference", "book"),
-    ("inbook", "chapter"),
-    ("incollection", "chapter"),
-    ("bookinbook", "chapter"),
-    ("suppbook", "chapter"),
-    ("suppcollection", "chapter"),
-    ("inreference", "chapter"),
-    ("inproceedings", "conference-paper"),
-    ("conference", "conference-paper"),
-    ("techreport", "report"),
-    ("report", "report"),
-    ("phdthesis", "thesis"),
-    ("mastersthesis", "thesis"),
-    ("thesis", "thesis"),
-    ("online", "webpage"),
-    ("electronic", "webpage"),
-    ("www", "webpage"),
-    ("webpage", "webpage"),
-    ("unpublished", "manuscript"),
-    ("software", "software"),
-    ("dataset", "dataset"),
-    ("data", "dataset"),
-    ("patent", "patent"),
-    ("misc", "document"),
-    ("manual", "document"),
-    ("booklet", "document"),
-    ("periodical", "document"),
-    ("standard", "standard"),
-];
-
 /// The entry type an item type is written as.
 fn entry_type(item_type: &str, biblatex: bool, genre: Option<&str>) -> &'static str {
     match item_type {
         "article" | "magazine-article" | "newspaper-article" => "article",
         "book" => "book",
+        "edited-volume" => if biblatex { "collection" } else { "book" },
         "chapter" => if biblatex { "incollection" } else { "incollection" },
         "conference-paper" => "inproceedings",
         "report" => if biblatex { "report" } else { "techreport" },
@@ -441,7 +403,9 @@ fn entry_type(item_type: &str, biblatex: bool, genre: Option<&str>) -> &'static 
         "thesis" => {
             if genre.is_some_and(|g| g.to_lowercase().contains("master")) { "mastersthesis" } else { "phdthesis" }
         }
-        "webpage" | "blog-post" | "forum-post" if biblatex => "online",
+        "webpage" | "blog-post" | "forum-post" | "social-post" if biblatex => "online",
+        "case" if biblatex => "jurisdiction",
+        "statute" if biblatex => "legislation",
         "preprint" if biblatex => "online",
         "dataset" if biblatex => "dataset",
         "software" if biblatex => "software",
@@ -457,6 +421,7 @@ const VERBATIM: &[&str] = &["url", "doi", "eprint", "file", "pdf", "local-url", 
 /// Plain field → column, applied to every entry.
 const FIELD_MAP: &[(&str, &str)] = &[
     ("shorttitle", "shortTitle"),
+    ("origtitle", "originalTitle"),
     ("volume", "volume"),
     ("pages", "pages"),
     ("edition", "edition"),
@@ -530,7 +495,7 @@ fn inherit(child: &mut RawEntry, parent: &RawEntry) {
 
 pub fn map_entry(entry: &RawEntry, groups: &HashMap<String, Vec<String>>) -> Record {
     let kind = entry.kind.as_str();
-    let mut item_type = TYPES.iter().find(|(t, _)| *t == kind).map(|(_, i)| *i).unwrap_or("document");
+    let mut item_type = key_store::item_types::from_bibtex(kind).unwrap_or("document");
     if item_type == "article" {
         match entry.get("entrysubtype").map(str::to_lowercase).as_deref() {
             Some("magazine") => item_type = "magazine-article",
@@ -775,6 +740,7 @@ pub fn entry_fields(item: &ExportItem, biblatex: bool, options: &ExportOptions) 
     }
     push("title", text("title").map(|t| latex::protect_case(&enc(&t))));
     push("shorttitle", text("shortTitle").map(|t| enc(&t)));
+    push("origtitle", text("originalTitle").map(|t| enc(&t)));
     let container = text("containerTitle").map(|t| enc(&t));
     match kind.as_str() {
         "article" | "periodical" => push(if biblatex { "journaltitle" } else { "journal" }, container),

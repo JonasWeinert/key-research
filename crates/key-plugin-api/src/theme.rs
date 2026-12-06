@@ -199,6 +199,11 @@ pub const FIXED_TOKENS: &[(&str, &str)] = &[
     ("kx-icon-lg", "icon sizes are fixed by the icon set"),
     ("kx-focus-width", "the focus ring is an accessibility guarantee"),
     ("kx-focus-offset", "the focus ring is an accessibility guarantee"),
+    ("annotation-orange", "a highlight colour is document data: it keeps its colour in every theme"),
+    ("annotation-green", "a highlight colour is document data: it keeps its colour in every theme"),
+    ("annotation-blue", "a highlight colour is document data: it keeps its colour in every theme"),
+    ("annotation-pink", "a highlight colour is document data: it keeps its colour in every theme"),
+    ("annotation-purple", "a highlight colour is document data: it keeps its colour in every theme"),
 ];
 
 /// Named component slots a theme may restyle, and the shell surfaces that read them.

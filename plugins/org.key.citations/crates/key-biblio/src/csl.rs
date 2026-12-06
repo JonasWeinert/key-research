@@ -23,6 +23,7 @@ const VARIABLES: &[(&str, &str)] = &[
     ("title", "title"),
     ("title-short", "shortTitle"),
     ("shortTitle", "shortTitle"),
+    ("original-title", "originalTitle"),
     ("container-title", "containerTitle"),
     ("container-title-short", "containerShort"),
     ("journalAbbreviation", "containerShort"),

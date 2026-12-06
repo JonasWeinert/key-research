@@ -10,39 +10,15 @@ import { Icon, propertyTypeIcon } from "../../../apps/key-office/apps/key/src/re
 import { EntityButton, EntityLink, TagLink, type EntityRef } from "./entity-ui";
 import { formulaValue, type PropertyDefinition } from "../../../apps/key-office/apps/key/src/renderer/PropertySheets";
 import type { Facet, Source } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import itemTypeRegistry from "../../../crates/key-store/item-types.json";
 
 export type FieldSpec = [key: keyof Source & string, label: string, kind?: "url" | "doi" | "number" | "long"];
-const COMMON_TAIL: FieldSpec[] = [
-  ["doi", "DOI", "doi"],
-  ["url", "URL", "url"],
-];
-export const FIELDS: Record<string, FieldSpec[]> = {
-  article: [["containerTitle", "Journal"], ["year", "Year", "number"], ["volume", "Volume"], ["issue", "Issue"], ["pages", "Pages"], ...COMMON_TAIL, ["issn", "ISSN"], ["pmid", "PMID"]],
-  "magazine-article": [["containerTitle", "Magazine"], ["date", "Date"], ["pages", "Pages"], ...COMMON_TAIL],
-  "newspaper-article": [["containerTitle", "Newspaper"], ["date", "Date"], ["pages", "Pages"], ...COMMON_TAIL],
-  preprint: [["containerTitle", "Repository"], ["year", "Year", "number"], ["arxivId", "arXiv ID"], ...COMMON_TAIL],
-  book: [["publisher", "Publisher"], ["place", "Place"], ["year", "Year", "number"], ["edition", "Edition"], ["series", "Series"], ["isbn", "ISBN"], ...COMMON_TAIL],
-  chapter: [["containerTitle", "Book"], ["publisher", "Publisher"], ["place", "Place"], ["year", "Year", "number"], ["pages", "Pages"], ["isbn", "ISBN"], ...COMMON_TAIL],
-  "conference-paper": [["containerTitle", "Proceedings"], ["publisher", "Publisher"], ["year", "Year", "number"], ["pages", "Pages"], ...COMMON_TAIL],
-  report: [["institution", "Institution"], ["genre", "Report type"], ["place", "Place"], ["year", "Year", "number"], ...COMMON_TAIL],
-  thesis: [["institution", "University"], ["genre", "Thesis type"], ["place", "Place"], ["year", "Year", "number"], ...COMMON_TAIL],
-  webpage: [["containerTitle", "Website"], ["date", "Date"], ["accessed", "Accessed"], ["url", "URL", "url"]],
-  "blog-post": [["containerTitle", "Blog"], ["date", "Date"], ["accessed", "Accessed"], ["url", "URL", "url"]],
-  video: [["publisher", "Studio / channel"], ["date", "Date"], ["durationSeconds", "Length (s)", "number"], ["url", "URL", "url"]],
-  audio: [["publisher", "Label / show"], ["date", "Date"], ["durationSeconds", "Length (s)", "number"], ["url", "URL", "url"]],
-  dataset: [["publisher", "Repository"], ["year", "Year", "number"], ["genre", "Version"], ...COMMON_TAIL],
-  software: [["publisher", "Company"], ["year", "Year", "number"], ["genre", "Version"], ["url", "URL", "url"]],
-};
-export const DEFAULT_FIELDS: FieldSpec[] = [["containerTitle", "Published in"], ["publisher", "Publisher"], ["year", "Year", "number"], ...COMMON_TAIL];
-export const MORE_FIELDS: FieldSpec[] = [
-  ["shortTitle", "Short title"],
-  ["containerShort", "Journal abbr."],
-  ["language", "Language"],
-  ["citationKey", "Citation key"],
-  ["pmcid", "PMCID"],
-  ["rights", "Rights"],
-  ["extra", "Extra", "long"],
-];
+export type RegistryField = { key: string; label: string; kind?: string };
+export const fieldSpec = (f: RegistryField): FieldSpec => (f.kind ? [f.key as FieldSpec[0], f.label, f.kind as FieldSpec[2]] : [f.key as FieldSpec[0], f.label]);
+/** Each item type's fields, in order (Key's table: crates/key-store/src/item_types.rs); a type without its own uses DEFAULT_FIELDS. */
+export const FIELDS: Record<string, FieldSpec[]> = Object.fromEntries(itemTypeRegistry.types.filter((t) => t.fields.length).map((t) => [t.id, t.fields.map(fieldSpec)]));
+export const DEFAULT_FIELDS: FieldSpec[] = itemTypeRegistry.defaultFields.map(fieldSpec);
+export const MORE_FIELDS: FieldSpec[] = itemTypeRegistry.moreFields.map(fieldSpec);
 const ROLES = ["author", "editor", "translator", "container-author", "contributor"];
 
 export function indexLabel(source: Source): { tone: string; label: string } {
@@ -105,14 +81,36 @@ export function AutoText({ value, onCommit, className, placeholder, label }: { v
   );
 }
 
-export function FieldRow({ label, value, kind, onCommit, filter, entity, icon }: { label: string; value?: string | number; kind?: string; onCommit: (v: string) => void; filter?: SearchFilter; entity?: EntityRef; icon?: ReactNode }) {
+/** Moving a field among a type's fields: dragged by its label, or Alt+Up/Down in its box. */
+export type FieldMove = { field: string; onMove: (field: string, to: string | -1 | 1) => void };
+const FIELD_DRAG = "application/x-key-field";
+
+export function FieldRow({ label, value, kind, onCommit, filter, entity, icon, move }: { label: string; value?: string | number; kind?: string; onCommit: (v: string) => void; filter?: SearchFilter; entity?: EntityRef; icon?: ReactNode; move?: FieldMove }) {
   const text = value === undefined || value === null ? "" : String(value);
   const [draft, setDraft] = useState(text);
   useEffect(() => setDraft(text), [text]);
   const link = kind === "doi" && text ? `https://doi.org/${text}` : kind === "url" && /^https?:/.test(text) ? text : "";
   return (
-    <label className="kx-field-row" data-icon={icon ? "" : undefined}>
-      <span>{label}</span>
+    <label
+      className="kx-field-row"
+      data-icon={icon ? "" : undefined}
+      onDragOver={move ? (e) => e.dataTransfer.types.includes(FIELD_DRAG) && e.preventDefault() : undefined}
+      onDrop={
+        move
+          ? (e) => {
+              const from = e.dataTransfer.getData(FIELD_DRAG);
+              if (!from) return;
+              e.preventDefault();
+              move.onMove(from, move.field);
+            }
+          : undefined
+      }>
+      <span
+        draggable={!!move}
+        title={move ? "Drag to reorder, or Alt+Up/Down" : undefined}
+        onDragStart={move ? (e) => { e.dataTransfer.setData(FIELD_DRAG, move.field); e.dataTransfer.effectAllowed = "move"; } : undefined}>
+        {label}
+      </span>
       {icon}
       <input
         value={draft}
@@ -121,6 +119,11 @@ export function FieldRow({ label, value, kind, onCommit, filter, entity, icon }:
         onChange={(e) => setDraft(e.target.value)}
         onBlur={() => draft !== text && onCommit(draft)}
         onKeyDown={(e) => {
+          if (move && e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+            e.preventDefault();
+            move.onMove(move.field, e.key === "ArrowUp" ? -1 : 1);
+            return;
+          }
           if (e.key === "Enter") e.currentTarget.blur();
           if (e.key === "Escape") {
             setDraft(text);

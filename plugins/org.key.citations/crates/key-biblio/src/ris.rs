@@ -8,63 +8,8 @@ use serde_json::Value as Json;
 
 const NS: &str = "ris";
 
-const TYPES: &[(&str, &str)] = &[
-    ("JOUR", "article"),
-    ("EJOUR", "article"),
-    ("JFULL", "article"),
-    ("ABST", "article"),
-    ("INPR", "article"),
-    ("MGZN", "magazine-article"),
-    ("NEWS", "newspaper-article"),
-    ("BOOK", "book"),
-    ("EBOOK", "book"),
-    ("EDBOOK", "book"),
-    ("CHAP", "chapter"),
-    ("ECHAP", "chapter"),
-    ("CONF", "conference-paper"),
-    ("CPAPER", "conference-paper"),
-    ("RPRT", "report"),
-    ("THES", "thesis"),
-    ("ELEC", "webpage"),
-    ("WEB", "webpage"),
-    ("BLOG", "blog-post"),
-    ("DATA", "dataset"),
-    ("DBASE", "dataset"),
-    ("COMP", "software"),
-    ("UNPB", "manuscript"),
-    ("MANSCPT", "manuscript"),
-    ("PAT", "patent"),
-    ("SLIDE", "presentation"),
-    ("VIDEO", "video"),
-    ("SOUND", "audio"),
-    ("ART", "image"),
-    ("STAND", "standard"),
-    ("GEN", "document"),
-];
-
 fn ris_type(item_type: &str) -> &'static str {
-    match item_type {
-        "article" | "preprint" => "JOUR",
-        "magazine-article" => "MGZN",
-        "newspaper-article" => "NEWS",
-        "book" => "BOOK",
-        "chapter" => "CHAP",
-        "conference-paper" => "CPAPER",
-        "report" => "RPRT",
-        "thesis" => "THES",
-        "webpage" | "forum-post" => "ELEC",
-        "blog-post" => "BLOG",
-        "dataset" => "DATA",
-        "software" => "COMP",
-        "manuscript" => "UNPB",
-        "patent" => "PAT",
-        "presentation" => "SLIDE",
-        "video" => "VIDEO",
-        "audio" => "SOUND",
-        "image" => "ART",
-        "standard" => "STAND",
-        _ => "GEN",
-    }
+    key_store::item_types::ris(item_type)
 }
 
 /// `("AU", "Smith, J.")` for a tag line.
@@ -113,9 +58,10 @@ fn ris_date(value: &str) -> String {
 
 fn finish(tags: Vec<(String, String)>, line: usize) -> Option<Record> {
     let ty = tags.iter().find(|(t, _)| t == "TY").map(|(_, v)| v.trim().to_uppercase()).unwrap_or_default();
-    let item_type = TYPES.iter().find(|(t, _)| *t == ty).map(|(_, i)| *i).unwrap_or("document");
+    let item_type = key_store::item_types::from_ris(&ty).unwrap_or("document");
     let mut input: SourceInput = fields::reference_input(item_type);
-    if !TYPES.iter().any(|(t, _)| *t == ty) || matches!(ty.as_str(), "EJOUR" | "JFULL" | "ABST" | "INPR" | "EBOOK" | "EDBOOK" | "ECHAP" | "CONF" | "WEB" | "DBASE" | "MANSCPT") {
+    // A type written back as another (EJOUR is written as JOUR) is kept.
+    if ris_type(item_type) != ty {
         keep(&mut input, NS, "TY", &ty);
     }
     let mut record = Record { line, ..Default::default() };
@@ -217,7 +163,7 @@ fn finish(tags: Vec<(String, String)>, line: usize) -> Option<Record> {
         (None, Some(e)) => keep(&mut input, NS, "EP", &e),
         _ => {}
     }
-    let isbn_like = matches!(item_type, "book" | "chapter" | "conference-paper" | "report" | "thesis");
+    let isbn_like = matches!(item_type, "book" | "edited-volume" | "chapter" | "conference-paper" | "report" | "thesis");
     for sn in serial {
         let issn = sn.len() == 9 && sn.as_bytes()[4] == b'-';
         if issn || !isbn_like && fields::text(&input.fields, "issn").is_none() && !(sn.replace('-', "").len() >= 10) {
