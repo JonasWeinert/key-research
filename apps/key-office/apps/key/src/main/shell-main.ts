@@ -987,6 +987,7 @@ function uiHost(w: ShellWindow): UiWindowHost {
     takeNoteAppends: sourceId => takeNoteAppends(sourceId),
     paneState: state => contentState(w, state),
     paneSaved: (viewId, recordId) => contentSaved(w, { viewId, recordId }),
+    openSearch: text => emitTo(w, "search-open", text ?? ""),
     searchPreview: preview => previewResult(w, preview),
     readerFocus: target => readerFocus(target),
     runCommand: (viewId, commandId) => runViewCommand(w, viewId, commandId),

@@ -28,7 +28,7 @@ import { useSearchPopup } from "./contributions/search";
 import type { DraggedItem } from "./item-link";
 import { notesChanged } from "./note-events";
 
-type Open = { mode: "open" } | { mode: "search" } | { mode: "commands" } | { mode: "send"; items: DraggedItem[] };
+type Open = { mode: "open" } | { mode: "search"; text?: string } | { mode: "commands" } | { mode: "send"; items: DraggedItem[] };
 
 export default function CommandCenter({
   invoke,
@@ -96,9 +96,13 @@ export default function CommandCenter({
     return () => window.removeEventListener("key:shortcuts", show);
   }, []);
   useEffect(() => {
-    const show = () => setTimeout(() => setOpen({ mode: "search" }));
-    window.addEventListener("key:search", show);
-    return () => window.removeEventListener("key:search", show);
+    // `detail`: text to search for (a selection looked up), from this window or, through
+    // ui.search.open, from a reader in its own view.
+    const show = (text?: unknown) => setTimeout(() => setOpen({ mode: "search", ...(typeof text === "string" && text.trim() ? { text: text.trim() } : {}) }));
+    const local = (e: Event) => show((e as CustomEvent).detail);
+    window.addEventListener("key:search", local);
+    const off = bridge().on("search-open", show);
+    return () => { window.removeEventListener("key:search", local); off(); };
   }, []);
   useEffect(() => {
     const run = (name: unknown) => {
@@ -230,11 +234,12 @@ export default function CommandCenter({
   if (open.mode === "search")
     return (
       <SearchPopup
+        key={open.text ?? ""}
         invoke={invoke}
         workspaceId={workspaceId}
         label="Search"
         placeholder={section === "sources" ? "Search sources… (or choose All)" : "Search notes, sources, highlights, canvases and pages…"}
-        start={{ kinds: section === "sources" ? ["source"] : [], filters: [] }}
+        start={{ kinds: section === "sources" && !open.text ? ["source"] : [], filters: [], ...(open.text ? { text: open.text } : {}) }}
         commands={registered}
         onExpand={(state) => openSearchTab(workspaceId, state)}
         onClose={close}

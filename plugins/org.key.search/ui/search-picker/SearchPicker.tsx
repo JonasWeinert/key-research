@@ -83,7 +83,7 @@ export interface SearchPickerProps {
   label?: string;
   placeholder?: string;
   /** Search mode: the kinds and filters it starts with. */
-  start?: Omit<FindState, "text">;
+  start?: Omit<FindState, "text"> & { text?: string };
   commands?: Command[];
   /** Commands lead (⌘K); otherwise they show only when they match. */
   commandsFirst?: boolean;
@@ -211,7 +211,7 @@ function SearchPickerBody(props: SearchPickerProps & { webUi: WebSearchSeam | un
   const citing = mode === "cite";
   const options = props.cite;
   const editing = options?.mode === "edit";
-  const [text, setText] = useState(citing ? (options?.query ?? "") : "");
+  const [text, setText] = useState(citing ? (options?.query ?? "") : (props.start?.text ?? ""));
   const [filters, setFilters] = useState<SearchFilter[]>(props.start?.filters ?? []);
   const [kinds, setKinds] = useState<FindKind[]>(citing ? ["source"] : (props.start?.kinds ?? []));
   const [chosenTab, setTabState] = useState<PickerTab>(() => readTab(mode, workspaceId));

@@ -408,7 +408,7 @@ user-facing one carries a `when` [U]. Types: [`contribution.rs`](../../crates/ke
 | Point (`contributes.*`) | Shell surface | Triggers | Replaces today |
 |---|---|---|---|
 | `actions` | the action register (API, MCP, CLI, agent see them too) | — | Rust `Definition`s, TS UI specs |
-| `menus` | `item/context`, `selection/context`, `pdf/selection`, `note/context`, `tab/context`, `database/row`, `toolbar/view`, `app/{file,edit,view,tools}`, `palette` | runs `action` with the menu's context params | `itemMenuEntries` in `item-ui.tsx`, `command-menu.ts`, `selection-actions.ts` |
+| `menus` | `item/context`, `selection/context`, `text/selection` (was `pdf/selection`, still read), `note/context`, `tab/context`, `database/row`, `toolbar/view`, `app/{file,edit,view,tools}`, `palette` | runs `action` with the menu's context params | `itemMenuEntries` in `item-ui.tsx`, `command-menu.ts`, `selection-actions.ts` |
 | `keybindings` | keyboard dispatcher; user remaps win | runs `action` | `CommandSpec.keys` |
 | `shareTargets` | Share popover sections | runs `action` with `{items, payload}` | `renderer/share/providers.ts` |
 | `panels` | sidebar, inspector, drawer, agent sidebar | shown | per-view sidebars |

@@ -1100,7 +1100,7 @@
       "enum": [
         "item/context",
         "selection/context",
-        "pdf/selection",
+        "text/selection",
         "note/context",
         "tab/context",
         "database/row",

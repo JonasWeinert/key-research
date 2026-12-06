@@ -39,6 +39,8 @@ export interface UiWindowHost {
   takeNoteAppends(sourceId: string): unknown[];
   paneState(state: Omit<UiActionParams["ui.pane.state"], "windowId">): void;
   paneSaved(viewId: string, recordId: string): Promise<void>;
+  /** Search Everything, with `text` typed in when given. */
+  openSearch(text?: string): void;
   searchPreview(preview: Omit<UiActionParams["ui.search.preview"], "windowId">): Promise<void>;
   readerFocus(target: Omit<UiActionParams["ui.reader.focus"], "windowId">): void;
   runCommand(viewId: string, commandId: string): void;
@@ -235,6 +237,8 @@ export class UiActions {
         const input = p as UiActionParams["ui.pane.saved"];
         await window.paneSaved(input.viewId, input.recordId); return window.snapshot();
       }
+      case "ui.search.open":
+        window.openSearch((p as UiActionParams["ui.search.open"]).text); return window.snapshot();
       case "ui.search.preview": {
         const { windowId: _, ...preview } = p as UiActionParams["ui.search.preview"];
         await window.searchPreview(preview); return window.snapshot();

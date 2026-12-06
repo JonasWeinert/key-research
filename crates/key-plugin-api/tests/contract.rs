@@ -480,3 +480,12 @@ fn hosts_mount_in_the_shells_slots_with_the_same_ui_rules() {
     value["contributes"]["hosts"][0]["slot"] = json!("window.title");
     assert!(serde_json::from_value::<Manifest>(value).is_err(), "only the shell's slots");
 }
+
+/// `pdf/selection` became `text/selection` (every reader and editor); old manifests still load.
+#[test]
+fn the_text_selection_menu_reads_its_old_pdf_name() {
+    use key_plugin_api::contribution::MenuId;
+    let old: MenuId = serde_json::from_value(json!("pdf/selection")).unwrap();
+    assert_eq!(old, MenuId::TextSelection);
+    assert_eq!(serde_json::to_value(MenuId::TextSelection).unwrap(), json!("text/selection"));
+}

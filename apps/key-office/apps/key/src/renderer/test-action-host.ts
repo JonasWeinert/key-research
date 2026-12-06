@@ -35,6 +35,7 @@ export function legacyShellVerb(name: string, params: Record<string, unknown>): 
     case "ui.note.takeAppends": return ["take-note-appends", p];
     case "ui.pane.state": return ["content-state", p];
     case "ui.pane.saved": return ["content-saved", p];
+    case "ui.search.open": return ["search-open", p];
     case "ui.search.preview": return ["preview-result", p];
     case "ui.reader.focus": return ["reader-focus", p];
     default: {
