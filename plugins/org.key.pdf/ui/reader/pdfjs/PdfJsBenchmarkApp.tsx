@@ -52,6 +52,7 @@ import {
   newBookmark,
   saveCanonicalAnnotations,
   splitAnnotations,
+  textForRange,
   searchReaderDocument,
   upsertAnnotationComment,
   watchNativeCompanion,
@@ -2263,6 +2264,8 @@ function PdfJsBenchmarkApp({
   // Settings › Reading changes reach an open reader at once.
   useEffect(() => overlayRef.current?.setLinkMarks(linkMarks), [linkMarks]);
   useEffect(() => overlayRef.current?.repaintColors(), [palette.version]);
+  // The open highlight (its card or menu showing) has a handle at each end to resize it (R7).
+  useEffect(() => overlayRef.current?.setResizable(!selection && activeAnnotation ? activeAnnotation.id : null), [activeAnnotation, selection]);
   useEffect(() => {
     if (hoverCards) return;
     setHoveredCitation(null);
@@ -2454,6 +2457,18 @@ function PdfJsBenchmarkApp({
       deletedAnnotationsRef.current.clear();
       overlay.setAnnotations(restoredMarks);
       setBookmarks(annotationStoreRef.current ? [] : restoredBookmarks);
+      overlay.onAnnotationResize((annotation, range) => {
+        const current = annotationSnapshotRef.current.find(a => a.id === annotation.id);
+        if (!current) return;
+        const text = textForRange(overlay.textPages, range);
+        const { anchor: _stale, ...rest } = current;
+        const resized: ReaderAnnotation = { ...rest, range, text, updatedAt: new Date().toISOString() };
+        updateAnnotationsRef.current([...annotationSnapshotRef.current.filter(a => a.id !== annotation.id), resized]);
+        const saved = annotationSnapshotRef.current.find(a => a.id === annotation.id) ?? resized;
+        setActiveAnnotation(saved);
+        setContextRect(overlay.viewportRectForRange(range) ?? null);
+        setStatus('Highlight resized');
+      });
       overlay.onSelection(snapshot => {
         setSelection(snapshot);
         setContextRect(snapshot?.viewportRect ?? null);
@@ -2750,6 +2765,7 @@ function PdfJsBenchmarkApp({
       .catch(error => setStatus(`Benchmark fixture failed: ${String(error)}`));
   }, [initialFile, load]);
 
+  const updateAnnotationsRef = useRef<(next: ReaderAnnotation[]) => void>(() => undefined);
   const updateAnnotations = useCallback((next: ReaderAnnotation[]) => {
     const documentId = documentIdRef.current;
     if (!documentId) return;
@@ -2773,6 +2789,7 @@ function PdfJsBenchmarkApp({
     void (store ? store.save(next, [...deletedAnnotationsRef.current]) : saveCanonicalAnnotations(documentId, next, [...deletedAnnotationsRef.current])).then(() => { if (documentIdRef.current === documentId) setStatus('Annotation saved'); }).catch(error => { if (documentIdRef.current === documentId) setStatus(`Annotation not saved: ${String(error)}`); });
     overlayRef.current?.setAnnotations(next);
   }, []);
+  updateAnnotationsRef.current = updateAnnotations;
 
   const addHighlight = useCallback(
     (color: HighlightColor, kind?: MarkKind) => {

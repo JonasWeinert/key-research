@@ -137,6 +137,15 @@ export function normalizeRange(first: TextPosition, second: TextPosition): TextR
     : { start: second, end: first };
 }
 
+/** A highlight's range with one end moved to `to` (R7); dragged past the other end, the ends swap. */
+export function resizedRange(range: TextRange, edge: 'start' | 'end', to: TextPosition): TextRange {
+  return edge === 'start' ? normalizeRange(to, range.end) : normalizeRange(range.start, to);
+}
+
+export function sameRange(a: TextRange, b: TextRange) {
+  return a.start.page === b.start.page && a.start.index === b.start.index && a.end.page === b.end.page && a.end.index === b.end.index;
+}
+
 export function loadReaderAnnotations(documentId: string): ReaderAnnotation[] {
   try {
     const stored = JSON.parse(

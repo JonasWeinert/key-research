@@ -17,6 +17,7 @@ import {
   upsertAnnotationComment,
   bookmarkPlace,
   newBookmark,
+  resizedRange,
   splitAnnotations,
 } from '../../ui/reader/pdfjs/reader-model';
 
@@ -337,5 +338,16 @@ describe('personal bookmarks', () => {
     const toc = [{ title: 'Introduction', page: 0 }, { title: 'Results', page: 4, destinationY: 0.2 }, { title: 'Discussion', page: 5, destinationY: 0.8 }];
     expect(bookmarkPlace(later, toc)).toBe('Page 6 · Results');
     expect(bookmarkPlace(later)).toBe('Page 6');
+  });
+});
+
+describe('resizing a highlight', () => {
+  it('moves the dragged end and swaps the ends when dragged past the other one', () => {
+    const range = { start: { page: 1, index: 10 }, end: { page: 2, index: 4 } };
+    expect(resizedRange(range, 'start', { page: 1, index: 3 })).toEqual({ start: { page: 1, index: 3 }, end: { page: 2, index: 4 } });
+    expect(resizedRange(range, 'end', { page: 3, index: 0 })).toEqual({ start: { page: 1, index: 10 }, end: { page: 3, index: 0 } });
+    // The start dragged beyond the end: the old end is now the start.
+    expect(resizedRange(range, 'start', { page: 2, index: 9 })).toEqual({ start: { page: 2, index: 4 }, end: { page: 2, index: 9 } });
+    expect(resizedRange(range, 'end', { page: 0, index: 7 })).toEqual({ start: { page: 0, index: 7 }, end: { page: 1, index: 10 } });
   });
 });
