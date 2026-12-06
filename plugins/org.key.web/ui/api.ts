@@ -6,7 +6,8 @@ import type { default as WebResults, WebPill, copyCitation } from "./WebResults"
 import type { default as WebPreview } from "./WebPreview";
 import type { EnginePicker } from "./web-engines";
 import type { shortAuthors, snippetOf } from "./web-hits";
-import type { openWebPage, openWebSearchHit } from "./web-page-open";
+import type { focusWebPage, openWebPage, openWebSearchHit } from "./web-page-open";
+import type { WebPageReader } from "./WebPageReader";
 import type { SavePageOffer, saveSourceWebPage } from "./source-web-page";
 import type { WebPdfControl } from "./WebPdfControl";
 import type { webLinks } from "./web-links";
@@ -18,6 +19,8 @@ export type { WebResult, WebPage, WebProviderInfo } from "./web-hits";
 export type { WebPdfInfo } from "./WebPdfControl";
 export type { WebLink } from "./web-links";
 export type { WebBarState, WebPageOp } from "./BrowserBar";
+export type { ReaderBook } from "./WebPageReader";
+export type { WebAnchor } from "./web-anchors";
 
 /** `org.key.web.search`: web search beside the workspace's results (the search page's Web pill,
  *  the search picker's Online tab). Hooks are called only by a component drawn while the seam is
@@ -55,3 +58,13 @@ export const WEB_READER_SEAM = "org.key.web.reader";
  *  opens as a browser tab that is that item. Every change tells the workspace
  *  (`key:web-links-changed`). Absent while Web is off: the links stay in the workspace. */
 export type WebLinksSeam = typeof webLinks & { LinkSheet: typeof WebLinkSheet };
+
+/** `org.key.web.pageReader`: the saved page's reader drawing another plugin's pages (its `book`
+ *  prop: org.key.epub's chapters), with the same selection menu, highlights, find and reading
+ *  mode; `focusWebPage` goes to a highlight, a passage or an element (`target`) in it. Absent
+ *  while web is off. */
+export interface WebPageReaderSeam {
+  WebPageReader: typeof WebPageReader;
+  focusWebPage: typeof focusWebPage;
+}
+export const WEB_PAGE_READER_SEAM = "org.key.web.pageReader";

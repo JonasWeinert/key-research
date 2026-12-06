@@ -13,7 +13,7 @@ import { withKeys } from "../../../apps/key-office/apps/key/src/renderer/contrib
 // the frame's document to select, highlight and scroll; highlights are the library's
 // annotations, anchored by text quote and position (web-anchors.ts).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
+import { Icon, type IconName } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { iconUrl } from "../../../apps/key-office/apps/key/src/renderer/source-icon";
 import { bridge, type Invoke, type Source } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 import { openItemAt, toast } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
@@ -164,6 +164,30 @@ function looksBlank(d: Document) {
   return hidden(d.documentElement) || hidden(d.body) || d.body.innerText.trim().length < 40;
 }
 
+/** Another plugin's pages in this reader (org.key.epub's books, through `org.key.web.pageReader`):
+ *  its HTML in place of the saved page's, the anchor its highlights keep, reading mode's calls
+ *  and its contents. Highlights are placed on the page by their text selectors, as a saved
+ *  page's are; the plugin adds its own fields (an EPUB CFI) when one is made. */
+export interface ReaderBook {
+  /** The page to show; made safe again here as a saved page is. */
+  load(): Promise<{ html: string }>;
+  /** What the bar shows it as. */
+  label: string;
+  icon: IconName;
+  subtitle?: string;
+  /** The anchor kind its highlights are stored as. */
+  anchorKind: string;
+  /** A new highlight's anchor as the plugin keeps it, from the reader's text anchor. */
+  anchor(anchor: WebAnchor): Promise<WebAnchor>;
+  /** Reading mode's calls (a saved page's are `web.reflow.*`). */
+  reflow: {
+    document(offset?: number): Promise<ReadingReply>;
+    resource(resource: number): Promise<string>;
+    locate(selection: { item: unknown; part: unknown; start: number; end: number }): Promise<{ certain: boolean; start?: number; end?: number; exact?: string; prefix?: string; suffix?: string }>;
+    project(ranges: { start: number; end: number }[]): Promise<Stretch[][]>;
+  };
+}
+
 interface WebPageReaderProps {
   invoke: Invoke;
   workspaceId: string;
@@ -173,6 +197,8 @@ interface WebPageReaderProps {
   panelTab?: PanelTab;
   /** Actions the host adds to the selection menu, after Cite (ReadingMode.tsx ReaderSelectionAction). */
   selectionActions?: ReaderSelectionAction[];
+  /** Another plugin's pages, shown in place of a saved web page. */
+  book?: ReaderBook;
 }
 
 /** No reading mode while org.key.pdf (which draws it) is off. */
@@ -192,8 +218,10 @@ function WebPageReaderBody({
   viewId,
   panelTab,
   selectionActions,
+  book,
   pdf,
 }: WebPageReaderProps & { pdf: PdfReading | undefined }) {
+  const anchorKind = book?.anchorKind ?? "web";
   const palette = usePalette(workspaceId);
   const [markKind, setMarkKind] = useMarkKind();
   const [source, setSource] = useState<Source | null>(null);
@@ -248,7 +276,7 @@ function WebPageReaderBody({
     setError("");
     void Promise.all([
       invoke<Source | null>("store_source", { id: sourceId }, workspaceId),
-      webAction<{ html: string }>("web.page.html", workspaceId, { id: sourceId }),
+      book ? book.load() : webAction<{ html: string }>("web.page.html", workspaceId, { id: sourceId }),
     ])
       .then(([s, file]) => {
         if (!live) return;
@@ -259,13 +287,13 @@ function WebPageReaderBody({
     return () => {
       live = false;
     };
-  }, [invoke, workspaceId, sourceId]);
+  }, [invoke, workspaceId, sourceId, book]);
   const loadAnnotations = useCallback(
     () =>
       invoke<WebAnnotation[]>("library_annotations", { hash: sourceId }, workspaceId)
-        .then((list) => setAnnotations(list.filter((a) => a?.anchor?.kind === "web")))
+        .then((list) => setAnnotations(list.filter((a) => a?.anchor?.kind === anchorKind)))
         .catch(() => undefined),
-    [invoke, workspaceId, sourceId],
+    [invoke, workspaceId, sourceId, anchorKind],
   );
   useEffect(() => {
     void loadAnnotations();
@@ -277,6 +305,15 @@ function WebPageReaderBody({
 
   const save = useCallback(
     async (upserts: WebAnnotation[], deleted: string[] = []) => {
+      // A new highlight in another plugin's pages keeps that plugin's anchor.
+      if (book) {
+        try {
+          upserts = await Promise.all(upserts.map(async (u) => (u.anchor?.kind === "web" ? { ...u, anchor: await book.anchor(u.anchor) } : u)));
+        } catch (e) {
+          toast(couldNot("place the highlight", e));
+          return;
+        }
+      }
       setAnnotations((list) => [...list.filter((a) => !deleted.includes(a.id) && !upserts.some((u) => u.id === a.id)), ...upserts]);
       try {
         await invoke("library_apply_annotations", { hash: sourceId, upserts, deleted }, workspaceId);
@@ -285,7 +322,7 @@ function WebPageReaderBody({
         void loadAnnotations();
       }
     },
-    [invoke, workspaceId, sourceId, loadAnnotations],
+    [invoke, workspaceId, sourceId, loadAnnotations, book],
   );
 
   /** A rectangle in the frame, in the reader body's coordinates. */
@@ -347,7 +384,7 @@ function WebPageReaderBody({
    *  hit's stays lit until the page is clicked). */
   const lit = useRef<Element[]>([]);
   const goTo = useCallback(
-    (d: Document, focus: { annotationId?: string; text?: string; fallback?: string[]; keep?: boolean }) => {
+    (d: Document, focus: { annotationId?: string; text?: string; fallback?: string[]; keep?: boolean; target?: string }) => {
       setContext(null);
       setDraft(null);
       unwrap(lit.current);
@@ -358,6 +395,9 @@ function WebPageReaderBody({
       for (const text of [focus.text, ...(focus.fallback ?? [])]) {
         if (text && (at = locate(index, undefined, text))) break;
       }
+      // A place on the page by its element (a book's chapter or contents entry).
+      const target = !at && focus.target ? d.getElementById(focus.target) : null;
+      if (target) return void target.scrollIntoView({ block: "start", behavior: "smooth" });
       if (!at) return focus.text || focus.fallback?.length ? toast("That passage is not on the saved page") : undefined;
       const marks = wrapRange(index, at.start, at.end, () => {
         const m = d.createElement("mark");
@@ -581,7 +621,7 @@ function WebPageReaderBody({
   const showPanel = (tab: PanelTab) => {
     if (viewId) void shellUi.webPanel(viewId, tab);
   };
-  useStatusItems(viewId, webPanelStatusItems(panelTab), (id) => showPanel(id as PanelTab));
+  useStatusItems(viewId, book ? [] : webPanelStatusItems(panelTab), (id) => showPanel(id as PanelTab));
   const citationCard = useWebReferences({
     doc,
     frame,
@@ -601,17 +641,30 @@ function WebPageReaderBody({
   saveRef.current = save;
   const citeRef = useRef(cite);
   citeRef.current = cite;
+  /** Page offsets as reading mode's stretches. */
+  const project = useCallback(
+    (ranges: { start: number; end: number }[]) => (book ? book.reflow.project(ranges) : webAction<Stretch[][]>("web.reflow.project", workspaceId, { id: sourceId, ranges })),
+    [book, workspaceId, sourceId],
+  );
+  /** Goes to an element of the page (a link within it), in either view. */
+  const showTargetRef = useRef((_: string) => {});
+  showTargetRef.current = (target: string) => {
+    const d = docRef.current;
+    if (!d) return;
+    if (readingOn.current) setPendingFocus({ sourceId, target });
+    else goTo(d, { target });
+  };
   const backend = useMemo<WebReadingBackend>(
     () => ({
       load: (first) =>
-        webAction<ReadingReply>("web.reflow.document", workspaceId, { id: sourceId, ...(first ? { offset: startRef.current } : {}) }).then((reply) => {
+        (book ? book.reflow.document(first ? startRef.current : undefined) : webAction<ReadingReply>("web.reflow.document", workspaceId, { id: sourceId, ...(first ? { offset: startRef.current } : {}) })).then((reply) => {
           hostText.current = reply.text;
           return reply;
         }),
       resource: (n) => {
         let found = pictures.current.get(n);
         if (!found) {
-          found = webAction<{ src: string }>("web.reflow.resource", workspaceId, { id: sourceId, resource: n }).then((r) => r.src);
+          found = book ? book.reflow.resource(n) : webAction<{ src: string }>("web.reflow.resource", workspaceId, { id: sourceId, resource: n }).then((r) => r.src);
           pictures.current.set(n, found);
         }
         return found;
@@ -623,13 +676,10 @@ function WebPageReaderBody({
         // The host's text must be the reader's, or no place it gives is certain.
         const mine = fingerprint(index.text);
         if (!hostText.current || hostText.current.length !== mine.length || hostText.current.hash !== mine.hash) return null;
-        const found = await webAction<{ certain: boolean; start?: number; end?: number; exact?: string; prefix?: string; suffix?: string }>("web.reflow.locate", workspaceId, {
-          id: sourceId,
-          item: selection.item,
-          part: selection.part,
-          start: selection.start,
-          end: selection.end,
-        });
+        const place = { item: selection.item, part: selection.part, start: selection.start, end: selection.end };
+        const found = book
+          ? await book.reflow.locate(place)
+          : await webAction<{ certain: boolean; start?: number; end?: number; exact?: string; prefix?: string; suffix?: string }>("web.reflow.locate", workspaceId, { id: sourceId, ...place });
         if (!found.certain || found.start == null || found.end == null || !found.exact || index.text.slice(found.start, found.end) !== found.exact) return null;
         const now = new Date().toISOString();
         const anchor: WebAnchor = {
@@ -656,10 +706,10 @@ function WebPageReaderBody({
         await navigator.clipboard.writeText(selection.text);
         toast("Copied");
       },
-      // As a link in the saved page: Key's browser, in a tab.
-      openLink: (href) => void window.open(href, "_blank"),
+      // As a link in the saved page: Key's browser, in a tab; a link within the page goes there.
+      openLink: (href) => (href.startsWith("#") ? showTargetRef.current(decodeURIComponent(href.slice(1))) : void window.open(href, "_blank")),
     }),
-    [invoke, workspaceId, sourceId],
+    [invoke, workspaceId, sourceId, book],
   );
 
   /** Scrolls the saved page so that text offset `offset` is at the top. */
@@ -716,16 +766,25 @@ function WebPageReaderBody({
       if (at) break;
       if (text) at = locate(index, undefined, text);
     }
+    // A place by its element: reading mode scrolls to the item it is in.
+    const target = !at && focus.target ? d.getElementById(focus.target) : null;
+    if (target) {
+      const offset = offsetOf(index, target, 0);
+      void project([{ start: offset, end: offset + 1 }])
+        .then(([stretches]) => (stretches?.length ? readingRef.current?.scrollToItem(stretches[0].item) : undefined))
+        .catch(() => undefined);
+      return;
+    }
     if (!at) return void toast("That passage is not on the saved page");
     const range = at;
-    void webAction<Stretch[][]>("web.reflow.project", workspaceId, { id: sourceId, ranges: [range] })
+    void project([range])
       .then(([stretches]) => {
         if (stretches?.length && readingRef.current?.showPassage(stretches, focus.keep)) return;
         exitReading(null);
         setTimeout(() => goTo(d, focus), 120);
       })
       .catch(() => goTo(d, focus));
-  }, [pendingFocus, reading, readingState?.ready, invoke, sourceId, workspaceId, exitReading, goTo]);
+  }, [pendingFocus, reading, readingState?.ready, invoke, sourceId, workspaceId, exitReading, goTo, project]);
 
   // Find, in either view: in reading mode its text; on the saved page the frame's own.
   const [finding, setFinding] = useState(false);
@@ -827,13 +886,17 @@ function WebPageReaderBody({
   return (
     <div ref={navigationRoot} className="kx-web-reader">
       <header className="kx-web-reader-bar">
-        <Icon name="globe" size={13} className="kx-web-reader-kind" />
+        <Icon name={book?.icon ?? "globe"} size={13} className="kx-web-reader-kind" />
         <div className="kx-web-reader-title">
-          <strong title={source?.title}>{source?.title || "Web page"}</strong>
-          <span>
-            {host(url)}
-            {captured && <> · Saved {formatDate(captured)}</>}
-          </span>
+          <strong title={source?.title}>{source?.title || book?.label || "Web page"}</strong>
+          {book ? (
+            <span>{book.subtitle ?? book.label}</span>
+          ) : (
+            <span>
+              {host(url)}
+              {captured && <> · Saved {formatDate(captured)}</>}
+            </span>
+          )}
         </div>
         <span className="kx-spacer" />
         {/* The title gives way first, then the tools drop into the More menu (Find and the
@@ -892,7 +955,7 @@ function WebPageReaderBody({
               <Icon name="search" size={14} />
             </button>
           </OverflowItem>
-          {url && (
+          {url && !book && (
             <OverflowItem id="live" priority={1} collapse="icon" label="Open the live page" icon={<Icon name="external" size={13} />} className="kx-web-reader-live">
               <button type="button" className="kx-web-reader-action" title={`Open the live page: ${url}`} onClick={() => window.open(url, "_blank")}>
                 <Icon name="external" size={13} />
@@ -900,14 +963,14 @@ function WebPageReaderBody({
               </button>
             </OverflowItem>
           )}
-          <OverflowItem id="panels" priority={0} label="Panels">
+          {!book && <OverflowItem id="panels" priority={0} label="Panels">
             <button type="button" className="kx-icon-button" title="Details and notes" aria-label="Details and notes" aria-pressed={panelTab === "details"} data-active={panelTab === "details" || undefined} onClick={() => showPanel("details")}>
               <Icon name="info" size={14} filled={panelTab === "details"} />
             </button>
             <button type="button" className="kx-icon-button" title={panelTab ? "Hide the panel" : "Show highlights"} aria-label="Highlights" aria-pressed={panelTab === "highlights"} data-active={panelTab === "highlights" || undefined} onClick={() => showPanel(panelTab ? panelTab : "highlights")}>
               <Icon name="panelRight" size={14} filled={!!panelTab} />
             </button>
-          </OverflowItem>
+          </OverflowItem>}
         </OverflowToolbar>
       </header>
       <div className="kx-web-reader-body" ref={body}>
@@ -915,7 +978,7 @@ function WebPageReaderBody({
           {page && (
             <iframe
               ref={frame}
-              title={source?.title || "Saved web page"}
+              title={source?.title || (book ? book.label : "Saved web page")}
               sandbox="allow-same-origin"
               referrerPolicy="no-referrer"
               srcDoc={page.html}
@@ -941,9 +1004,9 @@ function WebPageReaderBody({
             }}
           />
         )}
-        {reading && pdf && popover?.kind === "type" && <pdf.TypographyPopover original="web page" anchor={popover.anchor} value={typography} onChange={setTypography} onClose={() => setPopover(undefined)} />}
+        {reading && pdf && popover?.kind === "type" && <pdf.TypographyPopover original={book ? "book" : "web page"} anchor={popover.anchor} value={typography} onChange={setTypography} onClose={() => setPopover(undefined)} />}
         {reading && pdf && popover?.kind === "contents" && (
-          <pdf.ContentsPopover original="web page" anchor={popover.anchor} entries={readingState?.outline ?? []} onPick={(item) => readingRef.current?.scrollToItem(item)} onClose={() => setPopover(undefined)} />
+          <pdf.ContentsPopover original={book ? "book" : "web page"} anchor={popover.anchor} entries={readingState?.outline ?? []} onPick={(item) => readingRef.current?.scrollToItem(item)} onClose={() => setPopover(undefined)} />
         )}
         {finding && (
           <form

@@ -1836,6 +1836,7 @@ dependencies = [
  "key-connectors",
  "key-databases",
  "key-endnote",
+ "key-epub",
  "key-ereader",
  "key-favicons",
  "key-feeds",
@@ -1894,6 +1895,20 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+]
+
+[[package]]
+name = "key-epub"
+version = "0.1.0"
+dependencies = [
+ "base64",
+ "key-plugin",
+ "key-reflow",
+ "key-store",
+ "quick-xml",
+ "serde",
+ "serde_json",
+ "zip",
 ]
 
 [[package]]

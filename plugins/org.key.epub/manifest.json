@@ -1,0 +1,465 @@
+{
+  "manifestVersion": 1,
+  "id": "org.key.epub",
+  "name": "EPUB Books",
+  "version": "0.1.0",
+  "publisher": {
+    "id": "org.key",
+    "name": "Key"
+  },
+  "description": "Reads EPUB books in the library on this computer: chapters, contents, highlights and search.",
+  "license": "LicenseRef-Key",
+  "layer": "core",
+  "keyApi": "^0.1",
+  "runtime": {
+    "kind": "rust",
+    "crate": "key-epub"
+  },
+  "provides": [
+    {
+      "seam": "annotation.anchor",
+      "version": "1.0.0"
+    }
+  ],
+  "permissions": [
+    {
+      "permission": {
+        "kind": "provide",
+        "seams": [
+          "annotation.anchor"
+        ]
+      },
+      "reason": "Highlights in a book keep their place as an EPUB CFI (an epub-cfi anchor) with their quote; this plugin writes and finds them."
+    },
+    {
+      "permission": {
+        "kind": "background"
+      },
+      "reason": "Reads the text of books added to the library, a few at a time, so they can be searched."
+    }
+  ],
+  "scheduling": {
+    "commands": [
+      {
+        "command": "epub_book",
+        "slow": true
+      },
+      {
+        "command": "epub_anchor"
+      },
+      {
+        "command": "epub_resolve"
+      },
+      {
+        "command": "epub_reflow_document",
+        "slow": true
+      },
+      {
+        "command": "epub_reflow_locate"
+      },
+      {
+        "command": "epub_reflow_project"
+      },
+      {
+        "command": "epub_reflow_resource"
+      },
+      {
+        "command": "epub_extract",
+        "class": "background",
+        "slow": true,
+        "notices": [
+          {
+            "channel": "library-changed"
+          }
+        ]
+      },
+      {
+        "command": "epub_sweep",
+        "class": "background",
+        "slow": true,
+        "notices": [
+          {
+            "channel": "library-changed"
+          }
+        ]
+      }
+    ],
+    "jobs": [
+      {
+        "id": "readBooks",
+        "action": "epub.sweep",
+        "everySecs": 300,
+        "class": "background"
+      }
+    ]
+  },
+  "owns": {
+    "actions": [
+      "epub.*"
+    ],
+    "commands": [
+      "epub.*"
+    ],
+    "crates": [
+      "key-epub"
+    ]
+  },
+  "contributes": {
+    "views": [
+      {
+        "id": "epub",
+        "title": "Book",
+        "icon": "book",
+        "ui": {
+          "kind": "native",
+          "component": "epub"
+        }
+      }
+    ],
+    "actions": [
+      {
+        "name": "epub.book",
+        "title": "An EPUB book's pages",
+        "description": "An EPUB book of the library made safe to read: its chapters as one page of HTML (no scripts, styles or remote loads; the book's pictures inlined), its table of contents and chapters with their places in the page's text, and that text's length and checksum.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            },
+            "id": {
+              "type": "string",
+              "description": "The EPUB book's source id"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "epub.anchor",
+        "title": "Anchor a passage of an EPUB book",
+        "description": "The anchor a highlight of a passage keeps: its EPUB CFI, and the quote with its context (also as text selectors). Offsets are UTF-16 units into the text of the book's page.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            },
+            "id": {
+              "type": "string",
+              "description": "The EPUB book's source id"
+            },
+            "start": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Where the passage starts"
+            },
+            "end": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Where it ends"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id",
+            "start",
+            "end"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "epub.resolve",
+        "title": "Find a place in an EPUB book",
+        "description": "Where an EPUB CFI, or a stored epub-cfi anchor (its CFI, else its quote), is in the text of the book's page: start and end offsets, or null when it is not in the book.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            },
+            "id": {
+              "type": "string",
+              "description": "The EPUB book's source id"
+            },
+            "cfi": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "An EPUB CFI, epubcfi(…)"
+            },
+            "anchor": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "description": "Or a stored epub-cfi anchor"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "epub.reflow.document",
+        "title": "An EPUB book in reading mode",
+        "description": "The book's page as reading mode's reflowed document, with its highlights placed in it.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            },
+            "id": {
+              "type": "string",
+              "description": "The EPUB book's source id"
+            },
+            "offset": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "description": "A text offset to open at"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "epub.reflow.locate",
+        "title": "Place a reading-mode selection in an EPUB book",
+        "description": "A selection in reading mode, placed in the text of the book's page: certain when its ends and its text are the page's.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            },
+            "id": {
+              "type": "string",
+              "description": "The EPUB book's source id"
+            },
+            "item": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "part": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "start": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Start within the item's part"
+            },
+            "end": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "End within the item's part"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id",
+            "item",
+            "start",
+            "end"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "epub.reflow.project",
+        "title": "Show page places in reading mode",
+        "description": "Ranges of the book's page text as reading mode's stretches (item, part, start, end).",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            },
+            "id": {
+              "type": "string",
+              "description": "The EPUB book's source id"
+            },
+            "ranges": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id",
+            "ranges"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "epub.reflow.resource",
+        "title": "A picture of an EPUB book in reading mode",
+        "description": "A picture reading mode shows, as its inlined data: URL.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            },
+            "id": {
+              "type": "string",
+              "description": "The EPUB book's source id"
+            },
+            "resource": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id",
+            "resource"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "epub.extract",
+        "title": "Read an EPUB book's text for search",
+        "description": "Reads the book's chapters again and keeps their text by section for search (the book is indexed again); the book's title, authors, publisher, year, language, ISBN and description fill in the source's where it has none.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            },
+            "id": {
+              "type": "string",
+              "description": "The EPUB book's source id"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "epub.sweep",
+        "title": "Read new EPUB books",
+        "description": "Reads the text of the newest books whose text is not kept for search yet, a few at a time. Run by the background job.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      }
+    ]
+  }
+}

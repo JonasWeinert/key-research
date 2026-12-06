@@ -6,6 +6,7 @@ import { libraryAction } from "./actions-library";
 // copy a link or citation, and be sent to a canvas or note. Views register here so a
 // send reaches an open editor rather than racing it through the store.
 import type { MediaSources } from "../../../../../../plugins/org.key.media/ui/api";
+import type { EpubReaderSeam } from "../../../../../../plugins/org.key.epub/ui/api";
 import { CITATIONS_OFF, citationsCopy, requireCitations } from "./contributions/citations";
 import type { IconName } from "./icons";
 import { bridge, shortCreators, type Invoke, type Note, type PersonPageData, type Source, type TagPageData, type TopicPageData, type VenuePageData } from "./library-api";
@@ -288,6 +289,12 @@ export function openItemAt(item: ItemLink, placement: Placement = "tab", title?:
  *  deck in its document tab, at `place`; false when its file is something else (or it has none). */
 async function openSourceDocument(invoke: Invoke, workspaceId: string, id: string, place: { anchor?: string; text?: string }, where: Record<string, unknown>): Promise<boolean> {
   const source = await libraryAction("library.source.get", { workspaceId, id }).catch(() => null);
+  // An EPUB book opens in its reader (org.key.epub) at the section or the passage.
+  const books = source?.kind === "epub" && source.filePath ? seam<EpubReaderSeam>("org.key.epub.reader") : undefined;
+  if (books) {
+    await books.open(workspaceId, id, { target: place.anchor, text: place.text, keep: !!place.text }, source?.title ?? undefined, where);
+    return true;
+  }
   const path = source?.filePath;
   if (!path || !isDocumentFile(path)) return false;
   await openDocumentFile(path, workspaceId, place, where);

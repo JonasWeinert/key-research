@@ -1406,6 +1406,16 @@ impl Indexer {
                     self.set_reading(Some(Job { stage: "chunking".into(), done: 1, total: 1, ..job.clone() }));
                     (body, 0, "document".to_string(), None)
                 }
+                // An EPUB book: its chapters as org.key.epub read them (key_store::extracted), by
+                // section like a document; none until the plugin has read the file, which then
+                // has it indexed again.
+                (None, None) if source.kind == "epub" => {
+                    let body = match self.store.extracted_text(&hash)? {
+                        Some((_, document)) => chunk_document(&serde_json::from_value(document).map_err(|e| e.to_string())?),
+                        None => Vec::new(),
+                    };
+                    (body, 0, "epub".to_string(), None)
+                }
                 (None, None) => {
                     let pages = match source.kind.as_str() {
                         "pdf" => pdf.pages(&path, &hash, &|done, total| {
@@ -2145,6 +2155,30 @@ mod tests {
         store.set_chunk_vectors(&[(own[0].0, vec![0.5; key_store::EMBEDDING_DIMENSIONS])]).unwrap();
         assert_eq!(store.source_chunks_without_vectors(&source.id, 100).unwrap().len(), own.len() - 1);
         assert_eq!(store.chunks_without_vectors(10).unwrap().len(), own.len() - 1);
+    }
+
+    /// An EPUB book's passages are the text org.key.epub kept for it (key_store::extracted), by
+    /// section; before it is kept the book has none.
+    #[test]
+    fn an_epub_book_is_chunked_from_its_extracted_sections() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path().join(".key")).unwrap();
+        let indexer = idle(&store, dir.path());
+        let path = dir.path().join("Book.epub");
+        std::fs::write(&path, "PK book").unwrap();
+        let input = serde_json::from_value(serde_json::json!({"kind": "epub", "title": "Book", "filePath": path, "indexStatus": "pending"})).unwrap();
+        let source = store.insert_source(input).unwrap();
+        indexer.prepare(&source.id, &NoPdf).unwrap();
+        assert!(store.source_chunks_without_vectors(&source.id, 10).unwrap().is_empty());
+        let hash = file_hash(&path).unwrap();
+        let document = serde_json::json!({"title": "Book", "sections": [
+            {"anchor": "heading:c0", "heading": "Lighthouses", "level": 1, "paragraphs": ["Keepers lived on the rocks for months at a time."]},
+        ]});
+        store.set_extracted_text(&hash, "epub", &document).unwrap();
+        let prepared = indexer.prepare(&source.id, &NoPdf).unwrap().unwrap();
+        let shape: Vec<(Option<&str>, Option<&str>)> = prepared.chunks.iter().map(|c| (c.kind.as_deref(), c.section.as_deref())).collect();
+        assert_eq!(shape, [(Some("heading"), Some("heading:c0")), (Some("paragraph"), Some("heading:c0"))]);
+        assert_eq!(prepared.status, "ready");
     }
 
     /// The vector lane runs beside bulk reading (one request in flight while text is read) and

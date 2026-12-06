@@ -197,7 +197,7 @@ fn target_values(value: &str) -> Vec<Value> {
 
 /// Sources whose DOI, or title and year, another source in the library shares.
 /// A source with full text to read: a PDF or a saved web page, its own file or kept beside it.
-pub(crate) const HAS_FULL_TEXT: &str = "((coalesce(s.file_path, '') <> '' AND (s.kind IN ('pdf', 'web') OR s.mime IN ('application/pdf', 'text/html'))) OR EXISTS (SELECT 1 FROM source_full_texts f WHERE f.source_id = s.id))";
+pub(crate) const HAS_FULL_TEXT: &str = "((coalesce(s.file_path, '') <> '' AND (s.kind IN ('pdf', 'web', 'epub') OR s.mime IN ('application/pdf', 'text/html', 'application/epub+zip'))) OR EXISTS (SELECT 1 FROM source_full_texts f WHERE f.source_id = s.id))";
 const DUPLICATE: &str = "s.id IN (SELECT x.id FROM sources x WHERE x.trashed_at IS NULL AND (
     (coalesce(x.doi, '') <> '' AND lower(trim(x.doi)) IN (SELECT lower(trim(doi)) FROM sources WHERE trashed_at IS NULL AND coalesce(doi, '') <> '' GROUP BY 1 HAVING count(*) > 1))
     OR (x.title <> '' AND (lower(x.title), coalesce(x.year, 0)) IN (SELECT lower(title), coalesce(year, 0) FROM sources WHERE trashed_at IS NULL AND title <> '' GROUP BY 1, 2 HAVING count(*) > 1))))";

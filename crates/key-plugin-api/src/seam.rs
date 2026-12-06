@@ -112,6 +112,9 @@ pub const SEAMS: &[SeamDefinition] = &[
     seam("pdf.renderer", Single, false, "org.key.pdf"),
     seam("pdf.text", Single, false, "org.key.pdf"),
     seam("ocr.engine", Single, false, "org.key.pdf"),
+    // Anchor kinds readers contribute to annotations (an EPUB's CFI): org.key.annotations
+    // keeps them as written; each provider resolves its own.
+    seam("annotation.anchor", Multi, false, "org.key.annotations"),
     seam("cite.processor", Single, false, "org.key.citations"),
     seam("cite.styles", Multi, false, "org.key.citations"),
     seam("cite.locales", Multi, false, "org.key.citations"),

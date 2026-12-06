@@ -852,6 +852,8 @@ fn classify(path: &Path) -> (&'static str, &'static str, String) {
     match extension.as_str() {
         "pdf" => ("pdf", "document", "application/pdf".into()),
         "html" | "htm" => ("web", "webpage", "text/html".into()),
+        // An EPUB book, read by org.key.epub.
+        "epub" => ("epub", "book", "application/epub+zip".into()),
         "mp4" | "mov" | "m4v" | "webm" | "mkv" => ("video", "video", format!("video/{extension}")),
         "mp3" | "m4a" | "wav" | "aac" | "flac" | "ogg" => ("audio", "audio", format!("audio/{extension}")),
         "png" | "jpg" | "jpeg" | "gif" | "webp" | "heic" | "tif" | "tiff" => ("image", "image", format!("image/{extension}")),

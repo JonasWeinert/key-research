@@ -53,6 +53,7 @@ pub mod inbox_selection;
 pub mod ingest;
 pub mod structure;
 pub mod ocr;
+pub mod extracted;
 pub mod full_text;
 pub mod plugin_data;
 pub mod plugin_store;
@@ -709,6 +710,7 @@ impl Store {
         reading::ensure_schema(&conn)?;
         structure::ensure_schema(&conn)?;
         ocr::ensure_schema(&conn)?;
+        extracted::ensure_schema(&conn)?;
         // The indexing queue's order (`pending_sources`) read from an index alone: without it
         // every pick of the next source read every waiting row of a large library.
         conn.execute_batch("CREATE INDEX IF NOT EXISTS sources_index_queue ON sources(index_status, trashed_at, file_size, added_at, file_path, id)").map_err(e)?;

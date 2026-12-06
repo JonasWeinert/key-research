@@ -1,0 +1,28 @@
+[package]
+name = "key-epub"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "org.key.epub: EPUB books read on this computer (OPF, spine and table of contents to sanitised chapters, chunks and EPUB CFI anchors)"
+publish = false
+
+# A plugin package's crate (docs/architecture/plugin-packages.md); hosts link it through
+# their generated registration list.
+[workspace]
+
+[dependencies]
+key-plugin = { path = "../../../../crates/key-plugin" }
+key-store = { path = "../../../../crates/key-store" }
+# Reading mode over the book's pages: the saved web page's reflow (web_reflow.rs).
+key-reflow = { path = "../../../../crates/key-reflow" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# The book's zip (MIT), as the workspace's Office crates read theirs.
+zip = { version = "8", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+# OPF, NCX and the chapters' XHTML (MIT).
+quick-xml = "0.38"
+# Pictures inlined as data: URLs (MIT/Apache-2.0).
+base64 = "0.22"
+
+[dev-dependencies]
+tempfile = "3"

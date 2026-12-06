@@ -10,6 +10,7 @@ import { libraryAction, patchSource } from "../../../apps/key-office/apps/key/sr
 // Opened beside the PDF reader for sources that have one, and as the library's details
 // panel (`variant="side"`), so a source looks the same wherever it is shown.
 import type { MediaSources } from "../../org.key.media/ui/api";
+import type { EpubReaderSeam } from "../../org.key.epub/ui/api";
 import { kernelPlugins } from "../../../apps/key-office/apps/key/src/renderer/contributions/lifecycle";
 import { openFile as openFileInKey } from "../../../apps/key-office/apps/key/src/renderer/open-file";
 import { AnnotationText } from "../../../apps/key-office/apps/key/src/renderer/annotation-text";
@@ -149,6 +150,8 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
   // A saved web page's reader and keeping a reference's page (org.key.web): while web is off a
   // saved page is a plain source, opened as its file.
   const webReader = useSeam<WebReaderSeam>("org.key.web.reader");
+  // An EPUB book's reader (org.key.epub): while it is off a book is a plain source.
+  const epubReader = useSeam<EpubReaderSeam>("org.key.epub.reader");
   const [updating, setUpdating] = useState<false | "lookup" | "conflicts">(false);
   const [abstractOpen, setAbstractOpen] = useState(false);
   /** People, journal, topics, citations: the metadata graph around the source. */
@@ -551,6 +554,9 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
   const readable = isSavedPage && !!webReader;
   // A saved page is full text too; a PDF may still come for it (it then becomes primary).
   const hasPdf = isPdf || fullTexts.some((f) => f.kind === "pdf");
+  /** A book read in its reader (org.key.epub is on). */
+  const isBook = !!source.filePath && source.kind === "epub" && !!epubReader;
+  const readBook = (annotationId?: string) => void epubReader?.open(workspaceId, sourceId, annotationId ? { annotationId } : undefined, source.title, docked ? {} : { placement: "split", fromViewId: viewId });
   const readPage = (annotationId?: string) => void webReader?.openWebPage(workspaceId, sourceId, annotationId ? { annotationId } : undefined, source.title, docked ? {} : { placement: "split", fromViewId: viewId });
   const pageNote = page?.body ?? "";
   /** The PDF on its own: jumps to it when it is already open anywhere. */
@@ -576,7 +582,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
   const reindex = () => void libraryAction("search.index.control", { action: "reindex", ids: [sourceId], workspaceId }).then(() => void loadSource());
   /** The file card opens the file in its reader: the PDF (beside this page, or its tab when docked
    *  beside it already), the saved web page, or any other file in its own app. */
-  const openFile = !source.filePath ? undefined : isPdf ? (docked ? openReaderTab : openReader) : readable ? () => readPage() : () => void openFileInKey(source.filePath!, workspaceId);
+  const openFile = !source.filePath ? undefined : isPdf ? (docked ? openReaderTab : openReader) : readable ? () => readPage() : isBook ? () => readBook() : () => void openFileInKey(source.filePath!, workspaceId);
 
   // Everything between the title and the highlights folds under "Details" (see ItemPage).
   const details = (
@@ -850,6 +856,11 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
               <Icon name="fullText" size={13} />
               <span className="kx-page-action-label">Read</span>
             </button>
+          ) : isBook ? (
+            <button className="kx-page-action" onClick={() => readBook()} title="Read the book beside this page" aria-label="Read">
+              <Icon name="fullText" size={13} />
+              <span className="kx-page-action-label">Read</span>
+            </button>
           ) : source.filePath ? (
             <button className="kx-icon-button" title="Open file" aria-label="Open file" onClick={() => void shellUi.openPath(source.filePath!)}>
               <Icon name="external" size={14} />
@@ -1032,6 +1043,11 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
                       {readable && (
                         <button onClick={() => readPage(h.id)}>
                           <Icon name="globe" size={11} /> Show on page
+                        </button>
+                      )}
+                      {isBook && (
+                        <button onClick={() => readBook(h.id)}>
+                          <Icon name="book" size={11} /> Show in book
                         </button>
                       )}
                       {h.reviewLink?.reviewId && (

@@ -14,7 +14,7 @@ export function createActionControlsHost() {
   const state: WorkspaceSettingsState = { own: { citationStyle: null, citationLocale: null, lookups: null, findPdfOnAdd: null, addFromSource: null }, app: { citationStyle: "apa", citationLocale: "en-US", lookups: true }, effective: { citationStyle: "apa", citationLocale: "en-US", lookups: true, findPdfOnAdd: true, addFromSource: "ask", battery: "low" } };
   const replies: Record<string, unknown> = {
     store_workspace_settings: state, store_analysis_options: { layoutModel: true, outdated: 2 }, store_merge_suggestions: [],
-    workspace_projects: [],
+    workspace_projects: [], ereader_device_folder: { folder: null },
     store_fill_recipes: [controlRecipe], store_fill_starters: [], store_fill_marks: { cells: {}, recipes: [] },
     ai_status: { configured: false }, fill_active: [controlRun],
     store_fill_run: { run: controlRun, items: [{ sourceId: "specimen-source", title: "Memory, sleep and learning", status: "proposed", value: "Review", current: null, evidence: [], passages: [] }] },
@@ -24,7 +24,7 @@ export function createActionControlsHost() {
     base.calls.push({ command, args, workspaceId: ws });
     return structuredClone(replies[command]) as T;
   };
-  const routes: Record<string, string> = { "library.project.list": "workspace_projects", "workspace.settings.get": "store_workspace_settings", "search.analysis.options": "store_analysis_options", "fill.recipe.list": "store_fill_recipes", "fill.recipe.starters": "store_fill_starters", "fill.run.get": "store_fill_run", "fill.driver.active": "fill_active", "ai.status": "ai_status", "library.person.merge.suggestions": "store_merge_suggestions" };
+  const routes: Record<string, string> = { "library.project.list": "workspace_projects", "workspace.settings.get": "store_workspace_settings", "search.analysis.options": "store_analysis_options", "fill.recipe.list": "store_fill_recipes", "fill.recipe.starters": "store_fill_starters", "fill.run.get": "store_fill_run", "fill.driver.active": "fill_active", "ai.status": "ai_status", "library.person.merge.suggestions": "store_merge_suggestions", "ereader.device.folder": "ereader_device_folder" };
   base.key.invoke = dispatch;
   const original = base.key.action;
   base.key.action = <T,>(name: string, params: Record<string, unknown>): Promise<T> => {

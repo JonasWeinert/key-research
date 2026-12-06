@@ -67,6 +67,8 @@ export function reviewV2(workspaceId: string) {
     render: (reviewId: string, output: Output, target?: Target, path?: string) => call<Payload>("review.output.render", { reviewId, output, target, path }),
     insert: (reviewId: string, output: Output, target?: Target, anchor?: string, path?: string) => call<Payload>("review.output.insert", { reviewId, output, target, anchor, path }),
     refresh: (reviewId: string, document: string, target?: Target) => call<{ document: string; refreshed: string[] }>("review.output.refresh", { reviewId, document, target }),
+    // Outputs sent to an add-in (Word desktop, LibreOffice) in the last day, newest first, for its "From Key" list.
+    outbox: (target: "wordDesktop" | "libreOffice", after?: number, reviewId?: string) => call<{ items: unknown[]; now: number }>("review.output.outbox", { target, after, reviewId }),
     snippet: (reviewId: string, section: string) => call<{ section: string; text: string; html: string; latex: string; citations: string[] }>("review.output.snippet", { reviewId, section }),
     // engine ports (review-v2 agent): generated from the manifest; one method per ported action.
     summaries: () => call("review.summaries", {  }),
