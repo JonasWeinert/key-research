@@ -50,3 +50,19 @@
 .kx-install-trust {
   margin: var(--kx-space-3) 0 0;
 }
+/* The package is not signed: said before what it may do. */
+.kx-install-unsigned {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--kx-space-2);
+  margin: 0 0 var(--kx-space-3);
+  padding: var(--kx-space-2);
+  border-radius: var(--kx-radius-md);
+  background: var(--kx-fill);
+  font-size: var(--kx-font-size-small);
+  line-height: 1.4;
+}
+.kx-install-unsigned svg {
+  flex: none;
+  margin-top: var(--kx-space-0_5);
+}

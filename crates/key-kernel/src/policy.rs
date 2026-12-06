@@ -139,6 +139,13 @@ pub struct Decision {
     /// The operation hooks this call runs (`operation_hooks.rs`), those a plugin listens to.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hooks: Vec<crate::operation_hooks::OperationHook>,
+    /// M2: the seam action the caller named when the call runs as the chosen provider's own
+    /// action (`action`), e.g. `media.transcribe` for `com.example.local-transcriber.transcribe`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seam_action: Option<String>,
+    /// M2: why the seam's default provider answers instead of the one the person picked.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notice: Option<String>,
 }
 
 pub(crate) fn refuse(status: u16, code: &str, message: impl Into<String>) -> Verdict {

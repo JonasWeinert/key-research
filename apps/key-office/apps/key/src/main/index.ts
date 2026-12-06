@@ -30,7 +30,7 @@ import { SchedulerBridge } from "./scheduler-bridge";
 import { ElectronPresenter, NativeServices, RecordingPresenter, useNativeServices } from "./native-services";
 import { fatal, installErrorHandlers, logLine, notify } from "./app-notices";
 import { registerMediaScheme } from "./note-media";
-import { devPluginFolders, devRepinIds, hostDigest, installedPluginFolders, loadDevPackage, pinDevPackages } from "./plugin-runtime/dev-loader";
+import { devPluginFolders, devRepinIds, hostDigest, installedPluginFolders, loadDevPackage, pinDevPackages, verifiedInstalledFolders } from "./plugin-runtime/dev-loader";
 import { legacySettingsFile, startPluginHost } from "./plugin-runtime/ipc";
 import { kernelSettingsStore, migratePluginSettings } from "./plugin-runtime/services";
 import { ConfirmSheet } from "./kernel/confirm-sheet";
@@ -325,7 +325,13 @@ else
       // host once the kernel pinned their digests (K7, plugin-runtime/dev-loader.ts).
       // And the packages the person installed (Settings › Plugins › Install Plugin…), in the
       // sideloaded tier; they stay as the person switched them.
-      const installedFolders = installedPluginFolders(join(app.getPath("userData"), "kernel"));
+      // Each only while its files are what was installed (the kernel checks the digest it
+      // recorded; a changed one stays listed, off, with the reason).
+      const installedChecked = kernelClient.available()
+        ? await verifiedInstalledFolders(installedPluginFolders(join(app.getPath("userData"), "kernel")), (id) => kernelClient.verifyInstalled(id))
+        : { load: [], issues: [] };
+      for (const issue of installedChecked.issues) { console.error(`[plugins] ${issue}`); notify("error", "An installed plugin was not loaded.", issue); }
+      const installedFolders = installedChecked.load;
       const devLoaded = await Promise.allSettled([...devFolders.map((folder) => loadDevPackage(folder)), ...installedFolders.map((folder) => loadDevPackage(folder, "sideloaded"))]);
       for (const failed of devLoaded) if (failed.status === "rejected") console.error(`[plugins] ${failed.reason instanceof Error ? failed.reason.message : failed.reason}`);
       const devPackages = devLoaded.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));

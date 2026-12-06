@@ -60,3 +60,14 @@ it("offers Transcribe in an empty transcript, waits with Stop, and comes back", 
   expect([...host.querySelectorAll("button")].some((b) => b.textContent === "Transcribe")).toBe(false);
   root.unmount();
 });
+
+it("says an online video without captions cannot be transcribed", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  await act(async () => root.render(<MediaTranscript cues={[]} time={0} onSeek={() => {}} onImport={() => {}} cannotTranscribe="This online video has no captions Key can use, and Key transcribes only files on this Mac." />));
+  expect(host.textContent).toContain("no captions Key can use");
+  expect(host.textContent).toContain("Import a WebVTT or SRT file");
+  expect([...host.querySelectorAll("button")].some((b) => b.textContent === "Transcribe")).toBe(false);
+  root.unmount();
+});

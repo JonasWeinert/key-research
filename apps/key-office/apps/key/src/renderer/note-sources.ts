@@ -1,5 +1,6 @@
 import { shellUi } from "./actions-shell";
 import type { WebReaderSeam } from "../../../../../../plugins/org.key.web/ui/api";
+import type { EpubReaderSeam } from "../../../../../../plugins/org.key.epub/ui/api";
 import { seam } from "./contributions/seams";
 import { libraryAction } from "./actions-library";
 import type { MediaAnchor, MediaSources } from "../../../../../../plugins/org.key.media/ui/api";
@@ -179,6 +180,9 @@ export function noteSources(invoke: Invoke, workspaceId: string) {
           });
           // A place in the PDF (a highlight or a quoted page): scroll there and light it up.
           if (page !== undefined || annotationId) await shellUi.readerFocus({ workspaceId, documentHash, page, annotationId, text: quote });
+        } else if (source.filePath && source.kind === "epub" && seam<EpubReaderSeam>("org.key.epub.reader")) {
+          // An EPUB book opens in its reader (org.key.epub), at the highlight or the quoted passage.
+          await seam<EpubReaderSeam>("org.key.epub.reader")!.open(workspaceId, source.id, { annotationId, text: quote }, source.title, where);
         } else if (source.filePath && source.kind === "web" && seam<WebReaderSeam>("org.key.web.reader")) {
           // A saved web page opens in its reader (org.key.web), at the highlight or the quoted passage.
           await seam<WebReaderSeam>("org.key.web.reader")!.openWebPage(workspaceId, source.id, { annotationId, text: quote }, source.title);

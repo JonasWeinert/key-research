@@ -1,0 +1,82 @@
+/* An EPUB book's tab (EpubReader.tsx): the contents beside the book's pages, which are the web
+   page reader's (web-page.css). */
+.kx-epub-reader {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  background: var(--kx-bg);
+  color: var(--kx-text);
+  font: var(--kx-font-size-body)/1.4 var(--kx-font);
+}
+.kx-epub-message {
+  display: flex;
+  align-items: center;
+  gap: var(--kx-space-2);
+  margin: auto;
+  max-width: 36em;
+  color: var(--kx-text-2);
+  text-align: center;
+}
+.kx-epub-contents {
+  flex: none;
+  width: 240px;
+  overflow: auto;
+  border-right: 1px solid var(--kx-line);
+  background: var(--kx-bg-sunken);
+}
+.kx-epub-contents header {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--kx-header-h);
+  padding: 0 var(--kx-space-2) 0 var(--kx-space-3);
+  background: var(--kx-bg-sunken);
+  color: var(--kx-text-2);
+  font-size: var(--kx-font-size-small);
+  font-weight: var(--kx-weight-semibold);
+}
+.kx-epub-contents ol {
+  margin: 0;
+  padding: 0 0 var(--kx-space-4);
+  list-style: none;
+}
+.kx-epub-contents li button {
+  display: block;
+  width: 100%;
+  padding: 4px var(--kx-space-2) 4px 0;
+  border: 0;
+  border-radius: var(--kx-radius-sm);
+  background: none;
+  color: var(--kx-text);
+  font: inherit;
+  font-size: var(--kx-font-size-small);
+  text-align: left;
+  cursor: default;
+}
+.kx-epub-contents li button:hover {
+  background: var(--kx-fill);
+}
+.kx-epub-contents li button[aria-current] {
+  background: var(--kx-sidebar-selected);
+  color: var(--kx-sidebar-selected-ink);
+}
+.kx-epub-contents-empty {
+  padding: 0 var(--kx-space-3);
+  color: var(--kx-text-3);
+  font-size: var(--kx-font-size-small);
+}
+.kx-epub-page {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.kx-epub-contents-show {
+  position: absolute;
+  z-index: 2;
+  bottom: var(--kx-space-3);
+  left: var(--kx-space-3);
+  background: var(--kx-bg-raised);
+  box-shadow: var(--kx-shadow-sm);
+}

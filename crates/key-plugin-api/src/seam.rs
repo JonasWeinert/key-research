@@ -28,6 +28,13 @@ pub struct SeamProvision {
     /// For `chain` and `multi` seams: when this provider applies, e.g. `url.host == 'link.springer.com'`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub when: Option<crate::When>,
+    /// For an open seam with a call surface (`SEAM_ACTIONS`): which of this plugin's own actions
+    /// answers each of the seam's actions, e.g. `{"media.transcribe":
+    /// "com.example.local-transcriber.transcribe"}`. When the person picks this provider, the
+    /// kernel runs a call to a seam action as the mapped action; one it does not map is answered
+    /// by the seam's default provider.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub actions: std::collections::BTreeMap<String, String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -105,6 +112,9 @@ pub const SEAMS: &[SeamDefinition] = &[
     seam("pdf.renderer", Single, false, "org.key.pdf"),
     seam("pdf.text", Single, false, "org.key.pdf"),
     seam("ocr.engine", Single, false, "org.key.pdf"),
+    // Anchor kinds readers contribute to annotations (an EPUB's CFI): org.key.annotations
+    // keeps them as written; each provider resolves its own.
+    seam("annotation.anchor", Multi, false, "org.key.annotations"),
     seam("cite.processor", Single, false, "org.key.citations"),
     seam("cite.styles", Multi, false, "org.key.citations"),
     seam("cite.locales", Multi, false, "org.key.citations"),

@@ -468,6 +468,7 @@ Types: [`permission.rs`](../../crates/key-plugin-api/src/permission.rs).
 | Revocation | Settings › Plugins › *plugin* › Permissions; takes effect on the next call; open webviews and workers are restarted |
 | Local services | `localService {ports}` lets a plugin reach an engine the person runs on this Mac (`http://127.0.0.1:<port>`, `localhost`, `[::1]`). `net.decide` allows loopback only on the listed ports; every other private or LAN address stays refused. key-safe-http keeps `LocalhostDenied` as everyone's default; the plugin host opens the one port per hop (`HttpPolicy::allowing_loopback_ports`) only when main marks the hop after the kernel's allow. Example: `plugins/examples/local-transcriber` |
 | Calling a seam | a third-party plugin runs an open seam's call actions (`SEAM_ACTIONS` in `seam.rs`: `media.transcribe*` for `media.transcriber`) only when its manifest `consumes` (or `provides`) that seam; its `actions` permission, the workspace grant and `itemsWrite` for a mutating call apply as for any action, and the call is refused while the seam's provider is off |
+| Providing a callable seam | a provider of a seam in `SEAM_ACTIONS` names which of its own actions answers each seam action: `provides: [{seam: "media.transcriber", version, actions: {"media.transcribe": "com.example.local-transcriber.transcribe", …}}]` (third-party providers must; keys are the seam's actions, values its contributed actions under its id). Once the person picks it (Settings › Plugins › its page › Provides, `seams.choose`, kept in `plugins.json`), the kernel decides a call to `media.transcribe*` against the caller's grant and runs it as the mapped action in the provider's runtime. While the pick is off or uninstalled, or for an action it does not map, the action's own owner (`org.key.transcribe`) answers and the decision's `notice`, added to the reply, says why |
 | Audit | every use of `filesRead`, `network`, `secrets`, `ai`, `os`, `clipboardRead` and every `itemsWrite` call is appended to the sealed audit log, which feeds the monitor |
 
 ### 2.8 Plugin data
@@ -1016,8 +1017,18 @@ installed yet), the files (its entry or component present, no links, at most 2,0
 loads that folder's packages at every start (`key-kernel-host`; main runs their JS in the
 `sideloaded` tier and pins WASM ones as developer packages); the person turns one on in the list.
 `plugin.uninstall` removes the copy, never the folder the person chose. Developer mode
-(`--key-plugin-dev`) is unchanged. Not yet: signatures, `contentDigest` checks and updates of an
-installed plugin (uninstall, then install the new copy).
+(`--key-plugin-dev`) is unchanged. The sheet says first that the package is unsigned ("Key can't
+confirm who made this plugin: it isn't signed."), then what it may do in plain words
+(`plugin-permissions.ts` describes every permission kind).
+
+The install records the copy's SHA-256 (`install::package_digest`: each file's package-relative
+path, a zero byte, its length and its content, in path order; `installed-digests.json`). Key
+checks it at every start and when the person turns the plugin on, and main asks
+(`plugins.verifyInstalled`) before it reads the package's code: a package whose files changed
+since is not loaded, stays listed turned off, and Settings › Plugins says "<name> changed on disk
+since it was installed, so Key did not load it. Install it again to use it." (`blocked` in
+`plugins.list`). Not yet: signatures and updates of an installed plugin (uninstall, then install
+the new copy).
 
 ---
 

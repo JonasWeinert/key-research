@@ -15,6 +15,8 @@ key-canvas = { path = "../../plugins/org.key.canvas/crates/key-canvas" }
 key-citations = { path = "../../plugins/org.key.citations/crates/key-citations" }
 key-databases = { path = "../../plugins/org.key.databases/crates/key-databases" }
 key-endnote = { path = "../../plugins/org.key.endnote/crates/key-endnote" }
+key-epub = { path = "../../plugins/org.key.epub/crates/key-epub" }
+key-ereader = { path = "../../plugins/org.key.ereader/crates/key-ereader" }
 key-feeds = { path = "../../plugins/org.key.feeds/crates/key-feeds" }
 key-linked-files = { path = "../../plugins/org.key.files/crates/key-linked-files" }
 key-fill = { path = "../../plugins/org.key.fill/crates/key-fill" }

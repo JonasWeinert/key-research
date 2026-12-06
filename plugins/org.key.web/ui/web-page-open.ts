@@ -13,6 +13,8 @@ export interface WebFocus {
   fallback?: string[];
   /** Keep the passage lit until the reader is clicked (a search hit), not for a moment. */
   keep?: boolean;
+  /** An element of the page to go to (a book's chapter or contents entry). */
+  target?: string;
 }
 const pending = new Map<string, WebFocus>();
 export const WEB_FOCUS_EVENT = "key:web-page-focus";

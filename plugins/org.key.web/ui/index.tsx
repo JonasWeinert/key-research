@@ -18,12 +18,12 @@ import WebResults, { copyCitation, WebPill } from "./WebResults";
 import WebPreview from "./WebPreview";
 import { EnginePicker } from "./web-engines";
 import { shortAuthors, snippetOf } from "./web-hits";
-import { openWebPage, openWebSearchHit } from "./web-page-open";
+import { focusWebPage, openWebPage, openWebSearchHit } from "./web-page-open";
 import { SavePageOffer, saveSourceWebPage } from "./source-web-page";
 import { WebPdfControl } from "./WebPdfControl";
 import { webLinks } from "./web-links";
 import { WebLinkSheet } from "./WebLinkSheet";
-import type { WebLinksSeam, WebReaderSeam, WebSearchSeam } from "./api";
+import type { WebLinksSeam, WebPageReaderSeam, WebReaderSeam, WebSearchSeam } from "./api";
 
 const OWNER = "org.key.web";
 
@@ -76,4 +76,7 @@ contributeSettingsPage(OWNER, "app", 2, { id: "web", label: "Web & browser", ico
 
 provideSeam<WebSearchSeam>(OWNER, "org.key.web.search", { useWebSearch, useWebAdd, webTokenNote, openWebLink, errorText, WebPill, WebResults, WebPreview, WebAddButton, EnginePicker, copyCitation, snippetOf, shortAuthors });
 provideSeam<WebReaderSeam>(OWNER, "org.key.web.reader", { openWebPage, openWebSearchHit, SavePageOffer, saveSourceWebPage, WebPdfControl });
+// The saved page's reader for another plugin's pages (org.key.epub's books): its own HTML,
+// anchors and reading mode, the same selection, highlights, find and reading mode.
+provideSeam<WebPageReaderSeam>(OWNER, "org.key.web.pageReader", { WebPageReader, focusWebPage });
 provideSeam<WebLinksSeam>(OWNER, "org.key.web.links", { ...webLinks, LinkSheet: WebLinkSheet });

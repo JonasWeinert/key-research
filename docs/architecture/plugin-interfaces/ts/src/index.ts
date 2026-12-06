@@ -107,6 +107,10 @@ export interface SeamProvision {
   version: string;
   priority?: number;
   when?: When | null;
+  /** For an open seam with a call surface (`media.transcriber`, `ocr.engine`): which of the
+   *  plugin's own actions answers each seam action, e.g. `{ "media.transcribe":
+   *  "com.example.local-transcriber.transcribe" }`. Required for third-party providers. */
+  actions?: Record<string, string>;
 }
 
 export interface SeamUse {

@@ -6,6 +6,12 @@
 //! is copied and the answer is what the install sheet lists (its permissions with reasons).
 //! Key loads the folder's packages at every start (`key-kernel-host`, main's plugin runtimes);
 //! uninstalling removes the copy, never the folder the person chose.
+//!
+//! The install records the copy's SHA-256 ([`package_digest`]: every file's package-relative
+//! path and content, in path order) and Key checks it before it loads the package, at every
+//! start and when the person turns it on: a package whose files changed on disk since is not
+//! loaded and stays listed, turned off, with the reason. Installing it again records the new
+//! digest.
 use crate::Kernel;
 use crate::registry::PluginState;
 use key_plugin_api::{Layer, Manifest, PermissionRequest, Runtime};
@@ -127,6 +133,34 @@ pub fn read_package(source: &Path) -> Result<(Manifest, Vec<(PathBuf, u64)>, u64
     Ok((manifest, files, bytes))
 }
 
+/// A package folder's SHA-256 over its files in a stable order: for each file, sorted by its
+/// package-relative path (`/`-separated), the path's bytes, a zero byte, the content's length
+/// as 8 little-endian bytes, then the content. A link or special file refuses the package.
+pub fn package_digest(root: &Path) -> Result<String, String> {
+    use sha2::{Digest, Sha256};
+    use std::io::Read;
+    let (files, _) = package_files(root)?;
+    let mut named: Vec<(String, PathBuf)> = files.into_iter().map(|(rel, _)| (rel.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect::<Vec<_>>().join("/"), rel)).collect();
+    named.sort();
+    let mut hash = Sha256::new();
+    let mut buffer = vec![0u8; 64 * 1024];
+    for (name, rel) in named {
+        let mut file = std::fs::File::open(root.join(&rel)).map_err(|e| format!("Cannot read {name}: {e}"))?;
+        let len = file.metadata().map_err(|e| e.to_string())?.len();
+        hash.update(name.as_bytes());
+        hash.update([0u8]);
+        hash.update(len.to_le_bytes());
+        loop {
+            let n = file.read(&mut buffer).map_err(|e| format!("Cannot read {name}: {e}"))?;
+            if n == 0 {
+                break;
+            }
+            hash.update(&buffer[..n]);
+        }
+    }
+    Ok(hash.finalize().iter().map(|b| format!("{b:02x}")).collect())
+}
+
 fn copy_package(source: &Path, files: &[(PathBuf, u64)], target: &Path) -> Result<(), String> {
     let parent = target.parent().ok_or("No folder to install into")?;
     std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
@@ -193,17 +227,63 @@ impl Kernel {
         let target = dir.join(&manifest.id);
         copy_package(source, &files, &target)?;
         let id = manifest.id.clone();
+        let digest = package_digest(&target)?;
+        self.installed_digests.set(&id, &digest, crate::now_ms())?;
         self.register.declare(&id, &crate::declared_actions(&manifest));
         self.register.declare_facts(&manifest.contributes.actions);
         self.choices.enabled.remove(&id);
         self.save_choices();
         self.registry.insert(manifest, target.clone());
         self.registry.set_state(&id, PluginState::Disabled);
-        self.audit.append("lifecycle", "kernel", &id, None, "installed", Some(source.display().to_string()));
+        self.audit.append("lifecycle", "kernel", &id, None, "installed", Some(format!("{} sha256 {digest}", source.display())));
         self.changed(&id);
         answer.installed = true;
         answer.root = Some(target.display().to_string());
         Ok(answer)
+    }
+
+    /// Whether a plugin was read from Key's folder of installed packages.
+    pub fn is_installed_copy(&self, id: &str) -> bool {
+        match (self.registry.root(id), self.installed_dir()) {
+            (Some(root), Some(dir)) => root.parent() == Some(dir.as_path()),
+            _ => false,
+        }
+    }
+
+    /// Checks an installed package against the digest recorded when it was installed (a copy
+    /// installed before digests were recorded is recorded now). One whose files changed is
+    /// turned off and marked with the reason, which is
+    /// the error; it loads again only once installed again. Other plugins pass.
+    pub fn verify_installed(&mut self, id: &str) -> Result<(), String> {
+        if !self.is_installed_copy(id) {
+            return Ok(());
+        }
+        if let Some(reason) = self.registry.blocked(id) {
+            return Err(reason.to_string());
+        }
+        let root = self.registry.root(id).map(Path::to_path_buf).unwrap_or_default();
+        let found = package_digest(&root);
+        let recorded = self.installed_digests.get(id).map(|p| p.sha256.clone());
+        let detail = match (&found, &recorded) {
+            (Ok(found), Some(recorded)) if found == recorded => return Ok(()),
+            (Ok(found), Some(recorded)) => format!("installed {recorded}, found {found}"),
+            // Installed before Key recorded digests: this copy becomes the record.
+            (Ok(found), None) => return self.installed_digests.set(id, found, crate::now_ms()),
+            (Err(e), _) => e.clone(),
+        };
+        let name = self.registry.manifest(id).map_or_else(|| id.to_string(), |m| m.name.clone());
+        let reason = format!("{name} changed on disk since it was installed, so Key did not load it. Install it again to use it.");
+        if self.registry.is_on(id) {
+            for dependent in self.registry.required_by(id) {
+                let _ = self.disable(&dependent);
+            }
+            self.turn_off(id);
+        }
+        self.registry.set_state(id, PluginState::Disabled);
+        self.registry.set_blocked(id, Some(reason.clone()));
+        self.audit.append("lifecycle", "kernel", id, None, "changedOnDisk", Some(detail));
+        self.changed(id);
+        Err(reason)
     }
 
     /// Removes an uninstalled plugin's copy in `installed-plugins` (never another folder).

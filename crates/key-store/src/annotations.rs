@@ -158,6 +158,18 @@ fn check_anchor(anchor: &Json) -> Result<()> {
                 return Err("A text-quote anchor needs a quote or selectors".into());
             }
         }
+        // An EPUB book's place (org.key.epub, through `annotation.anchor`): its EPUB CFI, with
+        // the quote that finds it again when the CFI no longer does.
+        "epub-cfi" => {
+            let cfi = anchor.get("cfi").and_then(Json::as_str).unwrap_or("");
+            if !cfi.starts_with("epubcfi(/") || !cfi.ends_with(')') || cfi.len() > 4096 {
+                return Err("An epub-cfi anchor needs an EPUB CFI".into());
+            }
+            let quoted = anchor.get("quote").and_then(Json::as_str).is_some_and(|q| !q.trim().is_empty());
+            if !quoted && !anchor.get("selectors").is_some_and(Json::is_array) {
+                return Err("An epub-cfi anchor needs a quote or selectors".into());
+            }
+        }
         "time" => {
             let start = number(anchor, "start")?;
             if start < 0.0 || anchor.get("end").and_then(Json::as_f64).is_some_and(|end| end < start) {
@@ -425,6 +437,10 @@ mod tests {
         assert!(bad(json!({"id":""})));
         // A contributed anchor kind is kept as written.
         assert!(!bad(json!({"anchor":{"kind":"org.example.score-bar","bar":12}})));
+        // An EPUB place: its CFI and the quote that finds it again.
+        assert!(!bad(json!({"anchor":{"kind":"epub-cfi","cfi":"epubcfi(/6/4[c1]!/4/2,/1:0,/1:5)","quote":"Hello"}})));
+        assert!(bad(json!({"anchor":{"kind":"epub-cfi","cfi":"/6/4","quote":"Hello"}})));
+        assert!(bad(json!({"anchor":{"kind":"epub-cfi","cfi":"epubcfi(/6/4[c1]!/4/2/1:0)"}})));
     }
 
     #[test]

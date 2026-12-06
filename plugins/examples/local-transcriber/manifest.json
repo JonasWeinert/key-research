@@ -9,7 +9,17 @@
   "layer": "user",
   "keyApi": "^0.1",
   "runtime": { "kind": "jsWorker", "entry": "dist/main.js" },
-  "provides": [{ "seam": "media.transcriber", "version": "1.0.0" }],
+  "provides": [
+    {
+      "seam": "media.transcriber",
+      "version": "1.0.0",
+      "actions": {
+        "media.transcribe": "com.example.local-transcriber.transcribe",
+        "media.transcribe.models": "com.example.local-transcriber.models",
+        "media.transcribe.cancel": "com.example.local-transcriber.cancel"
+      }
+    }
+  ],
   "permissions": [
     { "permission": { "kind": "provide", "seams": ["media.transcriber"] }, "reason": "Offers itself as a transcriber, for you to pick instead of Key's own in Settings › Plugins." },
     { "permission": { "kind": "localService", "ports": [8178] }, "reason": "Sends the recording's location to the speech engine you run on this Mac (port 8178) and reads the text back. Nothing leaves this Mac." },
@@ -26,10 +36,26 @@
         "mutates": true,
         "params": {
           "type": "object",
-          "properties": { "workspaceId": { "type": "string" }, "source": { "type": "string" }, "language": { "type": ["string", "null"] } },
+          "properties": { "workspaceId": { "type": "string" }, "source": { "type": "string" }, "language": { "type": ["string", "null"] }, "model": { "type": ["string", "null"] } },
           "required": ["workspaceId", "source"]
         },
         "result": { "type": "object", "properties": { "cues": { "type": "integer" } } }
+      },
+      {
+        "name": "com.example.local-transcriber.models",
+        "title": "Local engine models",
+        "description": "The local speech engine as the one model this plugin offers, and whether it answers on 127.0.0.1:8178.",
+        "mutates": false,
+        "params": { "type": "object", "properties": { "workspaceId": { "type": "string" } }, "required": ["workspaceId"] },
+        "result": { "type": "object" }
+      },
+      {
+        "name": "com.example.local-transcriber.cancel",
+        "title": "Stop a local transcription",
+        "description": "Stops waiting for the local engine's answer for a source; the source's transcript stays as it was.",
+        "mutates": true,
+        "params": { "type": "object", "properties": { "workspaceId": { "type": "string" }, "source": { "type": "string" } }, "required": ["workspaceId", "source"] },
+        "result": { "type": "object", "properties": { "cancelled": { "type": "boolean" } } }
       }
     ],
     "menus": [

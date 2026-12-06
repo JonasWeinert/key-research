@@ -57,6 +57,10 @@ pub struct PluginInfo {
     /// Plugins that require this one.
     pub required_by: Vec<String>,
     pub effects: usize,
+    /// Why Key will not load it (an installed package whose files changed since it was
+    /// installed, M2); it stays listed, turned off.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub blocked: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -70,6 +74,7 @@ pub(crate) struct Entry {
     pub manifest: Manifest,
     pub state: PluginState,
     pub effects: Vec<Effect>,
+    pub blocked: Option<String>,
 }
 
 pub(crate) fn always_on(layer: Layer) -> bool {
@@ -190,7 +195,7 @@ impl Registry {
                 registry.issues.push(LoadIssue { file: m.id.clone(), message: "declared twice".into() });
                 continue;
             }
-            registry.plugins.insert(m.id.clone(), Entry { manifest: m, state: PluginState::Declared, effects: Vec::new() });
+            registry.plugins.insert(m.id.clone(), Entry { manifest: m, state: PluginState::Declared, effects: Vec::new(), blocked: None });
         }
         registry.resolve();
         registry
@@ -301,6 +306,7 @@ impl Registry {
             requires: self.requires(id),
             required_by: self.required_by(id),
             effects: e.effects.len(),
+            blocked: e.blocked.clone(),
         })
     }
 
@@ -327,12 +333,28 @@ impl Registry {
         }
     }
 
+    /// Why Key will not load a plugin, if it will not.
+    pub fn blocked(&self, id: &str) -> Option<&str> {
+        self.plugins.get(id).and_then(|e| e.blocked.as_deref())
+    }
+
+    pub(crate) fn set_blocked(&mut self, id: &str, reason: Option<String>) {
+        if let Some(e) = self.plugins.get_mut(id) {
+            e.blocked = reason;
+        }
+    }
+
+    /// The package folder a plugin was read from, when it has one of its own.
+    pub fn root(&self, id: &str) -> Option<&Path> {
+        self.roots.get(id).map(|p| p.as_path())
+    }
+
     /// A plugin installed while Key runs (`plugin.install`, M2): declared with its package
     /// folder, and the load order resolved again.
     pub(crate) fn insert(&mut self, manifest: Manifest, root: std::path::PathBuf) {
         let id = manifest.id.clone();
         self.roots.insert(id.clone(), root);
-        self.plugins.insert(id, Entry { manifest, state: PluginState::Declared, effects: Vec::new() });
+        self.plugins.insert(id, Entry { manifest, state: PluginState::Declared, effects: Vec::new(), blocked: None });
         self.resolve();
     }
 

@@ -12,7 +12,8 @@ import { Group, Row } from "./Settings";
 import { settingsPages } from "./settings-catalog";
 import { permissionLabel } from "./plugin-permissions";
 import { ownedSources, pluginManifests, type PluginManifest } from "./contributions/plugin-manifests";
-import { dependenciesOf, dependentsOf, installedPlugins, isPluginEnabled, isSwitchable, kernelPlugins, pluginsRevision, subscribePlugins } from "./contributions/lifecycle";
+import { dependenciesOf, dependentsOf, installedPlugins, isPluginEnabled, isSwitchable, kernelPlugins, pluginLoadRefusal, pluginsRevision, subscribePlugins } from "./contributions/lifecycle";
+import { SeamProviders } from "./SeamProviders";
 import { PLUGIN_UNINSTALLED } from "./PluginUninstallSheet";
 import { PLUGIN_INSTALL_REQUEST, PluginInstallSheet, installSummary, takePluginInstallRequest } from "./PluginInstallSheet";
 import { shellUi } from "./actions-shell";
@@ -214,11 +215,14 @@ export default function PluginsSettings() {
 
 function PluginSwitch({ plugin, onToggle }: { plugin: PluginManifest; onToggle: (on: boolean) => void }) {
   if (!isSwitchable(plugin)) return <span className="kx-plugins-state">On</span>;
-  return <input type="checkbox" className="kx-switch" aria-label={`${plugin.name} on`} checked={isPluginEnabled(plugin.id)} onChange={(e) => onToggle(e.target.checked)} />;
+  // An installed package that changed on disk stays off until it is installed again (M2).
+  const refused = pluginLoadRefusal(plugin.id);
+  return <input type="checkbox" className="kx-switch" aria-label={`${plugin.name} on`} checked={!refused && isPluginEnabled(plugin.id)} disabled={!!refused} onChange={(e) => onToggle(e.target.checked)} />;
 }
 
 function PluginRow({ plugin, onOpen, onToggle, note }: { plugin: PluginManifest; onOpen: () => void; onToggle: (on: boolean) => void; note?: string }) {
-  const enabled = isPluginEnabled(plugin.id);
+  const refused = pluginLoadRefusal(plugin.id);
+  const enabled = !refused && isPluginEnabled(plugin.id);
   const needed = dependentsOf(plugin.id).filter(isPluginEnabled);
   return (
     <div className="kx-settings-row kx-plugins-row" data-enabled={enabled || undefined}>
@@ -228,7 +232,7 @@ function PluginRow({ plugin, onOpen, onToggle, note }: { plugin: PluginManifest;
         </span>
         <span className="kx-plugins-text">
           <span>{plugin.name}</span>
-          <small>{note ?? (needed.length && enabled ? `${plugin.description} ${list(needed.map(nameOf))} ${needed.length > 1 ? "need" : "needs"} it.` : plugin.description)}</small>
+          <small className={refused ? "kx-plugins-refused" : undefined}>{note ?? refused ?? (needed.length && enabled ? `${plugin.description} ${list(needed.map(nameOf))} ${needed.length > 1 ? "need" : "needs"} it.` : plugin.description)}</small>
         </span>
       </button>
       {/* The value first, then the chevron (as macOS lists do); the whole row opens the page. */}
@@ -253,7 +257,10 @@ function PluginDetail({ plugin, onBack, onToggle, note, failure }: { plugin: Plu
   ];
   const added = contributions(plugin.id);
   const switchable = isSwitchable(plugin);
-  const state: ReactNode = !switchable
+  const refused = pluginLoadRefusal(plugin.id);
+  const state: ReactNode = refused
+    ? refused
+    : !switchable
     ? "Always on: it is part of Key."
     : enabled
       ? neededBy.filter(isPluginEnabled).length
@@ -286,6 +293,7 @@ function PluginDetail({ plugin, onBack, onToggle, note, failure }: { plugin: Plu
           <PluginSwitch plugin={plugin} onToggle={onToggle} />
         </Row>
       </Group>
+      <SeamProviders pluginId={plugin.id} nameOf={nameOf} />
       <Group title="Adds to Key" footer={added.length ? undefined : "Nothing in this window yet: its work runs in Key's engine."}>
         {added.map((g) => (
           <Row key={g.label} label={g.label} detail={list(g.items)} />

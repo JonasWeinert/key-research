@@ -75,7 +75,7 @@ it("takes its views, entries, sections, settings and seams away while off, and b
   expect(isPluginEnabled(LIBRARY)).toBe(false);
   for (const id of SEAMS) expect(seam(id), id).toBeUndefined();
   expect(counts()).toEqual({ views: 0, menus: 0, inspector: 0, pages: 0, sections: 0 });
-  expect(contributedSettingsSections("workspace", "workspace")).toEqual([]);
+  expect(contributedSettingsSections("workspace", "workspace").map((s) => s.id)).not.toContain("workspace.workspace.library");
   expect(contributedSettingsPage("workspace", "markdown")).toBeUndefined();
   // Settings › Plugins still lists what it would add.
   expect(views.registered().some((c) => c.owner === LIBRARY)).toBe(true);

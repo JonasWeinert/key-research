@@ -1,0 +1,22 @@
+[package]
+name = "key-ereader"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "org.key.ereader: KOReader highlight import and sending books to an e-reader's sync folder"
+publish = false
+
+# A plugin package's crate (docs/architecture/plugin-packages.md); hosts link it through
+# their generated registration list.
+[workspace]
+
+[dependencies]
+key-plugin = { path = "../../../../crates/key-plugin" }
+key-store = { path = "../../../../crates/key-store" }
+# KOReader names books by a partial MD5 of their file (util.partialMD5); MIT or Apache-2.0.
+md-5 = "0.10"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[dev-dependencies]
+tempfile = "3"

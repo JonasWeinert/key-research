@@ -1,12 +1,15 @@
 // @vitest-environment jsdom
 // M2's install sheet: the kernel's dry run lists what the chosen package asks for (each
 // permission with its reason, a local service by its port); Install installs it, Cancel leaves
-// nothing; a package the kernel refuses says why and cannot be installed.
+// nothing; a package the kernel refuses says why and cannot be installed. The sheet says first
+// that the package is unsigned, then what it may do; every permission kind reads in plain words.
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { PluginInstallSheet, installSummary, requestPluginInstall, takePluginInstallRequest } from "./PluginInstallSheet";
+import { permissionLabel } from "./plugin-permissions";
 import type { InstallAnswer } from "../shared/scheduler";
+import type { Permission } from "@key/plugin-api";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -48,7 +51,13 @@ it("lists what the package asks for, then installs it", async () => {
   expect(text).toContain("Connects to a service on this Mac: port 8178");
   expect(text).toContain("Sends the recording's path to the engine on this Mac.");
   expect(text).toContain("Runs Key's actions: library.media.get");
-  expect(text).toContain("Offers media.transcriber");
+  expect(text).toContain("Offers itself as a transcriber for video and audio");
+  // Unsigned, said before the list of what it may do.
+  const note = document.querySelector(".kx-install-unsigned")?.textContent ?? "";
+  expect(note).toContain("Key can't confirm who made this plugin: it isn't signed.");
+  expect(note).toContain("“Example Plugins” is the name its package gives.");
+  expect(text.indexOf("it isn't signed")).toBeLessThan(text.indexOf("If you install it and turn it on, it may"));
+  expect(text.indexOf("If you install it and turn it on, it may")).toBeLessThan(text.indexOf("Connects to a service on this Mac"));
   expect(text).toContain("It is added turned off.");
   await act(async () => button("Install").click());
   await act(async () => { await Promise.resolve(); });
@@ -82,4 +91,40 @@ it("the palette's request opens Settings at Plugins and is taken once", () => {
   expect(takePluginInstallRequest()).toBe(true);
   expect(takePluginInstallRequest()).toBe(false);
   window.removeEventListener("key:open-settings-section", opened);
+});
+
+it("describes every permission kind in plain words", () => {
+  // Typed by kind: a new kind in @key/plugin-api fails to compile here until it is described.
+  const every: { [K in Permission["kind"]]: Extract<Permission, { kind: K }> } = {
+    actions: { kind: "actions", patterns: ["library.media.get"] },
+    itemsRead: { kind: "itemsRead", kinds: ["source"] },
+    itemsWrite: { kind: "itemsWrite" },
+    filesRead: { kind: "filesRead", mediaTypes: ["application/pdf"] },
+    filesWrite: { kind: "filesWrite" },
+    annotationsRead: { kind: "annotationsRead" },
+    annotationsWrite: { kind: "annotationsWrite" },
+    pluginData: { kind: "pluginData", plugin: "org.example.other", write: true },
+    network: { kind: "network", hosts: ["api.crossref.org"] },
+    localService: { kind: "localService", ports: [8178] },
+    clipboardRead: { kind: "clipboardRead" },
+    clipboardWrite: { kind: "clipboardWrite" },
+    openExternalUrl: { kind: "openExternalUrl" },
+    os: { kind: "os", services: ["dialogs"] },
+    secrets: { kind: "secrets" },
+    ai: { kind: "ai" },
+    intercept: { kind: "intercept", hooks: ["action.run"] },
+    provide: { kind: "provide", seams: ["media.transcriber"] },
+    resident: { kind: "resident" },
+    background: { kind: "background" },
+    browserPage: { kind: "browserPage", capabilities: ["readSelection"], sites: ["https://docs.example.org/*"] },
+  };
+  const labels = Object.values(every).map((p) => permissionLabel(p as Permission, (id) => (id === "org.example.other" ? "Other" : id)));
+  for (const label of labels) {
+    expect(label).toMatch(/^[A-Z]/);
+    expect(label).not.toMatch(/^Asks for /);
+  }
+  expect(new Set(labels).size).toBe(labels.length);
+  expect(permissionLabel({ kind: "localService", ports: [8178, 8179] })).toBe("Connects to a service on this Mac: port 8178, 8179");
+  expect(permissionLabel({ kind: "intercept", hooks: ["action.run"] })).toBe("Sees and can change or stop every action before it runs");
+  expect(permissionLabel({ kind: "pluginData", plugin: "org.example.other", write: true }, () => "Other")).toBe("Changes Other's data");
 });

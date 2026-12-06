@@ -1,0 +1,213 @@
+{
+  "manifestVersion": 1,
+  "id": "org.key.ereader",
+  "name": "E-readers",
+  "version": "0.1.0",
+  "publisher": {
+    "id": "org.key",
+    "name": "Key"
+  },
+  "description": "Brings highlights made in KOReader into the library and sends books to an e-reader through a folder it syncs (Boox, Kindle).",
+  "license": "LicenseRef-Key",
+  "layer": "app",
+  "keyApi": "^0.1",
+  "runtime": {
+    "kind": "rust",
+    "crate": "key-ereader"
+  },
+  "data": {
+    "version": 1,
+    "collections": [
+      {
+        "name": "settings",
+        "scope": "plugin",
+        "schema": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "sent",
+        "scope": "plugin",
+        "schema": {
+          "type": "object"
+        }
+      }
+    ]
+  },
+  "scheduling": {
+    "commands": [
+      {
+        "command": "ereader_koreader_import",
+        "slow": true,
+        "notices": [
+          {
+            "channel": "annotations-changed",
+            "payload": {}
+          },
+          {
+            "channel": "library-changed"
+          }
+        ]
+      },
+      {
+        "command": "ereader_device_folder",
+        "class": "interactive"
+      },
+      {
+        "command": "ereader_device_set_folder",
+        "class": "interactive"
+      },
+      {
+        "command": "ereader_device_send",
+        "slow": true
+      }
+    ]
+  },
+  "owns": {
+    "actions": [
+      "ereader.*"
+    ],
+    "commands": [
+      "ereader-import-koreader",
+      "ereader-import-koreader-into",
+      "ereader-send-to-device"
+    ],
+    "crates": [
+      "key-ereader"
+    ]
+  },
+  "contributes": {
+    "actions": [
+      {
+        "name": "ereader.koreader.import",
+        "title": "Import KOReader highlights",
+        "description": "Reads the highlights and notes KOReader kept for books (a book's .sdr folder, its metadata .lua file, a folder holding .sdr folders, or KOReader's highlights export .json; the Lua is read as data, never run) and adds them to the matching library sources as annotations: matched by KOReader's checksum of the file, else the file name, else the title and author. On a PDF each highlight is found again in the page text by its quote; elsewhere it keeps a quote anchor. Importing again adds only new highlights. Books with no matching source are listed with the closest titles; give sourceId to import one book into a source chosen by the person.",
+        "mutates": true,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string",
+              "pattern": "\\S",
+              "not": {
+                "const": "all"
+              },
+              "description": "The explicit workspace id; never the aggregate all scope"
+            },
+            "path": {
+              "type": "string",
+              "description": "A .sdr folder, a metadata .lua file, a folder of them, or a KOReader highlights .json"
+            },
+            "sourceId": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The source to import one book's highlights into, when the person chose it"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "path"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "ereader.device.folder",
+        "title": "Device folder",
+        "description": "The folder books are sent to for an e-reader (a Boox or Kindle sync folder), or null when none is chosen.",
+        "mutates": false,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string",
+              "pattern": "\\S",
+              "not": {
+                "const": "all"
+              },
+              "description": "The explicit workspace id; never the aggregate all scope"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "ereader.device.setFolder",
+        "title": "Choose the device folder",
+        "description": "Sets the folder Send to device copies books into (an absolute path to an existing folder, such as a Dropbox, OneDrive or Send to Kindle folder an e-reader syncs); null forgets it.",
+        "mutates": true,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string",
+              "pattern": "\\S",
+              "not": {
+                "const": "all"
+              },
+              "description": "The explicit workspace id; never the aggregate all scope"
+            },
+            "folder": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "workspaceId",
+            "folder"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "ereader.device.send",
+        "title": "Send to device",
+        "description": "Copies the sources' PDF or EPUB files into the device folder, named Author - Year - Title. A file sent before is replaced; a different book of the same name is kept and this one numbered. Never writes outside the chosen folder. Sources with no PDF or EPUB are listed as skipped.",
+        "mutates": true,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string",
+              "pattern": "\\S",
+              "not": {
+                "const": "all"
+              },
+              "description": "The explicit workspace id; never the aggregate all scope"
+            },
+            "sources": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "workspaceId",
+            "sources"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object"
+        }
+      }
+    ]
+  }
+}

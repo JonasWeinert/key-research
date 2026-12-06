@@ -23,6 +23,9 @@ pub struct SeamInfo {
     /// In the order consumers see them: for `single` the first is the active one.
     pub providers: Vec<Provider>,
     pub consumers: Vec<String>,
+    /// The provider the person picked for a `single` seam, kept while it is off (M2).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub chosen: Option<String>,
 }
 
 #[derive(Default)]
@@ -73,9 +76,8 @@ impl Seams {
         if let Some(list) = self.providers.get_mut(seam) {
             list.retain(|p| p.plugin != plugin);
         }
-        if self.chosen.get(seam).is_some_and(|p| p == plugin) {
-            self.chosen.remove(seam);
-        }
+        // The person's choice stays: the provider being off is said when the seam is called
+        // (M2), and it is first again once it is back on.
     }
 
     pub fn withdraw_consumer(&mut self, plugin: &str, seam: &str) {
@@ -94,6 +96,18 @@ impl Seams {
         }
         self.chosen.insert(seam.into(), plugin.into());
         Ok(())
+    }
+
+    /// The provider the person picked for a `single` seam, on or not.
+    pub fn chosen(&self, seam: &str) -> Option<&str> {
+        self.chosen.get(seam).map(String::as_str)
+    }
+
+    /// A choice kept from an earlier run, restored whether or not its provider is on yet.
+    pub(crate) fn restore(&mut self, seam: &str, plugin: &str) {
+        if !seam_definition(seam).is_some_and(|d| d.sealed) {
+            self.chosen.insert(seam.into(), plugin.into());
+        }
     }
 
     /// Providers in the order consumers see them; the chosen one first for `single` seams.
@@ -121,6 +135,7 @@ impl Seams {
                     cardinality: def.map(|d| d.cardinality),
                     providers: self.providers(id),
                     consumers: self.consumers.get(id).cloned().unwrap_or_default(),
+                    chosen: self.chosen.get(id).cloned(),
                 }
             })
             .collect()

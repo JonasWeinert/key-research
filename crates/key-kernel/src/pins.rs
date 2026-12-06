@@ -95,6 +95,12 @@ impl PackagePins {
         Ok(outcome)
     }
 
+    /// Pins a digest whatever was pinned before (an install, the person's act).
+    pub fn set(&mut self, id: &str, sha256: &str, now: u64) -> Result<(), String> {
+        self.pins.insert(id.to_string(), Pin { sha256: sha256.to_ascii_lowercase(), pinned_at: now });
+        self.save()
+    }
+
     /// The plugin was uninstalled: its pin goes.
     pub fn forget(&mut self, id: &str) -> Result<bool, String> {
         if self.pins.remove(id).is_none() {

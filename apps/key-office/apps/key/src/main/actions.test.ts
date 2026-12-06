@@ -2,7 +2,7 @@ import { kernel } from "./kernel/client";
 import { packageDesktopSpecs } from "../../../../../../plugins/org.key.api/main/testing";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
-import { ACTION_ALIASES, ActionCatalogueService, mergeCatalogues, resolveActionAlias, type ActionHosts } from "./actions";
+import { ACTION_ALIASES, ActionCatalogueService, mergeCatalogues, resolveActionAlias, withNotice, type ActionHosts } from "./actions";
 import { uiActionSpecs } from "../shared/actions-ui";
 import { registerActionIpc } from "./actions-ipc";
 import { ActionRunError, unwrapActionReply, type ActionCatalogue } from "../shared/actions";
@@ -209,5 +209,15 @@ describe("main action catalogue", () => {
     expect(() => run({ sender: { id: 7 } }, "library.summary.get", { workspaceId: "hidden" })).toThrow(/Unknown/);
     expect(await run({ sender: { id: 7 } }, "library.summary.get", { workspaceId: "two" })).toMatchObject({ ok: true });
     expect(authorize).toHaveBeenLastCalledWith(7, "two", "library.summary.get");
+  });
+});
+
+describe("a seam's fallback notice (M2)", () => {
+  it("adds the kernel's notice to an object result, and leaves other results as they are", () => {
+    const notice = "Local Transcriber, the media.transcriber you picked, is turned off, so Key's Transcription answered media.transcribe.";
+    expect(withNotice({ cues: 3 }, notice)).toEqual({ cues: 3, notice });
+    expect(withNotice({ cues: 3 }, undefined)).toEqual({ cues: 3 });
+    expect(withNotice([1], notice)).toEqual([1]);
+    expect(withNotice({ notice: "own" }, notice)).toEqual({ notice: "own" });
   });
 });

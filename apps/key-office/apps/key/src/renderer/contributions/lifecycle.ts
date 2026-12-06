@@ -70,9 +70,14 @@ let known = !kernel();
  *  Settings › Plugins lists them beside Key's own. An uninstalled one leaves with the kernel's word. */
 let installed: PluginManifest[] = [];
 export const installedPlugins = (): readonly PluginManifest[] => installed;
+/** Why Key will not load a plugin, by id: an installed package that changed on disk since it was
+ *  installed (M2, the kernel's `blocked`). */
+let changed = new Map<string, string>();
+export const pluginLoadRefusal = (id: string): string | undefined => changed.get(id);
 async function syncFromKernel(bridge: KernelBridge) {
   const { plugins } = await bridge.kernelPlugins();
   known = true;
+  changed = new Map(plugins.flatMap((p) => (p.blocked ? [[p.id, p.blocked] as [string, string]] : [])));
   installed = plugins
     .filter((p) => p.layer === "user" && !pluginManifests.some((m) => m.id === p.id))
     .map((p) => ({ id: p.id, name: p.name, version: p.version, layer: "user", publisher: { id: "", name: p.publisher ?? "" }, description: p.description ?? "" }) as PluginManifest);
@@ -110,7 +115,8 @@ const nameOf = (id: string) => manifest(id)?.name ?? id;
 function stateOf(m: PluginManifest): PluginState {
   const enabled = isPluginEnabled(m.id);
   const off = dependenciesOf(m.id).filter((d) => !isPluginEnabled(d));
-  return { id: m.id, enabled, canDisable: canDisable(m), ...(off.length ? { blocked: `Needs ${off.map(nameOf).join(" and ")}, which ${off.length > 1 ? "are" : "is"} off.` } : {}) };
+  const refused = changed.get(m.id);
+  return { id: m.id, enabled, canDisable: canDisable(m), ...(refused ? { blocked: refused } : off.length ? { blocked: `Needs ${off.map(nameOf).join(" and ")}, which ${off.length > 1 ? "are" : "is"} off.` } : {}) };
 }
 
 /** The kernel's plugin actions, as the renderer calls them (in a window without the kernel, kept here). */

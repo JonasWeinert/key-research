@@ -192,7 +192,7 @@ export function useTypography(): [Typography, (next: Typography) => void] {
 }
 
 /** The "Aa" popover: size, line width, spacing and font. */
-export function TypographyPopover({ anchor, value, onChange, onClose, original = "PDF" }: { anchor: HTMLElement; value: Typography; onChange: (t: Typography) => void; onClose: () => void; original?: "PDF" | "web page" }) {
+export function TypographyPopover({ anchor, value, onChange, onClose, original = "PDF" }: { anchor: HTMLElement; value: Typography; onChange: (t: Typography) => void; onClose: () => void; original?: "PDF" | "web page" | "book" }) {
   const box = useRef<HTMLDivElement>(null);
   const anchorRef = useRef<HTMLElement | null>(anchor);
   anchorRef.current = anchor;
@@ -247,7 +247,7 @@ export function TypographyPopover({ anchor, value, onChange, onClose, original =
         ]}
       />
       <p className="kx-reading-popover-hint">
-        {original === "PDF" ? "Light or dark follows Key’s appearance. The page view always shows the PDF as printed." : "Light or dark follows Key’s appearance. The original view always shows the page as it was saved."}
+        {original === "PDF" ? "Light or dark follows Key’s appearance. The page view always shows the PDF as printed." : original === "book" ? "Light or dark follows Key’s appearance. The original view always shows the book’s pages as they are." : "Light or dark follows Key’s appearance. The original view always shows the page as it was saved."}
       </p>
     </div>,
     portalRoot(),
@@ -255,7 +255,7 @@ export function TypographyPopover({ anchor, value, onChange, onClose, original =
 }
 
 /** The outline in reading mode: headings, each scrolling to its place. */
-export function ContentsPopover({ anchor, entries, onPick, onClose, original = "PDF" }: { anchor: HTMLElement; entries: ReflowDocument["outline"]; onPick: (item: number) => void; onClose: () => void; original?: "PDF" | "web page" }) {
+export function ContentsPopover({ anchor, entries, onPick, onClose, original = "PDF" }: { anchor: HTMLElement; entries: ReflowDocument["outline"]; onPick: (item: number) => void; onClose: () => void; original?: "PDF" | "web page" | "book" }) {
   const box = useRef<HTMLDivElement>(null);
   const anchorRef = useRef<HTMLElement | null>(anchor);
   anchorRef.current = anchor;

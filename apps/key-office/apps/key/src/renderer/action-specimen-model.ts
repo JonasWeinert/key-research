@@ -185,6 +185,7 @@ export function createActionSpecimenHost(options: { sources?: Source[]; counts?:
       case "ai_models": result = { suggested: specimenAiListing.providers[0].models, live: ["claude-haiku-4-5", "claude-sonnet-4-5", "claude-opus-4-1"] }; break;
       case "web_providers": result = specimenWebProviders; break;
       case "store_models": result = specimenModels; break;
+      case "pdf_ocr_text": result = { pages: [] }; break;
       default: unexpected.push(command); throw Error(`Unmocked specimen host command: ${command}`);
     }
     return structuredClone(result) as T;
@@ -195,7 +196,7 @@ export function createActionSpecimenHost(options: { sources?: Source[]; counts?:
       actionCalls.push(structuredClone({ name, params, options }));
       // Fixture adapter only. Production routes and schemas come from the Rust catalogue.
       const commands: Record<string, string> = {
-        "link.get": "store_links", "link.targets": "store_link_targets", "link.highlightUses": "store_highlight_uses",
+        "link.get": "store_links", "pdf.ocr.text": "pdf_ocr_text", "link.targets": "store_link_targets", "link.highlightUses": "store_highlight_uses",
         "fill.marks": "store_fill_marks", "fill.sourceCells": "store_fill_source_cells",
         "library.source.graph": "store_source_graph", "metadata.metrics.get": "store_refresh", "metadata.enrich": "store_enrich", "library.property.list": "workspace_attributes", "library.source.get": "store_source", "library.source.list": "store_sources", "library.source.facets": "store_facets",
         "library.source.search": "store_search", "library.source.create": "store_create", "library.source.update": "store_edit",

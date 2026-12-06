@@ -190,3 +190,37 @@ it("lists an installed plugin the kernel knows, switches it, and uninstalls it f
     delete (window as unknown as { key?: unknown }).key;
   }
 });
+
+it("lists an installed plugin that changed on disk as off, with the kernel's reason, and no switch to turn it on (M2)", async () => {
+  const reason = "Reading Log changed on disk since it was installed, so Key did not load it. Install it again to use it.";
+  const setKernelPlugin = vi.fn();
+  (window as unknown as { key: unknown }).key = {
+    kernelPlugins: async () => ({ plugins: [
+      ...pluginManifests.map((m) => ({ id: m.id, name: m.name, version: m.version, layer: m.layer, state: "enabled", alwaysOn: false, requires: [], requiredBy: [], effects: 0 })),
+      { id: "org.example.log", name: "Reading Log", version: "0.1.0", description: "Logs reading time.", publisher: "Example", layer: "user", state: "disabled", alwaysOn: false, requires: [], requiredBy: [], effects: 0, blocked: reason },
+    ] }),
+    setKernelPlugin,
+    scheduler: { activity: vi.fn(), control: vi.fn() },
+  };
+  const { default: PluginsSettings } = await import("../PluginsSettings");
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  try {
+    await kernelPlugins.list();
+    await act(async () => root.render(<PluginsSettings />));
+    const back = host.querySelector<HTMLButtonElement>(".kx-plugins-back");
+    if (back) await act(async () => back.click());
+    const toggle = host.querySelector<HTMLInputElement>('input[aria-label="Reading Log on"]')!;
+    expect(toggle.checked).toBe(false);
+    expect(toggle.disabled).toBe(true);
+    expect(host.querySelector(".kx-plugins-refused")?.textContent).toBe(reason);
+    await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="Reading Log: details"]')!.click());
+    expect(host.textContent).toContain(reason);
+    expect(setKernelPlugin).not.toHaveBeenCalled();
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    delete (window as unknown as { key?: unknown }).key;
+  }
+});

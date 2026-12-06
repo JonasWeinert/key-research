@@ -8,6 +8,9 @@
 // component. JS ones run in the `development` tier, each in a renderer of its own; WASM ones in
 // key-plugin-host. Both have the permissions they declare.
 //
+// An installed package is loaded only while its files are what was installed: the kernel
+// recorded their SHA-256 at install and checks it first (`verifiedInstalledFolders`, M2).
+//
 // A WASM package is pinned the first time Key loads it (K7): its content digest
 // (`key-plugin-host digest <dir>`) becomes its pin in the kernel (`packages.pin`), and the host
 // loads it only with that digest. A package whose files changed since is refused with a notice
@@ -15,7 +18,7 @@
 import { execFile } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
-import { isAbsolute, join, resolve } from "node:path";
+import { basename, isAbsolute, join, resolve } from "node:path";
 import Ajv2020 from "ajv/dist/2020";
 import type { Manifest } from "@key/plugin-api";
 import schema from "../../../../../../../docs/architecture/plugin-interfaces/schema/key-plugin.schema.json";
@@ -50,6 +53,27 @@ export function installedPluginFolders(kernelDataDir: string): string[] {
     .filter((e) => e.isDirectory() && !e.name.startsWith(".") && existsSync(join(dir, e.name, "manifest.json")))
     .map((e) => join(dir, e.name))
     .sort();
+}
+
+/** M2: the installed packages Key may load: the kernel checks each against the SHA-256 it
+ *  recorded at install (`plugins.verifyInstalled`, crates/key-kernel/src/install.rs) before main
+ *  reads its code. A package whose files changed is not loaded; the kernel keeps it listed, off,
+ *  with the reason Settings › Plugins shows, and the reason is returned here too. A folder is
+ *  named after its plugin's id. */
+export async function verifiedInstalledFolders(folders: readonly string[], verify: (id: string) => Promise<{ ok: true } | { ok: false; reason: string }>): Promise<{ load: string[]; issues: string[] }> {
+  const load: string[] = [];
+  const issues: string[] = [];
+  for (const folder of folders) {
+    const id = basename(folder);
+    try {
+      const answer = await verify(id);
+      if (answer.ok) load.push(folder);
+      else issues.push(answer.reason);
+    } catch (error) {
+      issues.push(`${id} was not loaded: Key could not check its files (${error instanceof Error ? error.message : String(error)}).`);
+    }
+  }
+  return { load, issues };
 }
 
 /** The plugin ids the developer flag says to pin again (their package changed on purpose). */

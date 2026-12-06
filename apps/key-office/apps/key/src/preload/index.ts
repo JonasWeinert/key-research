@@ -27,6 +27,9 @@ contextBridge.exposeInMainWorld("key", {
   // A plugin's own secrets: names and hints, and setting or removing one.
   pluginSecrets: (pluginId: string) => ipcRenderer.invoke("key:kernel-plugin-secrets", pluginId),
   setPluginSecret: (pluginId: string, name: string, value: string) => ipcRenderer.invoke("key:kernel-plugin-secret-set", pluginId, name, value),
+  // Seams and their providers, and picking which plugin provides one (a transcriber).
+  kernelSeams: () => ipcRenderer.invoke("key:kernel-seams"),
+  chooseSeamProvider: (seam: string, plugin: string) => ipcRenderer.invoke("key:kernel-seam-choose", seam, plugin),
   addWorkspace: () => ipcRenderer.invoke("key:add-workspace"),
   // The workspaces window (main/launcher.ts); "show" works from any window.
   launcher: (action: string, payload?: unknown) => ipcRenderer.invoke("key:launcher", action, payload),
