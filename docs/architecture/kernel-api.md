@@ -105,7 +105,7 @@ Events (id-0 frames): `plugin.stateChanged {id, state}`, `events.wake {plugin, e
 
 | Command | Args → result |
 |---|---|
-| `net.decide` | `{pluginId, url}` → a verdict: HTTPS to a host the `network` permission lists. Main asks it for every hop of a JS worker's `key.net.fetch` (redirects included, at most 5) before the WASM host's `net.fetch` `{pluginId, request}` fetches through key-safe-http (`main/plugin-runtime/net.ts`) |
+| `net.decide` | `{pluginId, url}` → a verdict: HTTPS to a host the `network` permission lists, or HTTP(S) to this computer's loopback (`127.0.0.1`, `localhost`, `[::1]`) on a port the opt-in `localService` permission lists (main then marks that hop's `localPort` for the plugin host). Main asks it for every hop of a JS worker's `key.net.fetch` (redirects included, at most 5) before the WASM host's `net.fetch` `{pluginId, request}` fetches through key-safe-http (`main/plugin-runtime/net.ts`) |
 | `plugins.settings.get` / `plugins.settings.set` | `{id}` / `{id, values}` → `{values}`: a plugin's settings, app-wide, validated against its manifest's settings schema (`null` resets a value); a set is audited (`plugin_settings.rs`). Main stamps the plugin from its port, or acts for the person in Settings |
 | `plugins.settings.import` | `{settings: {<plugin id>: values}}` → which were imported and which wait: main's one-time import of `userData/plugin-settings.json` (entries for plugins not yet known stay in the file) |
 | `browser.decide` | `{pluginId, capability, url, confirmed?}` → declared for the site, then `confirm` until the person allows the site (persisted in `site-grants.json`) |

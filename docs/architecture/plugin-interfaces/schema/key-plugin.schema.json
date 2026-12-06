@@ -514,6 +514,30 @@
         },
         {
           "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "ports": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "uint16",
+                "minimum": 0,
+                "maximum": 65535
+              }
+            },
+            "kind": {
+              "type": "string",
+              "const": "localService"
+            }
+          },
+          "required": [
+            "kind",
+            "ports"
+          ],
+          "description": "Opt-in: plain HTTP to a service on this computer (`http://127.0.0.1:<port>`,\n`localhost`, `[::1]`) on exactly these ports, 1024–65535: a local engine the person runs\n(a speech recogniser, a model server). Other private and LAN addresses stay refused."
+        },
+        {
+          "type": "object",
           "properties": {
             "kind": {
               "type": "string",

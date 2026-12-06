@@ -31,3 +31,5 @@ export const ADD_SOURCES_DIALOG: OsOpenDialog = {
 /** Link a folder (linked folders): a folder, which may be made there. */
 export const LINK_FOLDER_DIALOG: OsOpenDialog = { title: "Link a folder", buttonLabel: "Link Folder", folders: "only" };
 function defined<T extends object>(value: T): T { return Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined)) as T; }
+/** Install a plugin (Settings › Plugins, M2): its package folder, the one with manifest.json. */
+export const INSTALL_PLUGIN_DIALOG: OsOpenDialog = { title: "Choose a plugin's package folder", buttonLabel: "Choose", folders: "only" };

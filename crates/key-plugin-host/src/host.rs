@@ -90,6 +90,8 @@ struct Grants {
     /// The manifest declares `data`: its own store (`plugin.data.*`) is linked.
     data: bool,
     hosts: Vec<String>,
+    /// `localService`: loopback ports (M2).
+    local_ports: Vec<u16>,
 }
 
 fn grants(m: &Manifest) -> Grants {
@@ -99,6 +101,7 @@ fn grants(m: &Manifest) -> Grants {
             Permission::Actions { .. } => g.actions = true,
             Permission::Secrets => g.secrets = true,
             Permission::Network { hosts } => g.hosts.extend(hosts.iter().cloned()),
+            Permission::LocalService { ports } => g.local_ports.extend(ports.iter().copied()),
             _ => {}
         }
     }
@@ -208,11 +211,13 @@ impl plugin::key::plugin::net::Host for Sandboxed<State> {
             return Err(fail("execution_failed", "Too many host calls in one call".into()));
         }
         let url = url::Url::parse(&request.url).map_err(|e| fail("invalid_params", format!("Invalid URL: {e}")))?;
-        if url.scheme() != "https" {
+        let host = url.host_str().unwrap_or_default();
+        // A local service the manifest's `localService` lists (the kernel decides it again).
+        let local = matches!(host, "127.0.0.1" | "localhost" | "[::1]") && url.port().is_some_and(|p| self.host.grants.local_ports.contains(&p)) && matches!(url.scheme(), "http" | "https");
+        if !local && url.scheme() != "https" {
             return Err(fail("permission_denied", "Plugins fetch over HTTPS only".into()));
         }
-        let host = url.host_str().unwrap_or_default();
-        if !host_allowed(&self.host.grants.hosts, host) {
+        if !local && !host_allowed(&self.host.grants.hosts, host) {
             return Err(fail("permission_denied", format!("{host} is not among the hosts this plugin's network grant lists")));
         }
         let method = match request.method {
@@ -487,7 +492,7 @@ impl Host {
         if g.data {
             wire(plugin::key::plugin::data::add_to_linker::<_, HasSelf<_>>(&mut linker, |s| s))?;
         }
-        if !g.hosts.is_empty() {
+        if !g.hosts.is_empty() || !g.local_ports.is_empty() {
             wire(plugin::key::plugin::net::add_to_linker::<_, HasSelf<_>>(&mut linker, |s| s))?;
         }
         if g.actions {

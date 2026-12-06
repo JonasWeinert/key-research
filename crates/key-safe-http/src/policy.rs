@@ -25,6 +25,13 @@ pub struct ExactHostAllowlist {
 }
 
 impl ExactHostAllowlist {
+    /// Allows no host at all: for a client that reaches only the loopback ports its policy
+    /// opens ([`HttpPolicy::allowing_loopback_ports`]).
+    #[must_use]
+    pub fn none() -> Self {
+        Self { hosts: BTreeSet::new() }
+    }
+
     /// Builds an allowlist from exact DNS names or public IP literals.
     pub fn new<I, S>(hosts: I) -> Result<Self, HttpError>
     where
@@ -335,6 +342,9 @@ pub struct HttpPolicy {
     limits: HttpLimits,
     allow_https_downgrade: bool,
     manual_redirects: bool,
+    /// Loopback ports this client may reach (`127.0.0.1`, `localhost`, `[::1]`), over HTTP
+    /// or HTTPS. Empty by default: loopback stays `LocalhostDenied` for everyone else.
+    loopback_ports: std::collections::BTreeSet<u16>,
 }
 
 impl HttpPolicy {
@@ -347,7 +357,24 @@ impl HttpPolicy {
             limits: HttpLimits::default(),
             allow_https_downgrade: false,
             manual_redirects: false,
+            loopback_ports: std::collections::BTreeSet::new(),
         }
+    }
+
+    /// Allows this computer's loopback on exactly these ports (a local service the caller was
+    /// granted, such as a plugin's `localService`). The URL must name the port; only the
+    /// loopback addresses are dialled (no DNS for `localhost`), and other private addresses
+    /// stay refused. Off by default.
+    #[must_use]
+    pub fn allowing_loopback_ports(mut self, ports: impl IntoIterator<Item = u16>) -> Self {
+        self.loopback_ports = ports.into_iter().filter(|p| *p != 0).collect();
+        self
+    }
+
+    /// The loopback ports this policy allows (none by default).
+    #[must_use]
+    pub fn loopback_ports(&self) -> &std::collections::BTreeSet<u16> {
+        &self.loopback_ports
     }
 
     /// Chooses whether plain HTTP is permitted at all.

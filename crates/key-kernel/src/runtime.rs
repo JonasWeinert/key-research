@@ -51,6 +51,39 @@ pub fn origin(url: &str) -> Option<String> {
     (!authority.is_empty()).then(|| format!("{scheme}://{authority}"))
 }
 
+/// The loopback host and port of an `http(s)://` URL naming this computer (`127.0.0.1`,
+/// `localhost`, `[::1]`), or `None` for any other URL. Credentials in the URL are never loopback
+/// (they are refused as any other URL is).
+pub fn loopback(url: &str) -> Option<(String, Option<u16>)> {
+    let (scheme, rest) = url.split_once("://")?;
+    if !scheme.eq_ignore_ascii_case("http") && !scheme.eq_ignore_ascii_case("https") {
+        return None;
+    }
+    let authority = rest.split(['/', '?', '#']).next()?.to_ascii_lowercase();
+    if authority.contains('@') {
+        return None;
+    }
+    let (host, port) = match authority.strip_prefix('[') {
+        Some(v6) => {
+            let (host, after) = v6.split_once(']')?;
+            (host.to_string(), after.strip_prefix(':'))
+        }
+        None => match authority.split_once(':') {
+            Some((h, p)) => (h.to_string(), Some(p)),
+            None => (authority.clone(), None),
+        },
+    };
+    let host = host.trim_end_matches('.').to_string();
+    if !matches!(host.as_str(), "127.0.0.1" | "localhost" | "::1") {
+        return None;
+    }
+    let port = match port {
+        None => None,
+        Some(p) => Some(p.parse::<u16>().ok().filter(|p| *p != 0)?),
+    };
+    Some((host, port))
+}
+
 type SiteGrants = BTreeMap<String, BTreeSet<String>>;
 
 impl Kernel {
@@ -97,13 +130,27 @@ impl Kernel {
         verdict
     }
 
-    /// A plugin's request through the `net` service: HTTPS to a host its `network` grant lists.
+    /// A plugin's request through the `net` service: HTTPS to a host its `network` grant lists,
+    /// or (M2) HTTP(S) to this computer's loopback on a port its opt-in `localService` grant
+    /// lists. Loopback without that grant, and every other private address, is refused.
     pub fn decide_net(&mut self, plugin_id: &str, url: &str) -> Verdict {
         let verdict = (|| {
             self.plugin_on(plugin_id)?;
+            let permissions: Vec<Permission> = self.registry.manifest(plugin_id).into_iter().flat_map(|m| m.permissions.iter()).map(|r| r.permission.clone()).collect();
+            if let Some((host, port)) = loopback(url) {
+                let ports: Vec<u16> = permissions.iter().filter_map(|p| match p {
+                    Permission::LocalService { ports } => Some(ports.clone()),
+                    _ => None,
+                }).flatten().collect();
+                let Some(port) = port else { return Err(refuse(403, "scope_denied", "A local service is reached on an explicit port")) };
+                if !ports.contains(&port) {
+                    return Err(refuse(403, "scope_denied", format!("{host}:{port} is a service on this computer, and {plugin_id} has no localService permission for port {port}")));
+                }
+                return Ok(Verdict::Allow);
+            }
             let host = url.strip_prefix("https://").and_then(|r| r.split(['/', '?', '#', ':']).next()).filter(|h| !h.is_empty());
             let Some(host) = host else { return Err(refuse(403, "scope_denied", "Plugins fetch over HTTPS only")) };
-            let hosts: Vec<String> = self.registry.manifest(plugin_id).into_iter().flat_map(|m| m.permissions.iter()).filter_map(|r| match &r.permission {
+            let hosts: Vec<String> = permissions.iter().filter_map(|p| match p {
                 Permission::Network { hosts } => Some(hosts.clone()),
                 _ => None,
             }).flatten().collect();

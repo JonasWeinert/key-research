@@ -149,6 +149,9 @@ export type Permission =
   | { kind: "annotationsWrite" }
   | { kind: "pluginData"; plugin: string; write: boolean }
   | { kind: "network"; hosts: string[] }
+  /** Opt-in: HTTP to a service on this computer (127.0.0.1, localhost, [::1]) on exactly these
+   *  ports, 1024–65535. Other private addresses stay refused. */
+  | { kind: "localService"; ports: number[] }
   | { kind: "clipboardRead" }
   | { kind: "clipboardWrite" }
   | { kind: "openExternalUrl" }

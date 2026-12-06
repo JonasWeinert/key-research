@@ -30,7 +30,7 @@ import { SchedulerBridge } from "./scheduler-bridge";
 import { ElectronPresenter, NativeServices, RecordingPresenter, useNativeServices } from "./native-services";
 import { fatal, installErrorHandlers, logLine, notify } from "./app-notices";
 import { registerMediaScheme } from "./note-media";
-import { devPluginFolders, devRepinIds, hostDigest, loadDevPackage, pinDevPackages } from "./plugin-runtime/dev-loader";
+import { devPluginFolders, devRepinIds, hostDigest, installedPluginFolders, loadDevPackage, pinDevPackages } from "./plugin-runtime/dev-loader";
 import { legacySettingsFile, startPluginHost } from "./plugin-runtime/ipc";
 import { kernelSettingsStore, migratePluginSettings } from "./plugin-runtime/services";
 import { ConfirmSheet } from "./kernel/confirm-sheet";
@@ -323,13 +323,18 @@ else
       runtimeGate.useDataUpgrades((pluginId, workspaceId) => dataUpgrades.ensure(pluginId, workspaceId));
       // The developer flag's packages: JS ones run in the worker pool, WASM ones in the plugin
       // host once the kernel pinned their digests (K7, plugin-runtime/dev-loader.ts).
-      const devLoaded = await Promise.allSettled(devFolders.map((folder) => loadDevPackage(folder)));
+      // And the packages the person installed (Settings › Plugins › Install Plugin…), in the
+      // sideloaded tier; they stay as the person switched them.
+      const installedFolders = installedPluginFolders(join(app.getPath("userData"), "kernel"));
+      const devLoaded = await Promise.allSettled([...devFolders.map((folder) => loadDevPackage(folder)), ...installedFolders.map((folder) => loadDevPackage(folder, "sideloaded"))]);
       for (const failed of devLoaded) if (failed.status === "rejected") console.error(`[plugins] ${failed.reason instanceof Error ? failed.reason.message : failed.reason}`);
       const devPackages = devLoaded.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
       const devWasm = devPackages.flatMap((p) => (p.kind === "wasm" ? [p.package] : []));
       const pinnedDev = devWasm.length && existsSync(wasmHostExecutable) && kernelClient.available()
         ? await pinDevPackages(devWasm, { digest: hostDigest(wasmHostExecutable), pin: (id, sha256, repin) => kernelClient.invoke("packages.pin", { id, sha256, repin }), repin: devRepinIds() })
         : { load: [], issues: [] };
+      // Installed packages are not turned on for the person: their switch is theirs (Q10).
+      const installedIds = new Set(devLoaded.flatMap((r, i) => (r.status === "fulfilled" && i >= devFolders.length ? [r.value.kind === "wasm" ? r.value.package.manifest.id : r.value.plugin.manifest.id] : [])));
       for (const issue of pinnedDev.issues) { console.error(`[plugins] ${issue}`); notify("error", "A developer plugin was not loaded.", issue); }
       // Plugins' Services menu entries run for the person through the same gate.
       provideService = servicesProvider({
@@ -347,7 +352,7 @@ else
       if (wasmHost.available()) void wasmHost.start().then(({ plugins, issues }) => {
         wasmManifests = plugins.map((p) => p.manifest as BrowserManifest); for (const issue of issues) console.error(`[plugins] ${issue}`);
         // The developer flag is the person's allowance for the packages it names (Q10).
-        for (const { id } of pinnedDev.load) void kernelClient.enable(id).catch((error) => console.error(`[plugins] ${id} could not be turned on: ${error instanceof Error ? error.message : error}`));
+        for (const { id } of pinnedDev.load) if (!installedIds.has(id)) void kernelClient.enable(id).catch((error) => console.error(`[plugins] ${id} could not be turned on: ${error instanceof Error ? error.message : error}`));
       }).catch((error) => console.error(`[plugins] The WASM plugin host could not start: ${error instanceof Error ? error.message : error}`));
       app.on("will-quit", () => void wasmHost?.stop());
       // WASM plugins' kit surfaces (world `ui-plugin`) in Key's own UI, beside JS plugins' ones.
@@ -372,7 +377,7 @@ else
           publish: (pluginId, events) => ledger.events.publish(events, { kind: "plugin", pluginId }),
           wasm: wasmSurfaces,
         }, plugins);
-        connectKernel(pluginHost.runtime, gate, ledger, { enable: plugins.map((p) => p.manifest.id) });
+        connectKernel(pluginHost.runtime, gate, ledger, { enable: plugins.map((p) => p.manifest.id).filter((id) => !installedIds.has(id)) });
         const runtime = pluginHost.runtime;
         upgradeRuntimes.push({ owns: (id) => runtime.manifest(id) !== undefined, upgradeRecord: (id, version, value) => runtime.upgradeRecord(id, version, value) });
         if (testMode) (globalThis as { __keyPlugins?: unknown }).__keyPlugins = pluginHost;

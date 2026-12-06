@@ -454,7 +454,7 @@ Types: [`permission.rs`](../../crates/key-plugin-api/src/permission.rs).
 | Data | `itemsRead {kinds}`, `itemsWrite {kinds}`, `filesRead {mediaTypes}`, `filesWrite`, `annotationsRead`, `annotationsWrite`, `pluginData {plugin, write}` |
 | Actions | `actions {patterns}` (`library.source.get`, `ui.tab.*`) |
 | Extension | `intercept {hooks}`, `provide {seams}` |
-| System | `network {hosts}`, `clipboardRead`, `clipboardWrite`, `openExternalUrl`, `os {services}` ([§2.11](#211-native-os-services)), `secrets` (own only), `ai` (may cost money) |
+| System | `network {hosts}`, `localService {ports}` (opt-in: HTTP to this computer's loopback on these ports, 1024–65535), `clipboardRead`, `clipboardWrite`, `openExternalUrl`, `os {services}` ([§2.11](#211-native-os-services)), `secrets` (own only), `ai` (may cost money) |
 | Scheduling | `resident`, `background` |
 | Browser | `browserPage {capabilities, sites}` |
 
@@ -463,9 +463,11 @@ Types: [`permission.rs`](../../crates/key-plugin-api/src/permission.rs).
 | Grant scope | per plugin; data grants also per workspace, asked once in each workspace, with "All workspaces" offered in the sheet [Q13]; `browserPage` also per site [U] |
 | When asked | required permissions in one install sheet, grouped as above, each with its manifest `reason`; `optional` ones on first use (Allow once / Always / Don't allow). Native sheets (memory `key-native-ux-preferences`) |
 | Where checked | at each runtime's boundary ([§3](#3-runtimes)): host-function linker (WASM), worker port (JS), webview bridge, and by the authority for every action call |
-| Static check | `Manifest::validate`: a hook needs `intercept`, a provider needs `provide`, a menu's action must be the plugin's own or granted, a browser site rule needs `browserPage` for every capability and site, jobs need `background`, resident needs `resident` |
+| Static check | `Manifest::validate`: a hook needs `intercept`, a provider needs `provide`, `localService` names 1 to n distinct ports from 1024 to 65535 with a reason, a menu's action must be the plugin's own or granted, a browser site rule needs `browserPage` for every capability and site, jobs need `background`, resident needs `resident` |
 | First-party | `org.key.*` plugins declare permissions too (for the lint, the monitor and docs) and are granted at build time |
 | Revocation | Settings › Plugins › *plugin* › Permissions; takes effect on the next call; open webviews and workers are restarted |
+| Local services | `localService {ports}` lets a plugin reach an engine the person runs on this Mac (`http://127.0.0.1:<port>`, `localhost`, `[::1]`). `net.decide` allows loopback only on the listed ports; every other private or LAN address stays refused. key-safe-http keeps `LocalhostDenied` as everyone's default; the plugin host opens the one port per hop (`HttpPolicy::allowing_loopback_ports`) only when main marks the hop after the kernel's allow. Example: `plugins/examples/local-transcriber` |
+| Calling a seam | a third-party plugin runs an open seam's call actions (`SEAM_ACTIONS` in `seam.rs`: `media.transcribe*` for `media.transcriber`) only when its manifest `consumes` (or `provides`) that seam; its `actions` permission, the workspace grant and `itemsWrite` for a mutating call apply as for any action, and the call is refused while the seam's provider is off |
 | Audit | every use of `filesRead`, `network`, `secrets`, `ai`, `os`, `clipboardRead` and every `itemsWrite` call is appended to the sealed audit log, which feeds the monitor |
 
 ### 2.8 Plugin data
@@ -729,7 +731,7 @@ caller `plugin:<id>`; a missing permission is refused there, never in the worker
 | `PluginDefinition.hooks`, `hook.next/answer/veto` | before-hooks the manifest's `hooks` registers ([§2.5](#25-events-and-hooks)), on par with WASM listeners: the gate's hook runner for the pool's plugins (`connectKernel` → `PluginRuntime.runHook`) sends the operation's value to the worker; a hook without a handler passes it on, an unregistered one is refused unrun; an answer later than the hook's budget (`hooks.begin`) is an `error` the kernel judges, and a worker still busy past its call budget is stopped |
 | `PluginDefinition.upgrade(version, value)` | the plugin's own data upgrade ([§2.8](#28-plugin-data)), run by `upgrades.ts` one step at a time |
 | `key.events.publish(name, data, workspaceId?)` | `events.publish` with the plugin as source, only under its own `<id>.` prefix |
-| `key.net.fetch(url, init?)` | `net.decide` on every hop (HTTPS to a host its `network` permission lists, no `secret` headers, at most 5 redirects, fails closed), then the WASM host's key-safe-http fetch (`net.ts`). The worker itself still has no network |
+| `key.net.fetch(url, init?)` | `net.decide` on every hop (HTTPS to a host its `network` permission lists, or HTTP to a loopback port its `localService` permission lists, no `secret` headers, at most 5 redirects, fails closed), then the WASM host's key-safe-http fetch (`net.ts`). The worker itself still has no network |
 | `key.settings.get/set` | the kernel's app-wide `plugins.settings.*`, validated against the plugin's settings schema. Values kept in `userData/plugin-settings.json` before are imported once at start; entries the kernel can't take yet stay in the file, which is retired as `.migrated` once empty |
 
 A destructive or `confirm` call (`plugin.data.delete`, any action marked so) is asked in Key's
@@ -1003,6 +1005,19 @@ Designed for, parked [U]: public submission, review and signing. What packages c
 
 Third-party plugins stay off until the user turns on [Q10] "Allow plugins from other developers" in
 Settings › Plugins ([Obs] restricted mode).
+
+**Sideloading (M2).** Settings › Plugins › *Install Plugin…* (and the palette's *Install Plugin…*)
+opens the open panel (`os.dialog.open`) for a package folder, then the install sheet
+(`PluginInstallSheet.tsx`) lists what the plugin asks for, each permission with its reason, from
+the kernel's dry run. *Install* runs `plugin.install {path, dryRun?}` (the person only; every other
+caller is refused): the kernel checks the manifest (valid, `user` layer, not `org.key.*`, not
+installed yet), the files (its entry or component present, no links, at most 2,000 files and
+64 MB), copies the package into `<data-dir>/installed-plugins/<id>/` and adds it turned off. Key
+loads that folder's packages at every start (`key-kernel-host`; main runs their JS in the
+`sideloaded` tier and pins WASM ones as developer packages); the person turns one on in the list.
+`plugin.uninstall` removes the copy, never the folder the person chose. Developer mode
+(`--key-plugin-dev`) is unchanged. Not yet: signatures, `contentDigest` checks and updates of an
+installed plugin (uninstall, then install the new copy).
 
 ---
 

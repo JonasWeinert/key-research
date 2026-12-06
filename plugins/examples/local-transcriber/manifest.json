@@ -1,0 +1,58 @@
+{
+  "manifestVersion": 1,
+  "id": "com.example.local-transcriber",
+  "name": "Local Transcriber",
+  "version": "0.1.0",
+  "publisher": { "id": "com.example", "name": "Example Plugins" },
+  "description": "Transcribes video and audio with a speech engine you run on this Mac, and keeps the speech as the source's transcript.",
+  "license": "MIT",
+  "layer": "user",
+  "keyApi": "^0.1",
+  "runtime": { "kind": "jsWorker", "entry": "dist/main.js" },
+  "provides": [{ "seam": "media.transcriber", "version": "1.0.0" }],
+  "permissions": [
+    { "permission": { "kind": "provide", "seams": ["media.transcriber"] }, "reason": "Offers itself as a transcriber, for you to pick instead of Key's own in Settings › Plugins." },
+    { "permission": { "kind": "localService", "ports": [8178] }, "reason": "Sends the recording's location to the speech engine you run on this Mac (port 8178) and reads the text back. Nothing leaves this Mac." },
+    { "permission": { "kind": "itemsRead", "kinds": ["source"] }, "reason": "Finds the file of the video or audio source you transcribe." },
+    { "permission": { "kind": "itemsWrite", "kinds": ["source"] }, "reason": "Keeps the transcript on that source." },
+    { "permission": { "kind": "actions", "patterns": ["library.media.get", "library.media.attachTranscript"] }, "reason": "Reads the source's file and saves its transcript." }
+  ],
+  "contributes": {
+    "actions": [
+      {
+        "name": "com.example.local-transcriber.transcribe",
+        "title": "Transcribe with the local engine",
+        "description": "Recognises the speech in a video or audio source's file with the engine on 127.0.0.1:8178 and keeps it as the source's transcript, replacing any before.",
+        "mutates": true,
+        "params": {
+          "type": "object",
+          "properties": { "workspaceId": { "type": "string" }, "source": { "type": "string" }, "language": { "type": ["string", "null"] } },
+          "required": ["workspaceId", "source"]
+        },
+        "result": { "type": "object", "properties": { "cues": { "type": "integer" } } }
+      }
+    ],
+    "menus": [
+      {
+        "menu": "item/context",
+        "action": "com.example.local-transcriber.transcribe",
+        "title": "Transcribe with local engine",
+        "icon": "transcript",
+        "when": "selection.hasSource"
+      }
+    ],
+    "settings": [
+      {
+        "id": "general",
+        "title": "Local Transcriber",
+        "icon": "transcript",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "language": { "type": "string", "title": "Language", "description": "A language code such as en or de, or auto to let the engine find it.", "default": "auto" }
+          }
+        }
+      }
+    ]
+  }
+}

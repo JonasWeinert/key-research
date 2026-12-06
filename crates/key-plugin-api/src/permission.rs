@@ -54,6 +54,12 @@ pub enum Permission {
     Network {
         hosts: Vec<String>,
     },
+    /// Opt-in: plain HTTP to a service on this computer (`http://127.0.0.1:<port>`,
+    /// `localhost`, `[::1]`) on exactly these ports, 1024–65535: a local engine the person runs
+    /// (a speech recogniser, a model server). Other private and LAN addresses stay refused.
+    LocalService {
+        ports: Vec<u16>,
+    },
     ClipboardRead,
     ClipboardWrite,
     OpenExternalUrl,

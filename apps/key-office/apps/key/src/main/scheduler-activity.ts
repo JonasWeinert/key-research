@@ -4,7 +4,7 @@
 // monitor reads it alone, through the typed `scheduler.*` catalogue actions main routes to the
 // kernel. A pause, a limit or a resident grant applies to the plugin everywhere.
 import type { IpcMain } from "electron";
-import type { SchedulerActivity, SchedulerControl, UninstallData, UninstallResult } from "../shared/scheduler";
+import type { InstallAnswer, SchedulerActivity, SchedulerControl, UninstallData, UninstallResult } from "../shared/scheduler";
 import { withWorkerRows, type RendererUsage } from "./plugin-runtime/worker-usage";
 
 export interface SchedulerActivityDeps {
@@ -50,8 +50,17 @@ export async function uninstall(deps: SchedulerActivityDeps, plugin: unknown, da
   return { plugin: id, name, turnedOff, ...(workspaces ? { workspaces } : {}) };
 }
 
+/** `plugin.install` through the catalogue (M2's sideloading): the kernel checks the package
+ *  folder the person chose and, unless `dryRun`, copies it into Key turned off. The dry run is
+ *  what the install sheet lists. */
+export async function install(deps: SchedulerActivityDeps, path: unknown, dryRun: unknown): Promise<InstallAnswer> {
+  if (typeof path !== "string" || !path.startsWith("/")) throw Error("Choose the plugin's package folder");
+  return (await deps.run("plugin.install", { path, dryRun: dryRun === true })) as InstallAnswer;
+}
+
 export function registerSchedulerActivity(ipc: Pick<IpcMain, "handle">, guard: (sender: number) => void, deps: SchedulerActivityDeps) {
   ipc.handle("key:scheduler-activity", (event) => { guard(event.sender.id); return listActivity(deps); });
   ipc.handle("key:scheduler-control", (event, request: SchedulerControl) => { guard(event.sender.id); return control(deps, request); });
   ipc.handle("key:plugin-uninstall", (event, plugin: unknown, data: unknown) => { guard(event.sender.id); return uninstall(deps, plugin, data); });
+  ipc.handle("key:plugin-install", (event, path: unknown, dryRun: unknown) => { guard(event.sender.id); return install(deps, path, dryRun); });
 }

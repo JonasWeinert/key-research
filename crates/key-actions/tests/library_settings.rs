@@ -64,7 +64,7 @@ fn settings_specs_declare_read_migration_and_close_patch_field_names() {
                     .as_object()
                     .unwrap()
                     .len(),
-                6
+                7
             );
         }
     }

@@ -12,6 +12,7 @@ pub mod facts;
 pub mod fonts;
 pub mod hooks;
 pub mod host;
+pub mod install;
 pub mod ledger;
 pub mod native;
 pub mod operation_hooks;
@@ -552,7 +553,10 @@ impl Kernel {
         if self.permissions.plugin_grant(id).is_some() {
             self.permissions.set_plugin_grant(id, permissions::PluginGrant::default())?;
         }
+        let root = self.registry.roots.get(id).cloned();
         self.registry.remove(id);
+        // A package installed through `plugin.install` leaves with it (M2); a developer folder stays.
+        self.remove_installed_copy(root);
         self.audit.append("lifecycle", "kernel", id, None, "uninstalled", Some(format!("data: {}", data.label())));
         let (action, params) = match data {
             DataChoice::Keep => ("plugin.data.uninstall", json!({"plugin": id, "choice": "keep"})),
@@ -812,6 +816,20 @@ impl Kernel {
         (!names.iter().any(|p| pattern_matches(p, action))).then(|| format!("{action} is not among the actions you allowed this plugin"))
     }
 
+    /// M2: a third-party plugin calls an open seam's actions (`media.transcribe*` for
+    /// `media.transcriber`) only when its manifest `consumes` that seam or provides it. Its
+    /// `actions` permission, the workspace grant and `itemsWrite` for a mutating call are
+    /// checked after this as for any other action; the provider being off is refused before.
+    fn seam_use_refusal(&self, caller: &Caller, action: &str) -> Option<String> {
+        let Caller::Plugin { plugin_id } = caller else { return None };
+        let seam = key_plugin_api::seam_of_action(action)?;
+        let m = self.registry.manifest(plugin_id)?;
+        if m.publisher.id == "org.key" || m.consumes.iter().any(|u| u.seam == seam) || m.provides.iter().any(|p| p.seam == seam) {
+            return None;
+        }
+        Some(format!("{} does not declare that it uses {seam}; add it to the manifest's consumes", m.name))
+    }
+
     /// The decision for one call, recorded in the audit log.
     pub fn decide(&mut self, call: Call) -> Decision {
         let (action, params) = register::resolve_call(&call.action, call.params.clone());
@@ -868,6 +886,11 @@ impl Kernel {
         if call.caller.is_person() {
             return Verdict::Allow;
         }
+        // Installing code into Key is the person's act alone (M2's install sheet): no plugin,
+        // agent or API client installs a plugin, whatever its grant.
+        if action == "plugin.install" {
+            return refuse(403, "scope_denied", "Only you install plugins, in Key's Settings › Plugins");
+        }
         // Every action is exposed to clients unless a third-party plugin opted it out.
         if call.caller.is_external() && facts.is_some_and(|f| f.hidden) {
             return refuse(403, "scope_denied", format!("{action} is not offered to API, MCP or CLI clients"));
@@ -876,6 +899,9 @@ impl Kernel {
             return v;
         }
         if let Some(reason) = self.plugin_action_refusal(&call.caller, action) {
+            return refuse(403, "scope_denied", reason);
+        }
+        if let Some(reason) = self.seam_use_refusal(&call.caller, action) {
             return refuse(403, "scope_denied", reason);
         }
         let Some(grant) = self.grant_for(call) else {

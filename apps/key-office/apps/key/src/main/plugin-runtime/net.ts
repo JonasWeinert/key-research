@@ -17,6 +17,9 @@ export interface NetRequest {
   /** One of the plugin's own secrets the kernel places into the first hop: `{name, query}` or
    *  `{name, header}`. The plugin never sees the value. */
   secret?: unknown;
+  /** Set here only, after the kernel allowed the hop: the loopback port of a `localService`
+   *  grant (M2), which key-plugin-host then opens for this one hop. */
+  localPort?: number;
 }
 export interface NetResponse { status: number; headers: { name: string; value: string }[]; body: string }
 export type NetReply = { ok: true; result: NetResponse } | { ok: false; code: string; message: string };
@@ -50,6 +53,19 @@ function placement(raw: unknown): SecretPlacement | undefined {
   return { name: r.name, ...(typeof r.query === "string" ? { query: r.query } : {}), ...(typeof r.header === "string" ? { header: r.header } : {}) };
 }
 
+/** The port of a URL naming this computer's loopback (127.0.0.1, localhost, [::1]) with an
+ *  explicit port, as the kernel's `net.decide` reads it; undefined for any other URL. */
+export function loopbackPort(url: string): number | undefined {
+  try {
+    const u = new URL(url);
+    if ((u.protocol !== "http:" && u.protocol !== "https:") || u.username || u.password || !u.port) return undefined;
+    const host = u.hostname.replace(/\.$/, "").toLowerCase();
+    return host === "127.0.0.1" || host === "localhost" || host === "[::1]" ? Number(u.port) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export const MAX_REDIRECTS = 5;
 const METHODS = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"]);
 const MAX_HEADERS = 64;
@@ -81,6 +97,8 @@ export class PluginNet {
     if (!hop) return { ok: false, code: "target_unavailable", message: "Key's network service for plugins is not running" };
     let current: NetRequest = { ...request };
     delete current.secret;
+    // Only this service marks a hop as a local service's, after the kernel's word.
+    delete current.localPort;
     if (request.secret) {
       // The kernel places the secret into the first hop only; a redirect is a new request
       // and never carries it (the plugin can ask again for the new URL).
@@ -99,7 +117,8 @@ export class PluginNet {
       if (verdict.verdict !== "allow") {
         return { ok: false, code: verdict.verdict === "refuse" ? verdict.code : "scope_denied", message: verdict.verdict === "refuse" ? verdict.message : `${current.url} is outside the plugin's network grant` };
       }
-      const reply = await hop(pluginId, current).catch((error: unknown) => ({ ok: false as const, code: "target_unavailable", message: error instanceof Error ? error.message : String(error) }));
+      const port = loopbackPort(current.url);
+      const reply = await hop(pluginId, port === undefined ? current : { ...current, localPort: port }).catch((error: unknown) => ({ ok: false as const, code: "target_unavailable", message: error instanceof Error ? error.message : String(error) }));
       this.deps.book?.(pluginId, hopBytes(current, reply.ok ? reply.result : undefined));
       if (!reply.ok) return reply;
       const { location, ...response } = reply.result;

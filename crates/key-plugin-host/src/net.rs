@@ -34,6 +34,10 @@ pub struct FetchRequest {
     /// Base64.
     #[serde(default)]
     pub body: Option<String>,
+    /// Set by main, never by the plugin: the kernel allowed this hop to this computer's
+    /// loopback on this port (the plugin's `localService` grant, `net.decide`).
+    #[serde(default)]
+    pub local_port: Option<u16>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -173,7 +177,20 @@ impl NetService {
             other => return Err(fail("invalid_params", format!("{other} is not a method plugins may use"))),
         };
         let url = url::Url::parse(&request.url).map_err(|e| fail("invalid_params", format!("Invalid URL: {e}")))?;
-        if url.scheme() != "https" {
+        // A local service the kernel allowed: exactly that loopback port, HTTP or HTTPS.
+        let local = match request.local_port {
+            Some(port) => {
+                let loopback = matches!(url.host(), Some(url::Host::Ipv4(a)) if a == std::net::Ipv4Addr::LOCALHOST)
+                    || matches!(url.host(), Some(url::Host::Ipv6(a)) if a == std::net::Ipv6Addr::LOCALHOST)
+                    || matches!(url.host(), Some(url::Host::Domain(d)) if d.trim_end_matches('.').eq_ignore_ascii_case("localhost"));
+                if !loopback || url.port() != Some(port) || !matches!(url.scheme(), "http" | "https") {
+                    return Err(fail("scope_denied", "The local service grant covers this computer's loopback on its port only"));
+                }
+                Some(port)
+            }
+            None => None,
+        };
+        if local.is_none() && url.scheme() != "https" {
             return Err(fail("scope_denied", "Plugins fetch over HTTPS only"));
         }
         let host = url.host_str().filter(|h| !h.is_empty()).ok_or_else(|| fail("invalid_params", "The URL names no host"))?;
@@ -197,7 +214,10 @@ impl NetService {
             http = http.with_body(body).map_err(|e| fail("invalid_params", e.to_string()))?;
         }
         // Exactly this hop's host; a private or local literal cannot even be allowed.
-        let hosts = ExactHostAllowlist::new([host]).map_err(|e| fail("scope_denied", format!("Plugins reach public HTTPS addresses only ({e})")))?;
+        let hosts = match local {
+            Some(_) => ExactHostAllowlist::none(),
+            None => ExactHostAllowlist::new([host]).map_err(|e| fail("scope_denied", format!("Plugins reach public HTTPS addresses only ({e})")))?,
+        };
         let limits = HttpLimits {
             // The body, plus room for the URL and headers.
             max_request_bytes: self.limits.request_bytes + 64 * 1024,
@@ -212,7 +232,7 @@ impl NetService {
             rate: RateLimit { requests: self.limits.per_minute.max(1), window: Duration::from_secs(60) },
             queue_timeout: Duration::ZERO,
         };
-        let policy = HttpPolicy::new(hosts, ContentTypePolicy::any()).with_manual_redirects(true).with_limits(limits).map_err(|e| fail("execution_failed", e.to_string()))?;
+        let policy = HttpPolicy::new(hosts, ContentTypePolicy::any()).with_manual_redirects(true).allowing_loopback_ports(local).with_limits(limits).map_err(|e| fail("execution_failed", e.to_string()))?;
         let _slot = self.acquire(plugin_id)?;
         let client = SafeHttpClient::with_components(policy, self.resolver.clone(), self.transport.clone(), self.clock.clone());
         let response = client.execute(http, &self.stop_token(plugin_id)).map_err(|e| http_error(e, &self.limits))?;
@@ -292,7 +312,7 @@ mod tests {
     }
 
     fn get(url: &str) -> FetchRequest {
-        FetchRequest { method: "GET".into(), url: url.into(), headers: vec![], body: None }
+        FetchRequest { method: "GET".into(), url: url.into(), headers: vec![], body: None, local_port: None }
     }
     fn b64(bytes: &[u8]) -> String {
         base64::engine::general_purpose::STANDARD.encode(bytes)
@@ -303,7 +323,7 @@ mod tests {
         let t = Arc::new(Transport::default());
         t.push(201, vec![("content-type", "application/json".into())], b"{\"ok\":true}");
         let s = service(t.clone(), Arc::default(), NetLimits::default());
-        let request = FetchRequest { method: "POST".into(), url: "https://api.example.org/v1?q=1".into(), headers: vec![FetchHeader { name: "Content-Type".into(), value: "application/json".into() }], body: Some(b64(b"{\"a\":1}")) };
+        let request = FetchRequest { method: "POST".into(), url: "https://api.example.org/v1?q=1".into(), headers: vec![FetchHeader { name: "Content-Type".into(), value: "application/json".into() }], body: Some(b64(b"{\"a\":1}")), local_port: None };
         let reply = s.fetch("org.example.a", &request).unwrap();
         assert_eq!(reply["status"], 201);
         assert_eq!(base64::engine::general_purpose::STANDARD.decode(reply["body"].as_str().unwrap()).unwrap(), b"{\"ok\":true}");
@@ -338,6 +358,24 @@ mod tests {
         assert!(t.seen.lock().unwrap().is_empty());
     }
 
+    /// M2: a hop main marks with the kernel's `localService` port reaches that loopback port
+    /// over HTTP, dialling only the loopback address; any other host or port is refused, and
+    /// without the mark loopback stays refused.
+    #[test]
+    fn a_local_service_hop_reaches_only_its_loopback_port() {
+        let t = Arc::new(Transport::default());
+        t.push(200, vec![], b"{}");
+        let s = service(t.clone(), Arc::default(), NetLimits::default());
+        let local = |url: &str, port: u16| FetchRequest { local_port: Some(port), ..get(url) };
+        s.fetch("org.example.a", &local("http://127.0.0.1:8178/inference", 8178)).unwrap();
+        assert_eq!(t.seen.lock().unwrap()[0].endpoint().addresses()[0], std::net::SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 8178));
+        for (url, port) in [("http://127.0.0.1:8179/", 8178), ("http://192.168.1.2:8178/", 8178), ("http://api.example.org:8178/", 8178), ("http://127.0.0.1/", 8178)] {
+            assert_eq!(s.fetch("org.example.a", &local(url, port)).unwrap_err().code, "scope_denied", "{url}");
+        }
+        assert_eq!(s.fetch("org.example.a", &get("http://127.0.0.1:8178/")).unwrap_err().code, "scope_denied");
+        assert_eq!(t.seen.lock().unwrap().len(), 1);
+    }
+
     #[test]
     fn credentials_and_transport_headers_are_dropped_and_injection_refused() {
         let t = Arc::new(Transport::default());
@@ -360,11 +398,11 @@ mod tests {
         let t = Arc::new(Transport::default());
         let limits = NetLimits { request_bytes: 16, response_bytes: 32, ..NetLimits::default() };
         let s = service(t.clone(), Arc::default(), limits);
-        let big = FetchRequest { method: "PUT".into(), url: "https://api.example.org/".into(), headers: vec![], body: Some(b64(&[0; 17])) };
+        let big = FetchRequest { method: "PUT".into(), url: "https://api.example.org/".into(), headers: vec![], body: Some(b64(&[0; 17])), local_port: None };
         assert_eq!(s.fetch("org.example.a", &big).unwrap_err().code, "invalid_params");
-        let get_body = FetchRequest { method: "GET".into(), url: "https://api.example.org/".into(), headers: vec![], body: Some(b64(b"x")) };
+        let get_body = FetchRequest { method: "GET".into(), url: "https://api.example.org/".into(), headers: vec![], body: Some(b64(b"x")), local_port: None };
         assert_eq!(s.fetch("org.example.a", &get_body).unwrap_err().code, "invalid_params");
-        let bad = FetchRequest { method: "POST".into(), url: "https://api.example.org/".into(), headers: vec![], body: Some("***".into()) };
+        let bad = FetchRequest { method: "POST".into(), url: "https://api.example.org/".into(), headers: vec![], body: Some("***".into()), local_port: None };
         assert_eq!(s.fetch("org.example.a", &bad).unwrap_err().code, "invalid_params");
         assert_eq!(s.fetch("org.example.a", &FetchRequest { method: "TRACE".into(), ..get("https://api.example.org/") }).unwrap_err().code, "invalid_params");
         t.push(200, vec![], &[1; 33]);

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { repository } from "../kernel/test-paths";
-import { devRepinIds, loadDevPackage, loadDevPlugin, pinDevPackages } from "./dev-loader";
+import { devRepinIds, installedPluginFolders, loadDevPackage, loadDevPlugin, pinDevPackages } from "./dev-loader";
 
 vi.mock("electron", () => ({ app: { on: vi.fn() }, ipcMain: { handle: vi.fn(), on: vi.fn() }, protocol: {}, session: {}, WebContentsView: class {}, BrowserWindow: class {} }));
 
@@ -54,5 +54,27 @@ describe("the developer loader", () => {
   it("reads the plugins to pin again from the flag and the environment", () => {
     expect([...devRepinIds(["--key-plugin-repin=org.example.a"], { KEY_PLUGIN_REPIN: "org.example.b:org.example.c" })]).toEqual(["org.example.a", "org.example.b", "org.example.c"]);
     expect(devRepinIds([], {}).size).toBe(0);
+  });
+});
+
+describe("installed packages (M2)", () => {
+  it("finds the kernel's installed copies and runs JS ones in the sideloaded tier", async () => {
+    const kernel = join(root, "kernel");
+    const js = { ...wordcount, id: "org.example.installed", runtime: { kind: "jsWorker", entry: "main.js" } };
+    mkdirSync(join(kernel, "installed-plugins"), { recursive: true });
+    const copy = folder("kernel/installed-plugins/org.example.installed", js, { "main.js": "export {}" });
+    // A copy the kernel was still making, and a stray file, are skipped.
+    mkdirSync(join(kernel, "installed-plugins/.org.example.other.installing"), { recursive: true });
+    writeFileSync(join(kernel, "installed-plugins/.DS_Store"), "");
+    expect(installedPluginFolders(kernel)).toEqual([copy]);
+    expect(installedPluginFolders(join(root, "nothing"))).toEqual([]);
+    expect(await loadDevPackage(copy, "sideloaded")).toMatchObject({ kind: "jsWorker", plugin: { tier: "sideloaded", manifest: { id: "org.example.installed" } } });
+  });
+  it("loads the local-transcriber example once built (its manifest passes the schema)", async () => {
+    const example = JSON.parse(readFileSync(join(repository, "plugins/examples/local-transcriber/manifest.json"), "utf8"));
+    const dir = folder("local-transcriber", example);
+    mkdirSync(join(dir, "dist"), { recursive: true });
+    writeFileSync(join(dir, "dist/main.js"), "export {}");
+    expect(await loadDevPackage(dir, "sideloaded")).toMatchObject({ kind: "jsWorker", plugin: { manifest: { id: "com.example.local-transcriber" } } });
   });
 });

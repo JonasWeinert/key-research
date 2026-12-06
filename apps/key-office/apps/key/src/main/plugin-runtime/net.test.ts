@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { MAX_REDIRECTS, netRequest, PluginNet, type NetRequest } from "./net";
+import { loopbackPort, MAX_REDIRECTS, netRequest, PluginNet, type NetRequest } from "./net";
 
 const allow = async () => ({ verdict: "allow" as const });
 const req = (over: Partial<NetRequest> = {}): NetRequest => ({ method: "GET", url: "https://a.example.org/x", headers: [], ...over });
@@ -11,6 +11,19 @@ describe("the kernel's net service for plugins", () => {
     expect(netRequest({ url: "https://a.example.org/", method: "CONNECT" })).toBeTypeOf("string");
     expect(netRequest({ url: "https://a.example.org/", body: 5 })).toBeTypeOf("string");
     expect(netRequest({ url: "https://a.example.org/", headers: Array.from({ length: 65 }, () => ({ name: "x", value: "y" })) })).toBeTypeOf("string");
+  });
+  it("marks a hop as a local service's only after the kernel allowed it, never from the plugin (M2)", async () => {
+    expect([loopbackPort("http://127.0.0.1:8178/x"), loopbackPort("http://localhost:8178/"), loopbackPort("http://[::1]:8178/"), loopbackPort("http://127.0.0.1/"), loopbackPort("https://a.example.org:8178/")]).toEqual([8178, 8178, 8178, undefined, undefined]);
+    const seen: NetRequest[] = [];
+    const hop = vi.fn(async (_p: string, r: NetRequest) => { seen.push(r); return { ok: true as const, result: { status: 200, headers: [], body: "" } }; });
+    expect(await new PluginNet({ decide: allow, hop }).fetch("p", req({ url: "http://127.0.0.1:8178/inference" }))).toMatchObject({ ok: true });
+    expect(seen[0].localPort).toBe(8178);
+    // A plugin naming a port itself gets nothing: a public hop carries no mark.
+    await new PluginNet({ decide: allow, hop }).fetch("p", req({ localPort: 8178 }));
+    expect(seen[1].localPort).toBeUndefined();
+    const refuse = async () => ({ verdict: "refuse" as const, status: 403, code: "scope_denied", message: "no localService grant" });
+    expect(await new PluginNet({ decide: refuse, hop }).fetch("p", req({ url: "http://127.0.0.1:8178/" }))).toMatchObject({ ok: false, code: "scope_denied" });
+    expect(hop).toHaveBeenCalledTimes(2);
   });
   it("fails closed when the kernel cannot decide, and without the plugin host", async () => {
     const hop = vi.fn();

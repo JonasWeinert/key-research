@@ -1,7 +1,8 @@
 //! The sealed `kernel.scheduler` (plugins.md §2.9, §2.10): the activity monitor's rows and the
 //! user's controls over a plugin's background work. Owned by the kernel; plugins may call the
 //! read, never provide any of these. Granting a resident slot and raising limits ask first.
-//! `plugin.uninstall` runs in the kernel too: the plugin lifecycle's last step.
+//! `plugin.uninstall` runs in the kernel too: the plugin lifecycle's last step; and
+//! `plugin.install` its first (M2's sideloading, the person's act only).
 use crate::desktop::{Definition, input, spec};
 use serde_json::{Value, json};
 
@@ -12,6 +13,7 @@ input!(Unload, unload, "scheduler_unload", { pub plugin: String, });
 input!(LimitsSet, limits, "scheduler_limits", { pub plugin: String, pub call_ms: u32, pub memory_mb: u32, });
 input!(JobRun, job_run, "scheduler_job_run", { pub job: String, });
 input!(Uninstall, uninstall, "kernel_plugin_uninstall", { pub plugin: String, pub data: DataChoice, });
+input!(Install, install, "kernel_plugin_install", { pub path: String, pub dry_run: Option<bool>, });
 input!(ResidentSet, resident, "scheduler_resident", { pub plugin: String, pub granted: bool, pub budget: Option<Budget>, });
 
 #[derive(Debug, serde::Deserialize)]
@@ -166,6 +168,24 @@ pub(crate) fn definitions() -> Vec<Definition> {
             ),
             command: "kernel_plugin_uninstall",
             prepare: uninstall,
+        },
+        Definition {
+            spec: spec(
+                "plugin.install",
+                "Install a plugin",
+                "Install a third-party plugin from the package folder the person chose (its manifest.json and built code): the kernel checks the manifest and the files, copies the package into Key and adds it turned off, so the person turns it on after reading what it asks for. With dryRun the package is only checked and its permissions, with their reasons, are returned. Only the person installs plugins, in Settings › Plugins; other callers are refused.",
+                true,
+                json!({"path":{"type":"string","pattern":"\\S","description":"The absolute path of the plugin's package folder"},"dryRun":{"type":["boolean","null"],"description":"Check and list what it asks for, without installing"}}),
+                &["path"],
+                json!({"type":"object","properties":{
+                    "plugin":{"type":"string"},"name":{"type":"string"},"version":{"type":"string"},"publisher":{"type":"string"},"description":{"type":"string"},
+                    "runtime":{"type":"string"},"permissions":{"type":"array","items":{"type":"object"}},
+                    "consumes":{"type":"array","items":{"type":"string"}},"provides":{"type":"array","items":{"type":"string"}},
+                    "installed":{"type":"boolean"},"root":{"type":"string"},"files":{"type":"integer"},"bytes":{"type":"integer"}
+                },"required":["plugin","name","version","permissions","installed"]}),
+            ),
+            command: "kernel_plugin_install",
+            prepare: install,
         },
     ]
 }

@@ -238,6 +238,25 @@ impl Manifest {
         for (i, u) in m.consumes.iter().enumerate() {
             c.req(format!("consumes[{i}].version"), &u.version);
         }
+        // `localService`: loopback ports the person's own engine listens on, never the
+        // privileged range, each named once.
+        for (i, request) in m.permissions.iter().enumerate() {
+            if let Permission::LocalService { ports } = &request.permission {
+                let path = format!("permissions[{i}].permission.ports");
+                if ports.is_empty() {
+                    c.fail(&path, "name at least one port");
+                }
+                if ports.iter().any(|p| *p < 1024) {
+                    c.fail(&path, "local service ports are 1024 to 65535");
+                }
+                if ports.iter().collect::<BTreeSet<_>>().len() != ports.len() {
+                    c.fail(&path, "a port is listed twice");
+                }
+                if request.reason.trim().is_empty() {
+                    c.fail(format!("permissions[{i}].reason"), "say which local service it uses and why");
+                }
+            }
+        }
         for (i, h) in m.hooks.iter().enumerate() {
             let path = format!("hooks[{i}]");
             match hook_definition(&h.hook) {
