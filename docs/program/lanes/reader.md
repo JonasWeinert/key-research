@@ -11,7 +11,7 @@ Queue from `docs/program/roadmap-2026-12.md` §2.7, in order.
 - [x] F4a Text-selection contribution, shell half
 - [x] S3 Look up selected text (⌘⇧E, Edit menu "Look Up Selection"; ⌘⇧L was taken by the notes library)
 - [x] F4b Text-selection contribution, reader half (PDF, reading mode, web reader, note bubble; no `SelectionTools` move: the PDF reader gained a few lines only. The DOCX overlays and database cells draw `useTextSelectionMenu` when their owners next touch them)
-- [ ] R13 Dictionary lookup from a selection
+- [x] R13 Dictionary lookup from a selection (macOS; its Annotate menu place comes with app S9)
 - [ ] R4 Your own highlight colours
 - [ ] R5 Strikethrough and underline
 - [ ] R6 Personal bookmarks
